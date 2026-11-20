@@ -75,6 +75,8 @@ npm run firebase -- deploy --only functions:activitySendCommand,functions:admitA
 Then release Hosting through the existing approved production build/deploy workflow and apply the monitoring
 bundle with the exact existing channel as shown below. No new Function, Rule or secret is required.
 
+The review probe samples unresolved queue records while they exist. Operators have 30 days from the review decision to investigate before the queue marker is eligible for TTL deletion. A later eligible send can reach the provider again. The worker records the original transition when it commits.
+
 ### Recovery of earlier Suunto blob-URL rejections
 
 The existing worker already retries the specific Suunto blob PUT 404 rejection. Older manual-reconciliation
