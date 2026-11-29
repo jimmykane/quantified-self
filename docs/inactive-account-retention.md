@@ -190,8 +190,12 @@ conditions and the independent Alerts channel are retained. This source change d
 errors. Only the daily scheduler supplies the heartbeat. Both workers supply scan outcomes, including real
 scan/provider failures and native 5xx/timeouts. The existing progress policy flags a current request that waited
 30 minutes or longer when either worker picks it up. Monitoring also covers unconfirmed warnings, pending inactivity
-fences older than 24 hours, observed overdue deadlines, an Auth scan unfinished for seven days and a missing daily
-heartbeat for 48 hours. Holds/caps/contention are not failed deletions.
+fences older than 24 hours, observed overdue deadlines, an Auth scan without progress for seven days and a missing
+daily heartbeat for 48 hours. An Auth page checkpoint or a new initial warning from discovery records progress,
+including when a daily warning limit defers the rest of a page. A legacy scan starts measuring progress in its first
+upgraded Auth batch. Existing-notice work and due-only continuations do not advance the Auth inventory clock.
+Deploy both retention workers before applying the updated cleanup monitoring bundle so the existing stall metric
+can use the new no-progress field. Holds/caps/contention are not failed deletions.
 Samples are bounded; queued mail, Auth initiation and cleanup completion are distinct. Existing email-delivery and
 native cleanup policies remain authoritative for their stages.
 

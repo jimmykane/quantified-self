@@ -107,7 +107,7 @@ async function abandonPreparedDeletion(ctx: InactivityContext, uid: string, gene
 
 async function prepareMutation(ctx: InactivityContext, uid: string, run: InactivityRun, lease: BillingLease,
     billing: InactivityBilling, identity: InactiveIdentity, previous: DocumentSnapshot,
-    mutation: 'warning' | 'reminder' | 'deletion'): Promise<InactivityOutcome> {
+    mutation: 'warning' | 'reminder' | 'deletion', discoveryOnly: boolean): Promise<InactivityOutcome> {
     const deleting = mutation === 'deletion';
     const reminding = mutation === 'reminder';
     const generation = mutation === 'warning' ? randomUUID() : previous.get('generation') as string;
@@ -147,9 +147,13 @@ async function prepareMutation(ctx: InactivityContext, uid: string, run: Inactiv
         }
         if (reminding) tx.update(current.ref, { reminderMailId: mailRef.id, reminderQueuedAt: Timestamp.fromMillis(now),
             nextCheckAt: nextNoticeCheck(now, deadline!) });
-        else tx.set(inactivityRef(ctx.db, uid), { uid, generation, state: 'queued', activityAt: identity.activityAt,
-            authCreatedAt: identity.createdAt, emailHash: identity.emailHash, billingRevision: billing.revision,
-            mailId: mailRef.id, queuedAt: Timestamp.fromMillis(now), nextCheckAt: Timestamp.fromMillis(now + INACTIVITY_DAY_MS), expireAt: expiry(now) });
+        else {
+            tx.set(inactivityRef(ctx.db, uid), { uid, generation, state: 'queued', activityAt: identity.activityAt,
+                authCreatedAt: identity.createdAt, emailHash: identity.emailHash, billingRevision: billing.revision,
+                mailId: mailRef.id, queuedAt: Timestamp.fromMillis(now), nextCheckAt: Timestamp.fromMillis(now + INACTIVITY_DAY_MS), expireAt: expiry(now) });
+            // A partial Auth page can still make durable progress before hitting the daily cap.
+            if (discoveryOnly) tx.update(config.ref, { lastScanProgressAt: Timestamp.fromMillis(now) });
+        }
         tx.create(mailRef, { ...newEmailDeliveryFields(), uid, to: identity.email,
             from: TRANSACTIONAL_EMAIL_FROM, replyTo: TRANSACTIONAL_EMAIL_REPLY_TO,
             template: { name: reminding ? INACTIVITY_REMINDER_TEMPLATE : INACTIVITY_TEMPLATE,
@@ -232,7 +236,7 @@ export async function processInactiveAccount(ctx: InactivityContext, uid: string
             return 'cancelled';
         }
         const result = await prepareMutation(ctx, uid, run, lease, billing, identity, previous,
-            reminding ? 'reminder' : warned ? 'deletion' : 'warning');
+            reminding ? 'reminder' : warned ? 'deletion' : 'warning', options.discoveryOnly === true);
         if (result !== 'deletion_requested') return result;
         // Fence first, then one final Auth observation. A return before the RPC cancels
         // only our unattempted fence; an RPC error is ambiguous and needs operator review.
@@ -274,6 +278,7 @@ export interface InactivitySummary {
     overdue: number;
     reviewRequired: number;
     scanAgeMs: number;
+    scanNoProgressMs?: number;
     continuationAgeMs?: number;
     continuationStalled?: true;
 }
@@ -325,19 +330,25 @@ export async function runInactivitySweep(ctx: InactivityContext, continuationId?
         const draft = work.authPageSize !== null && mode === 'dry-run' ? dryRunDraft(config) : undefined;
         const restart = draft !== undefined && draft.id !== config.get('dryRunDraft.id');
         const scanStartedAt = !restart && priorStart !== null && (completedAt === null || priorStart > completedAt) ? priorStart : start;
+        // A legacy cursor carries no timestamp for its latest advance. Start measuring at the first upgraded Auth batch.
+        const lastScanProgressAt = Math.max(scanStartedAt, timestampMillis(config.get('lastScanProgressAt')) ?? start);
+        const scanNoProgressMs = work.authPageSize === null ? undefined
+            : Math.max(0, start - Math.max(lastScanProgressAt, timestampMillis(config.get('settingsUpdatedAt')) ?? 0));
         tx.set(configRef, { leaseToken: token, leaseUntil: Timestamp.fromMillis(start + 540_000), lastStartedAt: Timestamp.fromMillis(start),
             ...(work.authPageSize !== null ? { scanStartedAt: Timestamp.fromMillis(scanStartedAt),
+                lastScanProgressAt: Timestamp.fromMillis(lastScanProgressAt),
                 dryRunDraft: draft ?? FieldValue.delete() } : {}),
             ...(restart ? { scanCursor: FieldValue.delete() } : {}),
         }, { merge: true });
         return { mode, status: 'started' as const, cursor: restart ? undefined : config.get('scanCursor') as string | undefined,
-            scanStartedAt, draft, work, revision, retryingSameWork: continuationId !== undefined && ticket?.retryingSameWork === true,
+            scanStartedAt, scanNoProgressMs, draft, work, revision, retryingSameWork: continuationId !== undefined && ticket?.retryingSameWork === true,
             continuationAgeMs: ticket?.mode === mode && ticket.revision === revision && pending.createTime
                 ? Math.max(0, start - pending.createTime.toMillis()) : undefined };
     });
     const summary: InactivitySummary = { mode: acquired.mode, outcome: acquired.status === 'started' ? 'completed' : acquired.status,
         counts: {}, scanned: 0, capped: false, overdue: 0, reviewRequired: 0, scanAgeMs: Math.max(0, start - (acquired.scanStartedAt ?? start)) };
     if (acquired.status !== 'started') return summary;
+    if (acquired.scanNoProgressMs !== undefined) summary.scanNoProgressMs = acquired.scanNoProgressMs;
     if (acquired.continuationAgeMs !== undefined) summary.continuationAgeMs = acquired.continuationAgeMs;
     const run = { token, mode: acquired.mode, revision: acquired.revision };
     const process = async (uid: string, options: InactivityProcessOptions = {}) => {
@@ -443,6 +454,7 @@ export async function runInactivitySweep(ctx: InactivityContext, continuationId?
                 summary.scanned++;
                 if (!inactiveIdentity(user, clock(ctx))) continue;
                 const outcome = await process(user.uid, { discoveryOnly: true });
+                if (outcome === 'queued') summary.scanNoProgressMs = 0;
                 if (acquired.draft && outcome === 'eligible') eligibleUids.push(user.uid);
                 if (acquired.draft && (outcome === 'failed' || outcome === 'contended')) { complete = false; break; }
                 if (outcome === 'capped') { complete = false; summary.capped = true; break; }
@@ -453,14 +465,16 @@ export async function runInactivitySweep(ctx: InactivityContext, continuationId?
                 const config = await tx.get(configRef);
                 if (!matchesRun(config, run)) return false;
                 if (!leaseActive(config, clock(ctx))) throw new Error('inactivity_lease_expired');
-                const finishedAt = cursor ? null : Timestamp.fromMillis(clock(ctx));
+                const progressAt = Timestamp.fromMillis(clock(ctx));
+                const finishedAt = cursor ? null : progressAt;
                 if (acquired.draft) await recordDryRunPage(ctx.db, tx, config, acquired.draft, eligibleUids, finishedAt);
-                tx.update(configRef, { scanCursor: cursor ?? FieldValue.delete(),
+                tx.update(configRef, { scanCursor: cursor ?? FieldValue.delete(), lastScanProgressAt: progressAt,
                     ...(finishedAt ? { lastScanCompletedAt: finishedAt } : {}) });
                 return true;
             });
             if (!saved) { summary.outcome = 'stale'; break; }
             pagesSaved++;
+            summary.scanNoProgressMs = 0;
             if (!cursor) { summary.scanAgeMs = 0; break; }
         }
         // A smaller page or a finished lane is progress. Repeating exactly the same timed-out
@@ -500,5 +514,6 @@ export async function runInactivitySweep(ctx: InactivityContext, continuationId?
             return outcome;
         });
     }
+    if (summary.outcome === 'stale') delete summary.scanNoProgressMs;
     return summary;
 }
