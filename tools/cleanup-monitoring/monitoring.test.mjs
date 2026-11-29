@@ -285,11 +285,15 @@ test('inactivity filters cover the exact daily owner while excluding protected a
   log.jsonPayload.reviewRequired = 1; assert.equal(matches(metric('inactivity_review').filter, log), true);
   log.jsonPayload.overdue = 1; assert.equal(matches(metric('inactivity_overdue').filter, log), true);
   log.jsonPayload.mode = 'warnings-only'; assert.equal(matches(metric('inactivity_overdue').filter, log), false);
-  log.jsonPayload.scanAgeMs = 604800000; assert.equal(matches(metric('inactivity_scan_stalled').filter, log), true);
+  log.jsonPayload.scanAgeMs = 864000000;
+  assert.equal(matches(metric('inactivity_scan_stalled').filter, log), false);
+  log.jsonPayload.scanNoProgressMs = 604799999;
+  assert.equal(matches(metric('inactivity_scan_stalled').filter, log), false);
+  log.jsonPayload.scanNoProgressMs++; assert.equal(matches(metric('inactivity_scan_stalled').filter, log), true);
   log.resource.labels.service_name = 'continueinactiveaccounts';
   assert.equal(matches(metric('inactivity_heartbeat').filter, log), false);
   for (const key of ['failures', 'notice', 'review', 'scan_stalled']) assert.equal(matches(metric(`inactivity_${key}`).filter, log), true);
-  log.jsonPayload.scanAgeMs = 0;
+  delete log.jsonPayload.scanNoProgressMs;
   log.jsonPayload.continuationAgeMs = 1799999; assert.equal(matches(metric('inactivity_scan_stalled').filter, log), false);
   log.jsonPayload.continuationAgeMs++; assert.equal(matches(metric('inactivity_scan_stalled').filter, log), true);
   log.resource.labels.service_name = 'unrelated';

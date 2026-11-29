@@ -113,10 +113,10 @@ describe('Firestore Security Rules', () => {
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc(path).update({ warnings: 8, deletions: 3, leaseToken: 'private-lease', scanCursor: 'private-cursor' });
             });
-            await assertSucceeds(ref.set({ ...settings, mode: 'dry-run', warningDailyLimit: 2, deletionDailyLimit: 0, settingsRevision: 2 }, { merge: true }));
+            await assertSucceeds(ref.set({ ...settings, mode: 'dry-run', warningDailyLimit: 300, deletionDailyLimit: 0, settingsRevision: 2 }, { merge: true }));
             await assertFails(ref.set({ ...settings, mode: 'enforce', settingsRevision: 2 }, { merge: true })); // stale editor
             for (const patch of [{ warnings: 0 }, { deletions: 0 }, { leaseToken: 'replacement' }, { scanCursor: 'reset' },
-                { lastRun: {} }, { dryRunDraft: {} }, { lastCompletedDryRun: {} }, { warningDailyLimit: 101 }, { deletionDailyLimit: 26 }, { warningDailyLimit: -1 },
+                { lastRun: {} }, { dryRunDraft: {} }, { lastCompletedDryRun: {} }, { warningDailyLimit: 301 }, { deletionDailyLimit: 26 }, { warningDailyLimit: -1 },
                 { deletionDailyLimit: 1.5 }, { mode: 'unknown' }, { settingsUpdatedBy: 'another-admin' }, { settingsUpdatedAt: new Date(0) }]) {
                 await assertFails(ref.set({ ...settings, settingsRevision: 3, ...patch }, { merge: true }));
             }
@@ -124,7 +124,8 @@ describe('Firestore Security Rules', () => {
             await assertFails(ref.delete()); await assertFails(ref.get());
             await testEnv.withSecurityRulesDisabled(async context => {
                 const saved = (await context.firestore().doc(path).get()).data();
-                expect(saved).toMatchObject({ mode: 'dry-run', settingsRevision: 2, warnings: 8, deletions: 3, leaseToken: 'private-lease', scanCursor: 'private-cursor' });
+                expect(saved).toMatchObject({ mode: 'dry-run', warningDailyLimit: 300, settingsRevision: 2,
+                    warnings: 8, deletions: 3, leaseToken: 'private-lease', scanCursor: 'private-cursor' });
             });
         });
         it('rejects settings edits by ordinary, anonymous and impersonated administrators', async () => {

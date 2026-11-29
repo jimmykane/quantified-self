@@ -184,6 +184,19 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(episode.deleteAfter).toEqual(deadline);
         expect((await db.doc(`mail/${episode.reminderMailId}`).get()).get('template.data.deletion_deadline')).toBe(formatEmailDateTime(deadline));
     });
+    it('allows a final reminder to use the 300th slot and caps the next initial warning', async () => {
+        await reminderWindow();
+        const other = { ...authUser, uid: uid + '-unwarned' }; owners.push(other.uid);
+        await db.doc(`users/${other.uid}`).set({});
+        auth.getUser.mockImplementation(async id => id === other.uid ? other : authUser);
+        await config().update({ warningDailyLimit: 300, budgetDay: new Date(now).toISOString().slice(0, 10), warnings: 299 });
+        expect(await process()).toBe('queued');
+        expect((await inactivityRef(db, uid).get()).get('reminderMailId')).toBeDefined();
+        expect(await processInactiveAccount(ctx, other.uid, run)).toBe('capped');
+        expect((await inactivityRef(db, other.uid).get()).exists).toBe(false);
+        expect(await overview()).toMatchObject({ settingsValid: true, settings: { warningDailyLimit: 300 }, warningsReserved: 300 });
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+    });
     it('processes a reminder on the first daily sweep in its window after a slightly later prior sweep', async () => {
         await reminderWindow();
         const opens = now;
@@ -421,14 +434,46 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(await process()).toBe('deletion_requested');
         expect(auth.deleteUser).toHaveBeenCalledExactlyOnceWith(uid);
     });
-    it('reports a stalled first page even before it can save an Auth cursor', async () => {
+    it('measures stalled first-page work from the first upgraded batch when there is no checkpoint', async () => {
         const began = now - 8 * INACTIVITY_DAY_MS;
         await config().set({ mode: 'enforce', warningDailyLimit: 0, scanStartedAt: Timestamp.fromMillis(began) });
-        const result = await runInactivitySweep(ctx);
-        expect(result.capped).toBe(true);
-        expect(result.scanAgeMs).toBe(8 * INACTIVITY_DAY_MS);
+        expect(await runInactivitySweep(ctx)).toMatchObject({
+            capped: true, scanAgeMs: 8 * INACTIVITY_DAY_MS, scanNoProgressMs: 0,
+        });
+        const trackedAt = now;
+        now += 7 * INACTIVITY_DAY_MS;
+        expect(await runInactivitySweep(ctx)).toMatchObject({ capped: true, scanNoProgressMs: 7 * INACTIVITY_DAY_MS });
+        expect((await config().get()).get('lastScanProgressAt').toMillis()).toBe(trackedAt);
         expect((await config().get()).get('scanStartedAt').toMillis()).toBe(began);
         expect((await config().get()).get('scanCursor')).toBeUndefined();
+    });
+    it('resets the stall clock when an old scan saves a new Auth page before reaching the warning cap', async () => {
+        const began = Timestamp.fromMillis(now - 8 * INACTIVITY_DAY_MS);
+        await config().set({ mode: 'enforce', warningDailyLimit: 0, scanStartedAt: began, lastScanProgressAt: began, scanCursor: 'resume' });
+        auth.listUsers.mockResolvedValueOnce({ users: [], pageToken: 'advanced' });
+        expect(await runInactivitySweep(ctx)).toMatchObject({
+            capped: true, scanAgeMs: 8 * INACTIVITY_DAY_MS, scanNoProgressMs: 0, counts: { capped: 1 },
+        });
+        const saved = await config().get();
+        expect(saved.get('scanCursor')).toBe('advanced');
+        expect(saved.get('lastScanProgressAt').toMillis()).toBe(now);
+        expect(saved.get('lastScanCompletedAt')).toBeUndefined();
+    });
+    it('records new warnings as progress even when the daily cap prevents committing the whole Auth page', async () => {
+        const began = Timestamp.fromMillis(now - 8 * INACTIVITY_DAY_MS);
+        const other = { ...authUser, uid: uid + '-next' }; owners.push(other.uid);
+        await db.doc(`users/${other.uid}`).set({});
+        auth.getUser.mockImplementation(async id => id === other.uid ? other : authUser);
+        auth.listUsers.mockResolvedValue({ users: [authUser, other] });
+        await config().set({ mode: 'enforce', warningDailyLimit: 1, scanStartedAt: began, lastScanProgressAt: began, scanCursor: 'resume' });
+        expect(await runInactivitySweep(ctx)).toMatchObject({
+            capped: true, scanAgeMs: 8 * INACTIVITY_DAY_MS, scanNoProgressMs: 0, counts: { queued: 1, capped: 1 },
+        });
+        const saved = await config().get();
+        expect(saved.get('scanCursor')).toBe('resume');
+        expect(saved.get('lastScanProgressAt').toMillis()).toBe(now);
+        expect((await inactivityRef(db, uid).get()).get('state')).toBe('queued');
+        expect((await inactivityRef(db, other.uid).get()).exists).toBe(false);
     });
     it.each(['PENDING', 'PROCESSING', 'ERROR', 'SUCCESS'])('does not delete with unconfirmed delivery %s', async state => {
         await process(); const episode = (await inactivityRef(db, uid).get()).data()!;
@@ -875,7 +920,9 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(ticket.authPageSize).toBeNull();
         expect(ticket.due.after.path).toBe(original.path);
         const completed = (await config().get()).get('lastScanCompletedAt');
-        expect((await runInactivitySweep(ctx, ticket.id)).counts.capped).toBe(1);
+        const followup = await runInactivitySweep(ctx, ticket.id);
+        expect(followup.counts.capped).toBe(1);
+        expect(followup.scanNoProgressMs).toBeUndefined();
         expect((await pendingBatch()).exists).toBe(false);
         expect(auth.listUsers).toHaveBeenCalledTimes(1);
         expect((await config().get()).get('lastScanCompletedAt')).toEqual(completed);

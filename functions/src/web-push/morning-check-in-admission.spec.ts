@@ -57,13 +57,16 @@ describe('post-persistence sleep admission', () => {
     await expect(notifyMorningCheckInAfterPersistence('owner', queue, [session])).resolves.toBeUndefined();
     expect(JSON.stringify(mocks.error.mock.calls)).not.toContain('private-canary');
   });
-  it.each(['missing', 'off', 'foundation off', 'conditional', 'enabled'])('requires both unconditional flags: %s', async kind => {
-    const parameters: Record<string, any> = { web_push_enabled: { defaultValue: { value: kind === 'foundation off' ? 'false' : 'true' } },
-      web_push_morning_check_in_enabled: { defaultValue: { value: kind === 'off' ? 'false' : 'true' } },
-      web_push_vapid_public_key: { defaultValue: { value: 'public-key' } } };
-    if (kind === 'missing') delete parameters.web_push_morning_check_in_enabled;
-    if (kind === 'conditional') parameters.web_push_morning_check_in_enabled.conditionalValues = { beta: { value: 'true' } };
-    mocks.template.mockResolvedValue({ parameters });
-    await expect(automaticPushConfiguration('web_push_morning_check_in_enabled')).resolves.toEqual({ enabled: kind === 'enabled', publicKey: 'public-key' });
+  it.each([
+    { name: 'missing', flag: undefined, enabled: false },
+    { name: 'off', flag: { defaultValue: { value: 'false' } }, enabled: false },
+    { name: 'conditional', flag: { defaultValue: { value: 'true' }, conditionalValues: { beta: { value: 'false' } } }, enabled: false },
+    { name: 'enabled', flag: { defaultValue: { value: 'true' } }, enabled: true },
+  ])('uses the shared Web Push switch when it is $name', async ({ flag, enabled }) => {
+    mocks.template.mockResolvedValue({ parameters: {
+      ...(flag ? { web_push_enabled: flag } : {}),
+      web_push_vapid_public_key: { defaultValue: { value: 'public-key' } },
+    } });
+    await expect(automaticPushConfiguration()).resolves.toEqual({ enabled, publicKey: 'public-key' });
   });
 });

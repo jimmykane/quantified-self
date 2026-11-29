@@ -12,7 +12,7 @@ const TYPES = {
   delivery: ['web_push_activity_delivery_enabled', 'ActivityDeliveryPush', 'qs-activity-delivery'],
   training: ['web_push_training_sync_enabled', 'TrainingSyncPush', 'qs-training-sync'],
   trainingSend: ['web_push_training_sync_enabled', 'TrainingSendPush', undefined],
-  morningCheckIn: ['web_push_morning_check_in_enabled', 'MorningCheckInPush', 'qs-morning-check-in'],
+  morningCheckIn: [undefined, 'MorningCheckInPush', 'qs-morning-check-in'],
   connection: ['web_push_connection_attention_enabled', 'ConnectionAttentionPush', 'qs-connection-attention'],
 } as const;
 export type PushType = keyof typeof TYPES;

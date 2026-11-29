@@ -265,8 +265,8 @@ on an enabled revision. The browser validates the zone it captures, and the send
 resolve. The saved preference remains editable on browsers with different time zone databases. Older clients can
 still manage the retired `sleep_sync` preference.
 
-The sender requires unconditional Remote Config defaults `web_push_enabled=true` and
-`web_push_morning_check_in_enabled=true`. A missing, conditional or false switch keeps it disabled.
+The sender uses the shared unconditional Remote Config default `web_push_enabled=true` and the account's
+Morning check-in preference. A missing, conditional or false shared switch keeps Web Push disabled.
 The existing live Sleep import is the trigger. It marks newly enqueued routine Suunto and COROS polls and
 authenticated Garmin and Suunto webhook work with `morningCheckInOrigin: 'live'`. Queue admission excludes
 history and backfill work. A newly saved, usable main sleep must end on the current local date, and dispatch
@@ -295,23 +295,21 @@ opens `/health?metric=sleep`. Both delivery formats retain their same-origin des
 
 Rollout after separate approval:
 
-1. Verify that `web_push_sleep_sync_enabled` and `web_push_morning_check_in_enabled` are false or absent. Deploy the
-   updated Firestore Rules before the frontend offers the new toggle.
-2. Release the frontend through the normal beta and production workflow. Deploy `receiveGarminAPIHealthData`,
-   `receiveSuunto247Data`, `scheduleSuuntoSleepSync`, `scheduleCOROSSleepSync`, `processSleepSyncTask` and
-   `sendActivitySyncNotifications`. Verify that the producer and worker revisions agree before enabling the sender.
-3. Apply and read back the existing Web Push monitoring bundle. Coverage is **updated in source** for
-   `[MorningCheckInPush]` admission and transport outcomes, using the existing metric, policy and dashboard.
-   The shared worker retains backlog and heartbeat coverage. Provider ingestion telemetry and retry policies are unchanged.
-4. Enable `web_push_morning_check_in_enabled` for the shared backend after verification. Open the updated app on
+1. Verify that the retired `web_push_sleep_sync_enabled` switch is false or absent. Deploy the updated Firestore
+   Rules before the frontend offers the new toggle. Release the frontend through the normal beta and production workflow.
+2. Deploy `receiveGarminAPIHealthData`, `receiveSuunto247Data`, `scheduleSuuntoSleepSync` and
+   `scheduleCOROSSleepSync` so live imports carry the new marker. Apply and read back the existing Web Push monitoring
+   bundle. It covers `[MorningCheckInPush]` admission and transport outcomes plus shared worker backlog and heartbeat.
+3. Deploy `processSleepSyncTask` and `sendActivitySyncNotifications`. If the rules, frontend and live producer markers are
+   already deployed, these are the only Functions needed for the switch change. When shared Web Push is on, eligible new
+   sleep imports can generate alerts as soon as the updated worker serves traffic.
+4. Open the updated app on
    an already connected account’s registered device and verify that Morning check-in defaults on and saves its time
    zone. Verify a new main sleep during the saved local morning, the default tap, and both buttons where available.
    Verify that late sync and queued legacy batches stay silent, and that turning the tray back on preserves an
    explicit Morning check-in opt-out.
 
-The feature creates no new scheduler, queue, external credential or backfill job. The existing notification state
-retention and user-root cleanup cover its receipts and preferences. Monitoring activation, sender deployment and the
-Remote Config switch are separate rollout steps.
+The feature uses the existing worker, queue, signing key, receipt retention and user-root cleanup.
 
 ## Training sync attention
 

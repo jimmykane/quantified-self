@@ -16,7 +16,7 @@ export function buildInactivityMonitoring(project, channel, owner) {
   metric('notice', 'jsonPayload.counts.notice_unconfirmed>0', 'Missing, malformed, failed or more than one day unconfirmed warning delivery; no deletion can proceed.');
   metric('review', 'jsonPayload.reviewRequired>0', 'Bounded pending inactivity deletion fences older than 24 hours; completed receipts excluded.');
   metric('overdue', 'jsonPayload.mode="enforce" jsonPayload.overdue>0', 'Observed still-actionable deadlines more than two days overdue; future work and protected/cancelled episodes excluded.');
-  metric('scan_stalled', '(jsonPayload.scanAgeMs>=604800000 OR jsonPayload.continuationAgeMs>=1800000)', 'Auth inventory unfinished for seven days, or a continuation waited at least 30 minutes before the worker picked it up.');
+  metric('scan_stalled', '(jsonPayload.scanNoProgressMs>=604800000 OR jsonPayload.continuationAgeMs>=1800000)', 'Auth inventory without a saved page or new initial warning for seven days, or a continuation waited at least 30 minutes before pickup.');
   metric('warnings', 'jsonPayload.counts.queued>=0', 'Initial warning and final reminder documents queued per invocation, not SMTP acceptance.', 'counts.queued');
   metric('deletions', 'jsonPayload.counts.deletion_requested>=0', 'Individual Auth deletion initiations, not completed data cleanup.', 'counts.deletion_requested');
   metric('holds', 'jsonPayload.counts.blocked>=0', 'Protective or uncertain billing holds; informational, never a failure page.', 'counts.blocked');

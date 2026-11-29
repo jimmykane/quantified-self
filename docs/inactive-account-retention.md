@@ -75,12 +75,11 @@ It can finish checking notices after Auth discovery is complete. Discovery resum
 If no page fit before timeout, the next batch tries a smaller page down to one account. When a batch makes no progress and has identical work left,
 it schedules one retry at that position. If that retry also makes no progress, the worker records a failed run with
 `continuationStalled` and leaves recovery to the daily job. Discovery skips existing active notices, so an exhausted deletion budget cannot block new warnings. Capped deletions yield their due-queue position until the next daily check so an older backlog
-cannot repeatedly starve newer warning receipts. A global lease prevents overlap. UTC caps are 100 warning emails
-(initial warnings and final reminders combined) and 25 deletion
-initiations per day across retries; `warningDailyLimit`/`deletionDailyLimit` may lower these, including zero, but cannot
-raise them. A timeout can start another batch during the same UTC day. Every batch draws on the same counters.
-A quota stop alone creates no continuation. A warning-capped discovery page waits for the next daily run, while
-unfinished due-notice work can continue independently. Missing limits use those defaults. Invalid limits fail closed.
+cannot repeatedly starve newer warning receipts. A global lease prevents overlap. The UTC-day warning limit covers
+initial warnings and final reminders combined. It defaults to 100 and can be set from 0 to 300. The deletion initiation
+limit defaults to 25 and can be set from 0 to 25. A timeout can start another batch during the same UTC day. Every batch
+draws on the same counters. A quota stop alone creates no continuation. A warning-capped discovery page waits for the
+next daily run, while unfinished due-notice work can continue independently. Missing limits use the defaults. Invalid limits fail closed.
 A cap reservation is not refunded after failure.
 The budget day and queue timestamps use the current transaction attempt's time after eligibility reads, including
 when those reads or a retry cross UTC midnight.
@@ -190,8 +189,12 @@ conditions and the independent Alerts channel are retained. This source change d
 errors. Only the daily scheduler supplies the heartbeat. Both workers supply scan outcomes, including real
 scan/provider failures and native 5xx/timeouts. The existing progress policy flags a current request that waited
 30 minutes or longer when either worker picks it up. Monitoring also covers unconfirmed warnings, pending inactivity
-fences older than 24 hours, observed overdue deadlines, an Auth scan unfinished for seven days and a missing daily
-heartbeat for 48 hours. Holds/caps/contention are not failed deletions.
+fences older than 24 hours, observed overdue deadlines, an Auth scan without progress for seven days and a missing
+daily heartbeat for 48 hours. An Auth page checkpoint or a new initial warning from discovery records progress,
+including when a daily warning limit defers the rest of a page. A legacy scan starts measuring progress in its first
+upgraded Auth batch. Existing-notice work and due-only continuations do not advance the Auth inventory clock.
+Deploy both retention workers before applying the updated cleanup monitoring bundle so the existing stall metric
+can use the new no-progress field. Holds/caps/contention are not failed deletions.
 Samples are bounded; queued mail, Auth initiation and cleanup completion are distinct. Existing email-delivery and
 native cleanup policies remain authoritative for their stages.
 

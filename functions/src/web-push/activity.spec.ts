@@ -45,7 +45,7 @@ describe('one shared notification worker', () => {
     ['activitySync', sendActivityNotification, 'web_push_activity_sync_enabled', 'qs-activity-sync'],
     ['activityDelivery', sendDeliveryNotification, 'web_push_activity_delivery_enabled', 'qs-activity-delivery'],
     ['trainingSync', sendTrainingNotification, 'web_push_training_sync_enabled', 'qs-training-sync'],
-    ['sleepReady', sendMorningCheckIn, 'web_push_morning_check_in_enabled', 'qs-morning-check-in'],
+    ['sleepReady', sendMorningCheckIn, undefined, 'qs-morning-check-in'],
     ['connectionAttention', sendConnectionNotification, 'web_push_connection_attention_enabled', 'qs-connection-attention'],
     ['trainingSend_plan_p_garmin', sendTrainingSendResult, 'web_push_training_sync_enabled', undefined],
   ] as const)('dispatches %s with only its own configuration and caches it across accounts', async (name, sender, flag, topic) => {
@@ -87,6 +87,7 @@ describe('one shared notification worker', () => {
     vi.mocked(automaticPushConfiguration).mockResolvedValue({ enabled: true, publicKey: pair.publicKey });
     const registration = { endpoint: 'https://example.notify.windows.com/synthetic' } as never;
     await pushDependencies('morningCheckIn').send(registration, 'payload', 5);
+    expect(automaticPushConfiguration).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(webpush.sendNotification).toHaveBeenCalledWith(registration, 'payload', expect.objectContaining({
       TTL: 5, topic: 'qs-morning-check-in', headers: { 'X-WNS-Type': 'wns/raw', 'X-WNS-TTL': '5' },
     }));

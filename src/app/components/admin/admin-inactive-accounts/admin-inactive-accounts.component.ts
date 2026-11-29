@@ -12,7 +12,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSortModule, type SortDirection } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { firstValueFrom } from 'rxjs';
-import { INACTIVITY_ADMIN_PAGE_SIZE, INACTIVITY_DELETION_LIMIT, INACTIVITY_WARNING_LIMIT, type InactivityAdminResponse,
+import { INACTIVITY_ADMIN_PAGE_SIZE, INACTIVITY_DEFAULT_WARNING_LIMIT, INACTIVITY_DELETION_LIMIT, INACTIVITY_WARNING_LIMIT, type InactivityAdminResponse,
   type InactivityAdminView, type InactivityLoginEntry, type InactivityAdminAccount, type InactivityMode, type InactivityScanStatus, type InactivitySettings } from '@shared/admin-inactivity';
 import { AdminInactivityService, type InactivityLoginDirectory } from '../../../services/admin-inactivity.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
@@ -68,7 +68,7 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
   readonly error = signal('');
   readonly notice = signal('');
   readonly mode = signal<InactivityMode>('off');
-  readonly warningLimit = signal<number | null>(INACTIVITY_WARNING_LIMIT);
+  readonly warningLimit = signal<number | null>(INACTIVITY_DEFAULT_WARNING_LIMIT);
   readonly deletionLimit = signal<number | null>(INACTIVITY_DELETION_LIMIT);
   readonly maximumWarnings = INACTIVITY_WARNING_LIMIT;
   readonly maximumDeletions = INACTIVITY_DELETION_LIMIT;

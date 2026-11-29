@@ -51,12 +51,12 @@ describe('AdminInactivityService', () => {
     expect(functions.call).toHaveBeenCalledTimes(1);
   });
   it('writes only validated settings, revision and attribution', async () => {
-    await service.save(settings, 'admin');
+    await service.save({ ...settings, warningDailyLimit: 300 }, 'admin');
     expect(reference).toHaveBeenCalledWith({}, 'configuration/inactiveAccounts');
-    expect(write).toHaveBeenCalledExactlyOnceWith('settings-ref', { mode: 'warnings-only', warningDailyLimit: 10, deletionDailyLimit: 0,
+    expect(write).toHaveBeenCalledExactlyOnceWith('settings-ref', { mode: 'warnings-only', warningDailyLimit: 300, deletionDailyLimit: 0,
       settingsRevision: 3, settingsUpdatedAt: 'synthetic-server-time', settingsUpdatedBy: 'admin' }, { merge: true });
   });
-  it.each([{ warningDailyLimit: 101 }, { warningDailyLimit: -1 }, { deletionDailyLimit: 26 }, { deletionDailyLimit: 0.5 },
+  it.each([{ warningDailyLimit: 301 }, { warningDailyLimit: -1 }, { deletionDailyLimit: 26 }, { deletionDailyLimit: 0.5 },
     { revision: Number.MAX_SAFE_INTEGER }, { revision: -1 }])('rejects invalid settings %j', async patch => {
     await expect(service.save({ ...settings, ...patch }, 'admin')).rejects.toThrow('Invalid retention settings');
     expect(write).not.toHaveBeenCalled();
