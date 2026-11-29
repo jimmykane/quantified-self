@@ -1,7 +1,7 @@
 import type { Auth } from 'firebase-admin/auth';
 import { FieldPath, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { INACTIVITY_ADMIN_PAGE_SIZE, INACTIVITY_ADMIN_VIEWS, INACTIVITY_DELETION_LIMIT,
+import { INACTIVITY_ADMIN_PAGE_SIZE, INACTIVITY_ADMIN_VIEWS, INACTIVITY_DEFAULT_WARNING_LIMIT, INACTIVITY_DELETION_LIMIT,
     INACTIVITY_MODES, INACTIVITY_WARNING_LIMIT, type InactivityAdminRequest, type InactivityAdminResponse, type InactivityScanStatus } from '../../../shared/admin-inactivity';
 import { toEpochMillis } from '../admin/shared/date.utils';
 import { getUserSubcollectionCountStats } from '../admin/shared/user-collection-count';
@@ -148,7 +148,7 @@ export async function readInactivityAdmin(db: Firestore, auth: Pick<Auth, 'getUs
         return { uid, email: user?.email ?? null, authPresent: !!user, eventCount, queuedAt, acceptedAt: date(doc, 'acceptedAt'),
             deleteAfter: date(doc, 'deleteAfter'), requestedAt: pending ? date(doc, 'createdAt') : null, detail };
     }));
-    const warningDailyLimit = config.get('warningDailyLimit') === undefined ? INACTIVITY_WARNING_LIMIT : config.get('warningDailyLimit');
+    const warningDailyLimit = config.get('warningDailyLimit') === undefined ? INACTIVITY_DEFAULT_WARNING_LIMIT : config.get('warningDailyLimit');
     const deletionDailyLimit = config.get('deletionDailyLimit') === undefined ? INACTIVITY_DELETION_LIMIT : config.get('deletionDailyLimit');
     const revision = config.get('settingsRevision') === undefined ? 0 : config.get('settingsRevision');
     const lastRunFinishedAt = timestampMillis(config.get('lastRun.finishedAt'));

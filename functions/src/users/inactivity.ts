@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Auth } from 'firebase-admin/auth';
 import { FieldPath, FieldValue, Timestamp, type DocumentData, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import type Stripe from 'stripe';
-import { INACTIVITY_DELETION_LIMIT, INACTIVITY_WARNING_LIMIT } from '../../../shared/admin-inactivity';
+import { INACTIVITY_DEFAULT_WARNING_LIMIT, INACTIVITY_DELETION_LIMIT, INACTIVITY_WARNING_LIMIT } from '../../../shared/admin-inactivity';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { acquireBillingLease, releaseBillingLease, type BillingLease } from '../stripe/billing/service';
 import { BillingContention } from '../stripe/billing/model';
@@ -49,8 +49,9 @@ async function validRun(ctx: InactivityContext, tx: Transaction, run: Inactivity
 }
 function consumeBudget(tx: Transaction, config: DocumentSnapshot, kind: 'warnings' | 'deletions', now: number): boolean {
     const maximum = kind === 'warnings' ? INACTIVITY_WARNING_LIMIT : INACTIVITY_DELETION_LIMIT;
+    const defaultLimit = kind === 'warnings' ? INACTIVITY_DEFAULT_WARNING_LIMIT : INACTIVITY_DELETION_LIMIT;
     const configured = config.get(kind === 'warnings' ? 'warningDailyLimit' : 'deletionDailyLimit');
-    const limit = configured === undefined ? maximum : configured;
+    const limit = configured === undefined ? defaultLimit : configured;
     if (!Number.isSafeInteger(limit) || limit < 0 || limit > maximum) throw new Error('invalid_inactivity_limit');
     const day = new Date(now).toISOString().slice(0, 10);
     const sameDay = config.get('budgetDay') === day;

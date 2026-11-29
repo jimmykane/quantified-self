@@ -157,9 +157,10 @@ describe('Admin inactive accounts route', () => {
     fixture.nativeElement.querySelector('.mode-toolbar button').click(); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Initial warnings and final reminders share the warning limit');
     const input = fixture.nativeElement.querySelector('input');
-    input.value = '101'; input.dispatchEvent(new Event('input')); fixture.detectChanges(); await fixture.whenStable();
-    expect(component.warningLimit()).toBe(101); expect(component.canSave()).toBeFalsy();
-    input.value = '10'; input.dispatchEvent(new Event('input')); fixture.detectChanges(); await fixture.whenStable();
+    input.value = '301'; input.dispatchEvent(new Event('input')); fixture.detectChanges(); await fixture.whenStable();
+    expect(component.warningLimit()).toBe(301); expect(component.canSave()).toBeFalsy();
+    input.value = '300'; input.dispatchEvent(new Event('input')); fixture.detectChanges(); await fixture.whenStable();
+    expect(component.warningLimit()).toBe(300);
     expect(component.canSave()).toBeTruthy(); expect(haptics.selection).toHaveBeenCalledTimes(1);
     component.reset(); expect(component.warningLimit()).toBe(100); expect(haptics.selection).toHaveBeenCalledTimes(2);
   });

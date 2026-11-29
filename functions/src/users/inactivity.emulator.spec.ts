@@ -184,6 +184,19 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(episode.deleteAfter).toEqual(deadline);
         expect((await db.doc(`mail/${episode.reminderMailId}`).get()).get('template.data.deletion_deadline')).toBe(formatEmailDateTime(deadline));
     });
+    it('allows a final reminder to use the 300th slot and caps the next initial warning', async () => {
+        await reminderWindow();
+        const other = { ...authUser, uid: uid + '-unwarned' }; owners.push(other.uid);
+        await db.doc(`users/${other.uid}`).set({});
+        auth.getUser.mockImplementation(async id => id === other.uid ? other : authUser);
+        await config().update({ warningDailyLimit: 300, budgetDay: new Date(now).toISOString().slice(0, 10), warnings: 299 });
+        expect(await process()).toBe('queued');
+        expect((await inactivityRef(db, uid).get()).get('reminderMailId')).toBeDefined();
+        expect(await processInactiveAccount(ctx, other.uid, run)).toBe('capped');
+        expect((await inactivityRef(db, other.uid).get()).exists).toBe(false);
+        expect(await overview()).toMatchObject({ settingsValid: true, settings: { warningDailyLimit: 300 }, warningsReserved: 300 });
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+    });
     it('processes a reminder on the first daily sweep in its window after a slightly later prior sweep', async () => {
         await reminderWindow();
         const opens = now;

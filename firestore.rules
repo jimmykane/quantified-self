@@ -848,7 +848,7 @@ service cloud.firestore {
         let d = request.resource.data;
         return isAdmin() && !('impersonatedBy' in request.auth.token)
           && d.mode in ['off', 'dry-run', 'warnings-only', 'enforce']
-          && d.warningDailyLimit is int && d.warningDailyLimit >= 0 && d.warningDailyLimit <= 100
+          && d.warningDailyLimit is int && d.warningDailyLimit >= 0 && d.warningDailyLimit <= 300
           && d.deletionDailyLimit is int && d.deletionDailyLimit >= 0 && d.deletionDailyLimit <= 25
           && d.settingsRevision is int && d.settingsRevision > 0 && d.settingsRevision <= 9007199254740991
           && d.settingsUpdatedAt == request.time && d.settingsUpdatedBy == request.auth.uid;

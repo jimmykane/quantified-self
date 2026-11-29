@@ -75,12 +75,11 @@ It can finish checking notices after Auth discovery is complete. Discovery resum
 If no page fit before timeout, the next batch tries a smaller page down to one account. When a batch makes no progress and has identical work left,
 it schedules one retry at that position. If that retry also makes no progress, the worker records a failed run with
 `continuationStalled` and leaves recovery to the daily job. Discovery skips existing active notices, so an exhausted deletion budget cannot block new warnings. Capped deletions yield their due-queue position until the next daily check so an older backlog
-cannot repeatedly starve newer warning receipts. A global lease prevents overlap. UTC caps are 100 warning emails
-(initial warnings and final reminders combined) and 25 deletion
-initiations per day across retries; `warningDailyLimit`/`deletionDailyLimit` may lower these, including zero, but cannot
-raise them. A timeout can start another batch during the same UTC day. Every batch draws on the same counters.
-A quota stop alone creates no continuation. A warning-capped discovery page waits for the next daily run, while
-unfinished due-notice work can continue independently. Missing limits use those defaults. Invalid limits fail closed.
+cannot repeatedly starve newer warning receipts. A global lease prevents overlap. The UTC-day warning limit covers
+initial warnings and final reminders combined. It defaults to 100 and can be set from 0 to 300. The deletion initiation
+limit defaults to 25 and can be set from 0 to 25. A timeout can start another batch during the same UTC day. Every batch
+draws on the same counters. A quota stop alone creates no continuation. A warning-capped discovery page waits for the
+next daily run, while unfinished due-notice work can continue independently. Missing limits use the defaults. Invalid limits fail closed.
 A cap reservation is not refunded after failure.
 The budget day and queue timestamps use the current transaction attempt's time after eligibility reads, including
 when those reads or a retry cross UTC midnight.

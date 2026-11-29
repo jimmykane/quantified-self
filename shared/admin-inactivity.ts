@@ -2,7 +2,8 @@ export const INACTIVITY_MODES = ['off', 'dry-run', 'warnings-only', 'enforce'] a
 export type InactivityMode = typeof INACTIVITY_MODES[number];
 export const INACTIVITY_ADMIN_VIEWS = ['queued', 'warned', 'cancelled', 'pending-deletion', 'eligible'] as const;
 export type InactivityAdminView = typeof INACTIVITY_ADMIN_VIEWS[number];
-export const INACTIVITY_WARNING_LIMIT = 100;
+export const INACTIVITY_DEFAULT_WARNING_LIMIT = 100;
+export const INACTIVITY_WARNING_LIMIT = 300;
 export const INACTIVITY_DELETION_LIMIT = 25;
 export const INACTIVITY_ADMIN_PAGE_SIZE = 25;
 
