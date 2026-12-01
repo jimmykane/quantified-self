@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Firestore } from 'firebase-admin/firestore';
+import * as logger from 'firebase-functions/logger';
 import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduledWorkoutV1 } from '../../../../../shared/training-plans';
@@ -62,6 +63,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
   };
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     uid = `coros-training-${randomUUID()}`;
     users.push(uid);
     client = vi.fn(async (request: { data?: string; workoutIds?: string }, beforeSend: () => Promise<void>) => {
@@ -105,6 +107,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     expect(batches.size).toBe(1);
     expect(batches.docs[0].data()).toMatchObject({ state: 'accepted', operationKind: 'upsert' });
     expect(batches.docs[0].data().acceptedDeliveryIds).toHaveLength(30);
+    expect(logger.info).toHaveBeenCalledWith('[TrainingDelivery]', {
+      event: 'batch_accepted', provider: 'coros', operation: 'upsert', batchSize: 30,
+      acceptedCount: 30, rejectedCount: 0, unresolvedCount: 0, skippedCount: 0,
+    });
     const claims = await db.collection(COROS_INTEGER_CLAIMS).where('uid', '==', uid).get();
     expect(claims.size).toBe(31);
     expect(claims.docs.every(claim => claim.data().uid === uid)).toBe(true);
@@ -354,6 +360,45 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       .collection('batches').get();
     expect(batches.docs).toHaveLength(1);
     expect(batches.docs[0].data()).toMatchObject({ state: 'rejected', rejectedDeliveryIds: [id] });
+    expect(logger.warn).toHaveBeenCalledWith('[TrainingDelivery]', {
+      event: 'batch_failure', category: 'terminal', provider: 'coros', operation: 'upsert', batchSize: 1,
+      acceptedCount: 0, rejectedCount: 1, unresolvedCount: 0, skippedCount: 0,
+    });
+    expect(logger.info).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_accepted' }));
+  });
+
+  it('reports the committed accepted, rejected and unresolved counts for a mixed withdrawal', async () => {
+    const ids = await seed(3);
+    await processTrainingDelivery(runtime, uid, ids[0]);
+    vi.clearAllMocks();
+    const user = db.collection('users').doc(uid);
+    const refs = ids.map(id => user.collection(DELIVERY_LEDGER).doc(id));
+    const remoteIds = (await db.getAll(...refs)).map(doc => Number(doc.get('actual.ids.workout')));
+    const batch = db.batch();
+    for (const [index, id] of ids.entries()) {
+      batch.update(user.collection('trainingDeliverySettings').doc(`workout_w${index}_coros`), {
+        enabled: false, revision: 2, updatedAtMs: now + 1,
+      });
+      batch.set(db.collection(DELIVERY_QUEUE).doc(id), { uid, kind: 'delivery', deliveryId: id, provider: 'coros',
+        destinationKey: 'destination', operationKind: 'remove', dueAtMs: 0, dispatchToken: randomUUID() });
+    }
+    await batch.commit();
+    client.mockImplementationOnce(async (request, beforeSend) => {
+      await beforeSend();
+      expect(JSON.parse(request.workoutIds).sort()).toEqual([...remoteIds].sort());
+      return { status: 200, body: { result: '0000', data: { successIdList: [remoteIds[0]], failIdList: [remoteIds[1]] } } };
+    });
+
+    await processTrainingDelivery(runtime, uid, ids[0]);
+
+    const settled = await db.getAll(...refs);
+    expect(settled.map(doc => doc.get('status'))).toEqual(['removed', 'failed', 'needs_attention']);
+    expect(settled.map(doc => doc.get('actual') !== null)).toEqual([false, true, true]);
+    expect(logger.warn).toHaveBeenCalledWith('[TrainingDelivery]', {
+      event: 'batch_failure', category: 'uncertain', provider: 'coros', operation: 'remove', batchSize: 3,
+      acceptedCount: 1, rejectedCount: 1, unresolvedCount: 1, skippedCount: 0,
+    });
+    expect(logger.info).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_accepted' }));
   });
 
   it.each([
@@ -395,6 +440,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       .toMatchObject({ status: 'pending', attempt: null, lease: null, issues: [] });
     expect((await db.collection('users').doc(uid).collection('trainingDeliveryState').doc('current')
       .collection('batches').get()).docs[0].data()).toMatchObject({ state: 'superseded' });
+    expect(logger.info).toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({
+      event: 'stale_suppressed', provider: 'coros', affectedCount: 1,
+    }));
+    expect(logger.warn).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_failure' }));
   });
 
   it('suppresses a stale batch when an omitted QS edit arrives before the provider write', async () => {
@@ -489,5 +538,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       .where('state', '==', 'started').limit(1).get();
     expect(late.empty).toBe(false);
     expect((await late.docs[0].ref.collection('lateAcceptances').get()).size).toBe(1);
+    expect(logger.info).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_accepted' }));
+    expect(logger.warn).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_failure' }));
   });
 });

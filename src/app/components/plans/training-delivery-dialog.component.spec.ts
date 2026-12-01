@@ -559,6 +559,49 @@ describe('Training provider delivery controls', () => {
     expect(component.draft()).toBeNull();
     expect(service.preview).not.toHaveBeenCalled();
   });
+  it.each([
+    { scope: 'workout', action: 'send', button: 'Send to COROS', effect: 'enable', existing: false },
+    { scope: 'plan', action: 'configure', button: 'Sync plan with COROS', effect: 'enable', existing: false },
+    { scope: 'plan', action: 'stop', button: 'Stop plan sync', effect: 'remove-future-copies', existing: true },
+    { scope: 'workout', action: 'retry', button: 'Retry workout sync', effect: 'retry', existing: true },
+  ] as const)('uses the existing $scope $action review when COROS is made available in the fixture', async test => {
+    const scopeId = test.scope === 'plan' ? 'p' : 'w';
+    TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: test.scope, id: scopeId, title: 'COROS fixture' } });
+    if (test.scope === 'plan') {
+      TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
+        plans: [{ id: 'p', revision: 2, lifecycle: 'active' }], workouts: [],
+      }), watchWorkoutCompletions: () => of([]) } });
+    }
+    service.isReady.mockImplementation(provider => provider === 'coros');
+    service.isVisible.mockImplementation(provider => provider === 'coros');
+    service.watchScope.mockReturnValue(of({
+      settings: test.existing ? [{ provider: 'coros', enabled: true, revision: 4, timeZone: 'Europe/Helsinki' }] : [],
+      statuses: test.existing ? [{ ...status, provider: 'coros', status: 'provider_unavailable',
+        planId: test.scope === 'plan' ? scopeId : null }] : [],
+    }));
+    service.preview.mockResolvedValue({ ...(await service.preview()), effect: test.effect,
+      settingsRevision: test.existing ? 4 : 0, approvalRequiredCount: 0 });
+    service.preview.mockClear();
+
+    const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent);
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>);
+    const button = buttons.find(item => item.textContent?.trim() === test.button);
+    expect(button).toBeDefined();
+    expect(buttons.some(item => item.textContent?.trim() === 'Check COROS')).toBe(false);
+    expect(service.preview).not.toHaveBeenCalled();
+    button!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const command = expect.objectContaining({ provider: 'coros', scope: test.scope, scopeId, action: test.action,
+      expectedScheduleRevision: 3, expectedScopeRevision: 2, expectedSettingsRevision: test.existing ? 4 : 0 });
+    expect(service.preview).toHaveBeenCalledWith(command, expect.any(Function));
+    expect(service.mutate).not.toHaveBeenCalled();
+    await fixture.componentInstance.confirm();
+    expect(service.mutate).toHaveBeenCalledExactlyOnceWith(command, expect.any(Function));
+    expect(service.check).not.toHaveBeenCalled();
+  });
+
   it.each(['configure', 'send'] as const)('blocks direct COROS plan %s setup', async action => {
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'plan', id: 'p', title: 'Autumn build' } });
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },

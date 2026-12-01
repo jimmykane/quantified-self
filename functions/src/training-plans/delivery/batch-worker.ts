@@ -24,6 +24,13 @@ interface BatchClaim {
   operations: DeliveryOperation[];
 }
 
+interface BatchSettlement {
+  acceptedCount: number;
+  rejectedCount: number;
+  unresolvedCount: number;
+  skippedCount: number;
+}
+
 function batchRef(runtime: DeliveryRuntime, uid: string, batchId: string) {
   return runtime.db.collection('users').doc(uid).collection(DELIVERY_STATE).doc('current').collection('batches').doc(batchId);
 }
@@ -289,14 +296,16 @@ function validateOutcomes(claim: BatchClaim, outcomes: readonly DeliveryBatchOut
 }
 
 async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchClaim,
-  outcomes: readonly DeliveryBatchOutcome[]): Promise<void> {
+  outcomes: readonly DeliveryBatchOutcome[]): Promise<BatchSettlement | null> {
   const byOperation = validateOutcomes(claim, outcomes);
   const providerLabel = PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[claim.provider].label;
   const { db } = runtime;
   const user = db.collection('users').doc(uid);
-  await db.runTransaction(async tx => {
-    if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return;
+  return db.runTransaction(async tx => {
+    if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return null;
     const accepted: string[] = []; const rejected: string[] = []; const unresolved: string[] = [];
+    let supersededCount = 0;
+    let missingCount = 0;
     const documents = await Promise.all(claim.operations.map(operation =>
       tx.get(user.collection(DELIVERY_LEDGER).doc(operation.deliveryId))));
     for (let index = 0; index < claim.operations.length; index++) {
@@ -304,7 +313,10 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
       const outcome = byOperation.get(operation.id)!;
       const doc = documents[index];
       const ref = doc.ref;
-      if (!doc.exists) continue;
+      if (!doc.exists) {
+        missingCount++;
+        continue;
+      }
       const ledger = doc.data() as DeliveryLedgerV1;
       if (ledger.attempt?.id !== operation.id || ledger.lease?.id !== claim.leaseId) {
         const stillSameAttempt = ledger.attempt?.id === operation.id;
@@ -321,7 +333,7 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
           ledger.issues = [`${providerLabel} responded after delivery ownership changed. Review before retrying.`];
           writeDelivery(runtime, tx, uid, ledger);
           tx.delete(db.collection(DELIVERY_QUEUE).doc(operation.deliveryId));
-        }
+        } else supersededCount++;
         unresolved.push(operation.deliveryId);
         continue;
       }
@@ -360,6 +372,14 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
       acceptedDeliveryIds: accepted, rejectedDeliveryIds: rejected, unresolvedDeliveryIds: unresolved,
       completedAtMs: runtime.now(), updatedAtMs: runtime.now() }, { merge: true });
     stageTrainingDeliveryReconciliation(tx, db, uid, documents.filter(doc => doc.exists).map(doc => (doc.data() as DeliveryLedgerV1).workoutId));
+    // Superseded attempts retain journal evidence without changing the current
+    // workout's status. They must not be counted as actionable failures.
+    return {
+      acceptedCount: accepted.length,
+      rejectedCount: rejected.length,
+      unresolvedCount: unresolved.length - supersededCount,
+      skippedCount: supersededCount + missingCount,
+    };
   });
 }
 
@@ -370,8 +390,9 @@ async function rejectBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
   const providerLabel = PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[claim.provider].label;
   const { db } = runtime;
   const user = db.collection('users').doc(uid);
-  await db.runTransaction(async tx => {
-    if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return;
+  const affectedCount = await db.runTransaction(async tx => {
+    if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return 0;
+    let count = 0;
     const documents = await Promise.all(claim.operations.map(operation =>
       tx.get(user.collection(DELIVERY_LEDGER).doc(operation.deliveryId))));
     for (let index = 0; index < claim.operations.length; index++) {
@@ -381,6 +402,7 @@ async function rejectBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
       if (!doc.exists) continue;
       const ledger = doc.data() as DeliveryLedgerV1;
       if (ledger.attempt?.id !== operation.id || ledger.lease?.id !== claim.leaseId) continue;
+      count++;
       ledger.lease = null; ledger.updatedAtMs = runtime.now();
       if (admissionChanged) {
         ledger.attempt = null;
@@ -422,9 +444,17 @@ async function rejectBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
     tx.set(batchRef(runtime, uid, claim.batchId), { state: admissionChanged ? 'superseded' : rejected ? 'rejected' : 'needs_attention',
       failureKind: failure.kind, completedAtMs: runtime.now(), updatedAtMs: runtime.now() }, { merge: true });
     if (admissionChanged) stageTrainingDeliveryReconciliation(tx, db, uid, documents.filter(doc => doc.exists).map(doc => (doc.data() as DeliveryLedgerV1).workoutId));
+    return count;
   });
-  logger.warn('[TrainingDelivery]', { event: 'batch_failure', provider: claim.provider,
-    category: failure.kind, batchSize: claim.operations.length, ...failure.diagnostics });
+  if (!affectedCount) return;
+  const fields = { provider: claim.provider, operation: claim.operationKind,
+    batchSize: claim.operations.length, affectedCount };
+  if (admissionChanged) {
+    logger.info('[TrainingDelivery]', { event: 'stale_suppressed', ...fields });
+  } else {
+    logger.warn('[TrainingDelivery]', { event: 'batch_failure', ...fields,
+      category: failure.kind, ...failure.diagnostics });
+  }
 }
 
 /** Optional provider-neutral batch path. Identity reservation and response
@@ -434,15 +464,24 @@ export async function processTrainingDeliveryBatch(runtime: DeliveryRuntime, uid
   if (!transport.batch) return;
   const claim = await claimBatch(runtime, uid, id, provider, transport);
   if (!claim) return;
+  let committed: BatchSettlement | null;
   try {
     const outcomes = await transport.batch.execute(claim.operations,
       () => markBatchStarted(runtime, uid, claim), async mutating => {
         if (mutating && !await batchAdmission(runtime, uid, claim)) throw new TrainingDeliveryBatchAdmissionChangedError();
       });
-    await acceptBatch(runtime, uid, claim, outcomes);
-    logger.info('[TrainingDelivery]', { event: 'batch_accepted', provider: claim.provider,
-      operation: claim.operationKind, batchSize: claim.operations.length });
+    committed = await acceptBatch(runtime, uid, claim, outcomes);
   } catch (error) {
     await rejectBatch(runtime, uid, claim, error);
+    return;
+  }
+  if (!committed) return;
+  const fields = { provider: claim.provider, operation: claim.operationKind,
+    batchSize: claim.operations.length, ...committed };
+  if (committed.unresolvedCount || committed.rejectedCount) {
+    logger.warn('[TrainingDelivery]', { event: 'batch_failure', ...fields,
+      category: committed.unresolvedCount ? 'uncertain' : 'terminal' });
+  } else if (committed.acceptedCount) {
+    logger.info('[TrainingDelivery]', { event: 'batch_accepted', ...fields });
   }
 }
