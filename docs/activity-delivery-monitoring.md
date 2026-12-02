@@ -510,6 +510,7 @@ The fixed mode allowlist includes `direct` only for `manualUpload` routes. This 
 
 The hourly cleanup function emits a fixed `send_cleanup` completion/failure observation. `qs_activity_delivery_send_cleanup_failures_v1` alerts on two failed runs in three hours, avoiding the delivery-attempt threshold designed for higher volume. The fixed hourly `send_cleanup_runs` heartbeat also alerts after three hours without a sample, including idle runs; activation requires proof of its first positive series. The expanded bundle has 14 metrics and nine policies, with idempotent ownership-preserving application. Retention/source expiry is covered by isolated emulator tests and the private account/generation guards.
 These are emitted outcome observations, not an audit ledger of every invocation.
+A sweep that reaches its four-minute work cutoff reports `completed` if the work it started succeeded. Due work left for the next sweep keeps its existing expiry marker. A failed cleanup still reports `failed`.
 A query/runtime failure before outcome emission is diagnosed through native Function
 errors and the missing-heartbeat policy after its initial series exists.
 
