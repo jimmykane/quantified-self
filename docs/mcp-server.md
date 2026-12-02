@@ -689,6 +689,10 @@ refresh/rescan remain separate release actions; an older catalog must not substi
 COROS Training delivery (#648) uses the shared provider-readiness boundary with no wire-contract change. COROS is
 currently disabled there for the app, Functions runtime and MCP; explicit COROS proposals report unavailable and
 `all_connected` excludes it. Training plan, workout and sync-history UI also omits retained COROS settings/statuses.
+Release-readiness regression tests exercise the existing all-connected preview and confirmation with disabled,
+synthetically ready and incompatible COROS destinations. Ready supported mappings include ordinary informational
+warnings and use the existing native approval. Unsupported and disabled destinations receive no consent. Committed
+batch counts are operational diagnostics and remain outside MCP. No contract or client catalog update is required.
 Compatibility assessment remains local and available because it neither grants consent nor contacts COROS.
 Indoor/Virtual Running, Virtual Cycling, Velomobile, Enduro MTB and Downhill Cycling reuse the existing broad
 `run`/`bike` mapping alongside earlier subtypes. Strict recipe reads preserve their exact canonical sport strings;

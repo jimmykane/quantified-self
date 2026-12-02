@@ -277,7 +277,7 @@ export const PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1: Readonly<
     limits: [
       'At most 30 workouts per push.',
       'Dates from today through one year ahead.',
-      'The partner API documents run, trailRun, bike, swim (pool), and strength only. Running/cycling subtype folds require mapping approval; other recorded-activity modes are not workout-delivery types.',
+      'The partner API documents run, trailRun, bike, swim (pool), and strength only. Supported running/cycling subtype folds are disclosed under normal Send or Enable plan sync consent. Other recorded-activity modes do not establish workout delivery support.',
       'Pool-swim time, distance, and manual steps must have no intensity target; the documented swimming target is stroke, which v1 does not encode.',
       'Strength requires the complete matching prescription: named ordered sets, Reps/Second, optional Rest and fixed equipment weight in kilograms.',
       'Strength delivery has local fixture/emulator evidence only; browser new-send stays Coming soon and live proof remains in #741.',
@@ -287,7 +287,7 @@ export const PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1: Readonly<
     ],
     completionCorrelation: 'Completed workout payloads may carry planWorkoutId.',
     unresolvedGates: [
-      'Enable Training Plan access for the Quantified Self COROS application and prove account-side push, update and deletion before rollout.',
+      'COROS confirmed Training Plan access on December 1, 2026. Verify account-side create, same-ID update, overlapping-window preservation, reschedule and eligible deletion before rollout.',
     ],
     evidence: ['COROS API Reference V2.0.6 (partner document, February 2026)'],
   },

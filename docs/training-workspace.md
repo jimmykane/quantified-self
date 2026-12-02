@@ -1682,7 +1682,7 @@ for distance, swim distance, or pace; QS keeps exact metre/yard/mile input conve
 display value or Sports Lib's approximate metres-to-miles helper for canonical storage. Pace inputs require the Faster
 value to be no greater than the Slower value; the editor does not silently reorder an inverted range. Tiny positive canonical values remain positive when displayed for editing rather
 than rounding to zero. No recipe field, schedule history or stored workout requires migration. Garmin and Suunto consume
-canonical metres directly; COROS applies its existing documented integer-metre rounding and degradation approval;
+canonical metres directly; COROS applies its documented integer-metre rounding with a mapping warning;
 Wahoo's dated Workout delivery still rejects distance-ended recipes because its required complete exact timed duration is unavailable, even when prescription analysis can estimate a range.
 
 The shared `WorkoutTargetsEditorComponent` and `planned-workout-target-editor.helper.ts` expose all existing v1
@@ -3453,7 +3453,7 @@ the unit and Rules suites. Use `npm run test:rules` for owner/cross-user/write/i
 `training-delivery-dialog.component.spec.ts`, `training-delivery.service.spec.ts` and the existing Plans/calendar suites.
 Build Functions and run `npm --prefix functions run secrets:check`; Suunto's reused API credentials are described below.
 Deploy indexes/Functions and any receipt TTL policy only with separate approval. Provider-specific integration tests
-are recorded in completed #647, #649 and #650; COROS entitlement/live proof remains #648/#741. Exact-marker completion
+are recorded in completed #647, #649 and #650; COROS live lifecycle proof remains #648/#741. Exact-marker completion
 is complete in #651; fallback/manual matching and audited unlink/relink are out of scope. Sports Lib extraction remains #654.
 
 For isolated visual QA, create a temporary directory and set `TRAINING_DELIVERY_QA_DIR` to it when running
@@ -3529,7 +3529,7 @@ The separate certification/evaluation ticket #698 is retired; it is not an enabl
 backend delivery switches enabled and no exact-UID production gate. COROS is `blocked-contract` with `deliveryEnabled:
 false` for every account; its production transport is not bound and its Training controls/summaries are hidden. Offline
 verification does not constitute a real provider request or device result. Existing COROS preferences and records remain
-stored but inactive until a deliberate rollout. COROS entitlement/live proof remains in #648/#741.
+stored but inactive until a deliberate rollout. COROS live lifecycle proof remains in #648/#741.
 Garmin, Wahoo and Suunto delivery evidence is recorded in the
 completed provider tickets; #655 retains remaining operational work. The
 ignored local Garmin Training API V2 and COROS API Reference PDFs remain evidence only and are never committed.
@@ -3744,9 +3744,8 @@ digests/fixtures are unchanged. After permanent source deletion, transport withd
 recreating or requiring a companion; existing source records still require valid matching details. Only unexecuted
 today/future copies are eligible, even with explicit past-cleanup opt-in. Synthetic production-policy/HTTP/demo-Firestore tests cover standalone/active-plan create, update,
 reschedule, duplicate/concurrent dispatch, uncertain acceptance, reconnect, owner/account isolation and deletion fencing.
-Live COROS entitlement, push/update/delete and app/watch evidence are deliberately omitted from this implementation
-at the owner's request and remain unchecked in #741. The adapter remains implemented but the shared production/runtime
-admission flag is disabled.
+COROS confirmed application entitlement on December 1, 2026. A live strength push, load-only update, reschedule,
+eligible delete and app/watch observation remain pending in #741. The shared runtime admission flag remains disabled.
 
 Inbound COROS `planWorkoutId` is matched only to the exact positive partner workout ID under the same active account and
 credential authority. Webhook and history imports use the same transaction: one unambiguous root workout can write the
@@ -3762,12 +3761,10 @@ COROS uses the same shared readiness boundary as the other providers; there is n
 report it unavailable. The browser omits COROS from plan, workout and sync-history provider rows and summaries, including
 retained settings and statuses. Existing preferences, ledgers and projections remain stored but inactive; reconciliation
 cannot send, update, retry or remove COROS artifacts until a deliberate rollout re-enables the shared boundary. Connecting
-COROS alone still does not opt in or send a workout. Ordinary authorized
-live evidence is still required for Training entitlement, repeated-ID update, overlapping-window
-preservation, reschedule, eligible delete, completion callback/history correlation and COROS app/watch behavior before
-those behaviors can be claimed as verified. Implementation, tests or deployment do not constitute that evidence.
+COROS alone still does not opt in or send a workout. Provider-confirmed entitlement is separate from the pending
+account-side push, update, overlapping-window, reschedule, withdrawal, completion and app/watch checks below.
 
-MCP impact: no wire-contract change, with an intentional provider-availability change. The shared disabled flag is
+MCP impact: no wire-contract or provider-availability change in the readiness work. The shared disabled flag is
 consulted by the app, production runtime and MCP: explicit COROS delivery proposals are unavailable and `all_connected`
 excludes COROS. `get_planned_workout` still returns
 the exact authored Sports Lib activity type, while `get_training_sync_status` exposes only existing sanitized statuses
@@ -3779,6 +3776,47 @@ local exact/unsupported results. Existing delivery preview/apply use that same a
 and delivery grants, native/app confirmation, revision/expiry checks and idempotency. Preview performs no provider I/O.
 No tool, schema, annotation, scope, permission, provider action or private transport field is added. This is mapping
 implementation, not cloud acceptance, watch receipt or completed-activity proof.
+
+##### COROS release readiness (#648)
+
+The existing batch worker reports committed per-workout results as aggregate counts. A response with rejections or
+unresolved items produces a batch failure observation with the accepted, rejected and unresolved counts. A stale
+attempt retained solely as private evidence is recorded as skipped in the batch journal. A fully superseded batch
+produces no delivery outcome and leaves newer work alone. If Firestore commits a settlement but its acknowledgement
+is lost, the failure handler preserves that settlement once the batch no longer owns any attempts. Account-deletion
+skips produce no delivery outcome. The existing Training provider-failure and access policies include COROS in their source definitions.
+See [Training delivery production monitoring](#training-delivery-production-monitoring) for rollout and log semantics.
+Monitoring coverage is **covered in source**. Applying and verifying the monitoring bundle in production is tracked
+in #648 and requires release approval.
+
+The current app and MCP review flows keep the ordinary Send or Enable plan sync confirmation. Demo tests use an
+injected transport to cover an active plan with mixed compatible and unsupported workouts, definite access rejection
+and explicit Retry, and Stop. MCP all-connected Send includes COROS only when runtime readiness and recipe compatibility
+allow it. Preview and confirmation use the existing independent grants and revision-bound approval. The background worker
+owns provider I/O. Browser and MCP projections keep their existing safe fields. The browser hides COROS while the shared
+production flag is false.
+
+Pending live checks for the same #648 rollout, with separately authorized test data:
+
+1. Establish one accepted Send, then edit the same workout and verify a single copy with the new recipe.
+2. Push a later batch whose date range overlaps an existing, omitted workout. Inspect the COROS calendar and verify all
+   expected copies remain. If the omitted workout disappears, stop and resolve date-window semantics before rollout.
+3. Move the first workout to a new date and verify it leaves the original date. Stop sync on an eligible future,
+   unexecuted copy and verify withdrawal without touching neighboring workouts.
+4. Perform a scheduled workout and verify its exact marker links one imported activity through webhook and history
+   replay. Check COROS app visibility and watch availability separately, with the observed device/app versions. Use
+   #741 for named exercises, reps and timed holds, kilogram loads, rests and a load-only edit.
+
+Draft user-facing copy for release after approval. Keep the existing **Coming soon** copy until activation.
+
+- **Help:** “Connected Pro members can enable COROS sync on an active plan or send a standalone workout. QS sends
+  compatible workouts as dated entries in the COROS calendar. Check the COROS app and sync your watch there. QS
+  reports COROS acceptance and cannot verify watch availability or automatically restore a missing copy.”
+- **Privacy:** “When you send a planned workout or enable COROS plan sync, we share its title, supported recipe,
+  scheduled date and the partner identifiers needed to update or withdraw the copy. QS keeps delivery records private.
+  Stop sync can request removal of eligible future, unexecuted copies while COROS access is still connected.”
+- **Integration page:** “Send a standalone workout or sync compatible upcoming workouts from your active Quantified Self
+  plan to the COROS training calendar. Review provider adjustments before enabling sync. Manage device sync in COROS.”
 
 #### SuuntoPlus Guide delivery (#650)
 
@@ -5052,7 +5090,7 @@ workout consent. Use the normal owner-selected Stop/disconnect/deletion workflow
 they are not deployment rollback mechanisms. Completed Garmin adapter, pool, strength, exact-completion and schedule-repair
 evidence is retained in #647, #733, #782, #651 and #703. Production monitoring, opened/closed alert-email delivery and
 the lifecycle/retention regression-evidence audit are complete in #655. Current browser sync-settings release/Check
-verification is recorded in completed #812; COROS entitlement and strength live proof remain #648/#741, and neutral Sports Lib
+verification is recorded in completed #812; COROS lifecycle and strength live proof remain #648/#741, and neutral Sports Lib
 extraction remains #654.
 
 The release audit reuses recorded account/device observations rather than inducing production failures. Shared and
@@ -5574,7 +5612,7 @@ with `--maxWorkers=1 --fileParallelism=false` inside
 8081/9199 ports. Never run bulk/destructive tests against a Functions-only emulator connected to live Firestore.
 For future separately approved releases, deploy required Rules/indexes and delivery callables, workers and dispatchers
 before a frontend that depends on them. Garmin/Wahoo/Suunto delivery and exact-completion proofs are recorded in completed
-#647, #649, #650 and #651; COROS remains disabled with entitlement/live proof in #648/#741. Sports Lib extraction remains
+#647, #649, #650 and #651; COROS remains disabled with live lifecycle proof in #648/#741. Sports Lib extraction remains
 #654 and outstanding operational work #655. This guide is not deployment or provider-enablement authorization.
 
 ### Garmin workout/calendar adapter (#647)
@@ -10259,7 +10297,10 @@ Google Cloud Logging supplies fourteen versioned `qs_training_*_v1` metrics for 
 not gauges or cumulative counts. Only fixed provider/event/category labels are extracted. Existing worker logs provide
 acceptance/failure, worker-attempt latency, retry-related failures and stale suppression; verification logs provide check
 outcomes/latency; cleanup logs provide failure observations. Retry-related failures are not scheduled-retry counts,
-stale suppression is expected version protection, and COROS batch events count batches rather than individual workouts.
+stale suppression is expected version protection. COROS batch events count committed batch outcomes, while logs
+include bounded accepted/rejected/unresolved/skipped workout counts when individual results are available.
+Mixed outcomes are classified as uncertain when any current item needs review and terminal for definite rejections.
+A superseded batch or account-deletion skip does not count as a provider failure.
 Recovered acceptance and COROS batches do not currently carry comparable worker latency and are excluded from that chart.
 Cloud Tasks HTTP success can occur after the worker persisted a provider failure; it is not provider acceptance.
 
@@ -10275,16 +10316,16 @@ Initial alert thresholds (tune after observing actual volume):
 | --- | --- | --- |
 | Sustained dispatch backlog | At least four samples per 5 minutes with due work delayed ≥15 minutes, sustained for 10 minutes | Error |
 | Repeated wake-up or dispatch failures | At least three dispatch failures or three failed lifecycle wake-ups in 10 minutes | Error |
-| Provider failure surge | At least ten retryable/terminal/uncertain failures in 10 minutes across live providers | Error |
-| Provider access or scope failures | At least five permission/provider-access failures in 10 minutes across live providers | Warning |
+| Provider failure surge | At least ten retryable/terminal/uncertain failures in 10 minutes across monitored providers | Error |
+| Provider access or scope failures | At least five permission/provider-access failures in 10 minutes across monitored providers | Warning |
 | Training cleanup failures | At least one cleanup failure observation in 10 minutes | Warning |
 | Queue telemetry unavailable | At least two failed/incomplete samples in 10 minutes, or no queue-health sample for 30 minutes | Warning |
 
-Single-user disconnects and expected horizon deferrals do not page through the provider-failure policy. COROS is excluded
-from the two provider policies while its new-send UI remains blocked; global dispatch health still includes any retained
-queue work. Provider/category restrictions use `one_of(...)` membership joined with `AND`: Monitoring rejects mixed
-`AND`/`OR` metric-label restrictions even with parentheses. These exact provider/category sets were verified against
-the live read-only time-series API during activation; offline fixture tests do not replace API acceptance.
+Single-user disconnects and expected horizon deferrals do not page through the provider-failure policy. The two
+source-controlled provider policies include Garmin, COROS, Wahoo and Suunto. The revised membership needs approved
+production apply and readback. Global dispatch health includes retained queue work. Provider/category restrictions use
+`one_of(...)` membership joined with `AND`: Monitoring rejects mixed `AND`/`OR` metric-label restrictions even with
+parentheses. The previously deployed sets were verified against the read-only time-series API during activation.
 Missing threshold data evaluates inactive, not healthy evidence; a separate heartbeat-absence condition
 detects missing telemetry after a time series exists. Initial activation must explicitly verify the first sample.
 Log ingestion can lag by several minutes; alerts are not instantaneous and thresholds use multi-minute windows.
