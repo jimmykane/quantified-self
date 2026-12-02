@@ -3781,8 +3781,10 @@ implementation, not cloud acceptance, watch receipt or completed-activity proof.
 
 The existing batch worker reports committed per-workout results as aggregate counts. A response with rejections or
 unresolved items produces a batch failure observation with the accepted, rejected and unresolved counts. A stale
-attempt retained solely as private evidence does not count as a current failure. Account-deletion skips produce no
-delivery outcome. The existing Training provider-failure and access policies include COROS in their source definitions.
+attempt retained solely as private evidence is recorded as skipped in the batch journal. A fully superseded batch
+produces no delivery outcome and leaves newer work alone. If Firestore commits a settlement but its acknowledgement
+is lost, the failure handler preserves that settlement once the batch no longer owns any attempts. Account-deletion
+skips produce no delivery outcome. The existing Training provider-failure and access policies include COROS in their source definitions.
 See [Training delivery production monitoring](#training-delivery-production-monitoring) for rollout and log semantics.
 Monitoring coverage is **covered in source**. Applying and verifying the monitoring bundle in production is tracked
 in #648 and requires release approval.

@@ -337,6 +337,44 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       .toMatchObject({ status: 'needs_attention', actual: null, attempt: { progress: { state: 'started' } } });
   });
 
+  it('preserves the committed acceptance if the settlement transaction loses its acknowledgement', async () => {
+    const [id] = await seed(1);
+    const runTransaction = db.runTransaction.bind(db);
+    const transaction = vi.spyOn(db, 'runTransaction');
+    let acknowledgementLost = false;
+    client.mockImplementationOnce(async (request, beforeSend) => {
+      await beforeSend();
+      const { StartDate, EndDate } = JSON.parse(request.data);
+      transaction.mockImplementationOnce(async (update, options) => {
+        await runTransaction(update, options);
+        acknowledgementLost = true;
+        throw new Error('Synthetic loss of the settlement acknowledgement');
+      });
+      return { status: 200, body: { result: '0000', data: { StartDate, EndDate } } };
+    });
+
+    try {
+      await processTrainingDelivery(runtime, uid, id);
+    } finally {
+      transaction.mockRestore();
+    }
+
+    expect(acknowledgementLost).toBe(true);
+    const user = db.collection('users').doc(uid);
+    const ledger = user.collection(DELIVERY_LEDGER).doc(id);
+    expect((await ledger.get()).data()).toMatchObject({ status: 'delivered', attempt: null, lease: null });
+    expect((await ledger.collection('attempts').get()).docs.map(doc => doc.get('state'))).toEqual(['accepted']);
+    const batches = await user.collection('trainingDeliveryState').doc('current').collection('batches').get();
+    expect(batches.docs.map(doc => doc.data())).toEqual([
+      expect.objectContaining({ state: 'accepted', acceptedDeliveryIds: [id] }),
+    ]);
+    expect(batches.docs[0].get('failureKind')).toBeUndefined();
+    expect((await db.collection(DELIVERY_QUEUE).doc(id).get()).exists).toBe(false);
+    await processTrainingDelivery(runtime, uid, id);
+    expect(client).toHaveBeenCalledOnce();
+    expect(logger.warn).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_failure' }));
+  });
+
   it('reports a rejected upsert as an acceptance failure rather than a removal failure', async () => {
     const [id] = await seed(1);
     const base = transport;
@@ -538,6 +576,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       .where('state', '==', 'started').limit(1).get();
     expect(late.empty).toBe(false);
     expect((await late.docs[0].ref.collection('lateAcceptances').get()).size).toBe(1);
+    const journal = await user.collection('trainingDeliveryState').doc('current').collection('batches').get();
+    expect(journal.docs.map(doc => doc.data())).toEqual([expect.objectContaining({
+      state: 'superseded', acceptedDeliveryIds: [], rejectedDeliveryIds: [], unresolvedDeliveryIds: [],
+      skippedDeliveryIds: [id],
+    })]);
     expect(logger.info).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_accepted' }));
     expect(logger.warn).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_failure' }));
   });

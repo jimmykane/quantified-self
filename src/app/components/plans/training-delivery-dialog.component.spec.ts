@@ -560,10 +560,10 @@ describe('Training provider delivery controls', () => {
     expect(service.preview).not.toHaveBeenCalled();
   });
   it.each([
-    { scope: 'workout', action: 'send', button: 'Send to COROS', effect: 'enable', existing: false },
-    { scope: 'plan', action: 'configure', button: 'Sync plan with COROS', effect: 'enable', existing: false },
-    { scope: 'plan', action: 'stop', button: 'Stop plan sync', effect: 'remove-future-copies', existing: true },
-    { scope: 'workout', action: 'retry', button: 'Retry workout sync', effect: 'retry', existing: true },
+    { scope: 'workout', action: 'send', button: 'Send to COROS', confirm: 'Send workout', effect: 'enable', existing: false },
+    { scope: 'plan', action: 'configure', button: 'Sync plan with COROS', confirm: 'Enable plan sync', effect: 'enable', existing: false },
+    { scope: 'plan', action: 'stop', button: 'Stop plan sync', confirm: 'Stop plan sync', effect: 'remove-future-copies', existing: true },
+    { scope: 'workout', action: 'retry', button: 'Retry workout sync', confirm: 'Request recovery', effect: 'retry', existing: true },
   ] as const)('uses the existing $scope $action review when COROS is made available in the fixture', async test => {
     const scopeId = test.scope === 'plan' ? 'p' : 'w';
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: test.scope, id: scopeId, title: 'COROS fixture' } });
@@ -579,9 +579,9 @@ describe('Training provider delivery controls', () => {
       statuses: test.existing ? [{ ...status, provider: 'coros', status: 'provider_unavailable',
         planId: test.scope === 'plan' ? scopeId : null }] : [],
     }));
-    service.preview.mockResolvedValue({ ...(await service.preview()), effect: test.effect,
-      settingsRevision: test.existing ? 4 : 0, approvalRequiredCount: 0 });
-    service.preview.mockClear();
+    service.preview.mockResolvedValue({ schemaVersion: 1, available: true, connection: 'connected', hasPro: true,
+      timeZone: 'Europe/Helsinki', effect: test.effect, settingsRevision: test.existing ? 4 : 0, eligibleCount: 1,
+      warningCount: 0, approvalRequiredCount: 0, issues: [], approvalDigest: null });
 
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent);
     fixture.detectChanges();
@@ -597,7 +597,11 @@ describe('Training provider delivery controls', () => {
       expectedScheduleRevision: 3, expectedScopeRevision: 2, expectedSettingsRevision: test.existing ? 4 : 0 });
     expect(service.preview).toHaveBeenCalledWith(command, expect.any(Function));
     expect(service.mutate).not.toHaveBeenCalled();
-    await fixture.componentInstance.confirm();
+    const confirmation = Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button') as NodeListOf<HTMLButtonElement>)
+      .find(item => item.textContent?.trim() === test.confirm);
+    expect(confirmation?.disabled).toBe(false);
+    confirmation!.click();
+    await fixture.whenStable();
     expect(service.mutate).toHaveBeenCalledExactlyOnceWith(command, expect.any(Function));
     expect(service.check).not.toHaveBeenCalled();
   });

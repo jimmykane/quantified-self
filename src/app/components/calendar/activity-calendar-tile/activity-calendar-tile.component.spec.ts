@@ -472,7 +472,9 @@ describe('ActivityCalendarTileComponent', () => {
     expect(haptics.selection).toHaveBeenCalledOnce();
   });
 
-  it('does not repeat Today health or read it until another date is selected', async () => {
+  it('reads past day health without repeating Today health at the start of a month', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 1, 12));
     const fixture = TestBed.createComponent(ActivityCalendarTileComponent);
     fixture.componentRef.setInput('user', user);
     fixture.componentRef.setInput('dayContextEnabled', true);
@@ -482,13 +484,22 @@ describe('ActivityCalendarTileComponent', () => {
     expect(fixture.nativeElement.querySelector('.calendar-day-context-health')).toBeNull();
     expect(watchHealth).not.toHaveBeenCalled();
 
+    const futureDay = fixture.componentInstance.calendarModel().months[0].days
+      .find(day => day.dateKey === '2026-12-02')!;
+    fixture.componentInstance.openDay(futureDay, false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.calendar-day-context-health')).toBeNull();
+    expect(watchHealth).not.toHaveBeenCalled();
+
+    fixture.componentInstance.navigateMonth(-1);
+    fixture.detectChanges();
     const earlierDay = fixture.componentInstance.calendarModel().months[0].days
-      .find(day => day.inPrimaryPeriod && !day.isToday)!;
-    fixture.componentInstance.openDay(earlierDay);
+      .find(day => day.dateKey === '2026-11-30')!;
+    fixture.componentInstance.openDay(earlierDay, false);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.calendar-day-context-health')).toBeTruthy();
-    expect(watchHealth).toHaveBeenCalledWith(user.uid, earlierDay.dateKey, expect.any(Number), expect.any(AbortSignal));
+    expect(watchHealth).toHaveBeenLastCalledWith(user.uid, earlierDay.dateKey, expect.any(Number), expect.any(AbortSignal));
   });
 
   it('shows every planned workout in the scrollable dashboard day panel', async () => {
