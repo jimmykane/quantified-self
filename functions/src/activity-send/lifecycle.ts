@@ -12,7 +12,8 @@ import { projectSendQueue, sendOperationNeedsAdmission } from './policy';
 import { getUserDeletionGuardState } from '../shared/user-deletion-guard';
 import { recordActivitySendCleanup } from '../activity-sync/monitoring';
 
-const SEND_CLEANUP_BATCH_BUDGET_MS = 4 * 60_000;
+const SEND_CLEANUP_BUDGET_MS = 4 * 60_000;
+const RESERVATION_BUDGET_WITH_DUE_BATCHES_MS = 60_000;
 const RETIRED_SOURCE_CONCURRENCY = 4;
 
 /** Stop is durable even when its callable reply or an intermediate storage cleanup fails. */
@@ -213,13 +214,15 @@ export async function cleanupSendSources(op: admin.firestore.DocumentReference, 
   }
 }
 export async function cleanupExpiredSends(now = Date.now()): Promise<void> {
-  const stopStartingAt = performance.now() + SEND_CLEANUP_BATCH_BUDGET_MS;
-  const canStartCleanup = () => performance.now() < stopStartingAt;
+  const startedAt = performance.now();
+  const stopStartingAt = startedAt + SEND_CLEANUP_BUDGET_MS;
   const expired = await admin.firestore().collectionGroup('activitySendOperations').where('cleanupAfter', '<=', Timestamp.fromMillis(now)).limit(100).get();
+  // Reservation reconciliation runs first. Give due batches time even under a steady reservation backlog.
+  const stopStartingReservationsAt = expired.empty ? stopStartingAt : startedAt + RESERVATION_BUDGET_WITH_DUE_BATCHES_MS;
   let failed = 0;
-  try { await cleanupSendUploadReservations(now, undefined, canStartCleanup); } catch { failed++; }
+  try { await cleanupSendUploadReservations(now, undefined, () => performance.now() < stopStartingReservationsAt); } catch { failed++; }
   for (const op of expired.docs) {
-    if (!canStartCleanup()) break;
+    if (performance.now() >= stopStartingAt) break;
     try {
       await cleanupSendSources(op.ref, op.data().state === 'confirmed');
       const uid = op.ref.parent.parent!.id;

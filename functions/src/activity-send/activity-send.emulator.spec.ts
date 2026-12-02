@@ -1129,26 +1129,29 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     expect((await next.get()).data()?.sourceExpired).toBe(true);
     expect(state.files.size).toBe(0);
   });
-  it('shares the cutoff with orphan reservation cleanup and resumes both kinds of work on the next sweep', async () => {
+  it.each([true, false])('budgets reservation cleanup and leaves deferred reservations due (expired batches waiting: %s)', async batchesDue => {
     const now = Date.now();
-    const op = await seedExpiredFileSend(id, now - 1, { a: 0 });
+    const op = batchesDue ? await seedExpiredFileSend(id, now - 1, { a: 0 }) : undefined;
     const digest = 'a'.repeat(64);
-    const markers = await Promise.all(['first', 'next'].map(async (rowID, index) => {
+    const [first, next, last] = await Promise.all(['first', 'next', 'last'].map(async (rowID, index) => {
       const batchID = 'orphans';
       const path = `users/${uid}/activitySendSources/${batchID}/${rowID}.fit`;
       const marker = sendUploadCleanupRef(path);
-      await marker.set({ version: 1, userID: uid, batchID, rowID, path, digest, cleanupAfter: Timestamp.fromMillis(now - 2 + index) });
+      await marker.set({ version: 1, userID: uid, batchID, rowID, path, digest, cleanupAfter: Timestamp.fromMillis(now - 3 + index) });
       return marker;
     }));
     const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
-    cleanupState.beforeMetadata = async () => { clock.mockReturnValue(4 * 60_000); };
+    cleanupState.beforeMetadata = async path => {
+      if (path.endsWith('/orphans/first.fit')) clock.mockReturnValue(60_000);
+      if (path.endsWith('/orphans/next.fit')) clock.mockReturnValue(4 * 60_000);
+    };
     try { await cleanupExpiredSends(now); } finally { clock.mockRestore(); cleanupState.beforeMetadata = undefined; }
-    expect((await markers[0].get()).exists).toBe(false);
-    expect((await markers[1].get()).get('leaseUntil')).toBeUndefined();
-    expect((await op.get()).data()?.sourceExpired).toBeUndefined();
+    expect((await first.get()).exists).toBe(false);
+    expect((await next.get()).exists).toBe(batchesDue);
+    expect((await last.get()).get('cleanupAfter').toMillis()).toBe(now - 1);
+    if (op) expect((await op.get()).get('sourceExpired')).toBe(true);
     await cleanupExpiredSends(now);
-    expect((await markers[1].get()).exists).toBe(false);
-    expect((await op.get()).data()?.sourceExpired).toBe(true);
+    expect((await db.collection(SEND_UPLOAD_CLEANUP_COLLECTION).get()).empty).toBe(true);
   });
   it.each(['public', 'private'] as const)('retains the expiry marker after partial %s history pruning and resumes nested cleanup', async target => {
     const queue = await confirm(); await queue.ref.update({ destinationUploadID: 'accepted-canary' });
