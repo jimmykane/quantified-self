@@ -265,6 +265,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 
 ## Architecture documentation
 
+- [Production log triage](docs/production-log-triage.md)
 - [Standard and Declarative Web Push, activity sync/delivery alerts, history-import results and activation](docs/web-push-notifications.md)
 
 - [Analytics collection, attribution boundaries, and rollout checks](docs/analytics-attribution.md)
