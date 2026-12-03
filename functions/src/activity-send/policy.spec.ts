@@ -45,7 +45,23 @@ describe('activity send safety', () => {
     expect(projectSendQueue({ processed: false, retryCount: 2 })).toMatchObject({ status: 'retrying', recovery: 'none' });
     expect(projectSendQueue({ processed: true, retryCount: 2, resultStatus: 'manual_reconciliation_required' })).toMatchObject({ status: 'needs_action', recovery: 'review_provider' });
   });
-  it('never offers resend for uncertain acceptance', () => expect(projectSendQueue({ processed: true, providerOperationStartedAt: 1 })).toMatchObject({ recovery: 'review_provider' }));
+  it('never offers resend for uncertain acceptance', () => expect(projectSendQueue({ processed: true, providerOperationStartedAt: 1 })).toMatchObject({
+    recovery: 'review_provider',
+    message: 'Acceptance is unknown. Check the provider before sending another copy.',
+  }));
+  it('explains a terminal authorization rejection without offering resend for a claimed upload', () => {
+    expect(projectSendQueue({
+      processed: true,
+      resultStatus: 'skipped',
+      skippedReason: 'destination_auth_failed',
+      providerOperationStartedAt: 1,
+      destinationUploadID: null,
+    })).toEqual({
+      status: 'needs_action',
+      recovery: 'review_provider',
+      message: 'Authorization with the destination failed. Review the connection in Connections.',
+    });
+  });
   it('does not offer connection resume for a paused provider claim with no accepted identifier', () => expect(projectSendQueue({ deferredReason: 'service_reconnect_required', providerOperationStartedAt: 1, processed: false })).toMatchObject({ recovery: 'review_provider' }));
   it('checks accepted operations instead of resending', () => expect(projectSendQueue({ processed: true, destinationUploadID: 'private-canary' })).toMatchObject({ recovery: 'check_status' }));
   it('offers conditional recovery after confirmed processing failure without promising an available retry', () => {
