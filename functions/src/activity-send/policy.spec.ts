@@ -49,7 +49,7 @@ describe('activity send safety', () => {
     recovery: 'review_provider',
     message: 'Acceptance is unknown. Check the provider before sending another copy.',
   }));
-  it('explains a terminal authorization rejection without offering resend for a claimed upload', () => {
+  it('explains a terminal authorization rejection without directing the user to reconnect or resend', () => {
     expect(projectSendQueue({
       processed: true,
       resultStatus: 'skipped',
@@ -59,7 +59,7 @@ describe('activity send safety', () => {
     })).toEqual({
       status: 'needs_action',
       recovery: 'review_provider',
-      message: 'Authorization with the destination failed. Review the connection in Connections.',
+      message: 'The destination could not authorize this upload.',
     });
   });
   it('does not offer connection resume for a paused provider claim with no accepted identifier', () => expect(projectSendQueue({ deferredReason: 'service_reconnect_required', providerOperationStartedAt: 1, processed: false })).toMatchObject({ recovery: 'review_provider' }));
