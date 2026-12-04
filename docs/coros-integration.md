@@ -443,16 +443,11 @@ HTTP 408, 429, 5xx, and transient transport failures are retryable. Authenticati
 
 ## Training delivery
 
-The ignored local COROS API Reference V2.0.6 (February 2026) is available for development but is never committed. The
-versioned capability matrix, serializer and transport live under `functions/src/training-plans/`. COROS Training delivery
-has no per-UID backend allowlist. It is disabled for every account at the shared frontend/backend admission boundary:
-the production runtime binds no COROS Training transport, MCP delivery previews report it unavailable, and the browser
-omits COROS from plan, workout and sync-history controls/summaries. Existing preferences, ledgers and status projections
-remain stored but inactive; reconciliation cannot send, update, retry or remove a COROS planned workout until a deliberate
-rollout re-enables the shared boundary. COROS confirmed Training Plan API access for the existing production
-application on December 1, 2026. Account-side lifecycle evidence is still tracked in #648. COROS activity/history,
-Sleep, Health, FIT activity upload, activity sync and route delivery use their separate existing workflows. Workout
-delivery requires its own opt-in. Provider calls and deployment require separate approval.
+The capability matrix lives in `shared/planned-workout-providers.ts`; the serializer and transport live under
+`functions/src/training-plans/`. COROS Training delivery uses the shared frontend/backend rollout switch, with eligible
+connected Pro members able to opt in from active plans or send standalone workouts. The worker rechecks consent and
+account authority. COROS confirmed Training Plan API access for the existing application on December 1, 2026.
+Activity/history, Sleep, Health, FIT activity upload, activity sync and route delivery use separate workflows.
 
 The adapter sends form-encoded requests only to `POST /coros/tp/list/push` and
 `POST /coros/tp/workout/deleteById`, using the existing COROS OAuth client ID/secret and canonical pinned account.
@@ -479,10 +474,12 @@ The broader inbound activity `mode`/`subMode` catalog is not an outbound workout
 [custom-workout help](https://support.coros.com/hc/en-us/articles/47285577958932-Create-Custom-Workouts-in-Your-COROS-App)
 also lists newer native app modes, but does not supply partner `WorkoutType` mappings for them. Serializer compatibility,
 mixed-batch payload and strict MCP read tests cover the six new running/cycling subtype folds. They do not prove
-account-side acceptance, app/watch receipt or completion, and leave the disabled delivery boundary unchanged.
+app/watch receipt or completion for those individual mappings.
 
-Push acceptance requires a returned date range covering the submitted batch. Delete success/failure lists are applied
-per workout. Result `30009` reports unavailable COROS Training access without asking for reconnect; `5006` requires
+Push acceptance requires a returned date range covering the submitted batch. If the [§6.1 response](https://github.com/coroslab/coros-open-api/blob/main/api-reference.md#61-receiving-the-training-schedule-from-the-third-party-platform)
+reports a submitted ID in `deletedIds`, the worker leaves that workout unresolved and can accept unaffected entries.
+Malformed, duplicate or out-of-batch IDs make the acknowledgement uncertain and block automatic replay. Retained
+artifacts and prior accepted revisions remain evidence. Explicit delete success/failure lists resolve per workout. Result `30009` reports unavailable COROS Training access without asking for reconnect; `5006` requires
 reconnect. Actual retry delays are honored only when COROS returns them; the Training adapter adds no speculative quota
 or throttling layer. Existing connections with both credential-generation fields absent remain valid, as do equal
 present generations; one-sided or conflicting generations fail closed.
@@ -494,11 +491,11 @@ collisions, account changes and conflicting links remain unlinked. Event deletio
 requeues reconciliation. #651 completed exact-marker matching and sanitized MCP completion reads. Fallback/manual
 matching is outside that contract.
 
-COROS documents no planned-workout read/list endpoint. There is no Check COROS action, deletion inference or automatic
-recreation. Separately authorized live evidence is still required for initial Send, repeated-ID update,
-overlapping-window preservation, reschedule, eligible delete, callback/history correlation and app/watch behavior in
-#648, with strength-specific proof in #741. See [COROS release readiness](training-workspace.md#coros-release-readiness-648)
-for the test sequence, launch copy and monitoring coverage. The user-facing watch behavior follows
+COROS documents no planned-workout read/list endpoint. There is no Check COROS action or automatic recreation.
+Initial Send, same-ID update, overlapping-window preservation, reschedule and eligible deletion passed on a connected
+COROS calendar in [PR #1082](https://github.com/jimmykane/quantified-self/pull/1082). Callback/history correlation and
+app/watch behavior remain in #648, with strength-specific verification in #741. See
+[COROS release readiness](training-workspace.md#coros-release-readiness-648) for deployment order and alert coverage. The user-facing watch behavior follows
 [COROS's Training Plan guidance](https://support.coros.com/hc/en-us/articles/360048955151-Creating-and-Using-Training-Plans).
 
 ## Security and lifecycle controls

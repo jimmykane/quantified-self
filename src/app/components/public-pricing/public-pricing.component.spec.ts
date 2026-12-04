@@ -288,7 +288,7 @@ describe('PublicPricingComponent', () => {
         expect(answer.hidden).toBe(false);
         expect(button.getAttribute('aria-controls')).toBe(answer.id);
         expect(button.getAttribute('aria-expanded')).toBe('true');
-        expect(answer.textContent).toContain('COROS planned-workout delivery is coming soon');
+        expect(answer.textContent).toContain('opt in to send compatible planned workouts to Garmin, Suunto, COROS, and Wahoo');
         expect(haptics.selection).toHaveBeenCalledTimes(1);
 
         button.click();

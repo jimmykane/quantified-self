@@ -32,9 +32,10 @@ describe('Training delivery mapping and production boundary', () => {
     [ActivityTypes.IndoorRunning, ActivityTypes.Running], [ActivityTypes.VirtualRunning, ActivityTypes.Running],
     [ActivityTypes.VirtualCycling, ActivityTypes.Cycling], [ActivityTypes.Velomobile, ActivityTypes.Cycling],
     [ActivityTypes['Enduro MTB'], ActivityTypes.Cycling], [ActivityTypes.DownhillCycling, ActivityTypes.Cycling],
-  ] as const)('binds the COROS %s fold approval to its authored sport, account and date without enabling production delivery', (sport, family) => {
+  ] as const)('binds the COROS %s fold approval to its authored sport, account and date through the enabled runtime', (sport, family) => {
     const authored = { ...workout, structure: { ...workout.structure, sport } };
-    const result = assessTrainingDeliveryMapping('coros', authored, 'destination', 'UTC');
+    const transport = productionDeliveryRuntime({} as never).transport('coros', 'owner')!;
+    const result = transport.assess(authored, 'destination', 'UTC');
     expect(result.level).toBe('degraded');
     expect(result.issues.join(' ')).toContain(`${sport} as a ${family} workout`);
     expect(assessTrainingDeliveryMapping('coros', { ...authored, structure: { ...authored.structure, sport: family } },
@@ -42,7 +43,6 @@ describe('Training delivery mapping and production boundary', () => {
     expect(assessTrainingDeliveryMapping('coros', authored, 'other-account', 'UTC').digest).not.toBe(result.digest);
     expect(assessTrainingDeliveryMapping('coros', { ...authored, localDate: '2026-09-11' }, 'destination', 'UTC').digest)
       .not.toBe(result.digest);
-    expect(productionDeliveryRuntime({} as never).transport('coros', 'owner')).toBeNull();
     expect(authored.structure.sport).toBe(sport);
   });
   it.each(GARMIN_GENERIC_WORKOUT_SPORTS_V1)('discloses %s Generic fallback and binds approval to the authored sport and account', sport => {
@@ -99,10 +99,11 @@ describe('Training delivery mapping and production boundary', () => {
     vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', 'Fixture application');
     try {
       const runtime = productionDeliveryRuntime({} as never);
-      for (const provider of ['garmin', 'wahoo', 'suunto'] as const) {
+      for (const provider of ['garmin', 'coros', 'wahoo', 'suunto'] as const) {
         expect(runtime.transport(provider, 'owner')).not.toBeNull();
       }
-      expect(runtime.transport('coros', 'owner')).toBeNull();
+      expect(runtime.transport('coros', 'owner')).toMatchObject({ batch: { maxSize: 30 } });
+      expect(runtime.transport('coros', 'owner')?.inspection).toBeUndefined();
     } finally { vi.unstubAllEnvs(); }
   });
   it('captures serializer-specific losses, not only structure capability warnings', () => {

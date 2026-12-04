@@ -1191,16 +1191,14 @@ describe('help.content', () => {
     expect(content).toContain('including steps inside fixed repeats');
     expect(content).toContain('no time or distance limit');
     expect(content).toContain('not a timer plus a button condition');
-    expect(content).toContain('Garmin and Suunto support these manual transitions');
-    expect(content).toContain('COROS has the mapping but delivery remains **Coming soon**');
+    expect(content).toContain('Garmin, Suunto, and COROS support these manual transitions for compatible workouts');
     expect(content).toContain('Wahoo cannot receive lap-ended steps');
     expect(content).toContain('does not stop the recording or mark the QS workout completed');
   });
-  it('keeps COROS strength implementation distinct from public Send or delivery proof', () => {
+  it('describes COROS strength delivery and where to check availability', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
-    expect(content).toContain('COROS backend maps the complete strength prescription');
-    expect(content).toContain('New COROS Send and plan sync remain **Coming soon** pending account-side proof');
-    expect(content).toContain('Local compatibility does not mean COROS received the workout or that it reached your watch');
+    expect(content).toContain('COROS maps complete strength prescriptions with named exercises, reps or timed holds');
+    expect(content).toContain('Check the delivered workout in the COROS app and on your device');
   });
   it('discloses the COROS broad-family folds without advertising additional native or enabled delivery types', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
@@ -1210,7 +1208,7 @@ describe('help.content', () => {
     expect(content).toContain('Walking, Hiking, Rowing, Indoor Rowing and Open-water swimming have no supported COROS workout-delivery mapping');
     expect(content).toContain('does not make them available through its partner API');
     expect(content).toContain('Local compatibility is not delivery or watch-receipt evidence');
-    expect(content).toContain('COROS workout delivery is coming soon');
+    expect(content).toContain('**COROS workout delivery.**');
   });
 
   it('explains the independent weight preference and canonical weigh-in storage', () => {
@@ -1261,14 +1259,14 @@ describe('help.content', () => {
     expect(content).toContain('## Send workouts to connected providers');
     expect(section.links.some(link => link.label === 'MCP Connections')).toBe(true);
     expect(section.links.some(link => link.label === 'Connected services')).toBe(true);
-    expect(content).toContain('Workout delivery to Garmin, Suunto, and Wahoo is available to connected Pro members');
-    expect(content).toContain('COROS plan sync and standalone Send are coming soon');
+    expect(content).toContain('Workout delivery to Garmin, Suunto, COROS, and Wahoo is available to connected Pro members');
+    expect(content).toContain('**Sync plan with COROS**');
     expect(content).toContain('Distance-based steps are not sent because Wahoo needs a total duration');
     expect(content).toContain('Running/cycling distance follows your km or mile preference');
     expect(content).toContain('Older Wahoo connections may need **Reconnect Wahoo**');
     expect(content).toContain('Checks confirm the app-owned Plan, Workout and association; automatic missing-copy restoration is unavailable');
-    expect(content).toContain('COROS workout delivery is coming soon');
-    expect(content).toContain('Plan sync, plan-workout resume, and standalone Send are not available yet');
+    expect(content).toContain('**COROS workout delivery.**');
+    expect(content).toContain('**Send to COROS** on a standalone workout, then confirm');
     expect(content).toContain('COROS training calendar');
     expect(content).toContain('two-week watch window');
     expect(content).toContain('remote checking and automatic missing-copy restoration are unavailable');
@@ -2007,8 +2005,8 @@ describe('help.content', () => {
     expect(planningSection?.content).toContain('Completed activities remain visible');
     expect(HELP_SECTIONS.find(section => section.id === 'activity-calendar')?.content)
       .toContain('Standalone workouts stay neutral');
-    expect(planningSection?.content).toContain('Workout delivery to Garmin, Suunto, and Wahoo is available to connected Pro members');
-    expect(planningSection?.content).toContain('COROS plan sync and standalone Send are coming soon');
+    expect(planningSection?.content).toContain('Workout delivery to Garmin, Suunto, COROS, and Wahoo is available to connected Pro members');
+    expect(planningSection?.content).toContain('**Sync plan with COROS**');
     expect(planningSection?.content).toContain('Wahoo supports time-based running/cycling, outdoor Walking/Hiking without intensity targets, and timed-strength Gym workouts');
     expect(planningSection?.content).toContain('Wahoo supports timed, untargeted pool/open-water swimming and outdoor/indoor rowing');
     expect(planningSection?.content).toContain('distance endings and intensity targets remain unsupported');

@@ -78,7 +78,6 @@ describe('planned-workout provider proof fixtures', () => {
         expect(coros.artifact.Workouts[0].Structure).toEqual([expect.objectContaining({
             IntensityClass: corosIntensity, Length: { Unit: 'EndManually' },
         })]);
-        expect(isPlannedWorkoutProviderDeliveryEnabled('coros')).toBe(false);
         const suunto = serializeSuuntoGuideJsonV1(structure, {
             name: 'Lap fixture', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
             sourceWorkoutId: 'lap-fixture', localDate: '2026-10-03', allowDegraded: false,
@@ -93,18 +92,14 @@ describe('planned-workout provider proof fixtures', () => {
         expect(JSON.stringify(structure)).toBe(before);
     });
 
-    it('keeps mapping fixtures independent from the COROS rollout gate', () => {
+    it('keeps provider availability independent from outstanding account and watch evidence', () => {
         expect(Object.values(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1)).toHaveLength(4);
-        for (const provider of PLANNED_WORKOUT_PROVIDER_IDS.filter(provider => provider !== 'coros')) {
+        for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
             expect(isPlannedWorkoutProviderDeliveryEnabled(provider)).toBe(true);
             expect(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider]).toMatchObject({
-                implementationState: 'enabled', deliveryEnabled: true, unresolvedGates: [],
+                implementationState: 'enabled', deliveryEnabled: true,
             });
         }
-        expect(isPlannedWorkoutProviderDeliveryEnabled('coros')).toBe(false);
-        expect(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1.coros).toMatchObject({
-            implementationState: 'blocked-contract', deliveryEnabled: false,
-        });
         expect(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1.coros.unresolvedGates).not.toHaveLength(0);
         expect(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1.suunto.profile?.sports)
             .toEqual(expect.arrayContaining([...MANUAL_WORKOUT_EDITOR_SPORTS_V1, ActivityTypes.StrengthTraining]));

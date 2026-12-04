@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Firestore } from 'firebase-admin/firestore';
 import { ActivityTypes, DistanceUnits, WeightUnits } from '@sports-alliance/sports-lib';
 import { GARMIN_GENERIC_WORKOUT_SPORTS_V1 } from '../../../shared/planned-workout-providers';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { DeliveryRuntime } from '../training-plans/delivery/contracts';
 import { FakeTrainingTransport } from '../training-plans/delivery/test-support/fake-transport';
 import { SuuntoHttpFixture } from '../training-plans/delivery/test-support/suunto-http-fixture';
@@ -1486,12 +1486,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP write propos
     expect(suunto.calls.filter(call => call.method === 'POST')).toHaveLength(1);
   });
 
-  it('proves COROS full-strength Send through an isolated batch transport while public admission stays disabled', async () => {
+  it('proves COROS full-strength Send through the approved proposal and an isolated batch transport', async () => {
     const client = vi.fn(async (request: { data?: string }, beforeSend: () => Promise<void>) => {
       await beforeSend(); const payload = JSON.parse(request.data!);
       return { status: 200, body: { result: '0000', data: { StartDate: payload.StartDate, EndDate: payload.EndDate } } };
     });
-    expect(productionDeliveryRuntime(db).transport('coros', uid)).toBeNull();
     const synthetic = new CorosTrainingTransport(client, deps.now, reserveCorosIntegerIdentities);
     deps.runtime.transport = provider => provider === 'coros' ? synthetic : null;
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Squat', sets: [{
@@ -1898,14 +1897,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP write propos
     expect(wahoo.calls.filter(call => call.method === 'POST')).toHaveLength(2);
   });
 
-  it.each(['disabled', 'ready', 'unsupported'] as const)('uses COROS readiness and compatibility for all-connected Send (%s)', async state => {
-    const client = vi.fn(async () => { throw new Error('Review and apply must not call COROS'); });
-    const coros = new CorosTrainingTransport(client, deps.now);
+  it.each(['unavailable', 'ready', 'unsupported'] as const)('uses COROS readiness and compatibility for all-connected Send (%s)', async state => {
+    const providerFetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Preview and apply must not call COROS'));
+    onTestFinished(() => { providerFetch.mockRestore(); });
     const production = productionDeliveryRuntime(db);
     deps.runtime.transport = provider => {
       if (provider === 'garmin') return transport;
       if (provider !== 'coros') return null;
-      return state === 'disabled' ? production.transport(provider, uid) : coros;
+      return state === 'unavailable' ? null : production.transport(provider, uid);
     };
     const input = {
       uid, connectionId: 'connection', scopes, arguments: {
@@ -1931,7 +1930,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP write propos
     const saved = (await settings.where('provider', '==', 'coros').get()).docs;
     expect(saved).toHaveLength(state === 'ready' ? 1 : 0);
     if (state === 'ready') expect(saved[0].data()).toMatchObject({ enabled: true, approvedDigest: null });
-    expect(client).not.toHaveBeenCalled();
+    expect(providerFetch).not.toHaveBeenCalled();
   });
 
   it('rejects an existing unsupported workout Send at the same server boundary', async () => {

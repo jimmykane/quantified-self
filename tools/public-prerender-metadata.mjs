@@ -5,6 +5,12 @@ export const GARMIN_CHATGPT_PRERENDER_METADATA = {
   description: 'Analyze Garmin rides in ChatGPT with Quantified Self. See a real race debrief, compare training blocks, and copy questions to try with your own records.',
 };
 
+export const COROS_INTEGRATION_PRERENDER_METADATA = {
+  title: 'COROS Activity Sync, History Import, and Routes',
+  description: 'Send planned workouts to the COROS training calendar, import recent COROS history, and sync activities and routes with Quantified Self.',
+  h1: 'COROS Activity Sync, History Import, and Routes',
+};
+
 export const PRICING_PRERENDER_METADATA = {
   title: 'Plans & Pricing',
   description: 'Support the development of Quantified Self. Unlock unlimited activity history and seamless sync for Garmin, Suunto, COROS, and Wahoo while helping keep the project independent.',

@@ -405,6 +405,26 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     expect(logger.info).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_accepted' }));
   });
 
+  it('journals a reported push deletion as unresolved while confirming the other workout', async () => {
+    const ids = await seed(2);
+    client.mockImplementationOnce(async (request: { data?: string }, beforeSend: () => Promise<void>) => {
+      await beforeSend();
+      const payload = JSON.parse(request.data!);
+      return { status: 200, body: { result: '0000', data: {
+        startDate: payload.StartDate, endDate: payload.EndDate, deletedIds: [payload.Workouts[0].Id],
+      } } };
+    });
+    await processTrainingDelivery(runtime, uid, ids[0]);
+    await processTrainingDelivery(runtime, uid, ids[0]);
+    expect(client).toHaveBeenCalledOnce();
+    const user = db.collection('users').doc(uid);
+    const [uncertain, accepted] = await Promise.all(ids.map(id => user.collection('trainingDeliveryStatuses').doc(id).get()));
+    expect(uncertain.data()).toMatchObject({ status: 'needs_attention', hasRemoteCopy: false });
+    expect(accepted.data()).toMatchObject({ status: 'delivered', hasRemoteCopy: true });
+    expect(logger.warn).toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ provider: 'coros',
+      event: 'batch_failure', category: 'uncertain', acceptedCount: 1, unresolvedCount: 1 }));
+  });
+
   it('reports the committed accepted, rejected and unresolved counts for a mixed withdrawal', async () => {
     const ids = await seed(3);
     await processTrainingDelivery(runtime, uid, ids[0]);

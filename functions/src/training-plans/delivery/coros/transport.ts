@@ -49,6 +49,22 @@ function integerId(value: unknown): number | null {
     ? Number(normalized) : null;
 }
 
+function submittedDeletions(value: unknown, workouts: readonly CorosTrainingWorkoutV1[]): Set<number> {
+  const deleted = new Set<number>();
+  if (value === undefined) return deleted;
+  const uncertain = () => new CorosTrainingHttpError('uncertain', false, 0, { failurePhase: 'contract' });
+  if (!Array.isArray(value) || value.length > workouts.length) throw uncertain();
+  const submitted = new Set(workouts.map(workout => workout.Id));
+  for (const rawId of value) {
+    const id = integerId(rawId);
+    // An out-of-batch deletion may be a calendar-window side effect. Avoid
+    // accepting the batch or changing another delivery from an ambiguous reply.
+    if (id === null || !submitted.has(id) || deleted.has(id)) throw uncertain();
+    deleted.add(id);
+  }
+  return deleted;
+}
+
 function lastModifiedDate(workout: ScheduledWorkoutV1): string {
   if (!Number.isSafeInteger(workout.updatedAtMs) || workout.updatedAtMs < 0) throw new TrainingDeliveryTransportError('terminal');
   return new Date(workout.updatedAtMs).toISOString().slice(0, -1);
@@ -188,7 +204,10 @@ export class CorosTrainingTransport implements TrainingDeliveryTransport {
       const start = acceptedDate(data.StartDate ?? data.startDate);
       const end = acceptedDate(data.EndDate ?? data.endDate);
       if (start > payload.StartDate || end < payload.EndDate) throw new CorosTrainingHttpError('uncertain', false);
-      return operations.map(operation => ({ operationId: operation.id, state: 'accepted' as const, artifact: artifact(operation) }));
+      const deleted = submittedDeletions(data.deletedIds, payload.Workouts);
+      return operations.map(operation => deleted.has(corosIdentity(operation).workoutId)
+        ? { operationId: operation.id, state: 'unresolved', artifact: operation.artifact }
+        : { operationId: operation.id, state: 'accepted', artifact: artifact(operation) });
     }
 
     const submitted = new Map(operations.map(operation => [corosIdentity(operation).workoutId, operation]));

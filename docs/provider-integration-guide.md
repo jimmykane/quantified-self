@@ -418,15 +418,12 @@ planning-specific connection/deletion instructions. This does not authorize tran
 behavior, or enable a provider. See the [Training workspace source of truth](training-workspace.md) for account-change
 behavior and the separate delivery boundaries.
 
-The versioned research snapshot lives in `shared/planned-workout-providers.ts`; pure fixture serializers live under
-`functions/src/training-plans/providers/`. Garmin, Wahoo and Suunto have their backend delivery flags enabled;
-`shared/training-delivery-rollout.ts` contains no per-UID allowlist. COROS is disabled for every account at that shared
-frontend/backend admission boundary and is omitted from Training plan, workout and sync-history UI. Existing COROS
-preferences, ledgers and safe status projections remain stored but inactive so a later deliberate rollout can reconcile
-them without treating retained consent as current provider availability.
-COROS confirmed Training Plan API access on December 1, 2026. Account-side lifecycle proof and activation are
-tracked in #648. The [release-readiness checklist](training-workspace.md#coros-release-readiness-648) covers
-batch reporting, alert coverage, current consent behavior and the prepared Help, privacy and integration copy.
+The versioned capability snapshot lives in `shared/planned-workout-providers.ts`; pure fixture serializers live under
+`functions/src/training-plans/providers/`. Garmin, Wahoo, Suunto and COROS share the frontend/backend admission
+boundary in `shared/training-delivery-rollout.ts`. COROS confirmed Training Plan API access on December 1, 2026, and
+its account-side calendar lifecycle passed in [PR #1082](https://github.com/jimmykane/quantified-self/pull/1082).
+The [release-readiness checklist](training-workspace.md#coros-release-readiness-648) covers deployment and monitoring.
+Completion correlation and device observations remain tracked in #648.
 Every provider retains Pro, explicit consent, connection authority, provider configuration and its provider-specific
 permission checks. Legacy connections must reconnect rather than have permission inferred. See the
 [Garmin public delivery boundary](training-workspace.md#garmin-public-delivery-boundary) for live availability and consent.
@@ -442,7 +439,7 @@ JSON reloads and history; serializers select the provider profile only at their 
 is disclosed as a warning under existing account-bound Send/Enable consent.
 Unsupported recipes retain an existing provider copy; a supported edit updates it automatically under enabled sync.
 The 21 previously verified Wahoo profiles keep their payload behavior; walking aliases retain timed, untargeted
-steps. COROS walking aliases remain unsupported and COROS delivery stays disabled. Classic/Skate Skiing and
+steps. COROS walking aliases remain unsupported. Classic/Skate Skiing and
 AMRAP/EMOM/Tabata use Garmin Cardio Training and Wahoo Cardio Class with a disclosed mapping warning. Recorded-activity uploads use their independent
 mapping contract; this planning table does not widen that contract.
 
@@ -468,7 +465,7 @@ Virtual Rowing uses rowing's metric distances and 500 m split presentation in QS
 including with imperial preferences. Provider target speeds remain canonical m/s; native watch units stay watch-controlled.
 The catalog audit checked all 283 recipe-valid sports across all four assessors and serializers (1,132 pairs): no
 advertised mapping disagreed with serialization for a timed, untargeted recipe. All 45 interval-editor sports have
-Suunto, Garmin and Wahoo mappings; COROS retains its nine documented unsupported editor sports and stays disabled.
+Suunto, Garmin and Wahoo mappings; COROS retains its nine documented unsupported editor sports.
 Suunto now maps 65 catalog sports; its other 218 names remain unsupported for generic planned-workout delivery.
 That is a support boundary, not 218 import bugs: native activity recording alone never establishes workout delivery.
 All 180 preceding supported serializer results remain byte-identical. This batch adds exactly 11 Suunto sport names
@@ -503,8 +500,7 @@ describes strength Reps/Second, Rest and fixed equipment weight in kilograms. QS
 companion through COROS assessment and production batch delivery, with local fixture/demo-emulator evidence only.
 Ordered names/sets, fractional/zero loads and final-set rest are preserved. Load-only edits change the digest while
 partner IDs stay stable; missing, foreign, invalid or projection-mismatched details fail closed before provider I/O.
-COROS Send/sync remains disabled and hidden. COROS confirmed entitlement, and the strength account-side
-push/update/delete and app/watch checks stay pending in #741. Garmin's #782
+COROS confirmed entitlement. The strength account-side push/update/delete and app/watch checks remain in #741. Garmin's #782
 mapping preserves native reps/time, exact kilogram load and rest for a verified 20-name Appendix B allowlist using the
 complete companion, never the v1 summary alone. Unknown names are unsupported rather than substituted; Help lists
 supported names and the current Garmin kilogram display. Its Workout/Schedule lifecycle, consent, account/revision,
@@ -538,7 +534,7 @@ past deletion even with opt-in. Synthetic wrapper/emulator evidence is not provi
 | Provider | Availability | Truthful delivery model and remaining limits |
 | --- | --- | --- |
 | Garmin | `enabled` | Early-Lap numeric endings are unsupported. Connected Pro users can explicitly deliver compatible running/cycling or pool-swimming workouts through separate Workout and Workout Schedule lifecycle records after granting `WORKOUT_IMPORT`. Running/cycling sub-sports still fold to broad `RUNNING`/`CYCLING`; pool swimming maps to `LAP_SWIMMING` with optional explicit pool length and target-free swim steps. Owner-account cloud create/edit/reschedule/readback/withdrawal passed on 23 and 27 September 2026. For one separate 25 m standalone workout, the owner confirmed Garmin Connect and watch visibility on 27 September. Native Strength delivery for the verified exercise allowlist has deployed cloud create/update/reschedule/withdrawal and owner-confirmed app/watch proof in completed #782. Walking, Hiking, Rowing, Indoor Rowing and Open Water Swimming use an approval-bound Generic fallback, not native sport profiles. Generic works only on some devices and does not guarantee native tracking or display; QS retains the authored sport. The owner accepted the remaining Generic device and target/manual/relative/secondary-target matrix in #655 on 2 October; this is owner sign-off, not newly executed device observations. Local fixtures alone do not prove live behavior. Cloud acceptance alone never proves app/watch receipt or completed-activity linkage; this one watch observation is not a guarantee for other devices. Schedule-only repair proof is recorded in completed #703. #769 adds a not-found attention state and explicitly reviewed paired-copy replacement; it does not enable automatic missing-Workout recreation, and its separate deployment/live proof remains pending. Exact-marker completion and duplicate/ambiguity handling are complete in #651, without fallback/manual matching. |
-| COROS | `disabled` | Early-Lap numeric endings are unsupported. The shared delivery flag is off for every account. Training omits COROS plan, workout and sync-history controls, including retained status summaries. Stored preferences and delivery records remain inactive. The serializer supports target-free pool-swim time/distance/manual steps as `swim`; open water and canonical swim intensity targets fail compatibility. The adapter can batch at most 30 dated workouts, retain stable partner IDs, apply per-item deletion outcomes and link an exact returned `planWorkoutId`. COROS exposes no documented planned-workout read/list endpoint, so remote Check and automatic recreation remain unavailable. COROS confirmed application entitlement. Initial Send, repeated-ID update, overlapping-window behavior, reschedule, eligible deletion, callback/history correlation and app/watch behavior still require separately authorized live evidence in #648. |
+| COROS | `enabled` | Connected Pro users can enable active-plan sync or send a standalone workout to the COROS training calendar. At most 30 dated workouts per batch use stable per-destination IDs. Early-Lap numeric endings, open-water swimming and canonical swim intensity targets remain unsupported. The adapter handles `deletedIds` without treating affected sends as confirmed. COROS offers no documented planned-workout read/list endpoint, so remote checking and restoration are unavailable. Calendar create, same-ID update, overlapping-window preservation, reschedule and eligible withdrawal passed in PR #1082. The exact `planWorkoutId` path is implemented; live completion and app/watch evidence remain in #648 and the strength checks are in #741. |
 | Wahoo | `enabled` | Early-Lap numeric endings are unsupported. Connected Pro users can explicitly deliver time-based Running/Cycling and their mapped subprofiles, untargeted outdoor Walking/Hiking and timed Strength/Gym workouts as separate app-owned Plans and dated Workouts. Walking/Hiking use account-tested family `9` with exact Workout types `6`/`9`; intensity targets remain unsupported. Timed strength is degraded instruction-only delivery, not native rep/load tracking; repetition sets are unsupported. The public `plan.json` documents only Biking/Running families. Wahoo supports timed, untargeted pool/open-water swimming and outdoor/indoor rowing. All 21 profiles have integrated account acceptance and owner-confirmed native profile/timed playback (#789, 1 October 2026). Distance endings and intensity targets remain unsupported for walking, hiking, swimming and rowing. Wahoo has no documented physical pool-length delivery field; QS does not support delivering that setting, and a local-setting check is not a pending acceptance item. Catalog IDs are not proof of Plan acceptance. The saved-zone window is today through today + 6. Retained-ID recovery and independent positive Plan/Workout/association reads protect retries, and exact account-bound Workout/Plan/token evidence can link a returned recorded activity. The later integrated Strength recording imported automatically and linked to the exact owned QS workout using retained API/FIT identity. Completed #783/#789 record edit/reschedule/retry/reconnect, eligible withdrawal, completed-copy Stop protection and production frontend release checks. Earlier direct probes without a QS ledger did not prove those links. These results do not establish universal receipt, intensity/distance support or native rep/load tracking. Missing-copy classification and automatic repair remain unavailable because Wahoo inventory and negative responses are not authoritative enough. #649 owns the base adapter; no sandbox is assumed. |
 | Suunto | `enabled` | Numeric early-Lap endings use v6 OR transitions with private lap-safe boundary paths; device proof remains separate.  Connected Pro users can explicitly deliver one workout as a dated SuuntoPlus Guide, not a native plan. The Guide recommends the exact supported canonical sport selected in QS, including Trail Running, Treadmill, Mountain Biking, Indoor Cycling, E-Biking/E-MTB, Hand Cycle, pool Swimming (`21`), and Openwater swimming (`85`) where the documented Suunto activity catalog provides an ID. ZIP/icon CRUD and exact external-ID recovery reuse existing OAuth and the existing Suunto API subscription key with Guides access; today through today + 6 is a QS product window. Completed #650 records approved cloud lifecycle and owner-confirmed app/watch visibility/selection. App/watch receipt remains unknowable through the partner API and is not inferred from fixtures or positive cloud reads. Suunto-confirmed retained app/watch copies after cloud removal are expected, not a failed withdrawal or automatic-recreation signal. #710 keeps negative classification and automatic repair disabled. |
 
@@ -639,7 +635,7 @@ and Wahoo Cardio Class, Crosstrainer/Elliptical Trainer to Garmin Cardio Trainin
 Stretching/Flexibility Training/Meditation/Breathwork to Garmin Generic and Wahoo Gym, and Pilates to Wahoo Gym.
 Mobility/Gym substitutions are timed and untargeted; every sport fold requires review. The seven strength aliases use
 complete matching exercise companions on Garmin/COROS/Wahoo, preserve their source name throughout persistence,
-and reuse existing exercise, consent and serializer restrictions; COROS delivery stays disabled.
+and reuse existing exercise, consent and serializer restrictions.
 Direct API tests verified all 21 approved Wahoo source names through Plan/file/Workout/association readback and cleanup.
 Wahoo rejects fractional minutes on dated Workouts, so new delivery requires an exact whole-minute total; QS does
 not round or pad the prescription. Stored decimal seconds and repeat counts are summed exactly for this decision,

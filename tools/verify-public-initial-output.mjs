@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { marked } from 'marked';
-import { GARMIN_CHATGPT_PRERENDER_METADATA, ACTIVITY_MAP_PRERENDER_METADATA, PRICING_PRERENDER_METADATA, RELEASES_PRERENDER_METADATA, TOOLS_COMPARE_PRERENDER_METADATA, TRAINING_PLANS_PRERENDER_METADATA } from './public-prerender-metadata.mjs';
+import { COROS_INTEGRATION_PRERENDER_METADATA, GARMIN_CHATGPT_PRERENDER_METADATA, ACTIVITY_MAP_PRERENDER_METADATA, PRICING_PRERENDER_METADATA, RELEASES_PRERENDER_METADATA, TOOLS_COMPARE_PRERENDER_METADATA, TRAINING_PLANS_PRERENDER_METADATA } from './public-prerender-metadata.mjs';
 
 const outputDirectory = path.resolve(process.argv[2] ?? 'dist/browser');
 const indexPath = path.join(outputDirectory, 'index.html');
@@ -455,6 +455,9 @@ function assertPrerenderedDocuments() {
     if (route === '/tools/compare') {
       assertToolsCompareDocument(documentRef);
     }
+    if (route === '/integrations/coros') {
+      assertPublicSnapshotMetadata(documentRef, route, COROS_INTEGRATION_PRERENDER_METADATA);
+    }
     if (route === '/releases') assertReleasesDocument(documentRef);
     if (route === '/pricing') assertPricingDocument(documentRef);
     if (route === '/features/activity-map') assertActivityMapDocument(documentRef);
@@ -609,8 +612,8 @@ function assertTrainingPlansDocument(documentRef) {
     'A standalone workout is first-class',
     'Eight free running and cycling plans',
     'Plan directly, through MCP, or with provider delivery',
-    'Workout delivery to Garmin, Suunto, and Wahoo is available to connected Pro members',
-    'New COROS plan sync and standalone Send actions are coming soon in the app',
+    'Workout delivery to Garmin, Suunto, COROS, and Wahoo is available to connected Pro members',
+    'COROS receives individual dated workouts in its training calendar.',
     'Can I add a workout without creating a plan?',
     'Can I use an MCP client with Training Plans?',
   ]) {
