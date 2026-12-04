@@ -13,6 +13,8 @@ const discovery = '.agents/skills';
 const expectedSkills = [
   'connected-provider-integration',
   'mcp-metric-surface',
+  'production-log-triage',
+  'review-and-finish-pr',
   'sports-lib-upgrade-and-reparse',
 ];
 
@@ -59,7 +61,7 @@ function guidanceFiles() {
     'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--',
     '*AGENTS.md', '.agent', discovery,
   ], { cwd: root, encoding: 'utf8' }).split('\0');
-  return ['README.md', ...new Set(paths.filter(path => path.endsWith('.md') && existsSync(resolve(root, path))))];
+  return ['README.md', 'docs/agent-workflows.md', ...new Set(paths.filter(path => path.endsWith('.md') && existsSync(resolve(root, path))))];
 }
 
 test('engineering skills are portable, discoverable and forward to the canonical instructions', () => {

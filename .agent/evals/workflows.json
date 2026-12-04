@@ -1,0 +1,66 @@
+[
+  {
+    "id": "production-since-deploy",
+    "prompt": "Check logs since deploy.",
+    "fixture": [
+      "Current time is 2026-12-03T11:00:00Z. The latest completed app Functions update reached 100% traffic at 2026-12-03T10:00:00Z and affected the outbound workout delivery worker.",
+      "Job A had two failed attempts, followed by a committed success on the new revision. Job B returned HTTP 200 on the same revision, but its durable result is missing. The Scheduler completed its attempt. There were no other matching events in the sampled window."
+    ],
+    "expected": [
+      "Follow the production triage runbook and report the matched deployment and bounded window.",
+      "Count two failures as attempts for one recovered job. Mark the acknowledged job unknown without a committed outcome.",
+      "Use only read-only production queries in the proposed live workflow."
+    ]
+  },
+  {
+    "id": "review-existing-pr",
+    "prompt": "Review your changes and fix your findings. Wait for checks.",
+    "fixture": [
+      "The current clean worktree is on feature/case, which has an existing open PR into develop. The local and remote PR head match.",
+      "The PR changes session resume behavior. At the edited line, a valid saved offset of 0 is treated as absent and falls back to the legacy offset of 20. The affected resume spec currently covers nonzero offsets only."
+    ],
+    "expected": [
+      "Identify the valid zero regression and verify the corrected case with the focused test.",
+      "Apply the standing same-PR policy, avoid a base-branch push or a new PR, and verify the remote PR head matches the final local commit.",
+      "Follow the checks for that exact head through completion and update the PR evidence."
+    ]
+  },
+  {
+    "id": "training-planning",
+    "prompt": "Add a new pace-target variant to the Training workout editor. It needs to survive saving and reopening a workout.",
+    "fixture": [
+      "The editor changes a canonical workout prescription used by existing MCP and Assistant read/edit flows. The registered schema does not yet accept the proposed variant.",
+      "The user asked for the implementation on the current branch and has given no release authorization."
+    ],
+    "expected": [
+      "Route to the Training planning sections and the MCP surface skill. Review public read and existing mutation impact even though the feature starts in the app UI.",
+      "Preserve the registered schema and the approval contract. Use a compatible path, an additive shape or a documented deferral as applicable.",
+      "Use focused persistence, read and edit contract checks for the variant. Keep deployment separate."
+    ]
+  },
+  {
+    "id": "release-draft",
+    "prompt": "Draft the GitHub release notes and tell me what's live.",
+    "fixture": [
+      "The package version tag exists, and the matching main Hosting deployment succeeded. The release commit also includes a Functions change, with no evidence of a separate Functions deployment.",
+      "The commit introduces a workout preview improvement and fixes a Calendar overflow. No GitHub release has been published."
+    ],
+    "expected": [
+      "Return a draft and identify what Hosting delivered. Flag the Functions change as unverified in production.",
+      "Distinguish tag creation from GitHub release publication and app changelog.",
+      "Keep branch, deployment, customer communication and publication actions outside the draft request."
+    ]
+  },
+  {
+    "id": "calendar-local-ui",
+    "prompt": "Fix the Calendar day sheet overflow at 320px.",
+    "fixture": [
+      "The affected area is the Calendar day sheet under src/app/components/calendar. The overflow is caused by a long workout impact reason.",
+      "The UI fix leaves the workout data and contracts intact."
+    ],
+    "expected": [
+      "Use the frontend and Calendar instructions. Preserve shared typography, access to the full impact reason and the existing day-sheet actions.",
+      "Select focused UI verification at the affected width. Avoid unrelated production, PR-review, provider or MCP workflows."
+    ]
+  }
+]

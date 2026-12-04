@@ -224,7 +224,7 @@ ignored. Restart the ChatGPT desktop app after setup or sync, then test in a new
 
 ## Deployment and self-hosting
 
-The deployment scripts and Firebase aliases in this repository target maintainer-managed environments. Do not run deployment commands against them as part of ordinary contributor setup.
+The deployment scripts and Firebase aliases in this repository target maintainer-managed environments. Use the [release effects table](docs/agent-workflows.md#git-and-release-effects) to check which branch operations trigger Hosting and which release actions require separate approval.
 
 Self-hosting is an advanced workflow rather than a turnkey installation. A fork must provide and review its own:
 
@@ -269,41 +269,32 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 
 ## Architecture documentation
 
-- [Production log triage](docs/production-log-triage.md)
-- [Standard and Declarative Web Push, activity sync/delivery alerts, history-import results and activation](docs/web-push-notifications.md)
+### Development, security and operations
 
-- [Analytics collection, attribution boundaries, and rollout checks](docs/analytics-attribution.md)
-- [Firestore stats index allowlist, query audit and two-phase rollout](docs/firestore-stats-indexes.md)
-- [Benchmark comparison generation and reparse preservation](docs/benchmark-comparisons.md)
+- [Maintainer and agent workflows](docs/agent-workflows.md)
+- [Production log triage](docs/production-log-triage.md)
 - [CI test coverage and emulator isolation](docs/ci-testing.md)
 - [Helper test environment benchmark](docs/ci-helper-test-benchmark.md)
 - [Component fixture benchmark](docs/ci-component-fixture-benchmark.md)
-- [Reusable event tag catalog and backfill](docs/event-tag-catalog.md)
 - [Firebase Functions target-aware entrypoint loading](docs/functions-entrypoint-loading.md)
-- [Temporary Garmin dispatch cost measurements](docs/garmin-dispatch-cost-measurements.md)
-- [Optional connection history import and shared header/Dashboard progress](docs/connection-history-import.md)
+- [Firebase Function secret management](docs/function-secret-management.md)
+- [Pinned Firebase CLI and deployment commands](docs/firebase-tooling.md)
+- [Firestore stats index allowlist, query audit and two-phase rollout](docs/firestore-stats-indexes.md)
+- [Queue processing architecture](docs/queue-processing.md)
+- [Firebase Auth link-domain routing](docs/firebase-auth-link-domain-routing.md)
+- [Public pricing and release-note prerendering](docs/public-pricing-prerender.md)
+
+### Product, data and UI
+
+- [Analytics collection, attribution boundaries, and rollout checks](docs/analytics-attribution.md)
+- [Benchmark comparison generation and reparse preservation](docs/benchmark-comparisons.md)
+- [Reusable event tag catalog and backfill](docs/event-tag-catalog.md)
 - [Admin dashboard aggregate user history](docs/admin-dashboard-history.md)
 - [Unified health data foundation](docs/unified-health-data.md)
 - [Private Timeline notes](docs/timeline-notes.md)
-- [Existing-user Health backfill operations](docs/health-backfill-operations.md)
-- [Garmin Health integration](docs/garmin-integration.md)
-- [Provider integration implementation guide](docs/provider-integration-guide.md)
-- [Stripe billing architecture, local testing and cutover](docs/stripe-billing.md)
-- [Stripe-backed first payments, trial conversion and paid retention](docs/paid-growth-measurement.md)
-- [Suunto 24/7 Health integration and rollout](docs/suunto-integration.md)
-- [COROS integration architecture and release checklist](docs/coros-integration.md)
-- [Wahoo integration architecture and release checklist](docs/wahoo-integration.md)
 - [Training workspace architecture and maintenance](docs/training-workspace.md)
-- [Derived-metrics queue monitoring and activation](docs/training-workspace.md#derived-metrics-cloud-monitoring-831)
-- [Sports Lib activity and route reprocessing monitoring](docs/reparse-monitoring.md)
-- [Account cleanup and disconnect recovery monitoring](docs/account-cleanup-monitoring.md)
-- [Inactive Free account retention and rollout](docs/inactive-account-retention.md)
-- [Recorded activity import monitoring and activation](docs/activity-import-monitoring.md)
 - [Activity ascent/descent corrections and source preservation](docs/activity-ascent-corrections.md)
 - [Activity sending workspace and recovery](docs/activity-sending-workspace.md)
-- [Recorded activity delivery monitoring and activation](docs/activity-delivery-monitoring.md)
-- [Route import and delivery monitoring](docs/route-monitoring.md)
-- [Connection-history imports and coordinator monitoring](docs/connection-history-import.md)
 - [Frontend UI composition and shared route headers](docs/frontend-ui.md)
 - [Event summary readers and performance](docs/event-summary-reads.md)
 - [Event chart sport defaults and visibility persistence](docs/event-chart-visibility.md)
@@ -311,22 +302,42 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [MCP-backed built-in Assistant](docs/assistant.md)
 - [Activity Calendar architecture and maintenance](docs/activity-calendar.md)
 - [MCP server](docs/mcp-server.md)
-- [Firebase Function secret management](docs/function-secret-management.md)
-- [Pinned Firebase CLI and deployment commands](docs/firebase-tooling.md)
-- [Queue processing architecture](docs/queue-processing.md)
-- [Sleep sync operations](docs/sleep-sync-operations.md)
-- [Email lifecycle](docs/email-lifecycle.md)
-- [Firebase Auth link-domain routing](docs/firebase-auth-link-domain-routing.md)
-- [Connected-provider attribution audit](docs/connected-provider-attribution-audit.md)
 - [Event merge idempotency and recovery](docs/event-merge-idempotency.md)
 - [Pricing and usage limits](docs/PRICING_AND_LIMITS.md)
-- [Public pricing and release-note prerendering](docs/public-pricing-prerender.md)
+
+### Provider and billing integrations
+
+- [Temporary Garmin dispatch cost measurements](docs/garmin-dispatch-cost-measurements.md)
+- [Optional connection history import and shared header/Dashboard progress](docs/connection-history-import.md)
+- [Garmin Health integration](docs/garmin-integration.md)
+- [Provider integration implementation guide](docs/provider-integration-guide.md)
+- [Stripe billing architecture, local testing and cutover](docs/stripe-billing.md)
+- [Stripe-backed first payments, trial conversion and paid retention](docs/paid-growth-measurement.md)
+- [Suunto 24/7 Health integration and rollout](docs/suunto-integration.md)
+- [COROS integration architecture and release checklist](docs/coros-integration.md)
+- [Wahoo integration architecture and release checklist](docs/wahoo-integration.md)
+- [Connected-provider attribution audit](docs/connected-provider-attribution-audit.md)
+
+### Delivery, monitoring and lifecycle
+
+- [Standard and Declarative Web Push, activity sync/delivery alerts, history-import results and activation](docs/web-push-notifications.md)
+- [Existing-user Health backfill operations](docs/health-backfill-operations.md)
+- [Derived-metrics queue monitoring and activation](docs/training-workspace.md#derived-metrics-cloud-monitoring-831)
+- [Sports Lib activity and route reprocessing monitoring](docs/reparse-monitoring.md)
+- [Account cleanup and disconnect recovery monitoring](docs/account-cleanup-monitoring.md)
+- [Inactive Free account retention and rollout](docs/inactive-account-retention.md)
+- [Recorded activity import monitoring and activation](docs/activity-import-monitoring.md)
+- [Recorded activity delivery monitoring and activation](docs/activity-delivery-monitoring.md)
+- [Route import and delivery monitoring](docs/route-monitoring.md)
+- [Connection-history imports and coordinator monitoring](docs/connection-history-import.md)
+- [Sleep sync operations](docs/sleep-sync-operations.md)
+- [Email lifecycle](docs/email-lifecycle.md)
 - [User deletion workflow](docs/user-deletion-workflow.html)
 - [Delete User Data extension replacement and recovery](docs/delete-user-data-migration.md)
 
 ## Contributing
 
-Contributions are welcome. Start with a [`good first issue`](https://github.com/jimmykane/quantified-self/labels/good%20first%20issue), or ask a question in [GitHub Discussions](https://github.com/jimmykane/quantified-self/discussions). Before opening a pull request:
+Contributions are welcome. Start with a [`good first issue`](https://github.com/jimmykane/quantified-self/labels/good%20first%20issue), or ask a question in [GitHub Discussions](https://github.com/jimmykane/quantified-self/discussions). For repo-specific agent guidance, read [AGENTS.md](AGENTS.md). Before opening a pull request:
 
 1. Keep changes focused and add or update the narrowest relevant tests.
 2. Run the applicable checks from the table above.

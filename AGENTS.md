@@ -24,7 +24,8 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 | Frontend or Functions paths persisting events or activities | [Firestore write sanitization](.agent/rules/firestore-write-sanitization.md) |
 | Sports-lib version changes, parser changes, or reprocessing | [Sports Lib upgrade and reparse skill](.agent/skills/sports-lib-upgrade-and-reparse/SKILL.md) |
 | MCP tools, responses, scopes, consent, metrics, data contracts, instructions, or plugin metadata, branding, and bundled skills | [MCP surface skill](.agent/skills/mcp-metric-surface/SKILL.md) |
-| Production logs, errors, or health since a deployment | [Production log triage](docs/production-log-triage.md) |
+| Production logs, errors, or health since a deployment | [Production log triage skill](.agent/skills/production-log-triage/SKILL.md) and [triage runbook](docs/production-log-triage.md) |
+| Review and fix changes on an existing PR, or resume it | [Review and finish PR skill](.agent/skills/review-and-finish-pr/SKILL.md) |
 
 Before changing the Training workspace, Training settings, Training-derived metrics, or sports-lib durability integration, read [the Training guide](docs/training-workspace.md) completely and update the applicable sections there. It is the detailed Training source of truth.
 
@@ -35,6 +36,8 @@ For manual Health entries, independently review the `measurements:write` MCP and
 For read-only Sentry queries, source `$HOME/.config/sentry/personal.env` only for the API command. Infer the organization and project from `sentry:upload-sourcemaps` in [package.json](package.json). Keep the token and profile contents out of output.
 
 ## Commits, PRs and releases
+
+Use the [maintainer workflows](docs/agent-workflows.md) and check the [Git and release effects](docs/agent-workflows.md#git-and-release-effects) before a base-branch or release action. A push or merge into `develop` can deploy beta Hosting. A push or merge into `main` can deploy production Hosting and requires explicit production approval.
 
 - After verified implementation changes, stage only this task's paths and create an unsigned commit (`git commit --no-gpg-sign`) unless signing is requested. Use the dominant intent prefix `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, or `docs:`.
 - For requested fixes on a worktree branch with an open PR, push the verified commits to that PR branch, update its verification notes as needed, and confirm the remote PR head matches. Honor an explicit instruction against pushing. Otherwise, a push needs an explicit request. Force-pushes, merges and base-branch pushes need separate authorization from routine same-PR follow-through.
