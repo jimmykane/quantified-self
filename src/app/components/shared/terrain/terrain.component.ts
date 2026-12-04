@@ -47,6 +47,7 @@ export class TerrainComponent {
   readonly introVisible = input(false);
   readonly motionPaused = input(false);
   readonly ready = signal(false);
+  readonly fallbackVisible = signal(false);
   readonly dark = computed(() => this.theme.appTheme() === AppThemes.Dark);
   readonly fallback = computed(
     () => `assets/terrain/terrain-${this.dark() ? 'dark' : 'light'}.png`
@@ -89,6 +90,7 @@ export class TerrainComponent {
                 onUnavailable: () =>
                   this.zone.run(() => {
                     this.ready.set(false);
+                    this.fallbackVisible.set(true);
                   })
               }
             );
@@ -98,6 +100,7 @@ export class TerrainComponent {
             if (!this.destroyRef.destroyed)
               this.zone.run(() => {
                 this.ready.set(false);
+                this.fallbackVisible.set(true);
               });
           });
       });

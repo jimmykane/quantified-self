@@ -12,6 +12,8 @@ const DIVING = 53;
 const ICE_SKATING = 33;
 const FITNESS_EQUIPMENT = 4;
 const INDOOR_ROWING = 14;
+const STRENGTH_TRAINING = 20;
+const TRAINING = 10;
 const MULTISPORT = 18;
 const SWIMMING = 5;
 const OPEN_WATER = 18; // FIT sub_sport; 17 is lap_swimming, not open water.
@@ -77,14 +79,15 @@ export function createCOROSSailingFIT(input: Buffer, requireGPS = false): Buffer
 
 /**
  * Recover an evidenced missing Session, repair reproduced empty definitions, then adapt the
- * verified mappings. Snorkeling, diving, ice skating, indoor rowing and single-session multisport
- * need no GPS; sailing and fishing require GPS.
+ * verified mappings. Snorkeling, diving, ice skating, indoor rowing, strength training and
+ * single-session multisport need no GPS. Sailing and fishing require GPS.
  * No original is mutated or retained. Fingerprint and send the returned buffer.
  */
 export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
   let prepared = input;
   let output: Buffer;
   let sourceSport: number | undefined;
+  let sourceSubSport: number | undefined;
   try {
     let parsed;
     try {
@@ -112,7 +115,7 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
     const session = parsed.messages[0];
     sourceSport = readFitUnsignedField(session.fields.find(field => field.fieldNumber === 5), 0, 1, session.littleEndian);
     const sourceSubSportField = session.fields.find(field => field.fieldNumber === 6);
-    const sourceSubSport = readFitUnsignedField(sourceSubSportField, 0, 1, session.littleEndian);
+    sourceSubSport = readFitUnsignedField(sourceSubSportField, 0, 1, session.littleEndian);
     if (sourceSport === SNORKELING) output = createCOROSSnorkelingFIT(prepared);
     else if (sourceSport === SAILING) output = createCOROSSailingFIT(prepared, true);
     else if (sourceSport === FISHING) output = createCategoryCopy(prepared, FISHING, 0, 0, 'fishing', true);
@@ -121,6 +124,8 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
       output = createCategoryCopy(prepared, ICE_SKATING, 0, 0, 'ice_skating', false, 0);
     } else if (sourceSport === FITNESS_EQUIPMENT && sourceSubSport === INDOOR_ROWING) {
       output = createCategoryCopy(prepared, FITNESS_EQUIPMENT, 0, 0, 'indoor_rowing', false, INDOOR_ROWING);
+    } else if (sourceSport === FITNESS_EQUIPMENT && sourceSubSport === STRENGTH_TRAINING) {
+      output = createCategoryCopy(prepared, FITNESS_EQUIPMENT, TRAINING, STRENGTH_TRAINING, 'strength training', false, STRENGTH_TRAINING);
     } else if (sourceSport === MULTISPORT && (!sourceSubSportField || sourceSubSport === 0)) {
       output = createCategoryCopy(prepared, MULTISPORT, 0, 0, 'single_session_multisport', false, 0);
     } else return prepared;
@@ -134,7 +139,9 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
         : sourceSport === FISHING ? 'fishing_to_gps_cardio'
           : sourceSport === DIVING ? 'diving_to_generic'
             : sourceSport === ICE_SKATING ? 'ice_skating_to_generic'
-              : sourceSport === FITNESS_EQUIPMENT ? 'indoor_rowing_to_generic' : 'single_session_multisport_to_generic',
+              : sourceSport === FITNESS_EQUIPMENT
+                ? (sourceSubSport === STRENGTH_TRAINING ? 'fitness_equipment_strength_to_training' : 'indoor_rowing_to_generic')
+                : 'single_session_multisport_to_generic',
   });
   return output;
 }

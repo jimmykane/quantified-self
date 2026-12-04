@@ -1,6 +1,7 @@
 import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { plannedWorkoutAliasedSportsV1, plannedWorkoutSportAliasV1 } from './planned-workout-sport-aliases';
 import { assessCorosStrengthWorkoutV1 } from './coros-strength-workout';
+import { COROS_TRAINING_DELIVERY_ENABLED } from './coros-rollout';
 import { assessGarminStrengthWorkoutV1 } from './garmin-strength-workout';
 import { assessWahooStrengthWorkoutV1 } from './wahoo-strength-workout';
 import { isWahooUntargetedWorkoutSportV1, wahooDurationSeconds, wahooWorkoutSportProfileV1, WAHOO_PLANNED_WORKOUT_SPORTS_V1 } from './wahoo-workout-sports';
@@ -261,8 +262,8 @@ export const PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1: Readonly<
   coros: {
     id: 'coros',
     label: 'COROS',
-    implementationState: 'blocked-contract',
-    deliveryEnabled: false,
+    implementationState: 'enabled',
+    deliveryEnabled: COROS_TRAINING_DELIVERY_ENABLED,
     deliveryModel: 'native-plan-workout-batches',
     requiredScopes: ['training-plan partner entitlement'],
     profile: {
@@ -277,19 +278,22 @@ export const PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1: Readonly<
     limits: [
       'At most 30 workouts per push.',
       'Dates from today through one year ahead.',
-      'The partner API documents run, trailRun, bike, swim (pool), and strength only. Running/cycling subtype folds require mapping approval; other recorded-activity modes are not workout-delivery types.',
+      'The partner API documents run, trailRun, bike, swim (pool), and strength only. Supported running/cycling subtype folds are disclosed under normal Send or Enable plan sync consent. Other recorded-activity modes do not establish workout delivery support.',
       'Pool-swim time, distance, and manual steps must have no intensity target; the documented swimming target is stroke, which v1 does not encode.',
       'Strength requires the complete matching prescription: named ordered sets, Reps/Second, optional Rest and fixed equipment weight in kilograms.',
-      'Strength delivery has local fixture/emulator evidence only; browser new-send stays Coming soon and live proof remains in #741.',
+      'Strength mapping has fixture and emulator coverage; live account and device verification remains in #741.',
       'The connected COROS application must have Training Plan entitlement; provider code 30009 is reported as unavailable.',
       'COROS exposes no planned-workout read/list operation, so remote checking and automatic missing-copy restoration are unavailable.',
       'Provider acceptance does not prove that the COROS app or a watch received the workout.',
     ],
     completionCorrelation: 'Completed workout payloads may carry planWorkoutId.',
     unresolvedGates: [
-      'Enable Training Plan access for the Quantified Self COROS application and prove account-side push, update and deletion before rollout.',
+      'Account-side: verify exact completion callback/history correlation and app/watch behavior in #648; strength-specific evidence remains in #741.',
     ],
-    evidence: ['COROS API Reference V2.0.6 (partner document, February 2026)'],
+    evidence: [
+      'https://github.com/coroslab/coros-open-api/blob/main/api-reference.md',
+      'Account-side create, same-ID update, overlapping-window preservation, reschedule and eligible withdrawal verified in PR #1082.',
+    ],
   },
   wahoo: {
     id: 'wahoo',

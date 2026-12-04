@@ -12,6 +12,10 @@ import { projectSendQueue, sendOperationNeedsAdmission } from './policy';
 import { getUserDeletionGuardState } from '../shared/user-deletion-guard';
 import { recordActivitySendCleanup } from '../activity-sync/monitoring';
 
+const SEND_CLEANUP_BUDGET_MS = 4 * 60_000;
+const RESERVATION_BUDGET_WITH_DUE_BATCHES_MS = 60_000;
+const RETIRED_SOURCE_CONCURRENCY = 4;
+
 /** Stop is durable even when its callable reply or an intermediate storage cleanup fails. */
 export async function reconcileStoppedSend(uid: string, id: string): Promise<void> {
   const op = operationRef(uid, id);
@@ -194,17 +198,33 @@ export const projectActivitySendDelivery = onDocumentWritten({ document: 'activi
   await projectSendDelivery(event.data.after.ref);
 });
 
-export async function cleanupSendSources(op: admin.firestore.DocumentReference): Promise<void> {
+export async function cleanupSendSources(op: admin.firestore.DocumentReference, confirmed = false): Promise<void> {
   const rows = await op.collection('rows').get();
-  for (const row of rows.docs) await cleanupSendSourceRow(row.ref);
+  const retired: admin.firestore.DocumentReference[] = [];
+  for (const row of rows.docs) {
+    const data = row.data();
+    // Confirmed sends cannot stage more files. These rows already released their shared quota.
+    if (confirmed && data.digest && data.reservedBytes === 0) retired.push(row.ref);
+    else await cleanupSendSourceRow(row.ref);
+  }
+  for (let offset = 0; offset < retired.length; offset += RETIRED_SOURCE_CONCURRENCY) {
+    const results = await Promise.allSettled(retired.slice(offset, offset + RETIRED_SOURCE_CONCURRENCY).map(cleanupSendSourceRow));
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+  }
 }
 export async function cleanupExpiredSends(now = Date.now()): Promise<void> {
+  const startedAt = performance.now();
+  const stopStartingAt = startedAt + SEND_CLEANUP_BUDGET_MS;
   const expired = await admin.firestore().collectionGroup('activitySendOperations').where('cleanupAfter', '<=', Timestamp.fromMillis(now)).limit(100).get();
+  // Reservation reconciliation runs first. Give due batches time even under a steady reservation backlog.
+  const stopStartingReservationsAt = expired.empty ? stopStartingAt : startedAt + RESERVATION_BUDGET_WITH_DUE_BATCHES_MS;
   let failed = 0;
-  try { await cleanupSendUploadReservations(now); } catch { failed++; }
+  try { await cleanupSendUploadReservations(now, undefined, () => performance.now() < stopStartingReservationsAt); } catch { failed++; }
   for (const op of expired.docs) {
+    if (performance.now() >= stopStartingAt) break;
     try {
-      await cleanupSendSources(op.ref);
+      await cleanupSendSources(op.ref, op.data().state === 'confirmed');
       const uid = op.ref.parent.parent!.id;
       if (op.data().sourceExpired || (await getUserDeletionGuardState(admin.firestore(), uid)).shouldSkip) {
         // Keep the scheduled retry marker until every descendant tree is gone. The SDK can

@@ -4,7 +4,7 @@ import { describe, it, vi, expect, beforeEach } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import * as logger from 'firebase-functions/logger';
 import { PRO_REQUIRED_MESSAGE } from '../utils';
-import type { DocumentSnapshot } from 'firebase-admin/firestore';
+import type { DocumentSnapshot, QuerySnapshot } from 'firebase-admin/firestore';
 
 // Mock dependencies BEFORE importing the module under test
 vi.mock('../config', () => ({
@@ -930,11 +930,81 @@ describe('importActivityToSuuntoApp', () => {
         }));
     });
 
+    it('retries a queued initialization rejected after refresh before sending the FIT exactly once', async () => {
+        tokensMocks.getTokenData.mockResolvedValueOnce({ accessToken: 'old', userName: 'account' })
+            .mockResolvedValue({ accessToken: 'new', userName: 'account' });
+        requestMocks.post.mockRejectedValueOnce(createStatusCodeError('Unauthorized', 401))
+            .mockRejectedValueOnce(createStatusCodeError('Unauthorized', 401))
+            .mockResolvedValueOnce({ id: 'upload', url: 'https://storage.suunto.com/upload', headers: {} });
+        requestMocks.put.mockResolvedValue({});
+        requestMocks.get.mockResolvedValue({ status: 'PROCESSED' });
+        const persistUploadStateBeforeBlob = vi.fn().mockResolvedValue(true);
+        const options = { persistUploadStateBeforeBlob, statusPollOptions: { maxAttempts: 1, pollDelayMs: 0 } };
+        const fit = Buffer.from('fit');
+
+        await expect(uploadActivityFileToSuunto('test-user-id', fit, options)).rejects.toMatchObject({
+            operation: 'activity_upload_init', disposition: 'retryable', retryMode: 'restart',
+            statusCode: 401, providerUserId: 'token1',
+        });
+        expect(requestMocks.post).toHaveBeenCalledTimes(2);
+        expect(tokensMocks.getTokenData).toHaveBeenNthCalledWith(2, expect.anything(), ServiceNames.SuuntoApp, true);
+        expect(persistUploadStateBeforeBlob).not.toHaveBeenCalled();
+        expect(requestMocks.put).not.toHaveBeenCalled();
+
+        await expect(uploadActivityFileToSuunto('test-user-id', fit, options)).resolves.toMatchObject({
+            status: 'success', uploadId: 'upload',
+        });
+        expect(persistUploadStateBeforeBlob).toHaveBeenCalledOnce();
+        expect(requestMocks.put).toHaveBeenCalledOnce();
+        expect(requestMocks.get).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a persistent direct-callable initialization 401 as an authorization failure', async () => {
+        tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'token', userName: 'account' });
+        requestMocks.post.mockRejectedValue(createStatusCodeError('Unauthorized', 401));
+
+        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('fit'))).rejects.toMatchObject({
+            disposition: 'auth_required', retryMode: 'none', statusCode: 401,
+        });
+        expect(requestMocks.post).toHaveBeenCalledTimes(2);
+        expect(requestMocks.put).not.toHaveBeenCalled();
+    });
+
+    it('does not send a pinned retry to a replacement Suunto account', async () => {
+        const admin = await import('firebase-admin');
+        const tokens = admin.firestore().collection('suuntoAppAccessTokens').doc('test-user-id').collection('tokens');
+        vi.mocked(tokens.get).mockResolvedValueOnce({ size: 1, empty: false, docs: [{ id: 'replacement-account' }] } as QuerySnapshot);
+
+        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('fit'), {
+            expectedProviderUserId: 'original-account', persistUploadStateBeforeBlob: vi.fn(),
+        })).rejects.toMatchObject({ code: 'unauthenticated' });
+        expect(tokensMocks.getTokenData).not.toHaveBeenCalled();
+        expect(requestMocks.post).not.toHaveBeenCalled();
+        expect(requestMocks.put).not.toHaveBeenCalled();
+    });
+
+    it('keeps a confirmed revoked refresh terminal for a queued upload', async () => {
+        tokensMocks.getTokenData.mockResolvedValueOnce({ accessToken: 'old', userName: 'account' })
+            .mockRejectedValueOnce(Object.assign(new Error('Suunto connection requires reconnect'), {
+                name: 'TerminalServiceAuthError', statusCode: 401, providerErrorCode: 'invalid_token',
+                providerUserId: 'token1', dlqContext: 'AUTH_RECONNECT_REQUIRED',
+            }));
+        requestMocks.post.mockRejectedValueOnce(createStatusCodeError('Unauthorized', 401));
+
+        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('fit'), {
+            persistUploadStateBeforeBlob: vi.fn(),
+        })).rejects.toMatchObject({ disposition: 'auth_required', retryMode: 'none', dlqContext: 'AUTH_RECONNECT_REQUIRED' });
+        expect(requestMocks.post).toHaveBeenCalledOnce();
+        expect(requestMocks.put).not.toHaveBeenCalled();
+    });
+
     it.each([401, 403])('does not refresh for a known application subscription rejection (%s)', async statusCode => {
         requestMocks.post.mockRejectedValue(Object.assign(createStatusCodeError('Forbidden', statusCode), {
             error: { statusCode, message: 'Access denied due to invalid subscription key.' },
         }));
-        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('fit'))).rejects.toMatchObject({
+        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('fit'), {
+            persistUploadStateBeforeBlob: vi.fn(),
+        })).rejects.toMatchObject({
             disposition: 'permanent', providerCode: 'subscription_key_rejected',
         });
         expect(tokensMocks.getTokenData).toHaveBeenCalledOnce();
@@ -942,9 +1012,25 @@ describe('importActivityToSuuntoApp', () => {
         expect(requestMocks.put).not.toHaveBeenCalled();
     });
 
+    it('preserves a known subscription-key rejection on the refreshed initialization request', async () => {
+        tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'token', userName: 'account' });
+        requestMocks.post.mockRejectedValueOnce(createStatusCodeError('Unauthorized', 401))
+            .mockRejectedValueOnce(Object.assign(createStatusCodeError('Unauthorized', 401), {
+                error: { statusCode: 401, message: 'Access denied due to invalid subscription key.' },
+            }));
+
+        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('fit'), {
+            persistUploadStateBeforeBlob: vi.fn(),
+        })).rejects.toMatchObject({ disposition: 'permanent', providerCode: 'subscription_key_rejected' });
+        expect(requestMocks.post).toHaveBeenCalledTimes(2);
+        expect(requestMocks.put).not.toHaveBeenCalled();
+    });
+
     it('does not send FIT bytes after a persistent initialization 403', async () => {
         requestMocks.post.mockRejectedValue(createStatusCodeError('Forbidden', 403));
-        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('fit'))).rejects.toMatchObject({
+        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('fit'), {
+            persistUploadStateBeforeBlob: vi.fn(),
+        })).rejects.toMatchObject({
             disposition: 'permission_required', retryMode: 'none', statusCode: 403,
         });
         expect(requestMocks.post).toHaveBeenCalledTimes(2);

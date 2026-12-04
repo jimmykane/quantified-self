@@ -38,31 +38,33 @@ The main repository areas are:
 
 ## Prerequisites
 
-For frontend tests and the repository's full development workflow, install:
+For development and tests, install:
 
 - Git.
 - Node.js 22, matching the CI test jobs and Cloud Functions runtime.
 - npm, which is included with Node.js.
 - [Gitleaks](https://github.com/gitleaks/gitleaks), used by the pre-commit credential scan.
-- A [Mapbox public access token](https://docs.mapbox.com/help/getting-started/access-tokens/) for maps and geocoding.
 
 For Firebase emulators and Rules tests, also install:
 
 - [Firebase CLI](https://firebase.google.com/docs/cli), installed at the repository's pinned version below.
 - Java 21, matching the CI environment.
 
-> [!NOTE]
-> The root `.nvmrc` still selects Node 20 for local frontend development. Select Node 22 explicitly with `nvm use 22` for frontend tests and Functions development; the CI test jobs use Node 22 and `functions/package.json` declares the same runtime.
-
 ## Quick start
+
+| Goal | Start here |
+| --- | --- |
+| Run offline unit tests | Install dependencies for the relevant package. See [development commands](#development-commands) for one-shot tests and isolated Firebase Rules tests. Unit tests use fixtures. |
+| Exercise the hybrid local app | Follow the steps below. The browser uses hosted Firebase services while callable Functions use the local emulator. Select a dedicated development project and test account for authenticated checks. |
+| Verify a Hosting build | Use the [snapshot build guide](docs/public-pricing-prerender.md#build-contract). The npm build commands read allowlisted public Firestore data using Application Default Credentials. |
 
 ### 1. Clone and install
 
 ```bash
 git clone https://github.com/jimmykane/quantified-self.git
 cd quantified-self
-nvm install 22
-nvm use 22
+nvm install
+nvm use
 npm ci
 npm --prefix functions ci
 npm run firebase:tools
@@ -72,7 +74,7 @@ The root application and Functions use separate lockfiles, so both installs are 
 
 ### 2. Add a local Mapbox token
 
-The local Angular build expects a file that is intentionally excluded from Git. Create `src/environments/mapbox-token.local.ts` with your own public token:
+Get a [Mapbox public access token](https://docs.mapbox.com/help/getting-started/access-tokens/) for the local Angular app. The token file is excluded from Git. Create `src/environments/mapbox-token.local.ts` with your own public token:
 
 ```ts
 export const mapboxAccessToken = 'YOUR_PUBLIC_MAPBOX_TOKEN';
@@ -107,8 +109,8 @@ npm --prefix functions run build:watch
 
 The emulator reloads the emitted JavaScript; it does not compile TypeScript source changes itself. After switching
 branches or changing templates, rerun the full build. A new callable missing from a stale build can appear as a browser
-CORS/preflight failure while existing callables still work. Check the emulator's initialized endpoint list and rebuild
-before changing CORS policy. Angular's hot reload does not refresh the Functions build.
+CORS/preflight failure while existing callables still work. Confirm the endpoint is initialized, rebuild, and use an
+unauthenticated local preflight before changing CORS or App Check policy. Angular reloads only the frontend.
 
 For the default browser configuration, which keeps hosted Auth, Firestore, and Storage, run just the Functions emulator:
 
@@ -182,13 +184,14 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Frontend coverage | `npm run test-coverage` | Writes the coverage report locally |
 | Frontend lint | `npm run lint` | Angular ESLint |
 | Firestore and Storage Rules tests | `npm run test:rules` | Uses the isolated `demo-test` emulator project |
-| Frontend build | `npm run build` | Development build |
-| Production build | `npm run build-production` | Builds locally; does not deploy |
+| Frontend build | `npm run build` | Compiles with authenticated public Firestore snapshots |
+| Production build | `npm run build-production` | Compiles and verifies Hosting output with authenticated public Firestore snapshots |
 | Functions tests | `npm --prefix functions test` | One-shot unit suite; registered emulator files run separately |
 | Functions coverage | `npm --prefix functions run test:coverage` | Writes the Functions coverage report |
 | Functions build | `npm --prefix functions run build` | Compiles TypeScript to `functions/lib` |
 | Functions emulator tests | `npm run test:functions-emulators -- lifecycle` | Builds first; use no argument for all four isolated demo groups |
 | Emulator CI coverage guard | `npm run test:emulator-coverage` | Rejects missing/duplicate suites, unsafe environments and skipped coverage |
+| Agent guidance checks | `npm run test:agent-docs` | Checks local links, skill discovery adapters and documented commands |
 | CI workflow regression tests | `npm run test:workflows` | Fork/internal trigger routing and the required aggregate test result |
 | Training monitoring configuration | `npm run test:training-monitoring` | Offline metric/dashboard/alert definitions and safe, idempotent provisioning |
 | Activity import monitoring configuration | `npm run test:import-monitoring` | Offline four-provider dashboard/policies; no production changes by default |
@@ -200,7 +203,8 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Derived-metrics monitoring configuration | `npm run test:derived-metrics-monitoring` | Offline ingress/calculation dashboard and six policies; bounded pending-generation observation; activation needs separate approval |
 | Sports Lib reprocessing monitoring | `npm run test:reparse-monitoring` | Offline normal/heavy/route dashboard and seven policies; existing scanners only; activation needs separate approval |
 | Account cleanup monitoring | `npm run test:cleanup-monitoring` | Offline cleanup/disconnect and daily inactivity dashboard with twelve policies; inactive-account additions are unactivated and need separate approval |
-| Functions lint | `npm --prefix functions run lint` | Runs ESLint with `--fix` and may edit files |
+| Functions lint check | `npm --prefix functions run lint:check` | Reports ESLint findings |
+| Functions lint with fixes | `npm --prefix functions run lint` | Applies ESLint fixes across the Functions package |
 | Install Git hooks | `npm run hooks:install` | Reinstalls the repository Lefthook hooks; `npm ci` normally installs them automatically |
 | Test the local credential guard | `npm run credentials:test` | Checks the staged-file rejection policy without reading credential values |
 | MCP pre-push checks | `npm run hooks:mcp:pre-push` | Runs the registered-contract gate and focused MCP output/server tests |
@@ -220,7 +224,7 @@ ignored. Restart the ChatGPT desktop app after setup or sync, then test in a new
 
 ## Deployment and self-hosting
 
-The deployment scripts and Firebase aliases in this repository target maintainer-managed environments. Do not run deployment commands against them as part of ordinary contributor setup.
+The deployment scripts and Firebase aliases in this repository target maintainer-managed environments. Use the [release effects table](docs/agent-workflows.md#git-and-release-effects) to check which branch operations trigger Hosting and which release actions require separate approval.
 
 Self-hosting is an advanced workflow rather than a turnkey installation. A fork must provide and review its own:
 
@@ -265,40 +269,32 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 
 ## Architecture documentation
 
-- [Standard and Declarative Web Push, activity sync/delivery alerts, history-import results and activation](docs/web-push-notifications.md)
+### Development, security and operations
 
-- [Analytics collection, attribution boundaries, and rollout checks](docs/analytics-attribution.md)
-- [Firestore stats index allowlist, query audit and two-phase rollout](docs/firestore-stats-indexes.md)
-- [Benchmark comparison generation and reparse preservation](docs/benchmark-comparisons.md)
+- [Maintainer and agent workflows](docs/agent-workflows.md)
+- [Production log triage](docs/production-log-triage.md)
 - [CI test coverage and emulator isolation](docs/ci-testing.md)
 - [Helper test environment benchmark](docs/ci-helper-test-benchmark.md)
 - [Component fixture benchmark](docs/ci-component-fixture-benchmark.md)
-- [Reusable event tag catalog and backfill](docs/event-tag-catalog.md)
 - [Firebase Functions target-aware entrypoint loading](docs/functions-entrypoint-loading.md)
-- [Temporary Garmin dispatch cost measurements](docs/garmin-dispatch-cost-measurements.md)
-- [Optional connection history import and shared header/Dashboard progress](docs/connection-history-import.md)
+- [Firebase Function secret management](docs/function-secret-management.md)
+- [Pinned Firebase CLI and deployment commands](docs/firebase-tooling.md)
+- [Firestore stats index allowlist, query audit and two-phase rollout](docs/firestore-stats-indexes.md)
+- [Queue processing architecture](docs/queue-processing.md)
+- [Firebase Auth link-domain routing](docs/firebase-auth-link-domain-routing.md)
+- [Public pricing and release-note prerendering](docs/public-pricing-prerender.md)
+
+### Product, data and UI
+
+- [Analytics collection, attribution boundaries, and rollout checks](docs/analytics-attribution.md)
+- [Benchmark comparison generation and reparse preservation](docs/benchmark-comparisons.md)
+- [Reusable event tag catalog and backfill](docs/event-tag-catalog.md)
 - [Admin dashboard aggregate user history](docs/admin-dashboard-history.md)
 - [Unified health data foundation](docs/unified-health-data.md)
 - [Private Timeline notes](docs/timeline-notes.md)
-- [Existing-user Health backfill operations](docs/health-backfill-operations.md)
-- [Garmin Health integration](docs/garmin-integration.md)
-- [Provider integration implementation guide](docs/provider-integration-guide.md)
-- [Stripe billing architecture, local testing and cutover](docs/stripe-billing.md)
-- [Stripe-backed first payments, trial conversion and paid retention](docs/paid-growth-measurement.md)
-- [Suunto 24/7 Health integration and rollout](docs/suunto-integration.md)
-- [COROS integration architecture and release checklist](docs/coros-integration.md)
-- [Wahoo integration architecture and release checklist](docs/wahoo-integration.md)
 - [Training workspace architecture and maintenance](docs/training-workspace.md)
-- [Derived-metrics queue monitoring and activation](docs/training-workspace.md#derived-metrics-cloud-monitoring-831)
-- [Sports Lib activity and route reprocessing monitoring](docs/reparse-monitoring.md)
-- [Account cleanup and disconnect recovery monitoring](docs/account-cleanup-monitoring.md)
-- [Inactive Free account retention and rollout](docs/inactive-account-retention.md)
-- [Recorded activity import monitoring and activation](docs/activity-import-monitoring.md)
 - [Activity ascent/descent corrections and source preservation](docs/activity-ascent-corrections.md)
 - [Activity sending workspace and recovery](docs/activity-sending-workspace.md)
-- [Recorded activity delivery monitoring and activation](docs/activity-delivery-monitoring.md)
-- [Route import and delivery monitoring](docs/route-monitoring.md)
-- [Connection-history imports and coordinator monitoring](docs/connection-history-import.md)
 - [Frontend UI composition and shared route headers](docs/frontend-ui.md)
 - [Event summary readers and performance](docs/event-summary-reads.md)
 - [Event chart sport defaults and visibility persistence](docs/event-chart-visibility.md)
@@ -306,22 +302,42 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [MCP-backed built-in Assistant](docs/assistant.md)
 - [Activity Calendar architecture and maintenance](docs/activity-calendar.md)
 - [MCP server](docs/mcp-server.md)
-- [Firebase Function secret management](docs/function-secret-management.md)
-- [Pinned Firebase CLI and deployment commands](docs/firebase-tooling.md)
-- [Queue processing architecture](docs/queue-processing.md)
-- [Sleep sync operations](docs/sleep-sync-operations.md)
-- [Email lifecycle](docs/email-lifecycle.md)
-- [Firebase Auth link-domain routing](docs/firebase-auth-link-domain-routing.md)
-- [Connected-provider attribution audit](docs/connected-provider-attribution-audit.md)
 - [Event merge idempotency and recovery](docs/event-merge-idempotency.md)
 - [Pricing and usage limits](docs/PRICING_AND_LIMITS.md)
-- [Public pricing and release-note prerendering](docs/public-pricing-prerender.md)
+
+### Provider and billing integrations
+
+- [Temporary Garmin dispatch cost measurements](docs/garmin-dispatch-cost-measurements.md)
+- [Optional connection history import and shared header/Dashboard progress](docs/connection-history-import.md)
+- [Garmin Health integration](docs/garmin-integration.md)
+- [Provider integration implementation guide](docs/provider-integration-guide.md)
+- [Stripe billing architecture, local testing and cutover](docs/stripe-billing.md)
+- [Stripe-backed first payments, trial conversion and paid retention](docs/paid-growth-measurement.md)
+- [Suunto 24/7 Health integration and rollout](docs/suunto-integration.md)
+- [COROS integration architecture and release checklist](docs/coros-integration.md)
+- [Wahoo integration architecture and release checklist](docs/wahoo-integration.md)
+- [Connected-provider attribution audit](docs/connected-provider-attribution-audit.md)
+
+### Delivery, monitoring and lifecycle
+
+- [Standard and Declarative Web Push, activity sync/delivery alerts, history-import results and activation](docs/web-push-notifications.md)
+- [Existing-user Health backfill operations](docs/health-backfill-operations.md)
+- [Derived-metrics queue monitoring and activation](docs/training-workspace.md#derived-metrics-cloud-monitoring-831)
+- [Sports Lib activity and route reprocessing monitoring](docs/reparse-monitoring.md)
+- [Account cleanup and disconnect recovery monitoring](docs/account-cleanup-monitoring.md)
+- [Inactive Free account retention and rollout](docs/inactive-account-retention.md)
+- [Recorded activity import monitoring and activation](docs/activity-import-monitoring.md)
+- [Recorded activity delivery monitoring and activation](docs/activity-delivery-monitoring.md)
+- [Route import and delivery monitoring](docs/route-monitoring.md)
+- [Connection-history imports and coordinator monitoring](docs/connection-history-import.md)
+- [Sleep sync operations](docs/sleep-sync-operations.md)
+- [Email lifecycle](docs/email-lifecycle.md)
 - [User deletion workflow](docs/user-deletion-workflow.html)
 - [Delete User Data extension replacement and recovery](docs/delete-user-data-migration.md)
 
 ## Contributing
 
-Contributions are welcome. Start with a [`good first issue`](https://github.com/jimmykane/quantified-self/labels/good%20first%20issue), or ask a question in [GitHub Discussions](https://github.com/jimmykane/quantified-self/discussions). Before opening a pull request:
+Contributions are welcome. Start with a [`good first issue`](https://github.com/jimmykane/quantified-self/labels/good%20first%20issue), or ask a question in [GitHub Discussions](https://github.com/jimmykane/quantified-self/discussions). For repo-specific agent guidance, read [AGENTS.md](AGENTS.md). Before opening a pull request:
 
 1. Keep changes focused and add or update the narrowest relevant tests.
 2. Run the applicable checks from the table above.

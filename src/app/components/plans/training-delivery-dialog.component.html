@@ -40,7 +40,7 @@
       @if (draft.action === 'stop') {
         <p>{{ data.scope === 'plan' ? 'Stop syncing this plan’s workouts to ' + draftLabel() + ' and remove eligible future copies.' : planBound() && canSend() ? 'Exclude this workout from the plan’s sync with ' + draftLabel() + '. It stays in your QS plan. If an upcoming copy exists, QS will request its removal. Other workouts are not affected.' : 'Stop syncing only this workout to ' + draftLabel() + ' and remove its eligible future copy. Other workouts are not affected.' }} Workouts already sent for past dates or completed workouts are kept.</p>
       } @else if (draft.action === 'retry') {
-        <p>Check unfinished sync work and try again. Retry does not resume stopped sync or grant new consent.</p>
+        <p>{{ draft.provider === 'coros' ? 'Retry eligible COROS failures. Unconfirmed attempts stay on hold.' : 'Check unfinished sync work and try again. Retry does not resume stopped sync or grant new consent.' }}</p>
       } @else if (draft.action === 'replace') {
         <p>Create one new Garmin copy of this workout after rechecking the earlier copy. Check Garmin Connect first: a not-found response is not proof of deletion, so a duplicate is possible if the old copy reappears. If QS finds the old copy again before sending, it reuses that copy and applies the workout and date you reviewed.</p>
         <p>Your QS workout, other providers and completed activities stay unchanged. If Garmin may have accepted a send but its response was lost, QS stops for attention instead of blindly sending again.</p>
@@ -164,13 +164,6 @@
             <p class="delivery-caption">Sent means Suunto accepted the Guide for your account. QS cannot verify whether it is visible in the Suunto app, selected or pinned, or available on your watch.</p>
             <p class="delivery-caption">Hiding or removing a Guide in Suunto can leave its cloud record visible to partners, so QS never recreates it automatically from a cloud-presence check.</p>
           }
-          @if (row.provider === 'coros' && data.scope !== 'workout') {
-            @if (row.setupAvailable) {
-              <p class="delivery-caption">Upcoming workouts are sent individually to your COROS training calendar. Sent does not confirm that a watch received them.</p>
-            } @else {
-              <p class="delivery-caption">COROS plan delivery uses individual workouts rather than a QS-owned COROS plan.</p>
-            }
-          }
           @if (row.provider === 'wahoo' && data.scope !== 'workout') {
             <p class="delivery-caption">Time-based running and cycling workouts for today and the next six days are sent to Wahoo. Later workouts wait until their dates approach. Sent confirms cloud delivery, not receipt on a device.</p>
           }
@@ -223,7 +216,7 @@
         <section class="delivery-workouts" [attr.aria-label]="row.label + ' workout sync status'">
           @if (data.scope !== 'workout') {
             <h4>Workout sync status</h4>
-            @if (!row.statuses.length) { <p class="delivery-caption">No workout sync status yet. Workouts appear here after their first sync check.</p> }
+            @if (!row.statuses.length) { <p class="delivery-caption">No workout sync status yet.</p> }
           }
           <ul class="delivery-list" [attr.aria-label]="row.label + ' workout delivery records'">
             @for (status of row.statuses; track status.id) {
@@ -258,8 +251,10 @@
                     <p class="delivery-caption">Device availability is managed by {{ row.label }}. A cloud check does not confirm a device download.</p>
                   }
                   @if (status.copyMessage) { <p>{{ status.copyMessage }}</p> }
-                  @if (status.nextRetryAtMs !== null) { <p class="delivery-caption">Next automatic check: {{ status.nextRetryAtMs | date:'medium' }}</p> }
-                  @if (status.status === 'needs_attention') { <p>Retry inspects the earlier operation first. It will not blindly create another copy.</p> }
+                  @if (status.nextRetryAtMs !== null) { <p class="delivery-caption">Next retry: {{ status.nextRetryAtMs | date:'medium' }}</p> }
+                  @if (status.status === 'needs_attention') {
+                    <p>{{ row.provider === 'coros' ? 'Check for this workout in your COROS calendar. This sync attempt is on hold.' : 'Retry inspects the earlier operation first. It will not blindly create another copy.' }}</p>
+                  }
                   @for (issue of status.issues; track $index) { <p>{{ issue }}</p> }
                   @if (status.lastAttemptAtMs !== null || status.lastAcceptedAtMs !== null || status.retryCount) {
                     <button mat-button type="button" appHapticTap (click)="toggleAttempts(status.id)"
@@ -295,9 +290,8 @@
         <p>Found in connected app means Garmin returned the exact Workout and dated Schedule for your connected account. It does not confirm a watch download.</p>
         <p>Could not check workout means the latest check did not confirm both records. Not found in Garmin means a complete check returned a missing earlier Workout; this is not proof of deletion. Last sent records earlier acceptance. QS never replaces that Workout automatically: when both the earlier workout and calendar entry were not found, check Garmin Connect, then explicitly review Create replacement Garmin copy. A remaining calendar entry blocks replacement. A confirmed missing calendar entry can be restored using the original Workout.</p>
       }
-      @if (showsCorosGuidance()) {
-        <p>QS sends each upcoming workout to your COROS training calendar. The COROS app manages watch synchronization; Sent does not confirm that your watch received it.</p>
-        <p>COROS documents a two-week watch window and one training plan synced to a watch at a time. QS does not claim or replace a native plan object, and automatic checking is unavailable.</p>
+      @if (activeRow()?.provider === 'coros') {
+        <p>QS sends individual dated workouts to your COROS calendar. Check workouts and sync your watch in the COROS app. COROS documents a two-week watch window and one plan synced at a time.</p>
       }
       @if (showsWahooGuidance()) {
         <p>Wahoo sync maps time-based running/cycling subprofiles, timed Walking/Hiking without intensity targets, and timed-strength Gym workouts for today and the next six days in the saved time zone. Distance-based steps are not sent because Wahoo requires a total duration. Strength repetition sets are unsupported; exercise names and kilogram loads are instructions, not native rep/load tracking. Rounded load instructions need mapping approval.</p>

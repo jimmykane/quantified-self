@@ -1,3 +1,6 @@
+/** Planned-workout delivery is independent of route uploads and requires explicit Pro opt-in. */
+export const COROS_TRAINING_DELIVERY_ENABLED = true;
+
 /**
  * An empty allowlist keeps COROS route delivery production-wide. Populate it
  * only for an intentional staged rollout or operational rollback.

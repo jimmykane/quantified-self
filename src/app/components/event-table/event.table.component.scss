@@ -318,6 +318,18 @@
     width: 84px !important;
     max-width: 84px !important;
   }
+
+  // Fit the summary in the same Date column as the activity rows.
+  .activity-total-toggle {
+    @include mat.button-overrides((
+      text-with-icon-horizontal-padding: 6px,
+      text-icon-offset: 0,
+      text-icon-spacing: 4px,
+    ));
+  }
+
+  .activity-total-label small { white-space: normal; }
+  .activity-total-summary-count { padding-inline-start: 0; }
 }
 
 @include bp.medium-and-up {

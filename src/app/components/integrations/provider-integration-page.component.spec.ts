@@ -83,7 +83,7 @@ describe('ProviderIntegrationPageComponent', () => {
     const text = fixture.nativeElement.textContent as string;
 
     expect(text).toContain('COROS Activity Sync, History Import, and Routes');
-    expect(text).toContain('COROS planned-workout delivery is coming soon');
+    expect(text).toContain('send planned workouts to your COROS calendar');
     expect(text).toContain('Planned workouts to COROS');
     expect(text).toContain('COROS to Suunto automatic activity sync');
     expect(text).toContain('Send activities to COROS');

@@ -1,18 +1,11 @@
 ---
 trigger: always_on
-description: Core project-wide engineering rules for quantified-self.
+description: Angular and TypeScript conventions for the Quantified Self frontend.
 ---
 
-# Agent Rules for quantified-self
+# Angular conventions
 
-## Scope
-These are baseline rules that apply across the repository unless a deeper `AGENTS.md` overrides scope.
-
-## Stack
-- Framework: Angular v20+
-- Language: TypeScript (loose strictness)
-- Styling: SCSS + Angular Material
-- Maps: Leaflet
+Match the owning NgModule or standalone component structure. Prefer current Angular control flow and APIs for new code. Keep OnPush behavior where the component already uses it. Prefer explicit types at API boundaries and narrow external values from `unknown`.
 
 ## Reactivity and Naming
 - Prefer Angular Signals for local and service state.
@@ -38,7 +31,7 @@ These are baseline rules that apply across the repository unless a deeper `AGENT
 ## UI and Styling
 - Use external style files; avoid inline template styles and inline component style arrays.
 - Follow Material theming and CSS variable patterns.
-- Use `app-service-source-icon` for Garmin/Suunto/COROS logos.
+- Use `app-service-source-icon` for connected-service logos.
 - Use Barlow Condensed for numeric/stat displays unless a component intentionally differs.
 
 ## General Coding Rules
@@ -50,8 +43,4 @@ These are baseline rules that apply across the repository unless a deeper `AGENT
 - Split files when one unit starts owning multiple concerns such as data shaping, external-library lifecycle, and UI state.
 - When the same behavior must work in frontend and functions, prefer shared library code with small environment adapters over duplicated implementations.
 
-## Event/Activity Firestore Writes
-- Always sanitize event/activity Firestore payloads with shared helpers from `functions/src/shared/firestore-write-sanitizer.ts`.
-- Never persist `streams` inside event/activity Firestore documents.
-- Never persist top-level `activities` inside event Firestore documents.
-- For patch updates (`updateDoc`) on events, sanitize patch objects before write.
+For Firestore event and activity persistence, apply the [shared write sanitization rules](firestore-write-sanitization.md).

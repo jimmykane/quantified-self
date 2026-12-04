@@ -113,8 +113,8 @@ export class HomeComponent implements OnInit {
       answer: 'Import files yourself, or connect a supported provider with Pro to import the activity history available from that service.' },
     { id: 'free', question: 'What can I do for free?',
       answer: `Starter includes up to ${USAGE_LIMITS.free} activities and ${ROUTE_USAGE_LIMITS.free} saved routes, with training analysis, plans, and standalone workouts. See membership for the full comparison.` },
-    { id: 'devices', question: 'Which devices can receive planned workouts?',
-      answer: 'Pro supports compatible workout delivery to Garmin, Suunto, and Wahoo. Compatibility depends on the workout and destination; review the Training Plans overview for details.' },
+    { id: 'devices', question: 'Which services can receive planned workouts?',
+      answer: 'With Pro, send compatible planned workouts to Garmin, Suunto, COROS, or Wahoo. Check the Training Plans overview for workout compatibility and watch sync details.' },
     { id: 'exports', question: 'Can I export my original activity files?',
       answer: 'Yes. Download your original activity files for a backup, a change of service, or analysis elsewhere.' },
   ];

@@ -1,14 +1,7 @@
 ---
-description: Start local development server
+description: Start the Angular development server in the intended Firebase environment.
 ---
 
-# Serve App Locally
+# Serve locally
 
-Start the Angular development server for local development.
-
-## Start Dev Server
-```bash
-npm start
-```
-
-The app will be available at http://localhost:4200
+Follow the [local development quick start](../../README.md#quick-start) for the Mapbox token, Firebase boundary, and HTTP or HTTPS launch.

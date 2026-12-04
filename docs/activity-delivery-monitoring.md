@@ -75,6 +75,8 @@ npm run firebase -- deploy --only functions:activitySendCommand,functions:admitA
 Then release Hosting through the existing approved production build/deploy workflow and apply the monitoring
 bundle with the exact existing channel as shown below. No new Function, Rule or secret is required.
 
+The review probe samples unresolved queue records while they exist. Operators have 30 days from the review decision to investigate before the queue marker is eligible for TTL deletion. A later eligible send can reach the provider again. The worker records the original transition when it commits.
+
 ### Recovery of earlier Suunto blob-URL rejections
 
 The existing worker already retries the specific Suunto blob PUT 404 rejection. Older manual-reconciliation
@@ -144,11 +146,10 @@ existing committed `retry` outcome and bounded retry budget, with the provider-s
 at exhaustion. A diagnostic HTTP 200 is neither initialization validity nor delivery success. Already accepted uploads
 keep their continuation/status-only guards; no monitoring resources, thresholds or labels change.
 
-COROS's #600 upload-copy mappings (Snorkeling → Open Water Swim; Sailing and
-Fishing → GPS Cardio; Diving, Ice Skating, Indoor Rowing and single-session Multisport → Generic)
-use these same workers, destination labels and committed outcomes.
-Coverage is unchanged when Snorkeling, Diving, Ice Skating, Indoor Rowing and single-session Multisport permit
-GPS-less files and Fishing uses the existing GPS Cardio conversion; Sailing and
+COROS's #600 upload-copy mappings use these same workers, destination labels and committed outcomes.
+This includes Fitness Equipment / Strength Training (`4/20`) to Training / Strength Training (`10/20`).
+Coverage is unchanged when Snorkeling, Diving, Ice Skating, Indoor Rowing, Strength Training and single-session
+Multisport permit GPS-less files and Fishing uses the existing GPS Cardio conversion; Sailing and
 Fishing retain their GPS requirement. Other fitness sub-types and true multi-session
 recordings remain outside these fallbacks. A mapping INFO is not provider acceptance or delivery. Confirm
 status `2` and the guarded success write, not the preparation log or task ACK.
@@ -347,11 +348,13 @@ The admin Queue Monitor now counts retries 10-19 as pending, rather than stuck, 
 bucket for them. This aligns the existing admin view with the budget; Cloud Monitoring policies remain unchanged.
 
 Coverage decision: **covered/unchanged**. The existing bundle's fixed route/mode filters include workspace sends.
-Suunto initialization-only failures now emit committed `retry` observations while the existing budget permits,
-instead of immediately becoming manual-review cases. Exhausted workspace attempts retain terminal review; accepted
-uploads and ambiguous blob outcomes remain protected. Native queue depth/delay show the effect of the conservative
-ten-task global concurrency cap; the 250-starts/second ceiling, 15-minute-to-four-hour task backoff, dispatcher cadence
-and alert thresholds are unchanged. This cap covers all destinations/accounts, not ten per account or a partner quota.
+An upload-start HTTP 401 after successful same-account refresh uses the existing Suunto initialization retry path.
+The worker emits a committed `retry` observation, which the repeated processing-failures policy already counts.
+Use the provider operation and HTTP status in the private logs to isolate the incident. Look for committed `delivered`
+outcomes and verify the corresponding queue records before reporting recovery. Exhausted workspace attempts retain
+terminal review. Accepted uploads and ambiguous blob outcomes keep their existing handling. Native queue depth and
+delay show the effect of the ten-task global concurrency cap across all destinations and accounts. Dispatch continues
+with the 250-starts/second ceiling, 15-minute-to-four-hour task backoff, and existing dispatcher cadence and alert thresholds.
 
 Admission ignores operation writes changing only delivery progress. Projection suppresses unchanged row/aggregate
 writes without suppressing source-cleanup retries. Diagnose admission/projection failures through their native
@@ -510,6 +513,7 @@ The fixed mode allowlist includes `direct` only for `manualUpload` routes. This 
 
 The hourly cleanup function emits a fixed `send_cleanup` completion/failure observation. `qs_activity_delivery_send_cleanup_failures_v1` alerts on two failed runs in three hours, avoiding the delivery-attempt threshold designed for higher volume. The fixed hourly `send_cleanup_runs` heartbeat also alerts after three hours without a sample, including idle runs; activation requires proof of its first positive series. The expanded bundle has 14 metrics and nine policies, with idempotent ownership-preserving application. Retention/source expiry is covered by isolated emulator tests and the private account/generation guards.
 These are emitted outcome observations, not an audit ledger of every invocation.
+A sweep that reaches its four-minute work cutoff reports `completed` if the work it started succeeded. Due work left for the next sweep keeps its existing expiry marker. A failed cleanup still reports `failed`.
 A query/runtime failure before outcome emission is diagnosed through native Function
 errors and the missing-heartbeat policy after its initial series exists.
 

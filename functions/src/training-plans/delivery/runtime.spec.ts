@@ -113,11 +113,13 @@ describe('Production Training delivery rollout', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it('does not bind the COROS production transport while provider admission is disabled', () => {
+  it('assesses complete COROS strength prescriptions without calling the provider', () => {
     const fetcher = vi.fn();
     vi.stubGlobal('fetch', fetcher);
-    expect(runtime.transport('coros', 'owner')).toBeNull();
-    expect(runtime.transport('coros', 'another-owner')).toBeNull();
+    const transport = runtime.transport('coros', 'owner')!;
+    expect(transport.assess(strengthWorkout, inspection.destinationKey, inspection.timeZone, strength))
+      .toMatchObject({ level: 'exact', issues: [] });
+    expect(transport.assess(strengthWorkout, inspection.destinationKey, inspection.timeZone).level).toBe('unsupported');
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -273,16 +275,17 @@ describe('Production Training delivery rollout', () => {
 
   it('constructs every admitted adapter for an authenticated owner', () => {
     vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', 'Fixture application');
-    for (const provider of PLANNED_WORKOUT_PROVIDER_IDS.filter(provider => provider !== 'coros')) {
+    for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
       const transport = runtime.transport(provider, 'owner');
       expect(transport?.mappingVersion).toBeTruthy();
     }
-    expect(runtime.transport('coros', 'owner')).toBeNull();
   });
 
-  it('keeps COROS unavailable for every owner at the production admission boundary', () => {
-    expect(runtime.transport('coros', 'owner')).toBeNull();
-    expect(runtime.transport('coros', 'other')).toBeNull();
+  it('binds COROS batch delivery with the one-year horizon and without inspection', () => {
+    const transport = runtime.transport('coros', 'owner');
+    expect(transport).toMatchObject({ horizonDays: 365, batch: { maxSize: 30 } });
+    expect(transport?.inspection).toBeUndefined();
+    expect(transport?.canRemove({ ...inspection.artifact, localDate: '2026-09-16' }, '2026-09-17', true)).toBe(false);
   });
   it('binds Wahoo publicly with the seven-day horizon and independent positive-only inspection', () => {
     const transport = runtime.transport('wahoo', 'owner');
@@ -299,9 +302,8 @@ describe('Production Training delivery rollout', () => {
   it.each(['another-user', ' owner', 'owner '])(
     'binds every admitted provider transport for another authenticated identity %s', uid => {
       vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', 'Fixture application');
-      for (const provider of PLANNED_WORKOUT_PROVIDER_IDS.filter(provider => provider !== 'coros')) {
+      for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
         expect(runtime.transport(provider, uid)).not.toBeNull();
       }
-      expect(runtime.transport('coros', uid)).toBeNull();
     });
 });

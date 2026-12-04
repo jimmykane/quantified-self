@@ -1,13 +1,12 @@
 # Functions Agent Instructions
 
-Read `/Users/dimitrios/Projects/quantified-self/AGENTS.md` first.
+Read the [root instructions](../AGENTS.md) first.
 
 Functions-only rules:
-- `../.agent/rules/security-reviewer.md`
-- `../.agent/rules/firestore-recursive-delete-cleanups.md`
+- For access control or sensitive data changes, follow the [Firebase access review skill](../.agent/skills/security-review/SKILL.md).
+- For account cleanup or deletion-safe writers, follow the [Firestore cleanup rules](../.agent/rules/firestore-recursive-delete-cleanups.md).
 
-Workflows:
-- `../.agent/workflows/start-emulators.md`
+Use the [local build and emulator workflow](../README.md#4-build-functions-and-start-the-emulators).
 
 - Local operational scripts use `src/scripts/register-local-env.ts` as their explicit preload. Importing the loader
   alone must not read a personal profile. Keep hosted-Auth signing on the external key path without replacing the
@@ -40,7 +39,7 @@ Workflows:
   record; never assume an `expireAt` field activates TTL for another collection.
 - When adding or renaming a Function credential, register it with `defineSecret()` in `src/secrets.ts`, bind it only to
   the endpoints that require it, keep `.secret.local.example` and `docs/function-secret-management.md` current, and run
-  `npm run secrets:check`. Never generate `functions/.env` in CI or permit local environment, secret, service-account,
+  `npm --prefix functions run secrets:check`. Never generate `functions/.env` in CI or permit local environment, secret, service-account,
   debug, or emulator-export files into the Function upload archive.
 - For every new deployed Function, add its export to `src/full-entrypoint.ts` and a direct owner-module loader to
   `src/function-target-loader.ts` before deployment. Extend the loader spec and `src/scripts/check-entrypoint-loading.ts`

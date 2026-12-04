@@ -203,6 +203,10 @@ deployment dependencies and the actual gate script's rejection of every job's fa
 or unknown result. It also protects job independence and the placement of the existing checks. `js-yaml` is an
 explicit dev dependency reusing the already locked parser; it adds no app or Functions runtime dependency.
 
+The shared validation job also runs `npm run test:agent-docs` to check guidance links, documented npm commands and
+repository skill adapters. Use the [maintainer workflow cases](agent-workflows.md#evaluate-workflow-changes) for
+session-level evaluation when these procedures change. Those replays use synthetic observations.
+
 The MCP pre-push hook builds and checks the contract, then runs both public output-schema and server suites with
 one worker and serial files. It uses the JSON reporter to avoid progress-reporting RPC timeouts and writes the
 result to the ignored `tmp/mcp-pre-push-results.json`. Test failures and unhandled runner errors still fail the push;

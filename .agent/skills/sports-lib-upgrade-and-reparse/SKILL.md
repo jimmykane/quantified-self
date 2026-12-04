@@ -9,7 +9,7 @@ Treat a sports-lib change as a data-lifecycle change, not only a dependency upda
 
 ## Read First
 
-Read `docs/queue-processing.md`, `functions/src/reparse/SPORTS_LIB_REPARSE_RUNBOOK.md`, and the relevant reparse service, worker, scheduler, configuration, and specs. Also read `docs/training-workspace.md` completely when Training, durability, benchmarks, or derived metrics can change.
+Read `docs/queue-processing.md`, `functions/src/reparse/SPORTS_LIB_REPARSE_RUNBOOK.md`, and the relevant reparse service, worker, scheduler, configuration, and specs. Use the [Training maintenance entry points](../../../docs/training-workspace.md#maintenance-entry-points) when Training, durability, benchmarks, or derived metrics can change.
 
 ## Scope the Change
 

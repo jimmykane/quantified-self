@@ -1,5 +1,5 @@
 import { trainingDeliveryLocalDate } from '../../../../../shared/training-provider-delivery';
-import type { ScheduledWorkoutV1 } from '../../../../../shared/training-plans';
+import { normalizeTrainingLocalDate, type ScheduledWorkoutV1 } from '../../../../../shared/training-plans';
 import type { StrengthWorkoutDetailsV1 } from '../../../../../shared/strength-workout';
 import { type CorosTrainingPlanPushDataV1,
   type CorosTrainingWorkoutV1 } from '../../providers/coros-training-plan.serializer';
@@ -35,11 +35,18 @@ function throwForProviderResult(value: unknown): never {
 function acceptedDate(value: unknown): string {
   const raw = typeof value === 'number' && Number.isSafeInteger(value) ? String(value)
     : typeof value === 'string' ? value.trim() : '';
-  const match = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(raw);
-  if (!match) throw new CorosTrainingHttpError('uncertain', false);
-  const date = `${match[1]}-${match[2]}-${match[3]}`;
-  const parsed = new Date(`${date}T00:00:00Z`);
-  if (parsed.toISOString().slice(0, 10) !== date) throw new CorosTrainingHttpError('uncertain', false);
+  try {
+    return normalizeTrainingLocalDate(raw.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'));
+  } catch {
+    throw new CorosTrainingHttpError('uncertain', false, 0, { failurePhase: 'contract' });
+  }
+}
+
+function acceptedDateField(value: unknown, legacyValue: unknown): string {
+  const date = acceptedDate(value === undefined ? legacyValue : value);
+  if (value !== undefined && legacyValue !== undefined && acceptedDate(legacyValue) !== date) {
+    throw new CorosTrainingHttpError('uncertain', false, 0, { failurePhase: 'contract' });
+  }
   return date;
 }
 
@@ -47,6 +54,22 @@ function integerId(value: unknown): number | null {
   const normalized = typeof value === 'string' && /^[1-9]\d*$/.test(value.trim()) ? Number(value) : value;
   return Number.isSafeInteger(normalized) && Number(normalized) > 0 && Number(normalized) <= 2_147_483_647
     ? Number(normalized) : null;
+}
+
+function submittedDeletions(value: unknown, workouts: readonly CorosTrainingWorkoutV1[]): Set<number> {
+  const deleted = new Set<number>();
+  if (value === undefined) return deleted;
+  const uncertain = () => new CorosTrainingHttpError('uncertain', false, 0, { failurePhase: 'contract' });
+  if (!Array.isArray(value) || value.length > workouts.length) throw uncertain();
+  const submitted = new Set(workouts.map(workout => workout.Id));
+  for (const rawId of value) {
+    const id = integerId(rawId);
+    // An out-of-batch deletion may be a calendar-window side effect. Avoid
+    // accepting the batch or changing another delivery from an ambiguous reply.
+    if (id === null || !submitted.has(id) || deleted.has(id)) throw uncertain();
+    deleted.add(id);
+  }
+  return deleted;
 }
 
 function lastModifiedDate(workout: ScheduledWorkoutV1): string {
@@ -185,10 +208,13 @@ export class CorosTrainingTransport implements TrainingDeliveryTransport {
       const envelope = object(response.body);
       if (resultCode(envelope.result) !== COROS_SUCCESS) throwForProviderResult(envelope);
       const data = object(envelope.data);
-      const start = acceptedDate(data.StartDate ?? data.startDate);
-      const end = acceptedDate(data.EndDate ?? data.endDate);
+      const start = acceptedDateField(data.startDate, data.StartDate);
+      const end = acceptedDateField(data.endDate, data.EndDate);
       if (start > payload.StartDate || end < payload.EndDate) throw new CorosTrainingHttpError('uncertain', false);
-      return operations.map(operation => ({ operationId: operation.id, state: 'accepted' as const, artifact: artifact(operation) }));
+      const deleted = submittedDeletions(data.deletedIds, payload.Workouts);
+      return operations.map(operation => deleted.has(corosIdentity(operation).workoutId)
+        ? { operationId: operation.id, state: 'unresolved', reason: 'reported_deletion', artifact: operation.artifact }
+        : { operationId: operation.id, state: 'accepted', artifact: artifact(operation) });
     }
 
     const submitted = new Map(operations.map(operation => [corosIdentity(operation).workoutId, operation]));

@@ -609,9 +609,8 @@ delivery preview without separate per-workout/per-edit mapping approval; other s
 COROS compatibility reads use the full validated companion and report exact named/set/reps-or-time/rest/fixed-kg mappings.
 Missing, malformed, foreign or mismatched companions fail the read; they never return a partial prescription.
 Its delivery preview performs no provider I/O and apply keeps independent
-Training/delivery grants, native/app confirmation and idempotency. COROS delivery is disabled at the shared runtime
-boundary used by the app and MCP; local assessment and synthetic delivery tests are not entitlement, cloud, app/watch
-or completion evidence (#741). Normal owner/grant-bound MCP proposal confirmation and apply remain required for admitted
+Training/delivery grants, native/app confirmation and idempotency. COROS is admitted through the same shared
+readiness boundary as the app. Live strength acceptance, app/watch and completion evidence remain tracked in #741. Normal owner/grant-bound MCP proposal confirmation and apply remain required for admitted
 providers. No registered schema, scope, permission, provider action or response field changes for this policy. Wahoo #783 uses the
 validated companion for timed Gym sets/rests, reporting degraded exercise/load instructions rather than native tracking.
 Repetition sets remain unsupported. Kilogram load instructions use Sports Lib display; actual rounding is disclosed as an informational warning.
@@ -686,14 +685,16 @@ The built-in Assistant exposes preparation only with its independent delivery to
 warning/confirmation. No new scope or v1 input/output field is introduced. Deployment and registered-client catalog
 refresh/rescan remain separate release actions; an older catalog must not substitute Send, Retry or a new workout.
 
-COROS Training delivery (#648) uses the shared provider-readiness boundary with no wire-contract change. COROS is
-currently disabled there for the app, Functions runtime and MCP; explicit COROS proposals report unavailable and
-`all_connected` excludes it. Training plan, workout and sync-history UI also omits retained COROS settings/statuses.
+COROS Training delivery (#648) uses the shared provider-readiness boundary. Connected, compatible destinations can
+appear in explicit COROS proposals and `all_connected`. The existing independent delivery grant and explicit native
+approval are required. Tests exercise unavailable, compatible and incompatible destinations against preview and
+confirmation; preview and Apply perform no COROS HTTP calls. Unsupported and unavailable destinations receive no
+consent. Provider identifiers, acknowledgement details and batch diagnostics stay private. The rollout changes runtime
+availability through the existing contract and requires no client catalog update.
 Compatibility assessment remains local and available because it neither grants consent nor contacts COROS.
 Indoor/Virtual Running, Virtual Cycling, Velomobile, Enduro MTB and Downhill Cycling reuse the existing broad
 `run`/`bike` mapping alongside earlier subtypes. Strict recipe reads preserve their exact canonical sport strings;
-compatibility reads disclose the fold through the existing `sport_profile_degraded` issue. They are not native COROS
-sport profiles or newly eligible Send destinations. Walking, Hiking, Rowing, Indoor Rowing and Open Water Swimming
+compatibility reads disclose the fold through the existing `sport_profile_degraded` issue. Send delivers these subtypes through the documented broad COROS profiles. Walking, Hiking, Rowing, Indoor Rowing and Open Water Swimming
 remain unsupported under the partner contract. Regression tests cover all six folds, owner/connection isolation and
 transport-field exclusion. No tool, schema, scope, consent, Assistant instruction or bundled plugin changes; no
 registered-app refresh or plugin sync is needed for this mapping-only extension.

@@ -241,7 +241,7 @@ test('independent jobs retain every validation and Rules check without weakening
     assert.ok(job.steps.every(step => !step.if && !step['continue-on-error']));
     if (id !== 'delivery_plan') assert.ok(job.steps.some(step => step.run?.split('\n').includes('npm ci')));
   }
-  const validationCommands = ['credentials:test', 'test:emulator-coverage', 'test:delivery-shards', 'test:workflows',
+  const validationCommands = ['credentials:test', 'test:emulator-coverage', 'test:delivery-shards', 'test:workflows', 'test:agent-docs',
     'test:training-monitoring', 'test:import-monitoring', 'test:health-sleep-monitoring',
     'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint'];
   const runs = shared.jobs.unit_tests.steps.flatMap(step => step.run?.split('\n').map(line => line.trim()) ?? []);

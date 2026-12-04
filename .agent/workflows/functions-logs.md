@@ -1,23 +1,7 @@
 ---
-description: View recent Cloud Functions logs
+description: Investigate production errors and deployments using the production triage runbook.
 ---
 
-# View Cloud Functions Logs
+# Production log triage
 
-View logs from deployed Firebase Cloud Functions.
-
-## View All Function Logs
-```bash
-npm --prefix functions run logs
-```
-
-## View Specific Function Logs
-Replace `<function-name>` with the actual function name:
-```bash
-npm run firebase -- functions:log --only <function-name>
-```
-
-## View Logs with Limit
-```bash
-npm run firebase -- functions:log -n 50
-```
+The [production log triage skill](../skills/production-log-triage/SKILL.md) links to the [runbook](../../docs/production-log-triage.md), which defines the project, time window and read-only checks. Use it for production health, a reported error or a post-deployment check.

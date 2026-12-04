@@ -6,7 +6,7 @@ const MARKER = `[${OWNER}]`;
 const providers = 'jsonPayload.provider=("garmin" OR "coros" OR "wahoo" OR "suunto")';
 // Monitoring does not allow mixing AND/OR within metric-label restrictions.
 // Membership functions retain the exact provider/category sets using only AND.
-const activeProviders = 'metric.labels.provider=one_of("garmin","wahoo","suunto")';
+const alertProviders = 'metric.labels.provider=one_of("garmin","coros","wahoo","suunto")';
 const labels = keys => keys.map(key => ({ key, valueType: 'STRING', description: `Bounded ${key} category` }));
 export const metricType = key => `logging.googleapis.com/user/${PREFIX}${key}_v1`;
 
@@ -33,7 +33,7 @@ export function buildTrainingMonitoring(project, channel) {
     metrics.push(result);
   }
   metric('delivery_outcomes', `${delivery} ${providers} jsonPayload.event=("accepted" OR "repair_accepted" OR "recovered_acceptance" OR "failure" OR "batch_accepted" OR "batch_failure")`,
-    'Delivery attempt outcomes; COROS batch events count batches, not workouts.', ['provider', 'event']);
+    'Delivery attempt outcomes; COROS events count committed batch outcomes, not workouts.', ['provider', 'event']);
   metric('delivery_failures', `${delivery} ${providers} jsonPayload.event=("failure" OR "batch_failure") jsonPayload.category=("retryable" OR "auth" OR "permission" OR "provider_access" OR "terminal" OR "uncertain" OR "deferred")`,
     'Classified failures, including recoverable/user-action states.', ['provider', 'category']);
   const latencyBounds = [0, 100, 500, 1000, 2500, 5000, 10000, 30000, 60000, 120000];
@@ -97,11 +97,11 @@ export function buildTrainingMonitoring(project, channel) {
   ], 'Check Cloud Tasks queue/IAM/dispatch reservation failures and TrainingDeliveryLifecycle transaction stages. Failed settings wake-ups can delay automatic updates until periodic reconciliation. Do not blindly resend, create replacement Guides or change provider entitlement.');
   policy('provider-failures', 'Provider failure surge', 'ERROR', [
     threshold('delivery_failures', 'At least ten delivery failures in 10 minutes', 9, '600s', '60s',
-      `${activeProviders} AND metric.labels.category=one_of("retryable","terminal","uncertain")`),
-  ], 'Inspect provider/category charts and service status. Expected horizon deferrals and individual disconnected accounts are excluded. COROS is excluded while new sends remain Coming soon.');
+      `${alertProviders} AND metric.labels.category=one_of("retryable","terminal","uncertain")`),
+  ], 'Inspect provider/category charts and service status. For COROS partial outcomes, review the committed workout counts in batch logs. Expected horizon deferrals and individual disconnected accounts are excluded.');
   policy('permissions', 'Provider access or scope failures', 'WARNING', [
     threshold('delivery_failures', 'At least five permission/access failures in 10 minutes', 4, '600s', '60s',
-      `${activeProviders} AND metric.labels.category=one_of("permission","provider_access")`),
+      `${alertProviders} AND metric.labels.category=one_of("permission","provider_access")`),
   ], 'Inspect bounded error categories and connection-repair instructions. Missing scopes, unsupported entitlement and API access cannot be repaired by repeated delivery retries.');
   policy('cleanup', 'Training cleanup failures', 'WARNING', [threshold('cleanup_failures', 'At least one cleanup failure in 10 minutes', 0)],
     'Inspect TrainingCleanup/TrainingWorkoutExpiry logs, checkpoint lease/backlog checks and the existing 15-minute cleanup/daily expiry invocations. Do not purge data to clear an incident.');

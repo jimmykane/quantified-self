@@ -99,12 +99,12 @@ async function reconcileReservation(ref: admin.firestore.DocumentReference, now:
 }
 
 /** Bounded redrive also serves account cleanup. Active upload/cleanup leases always remain intact. */
-export async function cleanupSendUploadReservations(now = Date.now(), uid?: string): Promise<void> {
+export async function cleanupSendUploadReservations(now = Date.now(), uid?: string, canStartCleanup = () => true): Promise<void> {
   const collection = admin.firestore().collection(SEND_UPLOAD_CLEANUP_COLLECTION);
   let cursor: admin.firestore.QueryDocumentSnapshot | undefined;
   let processed = 0;
   let failed = 0;
-  while (processed < MAX_TASKS) {
+  while (processed < MAX_TASKS && canStartCleanup()) {
     let query = uid ? collection.where('userID', '==', uid).orderBy(FieldPath.documentId())
       : collection.where('cleanupAfter', '<=', Timestamp.fromMillis(now)).orderBy('cleanupAfter');
     query = query.limit(Math.min(PAGE_SIZE, MAX_TASKS - processed));
@@ -112,9 +112,10 @@ export async function cleanupSendUploadReservations(now = Date.now(), uid?: stri
     const page = await query.get();
     if (page.empty) break;
     for (const reservation of page.docs) {
+      if (!canStartCleanup()) break;
       try { await reconcileReservation(reservation.ref, now); } catch { failed++; }
+      processed++;
     }
-    processed += page.size;
     cursor = page.docs[page.docs.length - 1];
     if (page.size < PAGE_SIZE) break;
   }

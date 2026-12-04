@@ -14,15 +14,12 @@ describe('Training delivery rollout', () => {
     expect(wahooLimits).not.toContain('set it locally where needed');
   });
 
-  it('enables admitted providers for every authenticated owner while COROS remains disabled globally', () => {
-    for (const provider of PLANNED_WORKOUT_PROVIDER_IDS.filter(provider => provider !== 'coros')) {
+  it('enables all four providers for every authenticated owner', () => {
+    for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
       expect(isPlannedWorkoutProviderDeliveryEnabled(provider)).toBe(true);
       expect(isTrainingProviderDeliveryEnabled(provider, 'owner')).toBe(true);
       expect(isTrainingProviderDeliveryEnabled(provider, 'another-user')).toBe(true);
     }
-    expect(isPlannedWorkoutProviderDeliveryEnabled('coros')).toBe(false);
-    expect(isTrainingProviderDeliveryEnabled('coros', 'owner')).toBe(false);
-    expect(isTrainingProviderDeliveryEnabled('coros', 'another-user')).toBe(false);
   });
 
   it.each([null, undefined, ''])('fails closed without an authenticated owner identity: %s', uid => {
@@ -31,8 +28,7 @@ describe('Training delivery rollout', () => {
 
   it.each(['another-user', ' owner', 'owner ', 'owner-other'])(
     'does not use an identity allowlist for authenticated identity %s', uid => {
-      expect(isTrainingProviderDeliveryEnabled('coros', uid)).toBe(false);
-      for (const provider of PLANNED_WORKOUT_PROVIDER_IDS.filter(provider => provider !== 'coros')) {
+      for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
         expect(isTrainingProviderDeliveryEnabled(provider, uid)).toBe(true);
       }
     });

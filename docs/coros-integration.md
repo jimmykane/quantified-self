@@ -288,14 +288,15 @@ sending the file. The fixed mappings are:
 | Diving (`53`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Ice Skating (`33`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Indoor Rowing (`4` / sub_sport `14`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
+| Fitness Equipment / Strength Training (`4` / `20`) | Training / Strength Training (`10` / `20`) | Strength Training FIT encoding. App label unverified. |
 | Single-session Multisport (`18`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 
 The adapter only converts structurally valid, single-session activity FITs with
-consistent category fields. Snorkeling, Diving, Ice Skating, Indoor Rowing and single-session
-Multisport convert with or without recorded GPS;
+consistent category fields. Snorkeling, Diving, Ice Skating, Indoor Rowing, Strength Training and
+single-session Multisport convert with or without recorded GPS.
 Sailing and Fishing require at least one valid recorded latitude/longitude pair.
-Indoor Rowing must explicitly declare fitness-equipment / indoor-rowing (`4` / `14`);
-other fitness sub-types do not inherit its fallback. Multisport requires exactly one
+Fitness Equipment mappings require the exact Indoor Rowing (`4` / `14`) or Strength Training
+(`4` / `20`) sub-sport. Multisport requires exactly one
 Session with absent or Generic sub_sport, and explicit conflicting Lap/Sport sub-types
 prevent conversion. Ice Skating likewise requires absent or Generic sub_sport,
 including any explicit Lap/Sport sub-types. Genuine multi-session recordings are not flattened.
@@ -363,6 +364,12 @@ original. This proves the tested copy, not universal acceptance or the app's vis
 category. The fixed INFO label is `ice_skating_to_generic`. Private files and test
 identifiers remain outside the repository; the original queued job is not completed
 by this separate test. Deployment and queue recovery require separate approval.
+
+On 4 December 2026, an authorized retry of a summary-only Garmin Strength Training recording
+reached COROS status `2` and a guarded QS success after changing only its FIT category from
+`4/20` to `10/20`. The conversion requires a single Session with compatible Lap and Sport
+classifications. The COROS app label remains unverified. The fixed INFO label is
+`fitness_equipment_strength_to_training`.
 
 Fingerprint receipts are computed from the actual sent copy. A converted fresh
 send/restart replaces a legacy original-file queue fingerprint marker through the
@@ -443,15 +450,14 @@ HTTP 408, 429, 5xx, and transient transport failures are retryable. Authenticati
 
 ## Training delivery
 
-The ignored local COROS API Reference V2.0.6 (February 2026) is available for development but is never committed. The
-versioned capability matrix, serializer and transport live under `functions/src/training-plans/`. COROS Training delivery
-has no per-UID backend allowlist. It is disabled for every account at the shared frontend/backend admission boundary:
-the production runtime binds no COROS Training transport, MCP delivery previews report it unavailable, and the browser
-omits COROS from plan, workout and sync-history controls/summaries. Existing preferences, ledgers and status projections
-remain stored but inactive; reconciliation cannot send, update, retry or remove a COROS planned workout until a deliberate
-rollout re-enables the shared boundary. This does not change COROS activity/history, Sleep, Health, FIT activity upload,
-activity sync or route delivery. Connecting COROS alone never opts in, and implementation does not authorize a provider
-call or deployment.
+The capability matrix lives in `shared/planned-workout-providers.ts`; the serializer and transport live under
+`functions/src/training-plans/`. COROS Training delivery uses the shared frontend/backend rollout switch, with eligible
+connected Pro members able to opt in from active plans or send standalone workouts. The worker rechecks consent and
+account authority. COROS confirmed Training Plan API access for the existing application on December 1, 2026.
+Activity/history, Sleep, Health, FIT activity upload, activity sync and route delivery use separate workflows.
+In Membership, **Check what you can sync** reads the shared planned-workout flag for the selected destination.
+Its planned-workout row describes QS-authored workouts sent to the COROS training calendar. The source selector
+applies to the activity and route directions. Users sync their watch in the COROS app.
 
 The adapter sends form-encoded requests only to `POST /coros/tp/list/push` and
 `POST /coros/tp/workout/deleteById`, using the existing COROS OAuth client ID/secret and canonical pinned account.
@@ -467,34 +473,44 @@ mapping remains available after workout deletion for withdrawal/completion corre
 the account. Today-through-365-day scheduling uses the saved delivery time zone and deterministic LastModifiedDate.
 Running, Trail Running and Cycling use the native wire values `run`, `trailRun` and `bike`. Treadmill, Indoor Running
 and Virtual Running fold to broad `run`; Mountain Biking, Indoor Cycling, Virtual Cycling, E-Biking, Hand Cycle,
-Velomobile, Enduro MTB and Downhill Cycling fold to broad `bike` only after explicit mapping approval. The authored QS
-sport is unchanged. A second target, recovery-to-rest mapping, fractional values and frozen relative references retain
-the normal degradation approval, while cycling cadence is unsupported.
+Velomobile, Enduro MTB and Downhill Cycling fold to broad `bike`. The authored QS sport stays intact. A subtype
+fold, an omitted second target, recovery-to-rest mapping, rounding and frozen relative references are visible warnings
+under normal Send or Enable plan sync consent. Compatible edits reconcile automatically; cycling cadence remains
+unsupported.
 
 The partner Training Plan contract (§6.1.3, pp. 45–49) supports only `run`, `trailRun`, `bike`, `swim` (pool) and
 `strength`. Walking, Hiking, Rowing, Indoor Rowing and Open Water Swimming remain unsupported, with no Generic fallback.
 The broader inbound activity `mode`/`subMode` catalog is not an outbound workout contract. COROS's
 [custom-workout help](https://support.coros.com/hc/en-us/articles/47285577958932-Create-Custom-Workouts-in-Your-COROS-App)
-also lists newer native app modes, but does not supply partner `WorkoutType` mappings for them. Serializer approval,
+also lists newer native app modes, but does not supply partner `WorkoutType` mappings for them. Serializer compatibility,
 mixed-batch payload and strict MCP read tests cover the six new running/cycling subtype folds. They do not prove
-account-side acceptance, app/watch receipt or completion, and leave the disabled delivery boundary unchanged.
+app/watch receipt or completion for those individual mappings.
 
-Push acceptance requires a returned date range covering the submitted batch. Delete success/failure lists are applied
-per workout. Result `30009` reports unavailable COROS Training access without asking for reconnect; `5006` requires
+Push acceptance requires a returned date range covering the submitted batch. Documented and legacy date fields must
+agree if both occur. If the [§6.1 response](https://github.com/coroslab/coros-open-api/blob/main/api-reference.md#61-receiving-the-training-schedule-from-the-third-party-platform)
+reports a submitted ID in `deletedIds`, the worker leaves that workout unresolved and can accept unaffected entries.
+Malformed, duplicate or out-of-batch IDs make the acknowledgement uncertain and block automatic replay. Retained
+artifacts and prior accepted revisions remain evidence. The sync dialog directs users to their COROS calendar when
+a send or withdrawal is uncertain. Retry is available for known failures. Explicit delete success/failure lists resolve
+per workout. Result `30009` reports unavailable COROS Training access without asking for reconnect. `5006` requires
 reconnect. Actual retry delays are honored only when COROS returns them; the Training adapter adds no speculative quota
 or throttling layer. Existing connections with both credential-generation fields absent remain valid, as do equal
 present generations; one-sided or conflicting generations fail closed.
 
 Inbound webhook and history queue items preserve `planWorkoutId`. When it equals exactly one stable ID under the same
 active account and credential authority, the root imported event writes the existing safe completion projection and a
-private reverse link, then marks that artifact completed/protected. Duplicates are idempotent; multisport components,
-collisions, account changes and conflicting links remain unlinked. Event deletion removes its own link/evidence and
-requeues reconciliation. Fallback/manual matching and MCP completion-link exposure remain #651.
+private reverse link, then marks that artifact completed/protected. After an uncertain edit or removal, the marker can
+still link the earlier accepted occurrence once the lease clears. The original delivery outcome remains on hold,
+including after event deletion. Duplicates are idempotent. Multisport components, collisions, account changes and
+conflicting links remain unlinked. Event deletion removes its own link and requeues reconciliation. #651 completed
+exact-marker matching and sanitized MCP completion reads. Fallback/manual
+matching is outside that contract.
 
-COROS documents no planned-workout read/list endpoint. There is no Check COROS action, deletion inference or automatic
-recreation. Separately authorized live evidence is still required for Training entitlement, repeated-ID update,
-overlapping-window preservation, reschedule, eligible delete, callback/history correlation and app/watch behavior; those
-post-release findings remain in #645/#648. The user-facing watch behavior follows
+COROS documents no planned-workout read/list endpoint. There is no Check COROS action or automatic recreation.
+Initial Send, same-ID update, overlapping-window preservation, reschedule and eligible deletion passed on a connected
+COROS calendar in [PR #1082](https://github.com/jimmykane/quantified-self/pull/1082). Callback/history correlation and
+app/watch behavior remain in #648, with strength-specific verification in #741. See
+[COROS release readiness](training-workspace.md#coros-release-readiness-648) for deployment order and alert coverage. The user-facing watch behavior follows
 [COROS's Training Plan guidance](https://support.coros.com/hc/en-us/articles/360048955151-Creating-and-Using-Training-Plans).
 
 ## Security and lifecycle controls

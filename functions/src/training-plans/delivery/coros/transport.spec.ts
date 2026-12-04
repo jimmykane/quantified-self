@@ -189,6 +189,65 @@ describe('COROS Training batch transport', () => {
       .rejects.toMatchObject({ kind: 'uncertain' });
   });
 
+  it.each(['2026-0918', '202609-18', '2026-02-31', 20261301])('treats a malformed accepted date %s as uncertain', async startDate => {
+    const client = vi.fn(async (_request, beforeSend: () => Promise<void>) => {
+      await beforeSend();
+      return { status: 200, body: { result: '0000', data: { startDate, endDate: '2026-09-19' } } };
+    });
+    const transport = new CorosTrainingTransport(client, () => NOW);
+    await expect(transport.batch.execute(operations(2, 'upsert', transport), async () => {}, async () => {}))
+      .rejects.toMatchObject({ kind: 'uncertain', rejected: false, diagnostics: { failurePhase: 'contract' } });
+  });
+
+  it.each([
+    { StartDate: 20260918, EndDate: 20260919, startDate: '2026-09-19' },
+    { StartDate: 20260918, EndDate: 20260919, endDate: '2026-09-18' },
+  ])('does not confirm a push when documented and legacy dates disagree', async data => {
+    const transport = new CorosTrainingTransport(async (_request, beforeSend) => {
+      await beforeSend();
+      return { status: 200, body: { result: '0000', data } };
+    }, () => NOW);
+    await expect(transport.batch.execute(operations(2, 'upsert', transport), async () => {}, async () => {}))
+      .rejects.toMatchObject({ kind: 'uncertain', rejected: false, diagnostics: { failurePhase: 'contract' } });
+  });
+
+  it('accepts equivalent documented and legacy dates in different formats', async () => {
+    const transport = new CorosTrainingTransport(async (_request, beforeSend) => {
+      await beforeSend();
+      return { status: 200, body: { result: '0000', data: {
+        startDate: 20260918, StartDate: '2026-09-18', endDate: 20260919, EndDate: '2026-09-19',
+      } } };
+    }, () => NOW);
+    const result = await transport.batch.execute(operations(2, 'upsert', transport), async () => {}, async () => {});
+    expect(result.map(item => item.state)).toEqual(['accepted', 'accepted']);
+  });
+
+  it('accepts only unaffected workouts when a push reports a submitted ID deleted', async () => {
+    const client = vi.fn(async (_request, beforeSend: () => Promise<void>) => {
+      await beforeSend();
+      return { status: 200, body: { result: '0000', data: { startDate: 20260918, endDate: 20260919, deletedIds: [1000] } } };
+    });
+    const transport = new CorosTrainingTransport(client, () => NOW);
+    const batch = operations(2, 'upsert', transport);
+    batch[0].artifact = { ids: { workout: '1000', athlete: '55' }, localDate: '2026-09-18', completed: false };
+    await expect(transport.batch.execute(batch, async () => {}, async () => {})).resolves.toEqual([
+      { operationId: 'operation-0', state: 'unresolved', reason: 'reported_deletion', artifact: batch[0].artifact },
+      { operationId: 'operation-1', state: 'accepted', artifact: expect.objectContaining({ ids: { workout: '1001', athlete: '55' } }) },
+    ]);
+  });
+
+  it.each([{ deletedIds: [9999] }, { deletedIds: [1000, '1000'] }, { deletedIds: [0] }, { deletedIds: null },
+    { deletedIds: '1000' }])('does not confirm a push with invalid or unrelated deletion evidence %j', async data => {
+    const client = vi.fn(async (_request, beforeSend: () => Promise<void>) => {
+      await beforeSend();
+      return { status: 200, body: { result: '0000', data: { startDate: 20260918, endDate: 20260919, ...data } } };
+    });
+    const transport = new CorosTrainingTransport(client, () => NOW);
+    await expect(transport.batch.execute(operations(2, 'upsert', transport), async () => {}, async () => {}))
+      .rejects.toMatchObject({ kind: 'uncertain', rejected: false, diagnostics: { failurePhase: 'contract' } });
+    expect(client).toHaveBeenCalledTimes(1);
+  });
+
   it('partitions delete success, failure, missing and conflicting outcomes per workout', async () => {
     const client = vi.fn(async (_request, beforeSend: () => Promise<void>) => {
       await beforeSend();

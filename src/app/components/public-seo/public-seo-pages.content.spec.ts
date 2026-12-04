@@ -49,7 +49,7 @@ describe('public-seo-pages.content', () => {
     expect(delivery).toContain('Wahoo supports timed, untargeted pool and open-water');
     expect(delivery).toContain('does not send the selected pool length');
     expect(delivery).toContain('Cloud acceptance does not prove app or watch receipt');
-    expect(delivery).toContain('COROS plan sync and standalone Send actions are coming soon');
+    expect(delivery).toContain('COROS receives individual dated workouts in its training calendar');
     expect(delivery).not.toContain('Wahoo swim delivery are unavailable');
   });
 
@@ -229,17 +229,16 @@ describe('public-seo-pages.content', () => {
     const copy = TRAINING_PLANS_PAGE_SECTIONS.find(section => section.title === 'Build the workout you mean')!.copy;
     expect(copy).toContain('time, distance, or lap-button-ended steps');
     expect(copy).toContain('without a time or distance limit');
-    expect(copy).toContain('Garmin and Suunto support this ending');
-    expect(copy).toContain('Wahoo delivery is unsupported');
-    expect(copy).toContain('COROS delivery remains Coming soon');
+    expect(copy).toContain('Garmin, Suunto, and COROS support this ending for compatible workouts');
+    expect(copy).toContain('Wahoo requires a supported numeric ending');
     const faq = PUBLIC_SEO_PAGES.trainingPlans.faqItems.find(item => item.question === 'Which sports and workout steps can I create?')!.answer;
     expect(faq).toContain('time, distance, or lap-button-ended steps');
-    expect(faq).toContain('Wahoo delivery is unsupported');
+    expect(faq).toContain('Wahoo requires a supported numeric ending');
   });
   it('keeps detailed Garmin limitations on the feature page while the homepage introduces workout sync', () => {
     const home = JSON.stringify(TRAINING_PLANS_HOME_CONTENT);
     const page = JSON.stringify(TRAINING_PLANS_PAGE_SECTIONS);
-    expect(home).toContain('Send compatible workouts to Garmin, Suunto, or Wahoo with Pro');
+    expect(home).toContain('Send compatible workouts to Garmin, Suunto, COROS, or Wahoo with Pro');
     expect(home).not.toContain('Connecting an account alone won’t send planned workouts');
     expect(home).not.toContain('Support varies by sport and device');
     expect(home).not.toContain('COROS is coming soon');

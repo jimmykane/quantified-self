@@ -41,7 +41,7 @@ describe('Training provider delivery controls', () => {
   beforeEach(async () => {
     user.set({ uid: 'owner' }); user$.next(user()); close = vi.fn();
     haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
-    service = { anyReady: () => false, isReady: vi.fn(() => false), isVisible: vi.fn(provider => provider !== 'coros'),
+    service = { anyReady: () => false, isReady: vi.fn(() => false), isVisible: vi.fn(() => true),
       isSetupAvailable: vi.fn((provider, _planDelivery) => service.isReady(provider)), watchPresence: vi.fn(() => of(true)),
       watchScope: vi.fn(() => of({ settings: [], statuses: [status] })), createMutationId: vi.fn(() => 'mutation'),
       preview: vi.fn(async () => ({ schemaVersion: 1, available: true, connection: 'connected', hasPro: true,
@@ -92,18 +92,18 @@ describe('Training provider delivery controls', () => {
     const providers = ['garmin', 'coros', 'wahoo', 'suunto'];
     service.watchScope.mockReturnValue(of({ settings: [], statuses: providers.map(provider => ({ ...status, provider, id: provider })) }));
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.delivery-provider-overview app-compact-row')).toHaveLength(3);
+    expect(fixture.nativeElement.querySelectorAll('.delivery-provider-overview app-compact-row')).toHaveLength(4);
     fixture.nativeElement.querySelectorAll('.delivery-provider-overview app-compact-row').forEach((row: HTMLElement) => {
       expect(row.classList).toContain('compact-row-host--mobile-action-full');
       expect(row.classList).toContain('delivery-provider-row');
     });
     expect(fixture.nativeElement.querySelector('[role="tab"]')).toBeNull();
     const icons = fixture.debugElement.queryAll(By.directive(ServiceSourceIconComponent));
-    expect(icons).toHaveLength(3);
+    expect(icons).toHaveLength(4);
     icons.forEach((icon, index) => {
       const component = icon.componentInstance as ServiceSourceIconComponent;
       expect(component.presentation?.mode).toBe('destination');
-      expect(component.serviceLogo).toBe(providers.filter(provider => provider !== 'coros')[index]);
+      expect(component.serviceLogo).toBe(providers[index]);
       expect(icon.nativeElement.closest('app-compact-row')?.textContent.trim()).toContain(fixture.componentInstance.rows()[index].displayLabel);
       expect(icon.nativeElement.getAttribute('aria-hidden')).toBe('true');
       expect(icon.nativeElement.querySelector('svg')).not.toBeNull();
@@ -194,7 +194,7 @@ describe('Training provider delivery controls', () => {
     expect(fixture.componentInstance.draft()).toBeNull(); expect(service.preview).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).not.toContain('Create replacement Garmin copy');
   });
-  it('omits COROS from the provider overview even when retained records exist', () => {
+  it('shows existing COROS sync without previewing or mutating consent', () => {
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'plan', id: 'p', title: 'Autumn build' } });
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
       plans: [{ id: 'p', name: 'Autumn build', revision: 2, lifecycle: 'active' }], workouts: [],
@@ -205,9 +205,8 @@ describe('Training provider delivery controls', () => {
       statuses: [{ ...status, provider: 'coros', id: 'coros' }],
     }));
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('button[aria-label="Manage COROS sync"]')).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('COROS');
-    expect(fixture.componentInstance.rows().some(row => row.provider === 'coros')).toBe(false);
+    expect(fixture.nativeElement.querySelector('button[aria-label="Manage COROS sync"]')).not.toBeNull();
+    expect(fixture.componentInstance.rows()).toContainEqual(expect.objectContaining({ provider: 'coros', setting: expect.objectContaining({ enabled: true }) }));
     expect(service.preview).not.toHaveBeenCalled(); expect(service.mutate).not.toHaveBeenCalled();
   });
   it('shows provider sync state separately from workout status before Manage', () => {
@@ -531,7 +530,8 @@ describe('Training provider delivery controls', () => {
     expect(service.preview).not.toHaveBeenCalled(); expect(service.mutate).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Check queued');
   });
-  it('hides existing COROS plan sync, copy state and controls', async () => {
+  it('hides existing COROS plan sync, copy state and controls when the provider is disabled', async () => {
+    service.isVisible.mockImplementation(provider => provider !== 'coros');
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'plan', id: 'p', title: 'Autumn build' } });
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
       plans: [{ id: 'p', name: 'Autumn build', revision: 2, lifecycle: 'active' }],
@@ -559,6 +559,71 @@ describe('Training provider delivery controls', () => {
     expect(component.draft()).toBeNull();
     expect(service.preview).not.toHaveBeenCalled();
   });
+  it.each([
+    { scope: 'workout', action: 'send', button: 'Send to COROS', confirm: 'Send workout', effect: 'enable', existing: false },
+    { scope: 'plan', action: 'configure', button: 'Sync plan with COROS', confirm: 'Enable plan sync', effect: 'enable', existing: false },
+    { scope: 'plan', action: 'stop', button: 'Stop plan sync', confirm: 'Stop plan sync', effect: 'remove-future-copies', existing: true },
+    { scope: 'workout', action: 'retry', button: 'Retry workout sync', confirm: 'Request recovery', effect: 'retry', existing: true },
+  ] as const)('uses the existing $scope $action review when COROS is made available in the fixture', async test => {
+    const scopeId = test.scope === 'plan' ? 'p' : 'w';
+    TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: test.scope, id: scopeId, title: 'COROS fixture' } });
+    if (test.scope === 'plan') {
+      TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
+        plans: [{ id: 'p', revision: 2, lifecycle: 'active' }], workouts: [],
+      }), watchWorkoutCompletions: () => of([]) } });
+    }
+    service.isReady.mockImplementation(provider => provider === 'coros');
+    service.isVisible.mockImplementation(provider => provider === 'coros');
+    service.watchScope.mockReturnValue(of({
+      settings: test.existing ? [{ provider: 'coros', enabled: true, revision: 4, timeZone: 'Europe/Helsinki' }] : [],
+      statuses: test.existing ? [{ ...status, provider: 'coros', status: 'provider_unavailable',
+        planId: test.scope === 'plan' ? scopeId : null }] : [],
+    }));
+    service.preview.mockResolvedValue({ schemaVersion: 1, available: true, connection: 'connected', hasPro: true,
+      timeZone: 'Europe/Helsinki', effect: test.effect, settingsRevision: test.existing ? 4 : 0, eligibleCount: 1,
+      warningCount: 0, approvalRequiredCount: 0, issues: [], approvalDigest: null });
+
+    const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent);
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>);
+    const button = buttons.find(item => item.textContent?.trim() === test.button);
+    expect(button).toBeDefined();
+    expect(buttons.some(item => item.textContent?.trim() === 'Check COROS')).toBe(false);
+    expect(service.preview).not.toHaveBeenCalled();
+    button!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const command = expect.objectContaining({ provider: 'coros', scope: test.scope, scopeId, action: test.action,
+      expectedScheduleRevision: 3, expectedScopeRevision: 2, expectedSettingsRevision: test.existing ? 4 : 0 });
+    expect(service.preview).toHaveBeenCalledWith(command, expect.any(Function));
+    expect(service.mutate).not.toHaveBeenCalled();
+    const confirmation = Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button') as NodeListOf<HTMLButtonElement>)
+      .find(item => item.textContent?.trim() === test.confirm);
+    expect(confirmation?.disabled).toBe(false);
+    confirmation!.click();
+    await fixture.whenStable();
+    expect(service.mutate).toHaveBeenCalledExactlyOnceWith(command, expect.any(Function));
+    expect(service.check).not.toHaveBeenCalled();
+  });
+
+  it('keeps an uncertain COROS send on hold even with an outdated check projection', async () => {
+    service.isReady.mockImplementation(provider => provider === 'coros');
+    service.watchScope.mockReturnValue(of({ settings: [{ provider: 'coros', enabled: true }],
+      statuses: [{ ...status, provider: 'coros', issues: ['COROS reported a deletion while saving this workout.'] }],
+      verifications: [{ id: status.id, provider: 'coros', state: 'present', canCheck: true, lastCheckedAtMs: 2000, missing: false }],
+    }));
+    const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Check for this workout in your COROS calendar');
+    expect(text).toContain('COROS reported a deletion while saving this workout');
+    expect(text).toContain('Stop workout sync');
+    expect(text).not.toMatch(/Retry workout sync|Retry inspects|Check COROS|Last checked|Found in connected app/);
+    await fixture.componentInstance.begin('coros', 'retry');
+    await fixture.componentInstance.checkProvider('coros');
+    expect(service.preview).not.toHaveBeenCalled();
+    expect(service.check).not.toHaveBeenCalled();
+  });
+
   it.each(['configure', 'send'] as const)('blocks direct COROS plan %s setup', async action => {
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'plan', id: 'p', title: 'Autumn build' } });
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
@@ -586,7 +651,8 @@ describe('Training provider delivery controls', () => {
     expect(fixture.componentInstance.draft()).toBeNull();
     expect(service.preview).not.toHaveBeenCalled();
   });
-  it('does not auto-open COROS plan setup from a preselected provider hint', async () => {
+  it('does not auto-open disabled COROS plan setup from a preselected provider hint', async () => {
+    service.isVisible.mockImplementation(provider => provider !== 'coros');
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'plan', id: 'p', title: 'Autumn build', initialProvider: 'coros' } });
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
       plans: [{ id: 'p', name: 'Autumn build', revision: 2, lifecycle: 'active' }], workouts: [],
@@ -600,7 +666,8 @@ describe('Training provider delivery controls', () => {
     expect(fixture.componentInstance.draft()).toBeNull();
     expect(service.preview).not.toHaveBeenCalled();
   });
-  it('blocks standalone Send to COROS and omits it from workout sync', async () => {
+  it('blocks standalone Send to COROS and omits it from workout sync when disabled', async () => {
+    service.isVisible.mockImplementation(provider => provider !== 'coros');
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'workout', id: 'w', title: 'Morning run', initialProvider: 'coros' } });
     service.isReady.mockImplementation(provider => provider === 'coros');
     service.isSetupAvailable.mockReturnValue(false);

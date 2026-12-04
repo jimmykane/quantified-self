@@ -403,12 +403,12 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
     label: 'COROS',
     serviceName: ServiceNames.COROSAPI,
     h1: 'COROS Activity Sync, History Import, and Routes',
-    heroCopy: 'Connect COROS to Quantified Self to import recent history, deliver activities and routes, and analyze connected training together. COROS planned-workout delivery is coming soon in the app.',
+    heroCopy: 'Connect COROS to Quantified Self to send planned workouts to your COROS calendar, import recent history, and sync activities and routes.',
     providerSources: ALL_PROVIDER_SOURCES,
-    summary: 'Use the Pro COROS connection for recent activity, Sleep and Health history, activity and route workflows, and centralized multi-service training analysis. Planned-workout delivery is coming soon in the app.',
+    summary: 'Use the Pro COROS connection to send compatible planned workouts, import recent activity, Sleep and Health history, and sync activities and routes.',
     highlights: [
       'COROS to Suunto automatic activity sync',
-      'COROS planned-workout delivery coming soon',
+      'Planned workouts to the COROS training calendar',
       'Garmin, Suunto, and Wahoo activity delivery to COROS',
       'Direct and saved route delivery to COROS',
       'Recent COROS history imports',
@@ -416,12 +416,12 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
     ],
     syncEyebrow: 'COROS Workflows',
     syncTitle: 'COROS planned workouts, activity delivery, and route sync',
-    syncCopy: 'Connect one active COROS account for its available data, activity, and route workflows. COROS planned-workout delivery is coming soon.',
+    syncCopy: 'Connect one active COROS account and choose which workout, activity, and route workflows to enable.',
     syncFlows: [
       {
         icon: 'event_note',
         title: 'Planned workouts to COROS',
-        copy: 'COROS plan sync and standalone Send are coming soon and are not available yet. Quantified Self will use individual workouts in the COROS training calendar rather than claim a native QS-owned COROS plan, and provider acceptance will not be treated as watch receipt.',
+        copy: 'With Pro, enable sync for an active plan or send a standalone workout. Quantified Self sends individual dated workouts to your COROS training calendar. Open the COROS app to check them and sync your watch.',
       },
       {
         icon: 'sync_alt',
@@ -471,7 +471,7 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
       {
         icon: 'upload_file',
         title: 'FIT activity upload to COROS',
-        copy: 'Use asynchronous FIT activity uploads for corrections, migrations, or missing sessions. Valid single-session Snorkeling FITs with or without recorded GPS are sent as Open Water Swim; Sailing FITs with recorded GPS as GPS Cardio; Fishing FITs with recorded GPS as GPS Cardio; Diving FITs with or without recorded GPS are sent as Generic. Indoor Rowing and single-session Multisport FITs are also sent as Generic, with or without GPS; other fitness sub-types and true multi-session recordings are not converted. Ice Skating FITs are also sent as Generic, with or without GPS, when their single session has no sub-type or the Generic sub-type. Recorded depth stays in the file, but COROS may not display it or a dive profile. Missing GPS is not added. Direct uploads and activity sync change only the outgoing copy, keeping your QS activity type and retained original unchanged. Other files keep their original classification. Per-file status and retry controls resume the same COROS upload instead of blindly sending it again.',
+        copy: 'Use asynchronous FIT activity uploads for corrections, migrations, or missing sessions. Valid single-session Snorkeling FITs with or without recorded GPS are sent as Open Water Swim; Sailing FITs with recorded GPS as GPS Cardio; Fishing FITs with recorded GPS as GPS Cardio; Diving FITs with or without recorded GPS are sent as Generic. Strength Training recorded under Fitness Equipment uses a compatible FIT sport code for COROS. Indoor Rowing and single-session Multisport FITs are also sent as Generic, with or without GPS; other fitness sub-types and true multi-session recordings are not converted. Ice Skating FITs are also sent as Generic, with or without GPS, when their single session has no sub-type or the Generic sub-type. Recorded depth stays in the file, but COROS may not display it or a dive profile. Missing GPS is not added. Direct uploads and activity sync change only the outgoing copy, keeping your QS activity type and retained original unchanged. Other files keep their original classification. Per-file status and retry controls resume the same COROS upload instead of blindly sending it again.',
       },
       {
         icon: 'route',
@@ -507,7 +507,7 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
     faqItems: [
       {
         question: 'Can I send planned Training workouts to COROS?',
-        answer: 'Not yet. COROS plan sync and standalone Send are coming soon. Provider acceptance does not confirm app or watch receipt, and the COROS API does not provide planned-workout reads for automatic missing-copy checks.',
+        answer: 'Yes. With Pro and a connected COROS account, use Sync plan with COROS or Send to COROS to add workouts to your COROS training calendar. QS reports acceptance by COROS and cannot confirm watch receipt. Check the workout in the COROS app, then sync your watch there. Automatic checks for a missing COROS copy are unavailable.',
       },
       {
         question: 'How do I sync COROS data to Suunto automatically?',
@@ -864,10 +864,10 @@ export const PROVIDER_INTEGRATION_ROUTE_DATA: Record<IntegrationProviderKey, Int
     title: 'COROS Activity Sync, History Import, and Routes',
     preload: true,
     animation: 'Integrations',
-    description: 'COROS planned-workout delivery is coming soon; use recent history, activity sync, route delivery, and training analysis now.',
+    description: 'Send planned workouts to the COROS training calendar, import recent COROS history, and sync activities and routes with Quantified Self.',
     jsonLd: providerWebPageJsonLd(
       PROVIDER_INTEGRATION_PAGES.coros,
-      'COROS planned-workout delivery is coming soon; use recent history, activity sync, route delivery, and training analysis now.'
+      'Send planned workouts to the COROS training calendar, import recent COROS history, and sync activities and routes with Quantified Self.'
     ),
   },
   wahoo: {

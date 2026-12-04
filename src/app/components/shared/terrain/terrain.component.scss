@@ -45,6 +45,14 @@ canvas.is-ready {
 .terrain-fallback.is-hidden {
   visibility: hidden;
 }
+// The still image has a different camera crop at each aspect ratio. Reserve it
+// for WebGL failure and reveal the rendered scene from the page surface instead
+// of swapping between two differently framed landscapes on first load.
+@media (prefers-reduced-motion: no-preference) {
+  canvas.is-ready {
+    transition: opacity 600ms ease;
+  }
+}
 @media (max-width: 959.98px) {
   :host {
     --terrain-top-fade-start: 0%;

@@ -1,78 +1,51 @@
-# Agent Instructions
+# Agent instructions
 
-Read this file first for every task. Then read the nearest deeper `AGENTS.md` for the area you are changing.
+Read this file first. For each area you touch, read any `AGENTS.md` files on the path from the repository root to that area. Local instructions add to these rules unless they explicitly override one.
 
-Inheritance rule: root instructions remain in force unless a deeper `AGENTS.md` explicitly replaces them.
-Keep deeper `AGENTS.md` files additive and minimal: list only area-specific rules, workflows, or exceptions instead of repeating root guidance.
+## Working in this repository
 
-Shared library path (keep stable for antigravity and other apps/agents): `.agent/`
+- Run the narrowest applicable check after each round of edits. Use the [verification matrix](.agent/rules/verify-changes-with-tests.md) and report any unverified behavior.
+- Keep secrets, signing keys, TLS keys, personal data and production exports outside all checkouts, including symlinks. Load [external local configuration](docs/function-secret-management.md#local-emulators-and-scripts) explicitly for the command that needs it. Local profiles must stay unavailable to CI and deployed runtimes. Use `npm run emulators:local -- …` for interactive Functions emulation and dedicated demo runners for tests and CI.
+- Use the exact Firebase CLI pin in `.firebase-tools-version`. Select the intended Node version, install through `npm run firebase:tools`, and invoke Firebase from the root as `npm run firebase -- <args>`. See the [tooling runbook](docs/firebase-tooling.md) for CLI errors or pin changes.
+- Never edit `node_modules/` directly. The official Garmin FIT SDK may only be used as a standalone investigation tool outside the Quantified Self, sports-lib and fit-parser checkouts and their dependency trees. Never add or vendor it as a dependency in any of them.
+- Use the shared `.agent/` library. Its engineering skills have discovery entries in `.agents/skills/`. The end-user plugin has its own bundled skills.
 
-Always-on rules:
-- `.agent/rules/verify-changes-with-tests.md`
-- `.agent/rules/backend-crud-boundary.md`
-- `.agent/rules/canonical-metric-display.md`
-- `.agent/rules/event-summary-reads.md` for event summary, list, chart, map, preview, or aggregation read paths
-- `.agent/rules/frontend-test-environments.md` for frontend specs, helper runtime imports, or frontend test runner/CI changes
-- `.agent/rules/functions-emulator-shards.md` for Functions emulator specs or their test runner/CI changes
-- `.agent/rules/queue-monitoring-coverage.md` for provider/service integrations and queue lifecycle changes
-- `.agent/rules/firestore-write-sanitization.md` for any frontend/functions write path that persists event or activity data
-- Never patch or directly modify files under `node_modules/`.
-- Use the shared Firebase CLI pin in `.firebase-tools-version`: install with `npm run firebase:tools` after selecting
-  the intended Node version, and run commands from the repository root through `npm run firebase -- <args>`.
-  Keep CI and package scripts on this entry point; do not install an unversioned CLI or bypass a version mismatch.
-  See `docs/firebase-tooling.md` before changing the pin or diagnosing deployment CLI errors.
-- Keep local secret profiles, signing keys and TLS private keys outside every checkout. Defaults live under
-  `~/.config/quantified-self/`; see `docs/function-secret-management.md#local-emulators-and-scripts` for explicit overrides.
-  Use `npm run emulators:local -- ...` for interactive Functions emulation and the normal dedicated demo runners for CI.
-  Never copy or symlink credentials into the checkout; retain only value-free templates. Local profile loading must
-  remain explicit to a command and unavailable in CI or deployed runtimes.
-- Never install or add the official Garmin FIT SDK as a project dependency, development dependency, optional dependency,
-  or vendored project code. Its license prevents its use as a dependency in Quantified Self, sports-lib, and fit-parser.
-  When needed for investigation, run it only as a standalone tool outside those repositories and their dependency trees.
-- Use prefixed commit subjects: `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`.
-- Pick the dominant intent; do not create unprefixed commit subjects.
-- When asked to commit, use unsigned commits by default (`git commit --no-gpg-sign`) unless the user explicitly asks for a signed commit.
-- After completing implementation changes, create an unsigned commit by default, staging only files changed for the current task with explicit paths.
-- When working in a worktree whose branch already has an open PR, completing requested fixes or changes includes pushing
-  the verified commits to that same PR branch and updating its description/verification notes as needed. Do not stop at
-  a local commit or ask for another push request. Verify the PR head matches the local commit before reporting completion.
-  This is standing authorization for that feature branch and its existing PR only: do not push the base branch, force-push,
-  merge, or deploy without separate explicit authorization. An explicit instruction not to push overrides this workflow.
-  Outside this existing-PR workflow, do not push unless the user explicitly asks.
-- Whenever creating a GitHub issue or epic for this repository, add it to the `Quantified Self IO` GitHub Project
-  (`jimmykane` user project 2) in the same task and verify project membership before reporting completion. Add newly
-  created subissues as project items too; preserve existing project status and do not infer a status change unless the
-  user requests one or the agreed workflow clearly requires it.
-- When building a feature, review the app help page and update or add help content when needed.
-- Before changing the Training workspace, Training settings, Training-derived metrics, or sports-lib durability integration,
-  read `docs/training-workspace.md` completely and update the relevant sections in the same change. Keep this as the
-  single detailed Training source of truth instead of creating a competing Training architecture document.
-- For any MCP tool, response, scope, consent, exposed metric or data contract, instruction, plugin metadata, branding,
-  or bundled-skill change, follow `.agent/skills/mcp-metric-surface/SKILL.md`.
-- Manual Health entry changes must review the independent `measurements:write` MCP/Assistant surface: deliberately
-  cover types, units, paired fields, revisions, consent and review; never expose imported entries or new stored fields automatically.
-- Every Training planning feature change requires an MCP impact review, including frontend/backend-only work. Extend
-  relevant plan/workout read coverage in the same PR using `.agent/skills/mcp-metric-surface/SKILL.md`; record a no-impact
-  rationale in verification notes, or track a genuine deferral in a focused #583 subissue in Project 2 before completion.
-  When an existing MCP Training mutation is affected, update its strict proposal/confirmation contract in the same PR.
-  Existing read or write coverage never authorizes new mutation kinds, provider actions, wider consent, or deployment.
-- For any provider or service integration addition or material change, follow
-  `.agent/skills/connected-provider-integration/SKILL.md`.
-- For read-only Sentry queries in this repository, source `$HOME/.config/sentry/personal.env` only for the Sentry API command. Infer the organization and project from the `sentry:upload-sourcemaps` script in `package.json`; never print the token or profile contents.
-- Never deploy, publish releases, or otherwise mutate production/cloud infrastructure unless the user gives explicit approval for that specific action in the current conversation. The existing-PR workflow above authorizes Git branch/PR updates only. Requests to implement, fix, commit, push code, prepare a deployment, continue, or "go" do not authorize a deployment. Prepare and verify changes locally, then report the exact manual command or ask for separate explicit deployment approval.
-- Never delete, purge, or disable any Firebase data or resource without separate explicit approval that identifies the exact target and scope. This includes Firestore documents or collections, Authentication users, Storage objects, Functions, Hosting releases, Extensions, scheduled jobs, task queues, configuration, and secrets. Prior approval for a deployment or a different deletion does not carry over; read-only inspection is allowed.
+## Route by task
 
-Layer entry points:
-- Frontend: `src/AGENTS.md`
-- Functions: `functions/AGENTS.md`
-- Extensions: `extensions/AGENTS.md`
+| When changing or investigating | Read |
+| --- | --- |
+| Frontend, Functions, Extensions, or billing tooling | [Frontend](src/AGENTS.md), [Functions](functions/AGENTS.md), [Extensions](extensions/AGENTS.md), or [billing tools](tools/stripe-billing/AGENTS.md) |
+| Firestore and callable CRUD boundaries | [Backend CRUD boundary](.agent/rules/backend-crud-boundary.md) |
+| Displayed metrics and units | [Canonical metric display](.agent/rules/canonical-metric-display.md) |
+| Event summary, list, chart, map, preview, or aggregation reads | [Event summary reads](.agent/rules/event-summary-reads.md) |
+| Frontend specs, helper runtime imports, or frontend test runner/CI | [Frontend test environments](.agent/rules/frontend-test-environments.md) |
+| Functions emulator specs, runner, or CI | [Functions emulator shards](.agent/rules/functions-emulator-shards.md) |
+| Provider/service integrations and queue lifecycle | [Provider integration skill](.agent/skills/connected-provider-integration/SKILL.md) for integration additions/material changes and [monitoring coverage](.agent/rules/queue-monitoring-coverage.md) for integration or queue impact |
+| Frontend or Functions paths persisting events or activities | [Firestore write sanitization](.agent/rules/firestore-write-sanitization.md) |
+| Sports-lib version changes, parser changes, or reprocessing | [Sports Lib upgrade and reparse skill](.agent/skills/sports-lib-upgrade-and-reparse/SKILL.md) |
+| MCP tools, responses, scopes, consent, exposed metrics, data contracts, instructions, or plugin metadata, branding, and bundled skills | [MCP surface skill](.agent/skills/mcp-metric-surface/SKILL.md) |
+| Production logs, errors, or health since a deployment | [Production log triage skill](.agent/skills/production-log-triage/SKILL.md) and [triage runbook](docs/production-log-triage.md) |
+| Review and fix changes, or resume an existing PR | [Review and finish PR skill](.agent/skills/review-and-finish-pr/SKILL.md) |
+| Release notes, deployment status, or a release branch operation | [Git and release effects](docs/agent-workflows.md#git-and-release-effects) |
 
-Documentation routing:
-- Put durable architecture, data-flow, operational, and maintenance documentation under `docs/` and link new entry
-  points from the Architecture Documentation section in `README.md`.
-- Put Training implementation details, calculations, product rules, diagnostics, extension guidance, and maintenance
-  checklists in `docs/training-workspace.md`.
-- Put user-facing explanations in the app help content as required by the feature rule above; developer documentation
-  does not replace product help.
-- Put area-specific agent instructions in the nearest deeper `AGENTS.md`, keeping them additive and minimal.
-- Never store credentials, tokens, private keys, personal user data, or production exports in repository documentation.
+Before changing the Training workspace, Training settings, Training-derived metrics, or sports-lib durability integration, read the shared invariants and applicable sections listed under [Training maintenance entry points](docs/training-workspace.md#maintenance-entry-points). Update the applicable sections there. It is the detailed Training source of truth.
+
+Every Training planning feature change requires an MCP impact review, including frontend- and backend-only changes. Extend relevant plan/workout reads in the same PR, record a no-impact rationale in the verification notes, or track a genuine deferral in a focused [#583 subissue](https://github.com/jimmykane/quantified-self/issues/583) in Project 2. Update the strict proposal/confirmation contract when an existing MCP Training mutation changes. Existing coverage grants no new mutation kind, provider action, wider consent, or deployment. Style-only or copy-only fixes to existing Training or Calendar surfaces follow the local UI rules when they preserve stored data, user actions, and public contracts. Record the no-impact rationale in that case.
+
+For manual Health entries, independently review the `measurements:write` MCP and Assistant surface. Cover types, units, paired fields, revisions, consent and review. Keep imported records and new stored fields outside the public surface unless their contract explicitly allows them.
+
+For read-only Sentry queries, source `$HOME/.config/sentry/personal.env` only for the API command. Infer the organization and project from `sentry:upload-sourcemaps` in [package.json](package.json). Keep the token and profile contents out of output.
+
+## Commits, PRs and releases
+
+Use the [maintainer workflows](docs/agent-workflows.md) and check the [Git and release effects](docs/agent-workflows.md#git-and-release-effects) before a base-branch or release action. A push or merge into `develop` can deploy beta Hosting, and one into `main` can deploy production Hosting. Confirm explicit approval for the affected Hosting target before the Git action.
+
+- After verified implementation changes, stage only this task's paths and create an unsigned commit (`git commit --no-gpg-sign`) unless signing is requested. Use the dominant intent prefix `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, or `docs:`.
+- For requested fixes on a worktree branch with an open PR, push the verified commits to that PR branch, update its verification notes as needed, and confirm the remote PR head matches. Honor an explicit instruction against pushing. Otherwise, a push needs an explicit request. Force-pushes, merges and base-branch pushes need separate authorization from routine same-PR follow-through.
+- Add newly created issues, epics and subissues to the **Quantified Self IO** GitHub Project (user `jimmykane`, project 2) and verify membership. Preserve existing status unless the user or agreed workflow authorizes changing it.
+- Get explicit approval in the current conversation for the specific deployment, release publication, or production/cloud mutation. Implementation, commit, push, preparation, or a generic “go” alone authorizes no deployment. Verify locally and give the exact manual command if deployment remains pending.
+- Deleting, purging, or disabling Firebase data or resources requires separate approval identifying the exact target and scope. This covers Firestore, Auth, Storage, Functions, Hosting, Extensions, jobs, queues, configuration and secrets. Read-only inspection is allowed.
+
+## Documentation
+
+When building a feature, review the app Help and update it when needed. Put durable architecture, data flow, operations and maintenance guidance in `docs/` and link new entry points from [README architecture documentation](README.md#architecture-documentation). Keep area-specific instructions close to the code and additive.

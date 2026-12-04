@@ -204,7 +204,7 @@ export class TrainingDeliveryDialogComponent {
     const inheritedSetting = this.planBound() && setting?.associationPlanId === currentPlanId ? setting : undefined;
     const suppressed = !!inheritedSetting?.suppressed;
     const statuses = this.statuses().filter(item => item.provider === provider).map(status => {
-      const verification = this.view().verifications?.find(item => item.id === status.id);
+      const verification = provider === 'coros' ? undefined : this.view().verifications?.find(item => item.id === status.id);
       const workout = this.schedule()?.workouts.find(item => item.id === status.workoutId);
       const plan = this.schedule()?.plans.find(item => item.id === workout?.planId);
       const completionPlanId = workout ? workout.planId : status.planId;
@@ -266,7 +266,8 @@ export class TrainingDeliveryDialogComponent {
       visible: (ready && this.canSend()) || !!setting || statuses.length > 0,
       canStop: !!setting?.enabled || (this.planBound() && !suppressed)
         || statuses.some(item => item.hasRemoteCopy || !['stopped', 'removed', 'past', 'completed'].includes(item.status)),
-      canRetry: statuses.some(item => ['approval_required', 'failed', 'needs_attention', 'retrying', 'provider_unavailable'].includes(item.status)),
+      canRetry: statuses.some(item => item.status === 'needs_attention' ? provider !== 'coros'
+        : ['approval_required', 'failed', 'retrying', 'provider_unavailable'].includes(item.status)),
       canReplace: provider === 'garmin' && this.data.scope === 'workout' && this.workout()?.lifecycle === 'planned'
         && !this.completions().some(item => item.workoutId === this.data.id && item.planId === this.workout()?.planId)
         && statuses.some(item => item.status === 'needs_attention' && item.issues.includes(GARMIN_WORKOUT_NOT_FOUND_ISSUE)
@@ -296,7 +297,6 @@ export class TrainingDeliveryDialogComponent {
     this.navigationFocus.set({ view: 'title' });
   });
   readonly showsSuuntoGuidance = computed(() => this.activeProvider() === 'suunto');
-  readonly showsCorosGuidance = computed(() => this.activeProvider() === 'coros');
   readonly showsWahooGuidance = computed(() => this.activeProvider() === 'wahoo');
   readonly wahooPreviewReconnect = computed(() => this.preview()?.command.provider === 'wahoo'
     && this.preview()?.result.issues.includes(WAHOO_TRAINING_PERMISSION_ISSUE));
@@ -355,6 +355,7 @@ export class TrainingDeliveryDialogComponent {
     const setupAction = ['configure', 'send', 'resume'].includes(action);
     if (this.canRepeatWorkout() && (action === 'resume' || action === 'send' && (!setting?.enabled || renewConsent))) return;
     if (setupAction && !this.delivery.isSetupAvailable(provider, this.planDelivery())) return;
+    if (action === 'retry' && provider === 'coros' && !this.rows().some(row => row.provider === provider && row.canRetry)) return;
     if (action === 'replace' && !this.rows().some(row => row.provider === provider && row.canReplace)) return;
     if (action === 'fresh-guide' && !this.rows().some(row => row.provider === provider && row.canFreshGuide)) return;
     // Historical copies can still need consent for an old account. They must not
@@ -371,7 +372,7 @@ export class TrainingDeliveryDialogComponent {
   }
   async checkProvider(provider: PlannedWorkoutProviderId): Promise<void> {
     const schedule = this.schedule();
-    if (this.busy() || !this.sameAccount() || !this.canReview() || !this.delivery.isVisible(provider)
+    if (provider === 'coros' || this.busy() || !this.sameAccount() || !this.canReview() || !this.delivery.isVisible(provider)
       || !schedule || this.data.scope === 'history') return;
     const version = ++this.requestVersion;
     const current = () => !this.destroyRef.destroyed && this.sameAccount() && this.requestVersion === version;

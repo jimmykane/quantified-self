@@ -2,6 +2,7 @@ import { readTemporarySendFile } from '../activity-send/temporary-source';
 import * as admin from 'firebase-admin';
 import { isSendWindowOpen } from '../activity-send/policy';
 import { FieldValue } from 'firebase-admin/firestore';
+import { manualReconciliationRetention, missingQueueExpiryFields, TTL_CONFIG } from '../shared/ttl-config';
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import {
@@ -561,7 +562,7 @@ async function uploadToDestination(
                 throw new Error('Suunto activity upload is missing its source file.');
             }
             return uploadActivityFileToSuunto(queueItem.userID, fileBuffer, {
-                expectedProviderUserId: queueItem.destinationPinnedProviderUserID,
+                expectedProviderUserId: queueItem.destinationPinnedProviderUserID || queueItem.destinationRestartProviderUserID,
                 persistUploadStateBeforeBlob: state => persistDestinationUploadState(queueItem, {
                     status: 'pending',
                     message: 'Suunto activity upload initialized.',
@@ -1047,6 +1048,16 @@ async function increaseActivitySyncRetryCountIfCurrent(
     observedProviderPending = false,
 ): Promise<QueueResult.MovedToDLQ | QueueResult.RetryIncremented | QueueResult.Processed | QueueResult.Failed> {
     const manualReconciliation = getActivitySyncManualReconciliationState(queueItem, maxRetryDlqContext);
+    // Automatic sends are not pinned at admission. Keep an unaccepted Suunto
+    // retry on the account that rejected the original initialization.
+    const destinationRestartProviderUserID = queueItem.destinationServiceName === ServiceNames.SuuntoApp
+        && isProviderOperationError(error)
+        && error.serviceName === ServiceNames.SuuntoApp
+        && error.operation === 'activity_upload_init'
+        && error.disposition === 'retryable'
+        && error.retryMode === 'restart'
+        && error.statusCode === 401
+        ? error.providerUserId : undefined;
     const result = await increaseRetryCountIfCurrentUserActive({
         queueItem,
         error,
@@ -1059,11 +1070,13 @@ async function increaseActivitySyncRetryCountIfCurrent(
         isCurrent: currentQueueItem => isSameActivitySyncProviderState(currentQueueItem, queueItem),
         manualReconciliation,
         retryDispatchMarkerAtMs,
+        destinationRestartProviderUserID,
     });
     if (result === QueueResult.MovedToDLQ) {
         recordActivityDeliveryCommit(queueItem, 'dead_lettered');
         if (manualReconciliation) recordActivityDeliveryCommit(queueItem, 'manual_reconciliation');
     } else if (result === QueueResult.RetryIncremented) {
+        if (destinationRestartProviderUserID) queueItem.destinationRestartProviderUserID = destinationRestartProviderUserID;
         const quotaWait = queueItem.destinationServiceName === ServiceNames.WahooAPI && !!retryDispatchMarkerAtMs
             && (asErrorLike(error).code === 'resource-exhausted' || asErrorLike(error).statusCode === 429);
         recordActivityDeliveryCommit(queueItem, observedProviderPending || error instanceof ProviderOperationError && isExpectedActivityUploadPending(error) ? 'provider_pending'
@@ -1189,6 +1202,7 @@ async function finalizeActivitySyncQueueItemIfCurrent(
     const expectedInfoCode = queueItem.destinationInfoCode;
     const expectedContinuation = queueItem.destinationUploadContinuation;
     const expectedProviderOperationStartedAt = queueItem.providerOperationStartedAt;
+    const retentionDays = queueItem.sendBatchID ? TTL_CONFIG.ACTIVITY_SEND_QUEUE_IN_DAYS : TTL_CONFIG.QUEUE_ITEM_IN_DAYS;
     try {
         const updateResult = await updateQueueItemIfUserActive({
             queueItemDocument: queueItem.ref,
@@ -1198,6 +1212,9 @@ async function finalizeActivitySyncQueueItemIfCurrent(
             updateData: {
                 processed: true,
                 processedAt: Date.now(),
+                ...(additionalData.resultStatus === 'manual_reconciliation_required'
+                    ? manualReconciliationRetention()
+                    : missingQueueExpiryFields(queueItem.expireAt, retentionDays)),
                 ...additionalData,
             },
             logPrefix: 'ActivitySync',
@@ -1434,9 +1451,8 @@ async function moveUploadStatePersistenceFailureToDlq(
                     processed: true,
                     processedAt: Date.now(),
                     resultStatus: 'manual_reconciliation_required',
-                    manualReconciliationRequiredAt: Date.now(),
                     manualReconciliationContext: stateError.dlqContext,
-                    expireAt: FieldValue.delete(),
+                    ...manualReconciliationRetention(),
                     destinationUploadID,
                     destinationProviderUserID: destinationProviderUserID || null,
                     destinationWorkoutKey: uploadResult.workoutKey || queueItem.destinationWorkoutKey || null,
@@ -2400,7 +2416,10 @@ export async function processActivitySyncQueueItem(
                     && (queueItem.retryCount || 0) + 1 < PROVIDER_MAX_RETRY_COUNT;
                 if (queueItem.sendBatchID && !retryUnsentSuuntoInitialization) {
                     const confirmedFailure = actionableError.operation === 'activity_upload_status';
-                    return finalizeActivitySyncQueueItemIfCurrent(queueItem, { resultStatus: confirmedFailure ? 'skipped' : 'manual_reconciliation_required', sendConfirmedFailure: confirmedFailure });
+                    return finalizeActivitySyncQueueItemIfCurrent(queueItem, {
+                        resultStatus: confirmedFailure ? 'skipped' : 'manual_reconciliation_required',
+                        sendConfirmedFailure: confirmedFailure,
+                    });
                 }
                 // At exhaustion retain the failed COROS upload IDs for DLQ reconciliation.
                 const corosRetryExhausted = queueItem.destinationServiceName === ServiceNames.COROSAPI

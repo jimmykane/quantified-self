@@ -1,27 +1,7 @@
 ---
-description: Run tests for frontend, backend, or both
+description: Choose and run the relevant one-shot repository tests.
 ---
 
-# Run Tests
+# Run tests
 
-Run unit tests for the project.
-
-## Frontend Tests (Vitest)
-```bash
-npm test
-```
-
-## Backend/Functions Tests
-```bash
-cd functions && npm test
-```
-
-## Firestore Rules Tests
-```bash
-npm run test:rules
-```
-
-## Run with Coverage
-```bash
-npm run test-coverage
-```
+Use the [verification matrix](../rules/verify-changes-with-tests.md) and [CI testing guide](../../docs/ci-testing.md) to choose targeted frontend, Functions, or isolated emulator coverage.

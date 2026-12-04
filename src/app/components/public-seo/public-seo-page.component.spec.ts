@@ -389,8 +389,8 @@ describe('PublicSeoPageComponent', () => {
     expect(text).toContain('Completed totals remain unchanged');
     expect(text).toContain('Plan directly, through MCP, or with provider delivery');
     expect(text).toContain('compatible MCP client can read your schedule');
-    expect(text).toContain('Workout delivery to Garmin, Suunto, and Wahoo is available to connected Pro members');
-    expect(text).toContain('New COROS plan sync and standalone Send actions are coming soon in the app');
+    expect(text).toContain('Workout delivery to Garmin, Suunto, COROS, and Wahoo is available to connected Pro members');
+    expect(text).toContain('COROS receives individual dated workouts in its training calendar');
     expect(text).toContain('Connecting a provider never sends a workout by itself');
     expect(text).toContain('Can I add a workout without creating a plan?');
     expect(text).toContain('Can I use an MCP client with Training Plans?');

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Firestore } from 'firebase-admin/firestore';
+import * as logger from 'firebase-functions/logger';
+import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectStrengthWorkoutToV1, type StrengthWorkoutDraftV1 } from '../../../../../shared/strength-workout';
 import type { TrainingDeliveryCommandV1 } from '../../../../../shared/training-provider-delivery';
@@ -36,7 +38,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS strength / producti
   const user = () => db.collection('users').doc(uid);
   const root = () => db.collection(service.tokens).doc(uid);
   const credential = () => root().collection('tokens').doc('account-a');
-  const ledger = async () => (await user().collection(DELIVERY_LEDGER).get()).docs[0]?.data() as DeliveryLedgerV1;
+  const ledger = async () => (await user().collection(DELIVERY_LEDGER).where('workoutId', '==', 'w').get())
+    .docs[0]?.data() as DeliveryLedgerV1;
   const mark = () => db.runTransaction(async tx => { stageTrainingDeliveryReconciliation(tx, db, uid); });
   const drain = async () => {
     for (let page = 0; page < 20; page++) if (!await reconcileTrainingDeliveryPage(runtime, uid)) return;
@@ -46,12 +49,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS strength / producti
     sets: [{ id: 'set-one', ending: { kind: 'repetitions', repetitions: 5 }, externalLoadKg: load, restAfterSeconds: 60 },
       { id: 'set-two', ending: { kind: 'repetitions', repetitions: 8 }, externalLoadKg: 0 }] },
     { id: 'plank', name: 'Plank', sets: [{ id: 'hold', ending: { kind: 'time', seconds: 30 }, restAfterSeconds: 20 }] }] });
-  const mutate = async (operation: Parameters<typeof mutateTrainingScheduleForUser>[1]['operation']) => {
+  const mutate = async (operation: Parameters<typeof mutateTrainingScheduleForUser>[1]['operation'], workoutId = 'w') => {
     const [state, workout, plan] = await Promise.all([user().collection('trainingPlanState').doc('current').get(),
-      user().collection('scheduledWorkouts').doc('w').get(), user().collection('trainingPlans').doc('p').get()]);
+      user().collection('scheduledWorkouts').doc(workoutId).get(), user().collection('trainingPlans').doc('p').get()]);
     await mutateTrainingScheduleForUser(uid, { mutationId: randomUUID(), expectedRevisions: [
       { scope: 'state', id: 'current', revision: state.get('revision') },
-      { scope: 'workout', id: 'w', revision: workout.exists ? workout.get('revision') : 0 },
+      { scope: 'workout', id: workoutId, revision: workout.exists ? workout.get('revision') : 0 },
       ...(plan.exists ? [{ scope: 'plan' as const, id: 'p', revision: plan.get('revision') }] : []),
     ], operation }, { db, nowMs: now });
   };
@@ -62,18 +65,20 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS strength / producti
       localDate: '2026-09-20', title: 'Synthetic COROS strength', strength,
       structure: projectStrengthWorkoutToV1({ ...strength, workoutId: 'w', revision: 1 }), confirmPlanRangeExtension: false });
   };
-  const command = async (action: TrainingDeliveryCommandV1['action'] = 'send', scope: 'workout' | 'plan' = 'workout') => {
+  const command = async (action: TrainingDeliveryCommandV1['action'] = 'send', scope: 'workout' | 'plan' = 'workout',
+    previewOnly = false) => {
     const scopeId = scope === 'workout' ? 'w' : 'p';
     const [state, document, settings] = await Promise.all([user().collection('trainingPlanState').doc('current').get(),
       user().collection(scope === 'workout' ? 'scheduledWorkouts' : 'trainingPlans').doc(scopeId).get(),
       user().collection('trainingDeliverySettings').doc(`${scope}_${scopeId}_coros`).get()]);
     return trainingDeliveryCommand(runtime, uid, { schemaVersion: 1, mutationId: randomUUID(), scope, scopeId, provider: 'coros',
       action, timeZone: 'Europe/Helsinki', expectedScheduleRevision: state.get('revision'),
-      expectedScopeRevision: document.get('revision'), expectedSettingsRevision: settings.get('revision') ?? 0 }, false);
+      expectedScopeRevision: document.get('revision'), expectedSettingsRevision: settings.get('revision') ?? 0 }, previewOnly);
   };
   const send = async () => { await command(); await drain(); return (await ledger()).id; };
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     uid = `coros-strength-${randomUUID()}`; users.push(uid); now = Date.parse('2026-09-17T10:00:00Z'); pro = true;
     remote = new Map(); beforeRequest = null; afterAcceptance = null;
     fetcher = vi.fn(async (_url, init) => {
@@ -163,6 +168,49 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS strength / producti
     await drain(); pro = false; await processTrainingDelivery(runtime, uid, id); expect(remote.size).toBe(0);
   });
 
+  it('opts an active mixed plan in once, retries a definite access rejection, and stops without sending unsupported workouts', async () => {
+    await mutate({ kind: 'create-plan', planId: 'p', name: 'Synthetic mixed plan', startLocalDate: '2026-09-20',
+      endLocalDate: '2026-09-27', activate: true });
+    await mutate({ kind: 'move-workout', workoutId: 'w', planId: 'p', localDate: '2026-09-20', confirmPlanRangeExtension: false });
+    await mutate({ kind: 'create-workout', workoutId: 'early-lap', planId: 'p', localDate: '2026-09-21', title: 'Run with early lap',
+      confirmPlanRangeExtension: false, structure: { version: 1, sport: ActivityTypes.Running, nodes: [{
+        kind: 'step', id: 'run', purpose: 'work', ending: { kind: 'time', seconds: 600, allowEarlyLap: true }, targets: [],
+      }] } }, 'early-lap');
+
+    await drain();
+    expect(fetcher).not.toHaveBeenCalled();
+    await expect(command('configure', 'plan', true)).resolves.toMatchObject({
+      available: true, connection: 'connected', eligibleCount: 2, warningCount: 1, approvalRequiredCount: 0,
+    });
+    expect((await user().collection('trainingDeliverySettings').get()).empty).toBe(true);
+    await command('configure', 'plan');
+    await drain();
+
+    const id = (await ledger()).id;
+    const unsupported = (await user().collection(DELIVERY_LEDGER).where('workoutId', '==', 'early-lap').get()).docs[0];
+    expect(unsupported.data()).toMatchObject({ status: 'unsupported', actual: null });
+    expect((await db.collection(DELIVERY_QUEUE).doc(unsupported.id).get()).exists).toBe(false);
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify({ result: '30009' }), { status: 200 }));
+    await processTrainingDelivery(runtime, uid, id);
+    expect((await ledger()).status).toBe('provider_unavailable');
+    await drain();
+    await processTrainingDelivery(runtime, uid, id);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    await command('retry', 'plan');
+    await drain();
+    await processTrainingDelivery(runtime, uid, id);
+    expect((await ledger()).status).toBe('delivered');
+    expect([...remote.values()].map(item => item.Title)).toEqual(['Synthetic COROS strength']);
+    await command('stop', 'plan');
+    await drain();
+    await processTrainingDelivery(runtime, uid, id);
+    expect((await ledger()).status).toBe('removed');
+    expect(remote.size).toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect((await user().collection('scheduledWorkouts').get()).size).toBe(2);
+  });
+
   it.each(['missing', 'foreign', 'mismatch', 'invalid'] as const)('rejects %s companion before consent or HTTP', async failure => {
     const companion = user().collection('scheduledWorkouts').doc('w').collection('strengthDetails').doc('current');
     if (failure === 'missing') await db.recursiveDelete(companion);
@@ -244,7 +292,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS strength / producti
   it('retains uncertain accepted strength without blindly repeating the push, even after Retry', async () => {
     const id = await send(); afterAcceptance = async () => { throw new Error('synthetic lost response'); };
     await processTrainingDelivery(runtime, uid, id); expect(remote.size).toBe(1);
-    expect((await ledger()).status).toBe('needs_attention'); await command('retry'); await drain();
+    const unresolved = await ledger();
+    expect(unresolved.status).toBe('needs_attention');
+    expect(unresolved.issues).not.toHaveLength(0);
+    await command('retry'); await drain();
+    expect((await ledger())).toMatchObject({ status: 'needs_attention', issues: unresolved.issues, attempt: { id: unresolved.attempt!.id } });
+    expect((await db.collection(DELIVERY_QUEUE).doc(id).get()).exists).toBe(false);
     await processTrainingDelivery(runtime, uid, id); expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -271,6 +324,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS strength / producti
     };
     await processTrainingDelivery(runtime, uid, id); expect(fetcher).toHaveBeenCalledTimes(1); expect(remote.size).toBe(1);
     expect((await user().get()).exists).toBe(false); expect((await user().collection(DELIVERY_LEDGER).get()).empty).toBe(true);
+    expect(logger.info).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_accepted' }));
+    expect(logger.warn).not.toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'batch_failure' }));
     await processTrainingDelivery(runtime, uid, id); expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

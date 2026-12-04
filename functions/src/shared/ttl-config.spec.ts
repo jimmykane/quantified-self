@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { getExpireAtTimestamp, TTL_CONFIG } from './ttl-config';
+import { getExpireAtTimestamp, manualReconciliationRetention, missingQueueExpiryFields, TTL_CONFIG } from './ttl-config';
 
 const { mockFromDate } = vi.hoisted(() => ({
     mockFromDate: vi.fn((date: Date) => ({
@@ -29,12 +29,20 @@ describe('TTL Configuration', () => {
         expect(TTL_CONFIG.ACTIVITY_SYNC_OUTBOUND_FINGERPRINT_IN_DAYS).toBe(120);
     });
 
+    it('expires the reconciliation guard 30 days after entering review', () => {
+        const now = 1_800_000_000_000;
+        const fields = manualReconciliationRetention(now);
+        expect(fields.manualReconciliationRequiredAt).toBe(now);
+        expect(fields.expireAt.toMillis()).toBe(now + 30 * 86_400_000);
+    });
+
     describe('getExpireAtTimestamp', () => {
         it('should return a timestamp for the future based on days provided', () => {
             const now = 1672531200000; // 2023-01-01T00:00:00.000Z
             vi.useFakeTimers();
             vi.setSystemTime(now);
 
+            mockFromDate.mockClear();
             const days = 10;
             const expectedTime = now + (days * 24 * 60 * 60 * 1000);
 
@@ -73,5 +81,15 @@ describe('TTL Configuration', () => {
             expect(mockFromDate).toHaveBeenCalledOnce();
             vi.useRealTimers();
         });
+    });
+});
+
+describe('missingQueueExpiryFields', () => {
+    it('preserves a stored timestamp and repairs legacy timestamp maps', () => {
+        const timestamp = getExpireAtTimestamp(7);
+        expect(missingQueueExpiryFields(timestamp, 7)).toEqual({});
+        expect(missingQueueExpiryFields(timestamp.toDate(), 7)).toEqual({});
+        const legacyMap = { _seconds: 1, _nanoseconds: 0 } as unknown as typeof timestamp;
+        expect(missingQueueExpiryFields(legacyMap, 7).expireAt?.toMillis()).toBeGreaterThan(Date.now());
     });
 });

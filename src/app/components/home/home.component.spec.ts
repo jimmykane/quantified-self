@@ -41,7 +41,8 @@ describe('HomeComponent', () => {
         { provide: AppAuthService, useValue: { user$: userSubject.asObservable() } },
         { provide: AppHapticsService, useValue: { selection } },
         { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
-        { provide: TERRAIN_RENDERER_LOADER, useValue: () => Promise.reject(new Error('Static terrain in home tests')) },
+        // Keep artwork loading independent of navigation; TerrainComponent covers readiness and failure.
+        { provide: TERRAIN_RENDERER_LOADER, useValue: () => new Promise<never>(() => undefined) },
         { provide: EChartsLoaderService, useValue: {
           load: vi.fn().mockResolvedValue(undefined),
           init: vi.fn().mockResolvedValue({ isDisposed: () => false, dispatchAction: vi.fn(), on: vi.fn(), off: vi.fn(), getWidth: () => 320 }),
@@ -412,6 +413,8 @@ describe('HomeComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.expandedFaq()).toBeNull();
     expect(selection).toHaveBeenCalledTimes(3);
+    const workoutAnswer = fixture.nativeElement.querySelector('#home-faq-devices') as HTMLElement;
+    expect(workoutAnswer.textContent).toContain('send compatible planned workouts to Garmin, Suunto, COROS, or Wahoo');
     fixture.componentInstance.toggleFaq('invalid');
     expect(selection).toHaveBeenCalledTimes(3);
   });

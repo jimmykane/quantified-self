@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Firestore } from 'firebase-admin/firestore';
 import { ActivityTypes, DistanceUnits, WeightUnits } from '@sports-alliance/sports-lib';
 import { GARMIN_GENERIC_WORKOUT_SPORTS_V1 } from '../../../shared/planned-workout-providers';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { DeliveryRuntime } from '../training-plans/delivery/contracts';
 import { FakeTrainingTransport } from '../training-plans/delivery/test-support/fake-transport';
 import { SuuntoHttpFixture } from '../training-plans/delivery/test-support/suunto-http-fixture';
@@ -1486,12 +1486,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP write propos
     expect(suunto.calls.filter(call => call.method === 'POST')).toHaveLength(1);
   });
 
-  it('proves COROS full-strength Send through an isolated batch transport while public admission stays disabled', async () => {
+  it('proves COROS full-strength Send through the approved proposal and an isolated batch transport', async () => {
     const client = vi.fn(async (request: { data?: string }, beforeSend: () => Promise<void>) => {
       await beforeSend(); const payload = JSON.parse(request.data!);
       return { status: 200, body: { result: '0000', data: { StartDate: payload.StartDate, EndDate: payload.EndDate } } };
     });
-    expect(productionDeliveryRuntime(db).transport('coros', uid)).toBeNull();
     const synthetic = new CorosTrainingTransport(client, deps.now, reserveCorosIntegerIdentities);
     deps.runtime.transport = provider => provider === 'coros' ? synthetic : null;
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Squat', sets: [{
@@ -1896,6 +1895,42 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP write propos
     expect(statuses.map(status => status.get('status'))).toEqual(['delivered', 'delivered']);
     expect(suunto.calls.filter(call => call.method === 'POST')).toHaveLength(1);
     expect(wahoo.calls.filter(call => call.method === 'POST')).toHaveLength(2);
+  });
+
+  it.each(['unavailable', 'ready', 'unsupported'] as const)('uses COROS readiness and compatibility for all-connected Send (%s)', async state => {
+    const providerFetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Preview and apply must not call COROS'));
+    onTestFinished(() => { providerFetch.mockRestore(); });
+    const production = productionDeliveryRuntime(db);
+    deps.runtime.transport = provider => {
+      if (provider === 'garmin') return transport;
+      if (provider !== 'coros') return null;
+      return state === 'unavailable' ? null : production.transport(provider, uid);
+    };
+    const input = {
+      uid, connectionId: 'connection', scopes, arguments: {
+        expectedScheduleRevision: 1, localDate: '2026-09-18', title: 'Synthetic COROS workout',
+        structure: { ...structure, sport: state === 'unsupported' ? ActivityTypes.Football : ActivityTypes.MountainBiking },
+        delivery: { providers: 'all_connected', timeZone: 'Europe/Helsinki' },
+      },
+    };
+    const preview = await previewCreatePlannedWorkout(input, deps);
+    expect(preview.requiresConfirmation).toBe(true);
+    expect(preview.providerPreviews).toContainEqual(expect.objectContaining({
+      provider: 'coros', availability: state === 'ready' ? 'ready' : 'unavailable',
+      ...(state === 'ready' ? { warningCount: 1, summary: expect.stringContaining('Cycling') } : {}),
+    }));
+    const settings = db.collection('users').doc(uid).collection('trainingDeliverySettings');
+    expect((await settings.get()).empty).toBe(true);
+    const confirmation = { uid, connectionId: 'connection', scopes,
+      arguments: { proposalRef: preview.proposalRef, permissionMode: preview.permissionMode } };
+    const applied = await applyTrainingChanges(confirmation, deps);
+    await expect(applyTrainingChanges(confirmation, deps)).resolves.toEqual(applied);
+    expect(applied.providers.map(item => [item.provider, item.status]).sort())
+      .toEqual(state === 'ready' ? [['coros', 'applied'], ['garmin', 'applied']] : [['garmin', 'applied']]);
+    const saved = (await settings.where('provider', '==', 'coros').get()).docs;
+    expect(saved).toHaveLength(state === 'ready' ? 1 : 0);
+    if (state === 'ready') expect(saved[0].data()).toMatchObject({ enabled: true, approvedDigest: null });
+    expect(providerFetch).not.toHaveBeenCalled();
   });
 
   it('rejects an existing unsupported workout Send at the same server boundary', async () => {

@@ -56,7 +56,7 @@ describe('complete-prescription strength sport aliases', () => {
     expect(() => serializeWahooStrengthPlanV1(full, { name: 'Strength fixture', sport, allowDegraded: false })).toThrow();
     const reps = details(); reps.exercises[0].sets[0].ending = { kind: 'repetitions', repetitions: 8 };
     expect(() => serializeWahooStrengthPlanV1(reps, { name: 'Strength fixture', sport, allowDegraded: true })).toThrow();
-    expect(isPlannedWorkoutProviderDeliveryEnabled('coros')).toBe(false);
+    expect(isPlannedWorkoutProviderDeliveryEnabled('coros')).toBe(true);
     expect(full).toEqual(before);
   });
   it('rejects strength details disguised as an unrelated sport', () => {

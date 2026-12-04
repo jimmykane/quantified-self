@@ -522,7 +522,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
           {
             icon: 'send',
             title: 'Opt in to provider delivery',
-            copy: 'Workout delivery to Garmin, Suunto, and Wahoo is available to connected Pro members through explicit Send and plan opt-in actions, compatibility checks, and provider-specific scheduling windows. Pool and open-water swimming map to distinct Suunto Guide activities. Garmin supports compatible target-free pool swims; open-water workouts use Garmin Generic after mapping review, not a native swim profile, and work only on some devices. Wahoo supports timed, untargeted pool and open-water workouts but does not send the selected pool length. Cloud acceptance does not prove app or watch receipt. New COROS plan sync and standalone Send actions are coming soon in the app. Connecting a provider never sends a workout by itself.',
+            copy: 'Workout delivery to Garmin, Suunto, COROS, and Wahoo is available to connected Pro members through explicit Send and plan opt-in actions, compatibility checks, and provider-specific scheduling windows. Pool and open-water swimming map to distinct Suunto Guide activities. Garmin supports compatible target-free pool swims; open-water workouts use Garmin Generic after mapping review, not a native swim profile, and work only on some devices. Wahoo supports timed, untargeted pool and open-water workouts but does not send the selected pool length. Cloud acceptance does not prove app or watch receipt. COROS receives individual dated workouts in its training calendar. Connecting a provider never sends a workout by itself.',
           },
         ],
       },
@@ -534,7 +534,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Which sports and workout steps can I create?',
-        answer: 'The interval editor supports Running, Trail Running, Treadmill, Cycling, Mountain Biking, Indoor Cycling, E-Biking, Hand Cycle, Pool Swimming, Open Water Swimming, Walking, Hiking, Rowing, and Indoor Rowing. It supports time, distance, or lap-button-ended steps, fixed repeats, and up to two different absolute or relative heart-rate, power, speed/pace, or cadence target kinds per step. Relative targets use an explicit saved reference snapshot; provider-specific delivery limits still apply. Lap-ended steps wait for a button press with no time or distance limit. Garmin and Suunto support this ending; Wahoo delivery is unsupported and COROS delivery remains Coming soon. Swim and rowing distances use metres; rowing pace is a 500 m split. Pool workouts can save an optional pool length; compatible Garmin lap-swim delivery includes it, while Suunto Guides do not. Set the pool length on the device where needed. Open-water workouts have no pool length. The separate Strength Training editor supports named exercises, rep or timed sets, optional kg/lb external load, and rest.',
+        answer: 'The interval editor supports Running, Trail Running, Treadmill, Cycling, Mountain Biking, Indoor Cycling, E-Biking, Hand Cycle, Pool Swimming, Open Water Swimming, Walking, Hiking, Rowing, and Indoor Rowing. It supports time, distance, or lap-button-ended steps, fixed repeats, and up to two different absolute or relative heart-rate, power, speed/pace, or cadence target kinds per step. Relative targets use an explicit saved reference snapshot; provider-specific delivery limits still apply. Lap-ended steps wait for a button press with no time or distance limit. Garmin, Suunto, and COROS support this ending for compatible workouts. Wahoo requires a supported numeric ending. Swim and rowing distances use metres; rowing pace is a 500 m split. Pool workouts can save an optional pool length; compatible Garmin lap-swim delivery includes it, while Suunto Guides do not. Set the pool length on the device where needed. Open-water workouts have no pool length. The separate Strength Training editor supports named exercises, rep or timed sets, optional kg/lb external load, and rest.',
       },
       {
         question: 'Do planned workouts change completed activity totals or Training analysis?',
@@ -542,7 +542,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Does connecting Garmin, COROS, Wahoo, or Suunto send my planned workouts?',
-        answer: 'No. Provider workout delivery is a separate Pro feature with explicit Send or plan opt-in actions. New COROS plan sync and standalone Send actions are coming soon in the app. Connecting a provider never sends a planned workout by itself.',
+        answer: 'No. Provider workout delivery is a separate Pro feature. Choose Send for a standalone workout or enable sync for an active plan and provider.',
       },
       {
         question: 'Can I divide a training plan into phases?',

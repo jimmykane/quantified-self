@@ -653,7 +653,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       updateData: expect.objectContaining({
         processed: true,
         resultStatus: 'manual_reconciliation_required',
-        expireAt: 'DELETE_FIELD',
+        expireAt: expect.any(Date),
         destinationProviderRouteId: 'garmin-course-1',
       }),
     }));

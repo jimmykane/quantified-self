@@ -166,7 +166,7 @@ describe('approved planned-workout sport aliases', () => {
     if (coros) expect(serializeCorosTrainingPlanV1(structure, corosOptions).artifact.Workouts[0].WorkoutType).toBe(coros);
     else expect(assessPlannedWorkoutProviderMappingV1('coros', structure).level).toBe('unsupported');
     expect(JSON.stringify(structure)).toBe(before);
-    expect(isPlannedWorkoutProviderDeliveryEnabled('coros')).toBe(false);
+    expect(isPlannedWorkoutProviderDeliveryEnabled('coros')).toBe(true);
   });
 
   it.each(['Speed Walking', 'Nordic Walking', 'Indoor Walking', 'Trekking'])('keeps existing Wahoo timed and untargeted restrictions for %s', name => {

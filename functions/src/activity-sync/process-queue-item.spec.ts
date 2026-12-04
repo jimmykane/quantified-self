@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { gzipSync } from 'zlib';
@@ -171,6 +171,7 @@ vi.mock('firebase-admin', () => ({
 }));
 
 vi.mock('firebase-admin/firestore', () => ({
+  Timestamp: { fromDate: (date: Date) => date },
   FieldValue: {
     delete: vi.fn(() => mockFieldValueDelete),
   },
@@ -858,6 +859,21 @@ describe('activity-sync/process-queue-item', () => {
     await processActivitySyncQueueItem(baseQueueItem);
     expect(vi.mocked(logger.info).mock.calls.filter(([message, fields]) => message === '[ActivityDelivery]' && fields.outcome === 'dead_lettered'))
       .toHaveLength(result === QueueResult.MovedToDLQ ? 1 : 0);
+  });
+
+  it.each([
+    { sendBatchID: undefined, days: 7 },
+    { sendBatchID: 'batch', days: 30 },
+  ])('restores a missing expiry on success for a $days-day delivery', async ({ sendBatchID, days }) => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    onTestFinished(() => clock.mockRestore());
+    const result = await processActivitySyncQueueItem({ ...baseQueueItem, sendBatchID, sendRowID: sendBatchID && 'row' });
+    expect(result).toBe(QueueResult.Processed);
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({
+      phase: 'before_activity_sync_success_finalize',
+      updateData: expect.objectContaining({ expireAt: new Date(now + days * 86_400_000) }),
+    }));
   });
 
   it('marks queue item processed and writes success metadata when upload succeeds', async () => {
@@ -2619,7 +2635,7 @@ describe('activity-sync/process-queue-item', () => {
       updateData: expect.objectContaining({
         processed: true,
         resultStatus: 'manual_reconciliation_required',
-        expireAt: mockFieldValueDelete,
+        expireAt: expect.any(Date),
         destinationUploadID: 'wahoo-accepted-without-durable-state',
       }),
     }));
@@ -3165,7 +3181,7 @@ describe('activity-sync/process-queue-item', () => {
     }
   });
 
-  it.each([500, 504, undefined])('retries an unaccepted workspace Suunto initialization using the guarded retry budget (%s)', async statusCode => {
+  it.each([401, 500, 504, undefined])('retries an unaccepted workspace Suunto initialization using the guarded retry budget (%s)', async statusCode => {
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, sendBatchID: 'reviewed-batch', sendRowID: 'row',
       destinationPinnedProviderUserID: 'reviewed-account', retryCount: 2,
@@ -3173,6 +3189,7 @@ describe('activity-sync/process-queue-item', () => {
     const error = new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp, operation: 'activity_upload_init',
       disposition: 'retryable', retryMode: 'restart', code: 'unavailable', statusCode,
+      providerUserId: 'reviewed-account',
       message: 'Synthetic initialization failure.',
       dlqContext: statusCode ? 'SUUNTO_ACTIVITY_UPLOAD_RETRY_EXHAUSTED' : 'SUUNTO_ACTIVITY_UPLOAD_INVALID_RESPONSE',
     });
@@ -3186,15 +3203,33 @@ describe('activity-sync/process-queue-item', () => {
     expect(logger.info).toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ event: 'committed', outcome: 'retry' }));
   });
 
+  it('pins an automatic Suunto retry to the account that rejected initialization', async () => {
+    const queueItem: ActivitySyncQueueItemInterface = { ...baseQueueItem };
+    mockUploadActivityFileToSuunto.mockRejectedValueOnce(new ProviderOperationError({
+      serviceName: ServiceNames.SuuntoApp, operation: 'activity_upload_init',
+      disposition: 'retryable', retryMode: 'restart', code: 'unavailable', statusCode: 401,
+      providerUserId: 'suunto-user-1', message: 'Synthetic rejection after refresh.',
+    }));
+
+    expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.RetryIncremented);
+    expect(mockIncreaseRetryCountIfCurrentParams).toHaveBeenCalledWith(expect.objectContaining({
+      destinationRestartProviderUserID: 'suunto-user-1',
+    }));
+    expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.Processed);
+    expect(mockUploadActivityFileToSuunto).toHaveBeenNthCalledWith(2, queueItem.userID, expect.any(Buffer),
+      expect.objectContaining({ expectedProviderUserId: 'suunto-user-1' }));
+    expect(mockSetActivitySyncSuccessMetadata).toHaveBeenCalledWith(expect.objectContaining({ destinationUploadID: 'upload-1' }));
+  });
+
   it('retains terminal workspace review when Suunto initialization exhausts its existing attempt budget', async () => {
     const queueItem: ActivitySyncQueueItemInterface = { ...baseQueueItem, sendBatchID: 'reviewed-batch', sendRowID: 'row', retryCount: PROVIDER_MAX_RETRY_COUNT - 1 };
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp, operation: 'activity_upload_init', disposition: 'retryable',
-      retryMode: 'restart', code: 'unavailable', message: 'Synthetic initialization failure.',
+      retryMode: 'restart', code: 'unavailable', statusCode: 401, message: 'Synthetic initialization failure.',
     }));
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.Processed);
     expect(mockIncreaseRetryCountForQueueItem).not.toHaveBeenCalled();
-    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({ processed: true, resultStatus: 'manual_reconciliation_required', sendConfirmedFailure: false }) }));
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({ processed: true, resultStatus: 'manual_reconciliation_required', sendConfirmedFailure: false, manualReconciliationRequiredAt: expect.any(Number), expireAt: expect.any(Date) }) }));
   });
 
   it.each([
@@ -3204,7 +3239,8 @@ describe('activity-sync/process-queue-item', () => {
     const queueItem: ActivitySyncQueueItemInterface = { ...baseQueueItem, sendBatchID: 'reviewed-batch', sendRowID: 'row' };
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp, operation: 'activity_upload_init', disposition: 'retryable',
-      retryMode: 'restart', code: 'unavailable', message: 'Synthetic initialization failure.',
+      retryMode: 'restart', code: 'unavailable', statusCode: 401, providerUserId: 'suunto-user-1',
+      message: 'Synthetic initialization failure.',
     }));
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.RetryIncremented);
     mockActivitySendGet.mockResolvedValueOnce({ exists: true, data: () => operation });
@@ -3235,7 +3271,7 @@ describe('activity-sync/process-queue-item', () => {
     };
     mockGetSuuntoActivityUploadStatus.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp, operation: 'activity_upload_init', disposition: 'retryable',
-      retryMode: 'restart', code: 'unavailable', message: 'Synthetic conflicting phase.', providerOperationId: 'accepted-canary',
+      retryMode: 'restart', code: 'unavailable', statusCode: 401, message: 'Synthetic conflicting phase.', providerOperationId: 'accepted-canary',
     }));
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.Processed);
     expect(mockUploadActivityFileToSuunto).not.toHaveBeenCalled();

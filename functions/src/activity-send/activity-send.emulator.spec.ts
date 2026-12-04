@@ -16,7 +16,7 @@ import { admitDeliveryNotification, sendDeliveryNotification, type DeliveryPushD
 import { DELIVERY_PUSH, type DeliveryCandidate } from '../web-push/delivery-policy';
 
 const state = vi.hoisted(() => ({ pro: true, account: 'reviewed-account', enqueue: vi.fn(async () => true), failDeleteOnce: false, failMetadataOnce: false, downloadFailure: undefined as undefined | { path: string; code: number }, downloaded: [] as string[], beforeSave: undefined as undefined | (() => Promise<void>), afterSave: undefined as undefined | (() => Promise<void>), afterDelete: undefined as undefined | (() => Promise<void>), files: new Map<string, { bytes: Buffer; metadata: Record<string, string>; generation?: string }>() }));
-const cleanupState = vi.hoisted(() => ({ failPrefixOnce: false }));
+const cleanupState = vi.hoisted(() => ({ failPrefixOnce: false, beforeMetadata: undefined as undefined | ((path: string) => Promise<void>) }));
 vi.mock('../utils', async original => ({ ...await original<typeof import('../utils')>(), hasProAccess: async () => state.pro, enqueueActivitySyncTask: state.enqueue }));
 vi.mock('../web-push/history-consent', () => ({ automaticPushConfiguration: async () => ({ enabled: true, publicKey: 'B' + 'A'.repeat(86) }) }));
 vi.mock('../activity-sync/process-queue-item', () => ({ getDestinationConnectionStatus: async () => 'connected' }));
@@ -24,7 +24,7 @@ vi.mock('../coros/account', () => ({ getActiveCOROSTokenSnapshot: async () => ({
 vi.mock('./store', async original => ({ ...await original<typeof import('./store')>(), describeFIT: async () => ({ name: 'Synthetic.fit', sport: 'Running', startDate: 1000, warnings: [] }) }));
 vi.mock('firebase-admin', async original => ({ ...await original<typeof import('firebase-admin')>(), apps: [], initializeApp: (await original<typeof import('firebase-admin')>()).default.initializeApp, firestore: (await original<typeof import('firebase-admin')>()).default.firestore, storage: () => ({ bucket: () => ({ file: (path: string, objectOptions?: { generation?: string }) => ({
   save: async (bytes: Buffer, options: { metadata: { metadata: Record<string, string> } }) => { await state.beforeSave?.(); if (state.files.has(path)) throw Object.assign(new Error('exists'), { code: 412 }); state.files.set(path, { bytes, metadata: options.metadata.metadata }); await state.afterSave?.(); },
-  getMetadata: async () => { if (state.failMetadataOnce) { state.failMetadataOnce = false; throw Object.assign(new Error('Synthetic metadata failure'), { code: 503 }); } const value = state.files.get(path); if (!value || objectOptions?.generation && objectOptions.generation !== (value.generation || '1')) throw Object.assign(new Error('missing'), { code: 404 }); return [{ size: value.bytes.length, generation: value.generation || '1', metadata: value.metadata }]; },
+  getMetadata: async () => { await cleanupState.beforeMetadata?.(path); if (state.failMetadataOnce) { state.failMetadataOnce = false; throw Object.assign(new Error('Synthetic metadata failure'), { code: 503 }); } const value = state.files.get(path); if (!value || objectOptions?.generation && objectOptions.generation !== (value.generation || '1')) throw Object.assign(new Error('missing'), { code: 404 }); return [{ size: value.bytes.length, generation: value.generation || '1', metadata: value.metadata }]; },
   download: async () => { state.downloaded.push(path); if (state.downloadFailure?.path === path) { const code = state.downloadFailure.code; state.downloadFailure = undefined; throw Object.assign(new Error('Synthetic download failure'), { code }); } const value = state.files.get(path); if (!value || objectOptions?.generation && objectOptions.generation !== (value.generation || '1')) throw Object.assign(new Error('missing'), { code: 404 }); return [value.bytes]; },
   delete: async () => { if (state.failDeleteOnce) { state.failDeleteOnce = false; throw new Error('Synthetic temporary storage failure'); } const value = state.files.get(path); if (!objectOptions?.generation || objectOptions.generation === (value?.generation || '1')) state.files.delete(path); await state.afterDelete?.(); },
 }), deleteFiles: async ({ prefix }: { prefix: string }) => { if (cleanupState.failPrefixOnce) { cleanupState.failPrefixOnce = false; throw new Error('Synthetic prefix cleanup failure'); } for (const path of state.files.keys()) if (path.startsWith(prefix)) state.files.delete(path); } }) }) }));
@@ -39,7 +39,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   beforeEach(async () => {
     state.pro = true; state.account = 'reviewed-account'; state.enqueue.mockClear(); state.files.clear(); state.afterSave = undefined; state.beforeSave = undefined; state.afterDelete = undefined; state.failDeleteOnce = false; state.failMetadataOnce = false;
     state.downloadFailure = undefined; state.downloaded = [];
-    cleanupState.failPrefixOnce = false;
+    cleanupState.failPrefixOnce = false; cleanupState.beforeMetadata = undefined;
     await db.recursiveDelete(db.doc(`users/${uid}`));
     await db.recursiveDelete(db.doc(`userDeletionTombstones/${uid}`));
     const queues = await db.collection('activitySyncQueue').get();
@@ -1071,6 +1071,87 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await cleanupExpiredSends(createdAt + 31 * 86400_000);
     expect((await operationRef(uid, id).collection('rows').get()).empty).toBe(true);
     expect((await batchRef(uid, id).collection('rows').get()).empty).toBe(true);
+  });
+  async function seedExpiredFileSend(batchId: string, due: number, reservations: Record<string, number>) {
+    const op = operationRef(uid, batchId);
+    const writes = db.batch();
+    writes.set(op, { state: 'confirmed', createdAt: due - 7 * 86400_000, expiresAt: due, cleanupAfter: Timestamp.fromMillis(due) });
+    for (const [rowId, reservedBytes] of Object.entries(reservations)) {
+      writes.set(op.collection('rows').doc(rowId), { digest: 'a'.repeat(64), reservedBytes, originalFile: { generation: '1' } });
+      state.files.set(`users/${uid}/activitySendSources/${batchId}/${rowId}.fit`, { bytes: Buffer.from('synthetic'), metadata: {} });
+    }
+    await writes.commit();
+    return op;
+  }
+  it('limits retired-file checks to four, drains in-flight checks on failure and keeps the batch due for retry', async () => {
+    const op = await seedExpiredFileSend(id, Date.now() - 1000, { a: 0, b: 0, c: 0, d: 0, e: 0, 'reserved-one': 12, 'reserved-two': 12 });
+    const quota = db.doc(`users/${uid}/activitySendQuota/current`);
+    await quota.set({ bytes: 24 });
+    const quotaAtDelete: number[] = [];
+    state.afterDelete = async () => { quotaAtDelete.push((await quota.get()).data()!.bytes); };
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const checked: string[] = [];
+    cleanupState.beforeMetadata = async path => {
+      const file = path.split('/').pop()!;
+      checked.push(file);
+      if (file === 'a.fit') throw new Error('Synthetic file cleanup failure');
+      await gate;
+    };
+    let settled = false;
+    const run = cleanupExpiredSends().then(() => undefined, error => error).finally(() => { settled = true; });
+    try {
+      await vi.waitFor(() => expect(checked).toHaveLength(4));
+      expect([...checked].sort()).toEqual(['a.fit', 'b.fit', 'c.fit', 'd.fit']);
+      expect(settled).toBe(false);
+      expect(quotaAtDelete).toEqual([24, 12]);
+      expect((await quota.get()).data()?.bytes).toBe(0);
+    } finally { release(); await run; }
+    expect(await run).toEqual(new Error('Temporary activity send cleanup must be retried.'));
+    expect(state.files.size).toBe(2);
+    expect((await op.get()).data()?.sourceExpired).toBeUndefined();
+    cleanupState.beforeMetadata = undefined;
+    await cleanupExpiredSends();
+    expect(state.files.size).toBe(0);
+    expect((await op.get()).data()?.sourceExpired).toBe(true);
+  });
+  it('finishes the started expired batch at the cutoff and leaves the next batch due', async () => {
+    const now = Date.now();
+    const first = await seedExpiredFileSend('first', now - 2, { a: 0, b: 0 });
+    const next = await seedExpiredFileSend('next', now - 1, { a: 0 });
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    cleanupState.beforeMetadata = async () => { clock.mockReturnValue(4 * 60_000); };
+    try { await cleanupExpiredSends(now); } finally { clock.mockRestore(); cleanupState.beforeMetadata = undefined; }
+    expect((await first.get()).data()?.sourceExpired).toBe(true);
+    expect((await next.get()).data()?.cleanupAfter.toMillis()).toBe(now - 1);
+    expect(state.files.size).toBe(1);
+    await cleanupExpiredSends(now);
+    expect((await next.get()).data()?.sourceExpired).toBe(true);
+    expect(state.files.size).toBe(0);
+  });
+  it.each([true, false])('budgets reservation cleanup and leaves deferred reservations due (expired batches waiting: %s)', async batchesDue => {
+    const now = Date.now();
+    const op = batchesDue ? await seedExpiredFileSend(id, now - 1, { a: 0 }) : undefined;
+    const digest = 'a'.repeat(64);
+    const [first, next, last] = await Promise.all(['first', 'next', 'last'].map(async (rowID, index) => {
+      const batchID = 'orphans';
+      const path = `users/${uid}/activitySendSources/${batchID}/${rowID}.fit`;
+      const marker = sendUploadCleanupRef(path);
+      await marker.set({ version: 1, userID: uid, batchID, rowID, path, digest, cleanupAfter: Timestamp.fromMillis(now - 3 + index) });
+      return marker;
+    }));
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    cleanupState.beforeMetadata = async path => {
+      if (path.endsWith('/orphans/first.fit')) clock.mockReturnValue(60_000);
+      if (path.endsWith('/orphans/next.fit')) clock.mockReturnValue(4 * 60_000);
+    };
+    try { await cleanupExpiredSends(now); } finally { clock.mockRestore(); cleanupState.beforeMetadata = undefined; }
+    expect((await first.get()).exists).toBe(false);
+    expect((await next.get()).exists).toBe(batchesDue);
+    expect((await last.get()).get('cleanupAfter').toMillis()).toBe(now - 1);
+    if (op) expect((await op.get()).get('sourceExpired')).toBe(true);
+    await cleanupExpiredSends(now);
+    expect((await db.collection(SEND_UPLOAD_CLEANUP_COLLECTION).get()).empty).toBe(true);
   });
   it.each(['public', 'private'] as const)('retains the expiry marker after partial %s history pruning and resumes nested cleanup', async target => {
     const queue = await confirm(); await queue.ref.update({ destinationUploadID: 'accepted-canary' });

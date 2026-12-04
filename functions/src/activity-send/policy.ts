@@ -56,6 +56,9 @@ export function projectSendQueue(data: Record<string, unknown>): { status: Activ
   if (data.skippedReason === 'no_pro_access') return { status: 'needs_action', recovery: 'upgrade', message: 'Pro is required to start this send.' };
   if (data.sendConfirmedFailure === true) return { status: 'needs_action', recovery: 'retry_send', message: 'Provider confirmed processing failed.' };
   if (data.resultStatus === 'manual_reconciliation_required' || (data.providerOperationStartedAt && !data.destinationUploadID && (data.processed || connectionIssue))) {
+    if (data.processed === true && data.resultStatus === 'skipped' && data.skippedReason === 'destination_auth_failed') {
+      return { status: 'needs_action', recovery: 'review_provider', message: 'The destination service could not accept this upload. Please wait and check back later.' };
+    }
     return { status: 'needs_action', recovery: 'review_provider', message: 'Acceptance is unknown. Check the provider before sending another copy.' };
   }
   if (connectionIssue) {
