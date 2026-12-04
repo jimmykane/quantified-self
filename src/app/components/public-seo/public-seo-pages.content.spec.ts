@@ -238,7 +238,7 @@ describe('public-seo-pages.content', () => {
   it('keeps detailed Garmin limitations on the feature page while the homepage introduces workout sync', () => {
     const home = JSON.stringify(TRAINING_PLANS_HOME_CONTENT);
     const page = JSON.stringify(TRAINING_PLANS_PAGE_SECTIONS);
-    expect(home).toContain('Send compatible workouts to Garmin, Suunto, or Wahoo with Pro');
+    expect(home).toContain('Send compatible workouts to Garmin, Suunto, COROS, or Wahoo with Pro');
     expect(home).not.toContain('Connecting an account alone won’t send planned workouts');
     expect(home).not.toContain('Support varies by sport and device');
     expect(home).not.toContain('COROS is coming soon');

@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getActivitySyncRouteId } from '@shared/activity-sync-routes';
+import { COROS_TRAINING_DELIVERY_ENABLED } from '@shared/coros-rollout';
 import { getRouteDeliverySyncRouteId } from '@shared/route-delivery-sync-routes';
 import { CompactSelectComponent } from '../compact-select/compact-select.component';
 import { AppHapticsService } from '../../../services/app.haptics.service';
@@ -23,6 +24,9 @@ export class SyncCompatibilityComponent {
   readonly activities = computed(() => !!getActivitySyncRouteId(this.source(), this.destination()));
   readonly routes = computed(() => !!getRouteDeliverySyncRouteId(this.source(), this.destination()));
   readonly destinationLabel = computed(() => PROVIDERS.find(p => p.value === this.destination())!.label);
+  readonly corosWorkoutCopy = COROS_TRAINING_DELIVERY_ENABLED
+    ? 'Send compatible QS workouts to your COROS training calendar. Sync your watch in the COROS app.'
+    : 'Planned workout delivery to COROS is currently unavailable.';
   readonly sourceLabel = computed(() => PROVIDERS.find(p => p.value === this.source())!.label);
   readonly garmin = ServiceNames.GarminAPI;
   readonly coros = ServiceNames.COROSAPI;

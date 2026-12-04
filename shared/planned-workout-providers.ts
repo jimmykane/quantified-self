@@ -1,6 +1,7 @@
 import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { plannedWorkoutAliasedSportsV1, plannedWorkoutSportAliasV1 } from './planned-workout-sport-aliases';
 import { assessCorosStrengthWorkoutV1 } from './coros-strength-workout';
+import { COROS_TRAINING_DELIVERY_ENABLED } from './coros-rollout';
 import { assessGarminStrengthWorkoutV1 } from './garmin-strength-workout';
 import { assessWahooStrengthWorkoutV1 } from './wahoo-strength-workout';
 import { isWahooUntargetedWorkoutSportV1, wahooDurationSeconds, wahooWorkoutSportProfileV1, WAHOO_PLANNED_WORKOUT_SPORTS_V1 } from './wahoo-workout-sports';
@@ -262,7 +263,7 @@ export const PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1: Readonly<
     id: 'coros',
     label: 'COROS',
     implementationState: 'enabled',
-    deliveryEnabled: true,
+    deliveryEnabled: COROS_TRAINING_DELIVERY_ENABLED,
     deliveryModel: 'native-plan-workout-batches',
     requiredScopes: ['training-plan partner entitlement'],
     profile: {

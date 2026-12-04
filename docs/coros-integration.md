@@ -448,6 +448,9 @@ The capability matrix lives in `shared/planned-workout-providers.ts`; the serial
 connected Pro members able to opt in from active plans or send standalone workouts. The worker rechecks consent and
 account authority. COROS confirmed Training Plan API access for the existing application on December 1, 2026.
 Activity/history, Sleep, Health, FIT activity upload, activity sync and route delivery use separate workflows.
+In Membership, **Check what you can sync** reads the shared planned-workout flag for the selected destination.
+Its planned-workout row describes QS-authored workouts sent to the COROS training calendar. The source selector
+applies to the activity and route directions. Users sync their watch in the COROS app.
 
 The adapter sends form-encoded requests only to `POST /coros/tp/list/push` and
 `POST /coros/tp/workout/deleteById`, using the existing COROS OAuth client ID/secret and canonical pinned account.

@@ -32,6 +32,7 @@ describe('help.content', () => {
     expect(basic).not.toContain('My Tracks');
     expect(billing).toContain('**My Tracks (Beta):** Starter, Basic, Pro');
     expect(billing).toContain('automatic provider imports and sync require Pro');
+    expect(billing.split('### Pro')[1]).toContain('Compatible planned-workout delivery to connected Garmin, Suunto, COROS, and Wahoo accounts');
   });
   it('explains the searchable, ordered activity-table column dialog and save recovery', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
@@ -1269,7 +1270,9 @@ describe('help.content', () => {
     expect(content).toContain('**Send to COROS** on a standalone workout, then confirm');
     expect(content).toContain('COROS training calendar');
     expect(content).toContain('two-week watch window');
-    expect(content).toContain('remote checking and automatic missing-copy restoration are unavailable');
+    expect(content).toContain('an exact reference to the workout sent to the same account');
+    expect(content).toContain('Missing or conflicting references leave the activity unlinked.');
+    expect(content).toContain('Remote checking and automatic missing-copy restoration are unavailable');
     expect(content).toContain('These cosmetic adjustments happen automatically');
     expect(content).toContain('requests removal of its prior Guide');
     expect(content).not.toContain('removes its old Guide');
@@ -1313,6 +1316,8 @@ describe('help.content', () => {
     expect(content).toContain('The overview has only **Close**');
     expect(content).not.toContain('**Use time zone**');
     expect(content).toContain('**Show attempt details**');
+    expect(content).toContain('**Next retry**');
+    expect(content).toContain('If COROS cannot confirm a send or removal, check the COROS calendar. QS keeps the attempt on hold.');
     expect(content).toContain('compact, scrollable **Revision history**');
     expect(content).toContain('**Training** permission');
     expect(content).not.toMatch(/Workout Import|WORKOUT_IMPORT/);

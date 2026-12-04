@@ -25,7 +25,7 @@ describe('sync compatibility before checkout', () => {
     component.chooseDestination(ServiceNames.GarminAPI); component.chooseDestination(ServiceNames.SuuntoApp);
     expect(haptics.selection).toHaveBeenCalledTimes(calls);
   });
-  it('shows COROS history limits, older-file alternative and all four sources', () => {
+  it('shows COROS history limits and distinguishes planned workouts from activity and route delivery', () => {
     const { fixture, component } = setup(); component.chooseSource(ServiceNames.COROSAPI); fixture.detectChanges();
     expect(component.providers.map(p => p.label)).toEqual(['Garmin', 'Suunto', 'COROS', 'Wahoo']);
     expect(fixture.nativeElement.textContent).toContain('last three months');
@@ -33,6 +33,10 @@ describe('sync compatibility before checkout', () => {
     expect(component.activities()).toBe(true);
     component.chooseSource(ServiceNames.WahooAPI); component.chooseDestination(ServiceNames.COROSAPI); fixture.detectChanges();
     expect(component.activities()).toBe(true); expect(component.routes()).toBe(false);
-    expect(fixture.nativeElement.textContent).toContain('Sending QS workouts to COROS is not yet supported');
+    const copy = fixture.nativeElement.textContent as string;
+    expect(copy).toContain('Send compatible QS workouts to your COROS training calendar.');
+    expect(copy).toContain('Sync your watch in the COROS app.');
+    expect(copy).toContain('This does not copy training plans between providers.');
+    expect(copy).not.toContain('Planned workout delivery to COROS is currently unavailable.');
   });
 });

@@ -412,6 +412,8 @@ describe('HomeComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.expandedFaq()).toBeNull();
     expect(selection).toHaveBeenCalledTimes(3);
+    const workoutAnswer = fixture.nativeElement.querySelector('#home-faq-devices') as HTMLElement;
+    expect(workoutAnswer.textContent).toContain('send compatible planned workouts to Garmin, Suunto, COROS, or Wahoo');
     fixture.componentInstance.toggleFaq('invalid');
     expect(selection).toHaveBeenCalledTimes(3);
   });

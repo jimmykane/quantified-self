@@ -3813,7 +3813,12 @@ Release order for the reviewed revision:
    from the [production deployment runbook](function-secret-management.md#complete-production-deployment).
    The production Hosting workflow starts on a push to `main`, so deploy and verify the backend before merging the
    release PR. The `develop` push runs the separate beta Hosting workflow.
-4. Verify a new standalone Send and active-plan opt-in in the released app. Follow one real completed COROS workout
+4. Verify the production homepage, public Pricing, Training Plans, COROS integration page and Help list COROS
+   planned-workout delivery among the Pro features. In Membership for a signed-in Starter or Basic user, choose
+   COROS as the destination in **Check what you can sync** and verify that the planned-workout row names the
+   COROS training calendar. This row reflects the shared delivery rollout flag. With a connected Pro account,
+   verify **Send to COROS** on a compatible standalone workout and **Sync plan with COROS** on an active plan.
+5. Verify a new standalone Send and active-plan opt-in in the released app. Follow one real completed COROS workout
    through the webhook or History and confirm the exact linked activity. Record app and watch visibility separately
    in #648. Record strength exercises, reps/holds, load and rest in #741.
 
