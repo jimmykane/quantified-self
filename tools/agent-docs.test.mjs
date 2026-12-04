@@ -10,13 +10,7 @@ import { lexer, walkTokens } from 'marked';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const canonical = '.agent/skills';
 const discovery = '.agents/skills';
-const expectedSkills = [
-  'connected-provider-integration',
-  'mcp-metric-surface',
-  'production-log-triage',
-  'review-and-finish-pr',
-  'sports-lib-upgrade-and-reparse',
-];
+const headingsByFile = new Map();
 
 function read(path) {
   return readFileSync(resolve(root, path), 'utf8');
@@ -52,7 +46,8 @@ function linkTargets(path, href) {
   assert.ok(!isAbsolute(file) && !repoPath.startsWith('..'), `${path}: use a checkout-relative link for ${href}`);
   assert.ok(existsSync(target), `${path}: missing link target ${href}`);
   if (fragment && target.endsWith('.md')) {
-    assert.ok(headingIds(read(repoPath)).includes(fragment), `${path}: missing heading ${href}`);
+    if (!headingsByFile.has(repoPath)) headingsByFile.set(repoPath, headingIds(read(repoPath)));
+    assert.ok(headingsByFile.get(repoPath).includes(fragment), `${path}: missing heading ${href}`);
   }
 }
 
@@ -61,19 +56,25 @@ function guidanceFiles() {
     'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--',
     '*AGENTS.md', '.agent', discovery,
   ], { cwd: root, encoding: 'utf8' }).split('\0');
-  return ['README.md', 'docs/agent-workflows.md', ...new Set(paths.filter(path => path.endsWith('.md') && existsSync(resolve(root, path))))];
+  const trainingIndex = read('docs/training-workspace.md').match(/^## Maintenance entry points\r?\n[\s\S]*?(?=^## )/m);
+  assert.ok(trainingIndex, 'Expected a Training maintenance index');
+  return [
+    ['README.md', read('README.md')],
+    ['docs/agent-workflows.md', read('docs/agent-workflows.md')],
+    ['docs/training-workspace.md', trainingIndex[0]],
+    ...[...new Set(paths.filter(path => path.endsWith('.md') && existsSync(resolve(root, path))))].map(path => [path, read(path)]),
+  ];
 }
 
 test('engineering skills are portable, discoverable and forward to the canonical instructions', () => {
   const visible = readdirSync(resolve(root, discovery)).sort();
-  assert.deepEqual(visible, expectedSkills);
-  for (const name of readdirSync(resolve(root, canonical))) {
+  assert.deepEqual(visible, readdirSync(resolve(root, canonical)).sort());
+  for (const name of visible) {
     const path = `${canonical}/${name}/SKILL.md`;
     const { metadata } = skill(path);
     assert.match(name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     assert.ok(name.length <= 64 && metadata.name === name, path);
     assert.ok(typeof metadata.description === 'string' && metadata.description.trim().length && metadata.description.length <= 1024, path);
-    if (!visible.includes(name)) continue;
     const adapter = `${discovery}/${name}/SKILL.md`;
     assert.ok(lstatSync(resolve(root, discovery, name)).isDirectory() && lstatSync(resolve(root, adapter)).isFile(), adapter);
     const forwarding = skill(adapter);
@@ -86,8 +87,7 @@ test('engineering skills are portable, discoverable and forward to the canonical
 
 test('agent guidance links and documented npm scripts resolve from a fresh checkout', () => {
   const packages = new Map();
-  for (const path of guidanceFiles()) {
-    const markdown = read(path);
+  for (const [path, markdown] of guidanceFiles()) {
     assert.doesNotMatch(markdown, /\/(?:Users|home)\/[^\s`]+\/AGENTS\.md|\/\/\s*turbo-all/, path);
     const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
     for (const token of tokens(body)) {

@@ -1,5 +1,20 @@
 # Training Workspace Architecture and Maintenance Guide
 
+## Maintenance entry points
+
+Before changing Training, read the [product contract](#product-contract), [ownership boundary](#ownership-sports-lib-versus-quantified-self), and [security and write safety](#security-and-write-safety). Then read the sections for the affected paths and their verification. Update the applicable sections here as part of the change.
+
+| If changing | Read |
+| --- | --- |
+| Plans, standalone workouts, templates or Calendar planning | [Planning](#training-planning), [canonical workout boundary](#canonical-workout-boundary), [persistence and history](#persistence-mutation-and-history), and [planning access through MCP and the Assistant](#planning-access-through-mcp-and-the-assistant). Use [whole-plan templates](#whole-plan-templates-and-enrollment) or [Calendar goals](#calendar-training-goals) where relevant. |
+| Provider delivery and verification | [Delivery foundation](#provider-delivery-foundation-646), [provider proof status](#provider-proof-status), the affected provider section, [scheduling lifecycle](#shared-scheduling-and-delivery-lifecycle), and [remote verification and repair](#remote-verification-and-repair-703). |
+| Training settings, workload calculations or display | [Training sport registry](#training-sport-registry-and-contexts), the applicable [calculation](#page-sections-and-calculations), and [status and empty states](#status-and-empty-state-semantics). Read [dated thresholds](#dated-training-thresholds-and-swimming-css) and the linked sport-specific settings when applicable. |
+| Snapshot kinds, storage, refresh or monitoring | [Firestore data model](#firestore-data-model), [derived-metric pipeline](#derived-metric-refresh-pipeline), and [derived-metrics monitoring](#derived-metrics-cloud-monitoring-831). |
+| Sports Lib durability or parser behavior | [Durability](#durability-deep-dive), the affected calculation or evidence section, and [reparse observability](#sports-lib-reparse-observability). |
+| MCP or Assistant Training surfaces | [Planning access](#planning-access-through-mcp-and-the-assistant), [exposing Training snapshots](#exposing-training-snapshots-through-mcp), and the [MCP surface skill](../.agent/skills/mcp-metric-surface/SKILL.md). |
+
+Use the [extension checklist](#extending-training-safely), [testing and verification](#testing-and-verification), and [local diagnostics](#local-development-and-diagnostics) for the applicable change. Review [release order](#release-order) for rollout preparation.
+
 ## Optional post-workout reflection (Item 10)
 
 The owner's Edit details action on a saved event summary opens one Material bottom sheet for event metadata and
@@ -1043,7 +1058,7 @@ full/lazy entrypoints, endpoint metadata checks, the shared manifest and least-p
 backend endpoint before its frontend under separate deployment approval; no new Rules, index, secret value or
 schema migration is needed. For local development, the Functions emulator must load a build containing
 `generateDayWorkout`; a stale `functions/lib` can make this new endpoint fail preflight while Assistant chat works.
-Use the initial build and ongoing `build:watch` workflow in README and `.agent/workflows/start-emulators.md`.
+Use the [initial build and watch workflow](../README.md#4-build-functions-and-start-the-emulators).
 This local build workflow changes no MCP contract or authorization policy.
 
 #### Shared FTP and explicit power overrides for workout generation
@@ -9996,8 +10011,7 @@ Inspect authenticated `/training` at desktop, tablet, and narrow-mobile widths. 
 
 ## Local Development and Diagnostics
 
-Start with the repository workflows in `.agent/workflows/serve-local.md` and
-`.agent/workflows/start-emulators.md`. Build Functions before starting the emulators.
+Start with the [local development quick start](../README.md#quick-start). Build Functions before starting the emulators.
 
 The Training schedule, provider-delivery, derived-metric, and Assistant proposal endpoints are configured to use direct
 `FUNCTION_TARGET` loaders in `functions/src/function-target-loader.ts`; Firebase discovery still loads the complete

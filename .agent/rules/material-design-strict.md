@@ -56,6 +56,10 @@ This always-on rule applies to frontend UI changes.
   spinner. JSDOM tests can guard the markup/CSS contract but cannot establish pixel alignment; report any unverified
   browser state explicitly.
 
+## Interaction verification
+
+Check semantic names, keyboard and focus behavior, contrast, and the affected loading, empty and error states. For responsive changes use the [shared breakpoints](breakpoints.md) and confirm wrapping and layout stability at the affected widths.
+
 ## Checklist
 - Standard Material component used where available
 - Async UI actions show an explicit loading state on or next to the triggering control, with layout kept stable while the action is pending

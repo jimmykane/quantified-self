@@ -5,7 +5,7 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 ## Working in this repository
 
 - Run the narrowest applicable check after each round of edits. Use the [verification matrix](.agent/rules/verify-changes-with-tests.md) and report any unverified behavior.
-- Keep secrets, signing keys, TLS keys, personal data and production exports outside all checkouts. Use the [external local configuration](docs/function-secret-management.md#local-emulators-and-scripts) only for the command that needs it. Use `npm run emulators:local -- …` for interactive Functions emulation and dedicated demo runners for tests and CI.
+- Keep secrets, signing keys, TLS keys, personal data and production exports outside all checkouts, including symlinks. Load [external local configuration](docs/function-secret-management.md#local-emulators-and-scripts) explicitly for the command that needs it. Local profiles must stay unavailable to CI and deployed runtimes. Use `npm run emulators:local -- …` for interactive Functions emulation and dedicated demo runners for tests and CI.
 - Use the exact Firebase CLI pin in `.firebase-tools-version`. Select the intended Node version, install through `npm run firebase:tools`, and invoke Firebase from the root as `npm run firebase -- <args>`. See the [tooling runbook](docs/firebase-tooling.md) for CLI errors or pin changes.
 - Never edit `node_modules/` directly. The official Garmin FIT SDK may only be used as a standalone investigation tool outside the Quantified Self, sports-lib and fit-parser checkouts and their dependency trees. Never add or vendor it as a dependency in any of them.
 - Use the shared `.agent/` library. Its engineering skills have discovery entries in `.agents/skills/`. The end-user plugin has its own bundled skills.
@@ -23,13 +23,14 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 | Provider/service integrations and queue lifecycle | [Provider integration skill](.agent/skills/connected-provider-integration/SKILL.md) for integration additions/material changes and [monitoring coverage](.agent/rules/queue-monitoring-coverage.md) for integration or queue impact |
 | Frontend or Functions paths persisting events or activities | [Firestore write sanitization](.agent/rules/firestore-write-sanitization.md) |
 | Sports-lib version changes, parser changes, or reprocessing | [Sports Lib upgrade and reparse skill](.agent/skills/sports-lib-upgrade-and-reparse/SKILL.md) |
-| MCP tools, responses, scopes, consent, metrics, data contracts, instructions, or plugin metadata, branding, and bundled skills | [MCP surface skill](.agent/skills/mcp-metric-surface/SKILL.md) |
+| MCP tools, responses, scopes, consent, exposed metrics, data contracts, instructions, or plugin metadata, branding, and bundled skills | [MCP surface skill](.agent/skills/mcp-metric-surface/SKILL.md) |
 | Production logs, errors, or health since a deployment | [Production log triage skill](.agent/skills/production-log-triage/SKILL.md) and [triage runbook](docs/production-log-triage.md) |
-| Review and fix changes on an existing PR, or resume it | [Review and finish PR skill](.agent/skills/review-and-finish-pr/SKILL.md) |
+| Review and fix changes, or resume an existing PR | [Review and finish PR skill](.agent/skills/review-and-finish-pr/SKILL.md) |
+| Release notes, deployment status, or a release branch operation | [Git and release effects](docs/agent-workflows.md#git-and-release-effects) |
 
-Before changing the Training workspace, Training settings, Training-derived metrics, or sports-lib durability integration, read [the Training guide](docs/training-workspace.md) completely and update the applicable sections there. It is the detailed Training source of truth.
+Before changing the Training workspace, Training settings, Training-derived metrics, or sports-lib durability integration, read the shared invariants and applicable sections listed under [Training maintenance entry points](docs/training-workspace.md#maintenance-entry-points). Update the applicable sections there. It is the detailed Training source of truth.
 
-Every Training planning feature change requires an MCP impact review, including frontend- and backend-only changes. Extend relevant plan/workout reads in the same PR, record a no-impact rationale, or track a genuine deferral in a focused [#583 subissue](https://github.com/jimmykane/quantified-self/issues/583) in Project 2. Update the strict proposal/confirmation contract when an existing MCP Training mutation changes. Existing coverage grants no new mutation kind, provider action, wider consent, or deployment.
+Every Training planning feature change requires an MCP impact review, including frontend- and backend-only changes. Extend relevant plan/workout reads in the same PR, record a no-impact rationale in the verification notes, or track a genuine deferral in a focused [#583 subissue](https://github.com/jimmykane/quantified-self/issues/583) in Project 2. Update the strict proposal/confirmation contract when an existing MCP Training mutation changes. Existing coverage grants no new mutation kind, provider action, wider consent, or deployment. Style-only or copy-only fixes to existing Training or Calendar surfaces follow the local UI rules when they preserve stored data, user actions, and public contracts. Record the no-impact rationale in that case.
 
 For manual Health entries, independently review the `measurements:write` MCP and Assistant surface. Cover types, units, paired fields, revisions, consent and review. Keep imported records and new stored fields outside the public surface unless their contract explicitly allows them.
 
@@ -37,7 +38,7 @@ For read-only Sentry queries, source `$HOME/.config/sentry/personal.env` only fo
 
 ## Commits, PRs and releases
 
-Use the [maintainer workflows](docs/agent-workflows.md) and check the [Git and release effects](docs/agent-workflows.md#git-and-release-effects) before a base-branch or release action. A push or merge into `develop` can deploy beta Hosting. A push or merge into `main` can deploy production Hosting and requires explicit production approval.
+Use the [maintainer workflows](docs/agent-workflows.md) and check the [Git and release effects](docs/agent-workflows.md#git-and-release-effects) before a base-branch or release action. A push or merge into `develop` can deploy beta Hosting, and one into `main` can deploy production Hosting. Confirm explicit approval for the affected Hosting target before the Git action.
 
 - After verified implementation changes, stage only this task's paths and create an unsigned commit (`git commit --no-gpg-sign`) unless signing is requested. Use the dominant intent prefix `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, or `docs:`.
 - For requested fixes on a worktree branch with an open PR, push the verified commits to that PR branch, update its verification notes as needed, and confirm the remote PR head matches. Honor an explicit instruction against pushing. Otherwise, a push needs an explicit request. Force-pushes, merges and base-branch pushes need separate authorization from routine same-PR follow-through.

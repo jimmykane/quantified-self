@@ -22,6 +22,8 @@ runner configuration and verification commands.
 - Use `helpers-dom` and the registry's `dom` list for DOM APIs or browser locale/storage semantics that require
   jsdom. Use `angular` for TestBed, Angular component/service/router compilation or the existing global setup.
   Unclassified specs retain the Angular fallback until verified; do not classify an entire directory by name.
+  For TestBed cases, trigger change detection at the relevant UI transition and choose either explicit timer control or
+  async completion. Keep template checking enabled where it covers the behavior.
 - Recheck an opted-in spec's environment when its helper's transitive runtime imports or browser assumptions
   change. Move its exact registry entry to the correct project (or remove it to restore Angular) when needed.
   Do not alter product locale fallbacks, weaken assertions, skip tests or add fake browser/framework globals

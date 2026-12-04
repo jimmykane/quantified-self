@@ -25,10 +25,10 @@ The [CI trigger policy](ci-testing.md#deployment-triggers) is the source for wor
 | Commit locally | Produces a local commit. Check the staged paths and inspect the resulting commit after hooks. |
 | Push an existing feature PR branch | Updates that PR and triggers tests on the new head. Check the head SHA and record relevant status. |
 | Open a release PR to `main` | Starts a PR review. The later merge is a separate action. |
-| Push or merge into `develop` | Runs the common test gate and can deploy beta Hosting. Name the beta effect when preparing or carrying out an authorized base-branch action. |
+| Push or merge into `develop` | Runs the common test gate and can deploy beta Hosting. Confirm explicit approval for the beta Hosting effect before the Git action. |
 | Push or merge into `main` | Runs the common test gate and can deploy production Hosting. Confirm explicit production approval before taking the action. Successful Hosting can trigger a version tag when the package version changes. |
 | Deploy Functions or update Firestore Rules, indexes, or Storage Rules | Each approved operation has its own target and scope. Check the [Firebase tooling guide](firebase-tooling.md) and [Functions release verification](function-secret-management.md#complete-production-deployment). |
-| Draft or publish a GitHub release | A draft is review material. Publishing requires explicit approval and does not trigger a deploy workflow. Verify the draft or published state and associated tag as requested. |
+| Draft release notes, save a GitHub draft, or publish a release | Return draft notes in the conversation unless the user asks to save them in GitHub. Verify the tag and draft state after a requested save. Publication requires explicit approval and does not trigger a deploy workflow. |
 | Draft or publish app changelog or send customer communication | These are distinct from the GitHub release. Preserve draft status on a draft request. Obtain approval before publication or delivery. |
 
 For a status check, distinguish the PR head, CI conclusion, Hosting deploy, active Functions revision, Git tag, published GitHub release, and app changelog. State which evidence establishes the requested result.

@@ -3,11 +3,10 @@
 Read the [root instructions](../AGENTS.md) first.
 
 Functions-only rules:
-- `../.agent/rules/security-reviewer.md`
-- `../.agent/rules/firestore-recursive-delete-cleanups.md`
+- For access control or sensitive data changes, follow the [Firebase access review skill](../.agent/skills/security-review/SKILL.md).
+- For account cleanup or deletion-safe writers, follow the [Firestore cleanup rules](../.agent/rules/firestore-recursive-delete-cleanups.md).
 
-Workflows:
-- `../.agent/workflows/start-emulators.md`
+Use the [local build and emulator workflow](../README.md#4-build-functions-and-start-the-emulators).
 
 - Local operational scripts use `src/scripts/register-local-env.ts` as their explicit preload. Importing the loader
   alone must not read a personal profile. Keep hosted-Auth signing on the external key path without replacing the
