@@ -3,6 +3,6 @@
   [src]="fallback()"
   alt=""
   aria-hidden="true"
-  [class.is-hidden]="ready()"
+  [class.is-hidden]="!fallbackVisible()"
 />
 <canvas #canvas aria-hidden="true" [class.is-ready]="ready()"></canvas>
