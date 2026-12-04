@@ -145,8 +145,12 @@ all camera motion. Enabling reduced motion centers the camera and ends the entry
 it; disabling it resumes only the slow drift. Rendering suspends offscreen and in hidden tabs without
 advancing either animation while hidden. Destroying the view releases frames, GPU
 resources, listeners and observers, and a late module response cannot initialize a destroyed view.
-Static light/dark PNG renders of the approved native terrain cover loading, WebGL failure and context
-loss. Both pages stay usable in all cases. The homepage keeps the terrain within the copy column, fades it behind
+Static light/dark PNG renders of the approved native terrain cover WebGL/module failure and context
+loss. During loading, both the poster and canvas stay hidden: the still image has different lighting and an
+aspect-ratio-dependent crop, so showing it before WebGL produces a visible jump on landing. The first successful
+frame reveals the live canvas with a 600ms opacity transition; reduced-motion users get no reveal animation.
+Failures show the themed still image immediately, without delaying page content or attempting a reload.
+Both pages stay usable in all cases. The homepage keeps the terrain within the copy column, fades it behind
 the headline and access note with theme tokens, and gives the secondary action an opaque surface. Its copy and
 navigation are independent of WebGL readiness, and the artwork is hidden from assistive technology.
 The renderer remains a dynamic import after browser rendering; importing the shared component does not eagerly

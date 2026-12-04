@@ -65,16 +65,18 @@ describe('TerrainComponent', () => {
     return fixture;
   }
 
-  it('keeps a themed fallback until rendering succeeds and repaints the scene on theme changes', async () => {
+  it('keeps the loading poster hidden and repaints the scene on theme changes', async () => {
     const fixture = await render();
     expect(options.dark).toBe(false);
     expect(fixture.nativeElement.querySelector('img').src).toContain(
       'terrain-light.png'
     );
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('img.is-hidden')).not.toBeNull();
     options.onReady();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('canvas.is-ready')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('img.is-hidden')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
     theme.set(AppThemes.Dark);
     fixture.detectChanges();
@@ -173,11 +175,29 @@ describe('TerrainComponent', () => {
     expect(createTerrainRenderer).not.toHaveBeenCalled();
   });
 
+  it('does not flash the still image while the renderer loads or before its first frame', async () => {
+    let resolve: (value: { createTerrainRenderer: typeof createTerrainRenderer }) => void;
+    loader.mockReturnValue(new Promise(value => { resolve = value; }));
+    const fixture = await render();
+    expect(fixture.nativeElement.querySelector('img.is-hidden')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('canvas.is-ready')).toBeNull();
+    resolve!({ createTerrainRenderer });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('img.is-hidden')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('canvas.is-ready')).toBeNull();
+    options.onReady();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('canvas.is-ready')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('img.is-hidden')).not.toBeNull();
+  });
+
   it('leaves onboarding usable with a still image when WebGL or module loading fails', async () => {
     loader.mockRejectedValue(new Error('Unavailable'));
     const fixture = await render();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('img.is-hidden')).toBeNull();
+    expect(fixture.nativeElement.querySelector('canvas.is-ready')).toBeNull();
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
 
@@ -189,6 +209,7 @@ describe('TerrainComponent', () => {
     options.onUnavailable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('img.is-hidden')).toBeNull();
+    expect(fixture.nativeElement.querySelector('canvas.is-ready')).toBeNull();
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
 });
