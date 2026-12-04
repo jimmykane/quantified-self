@@ -348,11 +348,13 @@ The admin Queue Monitor now counts retries 10-19 as pending, rather than stuck, 
 bucket for them. This aligns the existing admin view with the budget; Cloud Monitoring policies remain unchanged.
 
 Coverage decision: **covered/unchanged**. The existing bundle's fixed route/mode filters include workspace sends.
-Suunto initialization-only failures now emit committed `retry` observations while the existing budget permits,
-instead of immediately becoming manual-review cases. Exhausted workspace attempts retain terminal review; accepted
-uploads and ambiguous blob outcomes remain protected. Native queue depth/delay show the effect of the conservative
-ten-task global concurrency cap; the 250-starts/second ceiling, 15-minute-to-four-hour task backoff, dispatcher cadence
-and alert thresholds are unchanged. This cap covers all destinations/accounts, not ten per account or a partner quota.
+An upload-start HTTP 401 after successful same-account refresh uses the existing Suunto initialization retry path.
+The worker emits a committed `retry` observation, which the repeated processing-failures policy already counts.
+Use the provider operation and HTTP status in the private logs to isolate the incident. Look for committed `delivered`
+outcomes and verify the corresponding queue records before reporting recovery. Exhausted workspace attempts retain
+terminal review. Accepted uploads and ambiguous blob outcomes keep their existing handling. Native queue depth and
+delay show the effect of the ten-task global concurrency cap across all destinations and accounts. Dispatch continues
+with the 250-starts/second ceiling, 15-minute-to-four-hour task backoff, and existing dispatcher cadence and alert thresholds.
 
 Admission ignores operation writes changing only delivery progress. Projection suppresses unchanged row/aggregate
 writes without suppressing source-cleanup retries. Diagnose admission/projection failures through their native

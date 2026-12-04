@@ -586,6 +586,7 @@ describe('queue-utils', () => {
                 phase: 'provider_retry',
                 logPrefix: 'ProviderQueue',
                 isCurrent: current => current.revision === 'expected',
+                destinationRestartProviderUserID: 'same-provider-account',
             });
 
             expect(result).toBe(QueueResult.RetryIncremented);
@@ -593,6 +594,7 @@ describe('queue-utils', () => {
                 retryCount: 4,
                 totalRetryCount: 6,
                 dispatchedToCloudTask: null,
+                destinationRestartProviderUserID: 'same-provider-account',
                 errors: [
                     { error: 'old', atRetryCount: 5, date: 1 },
                     expect.objectContaining({ error: 'retry me', atRetryCount: 6 }),

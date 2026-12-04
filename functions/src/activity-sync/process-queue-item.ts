@@ -562,7 +562,7 @@ async function uploadToDestination(
                 throw new Error('Suunto activity upload is missing its source file.');
             }
             return uploadActivityFileToSuunto(queueItem.userID, fileBuffer, {
-                expectedProviderUserId: queueItem.destinationPinnedProviderUserID,
+                expectedProviderUserId: queueItem.destinationPinnedProviderUserID || queueItem.destinationRestartProviderUserID,
                 persistUploadStateBeforeBlob: state => persistDestinationUploadState(queueItem, {
                     status: 'pending',
                     message: 'Suunto activity upload initialized.',
@@ -1048,6 +1048,16 @@ async function increaseActivitySyncRetryCountIfCurrent(
     observedProviderPending = false,
 ): Promise<QueueResult.MovedToDLQ | QueueResult.RetryIncremented | QueueResult.Processed | QueueResult.Failed> {
     const manualReconciliation = getActivitySyncManualReconciliationState(queueItem, maxRetryDlqContext);
+    // Automatic sends are not pinned at admission. Keep an unaccepted Suunto
+    // retry on the account that rejected the original initialization.
+    const destinationRestartProviderUserID = queueItem.destinationServiceName === ServiceNames.SuuntoApp
+        && isProviderOperationError(error)
+        && error.serviceName === ServiceNames.SuuntoApp
+        && error.operation === 'activity_upload_init'
+        && error.disposition === 'retryable'
+        && error.retryMode === 'restart'
+        && error.statusCode === 401
+        ? error.providerUserId : undefined;
     const result = await increaseRetryCountIfCurrentUserActive({
         queueItem,
         error,
@@ -1060,11 +1070,13 @@ async function increaseActivitySyncRetryCountIfCurrent(
         isCurrent: currentQueueItem => isSameActivitySyncProviderState(currentQueueItem, queueItem),
         manualReconciliation,
         retryDispatchMarkerAtMs,
+        destinationRestartProviderUserID,
     });
     if (result === QueueResult.MovedToDLQ) {
         recordActivityDeliveryCommit(queueItem, 'dead_lettered');
         if (manualReconciliation) recordActivityDeliveryCommit(queueItem, 'manual_reconciliation');
     } else if (result === QueueResult.RetryIncremented) {
+        if (destinationRestartProviderUserID) queueItem.destinationRestartProviderUserID = destinationRestartProviderUserID;
         const quotaWait = queueItem.destinationServiceName === ServiceNames.WahooAPI && !!retryDispatchMarkerAtMs
             && (asErrorLike(error).code === 'resource-exhausted' || asErrorLike(error).statusCode === 429);
         recordActivityDeliveryCommit(queueItem, observedProviderPending || error instanceof ProviderOperationError && isExpectedActivityUploadPending(error) ? 'provider_pending'

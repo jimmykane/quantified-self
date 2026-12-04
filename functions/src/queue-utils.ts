@@ -525,6 +525,8 @@ export interface IncreaseRetryCountIfCurrentUserActiveParams {
     logPrefix: string;
     isCurrent: (queueItem: Record<string, unknown>) => boolean;
     manualReconciliation?: QueueManualReconciliationState;
+    /** Pins a fresh provider request to the same account when this retry is committed. */
+    destinationRestartProviderUserID?: string;
     /** Adds provider-owned state to the same transaction as retry-exhausted DLQ movement. */
     onRetryExhaustedInTransaction?: (
         transaction: admin.firestore.Transaction,
@@ -881,6 +883,8 @@ export async function increaseRetryCountIfCurrentUserActive(
                 retryCount: nextRetryCount,
                 totalRetryCount: nextTotalRetryCount,
                 errors: nextErrors,
+                ...(params.destinationRestartProviderUserID
+                    ? { destinationRestartProviderUserID: params.destinationRestartProviderUserID } : {}),
                 dispatchedToCloudTask: nextDispatchMarker,
                 providerOperationStartedAt: null,
                 ...clearRevisionProcessingLeaseUpdate(),

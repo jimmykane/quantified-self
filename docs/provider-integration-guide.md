@@ -2661,9 +2661,11 @@ See [Activity sending workspace](activity-sending-workspace.md) for the single d
 
 Workspace admission ignores delivery-only progress writes, and delivery projection avoids unchanged row/aggregate
 writes while retaining cleanup retries. The shared activity task queue caps active tasks at ten globally; dispatch
-rate and exponential retry timing remain unchanged. Typed, unaccepted Suunto initialization failures may use that
-bounded retry policy before any FIT bytes are sent; other workspace restarts, accepted/uncertain operations and
-terminal review remain protected. See the workspace contract above. Monitoring is **covered/unchanged** by the
+rate and exponential retry timing remain unchanged. A queued Suunto upload-start HTTP 401 after successful
+same-account token refresh uses that bounded retry policy before any FIT bytes are sent. The guarded retry write
+keeps the original Suunto account for the next attempt, including automatic sends. The existing send window and
+Stop checks apply, and confirmed credential revocation and known subscription-key failures keep their existing
+handling. See the workspace contract above. Monitoring is **covered/unchanged** by the
 existing native queue charts, committed retry/manual-review observations and trigger error/latency diagnostics;
 the [delivery runbook](activity-delivery-monitoring.md#workspace-contention-and-initialization-retries) records the
 verification/release boundary. No new queue, lease, scheduler, metric, scope, MCP or Training change is introduced.

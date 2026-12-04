@@ -122,7 +122,7 @@ export interface ActivitySyncQueueItemInterface extends QueueItemInterface {
   successProcessedAt?: number;
   destinationUploadID?: string | null;
   destinationProviderUserID?: string | null;
-  /** Original COROS account retained across confirmed processing-failure restarts. */
+  /** Original provider account retained across restarts that may initialize a fresh upload. */
   destinationRestartProviderUserID?: string;
   destinationWorkoutKey?: string | null;
   destinationInfoCode?: string | null;

@@ -371,6 +371,7 @@ interface SuuntoProviderErrorContext {
   retryMode: ProviderRetryMode;
   providerUserId?: string;
   uploadId?: string;
+  retryQueuedInitializationAfterRefresh?: boolean;
 }
 
 function shouldPreserveServiceLifecycleError(error: unknown): boolean {
@@ -447,7 +448,10 @@ function toSuuntoProviderOperationError(
     });
   }
 
-  if (statusCode === 401) {
+  const retryInitialization401 = statusCode === 401
+    && context.operation === 'activity_upload_init'
+    && context.retryQueuedInitializationAfterRefresh;
+  if (statusCode === 401 && !retryInitialization401) {
     return new ProviderOperationError({
       ...common,
       disposition: 'auth_required',
@@ -470,7 +474,8 @@ function toSuuntoProviderOperationError(
   }
 
   if (
-    isTemporarilyRetryableAuthFailure
+    retryInitialization401
+    || isTemporarilyRetryableAuthFailure
     || statusCode === 408
     || statusCode === 429
     // A fresh provider-issued blob endpoint can temporarily return 404.
@@ -922,7 +927,7 @@ export async function uploadActivityFileToSuunto(
     try {
       const initializedUpload = await executeWithTokenRetry(
         tokenQueryDocumentSnapshot,
-        async (accessToken) => {
+        async (accessToken, _token, afterRefresh) => {
           await assertSuuntoActivityUploadUserActive(userID, 'before_init_upload');
           if (options.beforeProviderRequest) {
             await options.beforeProviderRequest();
@@ -958,6 +963,8 @@ export async function uploadActivityFileToSuunto(
               operation: 'activity_upload_init',
               retryMode: 'restart',
               providerUserId,
+              // Only queue-owned uploads have durable retry and guarded blob persistence.
+              retryQueuedInitializationAfterRefresh: afterRefresh && !!options.persistUploadStateBeforeBlob,
             });
           }
         },

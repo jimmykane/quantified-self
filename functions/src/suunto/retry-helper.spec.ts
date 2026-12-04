@@ -33,7 +33,7 @@ describe('executeWithTokenRetry', () => {
         expect(result).toBe('success');
         expect(tokensMocks.getTokenData).toHaveBeenCalledTimes(1);
         expect(tokensMocks.getTokenData).toHaveBeenCalledWith(mockTokenDoc, expect.anything(), false);
-        expect(mockOperation).toHaveBeenCalledWith('valid-token', expect.objectContaining({ accessToken: 'valid-token' }));
+        expect(mockOperation).toHaveBeenCalledWith('valid-token', expect.objectContaining({ accessToken: 'valid-token' }), false);
     });
 
     it.each([401, 403])('should retry once on HTTP %s', async statusCode => {
@@ -58,8 +58,8 @@ describe('executeWithTokenRetry', () => {
 
         // Verify operation calls
         expect(mockOperation).toHaveBeenCalledTimes(2);
-        expect(mockOperation).toHaveBeenNthCalledWith(1, 'stale-token', expect.anything());
-        expect(mockOperation).toHaveBeenNthCalledWith(2, 'fresh-token', expect.anything());
+        expect(mockOperation).toHaveBeenNthCalledWith(1, 'stale-token', expect.anything(), false);
+        expect(mockOperation).toHaveBeenNthCalledWith(2, 'fresh-token', expect.anything(), true);
     });
 
     it('should retry on invalid_grant error', async () => {

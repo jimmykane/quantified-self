@@ -33,21 +33,21 @@ async function tokenForRequest(
  * Never wrap signed blob requests, refresh calls, or a complete multi-step upload.
  * 
  * @param tokenDoc The Firestore document snapshot of the token.
- * @param operation A function that takes the access token and returns a Promise.
+ * @param operation Receives the token and whether it is running after a successful forced refresh.
  * @param _contextDescription Legacy caller context; never logged because it may contain private identifiers.
  * @returns The result of the operation.
  * @throws The last error encountered if retries fail.
  */
 export async function executeWithTokenRetry<T>(
     tokenDoc: admin.firestore.QueryDocumentSnapshot | admin.firestore.DocumentSnapshot,
-    operation: (accessToken: string, token: SuuntoAPIAuth2ServiceTokenInterface) => Promise<T>,
+    operation: (accessToken: string, token: SuuntoAPIAuth2ServiceTokenInterface, afterRefresh: boolean) => Promise<T>,
     _contextDescription: string
 ): Promise<T> {
     // First attempt: Get token without force refresh
     let serviceToken = await tokenForRequest(tokenDoc, false);
 
     try {
-        return await operation(serviceToken.accessToken, serviceToken);
+        return await operation(serviceToken.accessToken, serviceToken, false);
     } catch (e: any) {
         const statusCode = e?.statusCode ?? e?.response?.statusCode;
         const isAuthError = isSuuntoOAuthRejection(e);
@@ -62,7 +62,7 @@ export async function executeWithTokenRetry<T>(
             if (previousAccount && serviceToken.userName !== previousAccount) {
                 throw new Error('Suunto account changed during authorization recovery.');
             }
-            return operation(serviceToken.accessToken, serviceToken);
+            return operation(serviceToken.accessToken, serviceToken, true);
         } else {
             // Preserve the original classification for other failures.
             throw e;
