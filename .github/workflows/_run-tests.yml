@@ -59,6 +59,9 @@ jobs:
       - name: Check CI trigger and required-result contracts
         run: npm run test:workflows
 
+      - name: Check agent guidance and skill discovery entries
+        run: npm run test:agent-docs
+
       - name: Check Training monitoring definitions and safe provisioning
         run: npm run test:training-monitoring
 

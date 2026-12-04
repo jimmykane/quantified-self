@@ -1,6 +1,6 @@
 # Frontend Agent Instructions
 
-Read `/Users/dimitrios/Projects/quantified-self/AGENTS.md` first.
+Read the [root instructions](../AGENTS.md) first.
 
 Frontend-only rules:
 - Give every new/changed `@defer` an eager `@error` using `DeferredLoadErrorComponent` and an allowlisted area.

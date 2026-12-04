@@ -12,7 +12,7 @@ These are baseline rules that apply across the repository unless a deeper `AGENT
 - Framework: Angular v20+
 - Language: TypeScript (loose strictness)
 - Styling: SCSS + Angular Material
-- Maps: Leaflet
+- Maps: Mapbox GL JS
 
 ## Reactivity and Naming
 - Prefer Angular Signals for local and service state.

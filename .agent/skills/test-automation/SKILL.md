@@ -13,14 +13,14 @@ Generate comprehensive Vitest tests for the quantified-self Angular application.
 |--------|---------------|
 | Framework | **Vitest** v3.x |
 | Angular Plugin | `@analogjs/vite-plugin-angular` |
-| Environment | `jsdom` |
+| Frontend projects | `helpers-node`, `helpers-dom`, `angular` |
 | Coverage | `@vitest/coverage-v8` |
 
 ## Commands
 
 ```bash
-# Run all tests
-npm test
+# Run frontend tests once
+npm test -- --run
 
 # Run with coverage
 npm run test-coverage
@@ -28,6 +28,8 @@ npm run test-coverage
 # Run Firestore rules tests (requires emulator)
 npm run test:rules
 ```
+
+See the [frontend test environment rules](../../rules/frontend-test-environments.md) for classifying a spec.
 
 ## Test File Patterns
 

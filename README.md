@@ -38,31 +38,33 @@ The main repository areas are:
 
 ## Prerequisites
 
-For frontend tests and the repository's full development workflow, install:
+For development and tests, install:
 
 - Git.
 - Node.js 22, matching the CI test jobs and Cloud Functions runtime.
 - npm, which is included with Node.js.
 - [Gitleaks](https://github.com/gitleaks/gitleaks), used by the pre-commit credential scan.
-- A [Mapbox public access token](https://docs.mapbox.com/help/getting-started/access-tokens/) for maps and geocoding.
 
 For Firebase emulators and Rules tests, also install:
 
 - [Firebase CLI](https://firebase.google.com/docs/cli), installed at the repository's pinned version below.
 - Java 21, matching the CI environment.
 
-> [!NOTE]
-> The root `.nvmrc` still selects Node 20 for local frontend development. Select Node 22 explicitly with `nvm use 22` for frontend tests and Functions development; the CI test jobs use Node 22 and `functions/package.json` declares the same runtime.
-
 ## Quick start
+
+| Goal | Start here |
+| --- | --- |
+| Run offline unit tests | Install dependencies for the relevant package. See [development commands](#development-commands) for one-shot tests and isolated Firebase Rules tests. Unit tests use fixtures. |
+| Exercise the hybrid local app | Follow the steps below. The browser uses hosted Firebase services while callable Functions use the local emulator. Select a dedicated development project and test account for authenticated checks. |
+| Verify a Hosting build | Use the [snapshot build guide](docs/public-pricing-prerender.md#build-contract). The npm build commands read allowlisted public Firestore data using Application Default Credentials. |
 
 ### 1. Clone and install
 
 ```bash
 git clone https://github.com/jimmykane/quantified-self.git
 cd quantified-self
-nvm install 22
-nvm use 22
+nvm install
+nvm use
 npm ci
 npm --prefix functions ci
 npm run firebase:tools
@@ -72,7 +74,7 @@ The root application and Functions use separate lockfiles, so both installs are 
 
 ### 2. Add a local Mapbox token
 
-The local Angular build expects a file that is intentionally excluded from Git. Create `src/environments/mapbox-token.local.ts` with your own public token:
+Get a [Mapbox public access token](https://docs.mapbox.com/help/getting-started/access-tokens/) for the local Angular app. The token file is excluded from Git. Create `src/environments/mapbox-token.local.ts` with your own public token:
 
 ```ts
 export const mapboxAccessToken = 'YOUR_PUBLIC_MAPBOX_TOKEN';
@@ -107,8 +109,8 @@ npm --prefix functions run build:watch
 
 The emulator reloads the emitted JavaScript; it does not compile TypeScript source changes itself. After switching
 branches or changing templates, rerun the full build. A new callable missing from a stale build can appear as a browser
-CORS/preflight failure while existing callables still work. Check the emulator's initialized endpoint list and rebuild
-before changing CORS policy. Angular's hot reload does not refresh the Functions build.
+CORS/preflight failure while existing callables still work. Confirm the endpoint is initialized, rebuild, and use an
+unauthenticated local preflight before changing CORS or App Check policy. Angular reloads only the frontend.
 
 For the default browser configuration, which keeps hosted Auth, Firestore, and Storage, run just the Functions emulator:
 
@@ -182,13 +184,14 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Frontend coverage | `npm run test-coverage` | Writes the coverage report locally |
 | Frontend lint | `npm run lint` | Angular ESLint |
 | Firestore and Storage Rules tests | `npm run test:rules` | Uses the isolated `demo-test` emulator project |
-| Frontend build | `npm run build` | Development build |
-| Production build | `npm run build-production` | Builds locally; does not deploy |
+| Frontend build | `npm run build` | Compiles with authenticated public Firestore snapshots |
+| Production build | `npm run build-production` | Compiles and verifies Hosting output with authenticated public Firestore snapshots |
 | Functions tests | `npm --prefix functions test` | One-shot unit suite; registered emulator files run separately |
 | Functions coverage | `npm --prefix functions run test:coverage` | Writes the Functions coverage report |
 | Functions build | `npm --prefix functions run build` | Compiles TypeScript to `functions/lib` |
 | Functions emulator tests | `npm run test:functions-emulators -- lifecycle` | Builds first; use no argument for all four isolated demo groups |
 | Emulator CI coverage guard | `npm run test:emulator-coverage` | Rejects missing/duplicate suites, unsafe environments and skipped coverage |
+| Agent guidance checks | `npm run test:agent-docs` | Checks local links, skill discovery adapters and documented commands |
 | CI workflow regression tests | `npm run test:workflows` | Fork/internal trigger routing and the required aggregate test result |
 | Training monitoring configuration | `npm run test:training-monitoring` | Offline metric/dashboard/alert definitions and safe, idempotent provisioning |
 | Activity import monitoring configuration | `npm run test:import-monitoring` | Offline four-provider dashboard/policies; no production changes by default |
@@ -200,7 +203,8 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Derived-metrics monitoring configuration | `npm run test:derived-metrics-monitoring` | Offline ingress/calculation dashboard and six policies; bounded pending-generation observation; activation needs separate approval |
 | Sports Lib reprocessing monitoring | `npm run test:reparse-monitoring` | Offline normal/heavy/route dashboard and seven policies; existing scanners only; activation needs separate approval |
 | Account cleanup monitoring | `npm run test:cleanup-monitoring` | Offline cleanup/disconnect and daily inactivity dashboard with twelve policies; inactive-account additions are unactivated and need separate approval |
-| Functions lint | `npm --prefix functions run lint` | Runs ESLint with `--fix` and may edit files |
+| Functions lint check | `npm --prefix functions run lint:check` | Reports ESLint findings |
+| Functions lint with fixes | `npm --prefix functions run lint` | Applies ESLint fixes across the Functions package |
 | Install Git hooks | `npm run hooks:install` | Reinstalls the repository Lefthook hooks; `npm ci` normally installs them automatically |
 | Test the local credential guard | `npm run credentials:test` | Checks the staged-file rejection policy without reading credential values |
 | MCP pre-push checks | `npm run hooks:mcp:pre-push` | Runs the registered-contract gate and focused MCP output/server tests |

@@ -1,19 +1,7 @@
 ---
-description: Run ESLint with auto-fix on frontend and/or backend
+description: Check or fix lint in the affected package.
 ---
 
-# Lint and Fix Code
+# Lint
 
-Run ESLint with auto-fix to resolve linting issues.
-
-// turbo-all
-
-## Frontend Lint
-```bash
-npm run lint
-```
-
-## Backend/Functions Lint
-```bash
-cd functions && npm run lint
-```
+Use the [development commands](../../README.md#development-commands) for frontend and Functions lint checks. Use fix mode only when the task calls for edits and inspect its diff.

@@ -14,7 +14,7 @@ Analyze and improve code quality for the quantified-self Angular application.
 npm run lint
 
 # Run linter with auto-fix
-ng lint --fix
+npm run lint -- --fix
 
 # Type check without emit
 npx tsc --noEmit
@@ -38,7 +38,7 @@ npm run build
 
 ### Material Design Compliance
 
-Per `material-design-strict.md`:
+See the [Material conventions](../../rules/material-design-strict.md).
 ```
 [ ] Using native Angular Material components
 [ ] All colors use --mat-sys-* variables
@@ -88,7 +88,7 @@ Per `material-design-strict.md`:
 
 ```bash
 # Build with stats
-ng build --stats-json
+npm run build -- --stats-json
 
 # Analyze (if using webpack-bundle-analyzer)
 npx webpack-bundle-analyzer dist/browser/stats.json

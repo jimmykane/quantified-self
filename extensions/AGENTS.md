@@ -1,6 +1,6 @@
 # Extensions Agent Instructions
 
-Read `/Users/dimitrios/Projects/quantified-self/AGENTS.md` first.
+Read the [root instructions](../AGENTS.md) first.
 
 Extensions-only rules:
 - `../.agent/rules/security-reviewer.md`
