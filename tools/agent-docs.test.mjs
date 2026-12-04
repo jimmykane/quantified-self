@@ -66,9 +66,16 @@ function guidanceFiles() {
   ];
 }
 
+function skillFolders(path) {
+  return readdirSync(resolve(root, path), { withFileTypes: true })
+    .filter(entry => entry.isDirectory() || entry.isSymbolicLink())
+    .map(entry => entry.name)
+    .sort();
+}
+
 test('engineering skills are portable, discoverable and forward to the canonical instructions', () => {
-  const visible = readdirSync(resolve(root, discovery)).sort();
-  assert.deepEqual(visible, readdirSync(resolve(root, canonical)).sort());
+  const visible = skillFolders(discovery);
+  assert.deepEqual(visible, skillFolders(canonical));
   for (const name of visible) {
     const path = `${canonical}/${name}/SKILL.md`;
     const { metadata } = skill(path);
