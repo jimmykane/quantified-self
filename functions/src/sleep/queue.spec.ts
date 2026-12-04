@@ -1856,8 +1856,11 @@ describe('sleep queue', () => {
             }],
             empty: false,
         });
-        const update = vi.fn().mockResolvedValue(undefined);
         const callbackURL = 'https://apis.garmin.com/wellness-api/rest/sleeps?uploadStartTimeInSeconds=1777424400&uploadEndTimeInSeconds=1777424460&token=secret-token';
+        const storedJob = { callbackURL };
+        const update = vi.fn(async (patch: Partial<SleepSyncQueueItemInterface>) => {
+            Object.assign(storedJob, patch);
+        });
 
         const result = await processSleepSyncQueueItem({
             id: 'garmin-sleep-failed-ping',
@@ -1879,10 +1882,9 @@ describe('sleep queue', () => {
             .find(value => Array.isArray(value.errors));
         expect(retryUpdate).toBeDefined();
         expect(JSON.stringify(retryUpdate?.errors)).toContain('Garmin sleep callback request failed.');
-        expect(JSON.stringify(retryUpdate?.errors)).not.toContain('secret-token');
-        // The live retryable row intentionally retains the callback credential
-        // so the exact provider pull can be retried.
-        expect(retryUpdate?.callbackURL).toBe(callbackURL);
+        expect(JSON.stringify(retryUpdate)).not.toContain('secret-token');
+        expect(retryUpdate).not.toHaveProperty('callbackURL');
+        expect(storedJob.callbackURL).toBe(callbackURL);
         expect(JSON.stringify(hoisted.loggerError.mock.calls)).not.toContain('secret-token');
     });
 
@@ -4834,7 +4836,10 @@ describe('sleep queue', () => {
             dateRefreshed: 2_000,
             tokenCredentialGeneration: 'credential-generation-1',
         });
-        const update = vi.fn().mockResolvedValue(undefined);
+        const storedJob = { processed: false, retryCount: 0 };
+        const update = vi.fn(async (patch: Partial<SleepSyncQueueItemInterface>) => {
+            Object.assign(storedJob, patch);
+        });
 
         const result = await processSleepSyncQueueItem({
             id: 'coros-refreshed-credential-metadata-failure',
@@ -4874,10 +4879,13 @@ describe('sleep queue', () => {
                 }),
             }),
         );
-        expect(update).toHaveBeenCalledWith(expect.objectContaining({
+        expect(update).toHaveBeenCalledExactlyOnceWith({
+            dispatchedToCloudTask: null,
+            errors: expect.any(Array),
             retryCount: 1,
-            processed: false,
-        }));
+            totalRetryCount: 1,
+        });
+        expect(storedJob).toMatchObject({ processed: false, retryCount: 1 });
     });
 
     it('writes COROS Sleep before normalized daily Health and records both outcomes', async () => {

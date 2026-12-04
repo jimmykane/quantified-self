@@ -2,6 +2,7 @@ import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { recordRouteQueueCommit, recordRouteQueueCompletion } from '../routes/monitoring';
 import { FieldValue } from 'firebase-admin/firestore';
+import { manualReconciliationRetention, missingQueueExpiryFields, TTL_CONFIG } from '../shared/ttl-config';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { FirestoreRouteJSON } from '../../../shared/app-route.interface';
 import {
@@ -643,9 +644,8 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
                     processed: true,
                     processedAt: Date.now(),
                     resultStatus: 'manual_reconciliation_required',
-                    manualReconciliationRequiredAt: Date.now(),
                     manualReconciliationContext: stateError.dlqContext,
-                    expireAt: FieldValue.delete(),
+                    ...manualReconciliationRetention(),
                     destinationDeliveryAcceptedAt: acceptedAt,
                     destinationDeliveryComplete: failedQueueItem.destinationDeliveryComplete !== false,
                     destinationProviderRouteId: failedQueueItem.destinationProviderRouteId,
@@ -732,6 +732,7 @@ async function finalizeAcceptedRouteDelivery(
             processed: true,
             processedAt: Date.now(),
             resultStatus: 'success',
+            ...missingQueueExpiryFields(queueItem.expireAt, TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
             destinationProviderRouteId: providerResult.providerRouteId || null,
             destinationDeliveries: normalizeProviderDeliveries(providerResult.deliveries),
             destinationDeliveryAcceptedAt: queueItem.destinationDeliveryAcceptedAt || Date.now(),

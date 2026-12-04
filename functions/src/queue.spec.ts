@@ -508,9 +508,17 @@ describe('queue', () => {
     });
 
     describe('increaseRetryCountForQueueItem', () => {
-        it('should increment retryCount by 1 by default', async () => {
+        it('increments retries without rewriting the retained upload continuation', async () => {
+            const continuation = {
+                type: 'suunto_blob_put_v1' as const,
+                uploadUrl: 'https://storage.suunto.com/upload?signed=secret',
+                uploadHeaders: { 'x-ms-blob-type': 'BlockBlob' },
+            };
+            const storedJob = { destinationUploadContinuation: continuation };
             const mockRef = {
-                update: vi.fn(() => Promise.resolve()),
+                update: vi.fn(async (patch: Partial<QueueItemInterface>) => {
+                    Object.assign(storedJob, patch);
+                }),
             };
 
             const queueItem: QueueItemInterface = {
@@ -520,11 +528,7 @@ describe('queue', () => {
                 processed: false,
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: null,
-                destinationUploadContinuation: {
-                    type: 'suunto_blob_put_v1',
-                    uploadUrl: 'https://storage.suunto.com/upload?signed=secret',
-                    uploadHeaders: { 'x-ms-blob-type': 'BlockBlob' },
-                },
+                destinationUploadContinuation: continuation,
             };
 
             await increaseRetryCountForQueueItem(queueItem, new Error('Test error'));
@@ -533,11 +537,13 @@ describe('queue', () => {
             expect(queueItem.totalRetryCount).toBe(1);
             expect(queueItem.errors).toHaveLength(1);
             expect(queueItem.errors![0].error).toBe('Test error');
-            expect(mockRef.update).toHaveBeenCalledWith(expect.objectContaining({
-                destinationUploadContinuation: expect.objectContaining({
-                    uploadUrl: 'https://storage.suunto.com/upload?signed=secret',
-                }),
-            }));
+            expect(mockRef.update).toHaveBeenCalledExactlyOnceWith({
+                dispatchedToCloudTask: null,
+                errors: expect.any(Array),
+                retryCount: 1,
+                totalRetryCount: 1,
+            });
+            expect(storedJob.destinationUploadContinuation).toEqual(continuation);
         });
 
         it.each([9, 18])('keeps legacy provider work retryable after %i failures', async retryCount => {

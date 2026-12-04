@@ -220,7 +220,7 @@ export async function enqueueActivitySyncQueueItem(
             totalRetryCount: 0,
             errors: [],
             dispatchedToCloudTask: null,
-            expireAt: getExpireAtTimestamp(params.sendBatchID ? 30 : TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
+            expireAt: getExpireAtTimestamp(params.sendBatchID ? TTL_CONFIG.ACTIVITY_SEND_QUEUE_IN_DAYS : TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
             routeId: params.routeId,
             sourceServiceName: params.sourceServiceName,
             destinationServiceName: params.destinationServiceName,

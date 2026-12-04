@@ -456,6 +456,8 @@ describe('queue-utils', () => {
         });
 
         it('copies fail-closed work to DLQ and retains a terminal live reconciliation marker', async () => {
+            const now = Date.now();
+            vi.spyOn(Date, 'now').mockReturnValue(now);
             const queueItem: any = {
                 id: 'guarded-q-manual',
                 ref: { parent: { id: 'activitySyncQueue' }, id: 'guarded-q-manual' },
@@ -496,7 +498,7 @@ describe('queue-utils', () => {
                 manualReconciliationContext: 'DESTINATION_PROVIDER_OUTCOME_UNKNOWN',
                 destinationUploadID: 'upload-1',
                 destinationUploadContinuation: null,
-                expireAt: hoisted.fieldValueDelete,
+                expireAt: new Date(now + 30 * 86_400_000),
             }));
             expect(hoisted.transaction.delete).not.toHaveBeenCalled();
         });
@@ -691,7 +693,7 @@ describe('queue-utils', () => {
                 manualReconciliationContext: 'SUUNTO_ACTIVITY_UPLOAD_RETRY_EXHAUSTED',
                 destinationUploadID: 'upload-1',
                 destinationUploadContinuation: null,
-                expireAt: hoisted.fieldValueDelete,
+                expireAt: expect.any(Date),
             }));
             expect(hoisted.transaction.delete).not.toHaveBeenCalled();
         });
@@ -862,22 +864,33 @@ describe('queue-utils', () => {
             expect(queueItem.dispatchedToCloudTask).toBe(123);
         });
 
-        it('uses bulkWriter and resets dispatchedToCloudTask', async () => {
+        it.each([false, true])('updates only retry fields and preserves the stored TTL (bulk writer: %s)', async useBulkWriter => {
+            const ref = { update: vi.fn() };
+            const bulkWriter = { update: vi.fn() };
             const queueItem: any = {
                 id: 'q3',
-                ref: { update: vi.fn() },
+                ref,
+                expireAt: { toJSON: () => ({ _seconds: 123, _nanoseconds: 0 }) },
                 retryCount: 1,
                 totalRetryCount: 1,
                 errors: [],
                 dispatchedToCloudTask: 123,
             };
 
-            const res = await increaseRetryCountForQueueItem(queueItem, new Error('err'), 1, {
-                update: vi.fn(),
-            } as any);
+            const res = await increaseRetryCountForQueueItem(queueItem, new Error('err'), 1,
+                useBulkWriter ? bulkWriter as unknown as BulkWriter : undefined);
 
             expect(res).toBe(QueueResult.RetryIncremented);
             expect(queueItem.retryCount).toBe(2);
+            const patch = {
+                retryCount: 2,
+                totalRetryCount: 2,
+                errors: [{ error: 'err', atRetryCount: 2, date: expect.any(Number) }],
+                dispatchedToCloudTask: null,
+            };
+            if (useBulkWriter) expect(bulkWriter.update).toHaveBeenCalledWith(ref, patch);
+            else expect(ref.update).toHaveBeenCalledWith(patch);
+            expect(queueItem.ref).toBe(ref);
         });
     });
 

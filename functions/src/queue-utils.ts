@@ -6,7 +6,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { QueueItemInterface } from './queue/queue-item.interface';
 
 import { PROVIDER_MAX_RETRY_COUNT } from './shared/queue-config';
-import { getExpireAtTimestamp, TTL_CONFIG } from './shared/ttl-config';
+import { getExpireAtTimestamp, manualReconciliationRetention, TTL_CONFIG } from './shared/ttl-config';
 import {
     getUserDeletionGuardStateInTransaction,
     UserDeletionGuardReadError,
@@ -443,11 +443,8 @@ function buildManualReconciliationUpdate(
         processed: true,
         processedAt: nowMs,
         resultStatus: 'manual_reconciliation_required',
-        manualReconciliationRequiredAt: nowMs,
         manualReconciliationContext: context || 'PROVIDER_MANUAL_RECONCILIATION_REQUIRED',
-        // The DLQ audit copy expires, but this replay blocker must remain until
-        // an operator reconciles it or service/account cleanup removes it.
-        expireAt: FieldValue.delete(),
+        ...manualReconciliationRetention(nowMs),
     };
 }
 
@@ -984,18 +981,18 @@ export async function increaseRetryCountForQueueItem(
 
     try {
         const ref = queueItem.ref;
-        queueItem.ref = undefined;
-        // Reset dispatchedToCloudTask to null so the dispatcher can pick it up again
-        const updateData = Object.assign(JSON.parse(JSON.stringify(queueItem)), {
-            dispatchedToCloudTask: null
-        });
+        const updateData = {
+            retryCount: queueItem.retryCount,
+            totalRetryCount: queueItem.totalRetryCount,
+            errors: queueItem.errors,
+            dispatchedToCloudTask: null,
+        };
         if (bulkWriter) {
             void bulkWriter.update(ref, updateData);
         } else {
             await ref.update(updateData);
         }
 
-        queueItem.ref = ref;
         if (!bulkWriter) recordRouteQueueRetry(queueItem, error);
         logger.info(`Updated retry count for ${queueItem.id} to ${queueItem.retryCount}`);
         return QueueResult.RetryIncremented;
