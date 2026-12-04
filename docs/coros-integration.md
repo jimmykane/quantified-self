@@ -479,7 +479,9 @@ app/watch receipt or completion for those individual mappings.
 Push acceptance requires a returned date range covering the submitted batch. If the [§6.1 response](https://github.com/coroslab/coros-open-api/blob/main/api-reference.md#61-receiving-the-training-schedule-from-the-third-party-platform)
 reports a submitted ID in `deletedIds`, the worker leaves that workout unresolved and can accept unaffected entries.
 Malformed, duplicate or out-of-batch IDs make the acknowledgement uncertain and block automatic replay. Retained
-artifacts and prior accepted revisions remain evidence. Explicit delete success/failure lists resolve per workout. Result `30009` reports unavailable COROS Training access without asking for reconnect; `5006` requires
+artifacts and prior accepted revisions remain evidence. The sync dialog directs users to their COROS calendar when
+a send or withdrawal is uncertain. Retry is available for known failures. Explicit delete success/failure lists resolve
+per workout. Result `30009` reports unavailable COROS Training access without asking for reconnect. `5006` requires
 reconnect. Actual retry delays are honored only when COROS returns them; the Training adapter adds no speculative quota
 or throttling layer. Existing connections with both credential-generation fields absent remain valid, as do equal
 present generations; one-sided or conflicting generations fail closed.

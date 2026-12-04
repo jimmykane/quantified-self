@@ -100,6 +100,8 @@ export type DeliveryRecovery = { kind: 'accepted'; artifact: DeliveryArtifact | 
 export interface DeliveryBatchOutcome {
   operationId: string;
   state: 'accepted' | 'rejected' | 'unresolved';
+  /** Bounded provider evidence for an unresolved push, retained in the private journal. */
+  reason?: 'reported_deletion';
   artifact: DeliveryArtifact | null;
 }
 

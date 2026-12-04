@@ -292,7 +292,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS strength / producti
   it('retains uncertain accepted strength without blindly repeating the push, even after Retry', async () => {
     const id = await send(); afterAcceptance = async () => { throw new Error('synthetic lost response'); };
     await processTrainingDelivery(runtime, uid, id); expect(remote.size).toBe(1);
-    expect((await ledger()).status).toBe('needs_attention'); await command('retry'); await drain();
+    const unresolved = await ledger();
+    expect(unresolved.status).toBe('needs_attention');
+    expect(unresolved.issues).not.toHaveLength(0);
+    await command('retry'); await drain();
+    expect((await ledger())).toMatchObject({ status: 'needs_attention', issues: unresolved.issues, attempt: { id: unresolved.attempt!.id } });
+    expect((await db.collection(DELIVERY_QUEUE).doc(id).get()).exists).toBe(false);
     await processTrainingDelivery(runtime, uid, id); expect(fetcher).toHaveBeenCalledTimes(1);
   });
 

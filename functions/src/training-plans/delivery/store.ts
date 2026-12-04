@@ -189,12 +189,14 @@ function reconcileRecord(runtime: DeliveryRuntime, context: DeliveryContext, uid
     record.status = previous!.status;
     record.desired = 'preserve';
   } else record.blockedConnectionGeneration = null;
-  // An uncertain create is never cleared by a new edit or a user Retry.
-  if (previous?.status === 'needs_attention' && previous.attempt && !retried) {
+  // COROS cannot inspect a started batch or prove it safe to replay. Keep the
+  // unresolved outcome visible even if a Retry changes the settings revision.
+  if (previous?.status === 'needs_attention' && previous.attempt
+    && (!retried || (provider === 'coros' && previous.attempt.progress !== null))) {
     record.status = 'needs_attention';
-    // Keep the worker's explanation while its unresolved Wahoo journal remains
-    // blocked; a periodic scan must not erase the deleted-Plan warning.
-    if (provider === 'wahoo') record.issues = [...new Set([...previous.issues, ...record.issues])].slice(0, 20);
+    if (provider === 'coros' || provider === 'wahoo') {
+      record.issues = [...new Set([...previous.issues, ...record.issues])].slice(0, 20);
+    }
   }
   if (previous?.status === 'needs_attention' && previous.verification && !previous.attempt && !changed
     && intent.desired === 'present') {

@@ -3712,12 +3712,17 @@ The partner contract (§6.1.3, pp. 45–49) documents only `run`, `trailRun`, `b
 Hiking, Rowing, Indoor Rowing and Open Water Swimming have no supported outbound type or Generic fallback. The recorded
 activity `mode`/`subMode` catalog and COROS app-created workout modes must not be substituted for this delivery contract.
 Cycling cadence remains unsupported for every native or folded bike profile. Rounding, recovery-to-rest, frozen relative references and
-first-target-only mapping remain disclosed warnings under normal Send/Enable consent. Push success requires an accepted date range
-covering the submitted batch. The §6.1 response may include `deletedIds`. A submitted ID reported deleted stays unresolved
-while unaffected members can be accepted. A malformed, duplicate or out-of-batch ID makes the acknowledgement uncertain.
-The worker keeps prior evidence, records aggregate diagnostics and blocks blind resend. It does not infer a neighboring
-workout's current state or automatically recreate it. Explicit withdrawal success/failure lists resolve per workout.
-Past and completed artifacts remain protected.
+first-target-only mapping remain disclosed warnings under normal Send/Enable consent. Push success requires real calendar
+dates covering the submitted batch. The adapter accepts compact `YYYYMMDD` or ISO `YYYY-MM-DD` dates. The §6.1 response
+may include `deletedIds`. A submitted ID reported deleted stays unresolved while unaffected members can be accepted.
+A malformed, duplicate or out-of-batch ID makes the acknowledgement uncertain. The worker keeps prior acceptance and the
+private outcome reason. Reconciliation, including an explicit Retry from a previously opened client, keeps the uncertain
+attempt and its explanation on hold. The sync dialog directs the user to the COROS calendar and offers Retry for known
+failures. Explicit withdrawal success/failure lists resolve per workout. Past and completed artifacts remain protected.
+
+MCP continues to read the existing sanitized delivery status and uses the existing consent and command contract. The private
+reason never enters the public schema. Existing `batch_failure` outcomes and failure categories cover invalid acknowledgements
+and reported deletions in the Training monitoring bundle.
 
 The six additional running/cycling folds are covered by serializer approval/non-mutation, mixed-batch transport,
 approved/unapproved demo-Firestore worker and strict MCP recipe/compatibility read tests. MCP retains the canonical authored sport and reports the existing

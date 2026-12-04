@@ -606,6 +606,24 @@ describe('Training provider delivery controls', () => {
     expect(service.check).not.toHaveBeenCalled();
   });
 
+  it('keeps an uncertain COROS send on hold even with an outdated check projection', async () => {
+    service.isReady.mockImplementation(provider => provider === 'coros');
+    service.watchScope.mockReturnValue(of({ settings: [{ provider: 'coros', enabled: true }],
+      statuses: [{ ...status, provider: 'coros', issues: ['COROS reported a deletion while saving this workout.'] }],
+      verifications: [{ id: status.id, provider: 'coros', state: 'present', canCheck: true, lastCheckedAtMs: 2000, missing: false }],
+    }));
+    const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Check for this workout in your COROS calendar');
+    expect(text).toContain('COROS reported a deletion while saving this workout');
+    expect(text).toContain('Stop workout sync');
+    expect(text).not.toMatch(/Retry workout sync|Retry inspects|Check COROS|Last checked|Found in connected app/);
+    await fixture.componentInstance.begin('coros', 'retry');
+    await fixture.componentInstance.checkProvider('coros');
+    expect(service.preview).not.toHaveBeenCalled();
+    expect(service.check).not.toHaveBeenCalled();
+  });
+
   it.each(['configure', 'send'] as const)('blocks direct COROS plan %s setup', async action => {
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'plan', id: 'p', title: 'Autumn build' } });
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },

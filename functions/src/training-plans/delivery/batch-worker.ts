@@ -285,6 +285,8 @@ function validateOutcomes(claim: BatchClaim, outcomes: readonly DeliveryBatchOut
     const operation = claim.operations.find(candidate => candidate.id === outcome.operationId);
     if (!operation || byOperation.has(outcome.operationId)
       || !['accepted', 'rejected', 'unresolved'].includes(outcome.state)
+      || (outcome.reason !== undefined && (outcome.reason !== 'reported_deletion'
+        || outcome.state !== 'unresolved' || operation.kind !== 'upsert'))
       || (outcome.artifact !== null && !isValidArtifact(outcome.artifact))
       || (outcome.state === 'accepted' && operation.kind === 'upsert' && !isValidArtifact(outcome.artifact))
       || (outcome.state === 'accepted' && operation.kind === 'remove' && outcome.artifact !== null)) {
@@ -360,7 +362,9 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
         rejected.push(operation.deliveryId);
       } else {
         ledger.status = 'needs_attention';
-        ledger.issues = [`${providerLabel} returned an incomplete or conflicting batch result. Review before retrying.`];
+        ledger.issues = [outcome.reason === 'reported_deletion'
+          ? `${providerLabel} reported a deletion while saving this workout.`
+          : `${providerLabel} returned an incomplete or conflicting batch result. Review before retrying.`];
         unresolved.push(operation.deliveryId);
       }
       writeDelivery(runtime, tx, uid, ledger);

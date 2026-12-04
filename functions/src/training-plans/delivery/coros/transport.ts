@@ -1,5 +1,5 @@
 import { trainingDeliveryLocalDate } from '../../../../../shared/training-provider-delivery';
-import type { ScheduledWorkoutV1 } from '../../../../../shared/training-plans';
+import { normalizeTrainingLocalDate, type ScheduledWorkoutV1 } from '../../../../../shared/training-plans';
 import type { StrengthWorkoutDetailsV1 } from '../../../../../shared/strength-workout';
 import { type CorosTrainingPlanPushDataV1,
   type CorosTrainingWorkoutV1 } from '../../providers/coros-training-plan.serializer';
@@ -35,12 +35,11 @@ function throwForProviderResult(value: unknown): never {
 function acceptedDate(value: unknown): string {
   const raw = typeof value === 'number' && Number.isSafeInteger(value) ? String(value)
     : typeof value === 'string' ? value.trim() : '';
-  const match = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(raw);
-  if (!match) throw new CorosTrainingHttpError('uncertain', false);
-  const date = `${match[1]}-${match[2]}-${match[3]}`;
-  const parsed = new Date(`${date}T00:00:00Z`);
-  if (parsed.toISOString().slice(0, 10) !== date) throw new CorosTrainingHttpError('uncertain', false);
-  return date;
+  try {
+    return normalizeTrainingLocalDate(raw.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'));
+  } catch {
+    throw new CorosTrainingHttpError('uncertain', false, 0, { failurePhase: 'contract' });
+  }
 }
 
 function integerId(value: unknown): number | null {
@@ -206,7 +205,7 @@ export class CorosTrainingTransport implements TrainingDeliveryTransport {
       if (start > payload.StartDate || end < payload.EndDate) throw new CorosTrainingHttpError('uncertain', false);
       const deleted = submittedDeletions(data.deletedIds, payload.Workouts);
       return operations.map(operation => deleted.has(corosIdentity(operation).workoutId)
-        ? { operationId: operation.id, state: 'unresolved', artifact: operation.artifact }
+        ? { operationId: operation.id, state: 'unresolved', reason: 'reported_deletion', artifact: operation.artifact }
         : { operationId: operation.id, state: 'accepted', artifact: artifact(operation) });
     }
 

@@ -9,6 +9,7 @@ import { DELIVERY_LEDGER, DELIVERY_QUEUE, type DeliveryLedgerV1, type DeliveryRu
   type TrainingDeliveryTransport } from '../contracts';
 import { deliveryContentDigest, deliveryIdentity } from '../intent';
 import { processTrainingDelivery } from '../worker';
+import { reconcileTrainingDeliveryPage } from '../store';
 import { CorosTrainingTransport } from './transport';
 import { COROS_INTEGER_CLAIMS, corosIntegerCandidate, reserveCorosIntegerIdentities } from './identities';
 
@@ -407,6 +408,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
 
   it('journals a reported push deletion as unresolved while confirming the other workout', async () => {
     const ids = await seed(2);
+    const user = db.collection('users').doc(uid);
+    await user.collection('trainingDeliveryState').doc('current').set({ revision: 1 });
     client.mockImplementationOnce(async (request: { data?: string }, beforeSend: () => Promise<void>) => {
       await beforeSend();
       const payload = JSON.parse(request.data!);
@@ -415,11 +418,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       } } };
     });
     await processTrainingDelivery(runtime, uid, ids[0]);
+    for (let page = 0; page < 5 && await reconcileTrainingDeliveryPage(runtime, uid); page++) { /* drain */ }
     await processTrainingDelivery(runtime, uid, ids[0]);
     expect(client).toHaveBeenCalledOnce();
-    const user = db.collection('users').doc(uid);
     const [uncertain, accepted] = await Promise.all(ids.map(id => user.collection('trainingDeliveryStatuses').doc(id).get()));
-    expect(uncertain.data()).toMatchObject({ status: 'needs_attention', hasRemoteCopy: false });
+    expect(uncertain.data()).toMatchObject({ status: 'needs_attention', hasRemoteCopy: false,
+      issues: ['COROS reported a deletion while saving this workout.'] });
+    expect(uncertain.data()).not.toHaveProperty('reason');
+    const attempts = await user.collection(DELIVERY_LEDGER).doc(ids[0]).collection('attempts').get();
+    expect(attempts.docs).toHaveLength(1);
+    expect(attempts.docs[0].data()).toMatchObject({ outcome: { state: 'unresolved', reason: 'reported_deletion' } });
     expect(accepted.data()).toMatchObject({ status: 'delivered', hasRemoteCopy: true });
     expect(logger.warn).toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ provider: 'coros',
       event: 'batch_failure', category: 'uncertain', acceptedCount: 1, unresolvedCount: 1 }));
