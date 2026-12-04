@@ -3713,7 +3713,8 @@ Hiking, Rowing, Indoor Rowing and Open Water Swimming have no supported outbound
 activity `mode`/`subMode` catalog and COROS app-created workout modes must not be substituted for this delivery contract.
 Cycling cadence remains unsupported for every native or folded bike profile. Rounding, recovery-to-rest, frozen relative references and
 first-target-only mapping remain disclosed warnings under normal Send/Enable consent. Push success requires real calendar
-dates covering the submitted batch. The adapter accepts compact `YYYYMMDD` or ISO `YYYY-MM-DD` dates. The §6.1 response
+dates covering the submitted batch. The adapter accepts compact `YYYYMMDD` or ISO `YYYY-MM-DD` dates. If both documented
+and legacy field names are present, their dates must agree. The §6.1 response
 may include `deletedIds`. A submitted ID reported deleted stays unresolved while unaffected members can be accepted.
 A malformed, duplicate or out-of-batch ID makes the acknowledgement uncertain. The worker keeps prior acceptance and the
 private outcome reason. Reconciliation, including an explicit Retry from a previously opened client, keeps the uncertain
@@ -3751,9 +3752,12 @@ eligible delete and app/watch observation remain pending in #741.
 
 Inbound COROS `planWorkoutId` is matched only to the exact positive partner workout ID under the same active account and
 credential authority. Webhook and history imports use the same transaction: one unambiguous root workout can write the
-existing safe completion projection/private reverse link and mark its delivery completed. Duplicate imports are
-idempotent; component rows, collisions, account changes, missing workouts and conflicts remain unlinked. Event deletion
-removes only its matching link/evidence and requeues ordinary reconciliation. Completed #651 covers exact-marker
+existing safe completion projection/private reverse link and protect its delivered workout. A live lease defers linking.
+Once an ambiguous edit or removal is on hold, an exact marker can link the earlier accepted occurrence and protect its
+copy. The later attempt and its uncertainty remain in the journal and ledger. A late response remains private evidence
+and cannot overwrite the protected copy. Event deletion removes its matching link and requeues reconciliation while
+preserving an unresolved COROS attempt. Duplicate imports are idempotent. Component rows, collisions, account changes,
+missing workouts and conflicts remain unlinked. Completed #651 covers exact-marker
 reconciliation and scoped MCP completion reads; fallback/manual matching and audited unlink/relink are out of scope.
 COROS has no documented planned-workout read/list endpoint, so it exposes no Check action, missing-copy
 inference or automatic recreation.

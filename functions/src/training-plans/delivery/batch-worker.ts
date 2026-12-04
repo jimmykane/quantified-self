@@ -328,8 +328,8 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
         // A newer attempt owns the ledger and queue. Preserve its state exactly;
         // the immutable late evidence is sufficient for operator inspection.
         // If only the lease changed, this is still the current attempt and its
-        // accepted artifact must be retained conservatively.
-        if (stillSameAttempt) {
+        // accepted artifact must be retained unless a recording has since confirmed completion.
+        if (stillSameAttempt && !ledger.completionLinkId && !ledger.actual?.completed) {
           if (outcome.state === 'accepted') ledger.actual = outcome.artifact;
           ledger.status = 'needs_attention'; ledger.updatedAtMs = runtime.now();
           ledger.issues = [`${providerLabel} responded after delivery ownership changed. Review before retrying.`];

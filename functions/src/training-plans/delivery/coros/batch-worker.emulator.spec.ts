@@ -533,7 +533,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       .toBe('superseded');
   });
 
-  it('retains a late accepted removal even after lease ownership changes', async () => {
+  it.each([false, true])('retains late removal evidence after lease ownership changes (completed: %s)', async completed => {
     const [id] = await seed(1);
     await processTrainingDelivery(runtime, uid, id);
     const user = db.collection('users').doc(uid);
@@ -551,15 +551,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       recover: base.recover.bind(base),
       batch: { maxSize: 30, execute: async (operations, beforeSend) => {
         await beforeSend();
-        await user.collection(DELIVERY_LEDGER).doc(id).update({ 'lease.id': 'replacement-lease' });
+        await user.collection(DELIVERY_LEDGER).doc(id).update(completed
+          ? { lease: null, status: 'needs_attention', completionLinkId: 'linked-completion',
+            actual: { ...operations[0].artifact, completed: true }, issues: ['Unconfirmed withdrawal.'] }
+          : { 'lease.id': 'replacement-lease' });
         return operations.map(operation => ({ operationId: operation.id, state: 'accepted' as const, artifact: null }));
       }, reserveIdentities: reserveCorosIntegerIdentities },
     };
     runtime.transport = provider => provider === 'coros' ? racing : null;
     await processTrainingDelivery(runtime, uid, id);
-    expect((await user.collection(DELIVERY_LEDGER).doc(id).get()).data())
-      .toMatchObject({ status: 'needs_attention', actual: null,
-        issues: ['COROS responded after delivery ownership changed. Review before retrying.'] });
+    const ref = user.collection(DELIVERY_LEDGER).doc(id);
+    const ledger = (await ref.get()).data() as DeliveryLedgerV1;
+    expect(ledger).toMatchObject(completed
+      ? { status: 'needs_attention', completionLinkId: 'linked-completion', actual: { completed: true }, issues: ['Unconfirmed withdrawal.'] }
+      : { status: 'needs_attention', actual: null, issues: ['COROS responded after delivery ownership changed. Review before retrying.'] });
+    const lateEvidence = await ref.collection('attempts').doc(ledger.attempt!.id).collection('lateAcceptances').get();
+    expect(lateEvidence.docs).toHaveLength(1);
+    expect(lateEvidence.docs[0].data()).toMatchObject({ outcome: { state: 'accepted', artifact: null } });
   });
 
   it('does not let an older late response regress a newer operation artifact', async () => {

@@ -535,7 +535,11 @@ describe('cleanupEventFile', () => {
         expect(mocks.fileDelete).not.toHaveBeenCalled();
     });
 
-    it.each([false, true])('removes completion projections and reverse links (retired Suunto Guide only: %s)', async retiredOnly => {
+    it.each([
+        { provider: 'suunto', retiredOnly: false, status: 'completed', nextStatus: 'pending', attempt: null },
+        { provider: 'suunto', retiredOnly: true, status: 'completed', nextStatus: 'pending', attempt: null },
+        { provider: 'coros', retiredOnly: false, status: 'needs_attention', nextStatus: 'needs_attention', attempt: { id: 'blocked' } },
+    ])('cleans up $provider completion links while retaining delivery state $nextStatus', async ({ provider, retiredOnly, status, nextStatus, attempt }) => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
         const snap = testEnv.firestore.makeDocumentSnapshot({}, 'users/testUser/events/testEvent');
         const event = { data: snap, params: { userId: 'testUser', eventId: 'testEvent' } };
@@ -553,12 +557,14 @@ describe('cleanupEventFile', () => {
             }
             if (refOrQuery.path === 'users/testUser/trainingDeliveryLedger/delivery') {
                 return { exists: true, ref: { path: refOrQuery.path }, data: () => ({
-                    schemaVersion: 1, id: 'delivery', workoutId: 'workout', planId: 'plan', provider: 'suunto',
+                    schemaVersion: 1, id: 'delivery', workoutId: 'workout', planId: 'plan', provider,
                     destinationKey: 'destination', desiredGeneration: 1, connectionEpoch: 0, settingsRevision: 1,
-                    desiredDigest: 'digest', desired: 'preserve', status: 'completed', timeZone: 'Europe/Helsinki',
-                    issues: [], approvalDigest: null, actual: retiredOnly ? null : { ids: { externalId: 'guide' }, localDate: '2026-09-17', completed: true },
+                    desiredDigest: 'digest', desired: 'preserve', status, timeZone: 'Europe/Helsinki',
+                    issues: [], approvalDigest: null, actual: retiredOnly ? null : {
+                        ids: provider === 'suunto' ? { externalId: 'guide' } : { workout: 'copy' }, localDate: '2026-09-17', completed: true,
+                    },
                     ...(retiredOnly ? { suuntoRetiredGuides: [{ ids: { externalId: 'old-guide' }, localDate: '2026-09-17', completed: false }] } : {}),
-                    acceptedDigest: 'digest', contentDigest: 'content', acceptedContentDigest: 'content', attempt: null,
+                    acceptedDigest: 'digest', contentDigest: 'content', acceptedContentDigest: 'content', attempt,
                     lease: null, retries: 0, retryAtMs: 0, blockedConnectionGeneration: null, lastAttemptAtMs: null,
                     lastAcceptedAtMs: 1, updatedAtMs: 1, completionLinkId: 'reverse-link',
                 }) };
@@ -572,7 +578,7 @@ describe('cleanupEventFile', () => {
         expect(mocks.transactionDelete).toHaveBeenCalledWith('reverseLinkRef');
         expect(mocks.transactionSet).toHaveBeenCalledWith(
             expect.objectContaining({ path: 'users/testUser/trainingDeliveryLedger/delivery' }),
-            expect.objectContaining({ status: 'pending', desired: 'preserve', desiredGeneration: 2,
+            expect.objectContaining({ status: nextStatus, desired: 'preserve', desiredGeneration: 2, attempt, completionLinkId: null,
                 actual: retiredOnly ? null : expect.objectContaining({ completed: false }) }),
         );
         expect(mocks.transactionSet).toHaveBeenCalledWith(

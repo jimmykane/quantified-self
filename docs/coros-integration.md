@@ -476,7 +476,8 @@ also lists newer native app modes, but does not supply partner `WorkoutType` map
 mixed-batch payload and strict MCP read tests cover the six new running/cycling subtype folds. They do not prove
 app/watch receipt or completion for those individual mappings.
 
-Push acceptance requires a returned date range covering the submitted batch. If the [§6.1 response](https://github.com/coroslab/coros-open-api/blob/main/api-reference.md#61-receiving-the-training-schedule-from-the-third-party-platform)
+Push acceptance requires a returned date range covering the submitted batch. Documented and legacy date fields must
+agree if both occur. If the [§6.1 response](https://github.com/coroslab/coros-open-api/blob/main/api-reference.md#61-receiving-the-training-schedule-from-the-third-party-platform)
 reports a submitted ID in `deletedIds`, the worker leaves that workout unresolved and can accept unaffected entries.
 Malformed, duplicate or out-of-batch IDs make the acknowledgement uncertain and block automatic replay. Retained
 artifacts and prior accepted revisions remain evidence. The sync dialog directs users to their COROS calendar when
@@ -488,9 +489,11 @@ present generations; one-sided or conflicting generations fail closed.
 
 Inbound webhook and history queue items preserve `planWorkoutId`. When it equals exactly one stable ID under the same
 active account and credential authority, the root imported event writes the existing safe completion projection and a
-private reverse link, then marks that artifact completed/protected. Duplicates are idempotent; multisport components,
-collisions, account changes and conflicting links remain unlinked. Event deletion removes its own link/evidence and
-requeues reconciliation. #651 completed exact-marker matching and sanitized MCP completion reads. Fallback/manual
+private reverse link, then marks that artifact completed/protected. After an uncertain edit or removal, the marker can
+still link the earlier accepted occurrence once the lease clears. The original delivery outcome remains on hold,
+including after event deletion. Duplicates are idempotent. Multisport components, collisions, account changes and
+conflicting links remain unlinked. Event deletion removes its own link and requeues reconciliation. #651 completed
+exact-marker matching and sanitized MCP completion reads. Fallback/manual
 matching is outside that contract.
 
 COROS documents no planned-workout read/list endpoint. There is no Check COROS action or automatic recreation.

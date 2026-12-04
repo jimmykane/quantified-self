@@ -229,6 +229,40 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
       expect((await user().collection('trainingWorkoutCompletions').get()).empty).toBe(true);
     });
 
+    it.each(['upsert', 'remove', 'older_date', 'active_lease'] as const)(
+      'handles an earlier accepted workout with a pending COROS journal (%s)', async scenario => {
+        const workoutRef = user().collection('scheduledWorkouts').doc('workout');
+        if (scenario === 'older_date') await workoutRef.update({ localDate: '2026-09-18' });
+        const ledgerRef = user().collection(DELIVERY_LEDGER).doc('delivery');
+        const original = (await ledgerRef.get()).data() as DeliveryLedgerV1;
+        const attempt = {
+          id: randomUUID(), kind: scenario === 'remove' ? 'remove' : 'upsert',
+          deliveryId: 'delivery', generation: 1, connectionGeneration: 'connection', destinationKey,
+          timeZone: original.timeZone, digest: 'new-desired', contentDigest: 'new-content',
+          workout: scenario === 'remove' ? null : (await workoutRef.get()).data(), artifact: original.actual,
+          progress: { version: 1, step: 'batch-request', state: 'started' }, batchId: randomUUID(),
+        };
+        const journal = ledgerRef.collection('attempts').doc(attempt.id);
+        await journal.set({ state: 'uncertain' });
+        await ledgerRef.update({ status: 'needs_attention', attempt, issues: ['Unconfirmed batch.'],
+          ...(scenario === 'active_lease' ? { lease: { id: 'active', expiresAtMs: Date.parse('2026-09-17T09:00:00Z') } } : {}) });
+
+        if (scenario === 'active_lease') {
+          await expect(retain()).rejects.toThrow('Training completion link deferred');
+        } else {
+          const linked = scenario !== 'older_date';
+          expect(await retain()).toEqual({ retained: true, linkedWorkoutIds: linked ? ['workout'] : [] });
+          expect(await retain()).toEqual({ retained: true, linkedWorkoutIds: linked ? ['workout'] : [] });
+          expect((await ledgerRef.get()).data()).toMatchObject({
+            status: 'needs_attention', actual: { completed: linked }, attempt, issues: ['Unconfirmed batch.'],
+            acceptedDigest: original.acceptedDigest, acceptedContentDigest: original.acceptedContentDigest,
+            lastAcceptedAtMs: original.lastAcceptedAtMs,
+          });
+        }
+        expect((await journal.get()).data()).toEqual({ state: 'uncertain' });
+      },
+    );
+
     it('does not resolve a reserved first-send marker for an older plan association', async () => {
       const workout = (await user().collection('scheduledWorkouts').doc('workout').get()).data();
       await user().collection(DELIVERY_LEDGER).doc('delivery').update({

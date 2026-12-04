@@ -42,6 +42,14 @@ function acceptedDate(value: unknown): string {
   }
 }
 
+function acceptedDateField(value: unknown, legacyValue: unknown): string {
+  const date = acceptedDate(value === undefined ? legacyValue : value);
+  if (value !== undefined && legacyValue !== undefined && acceptedDate(legacyValue) !== date) {
+    throw new CorosTrainingHttpError('uncertain', false, 0, { failurePhase: 'contract' });
+  }
+  return date;
+}
+
 function integerId(value: unknown): number | null {
   const normalized = typeof value === 'string' && /^[1-9]\d*$/.test(value.trim()) ? Number(value) : value;
   return Number.isSafeInteger(normalized) && Number(normalized) > 0 && Number(normalized) <= 2_147_483_647
@@ -200,8 +208,8 @@ export class CorosTrainingTransport implements TrainingDeliveryTransport {
       const envelope = object(response.body);
       if (resultCode(envelope.result) !== COROS_SUCCESS) throwForProviderResult(envelope);
       const data = object(envelope.data);
-      const start = acceptedDate(data.StartDate ?? data.startDate);
-      const end = acceptedDate(data.EndDate ?? data.endDate);
+      const start = acceptedDateField(data.startDate, data.StartDate);
+      const end = acceptedDateField(data.endDate, data.EndDate);
       if (start > payload.StartDate || end < payload.EndDate) throw new CorosTrainingHttpError('uncertain', false);
       const deleted = submittedDeletions(data.deletedIds, payload.Workouts);
       return operations.map(operation => deleted.has(corosIdentity(operation).workoutId)

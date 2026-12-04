@@ -23,6 +23,7 @@ interface COROSTrainingCompletionCandidate {
   ledger: DeliveryLedgerV1;
   artifact: NonNullable<DeliveryLedgerV1['actual']>;
   resolvedAttemptId: string | null;
+  preserveUncertainAttempt: boolean;
 }
 
 export interface RetainedCOROSTrainingCompletionResult {
@@ -73,17 +74,17 @@ function candidateLedger(
       completed: false,
     } : null;
   if (!acceptedArtifact && !reservedArtifact) return null;
-  // Completion and provider writes serialize on the same delivery identity. A
-  // queue retry is safer than allowing a late batch checkpoint to erase this
-  // link. The one exception is a finished ambiguous first send: the exact
-  // provider marker is authoritative acceptance evidence for its reserved ID.
-  if (ledger.lease || (acceptedArtifact && ledger.attempt)) {
+  // Wait for live writes. A settled uncertain edit or removal can stay parked
+  // while an exact recording links to the previously accepted workout.
+  const preserveUncertainAttempt = !!acceptedArtifact && !!ledger.attempt && ledger.status === 'needs_attention';
+  if (ledger.lease || (acceptedArtifact && ledger.attempt && !preserveUncertainAttempt)) {
     throw new Error('Training completion link deferred while delivery is changing.');
   }
   return {
     ledger,
     artifact: acceptedArtifact ?? reservedArtifact!,
     resolvedAttemptId: reservedArtifact ? ledger.attempt!.id : null,
+    preserveUncertainAttempt,
   };
 }
 
@@ -199,7 +200,7 @@ export async function retainCOROSTrainingCompletion(
           // already persisted exact link remains idempotent after later edits.
           if (!sameCompletion && (workout.id !== candidate.ledger.workoutId
             || workout.planId !== candidate.ledger.planId
-            || (candidate.resolvedAttemptId && workout.planId !== candidate.ledger.attempt?.workout?.planId)
+            || (candidate.ledger.attempt?.kind === 'upsert' && workout.planId !== candidate.ledger.attempt.workout?.planId)
             || workout.localDate !== candidate.artifact.localDate)) outcome = 'conflict';
           if (outcome !== 'conflict' && ((completionDocument.exists && !sameCompletion)
             || (reverseDocument.exists && !sameReverse))) outcome = 'conflict';
@@ -236,17 +237,21 @@ export async function retainCOROSTrainingCompletion(
               ...candidate.ledger,
               completionLinkId: reverseId,
               desired: 'preserve',
-              status: 'completed',
               actual: { ...candidate.artifact, completed: true },
-              acceptedDigest: candidate.ledger.acceptedDigest ?? candidate.ledger.attempt?.digest ?? null,
-              acceptedContentDigest: candidate.ledger.acceptedContentDigest
-                ?? candidate.ledger.attempt?.contentDigest ?? null,
-              attempt: null,
-              lease: null,
-              retries: 0,
-              retryAtMs: 0,
-              providerNotBeforeMs: 0,
-              lastAcceptedAtMs: candidate.ledger.lastAcceptedAtMs ?? nowMs,
+              // Completion of an earlier accepted copy proves execution. The
+              // attempted edit or removal keeps its original outcome and fence.
+              ...(!candidate.preserveUncertainAttempt ? {
+                status: 'completed' as const,
+                acceptedDigest: candidate.ledger.acceptedDigest ?? candidate.ledger.attempt?.digest ?? null,
+                acceptedContentDigest: candidate.ledger.acceptedContentDigest
+                  ?? candidate.ledger.attempt?.contentDigest ?? null,
+                attempt: null,
+                lease: null,
+                retries: 0,
+                retryAtMs: 0,
+                providerNotBeforeMs: 0,
+                lastAcceptedAtMs: candidate.ledger.lastAcceptedAtMs ?? nowMs,
+              } : {}),
               updatedAtMs: nowMs,
             };
             tx.set(user.collection(DELIVERY_LEDGER).doc(candidate.ledger.id), completedLedger);

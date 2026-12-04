@@ -180,7 +180,9 @@ async function deleteMetadataIfEventStillMissing(
                 actual: ledger.actual ? { ...ledger.actual, completed: false } : null,
                 desiredGeneration: ledger.desiredGeneration + 1,
                 desired: 'preserve',
-                status: 'pending',
+                // Unlinking the activity supplies no new evidence about the COROS response.
+                status: ledger.provider === 'coros' && ledger.status === 'needs_attention' && ledger.attempt
+                    ? 'needs_attention' : 'pending',
                 updatedAtMs: Date.now(),
             };
             transaction.set(snapshot.ref, nextLedger);
