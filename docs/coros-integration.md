@@ -288,14 +288,15 @@ sending the file. The fixed mappings are:
 | Diving (`53`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Ice Skating (`33`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Indoor Rowing (`4` / sub_sport `14`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
+| Fitness Equipment / Strength Training (`4` / `20`) | Training / Strength Training (`10` / `20`) | Strength Training FIT encoding. App label unverified. |
 | Single-session Multisport (`18`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 
 The adapter only converts structurally valid, single-session activity FITs with
-consistent category fields. Snorkeling, Diving, Ice Skating, Indoor Rowing and single-session
-Multisport convert with or without recorded GPS;
+consistent category fields. Snorkeling, Diving, Ice Skating, Indoor Rowing, Strength Training and
+single-session Multisport convert with or without recorded GPS.
 Sailing and Fishing require at least one valid recorded latitude/longitude pair.
-Indoor Rowing must explicitly declare fitness-equipment / indoor-rowing (`4` / `14`);
-other fitness sub-types do not inherit its fallback. Multisport requires exactly one
+Fitness Equipment mappings require the exact Indoor Rowing (`4` / `14`) or Strength Training
+(`4` / `20`) sub-sport. Multisport requires exactly one
 Session with absent or Generic sub_sport, and explicit conflicting Lap/Sport sub-types
 prevent conversion. Ice Skating likewise requires absent or Generic sub_sport,
 including any explicit Lap/Sport sub-types. Genuine multi-session recordings are not flattened.
@@ -363,6 +364,12 @@ original. This proves the tested copy, not universal acceptance or the app's vis
 category. The fixed INFO label is `ice_skating_to_generic`. Private files and test
 identifiers remain outside the repository; the original queued job is not completed
 by this separate test. Deployment and queue recovery require separate approval.
+
+On 4 December 2026, an authorized retry of a summary-only Garmin Strength Training recording
+reached COROS status `2` and a guarded QS success after changing only its FIT category from
+`4/20` to `10/20`. The conversion requires a single Session with compatible Lap and Sport
+classifications. The COROS app label remains unverified. The fixed INFO label is
+`fitness_equipment_strength_to_training`.
 
 Fingerprint receipts are computed from the actual sent copy. A converted fresh
 send/restart replaces a legacy original-file queue fingerprint marker through the

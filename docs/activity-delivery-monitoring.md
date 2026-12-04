@@ -146,11 +146,10 @@ existing committed `retry` outcome and bounded retry budget, with the provider-s
 at exhaustion. A diagnostic HTTP 200 is neither initialization validity nor delivery success. Already accepted uploads
 keep their continuation/status-only guards; no monitoring resources, thresholds or labels change.
 
-COROS's #600 upload-copy mappings (Snorkeling → Open Water Swim; Sailing and
-Fishing → GPS Cardio; Diving, Ice Skating, Indoor Rowing and single-session Multisport → Generic)
-use these same workers, destination labels and committed outcomes.
-Coverage is unchanged when Snorkeling, Diving, Ice Skating, Indoor Rowing and single-session Multisport permit
-GPS-less files and Fishing uses the existing GPS Cardio conversion; Sailing and
+COROS's #600 upload-copy mappings use these same workers, destination labels and committed outcomes.
+This includes Fitness Equipment / Strength Training (`4/20`) to Training / Strength Training (`10/20`).
+Coverage is unchanged when Snorkeling, Diving, Ice Skating, Indoor Rowing, Strength Training and single-session
+Multisport permit GPS-less files and Fishing uses the existing GPS Cardio conversion; Sailing and
 Fishing retain their GPS requirement. Other fitness sub-types and true multi-session
 recordings remain outside these fallbacks. A mapping INFO is not provider acceptance or delivery. Confirm
 status `2` and the guarded success write, not the preparation log or task ACK.
