@@ -6,16 +6,39 @@
   </mat-toolbar-row>
 </mat-toolbar>
 
+<ng-template #activitiesLink>
+  <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+    routerLink="/activities" (click)="sideNav.close()">
+    <mat-icon matListItemIcon aria-hidden="true">list_alt</mat-icon>
+    <span matListItemTitle>Activities</span>
+  </a>
+</ng-template>
+
 @if (androidBeta) {
-<mat-nav-list>
+<mat-nav-list aria-label="Main navigation">
   @if (user) {
-  <a mat-list-item routerLink="/dashboard" (click)="closeSideNav()">Dashboard</a>
-  <a mat-list-item routerLink="/activities" (click)="closeSideNav()">Activities</a>
-  <button mat-list-item type="button" (click)="logout()">Sign out</button>
+  <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+    routerLink="/dashboard" (click)="sideNav.close()">
+    <mat-icon matListItemIcon aria-hidden="true">dashboard</mat-icon>
+    <span matListItemTitle>Dashboard</span>
+  </a>
+  <ng-container [ngTemplateOutlet]="activitiesLink"></ng-container>
   } @else {
-  <a mat-list-item routerLink="/login" (click)="closeSideNav()">Sign in</a>
+  <a mat-list-item class="sidenav-route-link" routerLink="/login" (click)="sideNav.close()">
+    <mat-icon matListItemIcon aria-hidden="true">login</mat-icon>
+    <span matListItemTitle>Sign in</span>
+  </a>
   }
 </mat-nav-list>
+@if (user) {
+<mat-divider></mat-divider>
+<mat-action-list aria-label="Account actions">
+  <button mat-list-item class="sidenav-action" type="button" (click)="logout()">
+    <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
+    <span matListItemTitle>Sign out</span>
+  </button>
+</mat-action-list>
+}
 } @else {
 <mat-nav-list>
   <!-- User Profile Section (when logged in) -->
@@ -63,11 +86,7 @@
       <span>Calendar</span>
     </mat-list-item>
 
-    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page" routerLink="/activities"
-      (click)="sideNav.close()">
-      <mat-icon matListItemIcon aria-hidden="true">list_alt</mat-icon>
-      <span matListItemTitle>Activities</span>
-    </a>
+    <ng-container [ngTemplateOutlet]="activitiesLink"></ng-container>
   </div>
 
   <div role="group" aria-labelledby="sidenav-training-health-heading">
