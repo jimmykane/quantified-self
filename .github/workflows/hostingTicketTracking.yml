@@ -1,0 +1,84 @@
+name: Hosting ticket tracking
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [develop]
+  workflow_run:
+    workflows: [MAIN HOSTING Build and Deploy]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: hosting-ticket-tracking
+  queue: max
+
+jobs:
+  merged:
+    if: >-
+      github.repository == 'jimmykane/quantified-self' &&
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A merged PR supplies metadata only. Use the reviewed script from main.
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Track completed Hosting tickets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ENABLE_WRITES: ${{ vars.QS_HOSTING_TICKET_TRACKING_WRITES }}
+        run: |
+          if [[ ! -f tools/hosting-ticket-tracking.mjs ]]; then
+            echo "Hosting ticket tracking starts after the workflow reaches main."
+            exit 0
+          fi
+          args=(merge --pr "$PR_NUMBER")
+          if [[ "$ENABLE_WRITES" == true ]]; then args+=(--apply); fi
+          node tools/hosting-ticket-tracking.mjs "${args[@]}"
+
+  released:
+    if: >-
+      github.repository == 'jimmykane/quantified-self' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Clear labels for shipped Hosting tickets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCTION_RUN: ${{ github.event.workflow_run.id }}
+          ENABLE_WRITES: ${{ vars.QS_HOSTING_TICKET_TRACKING_WRITES }}
+        run: |
+          args=(release --run "$PRODUCTION_RUN")
+          if [[ "$ENABLE_WRITES" == true ]]; then args+=(--apply); fi
+          node tools/hosting-ticket-tracking.mjs "${args[@]}"
