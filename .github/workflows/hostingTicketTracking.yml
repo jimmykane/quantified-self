@@ -42,8 +42,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           ENABLE_WRITES: ${{ vars.QS_HOSTING_TICKET_TRACKING_WRITES }}
-          QS_HOSTING_TICKET_PROJECT_TOKEN: ${{ vars.QS_HOSTING_TICKET_TRACKING_WRITES == 'true' && secrets.QS_HOSTING_TICKET_PROJECT_TOKEN || '' }}
         run: |
+          if [[ ! -f tools/hosting-ticket-tracking.mjs ]]; then
+            echo "Hosting ticket tracking starts after the workflow reaches main."
+            exit 0
+          fi
           args=(merge --pr "$PR_NUMBER")
           if [[ "$ENABLE_WRITES" == true ]]; then args+=(--apply); fi
           node tools/hosting-ticket-tracking.mjs "${args[@]}"

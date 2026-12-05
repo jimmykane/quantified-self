@@ -228,19 +228,19 @@ a separately approved manual deployment.
 
 For a Hosting-only PR that finishes a ticket, put `Completes #123` and `Release target: hosting` on separate
 lines in the PR description. Repeat the completion line for each issue the PR finishes. The issue must already
-be on Quantified Self IO. A merge to `develop` sets its status to **Done** and adds `awaiting release`.
+be on Quantified Self IO before the PR merges. A merge to `develop` closes the issue as completed and adds
+`awaiting release`. The board's **Item closed** workflow moves the issue to **Done**.
 A successful production Hosting run removes that label once the deployed revision contains every tracked PR's
 merge commit. Keep commit ancestry when promoting `develop` to `main`. Track tickets that also require Functions,
 rules, data work, or other rollout steps separately.
 
 The tracking workflow runs independently of deployment and tagging. It previews changes until the repository
-variable `QS_HOSTING_TICKET_TRACKING_WRITES` is set to `true`. Before setting it, add the Actions secret
-`QS_HOSTING_TICKET_PROJECT_TOKEN` with Project write access to the user-owned board. Issue label edits use the
-repository's Actions token. The workflow loads its script from `main`, so it starts tracking once that branch
-contains the automation.
+variable `QS_HOSTING_TICKET_TRACKING_WRITES` is set to `true`. Keep **Item closed → Done** enabled on the board.
+Issue updates use the repository's built-in Actions token. The workflow loads its script from `main`,
+so it starts tracking once that branch contains the automation.
 
-Run either phase locally with Node 22 and GitHub CLI authentication. The local merge preview needs read access to
-Project 2. Use the production workflow's run ID for a release preview.
+Run either phase locally with Node 22 and GitHub CLI authentication. Use the production workflow's run ID for a
+release preview.
 
 ```bash
 node tools/hosting-ticket-tracking.mjs merge --pr "$pr_number"

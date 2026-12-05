@@ -43,7 +43,6 @@ function fixture() {
       name: 'deploy', conclusion: 'success', steps: [{ name: 'Deploy to Firebase', conclusion: 'success' }],
     }],
   };
-  const item = { id: 'item', status: 'Ready' };
   const writes = [];
   function lookup(data, path) {
     assert.ok(Object.hasOwn(data, path), `Unexpected GitHub request: ${path}`);
@@ -53,28 +52,27 @@ function fixture() {
     read: path => lookup(reads, path),
     pages: path => lookup(pages, path),
     latestProductionRun: () => undefined,
-    projectItem: () => item,
-    setDone: id => writes.push(['done', id]),
+    closeIssue: id => writes.push(['close', id]),
     addLabel: id => writes.push(['add', id]),
     removeLabel: id => writes.push(['remove', id]),
   };
-  return { github, reads, pages, item, ticket, writes };
+  return { github, reads, pages, ticket, writes };
 }
 
 const mergeOptions = { phase: 'merge', prNumber: 90 };
 const releaseOptions = { phase: 'release', runId: 50 };
 
 test('merge preview plans both updates, and rerunning completed work makes no writes', () => {
-  const { github, ticket, item, writes } = fixture();
+  const { github, ticket, writes } = fixture();
   assert.deepEqual(trackHostingTickets(github, mergeOptions), [{
-    issue: 42, pr: 90, mergeSha: merge, project: 'set Done', projectStatus: 'Ready', label: 'add',
+    issue: 42, pr: 90, mergeSha: merge, state: 'close as completed', label: 'add',
   }]);
   assert.deepEqual(writes, []);
   trackHostingTickets(github, { ...mergeOptions, apply: true });
-  assert.deepEqual(writes, [['done', 'item'], ['add', 42]]);
+  assert.deepEqual(writes, [['close', 42], ['add', 42]]);
   writes.length = 0;
   ticket.labels.push(releaseLabel);
-  item.status = 'Done';
+  Object.assign(ticket, { state: 'closed', state_reason: 'completed' });
   trackHostingTickets(github, { ...mergeOptions, apply: true });
   assert.deepEqual(writes, []);
 });
@@ -96,17 +94,17 @@ test('ignores mentions, examples, unmerged PRs, and incompatible rollout targets
   assert.deepEqual(writes, []);
 });
 
-test('does not label a ticket outside Project 2', () => {
-  const { github, writes } = fixture();
-  github.projectItem = () => null;
+test('preserves issues closed for reasons other than completion', () => {
+  const { github, ticket, writes } = fixture();
+  Object.assign(ticket, { state: 'closed', state_reason: 'not_planned' });
   assert.deepEqual(trackHostingTickets(github, { ...mergeOptions, apply: true }), []);
   assert.deepEqual(writes, []);
 });
 
 test('does not re-add the label when replaying a merge that already shipped', () => {
-  const { github, item, writes } = fixture();
+  const { github, ticket, writes } = fixture();
   github.latestProductionRun = () => 50;
-  item.status = 'Done';
+  Object.assign(ticket, { state: 'closed', state_reason: 'completed' });
   assert.equal(trackHostingTickets(github, { ...mergeOptions, apply: true })[0].label, 'keep');
   assert.deepEqual(writes, []);
 });
@@ -167,26 +165,21 @@ test('legacy issue pilot can preview both phases and cannot write', () => {
   assert.deepEqual(writes, []);
 });
 
-test('the Project mutation sends numeric-looking option IDs as GraphQL strings', () => {
-  const project = { id: 'project', field: { id: 'status', options: [{ id: '98236657', name: 'Done' }] } };
-  const responses = [
-    { data: { user: { projectV2: project } } },
-    { data: { updateProjectV2ItemFieldValue: { projectV2Item: { id: 'item' } } } },
-  ];
-  const requests = [];
-  const github = createGitHub({ phase: 'merge' }, (command, args) => {
+test('closes the repository issue as completed through the REST API', () => {
+  const github = createGitHub((command, args) => {
     assert.equal(command, 'gh');
-    requests.push(args);
-    return JSON.stringify(responses.shift());
+    assert.deepEqual(args, [
+      'api', '--hostname', 'github.com', '--method', 'PATCH', `repos/${repo}/issues/42`,
+      '-f', 'state=closed', '-f', 'state_reason=completed',
+    ]);
+    return JSON.stringify({ number: 42, state: 'closed', state_reason: 'completed' });
   });
-  github.setDone('item');
-  assert.deepEqual(requests[1].slice(-8), [
-    '-f', 'project=project', '-f', 'item=item', '-f', 'field=status', '-f', 'option=98236657',
-  ]);
+  assert.equal(github.closeIssue(42).state_reason, 'completed');
 });
 
-test('the Actions workflow serializes tracking and reads scripts from the trusted branch', () => {
-  const workflow = load(readFileSync(new URL('../.github/workflows/hostingTicketTracking.yml', import.meta.url), 'utf8'));
+test('the Actions workflow serializes tracking and uses only the repository token', () => {
+  const source = readFileSync(new URL('../.github/workflows/hostingTicketTracking.yml', import.meta.url), 'utf8');
+  const workflow = load(source);
   assert.deepEqual(workflow.on.pull_request_target, { types: ['closed'], branches: ['develop'] });
   assert.deepEqual(workflow.on.workflow_run, {
     workflows: ['MAIN HOSTING Build and Deploy'], types: ['completed'], branches: ['main'],
@@ -197,7 +190,8 @@ test('the Actions workflow serializes tracking and reads scripts from the truste
     assert.deepEqual(checkout.with, { ref: 'refs/heads/main', 'persist-credentials': false });
     const script = job.steps.find(step => step.run);
     assert.match(script.run, /if \[\[ "\$ENABLE_WRITES" == true \]\]; then args\+=\(--apply\); fi/);
+    assert.equal(script.env.GH_TOKEN, '${{ github.token }}');
     assert.deepEqual(job.permissions, { actions: 'read', contents: 'read', issues: 'write', 'pull-requests': 'read' });
   }
-  assert.equal(workflow.jobs.released.steps.some(step => step.env?.QS_HOSTING_TICKET_PROJECT_TOKEN), false);
+  assert.doesNotMatch(source, /secrets\./);
 });

@@ -2,7 +2,7 @@
 
 <!-- Link the ticket and agreed plan when applicable. Summarize the resulting behavior and any agreed exclusions. -->
 
-<!-- For Hosting-only work that completes a ticket, add a Completes #<issue number> line and a Release target: hosting line. -->
+<!-- For Hosting-only work that completes a ticket on Quantified Self IO, add a Completes #<issue number> line and a Release target: hosting line. -->
 
 ## Verification
 

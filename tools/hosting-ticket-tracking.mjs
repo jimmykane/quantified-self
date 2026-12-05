@@ -106,18 +106,14 @@ export function trackHostingTickets(github, { phase, prNumber, runId, pilotIssue
       if (issue.pull_request || (issue.state === 'closed' && issue.state_reason !== 'completed')) continue;
       const pulls = linkedCompletions(github, number, pr);
       if (!isHostingOnly(pulls, pilot ? pr : undefined)) continue;
-      const item = github.projectItem(number);
-      if (item === null || item?.isArchived) continue;
       // Replaying a merge after its deployment must not re-add the label.
       const latest = hasPendingLabel(issue) ? null : github.latestProductionRun();
       const pending = !latest || remainingRevisions(github, pulls, productionRevision(github, latest)).length > 0;
       const label = pending && !hasPendingLabel(issue) ? 'add' : 'keep';
-      const project = item?.status === 'Done' ? 'keep Done' : 'set Done';
-      plans.push({ issue: number, pr: pr.number, mergeSha: pr.merge_commit_sha,
-        project, projectStatus: item?.status ?? null, label });
+      const state = issue.state === 'open' ? 'close as completed' : 'keep completed';
+      plans.push({ issue: number, pr: pr.number, mergeSha: pr.merge_commit_sha, state, label });
       if (apply) {
-        if (!item) throw new Error('Project write access is required.');
-        if (project === 'set Done') github.setDone(item.id);
+        if (issue.state === 'open') github.closeIssue(number);
         if (label === 'add') github.addLabel(number);
       }
     }
@@ -141,17 +137,10 @@ export function trackHostingTickets(github, { phase, prNumber, runId, pilotIssue
   return plans;
 }
 
-export function createGitHub({ apply, phase }, execute = execFileSync) {
-  const projectToken = process.env.QS_HOSTING_TICKET_PROJECT_TOKEN;
-  if (apply && phase === 'merge' && !projectToken) {
-    throw new Error('Set QS_HOSTING_TICKET_PROJECT_TOKEN before enabling merge writes.');
-  }
-  const env = { ...process.env };
-  delete env.QS_HOSTING_TICKET_PROJECT_TOKEN;
-  const projectEnv = projectToken ? { ...env, GH_TOKEN: projectToken } : env;
-  function api(args, auth = env) {
+export function createGitHub(execute = execFileSync) {
+  function api(args) {
     const output = execute('gh', ['api', '--hostname', 'github.com', ...args], {
-      encoding: 'utf8', env: auth, maxBuffer: 16 * 1024 * 1024,
+      encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
     });
     return output ? JSON.parse(output) : null;
   }
@@ -162,49 +151,13 @@ export function createGitHub({ apply, phase }, execute = execFileSync) {
     const result = api(['--method', 'GET', '--paginate', '--slurp', `repos/${REPO}/${path}`]);
     return result.flatMap(page => key ? page[key] : page);
   }
-  function projectGraphQL(query, fields) {
-    const variables = Object.entries(fields).flatMap(([name, value]) => [
-      typeof value === 'number' ? '-F' : '-f', `${name}=${value}`,
-    ]);
-    return api(['graphql', '-f', `query=${query}`, ...variables], projectEnv).data;
-  }
-  const project = () => projectGraphQL(`query {
-    user(login: "jimmykane") { projectV2(number: 2) { id field(name: "Status") {
-      ... on ProjectV2SingleSelectField { id options { id name } }
-    } } }
-  }`, {}).user.projectV2;
   return {
     read, pages,
     latestProductionRun: () => read(`actions/workflows/${HOSTING_WORKFLOW.split('/').at(-1)}/runs?branch=main&event=push&status=success&per_page=1`)
       .workflow_runs[0]?.id,
-    projectItem(number) {
-      // The repository token can preview issue labels. A local login or project token can also read Project 2.
-      if (process.env.GITHUB_ACTIONS === 'true' && !projectToken) return undefined;
-      const result = projectGraphQL(`query($number: Int!) {
-        repository(owner: "jimmykane", name: "quantified-self") { issue(number: $number) {
-          projectItems(first: 50, includeArchived: true) {
-            pageInfo { hasNextPage }
-            nodes { id isArchived project { number owner { ... on User { login } } }
-              fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
-            }
-          }
-        } }
-      }`, { number });
-      const items = result.repository.issue.projectItems;
-      const item = items.nodes.find(node => node.project.number === 2 && node.project.owner.login === 'jimmykane');
-      if (!item && items.pageInfo.hasNextPage) throw new Error(`Project 2 membership could not be resolved for #${number}.`);
-      return item ? { id: item.id, isArchived: item.isArchived, status: item.fieldValueByName?.name } : null;
-    },
-    setDone(item) {
-      const { id, field } = project();
-      const option = field.options.find(choice => choice.name === 'Done');
-      if (!option) throw new Error('Project 2 has no Done status.');
-      projectGraphQL(`mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
-        updateProjectV2ItemFieldValue(input: {
-          projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option }
-        }) { projectV2Item { id } }
-      }`, { project: id, item, field: field.id, option: option.id });
-    },
+    closeIssue: number => api([
+      '--method', 'PATCH', `repos/${REPO}/issues/${number}`, '-f', 'state=closed', '-f', 'state_reason=completed',
+    ]),
     addLabel: number => api(['--method', 'POST', `repos/${REPO}/issues/${number}/labels`, '-f', `labels[]=${RELEASE_LABEL}`]),
     removeLabel: number => api(['--method', 'DELETE', `repos/${REPO}/issues/${number}/labels/${encodeURIComponent(RELEASE_LABEL)}`]),
   };
@@ -219,6 +172,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const options = { phase: positionals[0], prNumber: values.pr === undefined ? undefined : Number(values.pr),
     runId: values.run === undefined ? undefined : Number(values.run),
     pilotIssue: values['pilot-issue'] === undefined ? undefined : Number(values['pilot-issue']), apply: values.apply ?? false };
-  const plans = trackHostingTickets(createGitHub(options), options);
+  const plans = trackHostingTickets(createGitHub(), options);
   console.log(JSON.stringify({ mode: options.apply ? 'apply' : 'dry-run', phase: options.phase, plans }, null, 2));
 }
