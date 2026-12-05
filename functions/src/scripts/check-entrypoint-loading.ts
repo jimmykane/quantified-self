@@ -12,7 +12,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 202;
+const EXPECTED_FULL_EXPORT_COUNT = 203;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 const ACCOUNT_CLEANUP_SECRETS = [
   'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
@@ -345,7 +345,7 @@ interface DiscoveredEndpoint {
   scheduleTrigger?: { schedule?: string; timeZone?: string; retryConfig?: Record<string, unknown> };
   eventTrigger?: {
     eventType?: string;
-    eventFilters?: { document?: string };
+    eventFilters?: { document?: string; database?: string };
     eventFilterPathPatterns?: { document?: string };
     retry?: boolean;
   };
@@ -449,6 +449,8 @@ function probe(targetArgument: string): void {
       || path.includes('/lib/functions/src/reparse/')
       || path.endsWith('/lib/functions/src/stripe/billing/handlers.js')
     )) return true;
+    if (runtimeTarget === 'processMailOutbox' && (path.includes('/node_modules/@sports-alliance/sports-lib/')
+      || path.includes('/node_modules/@google-cloud/tasks/') || path.includes('/lib/functions/src/admin/'))) return true;
     if (runtimeTarget === 'observeDerivedMetricsHealth' && (
       path.includes('/node_modules/@sports-alliance/sports-lib/')
       || path.includes('/node_modules/@google-cloud/tasks/')
@@ -617,7 +619,7 @@ async function check(): Promise<void> {
   for (const target of [
     canaryTarget,
     'generateDayWorkout', 'assistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
-    'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
+    'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
     ...Object.keys(BILLING_SUPPORT_TARGET_METADATA),
     'impersonateUser',
@@ -663,7 +665,7 @@ async function check(): Promise<void> {
 
   for (const target of [
     'generateDayWorkout', 'assistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
-    'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
+    'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
     'linkExistingStripeCustomer',
     ...Object.keys(BILLING_SUPPORT_TARGET_METADATA),
@@ -710,8 +712,9 @@ async function check(): Promise<void> {
       ? 'gcfv1' : billingSupport?.platform || 'gcfv2';
     assert(endpoint?.platform === expectedPlatform, `${target} runtime generation changed.`);
     assert(endpoint.entryPoint === target.replace(/-/g, '.'), `${target} entrypoint metadata changed.`);
+    const west3 = BILLING_TARGETS.includes(target) || ['sendRegistrationWelcomeEmail', 'processMailOutbox'].includes(target);
     assert(
-      arraysEqual(endpoint.region || [], [billingSupport?.region || (BILLING_TARGETS.includes(target) || target === 'sendRegistrationWelcomeEmail' ? 'europe-west3' : 'europe-west2')]),
+      arraysEqual(endpoint.region || [], [billingSupport?.region || (west3 ? 'europe-west3' : 'europe-west2')]),
       `${target} region metadata changed.`,
     );
     const secretKeys = (endpoint.secretEnvironmentVariables || [])
@@ -1042,6 +1045,13 @@ async function check(): Promise<void> {
         assert(isDefaultRuntimeValue(endpoint.timeoutSeconds)
           && endpoint.callableTrigger !== undefined, `${target} callable trigger changed.`);
       }
+    } else if (target === 'processMailOutbox') {
+      assert(endpoint.availableMemoryMb === 256 && endpoint.timeoutSeconds === 120, `${target} runtime configuration changed.`);
+      assert(arraysEqual(secretKeys, ['MAIL_OUTBOX_SMTP']), `${target} secret bindings changed.`);
+      assert(endpoint.eventTrigger?.eventType === 'google.cloud.firestore.document.v1.written'
+        && endpoint.eventTrigger.eventFilterPathPatterns?.document === 'mail/{mailId}'
+        && endpoint.eventTrigger.eventFilters?.database === '(default)'
+        && endpoint.eventTrigger.retry === false, `${target} Firestore trigger changed.`);
     } else if (MARKETING_TARGETS.has(target)) {
       const expectedMemory = target === 'trackMarketingDelivery' || target === 'marketingUnsubscribe'
         ? 256 : 512;

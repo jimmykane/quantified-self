@@ -77,6 +77,22 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    it('keeps mail, templates and sender ownership private even from a signed-in admin', async () => {
+        const paths = ['mail/private-mail', 'email_templates/private-template', 'configuration/mailDelivery'];
+        await testEnv.withSecurityRulesDisabled(async context => {
+            for (const path of paths) await context.firestore().doc(path).set({ state: 'synthetic' });
+        });
+        for (const context of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext('owner'),
+            testEnv.authenticatedContext('admin', { admin: true })]) {
+            for (const path of paths) {
+                const ref = context.firestore().doc(path);
+                await assertFails(ref.get());
+                await assertFails(ref.set({ owner: 'native' }));
+                await assertFails(ref.delete());
+            }
+        }
+    });
+
     describe('Server-owned inactivity retention', () => {
         it('keeps episodes and raw runtime control private, and rejects incomplete activation writes', async () => {
             const paths = ['users/owner/inactivityRetention/state', 'users/owner/inactivityRetention/state/children/one',

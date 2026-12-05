@@ -271,6 +271,88 @@ npm --prefix functions run test-emails -- controlled-inbox@example.com --project
 
 Inline mode compiles the local subjects, HTML, plaintext, and partials before writing each message to the `mail` collection. It does not read or modify `email_templates`, and `development_update` remains excluded. The command uses Application Default Credentials and requires `--project` so the write target is explicit; authenticate with `gcloud auth application-default login` or an approved service-account impersonation flow before running it. Because inline mode bypasses the extension's Firestore template lookup and Handlebars rendering, run at least one template-based smoke test after seeding as part of the final rollout.
 
+## Managed extension cutover and rollback
+
+The installed `firebase/firestore-send-email@0.2.10` remains the sender until an approved ownership transfer. The
+repository-owned `processMailOutbox` is a Gen 2 Firestore write trigger in `europe-west3` for `(default)/mail/{mailId}`.
+Mail producers keep their current document IDs, expiry and UID ownership. It uses `email_templates` and the existing
+SMTP transport, including document sender/reply overrides, `users` email lookups for explicit recipient UID lists and
+inline marketing headers. `SUCCESS` means the provider accepted at least one recipient. Acceptance records carry the
+accepted, rejected and pending lists so inactivity notices still require the intended single complete acceptance.
+The worker accepts the app's template/inline contract and inline attachment content. Before staging, confirm that any
+additional operator-only payloads fit that contract. File and URL attachment loading is disabled. Authentication email
+is handled by Firebase Auth. This backend change adds no user actions or MCP/Assistant surface, so existing Help applies.
+
+`configuration/mailDelivery` is server-only. Until it has `owner: "native"` and a valid Firestore `nativeSince` timestamp,
+the new worker makes no delivery writes and opens no transport. `owner: "paused"` stops new native claims and provider
+admissions. `owner: "extension"` records legacy ownership for the handoff script. The managed extension does not consult
+this document. Every native activation uses a new server timestamp. The worker claims a current revision once, checks
+account deletion and expiry, and commits a private attempt ID and provider-start time before SMTP. For an explicit
+rejection it records `ERROR`. If an SMTP acknowledgement or the completion write is uncertain, it retains the
+`PROCESSING` attempt for reconciliation even after its lease expires. Use the private `delivery.nativeAttemptId` as the
+Message-ID local part at `quantified-self.io` when checking provider receipts. A known acceptance needs its real provider
+outcome recorded on the original document, under an approved revision-checked repair. A confirmed non-acceptance can be
+recorded as `ERROR` under that same control before using the existing explicit retry path. Unresolved attempts stay held.
+
+### Staging and production gates
+
+1. Inventory the installed instance, exact trigger filter, active revision, invocation timeout, SMTP provider/settings,
+   template catalog and pre-cutover queue/monitoring baseline. Keep extension config and the recovery inventory outside
+   all checkouts. Rehearse parking and restoring the same extension version in an isolated project with synthetic mail;
+   verify trigger provisioning, the drain bound, and recovery with a mail written during the gap. If parking the old
+   trigger at an unused collection cannot be verified, stop before altering production routing.
+2. With deployment approval, provision the bound [SMTP secret](function-secret-management.md#managed-inventory) and deploy
+   just the new worker with the ownership control absent or paused. Verify trigger path, region, deployed revision,
+   secret binding and the existing direct Alerts channel. Prepare the email monitoring bundle for the new service; it
+   includes both senders during the rollback window. Use `node tools/email-monitoring/cli.mjs --project=quantified-self-io`
+   to preview. A monitoring apply and readback use the existing independent channel and require separate approval.
+
+   ```bash
+   npm run firebase -- deploy --only functions:processMailOutbox --project quantified-self-io
+   ```
+
+3. With cutover approval, pause campaign starts/runs and manual retries and record the start of the UTC handoff window.
+   Transactional producers can keep writing. Reconfigure only `firestore-send-email` to watch a dedicated, empty,
+   server-only parking collection. Verify actual trigger filters and the old revision's quiescence. Allow the verified
+   invocation timeout from the last possible legacy admission and inspect active processing/leases before transferring
+   ownership. Confirm that no legacy revision can still submit `mail` records. Keep the parked instance installed.
+   Set `owner: "native"` with the server timestamp and record the end of the gap. Use the procedure below to recover
+   confirmed unsent rows. A Firestore trigger change does not replay writes made during the gap.
+4. With separate controlled-send approval, use a single template-based smoke test and a single inline admin marketing
+   test at a controlled inbox. Match operator-visible provider receipts, one copy of each message, sender and reply-to,
+   HTML/text, unsubscribe headers, Firestore terminal state and marketing tracking. After both canaries and the first
+   monitoring observations pass, resume approved campaign operations. Check outbox age and accepted/error signals for
+   24 hours including a normal send window. A duplicate, payload mismatch, sustained backlog or missing
+   telemetry halts rollout. Capture sanitized evidence keyed to the deployed commit. After a successful observation
+   window, separately approve uninstalling just the parked instance and coordinate removal of its `firebase.json`
+   declaration and env from source so a later extension deployment cannot reinstall it. Complete retirement before
+   the March 31, 2027 [Extensions management sunset](https://firebase.google.com/docs/extensions/faq-and-troubleshooting).
+
+### Handoff reconciliation and rollback
+
+Review the exact UTC handoff window and save a private batch of at most 25 confirmed first-attempt candidates outside
+all checkouts. Each JSON array element has `id`, `seconds` and `nanoseconds` from the exact observed Firestore update
+revision. The script previews by default, prints aggregate counts, and only signals current, unexpired `PENDING`
+without any attempt or delivery evidence, or legacy mail without delivery metadata in the reviewed window. Inspect
+skipped, in-flight and provider-ambiguous records separately. `--apply --confirm-project=quantified-self-io` requires
+separate write/send approval. A signal updates only a timestamp on the existing revision, preserving the ID and
+payload. A changed revision requires review before another signal. The example uses shell variables for the recorded
+UTC endpoints and the private inventory file.
+
+```bash
+node functions/lib/functions/src/scripts/reconcile-mail-handoff.js \
+  --project=quantified-self-io --owner=native --file="$MAIL_HANDOFF_FILE" \
+  --from="$MAIL_HANDOFF_START" --until="$MAIL_HANDOFF_END"
+```
+
+To roll back while the extension is parked, set `owner: "paused"`, record the rollback window, and wait through the
+verified native timeout and reconcile active/ambiguous attempts against the provider. Keep routing paused if an
+attempt that the legacy sender could retry remains unresolved. Restore the legacy trigger to `mail`, verify the exact
+filter and legacy activity, and set `owner: "extension"`. Dry-run the rollback window with `--owner=extension` and
+signal only reviewed, confirmed unsent revisions. Verify results before resuming campaigns. After uninstall, retain
+the queue and redeploy the last verified native build with the same control and delivery contract. Terminal and
+uncertain mail is excluded from automatic recovery. No part of this runbook grants live mutation authority.
+
 ## Firebase Authentication templates
 
 Keep magic-link and password-reset delivery in Firebase Authentication. This preserves Firebase's one-time action-code handling, expiry, abuse protections, and existing client SDK flow.
