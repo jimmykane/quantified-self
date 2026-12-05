@@ -2,6 +2,7 @@ import { getUserChartDataTypesToUse } from '../../../helpers/app-chart-data-type
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -2394,6 +2395,56 @@ describe('EventCardChartComponent', () => {
     component.onZoomRangeChange({ start: -10, end: 40 });
 
     expect(component.zoomRange).toEqual({ start: 0, end: 40 });
+  });
+
+  it('steps back through completed zooms from the toolbar and updates every linked panel', async () => {
+    mockUserService.getUserChartDataTypesToUse.mockReturnValue([DataPower.type, DataHeartRate.type]);
+    vi.mocked(eventDataHelper.buildEventChartPanels).mockReturnValue([chartPanel(DataPower.type), chartPanel(DataHeartRate.type)]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const panels = fixture.debugElement.queryAll(By.css('app-event-card-chart-panel'));
+    expect(panels).toHaveLength(3);
+    const [, metricPanel] = panels;
+    const actions = fixture.debugElement.query(By.css('app-event-card-chart-actions'));
+    const wide = { start: 10, end: 90 };
+    const narrow = { start: 30, end: 60 };
+    component.selectedRange = { start: 35, end: 45 };
+    const version = component.zoomHistoryVersion;
+
+    metricPanel.triggerEventHandler('zoomRangeChange', wide);
+    expect(component.hasPreviousZoom).toBe(false);
+    metricPanel.triggerEventHandler('zoomGestureEnd', { previousRange: null, range: wide, version });
+    metricPanel.triggerEventHandler('zoomRangeChange', narrow);
+    metricPanel.triggerEventHandler('zoomGestureEnd', { previousRange: wide, range: narrow, version });
+
+    actions.triggerEventHandler('previousZoom');
+    fixture.detectChanges();
+    expect(component.zoomRange).toEqual(wide);
+    expect(panels.map(panel => panel.properties['sharedZoomRange'])).toEqual([wide, wide, wide]);
+    actions.triggerEventHandler('previousZoom');
+    fixture.detectChanges();
+    expect(component.zoomRange).toBeNull();
+    expect(panels.map(panel => panel.properties['sharedZoomRange'])).toEqual([null, null, null]);
+    expect(component.selectedRange).toEqual({ start: 35, end: 45 });
+    expect(component.hasPreviousZoom).toBe(false);
+    actions.triggerEventHandler('previousZoom');
+    expect(mockHaptics.selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears history on reset and rejects a late gesture from before the reset', () => {
+    component.xDomain = { start: 0, end: 100 };
+    const range = { start: 10, end: 90 };
+    const version = component.zoomHistoryVersion;
+    component.onZoomRangeChange(range);
+    component.onZoomGestureEnd({ previousRange: null, range, version });
+
+    component.onResetChartStateRequested();
+    component.onZoomGestureEnd({ previousRange: range, range: null, version });
+
+    expect(component.zoomRange).toBeNull();
+    expect(component.hasPreviousZoom).toBe(false);
   });
 
   it('exposes active zoom state only when a non-null zoom range exists', () => {
