@@ -12,17 +12,17 @@ type NativeBridge = {
   nativePromise?: (plugin: string, method: string, options: object) => Promise<NativeResult>;
 };
 
-async function callNative(method: string): Promise<NativeResult> {
+async function callNative(method: string, options = {}): Promise<NativeResult> {
   const bridge = (globalThis as typeof globalThis & { Capacitor?: NativeBridge }).Capacitor;
   if (globalThis.location?.origin !== 'https://localhost'
       || bridge?.getPlatform?.() !== 'android' || !bridge.nativePromise) {
     throw new Error('Android Firebase setup required.');
   }
-  return bridge.nativePromise('HostedFirebase', method, {});
+  return bridge.nativePromise('HostedFirebase', method, options);
 }
 
-export async function androidBetaAppCheckToken(): Promise<{ token: string; expireTimeMillis: number }> {
-  const { token, expireTimeMillis } = await callNative('appCheckToken');
+export async function androidBetaAppCheckToken(forceRefresh = false): Promise<{ token: string; expireTimeMillis: number }> {
+  const { token, expireTimeMillis } = await callNative('appCheckToken', { forceRefresh });
   if (typeof token !== 'string' || !token || typeof expireTimeMillis !== 'number'
       || !Number.isFinite(expireTimeMillis) || expireTimeMillis <= Date.now()) {
     throw new Error('Android Firebase App Check setup required.');

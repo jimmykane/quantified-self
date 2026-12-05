@@ -36,7 +36,6 @@ public final class HostedFirebasePlugin extends Plugin {
     private static final String PROJECT = "quantified-self-io";
     private static final String APP_NAME = "qs-android-hosted";
     private Provisioning provisioning;
-    private FirebaseAppCheck appCheck;
 
     private record Provisioning(String appId, String apiKey, String clientId, String uid, String subject) {
         static Provisioning read(File file) throws IOException, JSONException {
@@ -168,17 +167,8 @@ public final class HostedFirebasePlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (!requireSetup(call)) return;
             try {
-                if (appCheck == null) {
-                    FirebaseOptions options = new FirebaseOptions.Builder()
-                        .setApplicationId(provisioning.appId())
-                        .setApiKey(provisioning.apiKey())
-                        .setProjectId(PROJECT)
-                        .build();
-                    FirebaseApp app = FirebaseApp.initializeApp(getContext(), options, APP_NAME);
-                    appCheck = FirebaseAppCheck.getInstance(app);
-                    appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
-                }
-                appCheck.getAppCheckToken(false).addOnCompleteListener(task -> {
+                boolean forceRefresh = Boolean.TRUE.equals(call.getBoolean("forceRefresh"));
+                getOrInitializeAppCheck().getAppCheckToken(forceRefresh).addOnCompleteListener(task -> {
                     if (!allowFromApp(call)) return;
                     if (!task.isSuccessful() || task.getResult() == null) {
                         call.reject("This device could not verify with Firebase App Check.", "android-beta/app-check");
@@ -193,5 +183,23 @@ public final class HostedFirebasePlugin extends Plugin {
                 call.reject("This device could not verify with Firebase App Check.", "android-beta/app-check");
             }
         });
+    }
+
+    private FirebaseAppCheck getOrInitializeAppCheck() {
+        // A recreated Activity can create a new plugin while the process still owns its Firebase app.
+        for (FirebaseApp app : FirebaseApp.getApps(getContext())) {
+            if (APP_NAME.equals(app.getName())) {
+                return FirebaseAppCheck.getInstance(app);
+            }
+        }
+        FirebaseOptions options = new FirebaseOptions.Builder()
+            .setApplicationId(provisioning.appId())
+            .setApiKey(provisioning.apiKey())
+            .setProjectId(PROJECT)
+            .build();
+        FirebaseApp app = FirebaseApp.initializeApp(getContext(), options, APP_NAME);
+        FirebaseAppCheck appCheck = FirebaseAppCheck.getInstance(app);
+        appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
+        return appCheck;
     }
 }

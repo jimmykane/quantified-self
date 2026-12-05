@@ -126,7 +126,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       }
 
       const provider = isAndroidBeta
-        ? new CustomProvider({ getToken: androidBetaAppCheckToken })
+        ? new CustomProvider({ getToken: () => androidBetaAppCheckToken(true) })
         : new ReCaptchaV3Provider(environment.firebase.recaptchaSiteKey);
       if (!isAndroidBeta) (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = !environment.production && !environment.beta;
       const diagnostics = inject(AppCheckDiagnosticsService);
