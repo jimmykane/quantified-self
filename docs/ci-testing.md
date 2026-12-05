@@ -224,6 +224,32 @@ a GitHub release. Functions deployment remains available through the separate `D
 which tests a commit contained in `main` before deploying Functions. Firestore rules/indexes and Storage rules require
 a separately approved manual deployment.
 
+### Hosting ticket tracking
+
+For a Hosting-only PR that finishes a ticket, put `Completes #123` and `Release target: hosting` on separate
+lines in the PR description. Repeat the completion line for each issue the PR finishes. The issue must already
+be on Quantified Self IO. A merge to `develop` sets its status to **Done** and adds `awaiting release`.
+A successful production Hosting run removes that label once the deployed revision contains every tracked PR's
+merge commit. Keep commit ancestry when promoting `develop` to `main`. Track tickets that also require Functions,
+rules, data work, or other rollout steps separately.
+
+The tracking workflow runs independently of deployment and tagging. It previews changes until the repository
+variable `QS_HOSTING_TICKET_TRACKING_WRITES` is set to `true`. Before setting it, add the Actions secret
+`QS_HOSTING_TICKET_PROJECT_TOKEN` with Project write access to the user-owned board. Issue label edits use the
+repository's Actions token. The workflow loads its script from `main`, so it starts tracking once that branch
+contains the automation.
+
+Run either phase locally with Node 22 and GitHub CLI authentication. The local merge preview needs read access to
+Project 2. Use the production workflow's run ID for a release preview.
+
+```bash
+node tools/hosting-ticket-tracking.mjs merge --pr "$pr_number"
+node tools/hosting-ticket-tracking.mjs release --run "$production_run_id"
+```
+
+For a read-only pilot on a legacy PR with a `Refs #123` line, add `--pilot-issue 123` and supply its PR number
+through `--pr` in both phases. Rerun the tracking workflow if GitHub rejects an update.
+
 ## CodeQL routing
 
 CodeQL keeps push scans for `main`, `develop` and `feature/**`, plus its existing weekly scan of the default branch.
