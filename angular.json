@@ -168,6 +168,20 @@
                 }
               ]
             },
+            "android-poc": {
+              "optimization": true,
+              "sourceMap": false,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.android-poc.ts"
+                },
+                {
+                  "replace": "src/environments/mapbox-token.ts",
+                  "with": "src/environments/mapbox-token.local.ts"
+                }
+              ]
+            },
             "billing-test": {
               "fileReplacements": [
                 {

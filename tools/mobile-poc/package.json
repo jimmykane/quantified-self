@@ -1,0 +1,18 @@
+{
+  "name": "quantified-self-mobile-poc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "android": "node android.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/core": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0"
+  }
+}

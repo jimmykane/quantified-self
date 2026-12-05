@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { mobilePocPorts, mobilePocProject } from 'app/firebase/local-emulator-profile';
 import { FirebaseApp } from 'app/firebase/app';
 import { Auth } from 'app/firebase/auth';
 import { FUNCTIONS_MANIFEST } from '@shared/functions-manifest';
@@ -99,7 +100,9 @@ export class AppFitUploadService {
 
         const idToken = await this.auth.currentUser.getIdToken();
         throwIfExpired();
-        const appCheckToken = await this.appCheckReadiness.getToken();
+        const appCheckToken = this.app.options.projectId === mobilePocProject && this.shouldUseFunctionsEmulator()
+            ? undefined
+            : await this.appCheckReadiness.getToken();
         throwIfExpired();
 
         const projectID = this.app.options.projectId;
@@ -117,10 +120,10 @@ export class AppFitUploadService {
 
         const headers = new Headers({
             'Authorization': `Bearer ${idToken}`,
-            'X-Firebase-AppCheck': appCheckToken,
             'X-File-Extension': normalizedExtension,
             'Content-Type': 'application/octet-stream',
         });
+        if (appCheckToken) headers.set('X-Firebase-AppCheck', appCheckToken);
 
         const trimmedOriginalFilename = originalFilename?.trim();
         if (trimmedOriginalFilename) {
@@ -163,7 +166,10 @@ export class AppFitUploadService {
 
     private resolveUploadFunctionUrl(region: string, functionName: string, projectID: string): string {
         if (this.shouldUseFunctionsEmulator()) {
-            return `http://${AppFitUploadService.LOCAL_FUNCTIONS_EMULATOR_HOST}:${AppFitUploadService.LOCAL_FUNCTIONS_EMULATOR_PORT}/${projectID}/${region}/${functionName}`;
+            const port = projectID === mobilePocProject
+                ? mobilePocPorts.functions
+                : AppFitUploadService.LOCAL_FUNCTIONS_EMULATOR_PORT;
+            return `http://${AppFitUploadService.LOCAL_FUNCTIONS_EMULATOR_HOST}:${port}/${projectID}/${region}/${functionName}`;
         }
 
         return `https://${region}-${projectID}.cloudfunctions.net/${functionName}`;

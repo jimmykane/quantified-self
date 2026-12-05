@@ -46,6 +46,23 @@
           </button>
           <a mat-button routerLink="/help" fragment="troubleshooting" appHapticTap>Browser verification help</a>
         </div>
+        } @else if (mobilePoc) {
+        <form class="email-section" (ngSubmit)="signInToMobilePoc()">
+          <h2 class="title">Sign in</h2>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Demo email</mat-label>
+            <input matInput type="email" name="email" [(ngModel)]="email" autocomplete="username" required>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Demo password</mat-label>
+            <input matInput type="password" name="password" [(ngModel)]="mobilePocPassword" autocomplete="current-password" required>
+          </mat-form-field>
+          @if (mobilePocLoginError) {
+          <p role="alert">Could not sign in to the local emulator.</p>
+          }
+          <button mat-raised-button type="submit" class="action-button qs-mat-primary"
+            [disabled]="!email || !mobilePocPassword || isLoading">Sign in</button>
+        </form>
         } @else {
 
         <!-- Email Link Sign In -->

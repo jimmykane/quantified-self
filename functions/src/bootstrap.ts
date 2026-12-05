@@ -80,10 +80,12 @@ export function initializeFirebase(): void {
   if (initialized) return;
 
   if (admin.apps.length === 0) {
+    const projectId = process.env.GCLOUD_PROJECT;
+    const mobilePoc = projectId === 'demo-qs-mobile' && process.env.FUNCTIONS_EMULATOR === 'true';
     admin.initializeApp({
-      projectId: process.env.GCLOUD_PROJECT,
-      databaseURL: `https://${process.env.GCLOUD_PROJECT}.firebaseio.com`,
-      storageBucket: PRIMARY_STORAGE_BUCKET,
+      projectId,
+      databaseURL: `https://${projectId}.firebaseio.com`,
+      storageBucket: mobilePoc ? 'demo-qs-mobile.appspot.com' : PRIMARY_STORAGE_BUCKET,
     });
   }
 
