@@ -162,7 +162,7 @@ interface InsightItem {
           </div>
         </div>
         <div class="metric-card-content">
-          <div class="rr-table-region qs-scrollbar" tabindex="0" role="region" aria-label="R–R and HRV recording comparison">
+          <div class="rr-table-region" tabindex="0" role="region" aria-label="R–R and HRV recording comparison">
             <table class="rr-summary-table">
               <thead>
                 <tr>

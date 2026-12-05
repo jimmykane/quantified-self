@@ -10,7 +10,6 @@
 @use 'styles/panels';
 @use 'styles/icons';
 @use 'styles/app-loader';
-@use 'styles/scrollbars';
 @use 'styles/dashboard-charts';
 
 /* Bundle app fonts locally to avoid runtime dependency on external font CDNs. */
@@ -584,9 +583,6 @@ mat-table {
   display: inline-block;
 }
 
-/* Shared thin scrollbars apply to every surface, not just opted-in panels. */
-@include scrollbars.global(mat.get-theme-color($app-dark-theme, on-surface));
-
 /* Bottom Sheet Overrides
    Style the sheet once via the Material host class to avoid double-stacking when a panelClass is also present.
 */
@@ -1103,7 +1099,6 @@ tr.mat-row:focus,
   max-width: min(320px, calc(100vw - 24px)) !important;
 }
 
-/* Select/autocomplete surfaces share the global scrollbar skin automatically. */
 .mat-mdc-select-panel {
   --mat-select-panel-background-color: var(--qs-overlay-surface);
   background: var(--qs-overlay-surface) !important;

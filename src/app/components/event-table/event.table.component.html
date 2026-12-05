@@ -138,7 +138,7 @@
 
   <div class="activity-table-region" [attr.aria-busy]="tableIsLoading">
     @if (tableIsLoading) { <mat-progress-bar class="activity-table-progress" mode="indeterminate" [attr.aria-label]="showInitialLoading ? 'Loading activities' : 'Updating activities'"></mat-progress-bar> }
-    <div class="table-wrapper qs-scrollbar" tabindex="0" role="region" aria-label="Activity table">
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Activity table">
       <table mat-table [attr.inert]="tableIsLoading ? '' : null" [dataSource]="showInitialLoading ? loadingRows : renderedRows$" [trackBy]="trackByEventId" matSort [matSortActive]="tableSortActive"
         [matSortDirection]="tableSortDirection" matSortDisableClear>
         @for (column of displayedColumns; track column; let isFirst = $first; let isLast = $last) {
