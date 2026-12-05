@@ -1,7 +1,7 @@
 import { mapboxAccessToken } from './mapbox-token';
 
 export const environment = {
-  appVersion: 'android-poc',
+  appVersion: 'android-demo',
   supportEmail: 'support@quantified-self.io',
   appUrl: 'https://localhost',
   production: false,

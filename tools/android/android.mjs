@@ -53,7 +53,7 @@ try {
   writeFileSync(join(root, 'src/environments/mapbox-token.android.ts'),
     'export const mapboxAccessToken = ' + JSON.stringify(token) + ';\n', { mode: 0o600 });
   const output = 'dist/android-' + profile;
-  const config = profile === 'demo' ? 'android-poc' : 'android-beta';
+  const config = profile === 'demo' ? 'android-demo' : 'android-beta';
   run(process.execPath, [join(root, 'node_modules/@angular/cli/bin/ng.js'),
     'build', '--configuration=' + config, '--output-path=' + output]);
 
@@ -71,28 +71,29 @@ try {
 }
 
 function buildApk(web) {
-  const android = join(tool, 'android');
+  const android = join(root, 'android');
   const assets = join(android, 'app/build/qs-assets', profile);
   rmSync(assets, { recursive: true, force: true });
   mkdirSync(assets, { recursive: true });
   cpSync(web, join(assets, 'public'), { recursive: true });
-  const config = JSON.parse(readFileSync(join(tool, 'capacitor.config.json'), 'utf8'));
+  const config = JSON.parse(readFileSync(join(root, 'capacitor.config.json'), 'utf8'));
   config.appId = packageIds[profile];
-  if (profile === 'beta') {
-    config.appName = 'Quantified Self Beta';
-    config.loggingBehavior = 'none';
-    config.android.allowMixedContent = false;
-    config.android.webContentsDebuggingEnabled = false;
-    config.server.cleartext = false;
+  config.webDir = 'dist/android-' + profile + '/browser';
+  if (profile === 'demo') {
+    config.appName = 'Quantified Self Dev';
+    config.loggingBehavior = 'debug';
+    config.android.allowMixedContent = true;
+    config.android.webContentsDebuggingEnabled = true;
+    config.server.cleartext = true;
   }
   writeFileSync(join(assets, 'capacitor.config.json'), JSON.stringify(config));
   writeFileSync(join(assets, 'capacitor.plugins.json'), '[]');
 
   process.env.ANDROID_HOME = androidSdk;
-  const cachedGradle = process.env.QS_MOBILE_POC_GRADLE_9_4;
+  const cachedGradle = process.env.QS_ANDROID_GRADLE_9_4 ?? process.env.QS_MOBILE_POC_GRADLE_9_4;
   const task = profile === 'demo' ? ':app:assembleDemoDebug' : ':app:assembleBetaDebug';
   run(cachedGradle ?? './gradlew', [
-    ...(cachedGradle ? ['--offline'] : []), '-I', join(tool, 'gradle-9.4-compat.gradle'), task,
+    ...(cachedGradle ? ['--offline'] : []), task,
   ], android);
   const compiled = join(android, 'app/build/outputs/apk', profile, 'debug', 'app-' + profile + '-debug.apk');
   const signature = inspectApk(compiled);
@@ -111,7 +112,7 @@ function buildApk(web) {
 
   const selected = getAndroidDevice(device);
   if (profile === 'demo') {
-    const { emulators } = JSON.parse(readFileSync(join(root, 'firebase.mobile-poc.json'), 'utf8'));
+    const { emulators } = JSON.parse(readFileSync(join(root, 'firebase.android-demo.json'), 'utf8'));
     for (const service of ['auth', 'firestore', 'storage', 'functions']) {
       const port = 'tcp:' + emulators[service].port;
       run(selected.adb, [...selected.args, 'reverse', port, port]);

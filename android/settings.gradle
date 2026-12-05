@@ -1,0 +1,10 @@
+rootProject.name = 'QuantifiedSelfAndroid'
+include ':app', ':capacitor-android'
+project(':capacitor-android').projectDir = file('../tools/android/node_modules/@capacitor/android/capacitor')
+
+// Use the same Android Gradle Plugin version for the app and the Capacitor library.
+gradle.beforeProject { project ->
+    project.buildscript.configurations.configureEach {
+        resolutionStrategy.force 'com.android.tools.build:gradle:9.2.1'
+    }
+}

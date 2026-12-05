@@ -5,7 +5,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 
 const projectId = 'demo-qs-mobile';
-const { emulators } = JSON.parse(readFileSync(new URL('../../firebase.mobile-poc.json', import.meta.url), 'utf8'));
+const { emulators } = JSON.parse(readFileSync(new URL('../../firebase.android-demo.json', import.meta.url), 'utf8'));
 const host = service => '127.0.0.1:' + emulators[service].port;
 process.env.FIREBASE_AUTH_EMULATOR_HOST = host('auth');
 process.env.FIRESTORE_EMULATOR_HOST = host('firestore');
