@@ -58,7 +58,9 @@
 
         <!-- Map Section -->
         @if (targetUserID() && hasPositionsFlag()) {
-        @if (selectedActivitiesDebounced().length > 0) {
+        @if (!showBasemap) {
+        <p>Basemap unavailable in this demo build.</p>
+        } @else if (selectedActivitiesDebounced().length > 0) {
         <app-event-card-map [selectedActivities]="selectedActivitiesDebounced()" [targetUserID]="targetUserID()"
           [user]="activeUser" [event]="activeEvent">
         </app-event-card-map>
@@ -98,7 +100,7 @@
         <!-- Laps Section -->
         @if (hasLapsFlag()) {
         <app-event-card-laps [selectedActivities]="selectedActivitiesInstant()" [unitSettings]="userUnitSettings()"
-          [event]="activeEvent" [canCustomize]="isOwner()" [canFocusCharts]="canFocusSwimCharts()"
+          [event]="activeEvent" [canCustomize]="isOwner() && !androidBeta" [canFocusCharts]="canFocusSwimCharts()"
           [focusedSwimInterval]="swimChartFocus()" (swimIntervalFocus)="onSwimIntervalFocus($event)"
           (swimIntervalFocusCleared)="onSwimIntervalFocusCleared($event)">
         </app-event-card-laps>

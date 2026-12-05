@@ -3,6 +3,7 @@ import { FirebaseApp } from 'app/firebase/app';
 import { Auth } from 'app/firebase/auth';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'app/firebase/functions';
 import { isolatedEmulatorsFor } from 'app/firebase/local-emulator-profile';
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import type { Functions as FirebaseFunctions } from 'firebase/functions';
 import { environment } from '../../environments/environment';
 import { FunctionName, FUNCTIONS_MANIFEST } from '@shared/functions-manifest';
@@ -69,6 +70,7 @@ export class AppFunctionsService {
         data?: RequestData,
         options?: { canExecute: () => boolean; onFailure?: (stage: CallableFailureStage) => void },
     ): Promise<{ data: ResponseData }> {
+        if (isAndroidBeta) throw new Error('This action is unavailable in the Android beta preview.');
         const callable = this.callables.get(functionKey);
         if (!callable) {
             throw new Error(`Function ${functionKey} not initialized`);

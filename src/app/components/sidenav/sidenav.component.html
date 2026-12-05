@@ -6,6 +6,17 @@
   </mat-toolbar-row>
 </mat-toolbar>
 
+@if (androidBeta) {
+<mat-nav-list>
+  @if (user) {
+  <a mat-list-item routerLink="/dashboard" (click)="closeSideNav()">Dashboard</a>
+  <a mat-list-item routerLink="/activities" (click)="closeSideNav()">Activities</a>
+  <button mat-list-item type="button" (click)="logout()">Sign out</button>
+  } @else {
+  <a mat-list-item routerLink="/login" (click)="closeSideNav()">Sign in</a>
+  }
+</mat-nav-list>
+} @else {
 <mat-nav-list>
   <!-- User Profile Section (when logged in) -->
   @if (user) {
@@ -241,3 +252,4 @@
 
 
 </mat-nav-list>
+}

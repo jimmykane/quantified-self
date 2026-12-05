@@ -1,3 +1,4 @@
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import { hasCurrentIntensityPolicy } from '@shared/intensity-zones';
 import { Injectable, inject } from '@angular/core';
 import { Firestore, doc, docData } from 'app/firebase/firestore';
@@ -443,6 +444,7 @@ export class DashboardDerivedMetricsService {
     state: DashboardDerivedMetricsState,
     options?: { force?: boolean } & DashboardDerivedMetricsScopeOptions,
   ): void {
+    if (isAndroidBeta) return;
     const uid = `${user?.uid || ''}`.trim();
     if (!uid) {
       return;

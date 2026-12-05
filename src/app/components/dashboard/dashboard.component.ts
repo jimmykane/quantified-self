@@ -1,3 +1,4 @@
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import type { EventRead } from '@shared/event-read';
 import { Component, DestroyRef, HostListener, OnDestroy, OnInit, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -75,6 +76,7 @@ import type { ConnectionHistoryStatusProjection } from '@shared/connection-histo
 })
 
 export class DashboardComponent implements OnInit, OnDestroy {
+  readonly androidBeta = isAndroidBeta;
   public user: AppUserInterface;
   public targetUser: AppUserInterface;
   public events: EventRead[];

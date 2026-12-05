@@ -1,3 +1,6 @@
+import { mobilePocProject } from 'app/firebase/local-emulator-profile';
+import { environment } from '../../../environments/environment';
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import type { AppUserInterface } from '../../models/app-user.interface';
 import { getUserChartDataTypesToUse } from '../../helpers/app-chart-data-types.helper';
@@ -75,6 +78,8 @@ import { isBenchmarkEvent, isBenchmarkEventForTrainingMetrics } from '@shared/ev
   standalone: false
 })
 export class EventCardComponent implements OnInit {
+  readonly androidBeta = isAndroidBeta;
+  readonly showBasemap = environment.firebase.projectId !== mobilePocProject || !!environment.mapboxAccessToken;
   // Inject services
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);

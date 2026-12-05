@@ -1,3 +1,4 @@
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import { TrainingLoadDialogComponent } from '../training-load/training-load-dialog.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, ChangeDetectorRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -41,6 +42,7 @@ import { resolveUnitAwareDisplayFromValue } from '@shared/unit-aware-display';
 })
 
 export class EventSummaryComponent implements OnChanges {
+  readonly androidBeta = isAndroidBeta;
   @Input() event!: AppEventInterface;
   @Input() user!: User;
   @Input() showType = true;

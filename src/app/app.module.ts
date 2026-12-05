@@ -18,7 +18,8 @@ import { provideAuth, getAuth } from 'app/firebase/auth';
 import { provideFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'app/firebase/firestore';
 import { getApp } from 'app/firebase/app';
 import { provideFunctions, getFunctions } from 'app/firebase/functions';
-import { provideAppCheck, initializeAppCheck, ReCaptchaV3Provider } from 'app/firebase/app-check';
+import { provideAppCheck, initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'app/firebase/app-check';
+import { androidBetaAppCheckToken, isAndroidBeta } from 'app/firebase/android-beta';
 import { providePerformance, getPerformance } from 'app/firebase/performance';
 import { provideAnalytics, initializeAnalytics } from 'app/firebase/analytics';
 import { provideRemoteConfig, getRemoteConfig } from 'app/firebase/remote-config';
@@ -97,7 +98,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     AppRoutingModule,
     ClipboardModule,
     AppShellModule,
-    ServiceWorkerModule.register('ngsw-worker.js', { enabled: environment.production || environment.beta }),
+    ServiceWorkerModule.register('ngsw-worker.js', { enabled: !isAndroidBeta && (environment.production || environment.beta) }),
     MaintenanceComponent,
     ImpersonationBannerComponent
   ],
@@ -124,8 +125,10 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
         return null as unknown as ReturnType<typeof initializeAppCheck>;
       }
 
-      const provider = new ReCaptchaV3Provider(environment.firebase.recaptchaSiteKey);
-      (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = !environment.production && !environment.beta;
+      const provider = isAndroidBeta
+        ? new CustomProvider({ getToken: androidBetaAppCheckToken })
+        : new ReCaptchaV3Provider(environment.firebase.recaptchaSiteKey);
+      if (!isAndroidBeta) (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = !environment.production && !environment.beta;
       const diagnostics = inject(AppCheckDiagnosticsService);
       diagnostics.observeInitialRejections();
       const appCheck = initializeAppCheck(getApp(), { provider, isTokenAutoRefreshEnabled: true });
@@ -170,7 +173,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       return functions;
     }),
     providePerformance(() => {
-      if (isolatedEmulators || !isPlatformBrowser(inject(PLATFORM_ID))) {
+      if (isolatedEmulators || isAndroidBeta || !isPlatformBrowser(inject(PLATFORM_ID))) {
         return null as unknown as ReturnType<typeof getPerformance>;
       }
 
@@ -180,13 +183,13 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       const browser = isPlatformBrowser(inject(PLATFORM_ID));
       const document = inject(DOCUMENT);
       return initializeProductionAnalytics(environment, {
-        isBrowser: browser && !isolatedEmulators,
+        isBrowser: browser && !isolatedEmulators && !isAndroidBeta,
         href: browser ? document.location?.href ?? '' : '',
         referrer: browser ? document.referrer : '',
       }, settings => initializeAnalytics(getApp(), settings)) as ReturnType<typeof initializeAnalytics>;
     }),
     provideRemoteConfig(() => {
-      if (isolatedEmulators || !isPlatformBrowser(inject(PLATFORM_ID))) {
+      if (isolatedEmulators || isAndroidBeta || !isPlatformBrowser(inject(PLATFORM_ID))) {
         return null as unknown as ReturnType<typeof getRemoteConfig>;
       }
 
@@ -212,7 +215,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       }
     },
     provideAppInitializer(() => {
-      if (isolatedEmulators || !isPlatformBrowser(inject(PLATFORM_ID))) {
+      if (isolatedEmulators || isAndroidBeta || !isPlatformBrowser(inject(PLATFORM_ID))) {
         return;
       }
 

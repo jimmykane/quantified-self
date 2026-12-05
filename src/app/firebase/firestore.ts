@@ -14,6 +14,8 @@ import type {
   QuerySnapshot as FirebaseQuerySnapshot
 } from 'firebase/firestore';
 import {
+  addDoc as firebaseAddDoc,
+  deleteDoc as firebaseDeleteDoc,
   getCountFromServer as firebaseGetCountFromServer,
   getDoc as firebaseGetDoc,
   getDocFromServer as firebaseGetDocFromServer,
@@ -21,7 +23,12 @@ import {
   getDocsFromCache as firebaseGetDocsFromCache,
   getDocsFromServer as firebaseGetDocsFromServer,
   onSnapshot as firebaseOnSnapshot,
+  runTransaction as firebaseRunTransaction,
+  setDoc as firebaseSetDoc,
+  updateDoc as firebaseUpdateDoc,
+  writeBatch as firebaseWriteBatch,
 } from 'firebase/firestore';
+import { isAndroidBeta } from './android-beta';
 import { Observable } from 'rxjs';
 import { FirebaseApp } from './app';
 import { installFirestoreHttpResponseGuard } from './firestore-http-response-guard';
@@ -30,11 +37,9 @@ installFirestoreHttpResponseGuard();
 
 export {
   Timestamp,
-  addDoc,
   clearIndexedDbPersistence,
   collection,
   deleteField,
-  deleteDoc,
   doc,
   documentId,
   endBefore,
@@ -45,15 +50,24 @@ export {
   persistentLocalCache,
   persistentMultipleTabManager,
   query,
-  runTransaction,
   serverTimestamp,
-  setDoc,
   startAfter,
   terminate,
-  updateDoc,
   where,
-  writeBatch
 } from 'firebase/firestore';
+
+function forFirestoreWrites<T extends (...args: never[]) => unknown>(operation: T): T {
+  return isAndroidBeta ? new Proxy(operation, {
+    apply() { throw new Error('Editing is unavailable in the Android beta preview.'); },
+  }) : operation;
+}
+
+export const addDoc = forFirestoreWrites(firebaseAddDoc);
+export const deleteDoc = forFirestoreWrites(firebaseDeleteDoc);
+export const runTransaction = forFirestoreWrites(firebaseRunTransaction);
+export const setDoc = forFirestoreWrites(firebaseSetDoc);
+export const updateDoc = forFirestoreWrites(firebaseUpdateDoc);
+export const writeBatch = forFirestoreWrites(firebaseWriteBatch);
 export type {
   DocumentData,
   DocumentReference,

@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "android": "node android.mjs"
+    "android": "node android.mjs",
+    "android:provision": "node android-provision.mjs"
   },
   "engines": {
     "node": ">=24"

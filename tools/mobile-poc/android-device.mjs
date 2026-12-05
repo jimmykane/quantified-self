@@ -1,0 +1,27 @@
+import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+export const packageIds = { demo: 'io.quantifiedself.mobilepoc', beta: 'io.quantifiedself.mobilepoc.live' };
+export const mainActivity = 'io.quantifiedself.mobilepoc.MainActivity';
+export const androidSdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? join(homedir(), 'Library/Android/sdk');
+
+export function getAndroidDevice(requested = process.env.ANDROID_SERIAL) {
+  const adb = join(androidSdk, 'platform-tools/adb');
+  const output = execFileSync(adb, ['devices'], { encoding: 'utf8' });
+  const ready = [...output.matchAll(/^(\S+)\s+device\s*$/gm)].map(match => match[1]);
+  if (requested ? !ready.includes(requested) : ready.length !== 1) {
+    throw new Error('Connect and authorize one Android device, or select it with --device.');
+  }
+  return { adb, args: ['-s', requested ?? ready[0]] };
+}
+
+export function inspectApk(apk) {
+  const tools = join(androidSdk, 'build-tools/37.0.0');
+  const manifest = execFileSync(join(tools, 'aapt'), ['dump', 'badging', apk], { encoding: 'utf8' });
+  const signer = execFileSync(join(tools, 'apksigner'), ['verify', '--print-certs', apk], { encoding: 'utf8' });
+  const packageName = manifest.match(/^package: name='([a-z0-9._]+)'/m)?.[1];
+  const hashes = [...signer.matchAll(/certificate SHA-1 digest: ([a-f0-9]{40})$/gmi)];
+  if (!packageName || hashes.length !== 1) throw new Error('Expected one valid APK signer and package name.');
+  return { packageName, sha1: hashes[0][1].toLowerCase() };
+}
