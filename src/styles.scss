@@ -285,7 +285,7 @@ section.component-container {
   --mat-sys-outline-variant: rgba(255, 255, 255, 0.10);
   --mat-sys-primary: var(--qs-theme-primary);
   --mat-sidenav-content-background-color: var(--mat-sys-background);
-  --mat-sidenav-container-background-color: var(--mat-sys-surface-container-lowest);
+  --mat-sidenav-container-background-color: var(--mat-sys-surface);
   --qs-overlay-surface: color-mix(in srgb, var(--mat-sys-surface) 88%, var(--mat-sys-on-surface) 12%);
   --qs-overlay-surface-border: var(--mat-sys-outline-variant);
 }

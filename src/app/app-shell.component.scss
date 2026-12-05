@@ -55,7 +55,7 @@ mat-sidenav {
   width: 300px;
   min-width: 300px;
   max-width: 360px;
-  background: var(--mat-sys-surface-container-lowest);
+  background: var(--mat-sidenav-container-background-color);
   border-right: 1px solid var(--mat-sys-outline-variant);
 
   // Hide scrollbar completely - sidenav should fit content

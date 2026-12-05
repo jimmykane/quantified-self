@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { NgTemplateOutlet } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SideNavComponent } from './sidenav.component';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -71,7 +72,7 @@ describe('SideNavComponent', () => {
 
         await TestBed.configureTestingModule({
             declarations: [SideNavComponent],
-            imports: [RouterLink, RouterLinkActive],
+            imports: [NgTemplateOutlet, RouterLink, RouterLinkActive],
             providers: [
                 provideRouter([{ path: '**', children: [] }]),
                 { provide: AppAuthService, useValue: mockAuthService },
@@ -127,6 +128,31 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
         expect(link.classList.contains('active')).toBe(true);
         expect(link.getAttribute('aria-current')).toBe('page');
+        expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+    });
+
+    it('renders Android routes as styled navigation rows and sign-out as a separate action', async () => {
+        Object.defineProperty(component, 'androidBeta', { value: true });
+        mockUserService.user.mockReturnValue(new User('activity-owner'));
+        const router = TestBed.inject(Router);
+        await router.navigateByUrl('/activities?tag=Endurance');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const navigation: HTMLElement = fixture.nativeElement.querySelector('mat-nav-list');
+        const links = Array.from(navigation.querySelectorAll<HTMLAnchorElement>('a[mat-list-item]'));
+        expect(links.map(link => link.getAttribute('href'))).toEqual(['/dashboard', '/activities']);
+        expect(links.every(link => link.classList.contains('sidenav-route-link'))).toBe(true);
+        expect(links[1].getAttribute('aria-current')).toBe('page');
+        expect(navigation.querySelector('button')).toBeNull();
+        const signOut: HTMLButtonElement = fixture.nativeElement.querySelector('mat-action-list button[mat-list-item]');
+        expect(signOut.classList.contains('sidenav-action')).toBe(true);
+        expect(signOut.textContent).toContain('Sign out');
+
+        signOut.click();
+        await fixture.whenStable();
+        expect(mockAuthService.signOut).toHaveBeenCalledOnce();
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
     });
 
@@ -806,8 +832,10 @@ describe('flat sidenav style contract without fixtures', () => {
         expect(styles).toContain('border-left: 3px solid var(--mat-sys-primary) !important');
         expect(styles).toContain('.sidenav-route-link mat-icon');
         expect(styles).toContain('margin-inline: 8px 16px');
-        const routeRule = styles.slice(styles.indexOf('[mat-list-item].sidenav-route-link {'), styles.indexOf('.sidenav-route-link mat-icon'));
+        const routeRule = styles.slice(styles.indexOf('[mat-list-item].sidenav-route-link,'), styles.indexOf('.sidenav-route-link mat-icon'));
         expect(routeRule).toContain('padding-inline-start: 16px');
+        expect(routeRule).toContain('button[mat-list-item].sidenav-action');
+        expect(routeRule).toContain('border: 0');
         const phoneRules = styles.slice(styles.indexOf('@include bp.xsmall'));
         expect(phoneRules).toContain('mat-list-item, button[mat-list-item], a[mat-list-item]');
         expect(phoneRules).toContain('width: calc(100% - 8px)');
