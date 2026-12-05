@@ -15,7 +15,7 @@ vi.mock('./training-load/training-load-source-write', async importOriginal => ({
     },
 }));
 import * as logger from 'firebase-functions/logger';
-import { UsageLimitExceededError, checkEventUsageLimit, hasBasicAccess, hasProAccess, getUserRoleAndGracePeriod, setEvent, setEventDocumentIfUserActive, determineRedirectURI, setAccessControlHeadersOnResponse, EventWriteSkippedForDeletedUserError } from './utils';
+import { UsageLimitExceededError, checkEventUsageLimit, hasBasicAccess, hasProAccess, getUserRoleAndGracePeriod, setEvent, setEventDocumentIfUserActive, determineRedirectURI, isCorsAllowed, setAccessControlHeadersOnResponse, EventWriteSkippedForDeletedUserError } from './utils';
 import { SPORTS_LIB_VERSION } from './shared/sports-lib-version.node';
 import { USAGE_LIMITS } from '../../shared/limits';
 import { preserveEventTagsOnRewrite } from '../../shared/event-tags';
@@ -837,6 +837,15 @@ describe('utils higher-level helpers', () => {
     });
 
     describe('determineRedirectURI and headers', () => {
+        it.each([
+            ['https://localhost', true],
+            ['http://localhost:4200', true],
+            ['https://localhost.example.com', false],
+        ])('checks CORS admission for %s', (origin, allowed) => {
+            const req = { get: vi.fn().mockReturnValue(origin) } as Parameters<typeof isCorsAllowed>[0];
+            expect(isCorsAllowed(req)).toBe(allowed);
+        });
+
         it('returns empty string for disallowed redirect', () => {
             const req = { body: { redirectUri: 'https://evil.com' } } as any;
             expect(determineRedirectURI(req)).toBe('');
