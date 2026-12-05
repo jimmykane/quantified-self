@@ -22,6 +22,8 @@ test('PR Android artifacts use the demo profile and least-privilege checkout', (
     assert.equal(checkout.with['persist-credentials'], false);
     assert.equal(checkout.with.ref, '${{ github.event.pull_request.head.sha }}');
   }
+  const sdk = android.jobs.apk.steps.find(step => step.name === 'Install Android SDK');
+  assert.ok(sdk.run.startsWith('"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" '));
   assert.ok(android.jobs.apk.steps.some(step => step.run?.endsWith('--profile demo')));
   const upload = android.jobs.apk.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
   assert.equal(upload.with.path, 'dist/android-artifacts/demo/');
