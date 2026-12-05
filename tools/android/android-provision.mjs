@@ -2,9 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { getAndroidDevice, inspectApk, mainActivity, packageIds } from './android-device.mjs';
+import { readAppCheckDebugSecret, verifyDeviceAppCheck } from './android-app-check.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const projectId = 'quantified-self-io';
@@ -13,12 +15,17 @@ const betaPackage = packageIds.beta;
 const { values } = parseArgs({ options: {
   apk: { type: 'string' },
   device: { type: 'string' },
+  install: { type: 'boolean' },
+  'register-app-check': { type: 'boolean' },
   'verify-only': { type: 'boolean' },
 } });
 if (Number(process.versions.node.split('.')[0]) !== 22) {
   throw new Error('Use Node 22 for the pinned Firebase CLI and Android provisioning.');
 }
 if (process.env.CI) throw new Error('Provisioning is for local beta devices.');
+if (values['verify-only'] && (values.install || values['register-app-check'])) {
+  throw new Error('Use --verify-only on its own for the Firebase configuration check.');
+}
 
 function firebase(...args) {
   const output = execFileSync('npm', ['run', '--silent', 'firebase', '--', ...args, '--project', projectId, '--json'], {
@@ -29,13 +36,20 @@ function firebase(...args) {
   return result.result;
 }
 
-async function lookupAccount(email) {
+async function readAccountEmail() {
+  if (!process.stdin.isTTY) return readFileSync(0, 'utf8').trim();
+  const prompt = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return (await prompt.question('Which Google-linked Firebase email should this device use? ')).trim();
+  } finally {
+    prompt.close();
+  }
+}
+
+async function lookupAccount(email, accessToken) {
   if (email.length > 256 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error('Provide the existing Google-linked Firebase account email on standard input.');
   }
-  const accessToken = execFileSync('gcloud', ['auth', 'print-access-token', '--quiet'], {
-    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
   const response = await fetch('https://identitytoolkit.googleapis.com/v1/projects/' + projectId + '/accounts:lookup', {
     method: 'POST',
     headers: {
@@ -57,26 +71,27 @@ async function lookupAccount(email) {
   return { expectedFirebaseUid: user.localId, expectedGoogleSubject: google[0].rawId };
 }
 
-function provisionDevice(config, signer, temp) {
-  const device = getAndroidDevice(values.device);
-  const adb = (args, options = {}) => execFileSync(device.adb, [...device.args, ...args], options);
+function provisionDevice(adb, config, signer, temp) {
   const remoteApk = adb(['shell', 'pm', 'path', betaPackage], { encoding: 'utf8' })
     .split(/\r?\n/).find(line => line.startsWith('package:'));
   if (!remoteApk) throw new Error('Install Quantified Self Beta on the selected device first.');
   const installed = join(temp, 'installed.apk');
-  adb(['pull', remoteApk.slice('package:'.length), installed]);
+  adb(['pull', remoteApk.slice('package:'.length), installed], { timeout: 60_000 });
   const actual = inspectApk(installed);
   if (actual.packageName !== betaPackage || actual.sha1 !== signer.sha1) {
     throw new Error('The installed APK signer differs from the verified beta APK.');
   }
   const file = 'files/hosted-firebase.json';
+  const pending = file + '.' + process.pid + '.tmp';
   adb(['shell', 'run-as', betaPackage, 'mkdir', '-p', 'files']);
-  adb(['shell', '-T', `run-as ${betaPackage} sh -c 'umask 077; cat > ${file}.tmp && mv ${file}.tmp ${file}'`], {
+  adb(['shell', '-T', `run-as ${betaPackage} sh -c 'umask 077; cat > ${pending} && mv ${pending} ${file}'`], {
     input: JSON.stringify(config),
   });
+}
+
+function reopenBeta(adb) {
   adb(['shell', 'am', 'force-stop', betaPackage]);
   adb(['shell', 'am', 'start', '-n', betaPackage + '/' + mainActivity]);
-  console.log('Provisioned the beta app on the selected device. Its App Check debug secret needs approval if this is a fresh installation.');
 }
 
 const temp = mkdtempSync(join(tmpdir(), 'qs-android-beta-'));
@@ -112,8 +127,31 @@ try {
   }
   console.log('Verified the beta APK package, signer registration, and Google OAuth configuration.');
   if (!values['verify-only']) {
-    const identity = await lookupAccount(readFileSync(0, 'utf8').trim());
-    provisionDevice({ projectId, androidAppId: app.appId, androidApiKey, googleServerClientId, ...identity }, signer, temp);
+    const device = getAndroidDevice(values.device);
+    const adb = (args, options = {}) => execFileSync(device.adb, [...device.args, ...args], {
+      encoding: 'utf8', timeout: 20_000, ...options,
+    });
+    const email = await readAccountEmail();
+    const accessToken = execFileSync('gcloud', ['auth', 'print-access-token', '--quiet'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000,
+    }).trim();
+    const identity = await lookupAccount(email, accessToken);
+    if (values.install) {
+      adb(['install', '-r', apk], { timeout: 120_000 });
+      console.log('Installed the beta APK on the selected device.');
+    }
+    provisionDevice(adb, { projectId, androidAppId: app.appId, androidApiKey, googleServerClientId, ...identity }, signer, temp);
+    reopenBeta(adb);
+    const secret = await readAppCheckDebugSecret(adb, betaPackage);
+    const status = await verifyDeviceAppCheck({
+      projectId, projectNumber, appId: app.appId, apiKey: androidApiKey,
+      secret, register: values['register-app-check'], accessToken,
+    });
+    if (status === 'registration-required') {
+      throw new Error('App Check approval is required for this device. Rerun with --register-app-check to approve its private debug token.');
+    }
+    if (status === 'registered') reopenBeta(adb);
+    console.log('App Check verified. Sign in with Google on the selected device.');
   }
 } catch (error) {
   // Child processes can include data or tokens in their stderr. Print only our explicit diagnostics.

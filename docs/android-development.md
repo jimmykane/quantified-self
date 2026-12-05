@@ -53,26 +53,25 @@ The WebView sends requests from `https://localhost`. A Mapbox token must be allo
 
 ## Build and provision the beta APK
 
-Use the persistent local debug keystore for APK updates. Connect and authorize your phone for USB debugging, or start the API 34 Google Play AVD. Use `--device` when more than one device is connected.
+Use the persistent local debug keystore for APK updates. Connect your phone by authorized USB or wireless ADB, or start the API 34 Google Play AVD. Use `--device` or `ANDROID_SERIAL` when more than one device is connected.
 
 ```sh
-npm --prefix tools/android run android -- --profile beta --install --device emulator-5554
+npm --prefix tools/android run android -- --profile beta
 ```
 
 The APK, checksum and build metadata are under `dist/android-artifacts/beta`. The app uses the configured local public Mapbox token and connects to hosted Firebase Auth, Firestore, Storage, and deployed Functions over the internet, like `npm run start:functions:prod`. The preview exposes Dashboard, Activities and Activity Details. The Firebase SDK attaches the signed-in user's credentials and App Check token to callable requests. Dashboard uses the deployed metrics freshness check, which can queue recomputation when metrics are stale. The preview limits manual edits and uploads and skips automatic Daily Workout Suggestion generation.
 
 Use the debug APK on devices and ADB hosts you trust. Authorized ADB can inspect its app data, and some WebView versions expose DevTools for debug builds.
 
-Switch to Node 22 for the pinned Firebase CLI. Use a gcloud account authorized to read the existing Google-linked Firebase account. The first command checks the APK package and SHA-1 against the Firebase Android registration and checks the Google client configuration.
+For first-time setup, switch to Node 22 for the pinned Firebase CLI. With the phone unlocked and authorized in ADB, run the setup command and enter your existing Google-linked Firebase email. It verifies the APK signer, installs the APK, configures the app's private device settings, verifies App Check, and opens the app for Google sign-in.
 
 ```sh
-node tools/android/android-provision.mjs --verify-only
-read -r beta_email
-printf '%s\n' "$beta_email" | node tools/android/android-provision.mjs --device emulator-5554
-unset beta_email
+node tools/android/android-provision.mjs --install --register-app-check
 ```
 
-Provisioning reads the one account you specify, checks the installed signer and writes the device configuration in the app's private storage. A fresh device needs an approved App Check debug secret registration for this Firebase Android app. Register that secret privately, then reopen the app and choose the approved Google account yourself. Treat new SHA-1 registrations, App Check registrations, and any hosted changes as separately reviewed actions.
+Use `--register-app-check` when you approve enrolling the selected device. The command checks for an existing registration first and makes at most one registration request. Use a gcloud account with permission to look up the Firebase account and register App Check tokens. The script handles the token in memory. It accepts a piped email for non-interactive use and supports `--verify-only` for the APK and Firebase configuration check.
+
+For regular updates, run the Node 24 build with `--profile beta --install`. A same-signed update preserves the device setup and its App Check registration.
 
 ## PR APKs and Play release
 
