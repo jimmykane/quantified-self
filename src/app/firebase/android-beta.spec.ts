@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { prepareAndroidBeta, signInToAndroidBeta } from './android-beta';
+import { androidBetaAppCheckToken, prepareAndroidBeta, signInToAndroidBeta } from './android-beta';
 
 const sdk = vi.hoisted(() => ({
   auth: { currentUser: null as null | { uid: string }, authStateReady: vi.fn() },
@@ -49,6 +49,14 @@ describe('Android beta sign-in boundary', () => {
     native.mockResolvedValueOnce({ expectedFirebaseUid: 'approved-user' }).mockRejectedValueOnce(new Error('App Check required'));
     await expect(prepareAndroidBeta()).rejects.toThrow('App Check required');
     expect(sdk.getAuth).not.toHaveBeenCalled();
+  });
+
+  it('passes token refresh requests through to native App Check', async () => {
+    await expect(androidBetaAppCheckToken(true)).resolves.toMatchObject({ token: 'test-app-check' });
+    await androidBetaAppCheckToken();
+
+    expect(native).toHaveBeenNthCalledWith(1, 'HostedFirebase', 'appCheckToken', { forceRefresh: true });
+    expect(native).toHaveBeenNthCalledWith(2, 'HostedFirebase', 'appCheckToken', { forceRefresh: false });
   });
 
   it('signs out an unexpected restored account and rejects subsequent mismatches', async () => {
