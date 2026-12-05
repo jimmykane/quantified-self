@@ -3,7 +3,7 @@
  *
  * Handles automated transactional email notifications for subscription lifecycle events.
  * This module integrates with Firebase's `mail` collection, which is processed by the
- * Firebase Trigger Email extension to send actual emails.
+ * Gen 2 mail worker to send emails from the Firestore outbox.
  *
  * ## Email Types
  * | Event | Template Name | Trigger Condition |
