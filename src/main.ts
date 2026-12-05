@@ -13,15 +13,16 @@ import { appCheckBeforeBreadcrumb } from './app/helpers/app-check-console-diagno
 import { appCheckBeforeSend } from './app/helpers/app-check-sentry-filter.helper';
 import { scrubSentryOAuthEvent } from './app/helpers/sentry-oauth-url.helper';
 import { filterPushRemovalLog } from './app/helpers/push-removal-log.helper';
+import { isAndroidBeta, prepareAndroidBeta } from './app/firebase/android-beta';
 import { cacheFirstVisitChunks } from './app/shared/adapters/first-visit-chunks';
 import { getSentryBuildTags } from './app/helpers/sentry-build-tags.helper';
 
 // Navigation is asynchronous: do not start App Check on the alias while leaving it.
 if (!redirectFromFirebaseHostingAlias(environment.localhost, environment.appUrl)) {
-  if (environment.production || environment.beta) cacheFirstVisitChunks();
+  if (!isAndroidBeta && (environment.production || environment.beta)) cacheFirstVisitChunks();
 
   // Only initialize Sentry in non-localhost environments
-  if (!environment.localhost) {
+  if (!environment.localhost && !isAndroidBeta) {
     Sentry.init({
       dsn: 'https://e6aa6074f13d49c299f8c81bf162d88c@o147925.ingest.sentry.io/1194244',
       environment: environment.production ? 'Production' : environment.beta ? 'Beta' : 'Development',
@@ -60,7 +61,20 @@ if (!redirectFromFirebaseHostingAlias(environment.localhost, environment.appUrl)
   const shouldUseDarkTheme = storedThemePreference === AppThemes.Dark || (followsSystem && systemPrefersDark);
   document.body.classList.toggle('dark-theme', shouldUseDarkTheme);
 
-  Promise.all([registerAppLocale(), import('./app/app.module')])
+  Promise.all([registerAppLocale(), import('./app/app.module'), prepareAndroidBeta()])
     .then(([, appModule]) => platformBrowserDynamic().bootstrapModule(appModule.AppModule))
-    .catch(err => console.error(err));
+    .catch(error => {
+      if (!isAndroidBeta) {
+        console.error(error);
+        return;
+      }
+      const message = document.createElement('p');
+      message.setAttribute('role', 'alert');
+      const appCheck = typeof error === 'object' && error !== null && 'code' in error
+        && error.code === 'android-beta/app-check';
+      message.textContent = appCheck
+        ? 'Android App Check setup required. Verify this device, then reopen the app.'
+        : 'Android Firebase setup required. Provision this device, then reopen the app.';
+      document.querySelector('app-root')?.replaceChildren(message);
+    });
 }

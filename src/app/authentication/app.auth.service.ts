@@ -1,3 +1,4 @@
+import { clearAndroidBetaGoogleSession, isAndroidBeta, signInToAndroidBeta } from 'app/firebase/android-beta';
 import { AuthSessionCleanupService } from '../services/auth-session-cleanup.service';
 import { inject, Injectable } from '@angular/core';
 import { combineLatest, firstValueFrom, Observable } from 'rxjs';
@@ -140,6 +141,7 @@ export class AppAuthService {
   }
 
   async googleLogin() {
+    if (isAndroidBeta) return signInToAndroidBeta(this.auth);
     const provider = new GoogleAuthProvider();
     return this.signInWithProvider(provider);
   }
@@ -259,6 +261,7 @@ export class AppAuthService {
   async signOut(): Promise<void> {
     await this.sessionCleanup.run('signed_out');
     await signOut(this.auth);
+    if (isAndroidBeta) await clearAndroidBetaGoogleSession().catch(() => undefined);
     try { this.window.windowRef.sessionStorage.removeItem(DAILY_WORKOUT_SUGGESTION_SESSION_CACHE_KEY);
       this.window.windowRef.sessionStorage.removeItem('qs.daily-workout-suggestion.v1'); }
     catch { /* Blocked browser storage must not prevent sign-out cleanup. */ }

@@ -1,3 +1,4 @@
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EventInterface } from '@sports-alliance/sports-lib';
@@ -22,6 +23,7 @@ import { getAssistantRequestLimitForRole } from '@shared/limits';
   standalone: false
 })
 export class SideNavComponent {
+  readonly androidBeta = isAndroidBeta;
 
   public events: EventInterface[] = [];
   public appVersion = environment.appVersion;

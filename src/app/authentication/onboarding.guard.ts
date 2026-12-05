@@ -4,6 +4,7 @@ import { combineLatest } from 'rxjs';
 import { filter, map, startWith, take } from 'rxjs/operators';
 import { AppAuthService } from './app.auth.service';
 import { REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES } from '../shared/policy-consent-fields';
+import { isAndroidBeta } from '../firebase/android-beta';
 
 import { AppUserService, isActionableProfileReadState } from '../services/app.user.service';
 import { LoggerService } from '../services/logger.service';
@@ -108,6 +109,9 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
             const isSubscriptions = path.includes('subscriptions');
 
             if (!onboardingCompleted && !isOnboarding && !isPaymentSuccess && !isPricing && !isSubscriptions) {
+                if (isAndroidBeta) {
+                    return router.createUrlTree(['/login'], { queryParams: { androidBetaSetup: 'web' } });
+                }
                 logger.log(`[OnboardingGuard] Redirecting from /${path} to /onboarding because onboarding is NOT completed.`);
                 if (url === '/services') {
                     return router.createUrlTree(['/onboarding'], {

@@ -1,3 +1,4 @@
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -55,6 +56,7 @@ import type {
   styleUrl: './dashboard-today.component.css',
 })
 export class DashboardTodayComponent {
+  readonly androidBeta = isAndroidBeta;
   readonly account = input<AppUserInterface | null>(null);
   readonly owner = input(false);
   readonly expanded = input(true);

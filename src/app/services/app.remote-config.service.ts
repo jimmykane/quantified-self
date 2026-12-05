@@ -5,6 +5,7 @@ import { AppWindowService } from './app.window.service';
 import { AppUserService } from './app.user.service';
 import { environment } from '../../environments/environment';
 import { isolatedEmulatorsFor } from 'app/firebase/local-emulator-profile';
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import { LoggerService } from './logger.service';
 import { RemoteConfig } from 'app/firebase/remote-config';
 import { fetchAndActivate, getString } from 'firebase/remote-config';
@@ -80,7 +81,7 @@ export class AppRemoteConfigService {
     readonly isLoading = computed(() => !this._configLoaded());
 
     constructor() {
-        if (isolatedEmulatorsFor(environment.firebase.projectId)) {
+        if (isAndroidBeta || isolatedEmulatorsFor(environment.firebase.projectId)) {
             this._configLoaded.set(true);
             return;
         }

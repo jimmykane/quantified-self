@@ -10,6 +10,7 @@ import { combineLatest, firstValueFrom, Subscription } from 'rxjs';
 import { LoggerService } from '../../services/logger.service';
 import { environment } from '../../../environments/environment';
 import { mobilePocProject } from 'app/firebase/local-emulator-profile';
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import { AccountLinkingDialogComponent } from './account-linking-dialog/account-linking-dialog.component';
 import { ErrorDialogComponent } from './error-dialog/error-dialog.component';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
@@ -33,6 +34,11 @@ export class LoginComponent implements OnInit, OnDestroy {
   signInProviders = SignInProviders;
   email: string = '';
   readonly mobilePoc = environment.firebase.projectId === mobilePocProject && environment.useAuthEmulator;
+  readonly androidBeta = isAndroidBeta;
+  get androidBetaNeedsWebSetup(): boolean {
+    return this.androidBeta && this.route.snapshot.queryParamMap.get('androidBetaSetup') === 'web';
+  }
+  androidGoogleError = '';
   mobilePocPassword = '';
   mobilePocLoginError = false;
   private userSubscription: Subscription | undefined;
@@ -43,6 +49,27 @@ export class LoginComponent implements OnInit, OnDestroy {
   private isSendingEmailLink = false;
   private readonly haptics = inject(AppHapticsService);
   private readonly windowService = inject(AppWindowService);
+
+  async signInToAndroidBeta(): Promise<void> {
+    if (!this.androidBeta || this.isLoading) return;
+    this.isLoading = true;
+    this.androidGoogleError = '';
+    this.haptics.selection();
+    try {
+      await this.redirectOrShowDataPrivacyDialog(await this.authService.googleLogin());
+      this.haptics.success();
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+      if (code !== 'android-beta/cancelled') {
+        this.androidGoogleError = code === 'android-beta/account-mismatch'
+          ? 'Choose the Google account linked to this build.'
+          : 'Google sign-in could not finish. Check this device’s Google account and Firebase setup.';
+        this.haptics.error();
+      }
+    } finally {
+      this.isLoading = false;
+    }
+  }
 
   async signInToMobilePoc(): Promise<void> {
     if (!this.mobilePoc || this.isLoading) return;
@@ -91,6 +118,7 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   @HostListener('window:tokensReceived', ['$event'])
   async tokensReceived(event: any) {
+    if (this.androidBeta) return;
     this.isLoading = true;
     const loggedInUser = await this.authService.loginWithCustomToken(event.detail.firebaseAuthToken);
     return this.redirectOrShowDataPrivacyDialog(loggedInUser);
@@ -114,7 +142,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     this.isLoading = true;
 
     // Check for email link sign-in
-    this.isCompletingEmailLinkSignIn = this.authService.isSignInWithEmailLink(window.location.href);
+    this.isCompletingEmailLinkSignIn = !this.androidBeta && this.authService.isSignInWithEmailLink(window.location.href);
     if (this.isCompletingEmailLinkSignIn) {
       let email = this.authService.localStorageService.getItem('emailForSignIn');
       if (!email) {
@@ -137,6 +165,11 @@ export class LoginComponent implements OnInit, OnDestroy {
     ).subscribe(() => {
       void this.navigateAfterLoginOnce();
     });
+
+    if (this.androidBeta) {
+      this.isLoading = false;
+      return;
+    }
 
     // Check for redirect result
     this.authService.getRedirectResult()
@@ -527,7 +560,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   }
 
   private async navigateAfterLoginOnce() {
-    if (this.hasCompletedPostLoginNavigation || this.postLoginNavigationInFlight) {
+    if (this.androidBetaNeedsWebSetup || this.hasCompletedPostLoginNavigation || this.postLoginNavigationInFlight) {
       return;
     }
 
