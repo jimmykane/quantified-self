@@ -25,32 +25,22 @@ Get explicit maintainer approval for dependency changes and decisions about migr
 
 Work on a feature branch. Run the [applicable checks](../.agent/rules/verify-changes-with-tests.md), including type checks when relevant. For UI changes, verify the main flow and failure states in the browser and record the environment, scenarios, and results. Check whether the feature needs an app Help update.
 
-For an example of a repeatable browser check, see [replaying the activity chart zoom checks](#replay-the-activity-chart-zoom-checks).
-
 Use the [PR template](../.github/pull_request_template.md) to record the approved scope, tested commit, checks run, gaps, and maintainer decisions. The maintainer reviews the diff against the ticket and verifies the relevant flows. Merge after maintainer review and successful CI on the current PR head, subject to the [Git and release effects](#git-and-release-effects).
 
-#### Replay the activity chart zoom checks
+#### Activity chart zoom regression checks
 
-Run the [#548 browser fixture](../tools/browser-fixtures/activity-chart-zoom/) from the checkout with Node 22, installed root dependencies, and a recent Chrome or Chromium.
-
-```sh
-npm run test:browser:chart-zoom
-```
-
-Set `CHROME_BIN` to the browser executable if Chrome is installed somewhere the runner cannot find. The runner builds the checkout's activity charts with a synthetic ride, serves the fixture on loopback, and opens headless Chrome with a temporary profile. It exercises linked ranges, keyboard focus, fullscreen, reset, and activity and axis switches on desktop. At 320 px it exercises slider, pinch, and pan history and checks the toolbar in both themes. The regression checks click Previous zoom immediately after a brush, cancel an active touch pan, and add a second finger mid-pan. A failure prints the directory containing the build and, when available, a screenshot.
-
-Run the focused chart and Help tests and the Angular type check alongside the browser run.
+The [chart](../src/app/components/event/chart/event.card.chart.component.spec.ts) and [panel](../src/app/components/event/chart/panel/event.card.chart.panel.component.spec.ts) specs cover #548 with the existing chart fixtures. They run in the [ordinary frontend test suite](ci-testing.md#ordinary-unit-runner) locally and in CI. Use Node 22 to rerun just those specs.
 
 ```sh
 npm test -- --run \
-  src/app/components/event/chart/panel/event.card.chart.panel.component.spec.ts \
   src/app/components/event/chart/event.card.chart.component.spec.ts \
-  src/app/components/event/chart/actions/event.card.chart.actions.component.spec.ts \
-  src/app/shared/help.content.spec.ts
-./node_modules/.bin/ngc --noEmit -p src/tsconfig.app.json
+  src/app/components/event/chart/panel/event.card.chart.panel.component.spec.ts
 ```
 
-Record the tested commit, browser version, and any unverified device behavior with the results. Phone emulation covers layout and touch events. Physical-device vibration needs a device check.
+For focused browser review, open an existing test activity in Event Details using the [local app setup](../README.md#quick-start). Check these gestures in the browser.
+
+- Draw a wide zoom and then a narrower one. Click **Previous zoom** immediately after releasing the second drag. The wider range should return across the linked charts.
+- On a touch device, zoom in, start a one-finger pan, then add a second finger and pinch. **Previous zoom** should first restore the shifted range, then the view from before the pan. If the browser cancels a visible pan, **Previous zoom** should also restore the pre-pan view. The panel spec sends `touchcancel` directly for a repeatable cancellation check.
 
 ## Review and finish a change
 
