@@ -29,18 +29,16 @@ Use the [PR template](../.github/pull_request_template.md) to record the approve
 
 #### Activity chart zoom regression checks
 
-The [chart](../src/app/components/event/chart/event.card.chart.component.spec.ts) and [panel](../src/app/components/event/chart/panel/event.card.chart.panel.component.spec.ts) specs cover #548 with the existing chart fixtures. They run in the [ordinary frontend test suite](ci-testing.md#ordinary-unit-runner) locally and in CI. Use Node 22 to rerun just those specs.
+The [ordinary frontend test suite](ci-testing.md#ordinary-unit-runner) covers #548 in Angular component tests and a [real browser spec](../src/app/components/event/chart/event-card-chart.browser.spec.ts). The browser spec mounts Activity Charts with the existing benchmark preview data and checks an immediate **Previous zoom** click, a canceled touch pan, and a pan interrupted by a pinch. Use Node 22 and Chrome or Chromium to rerun the focused checks.
 
 ```sh
 npm test -- --run \
+  src/app/components/event/chart/event-card-chart.browser.spec.ts \
   src/app/components/event/chart/event.card.chart.component.spec.ts \
   src/app/components/event/chart/panel/event.card.chart.panel.component.spec.ts
 ```
 
-For focused browser review, open an existing test activity in Event Details using the [local app setup](../README.md#quick-start). Check these gestures in the browser.
-
-- Draw a wide zoom and then a narrower one. Click **Previous zoom** immediately after releasing the second drag. The wider range should return across the linked charts.
-- On a touch device, zoom in, start a one-finger pan, then add a second finger and pinch. **Previous zoom** should first restore the shifted range, then the view from before the pan. If the browser cancels a visible pan, **Previous zoom** should also restore the pre-pan view. The panel spec sends `touchcancel` directly for a repeatable cancellation check.
+Set `CHROME_BIN` to the browser executable if Chrome is outside the standard macOS location and your PATH. The spec builds and serves the chart on loopback with an isolated browser profile.
 
 ## Review and finish a change
 

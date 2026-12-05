@@ -70,6 +70,11 @@ unclassified files. The shared
 local runner still uses `npm run test -- --run`, covering every project in one invocation. CI divides that same
 discovered workload across two runners with `--shard=1/2` and `--shard=2/2` and the shared plan described below.
 
+The activity chart browser spec uses Node to launch Chrome or Chromium and drives native pointer and touch
+events in the rendered component. It runs in the regular test command and shard discovery. For a full local
+frontend run, install Chrome or Chromium, or set `CHROME_BIN` to its executable. The
+[GitHub-hosted Ubuntu image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md)
+provides Chrome. See the [focused activity chart checks](agent-workflows.md#activity-chart-zoom-regression-checks).
 Allocation counts change as specs are added. With Node 22 selected, inspect the current allocation from the actual
 Vitest discovery instead of maintaining counts in this document:
 
