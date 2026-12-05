@@ -160,9 +160,63 @@ describe.skipIf(!enabled)('native email delivery (demo Firestore and local synth
         expect((await ref.get()).get('delivery')).toEqual(after.get('delivery'));
     });
 
-    it.each(['lost provider response', 'lost Firestore completion'])('holds an ambiguous attempt after %s', async failure => {
+    it.each([
+        { failure: 'interrupted admission', attempts: 0 }, { failure: 'SMTP DNS failure', attempts: 2 },
+    ])('requeues an expired claim proven unsent after $failure', async ({ failure, attempts }) => {
+        const from = stamp(-60_000);
+        const uid = `user-${randomUUID()}`;
+        await db.doc(`users/${uid}`).set({ email: inline.to });
+        const { before, after, ref } = await enqueue({ ...inline, uid, expireAt: stamp(360_000),
+            ...newEmailDeliveryFields(), delivery: { state: attempts ? 'RETRY' : 'PENDING', attempts },
+        });
+        if (failure === 'interrupted admission') {
+            const transaction = db.runTransaction.bind(db);
+            let calls = 0;
+            vi.spyOn(db, 'runTransaction').mockImplementation(async handler => {
+                if (++calls === 2) throw new Error('simulated unavailable admission');
+                return transaction(handler);
+            });
+            await expect(run(before, after)).rejects.toThrow('simulated unavailable admission');
+            expect(send).not.toHaveBeenCalled();
+        } else {
+            send.mockRejectedValueOnce({ code: 'EDNS', command: 'CONN', message: 'private-provider-diagnostic' });
+            await run(before, after);
+            expect(send).toHaveBeenCalledTimes(1);
+        }
+        const processing = await ref.get();
+        expect(processing.get('delivery')).toMatchObject({ state: 'PROCESSING', attempts });
+        if (failure === 'interrupted admission') {
+            expect(processing.get('delivery.nativeDispatchStartedAt')).toBeUndefined();
+            expect(processing.get('delivery.nativeDnsFailedAt')).toBeUndefined();
+        } else {
+            expect(processing.get('delivery.nativeDispatchStartedAt')).toBeInstanceOf(admin.firestore.Timestamp);
+            expect(processing.get('delivery.nativeDnsFailedAt')).toBeInstanceOf(admin.firestore.Timestamp);
+        }
+        const review = async (revision: admin.firestore.Timestamp, apply: boolean) => {
+            const until = (await db.doc('configuration/testBoundary').set({ observed: randomUUID() })).writeTime;
+            return reconcileMailHandoff(db, [{ id: ref.id, revision }], { from, until, owner: 'native', apply });
+        };
+        expect(await review(processing.updateTime!, true)).toEqual({ eligible: 0, skipped: 1, signaled: 0 });
+        await ref.update({ 'delivery.leaseExpireTime': stamp(-1000) });
+        const expired = await ref.get();
+        expect(await review(processing.updateTime!, true)).toEqual({ eligible: 0, skipped: 1, signaled: 0 });
+        expect(await review(expired.updateTime!, false)).toEqual({ eligible: 1, skipped: 0, signaled: 0 });
+        expect((await ref.get()).updateTime).toEqual(expired.updateTime);
+        expect(await review(expired.updateTime!, true)).toEqual({ eligible: 1, skipped: 0, signaled: 1 });
+        expect(await review(expired.updateTime!, true)).toEqual({ eligible: 0, skipped: 1, signaled: 0 });
+        const queued = await ref.get();
+        expect(queued.get('delivery')).toEqual({ state: attempts ? 'RETRY' : 'PENDING', attempts,
+            startTime: expect.any(admin.firestore.Timestamp), error: null });
+        for (const field of ['uid', 'expireAt', 'queuedAt', 'message']) expect(queued.get(field)).toEqual(after.get(field));
+        await run(expired, queued);
+        expect(send).toHaveBeenCalledTimes(failure === 'interrupted admission' ? 1 : 2);
+        expect((await ref.get()).get('delivery')).toMatchObject({ state: 'SUCCESS', attempts: attempts + 1 });
+    });
+
+    it.each(['lost provider response', 'closed SMTP socket', 'lost Firestore completion'])('holds an ambiguous attempt after %s', async failure => {
         const { before, after, ref } = await enqueue();
         if (failure === 'lost provider response') send.mockRejectedValueOnce({ code: 'ETIMEDOUT', message: 'private-provider-diagnostic' });
+        else if (failure === 'closed SMTP socket') send.mockRejectedValueOnce({ code: 'ECONNECTION', command: 'CONN' });
         else {
             const transaction = db.runTransaction.bind(db);
             let calls = 0;
@@ -179,6 +233,12 @@ describe.skipIf(!enabled)('native email delivery (demo Firestore and local synth
         await ref.update({ 'delivery.leaseExpireTime': stamp(-1000) });
         await run(processing, await ref.get());
         const expired = await ref.get();
+        expect(expired.get('delivery.nativeDnsFailedAt')).toBeUndefined();
+        const until = (await db.doc('configuration/testBoundary').set({ observed: randomUUID() })).writeTime;
+        expect(await reconcileMailHandoff(db, [{ id: ref.id, revision: expired.updateTime! }], {
+            from: stamp(-60_000), until, owner: 'native', apply: true,
+        })).toEqual({ eligible: 0, skipped: 1, signaled: 0 });
+        expect((await ref.get()).updateTime).toEqual(expired.updateTime);
         await ref.update({ 'delivery.state': 'RETRY' });
         await run(expired, await ref.get());
         expect(send).toHaveBeenCalledTimes(1);
@@ -211,6 +271,30 @@ describe.skipIf(!enabled)('native email delivery (demo Firestore and local synth
         expect((await terminal.ref.get()).updateTime).toEqual(terminal.after.updateTime);
         expect((await ambiguous.ref.get()).updateTime).toEqual(ambiguous.after.updateTime);
         expect((await unrelated.ref.get()).updateTime).toEqual(unrelated.after.updateTime);
+    });
+
+    it('requeues an unsent claim for rollback and skips deleted accounts or expired mail', async () => {
+        await setOwner('paused');
+        const from = stamp(-60_000);
+        const delivery = { state: 'PROCESSING', attempts: 1, startTime: stamp(-5000), leaseExpireTime: stamp(-1000),
+            nativeAttemptId: randomUUID() };
+        const recoverable = await enqueue({ ...inline, delivery });
+        const deletingUid = `deleted-${randomUUID()}`;
+        await db.doc(`users/${deletingUid}`).set({ email: inline.to });
+        await db.doc(`userDeletionTombstones/${deletingUid}`).set({});
+        const deleting = await enqueue({ ...inline, uid: deletingUid, delivery });
+        const expired = await enqueue({ ...inline, expireAt: stamp(-1000), delivery });
+        const candidates = [recoverable, deleting, expired].map(({ ref, after }) => ({ id: ref.id, revision: after.updateTime! }));
+        const until = (await db.doc('configuration/testBoundary').set({ observed: randomUUID() })).writeTime;
+        await setOwner('extension');
+        expect(await reconcileMailHandoff(db, candidates, { from, until, owner: 'extension', apply: true }))
+            .toEqual({ eligible: 1, skipped: 2, signaled: 1 });
+        const queued = await recoverable.ref.get();
+        expect(queued.get('delivery')).toEqual({ state: 'RETRY', attempts: 1,
+            startTime: expect.any(admin.firestore.Timestamp), error: null });
+        for (const skipped of [deleting, expired]) expect((await skipped.ref.get()).updateTime).toEqual(skipped.after.updateTime);
+        await run(recoverable.after, queued);
+        expect(send).not.toHaveBeenCalled();
     });
 
     it('can signal a reviewed rollback revision while native sending is disabled', async () => {

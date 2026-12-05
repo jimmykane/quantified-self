@@ -289,18 +289,63 @@ admissions. `owner: "extension"` records legacy ownership for the handoff script
 this document. Every native activation uses a new server timestamp. The worker claims a current revision once, checks
 account deletion and expiry, and commits a private attempt ID and provider-start time before SMTP. For an explicit
 rejection it records `ERROR`. If an SMTP acknowledgement or the completion write is uncertain, it retains the
-`PROCESSING` attempt for reconciliation even after its lease expires. Use the private `delivery.nativeAttemptId` as the
-Message-ID local part at `quantified-self.io` when checking provider receipts. A known acceptance needs its real provider
-outcome recorded on the original document, under an approved revision-checked repair. A confirmed non-acceptance can be
-recorded as `ERROR` under that same control before using the existing explicit retry path. Unresolved attempts stay held.
+`PROCESSING` attempt for reconciliation even after its lease expires. An expired native claim is eligible for requeue
+when the provider-start checkpoint was never written or the worker recorded a DNS failure before opening an SMTP socket.
+The worker records these DNS failures in the existing runtime error metric. Use the private `delivery.nativeAttemptId`
+as the Message-ID local part at `quantified-self.io` when checking provider receipts. A known acceptance needs its real
+provider outcome recorded on the original document under an approved revision-checked repair. A confirmed non-acceptance
+can be recorded as `ERROR` under that same control before using the existing explicit retry path. Unresolved attempts stay held.
 
-### Staging and production gates
+### Isolated staging rehearsal
 
-1. Inventory the installed instance, exact trigger filter, active revision, invocation timeout, SMTP provider/settings,
-   template catalog and pre-cutover queue/monitoring baseline. Keep extension config and the recovery inventory outside
-   all checkouts. Rehearse parking and restoring the same extension version in an isolated project with synthetic mail;
-   verify trigger provisioning, the drain bound, and recovery with a mail written during the gap. If parking the old
-   trigger at an unused collection cannot be verified, stop before altering production routing.
+Select an approved Firebase project with its own default Firestore database in `europe-west3`. The
+`quantified-self-io-beta` Hosting site shares the production Firebase backend. Stage with synthetic accounts, mail and
+fixture templates. Use staging-only SMTP credentials whose relay routes only to a controlled inbox or mail sink. If
+checking the marketing admin flow, stage the existing test sender and `trackMarketingDelivery` with stage-only bindings.
+Install the same Trigger Email extension version in that project before testing the ownership handoff.
+
+Set `MAIL_STAGING_PROJECT` to the verified project ID. The guard checks the ID with Google Cloud and refuses production,
+beta Hosting, Firebase aliases and emulator projects. Credential setup, deployment and sends require their own approvals.
+
+```bash
+require_mail_staging_project() {
+  case "${MAIL_STAGING_PROJECT:-}" in
+    ''|quantified-self-io|quantified-self-io-beta|default|production|beta|staging|demo-*)
+      printf '%s\n' 'Set MAIL_STAGING_PROJECT to the approved isolated Firebase project ID.' >&2
+      return 1
+      ;;
+  esac
+  test "$(gcloud projects describe "$MAIL_STAGING_PROJECT" --format='value(projectId)')" = "$MAIL_STAGING_PROJECT"
+}
+
+require_mail_staging_project && npm run firebase -- functions:secrets:set MAIL_OUTBOX_SMTP --project "$MAIL_STAGING_PROJECT"
+require_mail_staging_project && npm run firebase -- deploy --only functions:processMailOutbox --project "$MAIL_STAGING_PROJECT"
+require_mail_staging_project && node tools/email-monitoring/cli.mjs --project="$MAIL_STAGING_PROJECT"
+```
+
+Start with `configuration/mailDelivery` absent or paused. In staging, verify that the legacy sender delivers a synthetic
+baseline while the replacement is dormant. Park the staging extension, verify the trigger filter and drain in-flight work.
+Queue one synthetic message during the gap. Activate native ownership with a server timestamp, then preview and apply
+recovery for that exact revision. Repeat the template and inline marketing canaries with the controlled inbox. Roll back
+by pausing the native sender, draining and reconciling its attempts, and restoring the staging extension. Confirm the
+legacy sender processes one reviewed gap record and each canary arrives only once. The isolated emulator suite also
+covers interruption before SMTP admission, DNS failures and uncertain acceptance.
+
+Use the staging project and the private inventory file for the recovery rehearsal. After reviewing the preview, an
+approved write uses the same command with `--apply --confirm-project="$MAIL_STAGING_PROJECT"`. Use `--owner=extension`
+only after restoring the legacy trigger and verifying its filter during the rollback rehearsal.
+
+```bash
+require_mail_staging_project && node functions/lib/functions/src/scripts/reconcile-mail-handoff.js \
+  --project="$MAIL_STAGING_PROJECT" --owner=native --file="$MAIL_HANDOFF_FILE" \
+  --from="$MAIL_HANDOFF_START" --until="$MAIL_HANDOFF_END"
+```
+
+### Production gates
+
+1. Complete the isolated staging rehearsal before preparing the production handoff. Inventory the installed instance,
+   exact trigger filter, active revision, invocation timeout, SMTP provider/settings, template catalog and pre-cutover
+   queue/monitoring baseline. Keep extension config and the recovery inventory outside all checkouts.
 2. With deployment approval, provision the bound [SMTP secret](function-secret-management.md#managed-inventory) and deploy
    just the new worker with the ownership control absent or paused. Verify trigger path, region, deployed revision,
    secret binding and the existing direct Alerts channel. Prepare the email monitoring bundle for the new service; it
@@ -330,14 +375,20 @@ recorded as `ERROR` under that same control before using the existing explicit r
 
 ### Handoff reconciliation and rollback
 
-Review the exact UTC handoff window and save a private batch of at most 25 confirmed first-attempt candidates outside
-all checkouts. Each JSON array element has `id`, `seconds` and `nanoseconds` from the exact observed Firestore update
-revision. The script previews by default, prints aggregate counts, and only signals current, unexpired `PENDING`
-without any attempt or delivery evidence, or legacy mail without delivery metadata in the reviewed window. Inspect
-skipped, in-flight and provider-ambiguous records separately. `--apply --confirm-project=quantified-self-io` requires
-separate write/send approval. A signal updates only a timestamp on the existing revision, preserving the ID and
-payload. A changed revision requires review before another signal. The example uses shell variables for the recorded
-UTC endpoints and the private inventory file.
+Review the exact UTC window and save a private batch of at most 25 candidate revisions outside all checkouts. Each JSON
+array element has `id`, `seconds` and `nanoseconds` from the observed Firestore update revision. The script previews by
+default and reports aggregate counts. It signals unexpired mail that is still in its reviewed revision and meets one
+of these conditions:
+
+- A first attempt is pending with no send evidence, or the legacy record has no delivery metadata.
+- A native `PROCESSING` claim has expired and the provider-start checkpoint is absent or the worker recorded a DNS
+  failure before opening the SMTP socket. The transaction clears that claim and restores `PENDING` for a first attempt
+  or `RETRY` when the record already has earlier attempts.
+
+The write preserves the original document ID, recipients, ownership, expiry and attempt count. An unexpired lease,
+changed revision or uncertain provider outcome is ineligible. A later interruption outside the handoff should get a
+separately reviewed window. Use the staging example above for the rehearsal. Production uses the command below and
+requires `--apply --confirm-project=quantified-self-io` plus separate write/send approval for any write.
 
 ```bash
 node functions/lib/functions/src/scripts/reconcile-mail-handoff.js \

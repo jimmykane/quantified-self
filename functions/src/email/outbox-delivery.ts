@@ -44,14 +44,14 @@ function eligibleWrite(mail: DocumentSnapshot, data: DocumentData, before: Docum
             && atOrAfter(mail.updateTime, since)));
 }
 
-function accountOwners(id: string, data: DocumentData): string[] {
+export function mailAccountOwners(id: string, data: DocumentData): string[] {
     if (data.template?.name === 'account_deleted_confirmation' && id === `account_deleted_confirmation_${data.uid}`) return [];
     const toUids = Array.isArray(data.toUids) && data.toUids.length === 1 ? data.toUids : [];
     return [...new Set([data.uid, data.marketing?.uid, ...toUids].filter((uid): uid is string =>
         typeof uid === 'string' && uid.length > 0 && !uid.includes('/') && uid !== '.' && uid !== '..'))];
 }
 
-async function ownersAvailable(db: Firestore, tx: Transaction, uids: string[]): Promise<boolean> {
+export async function mailOwnersAvailable(db: Firestore, tx: Transaction, uids: string[]): Promise<boolean> {
     const states = await Promise.all([...new Set(uids)].map(uid => getUserDeletionGuardStateInTransaction(db, tx, uid)));
     return states.every(state => !state.shouldSkip);
 }
@@ -70,6 +70,12 @@ function knownSmtpRejection(error: unknown): boolean {
     return typeof code === 'number' && code >= 400 && code < 600;
 }
 
+function smtpDnsFailure(error: unknown): boolean {
+    // The pinned SMTP transport reports EDNS/CONN only during hostname resolution, before opening a socket.
+    const failure = error as { code?: unknown; command?: unknown } | null;
+    return failure?.code === 'EDNS' && failure.command === 'CONN';
+}
+
 export async function processOutboxWrite(db: Firestore, before: DocumentSnapshot, after: DocumentSnapshot,
     createSender: () => SendMail): Promise<void> {
     const eventMail = after.data();
@@ -83,8 +89,8 @@ export async function processOutboxWrite(db: Firestore, before: DocumentSnapshot
         const mail = await tx.get(ref);
         const data = mail.data();
         if (!data || !after.updateTime || !mail.updateTime?.isEqual(after.updateTime) || !eligibleWrite(mail, data, before, since) || expired(data)) return;
-        const owners = accountOwners(mail.id, data);
-        if (!await ownersAvailable(db, tx, owners)) return;
+        const owners = mailAccountOwners(mail.id, data);
+        if (!await mailOwnersAvailable(db, tx, owners)) return;
         const attempts = data.delivery?.attempts ?? 0;
         if (!Number.isSafeInteger(attempts) || attempts < 0) return;
         const send = createSender();
@@ -96,19 +102,18 @@ export async function processOutboxWrite(db: Firestore, before: DocumentSnapshot
     });
     if (!claim) return;
 
-    const finish = async (result: { state: 'SUCCESS'; info: MailAcceptance } | { state: 'ERROR'; error: string }) => {
+    const updateAttempt = async (patch: DocumentData) => {
         await db.runTransaction(async tx => {
             const mail = await tx.get(ref);
-            if (!ownedAttempt(mail, id) || !await ownersAvailable(db, tx, claim.owners)) return;
-            const update: DocumentData = {
-                'delivery.state': result.state, 'delivery.attempts': FieldValue.increment(1),
-                'delivery.endTime': FieldValue.serverTimestamp(), 'delivery.leaseExpireTime': null,
-            };
-            if (result.state === 'SUCCESS') update['delivery.info'] = result.info;
-            else update['delivery.error'] = result.error;
-            tx.update(ref, update);
+            if (!ownedAttempt(mail, id) || !await mailOwnersAvailable(db, tx, claim.owners)) return;
+            tx.update(ref, patch);
         });
     };
+    const finish = (result: { state: 'SUCCESS'; info: MailAcceptance } | { state: 'ERROR'; error: string }) => updateAttempt({
+        'delivery.state': result.state, 'delivery.attempts': FieldValue.increment(1),
+        'delivery.endTime': FieldValue.serverTimestamp(), 'delivery.leaseExpireTime': null,
+        ...(result.state === 'SUCCESS' ? { 'delivery.info': result.info } : { 'delivery.error': result.error }),
+    });
 
     let prepared: Awaited<ReturnType<typeof prepareOutboxMessage>>;
     try {
@@ -120,7 +125,7 @@ export async function processOutboxWrite(db: Firestore, before: DocumentSnapshot
     const admitted = await db.runTransaction(async tx => {
         const [controlSnapshot, mail] = await Promise.all([tx.get(control), tx.get(ref)]);
         if (!ownedAttempt(mail, id) || expired(mail.data()!)
-            || !await ownersAvailable(db, tx, [...claim.owners, ...prepared.recipientUids])) return false;
+            || !await mailOwnersAvailable(db, tx, [...claim.owners, ...prepared.recipientUids])) return false;
         if (!nativeSince(controlSnapshot)?.isEqual(claim.since)) {
             // Return a claim that never reached the provider to its earlier queue state.
             tx.update(ref, { delivery: claim.data.delivery ?? FieldValue.delete() });
@@ -135,8 +140,14 @@ export async function processOutboxWrite(db: Firestore, before: DocumentSnapshot
     try {
         info = await claim.send(prepared.message);
     } catch (error) {
-        if (knownSmtpRejection(error)) await finish({ state: 'ERROR', error: 'Mail provider rejected the attempt.' });
-        else logger.error('[EmailDelivery] Mail provider outcome requires reconciliation.');
+        if (smtpDnsFailure(error)) {
+            await updateAttempt({ 'delivery.nativeDnsFailedAt': FieldValue.serverTimestamp() });
+            logger.error('[EmailDelivery] Mail provider hostname could not be resolved.');
+        } else if (knownSmtpRejection(error)) {
+            await finish({ state: 'ERROR', error: 'Mail provider rejected the attempt.' });
+        } else {
+            logger.error('[EmailDelivery] Mail provider outcome requires reconciliation.');
+        }
         return;
     }
     await finish(info.accepted.length ? { state: 'SUCCESS', info } : { state: 'ERROR', error: 'Mail provider accepted no recipients.' });
