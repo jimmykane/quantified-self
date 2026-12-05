@@ -2551,7 +2551,9 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       return;
     }
 
-    const previousRange = this.lastKnownVisibleZoomRange;
+    const previousRange = this.mouseZoomGesture ? this.mouseZoomGesture.initialRange : this.lastKnownVisibleZoomRange;
+    // brushEnd supplies the final range. Record it before the user can request Previous zoom.
+    this.clearMouseZoomGesture();
     const range = this.normalizeZoomRange(nextRange);
     this.previewRangeChange.emit(nextRange);
     this.zoomRangeChange.emit(range);
@@ -2563,11 +2565,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     };
 
     chart.dispatchAction(dataZoomAction);
-    if (this.mouseZoomGesture) {
-      this.mouseZoomGesture.lastRange = range;
-    } else {
-      this.emitZoomGestureEnd(previousRange, range);
-    }
+    this.emitZoomGestureEnd(previousRange, range);
   }
 
   private applySharedSelectionRange(): void {
@@ -3394,6 +3392,12 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         $from: TOUCH_GESTURE_DATAZOOM_SOURCE,
       };
       chart.dispatchAction(restoreZoomAction);
+      return;
+    }
+
+    if (touchInteraction.kind === 'panelPan') {
+      // The applied pan stays visible when canceled, including when a second finger starts a pinch.
+      this.emitZoomGestureEnd(touchInteraction.initialRange, touchInteraction.lastRange);
       return;
     }
 

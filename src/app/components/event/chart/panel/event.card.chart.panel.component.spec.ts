@@ -1517,8 +1517,38 @@ describe('EventCardChartPanelComponent', () => {
     expect(zoomRangeEmit).not.toHaveBeenCalled();
   });
 
-  it('starts a pinch from the panned range when a second finger joins', async () => {
+  it('records a pan left visible after touch cancellation so Previous zoom can restore its starting range', async () => {
     setMobileViewport();
+    component.zoomHistoryVersion = 2;
+    component.sharedZoomRange = { start: 20, end: 80 };
+    chart.getOption.mockReturnValue({ dataZoom: [{ startValue: 20, endValue: 80 }] });
+    const zoomRangeChanged = vi.fn();
+    const zoomStep = vi.fn();
+    component.zoomRangeChange.subscribe(zoomRangeChanged);
+    component.zoomGestureEnd.subscribe(zoomStep);
+    await renderComponent();
+
+    dispatchChartTouch('touchstart', [createTouch(1, 40, 100)]);
+    dispatchChartTouch('touchmove', [createTouch(1, 50, 102)]);
+    expect(zoomRangeChanged).toHaveBeenLastCalledWith({ start: 10, end: 70 });
+    expect(zoomStep).not.toHaveBeenCalled();
+
+    dispatchChartTouch('touchcancel', [], [createTouch(1, 50, 102)]);
+    dispatchChartTouch('touchend', [], [createTouch(1, 50, 102)]);
+
+    expect(zoomRangeChanged).toHaveBeenLastCalledWith({ start: 10, end: 70 });
+    expect(zoomStep).toHaveBeenCalledExactlyOnceWith({
+      previousRange: { start: 20, end: 80 },
+      range: { start: 10, end: 70 },
+      version: 2,
+    });
+  });
+
+  it('keeps the panned range and records both zoom steps when a second finger joins', async () => {
+    setMobileViewport();
+    component.zoomHistoryVersion = 2;
+    const zoomStep = vi.fn();
+    component.zoomGestureEnd.subscribe(zoomStep);
     await renderComponent();
     let visibleRange = { start: 20, end: 80 };
     chart.getOption.mockImplementation(() => ({ dataZoom: [{
@@ -1541,6 +1571,11 @@ describe('EventCardChartPanelComponent', () => {
     dispatchChartTouch('touchmove', [createTouch(1, 40, 102), createTouch(2, 80, 102)]);
 
     expect(visibleRange.end - visibleRange.start).toBe(30);
+    dispatchChartTouch('touchend', [], [createTouch(1, 40, 102), createTouch(2, 80, 102)]);
+    expect(zoomStep.mock.calls.map(([step]) => step.previousRange)).toEqual([
+      { start: 20, end: 80 },
+      { start: 10, end: 70 },
+    ]);
   });
 
   it('stops a chart pan when the mode changes to selection', async () => {
@@ -2744,6 +2779,42 @@ describe('EventCardChartPanelComponent', () => {
       })
     );
     expect(emitSpy).toHaveBeenCalledWith({ start: 15, end: 75 });
+  });
+
+  it('makes a completed brush step available to an immediate Previous zoom click', async () => {
+    const wide = { start: 15, end: 100 };
+    const narrow = { start: 30, end: 65 };
+    component.zoomHistoryVersion = 2;
+    component.sharedZoomRange = wide;
+    component.hasPreviousZoom = true;
+    chart.getOption.mockReturnValue({ dataZoom: [{ startValue: wide.start, endValue: wide.end }] });
+    const zoomStep = vi.fn();
+    component.zoomGestureEnd.subscribe(zoomStep);
+    const stepAtClick = vi.fn(() => zoomStep.mock.lastCall?.[0]);
+    component.previousZoom.subscribe(stepAtClick);
+    await renderComponent();
+    component.isFullscreen = true;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    const down = zr.on.mock.calls.find(([name]) => name === 'mousedown')![1];
+    const up = zr.on.mock.calls.find(([name]) => name === 'mouseup')![1];
+    const brushEnd = chart.on.mock.calls.find(([name]) => name === 'brushEnd')![1];
+    const previousButton = fixture.nativeElement.querySelector('[aria-label="Previous zoom"]') as HTMLButtonElement;
+
+    vi.useFakeTimers();
+    try {
+      down({ event: { button: 0 } });
+      up();
+      brushEnd({ areas: [{ coordRange: [narrow.start, narrow.end] }] });
+      previousButton.click();
+
+      expect(stepAtClick).toHaveReturnedWith({ previousRange: wide, range: narrow, version: 2 });
+      vi.advanceTimersByTime(60);
+      expect(zoomStep).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('emits the selection preview while brushing so every panel replaces the prior range', async () => {
