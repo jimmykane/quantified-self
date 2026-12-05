@@ -30,7 +30,7 @@ import { computed } from '@angular/core';
       <mat-icon class="header-icon">notifications</mat-icon>
       <span class="header-text">Updates &amp; notifications</span>
     </div>
-    <mat-dialog-content class="dialog-content qs-scrollbar">
+    <mat-dialog-content class="dialog-content">
       <div class="dialog-body">
         <app-notification-offer placement="tray" (navigated)="closeAfterNavigation()" />
         @if (isUpdateAvailable()) {

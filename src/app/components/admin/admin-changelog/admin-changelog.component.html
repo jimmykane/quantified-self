@@ -67,7 +67,7 @@
                         </mat-form-field>
                     </mat-tab>
                     <mat-tab label="Preview">
-                        <div class="preview-container qs-scrollbar">
+                        <div class="preview-container">
                             <app-whats-new-item [post]="previewPost" [displayMode]="'full'" [expanded]="true">
                             </app-whats-new-item>
                             <div *ngIf="!form.get('description')?.value" class="preview-empty">

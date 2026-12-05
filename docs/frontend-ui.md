@@ -1118,7 +1118,7 @@ absolute/percentage differences require valid values in both recordings. Symmetr
 magnitudes, so opposite-signed DFA values cannot cancel the denominator. These whole-recording summaries are not
 trimmed to the aligned benchmark overlap. R–R metrics are excluded from stat-difference chips and the hardware
 agreement grade. Stale reports, unresolved or ambiguous participant links and missing activities do not show current
-R–R values. The section is inside the existing share/image export frame and uses the global scrollbar skin on phones.
+R–R values. The section is inside the existing share/image export frame and supports native scrolling on phones.
 Image exports hide the screen-only horizontal-scrolling hint, including when generated from a phone viewport.
 It reads no streams, starts no worker and changes no saved report schema, Firestore query/index or MCP contract.
 
@@ -1164,11 +1164,11 @@ owns one selection haptic and a stable `aria-controls` target; collapsed content
 Expanding opens charts directly. A compact top legend uses the ordinary chart typography and shows each plotted source's
 seven available primary saved statistics, with quality details in tooltips. At phone widths the source names and metric
 pairs wrap inside the panel, keeping all available values visible without a sideways gesture. The artifact/pair key takes
-its own row below the chart heading. Wider layouts retain a bounded horizontal legend with the shared scrollbar skin and
+its own row below the chart heading. Wider layouts retain a bounded horizontal legend with native scrolling and
 keyboard access. Values and units use Sports Lib classes through
 the shared unit-aware resolver. Missing saved values remain unavailable, never zero, combined totals or worker-generated replacements.
 **Show/Hide statistics** reveals the full table and its 20-metric selector. The table follows the local recording selection,
-keeps metric labels sticky, and uses the global scrollbar skin with a phone scrolling hint.
+keeps metric labels sticky, and provides a phone scrolling hint.
 The multi-select **Recordings** picker includes only selected event recordings with original R–R intervals or valid saved
 R–R/HRV statistics, defaulting to all eligible sources and preserving IDs (or full-event positions
 for unsaved/duplicate IDs), colours and distinct full-event-order line patterns. It overlays two or more original R–R and DFA
@@ -1212,7 +1212,7 @@ is offered through `BrowserCompatibilityService` only when both entry and exit A
 them, including the WebKit-prefixed API. Fullscreen keeps source identities, the flagged filter and point inspector
 accessible, sizes the same shared chart host to available height, and retains the cached analysis. Native exit events
 restore layout silently; pending requests are deduplicated, failures leave the chart usable, and a late entry for a
-removed plot is exited. Short viewports scroll with the global QS scrollbar skin rather than clipping controls.
+removed plot is exited. Short viewports use native scrolling to keep controls reachable.
 
 `benchmark-rr-poincare.helper.ts` pairs original adjacent analyzed observations within a source segment before applying
 quality filters. Invalid/nonpositive intervals, invalid time and non-increasing time break pairing. A point is artifact-flagged
@@ -1245,28 +1245,16 @@ The existing canonical numeric metric catalog and consent stay unchanged; benchm
 catalog's activity history. Raw beats, classifications, detailed windows and device labels are not added to MCP.
 The existing R–R numeric adoption boundary is documented in `docs/mcp-server.md`.
 
-## Shared scrollbars
+## Native scrollbars
 
-`src/styles/_scrollbars.scss`, included once by `src/styles.scss`, owns the app's thin, rounded QS scrollbar skin.
-It applies globally with zero-specificity defaults, including document scrolling, Material dialog content/surfaces,
-bottom sheets, menus, selects, autocomplete, nested lists/history, tables, textareas and custom scrollable panels.
-CDK overlays live outside app-root and are covered without a per-dialog class. The existing `qs-scrollbar` class
-remains supported, but forgetting it must not restore a stock scrollbar. Do not add per-component skins.
+Web browsers and Android WebView draw the scrollbars for pages, tables, dialogs, bottom sheets, menus and other
+scrolling surfaces. The platform controls indicator appearance and visibility, including user and high-contrast settings.
+The app keeps the intended content regions bounded and its existing scrollbar-free navigation rails scrollable.
 
-Standard scrollbar properties and the existing WebKit fallback share Material on-surface colors, transparent tracks,
-and the existing light/dark opacities. The document scrollbar also follows the body's theme (the
-[viewport uses the root element's scrollbar color](https://www.w3.org/TR/css-scrollbars-1/#scrollbar-color), not body's);
-forced-colors mode keeps system colors. The browser still owns scrolling and platform-specific thumb behavior.
-
-The skin does not set overflow, heights, axes, gutters, overscroll behavior or touch handlers. Each component owns its
-scroll layout: constrain the intended content region, keep dialog/sheet headers and actions reachable, and avoid
-accidental nested scrollbars. Existing intentionally hidden sidebar/tab-rail scrollbars remain hidden via their more
-specific rules. Do not hide a needed scrollbar or clip content to mask a layout bug.
-
-For changes, run `src/styles/scrollbars.spec.ts` and the affected component suites, then a production build. Browser
-QA must include genuinely overflowing content in dialogs, sheets and nested panels, horizontal tables, long textareas,
-and light/dark desktop/320px views. Check computed styles, wheel/keyboard scrollability, no-overflow states and the
-existing hidden navigation exceptions; JSDOM alone cannot prove painted scrollbar size or platform touch behavior.
+For changes, run `src/styles/scrollbars.spec.ts` and the affected component suites, then a production build. Check
+scrolling and reachable actions in light and dark themes at phone and desktop widths. Include vertical page and
+panel scrolling, horizontal tables, keyboard access, and touch on Android. Use an overflowing surface to measure
+the gutter and verify the indicator behavior.
 
 Shared `qs-menu-panel` menus keep the Material panel itself as their single scroll owner, bounded by the dynamic
 viewport minus 16px; CDK owns placement relative to the trigger. The inner menu content keeps its natural height; it must not inherit a
@@ -2359,7 +2347,7 @@ The optional Training thresholds shortcut opens the existing editor over the uns
 the saved account units. It changes no Training calculations, planning rules, provider action, or MCP contract.
 A late-loaded editor is not opened if the parent has started closing, even before its exit animation finishes.
 Regional formatting uses the existing cache/reload flow after a successful save. UI controls use Material and
-CompactSelect with the shared overlay/scrollbar theme and one haptic owner per accepted interaction.
+CompactSelect with the shared overlay theme and one haptic owner per accepted interaction.
 
 ### Admin introductory trial controls (2026-11-16)
 
