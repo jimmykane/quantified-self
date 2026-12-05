@@ -1,0 +1,6 @@
+<button type="button" id="switch-event" (click)="changeEvent()">Switch fixture activity</button>
+<button type="button" id="switch-theme" (click)="changeTheme()">Switch fixture theme</button>
+<main class="qs-workspace-page">
+  <app-event-card-chart [event]="event" [selectedActivities]="selectedActivities"
+    [user]="user" [targetUserID]="user.uid" [darkTheme]="darkTheme"></app-event-card-chart>
+</main>
