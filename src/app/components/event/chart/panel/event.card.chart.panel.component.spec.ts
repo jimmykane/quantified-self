@@ -1517,8 +1517,38 @@ describe('EventCardChartPanelComponent', () => {
     expect(zoomRangeEmit).not.toHaveBeenCalled();
   });
 
-  it('starts a pinch from the panned range when a second finger joins', async () => {
+  it('records a pan left visible after touch cancellation so Previous zoom can restore its starting range', async () => {
     setMobileViewport();
+    component.zoomHistoryVersion = 2;
+    component.sharedZoomRange = { start: 20, end: 80 };
+    chart.getOption.mockReturnValue({ dataZoom: [{ startValue: 20, endValue: 80 }] });
+    const zoomRangeChanged = vi.fn();
+    const zoomStep = vi.fn();
+    component.zoomRangeChange.subscribe(zoomRangeChanged);
+    component.zoomGestureEnd.subscribe(zoomStep);
+    await renderComponent();
+
+    dispatchChartTouch('touchstart', [createTouch(1, 40, 100)]);
+    dispatchChartTouch('touchmove', [createTouch(1, 50, 102)]);
+    expect(zoomRangeChanged).toHaveBeenLastCalledWith({ start: 10, end: 70 });
+    expect(zoomStep).not.toHaveBeenCalled();
+
+    dispatchChartTouch('touchcancel', [], [createTouch(1, 50, 102)]);
+    dispatchChartTouch('touchend', [], [createTouch(1, 50, 102)]);
+
+    expect(zoomRangeChanged).toHaveBeenLastCalledWith({ start: 10, end: 70 });
+    expect(zoomStep).toHaveBeenCalledExactlyOnceWith({
+      previousRange: { start: 20, end: 80 },
+      range: { start: 10, end: 70 },
+      version: 2,
+    });
+  });
+
+  it('keeps the panned range and records both zoom steps when a second finger joins', async () => {
+    setMobileViewport();
+    component.zoomHistoryVersion = 2;
+    const zoomStep = vi.fn();
+    component.zoomGestureEnd.subscribe(zoomStep);
     await renderComponent();
     let visibleRange = { start: 20, end: 80 };
     chart.getOption.mockImplementation(() => ({ dataZoom: [{
@@ -1541,6 +1571,11 @@ describe('EventCardChartPanelComponent', () => {
     dispatchChartTouch('touchmove', [createTouch(1, 40, 102), createTouch(2, 80, 102)]);
 
     expect(visibleRange.end - visibleRange.start).toBe(30);
+    dispatchChartTouch('touchend', [], [createTouch(1, 40, 102), createTouch(2, 80, 102)]);
+    expect(zoomStep.mock.calls.map(([step]) => step.previousRange)).toEqual([
+      { start: 20, end: 80 },
+      { start: 10, end: 70 },
+    ]);
   });
 
   it('stops a chart pan when the mode changes to selection', async () => {
@@ -2746,6 +2781,42 @@ describe('EventCardChartPanelComponent', () => {
     expect(emitSpy).toHaveBeenCalledWith({ start: 15, end: 75 });
   });
 
+  it('makes a completed brush step available to an immediate Previous zoom click', async () => {
+    const wide = { start: 15, end: 100 };
+    const narrow = { start: 30, end: 65 };
+    component.zoomHistoryVersion = 2;
+    component.sharedZoomRange = wide;
+    component.hasPreviousZoom = true;
+    chart.getOption.mockReturnValue({ dataZoom: [{ startValue: wide.start, endValue: wide.end }] });
+    const zoomStep = vi.fn();
+    component.zoomGestureEnd.subscribe(zoomStep);
+    const stepAtClick = vi.fn(() => zoomStep.mock.lastCall?.[0]);
+    component.previousZoom.subscribe(stepAtClick);
+    await renderComponent();
+    component.isFullscreen = true;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    const down = zr.on.mock.calls.find(([name]) => name === 'mousedown')![1];
+    const up = zr.on.mock.calls.find(([name]) => name === 'mouseup')![1];
+    const brushEnd = chart.on.mock.calls.find(([name]) => name === 'brushEnd')![1];
+    const previousButton = fixture.nativeElement.querySelector('[aria-label="Previous zoom"]') as HTMLButtonElement;
+
+    vi.useFakeTimers();
+    try {
+      down({ event: { button: 0 } });
+      up();
+      brushEnd({ areas: [{ coordRange: [narrow.start, narrow.end] }] });
+      previousButton.click();
+
+      expect(stepAtClick).toHaveReturnedWith({ previousRange: wide, range: narrow, version: 2 });
+      vi.advanceTimersByTime(60);
+      expect(zoomStep).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('emits the selection preview while brushing so every panel replaces the prior range', async () => {
     component.cursorBehaviour = ChartCursorBehaviours.SelectX;
     const emitSpy = vi.spyOn(component.previewRangeChange, 'emit');
@@ -3048,22 +3119,63 @@ describe('EventCardChartPanelComponent', () => {
     expect(emitSpy).toHaveBeenCalledWith({ start: 15, end: 75 });
   });
 
-  it('pinches a panel on the x-axis and emits its range for the other charts', async () => {
+  it('syncs intermediate pinch ranges and records one zoom step when the fingers lift', async () => {
+    component.zoomHistoryVersion = 2;
     const emitSpy = vi.spyOn(component.zoomRangeChange, 'emit');
+    const stepSpy = vi.spyOn(component.zoomGestureEnd, 'emit');
     await renderComponent();
     chart.dispatchAction.mockClear();
 
     dispatchChartTouch('touchstart', [createTouch(1, 30, 20)]);
     dispatchChartTouch('touchstart', [createTouch(1, 30, 20), createTouch(2, 90, 20)],
       [createTouch(2, 90, 20)]);
+    dispatchChartTouch('touchmove', [createTouch(1, 20, 20), createTouch(2, 100, 20)]);
     dispatchChartTouch('touchmove', [createTouch(1, 15, 20), createTouch(2, 105, 20)]);
+    expect(stepSpy).not.toHaveBeenCalled();
     dispatchChartTouch('touchend', [createTouch(1, 15, 20)], [createTouch(2, 105, 20)]);
 
     expect(chart.dispatchAction).toHaveBeenCalledWith({
       type: 'dataZoom', startValue: 20, endValue: 100, $from: 'event-chart-touch-zoom',
     });
     expect(emitSpy).toHaveBeenCalledWith({ start: 20, end: 100 });
+    expect(stepSpy).toHaveBeenCalledExactlyOnceWith({
+      previousRange: null, range: { start: 20, end: 100 }, version: 2,
+    });
     expect(fixture.nativeElement.querySelector('.event-chart-panel__chart--pinch-enabled')).not.toBeNull();
+  });
+
+  it('records a desktop slider drag once, including its trailing datazoom update', async () => {
+    component.panel = null;
+    component.showZoomBar = true;
+    component.zoomHistoryVersion = 3;
+    const stepSpy = vi.spyOn(component.zoomGestureEnd, 'emit');
+    await renderComponent();
+    const down = zr.on.mock.calls.find(([name]) => name === 'mousedown')![1];
+    const up = zr.on.mock.calls.find(([name]) => name === 'mouseup')![1];
+    const zoom = chart.on.mock.calls.find(([name]) => name === 'datazoom')![1];
+    const emitRange = (startValue: number, endValue: number, source?: string) => {
+      chart.getOption.mockReturnValue({ dataZoom: [{ startValue, endValue }] });
+      zoom({ $from: source });
+    };
+
+    vi.useFakeTimers();
+    try {
+      down({ event: { button: 0 } });
+      emitRange(5, 120);
+      vi.advanceTimersByTime(120);
+      emitRange(25, 120);
+      expect(stepSpy).not.toHaveBeenCalled();
+      up();
+      emitRange(35, 120);
+      emitRange(40, 120, 'event-chart-zoom-sync');
+      vi.advanceTimersByTime(60);
+
+      expect(stepSpy).toHaveBeenCalledExactlyOnceWith({
+        previousRange: null, range: { start: 35, end: 120 }, version: 3,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('leaves the chart range unchanged when pinching in selection mode', async () => {
