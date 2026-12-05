@@ -27,19 +27,6 @@ Work on a feature branch. Run the [applicable checks](../.agent/rules/verify-cha
 
 Use the [PR template](../.github/pull_request_template.md) to record the approved scope, tested commit, checks run, gaps, and maintainer decisions. The maintainer reviews the diff against the ticket and verifies the relevant flows. Merge after maintainer review and successful CI on the current PR head, subject to the [Git and release effects](#git-and-release-effects).
 
-#### Activity chart zoom regression checks
-
-The [ordinary frontend test suite](ci-testing.md#ordinary-unit-runner) covers #548 in Angular component tests and a [real browser spec](../src/app/components/event/chart/event-card-chart.browser.spec.ts). The browser spec mounts Activity Charts with the existing benchmark preview data and checks an immediate **Previous zoom** click, a canceled touch pan, and a pan interrupted by a pinch. Use Node 22 and Chrome or Chromium to rerun the focused checks.
-
-```sh
-npm test -- --run \
-  src/app/components/event/chart/event-card-chart.browser.spec.ts \
-  src/app/components/event/chart/event.card.chart.component.spec.ts \
-  src/app/components/event/chart/panel/event.card.chart.panel.component.spec.ts
-```
-
-Set `CHROME_BIN` to the browser executable if Chrome is outside the standard macOS location and your PATH. The spec builds and serves the chart on loopback with an isolated browser profile.
-
 ## Review and finish a change
 
 - Review the diff against the relevant base and the intended behavior. Look for regressions in affected inputs, old data, failure and retry paths, and security or product contracts. For a findings-only request, return prioritized findings with their impact and file locations.

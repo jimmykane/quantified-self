@@ -70,11 +70,6 @@ unclassified files. The shared
 local runner still uses `npm run test -- --run`, covering every project in one invocation. CI divides that same
 discovered workload across two runners with `--shard=1/2` and `--shard=2/2` and the shared plan described below.
 
-The activity chart browser spec uses Node to launch Chrome or Chromium and drives native pointer and touch
-events in the rendered component. It runs in the regular test command and shard discovery. For a full local
-frontend run, install Chrome or Chromium, or set `CHROME_BIN` to its executable. The
-[GitHub-hosted Ubuntu image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md)
-provides Chrome. See the [focused activity chart checks](agent-workflows.md#activity-chart-zoom-regression-checks).
 Allocation counts change as specs are added. With Node 22 selected, inspect the current allocation from the actual
 Vitest discovery instead of maintaining counts in this document:
 
@@ -95,6 +90,24 @@ require the Angular pipeline. Do not route the whole helper directory to Node or
 to conceal an unsupported import. Removing a registry entry returns that spec to Angular automatically.
 Opt-ins accept exact ordinary repository paths, including hidden specs, shared contracts and scripts; glob patterns,
 absolute/parent paths, Functions, Rules and dependency paths are rejected. Discovery still enforces the original boundary.
+
+### Browser regression checks
+
+Browser specs run through the regular test command and shard discovery. For a full local frontend run, install
+Chrome or Chromium. Set `CHROME_BIN` if the executable is outside the standard macOS location and your PATH.
+The [GitHub-hosted Ubuntu image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md)
+provides Chrome.
+
+The [Activity Charts browser spec](../src/app/components/event/chart/event-card-chart.browser.spec.ts) serves the
+real chart with benchmark preview data on loopback. It checks an immediate **Previous zoom** click, touch
+cancellation, and a pan interrupted by a pinch. Run it alongside the chart and panel specs with Node 22.
+
+```sh
+npm test -- --run \
+  src/app/components/event/chart/event-card-chart.browser.spec.ts \
+  src/app/components/event/chart/event.card.chart.component.spec.ts \
+  src/app/components/event/chart/panel/event.card.chart.panel.component.spec.ts
+```
 
 ### Enforced classification for new tests
 
