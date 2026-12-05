@@ -293,7 +293,10 @@ describe('utils', () => {
             expect(ENFORCE_APP_CHECK).toBe(true);
             expect(ALLOWED_CORS_ORIGINS).toBe(callablePolicy.ALLOWED_CORS_ORIGINS);
             expect(ALLOWED_CORS_ORIGINS).toEqual([
-                'https://quantified-self.io', 'https://beta.quantified-self.io', /https?:\/\/localhost:\d+/
+                'https://quantified-self.io',
+                'https://beta.quantified-self.io',
+                'https://localhost',
+                /https?:\/\/localhost:\d+/
             ]);
         });
         it('should not throw when app context is present', () => {

@@ -39,6 +39,7 @@ export const EMULATOR_SUITES = {
     'src/reparse/monitoring.emulator.spec.ts',
     'src/derived-metrics/monitoring.emulator.spec.ts',
     'src/email/monitoring.emulator.spec.ts',
+    'src/email/outbox-delivery.emulator.spec.ts',
     'src/connection-history/monitoring.emulator.spec.ts',
     'src/connection-history/manual-activity.emulator.spec.ts',
     'src/garmin/health-backfill-cutoffs.emulator.spec.ts',

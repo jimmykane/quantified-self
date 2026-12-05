@@ -201,6 +201,7 @@ export { onSubscriptionUpdated } from './stripe/subscriptions';
 export { sendRegistrationWelcomeEmail } from './email/registration-welcome';
 export { enforceSubscriptionLimits } from './schedule/enforce-subscription-limits';
 export { retryPendingServiceDisconnects } from './schedule/retry-pending-service-disconnects';
+export { processMailOutbox } from './email/process-mail-outbox';
 export { checkSubscriptionNotifications } from './schedule/notifications';
 export { scheduleSportsLibReparseScan } from './schedule/sports-lib-reparse';
 export { scheduleSportsLibRouteReparseScan } from './schedule/sports-lib-route-reparse';

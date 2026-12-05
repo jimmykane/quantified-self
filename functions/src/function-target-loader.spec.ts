@@ -25,6 +25,7 @@ describe('function target loader', () => {
       'processInactiveAccounts',
       'continueInactiveAccounts',
       'getInactivityAdmin',
+      'processMailOutbox',
       'checkSubscriptionNotifications',
       'cleanupStripeCustomer',
       'cleanupUserAccounts',

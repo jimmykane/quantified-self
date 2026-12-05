@@ -23,7 +23,7 @@ export function buildEmailMonitoring(project, channel) {
         ? [0, 60000, 900000, 1800000, 3600000, 86400000] : [0, 1, 5, 10, 20, 25] } } } : {}) });
   }
   metric('states', `${state} jsonPayload.source=${choices(sources)} jsonPayload.state=${choices(['queued', 'pending', 'processing', 'retry', 'smtp_accepted', 'smtp_partial', 'error', 'unknown'])}`,
-    'Supported mail state-update observations from the existing tracker. Processing means the extension claimed work; SMTP acceptance is not inbox delivery or reading. Notifications are at-least-once, not unique messages.', ['source', 'state']);
+    'Supported mail state-update observations from the existing tracker. Processing means the sender claimed work; SMTP acceptance is not inbox delivery or reading. Notifications are at-least-once, not unique messages.', ['source', 'state']);
   metric('smtp_failures', `${state} jsonPayload.source=${choices(sources)} jsonPayload.state=("error" OR "smtp_partial")`, 'New observed ERROR or partially SMTP-accepted attempts; not retained history.', ['source']);
   metric('operations', 'jsonPayload.event="operation" jsonPayload.operation=("dispatch" OR "tracking") jsonPayload.outcome=("completed" OR "failed")', 'Dispatcher/tracker invocation outcomes, not successful mail delivery.', ['operation', 'outcome']);
   metric('operation_failures', 'jsonPayload.event="operation" jsonPayload.operation=("dispatch" OR "tracking") jsonPayload.outcome="failed"', 'Actual operation exceptions, not normal caps, schedules, suppression or idle work.', ['operation']);
@@ -35,9 +35,10 @@ export function buildEmailMonitoring(project, channel) {
   metric('probe_failures', `${sample} (jsonPayload.event="outbox_sample_unavailable" OR (jsonPayload.event="outbox_sample" (jsonPayload.unknownSample>0 OR (jsonPayload.truncated=true NOT jsonPayload.dueSample:*))))`, 'Unavailable, unknown or capped observations that cannot establish a healthy zero.', ['source']);
   metric('sample_truncated', `${sample} jsonPayload.event="outbox_sample" jsonPayload.truncated=true`, 'Probe reached its bounded prefix; positive counts remain lower bounds.', ['source']);
   const extension = `resource.labels.project_id="${project}" ((resource.type="cloud_function" resource.labels.function_name="ext-firestore-send-email-processQueue") OR (resource.type="cloud_run_revision" resource.labels.service_name="ext-firestore-send-email-processqueue"))`;
+  const sender = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.service_name="processmailoutbox"`;
   metrics.push({ name: 'qs_email_runtime_errors_v1', description: `[${OWNER}] Native ERROR logs from the exact installed extension or email runtime. Observations, not unique failed messages. No error text/recipient extraction.`,
     // Expected callable Auth/validation/approval failures are not runtime outages.
-    filter: `severity>=ERROR ((${extension}) OR (${runtime} resource.labels.service_name=${choices(['dispatchmarketingcampaigns', 'trackmarketingdelivery'])}))`,
+    filter: `severity>=ERROR ((${extension}) OR (${sender}) OR (${runtime} resource.labels.service_name=${choices(['dispatchmarketingcampaigns', 'trackmarketingdelivery'])}))`,
     metricDescriptor: { metricKind: 'DELTA', valueType: 'INT64', unit: '1', labels: [] }, labelExtractors: {} });
 
   const filter = (key, extra = '', resourceType = 'cloud_run_revision') => `metric.type="${metricType(key)}" resource.type="${resourceType}" resource.labels.project_id="${project}" ${extra}`.trim();
@@ -51,10 +52,10 @@ export function buildEmailMonitoring(project, channel) {
     policies.push({ displayName: `QS Email: ${title}`, userLabels: { managed_by: OWNER, policy_id: id }, enabled: true, severity, combiner: 'OR', conditions,
       notificationChannels: channel ? [channel] : [], alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
       documentation: { mimeType: 'text/markdown', subject: `[QS Email] ${title}`, links: [{ displayName: 'Logs Explorer', url: `https://console.cloud.google.com/logs/query?project=${project}` }],
-        content: `${explanation}\n\n[Runbook](${runbook})\n\nSubmission != extension processing != SMTP acceptance != recipient reading. Native log/attempt counts are not unique recipients. Campaign caps, schedules, pauses, suppression and no-recipient work are not outbox stalls. No alert email depends on the monitored extension: reuse the direct Alerts channel. Never blindly resend, change delivery states or purge mail. Do not publish addresses, templates, campaigns, bodies, IDs, unsubscribe tokens, credentials or raw errors. Initial thresholds require tuning from measured volume.` } });
+        content: `${explanation}\n\n[Runbook](${runbook})\n\nSubmission != sender processing != SMTP acceptance != recipient reading. Native log/attempt counts are not unique recipients. Campaign caps, schedules, pauses, suppression and no-recipient work are not outbox stalls. No alert email depends on the monitored extension: reuse the direct Alerts channel. Never blindly resend, change delivery states or purge mail. Do not publish addresses, templates, campaigns, bodies, IDs, unsubscribe tokens, credentials or raw errors. Initial thresholds require tuning from measured volume.` } });
   }
   policy('outbox', 'Sustained submitted-mail stall', 'ERROR', threshold('overdue_samples', 3, '3600s', ['metric.label.source']), 'Three positive observations at least 15 minutes overdue in one hour. A bounded read of actual mail excludes live processing leases; zero is a sample, not historical coverage. New QS mail starts PENDING in its original write. Pausing a campaign does not pause submitted mail.');
-  policy('smtp', 'Repeated SMTP or delivery errors', 'ERROR', threshold('smtp_failures', 3, '900s', ['metric.label.source']), 'Three new observed ERROR/partial-SUCCESS attempts per fixed source in 15 minutes. Inspect supported private extension states; success does not guarantee inbox delivery.');
+  policy('smtp', 'Repeated SMTP or delivery errors', 'ERROR', threshold('smtp_failures', 3, '900s', ['metric.label.source']), 'Three new observed ERROR/partial-SUCCESS attempts per fixed source in 15 minutes. Inspect supported private mail delivery states; success does not guarantee inbox delivery.');
   policy('runtime', 'Repeated extension or runtime errors', 'ERROR', [
     ...threshold('runtime_errors', 3, '900s'), ...threshold('runtime_errors', 3, '900s', [], '', 'cloud_function'),
   ], 'Three native ERROR log entries per runtime generation from the exact mail extension or email runtimes in 15 minutes, including failures before a supported state can be committed. Separate Gen 1/Gen 2 conditions keep monitored-resource types explicit. No free-text extraction.');
@@ -71,11 +72,12 @@ export function buildEmailMonitoring(project, channel) {
     chart('SMTP / partial acceptance errors', filter('smtp_failures'), sum('900s', ['metric.label.source'])),
     chart('Dispatcher / tracker invocations', filter('operations'), sum('900s', ['metric.label.operation', 'metric.label.outcome'])),
     chart('Dispatcher submissions — mean per completed run', filter('submissions'), { alignmentPeriod: '900s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_MEAN', groupByFields: [] }),
-    chart('Native Gen 2 extension / runtime errors', filter('runtime_errors')),
+    chart('Native Gen 2 sender and runtime errors', filter('runtime_errors')),
     chart('Native Gen 1 extension errors', filter('runtime_errors', '', 'cloud_function')),
     ...[['samples', 'Observation heartbeats'], ['probe_failures', 'Unknown / unavailable observations'], ['sample_truncated', 'Bounded observation saturation'], ['overdue_samples', 'Overdue submitted-mail observations']].map(([key, title]) => chart(title, filter(key), sum('3600s', ['metric.label.source']))),
     ...[['sampled_due', 'Eligible mail lower bound — hourly mean', '1'], ['sampled_age', 'Eligible delay lower bound — hourly mean', 'ms']].map(([key, title, unit]) => chart(title, filter(key), { alignmentPeriod: '3600s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_MEAN', groupByFields: ['metric.label.source'] }, unit)),
     chart('Gen 2 email endpoint HTTP requests — not SMTP success', `metric.type="run.googleapis.com/request_count" ${runtime} resource.labels.service_name=one_of(${SERVICES.map(s => `"${s}"`).join(', ')})`, sum('900s', ['resource.label.service_name', 'metric.label.response_code_class'])),
+    chart('Replacement requests — not SMTP success', `metric.type="run.googleapis.com/request_count" ${sender}`, sum('900s', ['metric.label.response_code_class'])),
     chart('Extension Gen 1 executions — not SMTP success', `metric.type="cloudfunctions.googleapis.com/function/execution_count" resource.type="cloud_function" resource.labels.project_id="${project}" resource.labels.function_name="ext-firestore-send-email-processQueue"`, sum('900s', ['metric.label.status'])),
     chart('Extension Gen 2 requests — if installed generation supports them', `metric.type="run.googleapis.com/request_count" resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.service_name="ext-firestore-send-email-processqueue"`, sum('900s', ['metric.label.response_code_class'])),
   ];

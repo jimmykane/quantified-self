@@ -268,7 +268,8 @@ comparison, setup, ride, race, training block, swim chart and workout workflow. 
 the Garmin-only comparison on phones. The article and Connections share the question catalog and copy control.
 Connections shows three questions initially and reveals the remaining ten on request. The expanded guide
 exceeded the 15.29 MB total-script cap by 11.49 kB in production. Both release configurations use a 15.31 MB
-cap and retain the 1474 kB initial limit.
+cap and retain the 1474 kB initial limit. A later `develop` beta build measured 4.29 kB over that cap.
+Both release configurations now use a 15.32 MB total-script cap with the same initial limit.
 
 ## Navigation startup rendering
 
