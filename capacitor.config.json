@@ -1,0 +1,16 @@
+{
+  "appId": "io.quantifiedself.mobilepoc.live",
+  "appName": "Quantified Self Beta",
+  "webDir": "dist/android-beta/browser",
+  "loggingBehavior": "none",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "appStartPath": "/login",
+    "cleartext": false
+  }
+}

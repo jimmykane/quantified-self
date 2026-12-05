@@ -56,7 +56,7 @@ For Firebase emulators and Rules tests, also install:
 | --- | --- |
 | Run offline unit tests | Install dependencies for the relevant package. See [development commands](#development-commands) for one-shot tests and isolated Firebase Rules tests. Unit tests use fixtures. |
 | Exercise the hybrid local app | Follow the steps below. The browser uses hosted Firebase services while callable Functions use the local emulator. Select a dedicated development project and test account for authenticated checks. |
-| Verify the app on Android | Build the [Capacitor demo APK](tools/mobile-poc/README.md) for isolated Firebase testing or provision the beta APK for Google sign-in and hosted data. |
+| Verify the app on Android | Build the [Capacitor demo APK](docs/android-development.md) for isolated Firebase testing or provision the beta APK for Google sign-in and hosted data. |
 | Verify a Hosting build | Use the [snapshot build guide](docs/public-pricing-prerender.md#build-contract). The npm build commands read allowlisted public Firestore data using Application Default Credentials. |
 
 ### 1. Clone and install
@@ -275,7 +275,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [Maintainer and agent workflows](docs/agent-workflows.md)
 - [Production log triage](docs/production-log-triage.md)
 - [CI test coverage and emulator isolation](docs/ci-testing.md)
-- [Android APK builds, device provisioning, and PR artifacts](tools/mobile-poc/README.md)
+- [Android APK builds, device provisioning, and PR artifacts](docs/android-development.md)
 - [Helper test environment benchmark](docs/ci-helper-test-benchmark.md)
 - [Component fixture benchmark](docs/ci-component-fixture-benchmark.md)
 - [Firebase Functions target-aware entrypoint loading](docs/functions-entrypoint-loading.md)
