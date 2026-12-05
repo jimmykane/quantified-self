@@ -2,7 +2,7 @@
 
 The native project lives in `android/` and uses the root `capacitor.config.json`. Build, provisioning, and synthetic demo scripts live in `tools/android/` with their own Node dependencies.
 
-The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK connects to the hosted `quantified-self-io` Firebase project for supported browse flows. The two apps install side by side. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
+The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK runs the full Angular app against the hosted `quantified-self-io` Firebase project. The two apps install side by side. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
 
 ## Start the demo backend
 
@@ -59,7 +59,9 @@ Use the persistent local debug keystore for APK updates. Connect your phone by a
 npm --prefix tools/android run android -- --profile beta
 ```
 
-The APK, checksum and build metadata are under `dist/android-artifacts/beta`. The app uses the configured local public Mapbox token and connects to hosted Firebase Auth, Firestore, Storage, and deployed Functions over the internet, like `npm run start:functions:prod`. The preview exposes Dashboard, Activities and Activity Details. The Firebase SDK attaches the signed-in user's credentials and App Check token to callable requests. Dashboard uses the deployed metrics freshness check, which can queue recomputation when metrics are stale. The preview limits manual edits and uploads and skips automatic Daily Workout Suggestion generation.
+The APK, checksum and build metadata are under `dist/android-artifacts/beta`. The app uses the configured local public Mapbox token and connects to hosted Firebase Auth, Firestore, Storage, Remote Config, and deployed Functions over the internet, like `npm run start:functions:prod`. It reuses the web app's navigation, editing, upload, and subscription access rules. Firebase Auth and App Check provide credentials for protected requests. Changes made in the beta APK affect the signed-in account's hosted data.
+
+The app's bundled content runs at `https://localhost`. Shared links, provider callbacks, and billing return URLs use `https://beta.quantified-self.io` so they can open in the browser. The browser has its own sign-in session. The packaged app receives updates through APK installs. Push notifications require a separate native integration.
 
 Use the debug APK on devices and ADB hosts you trust. Authorized ADB can inspect its app data, and some WebView versions expose DevTools for debug builds.
 

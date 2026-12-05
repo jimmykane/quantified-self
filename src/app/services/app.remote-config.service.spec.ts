@@ -8,6 +8,11 @@ import { PLATFORM_ID } from '@angular/core';
 import { RemoteConfig } from 'app/firebase/remote-config';
 import { fetchAndActivate, getString } from 'firebase/remote-config';
 
+const runtime = vi.hoisted(() => ({ androidBeta: false }));
+vi.mock('app/firebase/android-beta', () => ({
+    get isAndroidBeta() { return runtime.androidBeta; },
+}));
+
 // Mock the environment
 vi.mock('../../environments/environment', () => ({
     environment: {
@@ -37,6 +42,7 @@ describe('AppRemoteConfigService', () => {
     let mockStorage: any;
 
     beforeEach(async () => {
+        runtime.androidBeta = false;
         mockWindow = {
             location: { search: '' }
         };
@@ -105,6 +111,20 @@ describe('AppRemoteConfigService', () => {
 
     it('should fetch config via Firebase SDK', () => {
         expect(fetchAndActivate).toHaveBeenCalled();
+    });
+
+    it('applies the maintenance configuration on Android while leaving web push off', async () => {
+        runtime.androidBeta = true;
+        vi.mocked(getString).mockReturnValue('true');
+        const androidConfig = TestBed.runInInjectionContext(() => new AppRemoteConfigService());
+
+        await vi.waitFor(() => expect(androidConfig.configLoaded()).toBe(true));
+        expect(androidConfig.maintenanceMode()).toBe(true);
+        expect(androidConfig.webPushEnabled()).toBe(false);
+        expect(androidConfig.webPushActivitySyncEnabled()).toBe(false);
+        expect(androidConfig.webPushHistoryEnabled()).toBe(false);
+        expect(androidConfig.webPushDeliveryEnabled()).toBe(false);
+        expect(androidConfig.webPushPublicKey()).toBe('');
     });
 
     it('should expose isLoading signal', () => {

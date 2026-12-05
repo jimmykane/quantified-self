@@ -133,7 +133,7 @@ describe('SideNavComponent', () => {
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
     });
 
-    it('renders Android routes as styled navigation rows and sign-out as a separate action', async () => {
+    it('renders the full signed-in navigation on Android and keeps sign-out a separate action', async () => {
         Object.defineProperty(component, 'androidBeta', { value: true });
         mockUserService.user.mockReturnValue({ uid: 'activity-owner', displayName: 'Athlete' });
         const router = TestBed.inject(Router);
@@ -143,16 +143,19 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
 
         const navigation: HTMLElement = fixture.nativeElement.querySelector('mat-nav-list');
-        const links = Array.from(navigation.querySelectorAll<HTMLAnchorElement>('a[mat-list-item]'));
-        expect(links.map(link => link.getAttribute('href'))).toEqual(['/dashboard', '/activities']);
-        expect(links.every(link => link.classList.contains('sidenav-route-link'))).toBe(true);
-        expect(links.every(link => link.parentElement?.getAttribute('aria-labelledby') === 'sidenav-overview-heading')).toBe(true);
-        expect(links[1].getAttribute('aria-current')).toBe('page');
+        const overview = navigation.querySelector('[aria-labelledby="sidenav-overview-heading"]')!;
+        expect(Array.from(overview.querySelectorAll('[routerlink]'), link => link.getAttribute('routerlink')))
+            .toEqual(['/dashboard', '/calendar', '/activities']);
+        expect(overview.querySelector('.sidenav-route-link[href="/activities"]')?.getAttribute('aria-current')).toBe('page');
+        for (const route of ['/training', '/training/plans', '/health', '/routes', '/mytracks', '/services', '/subscriptions']) {
+            expect(navigation.querySelector(`[routerlink="${route}"]`)).toBeTruthy();
+        }
+        expect(navigation.querySelector('mat-button-toggle-group')).toBeTruthy();
         const profile: HTMLAnchorElement = navigation.querySelector('.sidenav-profile')!;
         expect(profile.textContent).toContain('Athlete');
-        expect(profile.hasAttribute('href')).toBe(false);
+        expect(profile.getAttribute('href')).toBe('/settings?section=profile');
         expect(profile.querySelector('.sidenav-avatar mat-icon')?.textContent).toBe('person');
-        expect(navigation.querySelector('button')).toBeNull();
+        expect(navigation.querySelector('mat-action-list')).toBeNull();
         const signOut: HTMLButtonElement = fixture.nativeElement.querySelector('mat-action-list button[mat-list-item]');
         expect(signOut.classList.contains('sidenav-action')).toBe(true);
         expect(signOut.textContent).toContain('Sign out');

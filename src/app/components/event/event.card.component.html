@@ -100,7 +100,7 @@
         <!-- Laps Section -->
         @if (hasLapsFlag()) {
         <app-event-card-laps [selectedActivities]="selectedActivitiesInstant()" [unitSettings]="userUnitSettings()"
-          [event]="activeEvent" [canCustomize]="isOwner() && !androidBeta" [canFocusCharts]="canFocusSwimCharts()"
+          [event]="activeEvent" [canCustomize]="isOwner()" [canFocusCharts]="canFocusSwimCharts()"
           [focusedSwimInterval]="swimChartFocus()" (swimIntervalFocus)="onSwimIntervalFocus($event)"
           (swimIntervalFocusCleared)="onSwimIntervalFocusCleared($event)">
         </app-event-card-laps>

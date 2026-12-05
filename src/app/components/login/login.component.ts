@@ -37,9 +37,6 @@ export class LoginComponent implements OnInit, OnDestroy {
   email: string = '';
   readonly mobilePoc = environment.firebase.projectId === mobilePocProject && environment.useAuthEmulator;
   readonly androidBeta = isAndroidBeta;
-  get androidBetaNeedsWebSetup(): boolean {
-    return this.androidBeta && this.route.snapshot.queryParamMap.get('androidBetaSetup') === 'web';
-  }
   androidGoogleError = '';
   mobilePocPassword = '';
   mobilePocLoginError = false;
@@ -562,7 +559,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   }
 
   private async navigateAfterLoginOnce() {
-    if (this.androidBetaNeedsWebSetup || this.hasCompletedPostLoginNavigation || this.postLoginNavigationInFlight) {
+    if (this.hasCompletedPostLoginNavigation || this.postLoginNavigationInFlight) {
       return;
     }
 

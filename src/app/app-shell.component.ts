@@ -1,4 +1,3 @@
-import { isAndroidBeta } from 'app/firebase/android-beta';
 import { isPreferencesSetupWorkspace, needsPreferencesSetup } from './helpers/preferences-setup.helper';
 import { ActivitySendService } from './services/activity-send.service';
 import {
@@ -126,9 +125,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
     // }
     return true;
   });
-  public readonly showPreferencesSetup = computed(() => !isAndroidBeta && needsPreferencesSetup(this.currentUserSignal())
+  public readonly showPreferencesSetup = computed(() => needsPreferencesSetup(this.currentUserSignal())
     && isPreferencesSetupWorkspace(this.currentUrlSignal()) && !this.isDashboardRouteComputed());
-  public readonly showUploadActivities = computed(() => !isAndroidBeta && this.isDashboardRouteComputed() && !!this.currentUserSignal());
+  public readonly showUploadActivities = computed(() => this.isDashboardRouteComputed() && !!this.currentUserSignal());
   public authService = inject(AppAuthService);
   private userService = inject(AppUserService);
   public router = inject(Router);

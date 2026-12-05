@@ -49,15 +49,11 @@
         } @else if (androidBeta) {
         <div class="social-section">
           <h2 class="title">Sign in</h2>
-          @if (androidBetaNeedsWebSetup) {
-          <p role="alert">Complete account setup in the web app, then reopen Android Beta.</p>
-          } @else {
           <button mat-stroked-button (click)="signInToAndroidBeta()" class="social-button" [disabled]="isLoading">
             <mat-icon class="google-icon" svgIcon="google_logo_light"></mat-icon>
             Sign in with Google
           </button>
           @if (androidGoogleError) { <p role="alert">{{ androidGoogleError }}</p> }
-          }
         </div>
         } @else if (mobilePoc) {
         <form class="email-section" (ngSubmit)="signInToMobilePoc()">
