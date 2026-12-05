@@ -475,7 +475,7 @@
       !settings().recovery &&
       !settings().suggestion &&
       !showActivities() &&
-      isOwnerDashboard && !androidBeta
+      isOwnerDashboard
     ) {
       <div class="dashboard-today-empty">
         <p>No items selected</p>
@@ -486,7 +486,7 @@
       </div>
     }
   </section>
-  @if (!androidBeta && settings().suggestion && isOwnerDashboard && user?.uid) {
+  @if (settings().suggestion && isOwnerDashboard && user?.uid) {
     <app-daily-workout-suggestion
       [ownerUid]="user!.uid"
       [localDate]="todayRestDate"

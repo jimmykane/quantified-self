@@ -1,4 +1,3 @@
-import { isAndroidBeta } from 'app/firebase/android-beta';
 import { Injectable, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
@@ -323,7 +322,6 @@ export class AppUserSettingsQueryService {
      * Updates Map settings by merging the provided partial settings.
      */
     public async updateMapSettings(settings: Partial<AppMapSettingsInterface>): Promise<void> {
-        if (isAndroidBeta) return;
         const currentSettings = this.mapSettings();
         const hasChanges = Object.keys(settings).some(key => !equal(settings[key as keyof AppMapSettingsInterface], currentSettings[key as keyof AppMapSettingsInterface]));
         if (!hasChanges) {

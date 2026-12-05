@@ -1,4 +1,3 @@
-import { isAndroidBeta } from 'app/firebase/android-beta';
 import { dashboardTileMetricKinds } from '../../helpers/dashboard-derived-dependencies.helper';
 import { normalizeDashboardTodaySettings, dashboardTodayDependencies, dashboardTodaySignalVisible } from '../../helpers/dashboard-today-settings.helper';
 import { DashboardTodayEditorService } from '../../services/dashboard-today-editor.service';
@@ -647,7 +646,6 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const baseline = cloneDashboardSettings(settings);
     const migrated = { ...settings, ...migration };
     this.user.settings.dashboardSettings = migrated;
-    if (isAndroidBeta) return;
     void this.configuration.save(uid, baseline, migration).catch(error => {
       // An edit made while the migration was saving is newer than this draft.
       const current = this.user.settings.dashboardSettings as AppDashboardSettingsInterface;

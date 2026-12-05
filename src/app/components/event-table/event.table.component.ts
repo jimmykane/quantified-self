@@ -1,4 +1,3 @@
-import { isAndroidBeta } from 'app/firebase/android-beta';
 import { isCompleteEvent, type EventRead } from '@shared/event-read';
 import type { ActivityFilterPickerOption } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { Auth } from 'app/firebase/auth';
@@ -309,11 +308,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   }
 
   get canManageEvents(): boolean {
-    return !isAndroidBeta && !this.isBrowsePresentation && !!this.showActions;
+    return !this.isBrowsePresentation && !!this.showActions;
   }
 
   get showRowActions(): boolean {
-    return !isAndroidBeta && !!this.showActions;
+    return !!this.showActions;
   }
 
   get tableSortActive(): string {

@@ -189,7 +189,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       }, settings => initializeAnalytics(getApp(), settings)) as ReturnType<typeof initializeAnalytics>;
     }),
     provideRemoteConfig(() => {
-      if (isolatedEmulators || isAndroidBeta || !isPlatformBrowser(inject(PLATFORM_ID))) {
+      if (isolatedEmulators || !isPlatformBrowser(inject(PLATFORM_ID))) {
         return null as unknown as ReturnType<typeof getRemoteConfig>;
       }
 

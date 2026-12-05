@@ -1,6 +1,5 @@
 import { Injectable, inject } from '@angular/core';
 import { mobilePocPorts, mobilePocProject } from 'app/firebase/local-emulator-profile';
-import { isAndroidBeta } from 'app/firebase/android-beta';
 import { FirebaseApp } from 'app/firebase/app';
 import { Auth } from 'app/firebase/auth';
 import { FUNCTIONS_MANIFEST } from '@shared/functions-manifest';
@@ -95,7 +94,6 @@ export class AppFitUploadService {
         signal: AbortSignal | undefined,
         throwIfExpired: () => void,
     ): Promise<UploadActivityFromFitResponse> {
-        if (isAndroidBeta) throw new UploadError('Uploading is unavailable in the Android beta preview.', 403, 'permission-denied');
         if (!this.auth.currentUser) {
             throw new UploadError('User must be authenticated to upload activities.', 401, 'unauthenticated');
         }

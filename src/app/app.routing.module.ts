@@ -1,4 +1,3 @@
-import { isAndroidBeta } from 'app/firebase/android-beta';
 import { NgModule, inject } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import type { Data, ResolveData, Route, Routes } from '@angular/router';
@@ -904,11 +903,7 @@ export const publicLayoutRoutes = topLevelRoutes.filter(route =>
   route.path !== undefined && PUBLIC_LAYOUT_ROUTE_PATHS.has(route.path)
 );
 
-const androidBetaPaths = new Set(['login', 'dashboard', 'activities', 'user/:userID/event/:eventID']);
-export const routes: Routes = isAndroidBeta ? [
-  ...topLevelRoutes.filter(route => route.path && androidBetaPaths.has(route.path)),
-  { path: '**', redirectTo: 'dashboard' },
-] : [
+export const routes: Routes = [
   ...topLevelRoutes.filter(route => !publicLayoutRoutes.includes(route)),
   {
     path: '',

@@ -81,7 +81,7 @@ export class AppRemoteConfigService {
     readonly isLoading = computed(() => !this._configLoaded());
 
     constructor() {
-        if (isAndroidBeta || isolatedEmulatorsFor(environment.firebase.projectId)) {
+        if (isolatedEmulatorsFor(environment.firebase.projectId)) {
             this._configLoaded.set(true);
             return;
         }
@@ -122,11 +122,11 @@ export class AppRemoteConfigService {
             this.logger.warn('[RemoteConfig] Failed to fetch remote config; using cached/default values', err);
         } finally {
             try {
-                this.webPushEnabled.set(getString(this.remoteConfig, 'web_push_enabled') === 'true');
-                this.webPushActivitySyncEnabled.set(getString(this.remoteConfig, 'web_push_activity_sync_enabled') === 'true');
-                this.webPushHistoryEnabled.set(getString(this.remoteConfig, 'web_push_history_import_enabled') === 'true');
-                this.webPushDeliveryEnabled.set(getString(this.remoteConfig, 'web_push_activity_delivery_enabled') === 'true');
-                this.webPushPublicKey.set(getString(this.remoteConfig, 'web_push_vapid_public_key') || '');
+                this.webPushEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_enabled') === 'true');
+                this.webPushActivitySyncEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_activity_sync_enabled') === 'true');
+                this.webPushHistoryEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_history_import_enabled') === 'true');
+                this.webPushDeliveryEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_activity_delivery_enabled') === 'true');
+                this.webPushPublicKey.set(isAndroidBeta ? '' : getString(this.remoteConfig, 'web_push_vapid_public_key'));
             } catch {
                 this.webPushEnabled.set(false);
                 this.webPushActivitySyncEnabled.set(false);
