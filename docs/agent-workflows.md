@@ -11,21 +11,13 @@ Start with [the root instructions](../AGENTS.md). Use the nearest area instructi
 
 ## Feature delivery
 
-Apply these Quantified Self requirements to feature work, including when you use a shared feature-delivery skill.
+Use the shared `engineering-feature-delivery` skill when available. Follow these Quantified Self rules in every case.
 
-### Plan and confirm scope
+- Use a feature branch for PR work. Get explicit maintainer approval for dependency changes and decisions about migrations, authentication, and payments, including during routine fixes.
+- Use the [verification matrix](../.agent/rules/verify-changes-with-tests.md) and run relevant type checks. For UI changes, check the main flow and relevant failure states in the browser. Review in-app Help for feature changes and update it as needed.
+- Record verification and gaps in the [PR template](../.github/pull_request_template.md). Merge after maintainer review and successful CI on the current PR head. Follow the [Git and release approvals](#git-and-release-effects).
 
-Start with the ticket, current behavior, constraints, and acceptance checks. Read the relevant code, tests, and scoped rules. Use authorized MCP sources and synthetic or sanitized evidence. Keep credentials and customer data out of prompts, tickets, and PRs.
-
-For new features or changes that need a design or rollout decision, present a short plan covering the main and failure paths, scope and constraints, maintainer decisions, and how you’ll verify acceptance. Wait for the maintainer to approve it. For routine fixes, work within agreed behavior and run the applicable checks.
-
-Get explicit maintainer approval for dependency changes and decisions about migrations, authentication, and payments, including when they arise during routine fixes. The maintainer can approve named decisions with the plan. If scope changes or a new decision comes up, ask about it and continue independent work within the approved scope. Deployment follows the [Git and release approvals](#git-and-release-effects).
-
-### Implement, verify, and review
-
-Work on a feature branch. Run the [applicable checks](../.agent/rules/verify-changes-with-tests.md), including type checks when relevant. For UI changes, verify the main flow and failure states in the browser and record the environment, scenarios, and results. Check whether the feature needs an app Help update.
-
-Use the [PR template](../.github/pull_request_template.md) to record the approved scope, tested commit, checks run, gaps, and maintainer decisions. The maintainer reviews the diff against the ticket and verifies the relevant flows. Merge after maintainer review and successful CI on the current PR head, subject to the [Git and release effects](#git-and-release-effects).
+If the skill is unavailable, start from the ticket, sanitized evidence, and scoped repository rules. For a new feature or a change that needs a design or rollout decision, get maintainer approval on a short plan covering scope and acceptance checks before implementing. For routine fixes, stay within agreed behavior.
 
 ## Review and finish a change
 
