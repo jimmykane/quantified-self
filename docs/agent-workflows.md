@@ -11,26 +11,21 @@ Start with [the root instructions](../AGENTS.md). Use the nearest area instructi
 
 ## Feature delivery
 
-Use this workflow for new features and changes that need a design or rollout decision. For routine fixes within agreed behavior, proceed directly with the applicable verification. When the maintainer has already approved a plan, use that scope and its decisions.
+Apply these Quantified Self requirements to feature work, including when you use a shared feature-delivery skill.
 
 ### Plan and confirm scope
 
-Start with the ticket and a sanitized example of the current behavior. Read the relevant code, tests, and scoped repository instructions. Use authorized MCP access to retrieve approved documents or ticket details when needed. Use synthetic fixtures or sanitized examples in prompts, tickets, and PR evidence. Keep credentials and customer data outside them.
+Start with the ticket, current behavior, constraints, and acceptance checks. Read the relevant code, tests, and scoped rules. Use authorized MCP sources and synthetic or sanitized evidence. Keep credentials and customer data out of prompts, tickets, and PRs.
 
-Write a short plan for the maintainer with these four elements.
+For new features or changes that need a design or rollout decision, present a short plan covering the main and failure paths, scope and constraints, maintainer decisions, and how you’ll verify acceptance. Wait for the maintainer to approve it. For routine fixes, work within agreed behavior and run the applicable checks.
 
-- The intended behavior on the main path and relevant failure paths.
-- The implementation scope, constraints, code and tests involved, and any agreed exclusions.
-- Decisions the maintainer needs to make about dependencies, migrations, authentication, or payments.
-- Acceptance criteria and how to verify them, including the applicable tests, type checks, and browser scenarios.
-
-A planning request ends with the proposal for review. Begin implementation once the maintainer approves the plan. Dependency changes and decisions about migrations, authentication, and payments need explicit maintainer approval, including during routine fixes. The maintainer can approve named decisions together with the plan. If new information changes the agreed scope or creates a new decision in one of these areas, bring the decision back to the maintainer and continue any independent work within scope. Deployment uses the separate [Git and release approvals](#git-and-release-effects).
+Get explicit maintainer approval for dependency changes and decisions about migrations, authentication, and payments, including when they arise during routine fixes. The maintainer can approve named decisions with the plan. If scope changes or a new decision comes up, ask about it and continue independent work within the approved scope. Deployment follows the [Git and release approvals](#git-and-release-effects).
 
 ### Implement, verify, and review
 
-Use a feature branch for work that will go through a PR. Implement within the approved scope and run the [applicable checks](../.agent/rules/verify-changes-with-tests.md), including type checks when relevant. For UI changes, exercise the main flow and relevant failure states in the browser. Record the environment, scenarios, results, and any coverage gaps. Check whether the feature needs an app Help update.
+Work on a feature branch. Run the [applicable checks](../.agent/rules/verify-changes-with-tests.md), including type checks when relevant. For UI changes, verify the main flow and failure states in the browser and record the environment, scenarios, and results. Check whether the feature needs an app Help update.
 
-Use the [PR template](../.github/pull_request_template.md) when drafting the feature PR. Link the ticket or approved plan and record decisions, verification by the agent, maintainer review, and remaining risks. Include the commit under review and distinguish executed checks from checks still pending. The maintainer reviews the diff against the ticket and verifies the relevant flows. Merge after maintainer review and successful CI on the current PR head, subject to the [Git and release effects](#git-and-release-effects).
+Use the [PR template](../.github/pull_request_template.md) to record the approved scope, tested commit, checks run, gaps, and maintainer decisions. The maintainer reviews the diff against the ticket and verifies the relevant flows. Merge after maintainer review and successful CI on the current PR head, subject to the [Git and release effects](#git-and-release-effects).
 
 ## Review and finish a change
 
