@@ -70,9 +70,6 @@ unclassified files. The shared
 local runner still uses `npm run test -- --run`, covering every project in one invocation. CI divides that same
 discovered workload across two runners with `--shard=1/2` and `--shard=2/2` and the shared plan described below.
 
-Browser specs use Chrome from the [GitHub-hosted Ubuntu image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md).
-Local runs of browser specs require Chrome or Chromium and support `CHROME_BIN` to override browser discovery.
-
 Allocation counts change as specs are added. With Node 22 selected, inspect the current allocation from the actual
 Vitest discovery instead of maintaining counts in this document:
 
