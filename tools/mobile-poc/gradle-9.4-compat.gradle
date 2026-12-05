@@ -1,0 +1,5 @@
+gradle.beforeProject { project ->
+    project.buildscript.configurations.configureEach {
+        resolutionStrategy.force 'com.android.tools.build:gradle:9.2.1'
+    }
+}

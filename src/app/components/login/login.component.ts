@@ -10,6 +10,8 @@ import { OAuthProvider } from 'app/firebase/auth';
 import { Auth2ServiceTokenInterface } from '@sports-alliance/sports-lib';
 import { combineLatest, firstValueFrom, Subscription } from 'rxjs';
 import { LoggerService } from '../../services/logger.service';
+import { environment } from '../../../environments/environment';
+import { mobilePocProject } from 'app/firebase/local-emulator-profile';
 import { AccountLinkingDialogComponent } from './account-linking-dialog/account-linking-dialog.component';
 import { ErrorDialogComponent } from './error-dialog/error-dialog.component';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
@@ -32,6 +34,9 @@ export class LoginComponent implements OnInit, OnDestroy {
   readonly emailLinkVerificationFailed = signal(false);
   signInProviders = SignInProviders;
   email: string = '';
+  readonly mobilePoc = environment.firebase.projectId === mobilePocProject && environment.useAuthEmulator;
+  mobilePocPassword = '';
+  mobilePocLoginError = false;
   private userSubscription: Subscription | undefined;
   private profileReloadResetTimeout: ReturnType<typeof setTimeout> | undefined;
   private postLoginNavigationInFlight = false;
@@ -40,6 +45,24 @@ export class LoginComponent implements OnInit, OnDestroy {
   private isSendingEmailLink = false;
   private readonly haptics = inject(AppHapticsService);
   private readonly windowService = inject(AppWindowService);
+
+  async signInToMobilePoc(): Promise<void> {
+    if (!this.mobilePoc || this.isLoading) return;
+    this.isLoading = true;
+    this.mobilePocLoginError = false;
+    this.haptics.selection();
+    try {
+      const credential = await this.authService.emailLogin(this.email.trim(), this.mobilePocPassword);
+      this.mobilePocPassword = '';
+      await this.redirectOrShowDataPrivacyDialog(credential);
+      this.haptics.success();
+    } catch {
+      this.mobilePocLoginError = true;
+      this.haptics.error();
+    } finally {
+      this.isLoading = false;
+    }
+  }
   readonly profileVerificationFailure = computed(() => {
     const state = this.userService.profileReadState();
     return state.status === 'error' || state.status === 'recovering'

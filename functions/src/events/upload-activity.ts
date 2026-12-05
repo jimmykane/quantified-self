@@ -15,6 +15,7 @@ import {
   EventWriteSkippedForDeletedUserError,
   hasBasicAccess,
   hasProAccess,
+  isFunctionsEmulator,
   setEventDocumentIfUserActive,
 } from '../utils';
 import { EventWriter, FirestoreAdapter, StorageAdapter, OriginalFile } from '../shared/event-writer';
@@ -286,7 +287,7 @@ async function verifyFirebaseUserIDFromAuthorizationHeader(
 }
 
 async function verifyAppCheckHeader(appCheckHeader?: string): Promise<void> {
-  if (!ENFORCE_APP_CHECK) {
+  if (!ENFORCE_APP_CHECK || (process.env.GCLOUD_PROJECT === 'demo-qs-mobile' && isFunctionsEmulator())) {
     return;
   }
 
