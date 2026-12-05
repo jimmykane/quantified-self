@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { NgTemplateOutlet } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SideNavComponent } from './sidenav.component';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppUserService } from '../../services/app.user.service';
+import type { AppUserProfileReadState } from '../../services/app.user.service';
 import { AppSideNavService } from '../../services/side-nav/app-side-nav.service';
 import { AppThemeService } from '../../services/app.theme.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
@@ -44,6 +44,8 @@ describe('SideNavComponent', () => {
         mockUserService = {
             isAdmin: vi.fn().mockResolvedValue(false),
             user: vi.fn().mockReturnValue(null),
+            profileReadState: signal<AppUserProfileReadState>({ status: 'signed-out' }),
+            hasActionableProfileReadFailure: signal(false),
             hasProAccessSignal: vi.fn().mockReturnValue(false),
             hasPaidAccessSignal: vi.fn().mockReturnValue(false),
             isProSignal: vi.fn().mockReturnValue(false),
@@ -72,7 +74,7 @@ describe('SideNavComponent', () => {
 
         await TestBed.configureTestingModule({
             declarations: [SideNavComponent],
-            imports: [NgTemplateOutlet, RouterLink, RouterLinkActive],
+            imports: [RouterLink, RouterLinkActive],
             providers: [
                 provideRouter([{ path: '**', children: [] }]),
                 { provide: AppAuthService, useValue: mockAuthService },
@@ -133,7 +135,7 @@ describe('SideNavComponent', () => {
 
     it('renders Android routes as styled navigation rows and sign-out as a separate action', async () => {
         Object.defineProperty(component, 'androidBeta', { value: true });
-        mockUserService.user.mockReturnValue(new User('activity-owner'));
+        mockUserService.user.mockReturnValue({ uid: 'activity-owner', displayName: 'Athlete' });
         const router = TestBed.inject(Router);
         await router.navigateByUrl('/activities?tag=Endurance');
         fixture.detectChanges();
@@ -144,7 +146,12 @@ describe('SideNavComponent', () => {
         const links = Array.from(navigation.querySelectorAll<HTMLAnchorElement>('a[mat-list-item]'));
         expect(links.map(link => link.getAttribute('href'))).toEqual(['/dashboard', '/activities']);
         expect(links.every(link => link.classList.contains('sidenav-route-link'))).toBe(true);
+        expect(links.every(link => link.parentElement?.getAttribute('aria-labelledby') === 'sidenav-overview-heading')).toBe(true);
         expect(links[1].getAttribute('aria-current')).toBe('page');
+        const profile: HTMLAnchorElement = navigation.querySelector('.sidenav-profile')!;
+        expect(profile.textContent).toContain('Athlete');
+        expect(profile.hasAttribute('href')).toBe(false);
+        expect(profile.querySelector('.sidenav-avatar mat-icon')?.textContent).toBe('person');
         expect(navigation.querySelector('button')).toBeNull();
         const signOut: HTMLButtonElement = fixture.nativeElement.querySelector('mat-action-list button[mat-list-item]');
         expect(signOut.classList.contains('sidenav-action')).toBe(true);
@@ -154,6 +161,28 @@ describe('SideNavComponent', () => {
         await fixture.whenStable();
         expect(mockAuthService.signOut).toHaveBeenCalledOnce();
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+    });
+
+    it('only shows Android sign-in after the signed-out state is confirmed', () => {
+        Object.defineProperty(component, 'androidBeta', { value: true });
+        mockUserService.profileReadState.set({ status: 'loading', uid: 'activity-owner' });
+        fixture.detectChanges();
+
+        const view: HTMLElement = fixture.nativeElement;
+        expect(view.querySelector('[role="status"]')?.textContent).toContain('Loading account');
+        expect(view.querySelector('a[href="/login"]')).toBeNull();
+
+        mockUserService.profileReadState.set({ status: 'error', uid: 'activity-owner', code: 'unavailable' });
+        mockUserService.hasActionableProfileReadFailure.set(true);
+        fixture.detectChanges();
+        expect(view.querySelector('a[href="/login"]')?.textContent).toContain('Account recovery');
+        expect(view.querySelector('mat-action-list')?.textContent).toContain('Sign out');
+
+        mockUserService.profileReadState.set({ status: 'signed-out' });
+        mockUserService.hasActionableProfileReadFailure.set(false);
+        fixture.detectChanges();
+        expect(view.querySelector('a[href="/login"]')?.textContent).toContain('Sign in');
+        expect(view.querySelector('mat-action-list')).toBeNull();
     });
 
     it('does not render a navigation section heading', () => {
@@ -349,15 +378,15 @@ describe('SideNavComponent', () => {
         });
 
         fixture.detectChanges();
-        const navigationItems = fixture.debugElement.queryAll(By.css('mat-list-item'));
+        const navigationItems = fixture.debugElement.queryAll(By.css('mat-list-item, a[mat-list-item]'));
         const healthItem = navigationItems.find(item => item.nativeElement.textContent.includes('Health'));
 
         expect(healthItem).toBeTruthy();
         expect(healthItem?.nativeElement.getAttribute('routerlink')).toBe('/health');
         expect(healthItem?.nativeElement.textContent).not.toContain('BETA');
         expect(healthItem?.nativeElement.querySelector('.pro-badge')).toBeNull();
-        expect(navigationItems.slice(0, 8).map(item => item.injector.get(RouterLink).urlTree?.toString()))
-            .toEqual(['/dashboard', '/calendar', '/training', '/training/plans', '/health', '/ai-insights', '/routes', '/mytracks']);
+        expect(navigationItems.slice(0, 10).map(item => item.injector.get(RouterLink).urlTree?.toString()))
+            .toEqual(['/dashboard', '/calendar', '/activities', '/training', '/training/plans', '/health', '/health/compare', '/ai-insights', '/routes', '/mytracks']);
         const expectedGroups = [
             ['sidenav-overview-heading', ['Dashboard', 'Calendar', 'Activities']],
             ['sidenav-training-health-heading', ['Training', 'Plans', 'Health', 'Timeline notes', 'Assistant']],
@@ -552,11 +581,8 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
 
         const profileShortcut = fixture.debugElement.query(By.css('.sidenav-profile'));
-        const template = readFileSync(resolve(process.cwd(), 'src/app/components/sidenav/sidenav.component.html'), 'utf8');
-
         expect(profileShortcut).toBeTruthy();
-        expect(profileShortcut.nativeElement.getAttribute('routerlink')).toBe('/settings');
-        expect(template).toContain('routerLink="/settings" [queryParams]="{ section: \'profile\' }"');
+        expect(profileShortcut.nativeElement.getAttribute('href')).toBe('/settings?section=profile');
     });
 
     it('keeps Tools after Explore and before Account without changing its actions', () => {
@@ -567,8 +593,9 @@ describe('SideNavComponent', () => {
         });
 
         fixture.detectChanges();
-        const navigationItems = fixture.debugElement.queryAll(By.css('mat-list-item'));
+        const navigationItems = fixture.debugElement.queryAll(By.css('mat-list-item, a[mat-list-item]'));
         const dashboardItem = navigationItems.find(item => item.nativeElement.textContent.includes('Dashboard'));
+        const activitiesItem = navigationItems.find(item => item.nativeElement.getAttribute('routerlink') === '/activities');
         const healthItem = navigationItems.find(item => item.nativeElement.textContent.includes('Health'));
         const calendarItem = navigationItems.find(item => item.nativeElement.textContent.includes('Calendar'));
         const plansItem = navigationItems.find(item => item.nativeElement.textContent.includes('Plans'));
@@ -578,6 +605,7 @@ describe('SideNavComponent', () => {
         const tagsItem = navigationItems.find(item => item.nativeElement.textContent.includes('Tags'));
         const myTracksItem = navigationItems.find(item => item.nativeElement.textContent.includes('My Tracks'));
         const assistantItem = navigationItems.find(item => item.nativeElement.textContent.includes('Assistant'));
+        const timelineNotesItem = navigationItems.find(item => item.nativeElement.textContent.includes('Timeline notes'));
         const compareFilesItem = navigationItems.find(item => item.nativeElement.textContent.includes('Compare Files'));
 
         expect(dashboardItem).toBeTruthy();
@@ -595,9 +623,11 @@ describe('SideNavComponent', () => {
         expect([
             navigationItems.indexOf(dashboardItem!),
             navigationItems.indexOf(calendarItem!),
+            navigationItems.indexOf(activitiesItem!),
             navigationItems.indexOf(trainingItem!),
             navigationItems.indexOf(plansItem!),
             navigationItems.indexOf(healthItem!),
+            navigationItems.indexOf(timelineNotesItem!),
             navigationItems.indexOf(assistantItem!),
             navigationItems.indexOf(routesItem!),
             navigationItems.indexOf(myTracksItem!),
@@ -614,6 +644,8 @@ describe('SideNavComponent', () => {
             dashboardIndex + 7,
             dashboardIndex + 8,
             dashboardIndex + 9,
+            dashboardIndex + 10,
+            dashboardIndex + 11,
         ]);
         expect(assistantItem?.nativeElement.textContent).toContain('Assistant');
         expect(assistantItem?.nativeElement.textContent).not.toContain('Going away');
