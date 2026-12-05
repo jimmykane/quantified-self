@@ -21,6 +21,8 @@
     [canSelectDistanceXAxis]="canSelectDistanceXAxis"
     [showSwimLengthsToggle]="hasSelectedSwimLengths"
     [showAltitudeGradeColorToggle]="hasAltitudeGradeColorData && !showActivityNamesInTooltip"
+    [showPreviousZoom]="chartPanels.length > 0"
+    [hasPreviousZoom]="hasPreviousZoom"
     [showResetChartState]="hasResettableChartState"
     [showSeriesMenu]="dataTypeLegendItems.length > 0"
     [seriesMenuSummary]="seriesMenuSummary"
@@ -36,6 +38,7 @@
     (seriesVisibilityToggle)="onDataTypeLegendSelectionChange($event.dataType, $event.visible)"
     (showAllSeries)="onShowAllDataTypes()"
     (resetToSportDefaults)="onResetToSportDefaults()"
+    (previousZoom)="onPreviousZoomRequested()"
     (resetChartState)="onResetChartStateRequested()">
   </app-event-card-chart-actions>
 </app-event-section-header>
@@ -56,7 +59,9 @@
         [lapMarkers]="lapMarkers" [showSwimLengths]="showSwimLengths" [swimLengthMarkers]="swimLengthMarkers"
         [userUnitSettings]="userUnitSettings"
         [strokeWidth]="strokeWidth" [zoomBarOverviewData]="zoomBarOverviewData" [sharedZoomRange]="zoomRange"
-        (zoomRangeChange)="onZoomRangeChange($event)">
+        [zoomHistoryVersion]="zoomHistoryVersion"
+        (zoomRangeChange)="onZoomRangeChange($event)"
+        (zoomGestureEnd)="onZoomGestureEnd($event)">
       </app-event-card-chart-panel>
       }
 
@@ -77,11 +82,15 @@
           [emitAxisPointerCursor]="syncChartHoverToMap"
           [waterMark]="waterMarkText"
           [sharedZoomRange]="zoomRange"
+          [zoomHistoryVersion]="zoomHistoryVersion"
+          [hasPreviousZoom]="hasPreviousZoom"
           [showActivityNamesInTooltip]="showActivityNamesInTooltip"
           [showResetChartState]="hasResettableChartState"
           (zoomRangeChange)="onZoomRangeChange($event)"
+          (zoomGestureEnd)="onZoomGestureEnd($event)"
           (previewRangeChange)="onPreviewSelectedRangeChange($event)"
           (selectedRangeChange)="onSelectedRangeChange($event)"
+          (previousZoom)="onPreviousZoomRequested()"
           (resetChartState)="onResetChartStateRequested()"
           (overlayDataTypeChange)="onPanelOverlayDataTypeChange(panelView.panel.dataType, $event)"
           (cursorPositionChange)="onPanelCursorPositionChange($event)">

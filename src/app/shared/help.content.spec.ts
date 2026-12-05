@@ -1083,6 +1083,8 @@ describe('help.content', () => {
   });
   it('explains shared horizontal pinch zoom on Event details charts', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+    expect(content).toContain('**Previous zoom** in the chart toolbar or fullscreen chart');
+    expect(content).toContain('returns to the full view and clears the zoom history');
     expect(content).toContain('In **Zoom** chart mode, pinch with two fingers');
     expect(content).toContain('swipe left or right with one finger to move through the zoomed range');
     expect(content).toContain('same time or distance range appears across the other event charts');

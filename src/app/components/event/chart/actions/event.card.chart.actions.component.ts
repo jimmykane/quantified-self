@@ -81,6 +81,8 @@ export class EventCardChartActionsComponent {
   @Input() resetToSportDefaultsLabel = 'Reset to recommended defaults';
   @Input() allRecordedMetricsForced = false;
   @Input() visibilityAnnouncement = '';
+  @Input() showPreviousZoom = false;
+  @Input() hasPreviousZoom = false;
   @Input() showResetChartState = false;
   @Output() showAllDataChange: EventEmitter<boolean> = new EventEmitter<boolean>();
   @Output() showLapsChange: EventEmitter<boolean> = new EventEmitter<boolean>();
@@ -95,6 +97,7 @@ export class EventCardChartActionsComponent {
   @Output() seriesVisibilityToggle = new EventEmitter<{ dataType: string; visible: boolean }>();
   @Output() showAllSeries = new EventEmitter<void>();
   @Output() resetToSportDefaults = new EventEmitter<void>();
+  @Output() previousZoom = new EventEmitter<void>();
   @Output() resetChartState = new EventEmitter<void>();
 
   public xAxisTypes = XAxisTypes;

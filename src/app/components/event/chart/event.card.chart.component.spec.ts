@@ -2396,6 +2396,43 @@ describe('EventCardChartComponent', () => {
     expect(component.zoomRange).toEqual({ start: 0, end: 40 });
   });
 
+  it('steps back through completed zooms, preserves selection, and gives feedback once per step', () => {
+    component.xDomain = { start: 0, end: 100 };
+    const wide = { start: 10, end: 90 };
+    const narrow = { start: 30, end: 60 };
+    component.selectedRange = { start: 35, end: 45 };
+    const version = component.zoomHistoryVersion;
+
+    component.onZoomRangeChange(wide);
+    expect(component.hasPreviousZoom).toBe(false);
+    component.onZoomGestureEnd({ previousRange: null, range: wide, version });
+    component.onZoomRangeChange(narrow);
+    component.onZoomGestureEnd({ previousRange: wide, range: narrow, version });
+
+    component.onPreviousZoomRequested();
+    expect(component.zoomRange).toEqual(wide);
+    component.onPreviousZoomRequested();
+    expect(component.zoomRange).toBeNull();
+    expect(component.selectedRange).toEqual({ start: 35, end: 45 });
+    expect(component.hasPreviousZoom).toBe(false);
+    component.onPreviousZoomRequested();
+    expect(mockHaptics.selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears history on reset and rejects a late gesture from before the reset', () => {
+    component.xDomain = { start: 0, end: 100 };
+    const range = { start: 10, end: 90 };
+    const version = component.zoomHistoryVersion;
+    component.onZoomRangeChange(range);
+    component.onZoomGestureEnd({ previousRange: null, range, version });
+
+    component.onResetChartStateRequested();
+    component.onZoomGestureEnd({ previousRange: range, range: null, version });
+
+    expect(component.zoomRange).toBeNull();
+    expect(component.hasPreviousZoom).toBe(false);
+  });
+
   it('exposes active zoom state only when a non-null zoom range exists', () => {
     component.zoomRange = null;
     expect(component.hasActiveZoomRange).toBe(false);

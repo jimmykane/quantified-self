@@ -3,6 +3,12 @@ export interface EventChartRange {
   end: number;
 }
 
+export interface EventChartZoomStep {
+  previousRange: EventChartRange | null;
+  range: EventChartRange | null;
+  version: number;
+}
+
 export function normalizeEventRange(range: EventChartRange | null | undefined): EventChartRange | null {
   if (!range) {
     return null;
