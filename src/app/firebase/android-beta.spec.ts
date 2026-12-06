@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { androidBetaAppCheckToken, getAndroidBetaAppCheck, prepareAndroidBeta, signInToAndroidBeta } from './android-beta';
+import { androidBetaAppCheckToken, getAndroidBetaAppCheck, prepareAndroidBeta, signInToAndroidBeta, signInWithAndroidGitHub } from './android-beta';
 
 const sdk = vi.hoisted(() => ({
   app: {},
@@ -12,6 +12,7 @@ const sdk = vi.hoisted(() => ({
   signOut: vi.fn(),
   signInWithCredential: vi.fn(),
   credential: vi.fn(),
+  githubCredential: vi.fn(),
 }));
 vi.mock('../../environments/environment', () => ({
   environment: { androidBeta: true, firebase: { projectId: 'test-android' } },
@@ -27,6 +28,7 @@ vi.mock('firebase/app-check', () => ({
 vi.mock('firebase/auth', () => ({
   ...sdk,
   GoogleAuthProvider: { credential: sdk.credential },
+  GithubAuthProvider: { credential: sdk.githubCredential },
 }));
 
 describe('Android beta sign-in boundary', () => {
@@ -45,9 +47,9 @@ describe('Android beta sign-in boundary', () => {
     });
     native.mockImplementation((_plugin: string, method: string) => {
       switch (method) {
-        case 'getConfiguration': return { expectedFirebaseUid: 'approved-user' };
         case 'appCheckToken': return { token: 'test-app-check', expireTimeMillis: Date.now() + 60_000 };
         case 'signInWithGoogle': return { idToken: 'test-google-token' };
+        case 'signInWithGitHub': return { accessToken: 'test-github-token' };
         default: throw new Error('Unexpected native method');
       }
     });
@@ -62,16 +64,17 @@ describe('Android beta sign-in boundary', () => {
   });
 
   it('waits for App Check before exposing the restored session', async () => {
-    native.mockResolvedValueOnce({ expectedFirebaseUid: 'approved-user' }).mockRejectedValueOnce(new Error('App Check required'));
+    native.mockRejectedValueOnce(new Error('App Check required'));
     await expect(prepareAndroidBeta()).rejects.toMatchObject({ code: 'android-beta/app-check' });
     expect(sdk.getAuth).not.toHaveBeenCalled();
   });
 
   it('initializes App Check before Auth revalidates the stored session and reuses the provider', async () => {
-    sdk.auth.currentUser = { uid: 'approved-user' };
+    const restored = { uid: 'existing-account' };
+    sdk.auth.currentUser = restored;
     let provideToken!: (token: object) => void;
     const pendingToken = new Promise(resolve => { provideToken = resolve; });
-    native.mockResolvedValueOnce({ expectedFirebaseUid: 'approved-user' }).mockReturnValueOnce(pendingToken);
+    native.mockReturnValueOnce(pendingToken);
 
     const bootstrap = prepareAndroidBeta();
     await vi.waitFor(() => expect(native).toHaveBeenCalledWith('HostedFirebase', 'appCheckToken', { forceRefresh: false }));
@@ -84,6 +87,8 @@ describe('Android beta sign-in boundary', () => {
     expect(sdk.getAuth).toHaveBeenCalledWith(sdk.app);
     expect(sdk.auth.authStateReady).toHaveBeenCalled();
     expect(sdk.signOut).not.toHaveBeenCalled();
+    expect(sdk.beforeAuthStateChanged).not.toHaveBeenCalled();
+    expect(sdk.auth.currentUser).toBe(restored);
     expect(getAndroidBetaAppCheck()).toBe(sdk.appCheck);
     await sdk.initializeAppCheck.mock.lastCall![1].provider.options.getToken();
     expect(native).toHaveBeenLastCalledWith('HostedFirebase', 'appCheckToken', { forceRefresh: true });
@@ -97,25 +102,35 @@ describe('Android beta sign-in boundary', () => {
     expect(native).toHaveBeenNthCalledWith(2, 'HostedFirebase', 'appCheckToken', { forceRefresh: false });
   });
 
-  it('signs out an unexpected restored account and rejects subsequent mismatches', async () => {
-    const restored = { uid: 'other-user' };
-    sdk.auth.currentUser = restored;
-    await prepareAndroidBeta();
-    expect(sdk.signOut).toHaveBeenCalledWith(sdk.auth);
-    const guard = sdk.beforeAuthStateChanged.mock.calls[0][1] as (user: null | { uid: string }) => void;
-    expect(() => guard(restored)).toThrow('Choose the Google account linked to this build');
-    expect(() => guard({ uid: 'approved-user' })).not.toThrow();
-    expect(() => guard(null)).not.toThrow();
-  });
-
   it('refreshes App Check before opening Google and exchanges the native credential', async () => {
     await prepareAndroidBeta();
-    const [auth] = sdk.beforeAuthStateChanged.mock.calls[0];
+    const auth = sdk.getAuth();
     native.mockClear();
     sdk.credential.mockReturnValue('credential');
     await signInToAndroidBeta(auth);
     expect(native.mock.calls.map(([, method]) => method)).toEqual(['appCheckToken', 'signInWithGoogle']);
     expect(sdk.credential).toHaveBeenCalledWith('test-google-token');
     expect(sdk.signInWithCredential).toHaveBeenCalledWith(auth, 'credential');
+  });
+
+  it('verifies App Check before exchanging the native GitHub credential', async () => {
+    sdk.githubCredential.mockReturnValue('github-credential');
+    await signInWithAndroidGitHub(sdk.getAuth());
+
+    expect(native.mock.calls).toEqual([
+      ['HostedFirebase', 'appCheckToken', { forceRefresh: false }],
+      ['HostedFirebase', 'signInWithGitHub', { resumeOnly: false }],
+    ]);
+    expect(sdk.githubCredential).toHaveBeenCalledWith('test-github-token');
+    expect(sdk.signInWithCredential).toHaveBeenCalledWith(sdk.auth, 'github-credential');
+  });
+
+  it('checks for a pending GitHub result without starting sign-in', async () => {
+    native.mockResolvedValueOnce({ token: 'test-app-check', expireTimeMillis: Date.now() + 60_000 })
+      .mockResolvedValueOnce(undefined);
+
+    await expect(signInWithAndroidGitHub(sdk.getAuth(), true)).resolves.toBeNull();
+    expect(native).toHaveBeenLastCalledWith('HostedFirebase', 'signInWithGitHub', { resumeOnly: true });
+    expect(sdk.signInWithCredential).not.toHaveBeenCalled();
   });
 });

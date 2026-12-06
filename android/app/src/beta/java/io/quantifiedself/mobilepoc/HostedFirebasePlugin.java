@@ -1,5 +1,6 @@
 package io.quantifiedself.mobilepoc;
 
+import android.content.Intent;
 import android.net.Uri;
 import android.util.Base64;
 import androidx.core.content.ContextCompat;
@@ -20,8 +21,15 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.android.gms.tasks.Task;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
+import com.google.firebase.auth.AuthResult;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthException;
+import com.google.firebase.auth.FirebaseAuthUserCollisionException;
+import com.google.firebase.auth.OAuthCredential;
+import com.google.firebase.auth.OAuthProvider;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.appcheck.FirebaseAppCheck;
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory;
@@ -37,25 +45,22 @@ import org.json.JSONObject;
 public final class HostedFirebasePlugin extends Plugin {
     private static final String PROJECT = "quantified-self-io";
     private static final String APP_NAME = "qs-android-hosted";
+    private static final String AUTH_DOMAIN = "beta.quantified-self.io";
     private Provisioning provisioning;
 
-    record Provisioning(String appId, String apiKey, String clientId, String uid, String subject) {
+    record Provisioning(String appId, String apiKey, String clientId) {
         static Provisioning read(File file) throws IOException, JSONException {
             JSONObject json = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
             String app = json.getString("androidAppId");
             String key = json.getString("androidApiKey");
             String client = json.getString("googleServerClientId");
-            String uid = json.getString("expectedFirebaseUid");
-            String subject = json.getString("expectedGoogleSubject");
             if (!PROJECT.equals(json.getString("projectId"))
                 || !app.matches("1:242713487388:android:[a-f0-9]+")
                 || !key.matches("AIza[0-9A-Za-z_-]{35}")
-                || !client.matches("242713487388-[0-9a-z]+\\.apps\\.googleusercontent\\.com")
-                || !uid.matches("[0-9A-Za-z_-]{1,128}")
-                || !subject.matches("[0-9]{1,64}")) {
+                || !client.matches("242713487388-[0-9a-z]+\\.apps\\.googleusercontent\\.com")) {
                 throw new JSONException("Invalid Android Firebase setup.");
             }
-            return new Provisioning(app, key, client, uid, subject);
+            return new Provisioning(app, key, client);
         }
 
         FirebaseOptions firebaseOptions() {
@@ -89,12 +94,20 @@ public final class HostedFirebasePlugin extends Plugin {
         }
     }
 
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        if (MainActivity.isEmailSignInLink(intent)) {
+            notifyListeners("emailSignInLinkAvailable", new JSObject(), true);
+        }
+    }
+
     @PluginMethod
-    public void getConfiguration(PluginCall call) {
+    public void takeEmailSignInLink(PluginCall call) {
         getActivity().runOnUiThread(() -> {
-            if (!requireSetup(call)) return;
+            if (!allowFromApp(call)) return;
+            String link = ((MainActivity) getActivity()).takeEmailSignInLink();
             JSObject result = new JSObject();
-            result.put("expectedFirebaseUid", provisioning.uid());
+            if (link != null) result.put("link", link);
             call.resolve(result);
         });
     }
@@ -143,15 +156,62 @@ public final class HostedFirebasePlugin extends Plugin {
             if (!nonce.equals(claims.optString("nonce")) || !provisioning.clientId().equals(claims.optString("aud"))) {
                 throw new JSONException("Unexpected Google credential.");
             }
-            if (!provisioning.subject().equals(claims.optString("sub"))) {
-                call.reject("Choose the Google account linked to this build.", "android-beta/account-mismatch");
-                return;
-            }
             JSObject result = new JSObject();
             result.put("idToken", token);
             call.resolve(result);
         } catch (JSONException | IllegalArgumentException error) {
             call.reject("Google sign-in returned an invalid credential.", "android-beta/google-unavailable");
+        }
+    }
+
+    @PluginMethod
+    public void signInWithGitHub(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (!requireSetup(call)) return;
+            try {
+                FirebaseAuth auth = FirebaseAuth.getInstance(getOrInitializeHostedApp());
+                auth.setCustomAuthDomain(AUTH_DOMAIN);
+                Task<AuthResult> result = auth.getPendingAuthResult();
+                if (result == null && Boolean.TRUE.equals(call.getBoolean("resumeOnly"))) {
+                    if (auth.getCurrentUser() != null) auth.signOut();
+                    call.resolve();
+                    return;
+                }
+                if (result == null) {
+                    OAuthProvider provider = OAuthProvider.newBuilder("github.com", auth).build();
+                    result = auth.startActivityForSignInWithProvider(getActivity(), provider);
+                }
+                result.addOnCompleteListener(task -> finishGitHubSignIn(auth, task, call));
+            } catch (IllegalStateException | IllegalArgumentException error) {
+                call.reject("GitHub sign-in is unavailable on this device.", "android-beta/github-unavailable");
+            }
+        });
+    }
+
+    private void finishGitHubSignIn(FirebaseAuth auth, Task<AuthResult> task, PluginCall call) {
+        // The WebView owns the app session. Native OAuth only obtains the provider credential.
+        auth.signOut();
+        if (!allowFromApp(call)) return;
+        var result = task.isSuccessful() ? task.getResult() : null;
+        var failure = task.getException();
+        var credential = result != null ? result.getCredential()
+            : failure instanceof FirebaseAuthUserCollisionException collision ? collision.getUpdatedCredential() : null;
+        if (credential instanceof OAuthCredential github && "github.com".equals(github.getProvider())) {
+            String accessToken = github.getAccessToken();
+            if (accessToken != null && !accessToken.isBlank()) {
+                JSObject response = new JSObject();
+                response.put("accessToken", accessToken);
+                call.resolve(response);
+                return;
+            }
+        }
+        if (task.isCanceled() || (failure instanceof FirebaseAuthException authError
+                && "ERROR_WEB_CONTEXT_CANCELED".equals(authError.getErrorCode()))) {
+            call.reject("GitHub sign-in cancelled.", "android-beta/cancelled");
+        } else if (failure instanceof FirebaseAuthUserCollisionException) {
+            call.reject("Sign in with the method already linked to this account.", "auth/account-exists-with-different-credential");
+        } else {
+            call.reject("GitHub sign-in could not finish.", "android-beta/github-unavailable");
         }
     }
 
@@ -179,7 +239,7 @@ public final class HostedFirebasePlugin extends Plugin {
             if (!requireSetup(call)) return;
             try {
                 boolean forceRefresh = Boolean.TRUE.equals(call.getBoolean("forceRefresh"));
-                getOrInitializeAppCheck().getAppCheckToken(forceRefresh).addOnCompleteListener(task -> {
+                FirebaseAppCheck.getInstance(getOrInitializeHostedApp()).getAppCheckToken(forceRefresh).addOnCompleteListener(task -> {
                     if (!allowFromApp(call)) return;
                     if (!task.isSuccessful() || task.getResult() == null) {
                         call.reject("This device could not verify with Firebase App Check.", "android-beta/app-check");
@@ -242,16 +302,16 @@ public final class HostedFirebasePlugin extends Plugin {
         }
     }
 
-    private FirebaseAppCheck getOrInitializeAppCheck() {
+    private FirebaseApp getOrInitializeHostedApp() {
         // A recreated Activity can create a new plugin while the process still owns its Firebase app.
         for (FirebaseApp app : FirebaseApp.getApps(getContext())) {
             if (APP_NAME.equals(app.getName())) {
-                return FirebaseAppCheck.getInstance(app);
+                return app;
             }
         }
         FirebaseApp app = FirebaseApp.initializeApp(getContext(), provisioning.firebaseOptions(), APP_NAME);
         FirebaseAppCheck appCheck = FirebaseAppCheck.getInstance(app);
         appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
-        return appCheck;
+        return app;
     }
 }

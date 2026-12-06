@@ -46,15 +46,6 @@
           </button>
           <a mat-button routerLink="/help" fragment="troubleshooting" appHapticTap>Browser verification help</a>
         </div>
-        } @else if (androidBeta) {
-        <div class="social-section">
-          <h2 class="title">Sign in</h2>
-          <button mat-stroked-button (click)="signInToAndroidBeta()" class="social-button" [disabled]="isLoading">
-            <mat-icon class="google-icon" svgIcon="google_logo_light"></mat-icon>
-            Sign in with Google
-          </button>
-          @if (androidGoogleError) { <p role="alert">{{ androidGoogleError }}</p> }
-        </div>
         } @else if (mobilePoc) {
         <form class="email-section" (ngSubmit)="signInToMobilePoc()">
           <h2 class="title">Sign in</h2>
@@ -82,7 +73,7 @@
           <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
             <mat-label>Email Address</mat-label>
             <input matInput [(ngModel)]="email" type="email" placeholder="name@example.com"
-              (keyup.enter)="email ? sendEmailLink(email) : null" required>
+              (keyup.enter)="email && !isLoading ? sendEmailLink(email) : null" required>
             <mat-icon matSuffix>email</mat-icon>
             <mat-hint>We'll send you a magic link to sign in instantly.</mat-hint>
           </mat-form-field>
@@ -101,11 +92,11 @@
 
         <!-- Other Providers -->
         <div class="social-section">
-          <button mat-stroked-button (click)="signInWithProvider(signInProviders.Google)" class="social-button">
+          <button mat-stroked-button (click)="signInWithProvider(signInProviders.Google)" class="social-button" [disabled]="isLoading">
             <mat-icon class="google-icon" svgIcon="google_logo_light"></mat-icon>
             Sign in with Google
           </button>
-          <button mat-stroked-button (click)="signInWithProvider(signInProviders.GitHub)" class="social-button">
+          <button mat-stroked-button (click)="signInWithProvider(signInProviders.GitHub)" class="social-button" [disabled]="isLoading">
             <mat-icon class="github-icon" svgIcon="github_logo"></mat-icon>
             Sign in with GitHub
           </button>

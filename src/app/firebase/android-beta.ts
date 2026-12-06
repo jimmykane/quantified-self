@@ -1,29 +1,36 @@
 import { initializeApp } from 'firebase/app';
 import { CustomProvider, getToken, initializeAppCheck } from 'firebase/app-check';
 import type { AppCheck } from 'firebase/app-check';
-import { beforeAuthStateChanged, getAuth, GoogleAuthProvider, signInWithCredential, signOut } from 'firebase/auth';
+import { getAuth, GithubAuthProvider, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import type { Auth } from 'firebase/auth';
 import { environment } from '../../environments/environment';
 import { isAndroidBeta } from './android-beta-profile';
 
 export { isAndroidBeta } from './android-beta-profile';
 
-let expectedUid: string | undefined;
 let androidAppCheck: AppCheck | undefined;
 
 type NativeResult = Record<string, unknown>;
+type ListenerHandle = { remove(): Promise<void> };
 type NativeBridge = {
   getPlatform?: () => string;
-  nativePromise?: (plugin: string, method: string, options: object) => Promise<NativeResult>;
+  nativePromise?: (plugin: string, method: string, options: object) => Promise<NativeResult | undefined>;
+  Plugins?: { HostedFirebase?: {
+    addListener(event: 'emailSignInLinkAvailable', listener: () => void): Promise<ListenerHandle>;
+  } };
 };
 
-async function callNative(method: string, options = {}): Promise<NativeResult> {
+function nativeBridge(): NativeBridge {
   const bridge = (globalThis as typeof globalThis & { Capacitor?: NativeBridge }).Capacitor;
   if (globalThis.location?.origin !== 'https://localhost'
       || bridge?.getPlatform?.() !== 'android' || !bridge.nativePromise) {
     throw new Error('Android Firebase setup required.');
   }
-  return bridge.nativePromise('HostedFirebase', method, options);
+  return bridge;
+}
+
+async function callNative(method: string, options = {}): Promise<NativeResult> {
+  return (await nativeBridge().nativePromise!('HostedFirebase', method, options)) ?? {};
 }
 
 export async function androidBetaAppCheckToken(forceRefresh = false): Promise<{ token: string; expireTimeMillis: number }> {
@@ -42,10 +49,7 @@ export function getAndroidBetaAppCheck(): AppCheck {
 
 export async function prepareAndroidBeta(): Promise<void> {
   if (!isAndroidBeta) return;
-  const { expectedFirebaseUid } = await callNative('getConfiguration');
-  if (typeof expectedFirebaseUid !== 'string' || !/^[0-9A-Za-z_-]{1,128}$/.test(expectedFirebaseUid)) {
-    throw new Error('Android Firebase setup required.');
-  }
+  nativeBridge();
   const app = initializeApp(environment.firebase);
   let firstTokenRequest = true;
   const appCheck = initializeAppCheck(app, {
@@ -66,23 +70,42 @@ export async function prepareAndroidBeta(): Promise<void> {
   androidAppCheck = appCheck;
 
   // Auth revalidates the stored session at startup. Its requests need App Check immediately.
-  const auth = getAuth(app);
-  await auth.authStateReady();
-  if (auth.currentUser?.uid && auth.currentUser.uid !== expectedFirebaseUid) await signOut(auth);
-  expectedUid = expectedFirebaseUid;
-  beforeAuthStateChanged(auth, next => {
-    if (next && next.uid !== expectedUid) {
-      throw new Error('Choose the Google account linked to this build.');
-    }
-  });
+  await getAuth(app).authStateReady();
 }
 
-export async function signInToAndroidBeta(auth: Auth) {
-  if (!expectedUid) throw new Error('Android Firebase setup required.');
+export async function getAndroidGoogleCredential() {
   await androidBetaAppCheckToken();
   const { idToken } = await callNative('signInWithGoogle');
   if (typeof idToken !== 'string' || !idToken) throw new Error('Google sign-in returned an invalid credential.');
-  return signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+  return GoogleAuthProvider.credential(idToken);
+}
+
+export async function signInToAndroidBeta(auth: Auth) {
+  return signInWithCredential(auth, await getAndroidGoogleCredential());
+}
+
+export async function getAndroidGitHubCredential(resumeOnly = false) {
+  await androidBetaAppCheckToken();
+  const { accessToken } = await callNative('signInWithGitHub', { resumeOnly });
+  if (resumeOnly && accessToken === undefined) return null;
+  if (typeof accessToken !== 'string' || !accessToken) throw new Error('GitHub sign-in returned an invalid credential.');
+  return GithubAuthProvider.credential(accessToken);
+}
+
+export async function signInWithAndroidGitHub(auth: Auth, resumeOnly = false) {
+  const credential = await getAndroidGitHubCredential(resumeOnly);
+  return credential ? signInWithCredential(auth, credential) : null;
+}
+
+export async function listenForAndroidEmailSignInLink(listener: () => void): Promise<ListenerHandle> {
+  const plugin = nativeBridge().Plugins?.HostedFirebase;
+  if (!plugin) throw new Error('Android sign-in links are unavailable.');
+  return plugin.addListener('emailSignInLinkAvailable', listener);
+}
+
+export async function takeAndroidEmailSignInLink(): Promise<string | null> {
+  const { link } = await callNative('takeEmailSignInLink');
+  return typeof link === 'string' && link ? link : null;
 }
 
 export async function clearAndroidBetaGoogleSession(): Promise<void> {
