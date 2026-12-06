@@ -24,7 +24,10 @@ const startup = vi.hoisted(() => ({
 
 vi.mock('@angular/core', () => ({ enableProdMode: startup.enableProdMode }));
 vi.mock('@angular/platform-browser-dynamic', () => ({ platformBrowserDynamic: startup.platformBrowserDynamic }));
-vi.mock('@sports-alliance/sports-lib', () => ({ AppThemes: { Normal: 'Normal', Dark: 'Dark' } }));
+vi.mock('@sports-alliance/sports-lib', async importOriginal => {
+  const { ServiceNames } = await importOriginal<typeof import('@sports-alliance/sports-lib')>();
+  return { AppThemes: { Normal: 'Normal', Dark: 'Dark' }, ServiceNames };
+});
 vi.mock('@sentry/angular', () => ({ init: startup.initSentry, browserTracingIntegration: startup.browserTracing }));
 vi.mock('./environments/environment', () => ({ environment: startup.environment }));
 vi.mock('./app/shared/adapters/date-locale.config', () => ({ registerAppLocale: startup.registerLocale }));
