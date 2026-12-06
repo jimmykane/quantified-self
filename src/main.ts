@@ -13,7 +13,7 @@ import { appCheckBeforeBreadcrumb } from './app/helpers/app-check-console-diagno
 import { appCheckBeforeSend } from './app/helpers/app-check-sentry-filter.helper';
 import { scrubSentryOAuthEvent } from './app/helpers/sentry-oauth-url.helper';
 import { filterPushRemovalLog } from './app/helpers/push-removal-log.helper';
-import { isAndroidBeta, prepareAndroidBeta } from './app/firebase/android-beta';
+import { isAndroidBeta } from './app/firebase/android-beta-profile';
 import { cacheFirstVisitChunks } from './app/shared/adapters/first-visit-chunks';
 import { getSentryBuildTags } from './app/helpers/sentry-build-tags.helper';
 
@@ -61,7 +61,10 @@ if (!redirectFromFirebaseHostingAlias(environment.localhost, environment.appUrl)
   const shouldUseDarkTheme = storedThemePreference === AppThemes.Dark || (followsSystem && systemPrefersDark);
   document.body.classList.toggle('dark-theme', shouldUseDarkTheme);
 
-  Promise.all([registerAppLocale(), import('./app/app.module'), prepareAndroidBeta()])
+  const prepareNativeFirebase = isAndroidBeta
+    ? import('./app/firebase/android-beta').then(({ prepareAndroidBeta }) => prepareAndroidBeta())
+    : undefined;
+  Promise.all([registerAppLocale(), import('./app/app.module'), prepareNativeFirebase])
     .then(([, appModule]) => platformBrowserDynamic().bootstrapModule(appModule.AppModule))
     .catch(error => {
       if (!isAndroidBeta) {
