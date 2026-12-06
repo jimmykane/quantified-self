@@ -4,7 +4,6 @@ import { AppUserService } from '../services/app.user.service';
 import { AppAuthService } from '../authentication/app.auth.service';
 import { User } from '@sports-alliance/sports-lib';
 import { take, switchMap, map } from 'rxjs/operators';
-import { of, EMPTY } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 export interface UserResolverData {
