@@ -1,11 +1,13 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
+import { isAndroidProviderTicket } from '../../../../shared/android-provider-return';
 import { FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
 import { ALLOWED_CORS_ORIGINS, enforceAppCheck, PRO_REQUIRED_MESSAGE } from '../../utils';
 import { hasServiceOAuthConnectAccess } from '../../service-oauth-access';
 import {
   disconnectServiceForUser,
   getAndSetServiceOAuth2AccessTokenForUser,
+  finishAndroidProviderReturn,
   getServiceOAuth2CodeRedirectAndSaveStateToUser,
   isOAuthFlowContextMismatchError,
   isServiceDisconnectInProgressError,
@@ -49,6 +51,7 @@ export const getWahooAPIAuthRequestTokenRedirectURI = onCall({
         redirectUri,
         request.data?.importRecentHistory,
         request.data?.importHistoryRange,
+        ...(request.data?.androidReturn === true ? [false, true] as const : [] as const),
       ),
     };
   } catch (error) {
@@ -72,16 +75,22 @@ export const requestAndSetWahooAPIAccessToken = onCall({
 }, async (request): Promise<ServiceOAuthCompletionResult> => {
   const userID = await requireWahooConnectAccess(request);
   const state = `${request.data?.state || ''}`.trim();
+  const handoffId: unknown = request.data?.handoffId;
+  if (handoffId !== undefined && !isAndroidProviderTicket(handoffId)) {
+    throw new HttpsError('invalid-argument', 'Invalid Android handoff.');
+  }
   const code = `${request.data?.code || ''}`.trim();
   const redirectUri = `${request.data?.redirectUri || ''}`.trim();
-  if (!state || !code || !redirectUri) {
+  if (!handoffId && (!state || !code || !redirectUri)) {
     throw new HttpsError('invalid-argument', 'Missing state, code, or redirectUri');
   }
-  if (!(await validateOAuth2State(userID, SERVICE_NAME, state))) {
+  if (!handoffId && !await validateOAuth2State(userID, SERVICE_NAME, state)) {
     throw new HttpsError('permission-denied', 'Invalid OAuth state');
   }
   try {
-    return await getAndSetServiceOAuth2AccessTokenForUser(userID, SERVICE_NAME, redirectUri, code, state);
+    return handoffId
+      ? await finishAndroidProviderReturn(userID, SERVICE_NAME, handoffId)
+      : await getAndSetServiceOAuth2AccessTokenForUser(userID, SERVICE_NAME, redirectUri, code, state);
   } catch (error) {
     const statusCode = (error as { statusCode?: number })?.statusCode;
     // Provider message fields can echo the submitted authorization code.

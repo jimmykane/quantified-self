@@ -97,6 +97,23 @@ describe('initializeFirebase', () => {
     expect(mocks.cert).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['demo-qs-mobile', 'true', 'demo-qs-mobile.appspot.com'],
+    ['demo-qs-mobile', '', 'quantified-self-io'],
+    ['quantified-self-io', 'true', 'quantified-self-io'],
+  ])('selects the Storage bucket for %s with FUNCTIONS_EMULATOR=%s', async (projectId, emulator, bucket) => {
+    vi.stubEnv('GCLOUD_PROJECT', projectId);
+    vi.stubEnv('FUNCTIONS_EMULATOR', emulator);
+    const { initializeFirebase } = await import('./bootstrap');
+
+    initializeFirebase();
+
+    expect(mocks.initializeApp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      projectId,
+      storageBucket: bucket,
+    }));
+  });
+
   it('uses the external signing key for Functions emulation with hosted Auth', async () => {
     vi.stubEnv('FUNCTIONS_EMULATOR', 'true');
     const keyPath = resolve('/external/qs/firebase-adminsdk.json');

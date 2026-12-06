@@ -4,6 +4,8 @@ import { isPlatformBrowser } from '@angular/common';
 import { AppWindowService } from './app.window.service';
 import { AppUserService } from './app.user.service';
 import { environment } from '../../environments/environment';
+import { isolatedEmulatorsFor } from 'app/firebase/local-emulator-profile';
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import { LoggerService } from './logger.service';
 import { RemoteConfig } from 'app/firebase/remote-config';
 import { fetchAndActivate, getString } from 'firebase/remote-config';
@@ -71,6 +73,7 @@ export class AppRemoteConfigService {
     });
 
     readonly webPushEnabled = signal(false);
+    readonly androidPushEnabled = signal(false);
     readonly webPushActivitySyncEnabled = signal(false);
     readonly webPushHistoryEnabled = signal(false);
     readonly webPushDeliveryEnabled = signal(false);
@@ -79,7 +82,7 @@ export class AppRemoteConfigService {
     readonly isLoading = computed(() => !this._configLoaded());
 
     constructor() {
-        if (environment.firebase.projectId === 'demo-stripe-billing') {
+        if (isolatedEmulatorsFor(environment.firebase.projectId)) {
             this._configLoaded.set(true);
             return;
         }
@@ -120,13 +123,16 @@ export class AppRemoteConfigService {
             this.logger.warn('[RemoteConfig] Failed to fetch remote config; using cached/default values', err);
         } finally {
             try {
-                this.webPushEnabled.set(getString(this.remoteConfig, 'web_push_enabled') === 'true');
-                this.webPushActivitySyncEnabled.set(getString(this.remoteConfig, 'web_push_activity_sync_enabled') === 'true');
-                this.webPushHistoryEnabled.set(getString(this.remoteConfig, 'web_push_history_import_enabled') === 'true');
-                this.webPushDeliveryEnabled.set(getString(this.remoteConfig, 'web_push_activity_delivery_enabled') === 'true');
-                this.webPushPublicKey.set(getString(this.remoteConfig, 'web_push_vapid_public_key') || '');
+                const notificationsEnabled = getString(this.remoteConfig, 'web_push_enabled') === 'true';
+                this.webPushEnabled.set(!isAndroidBeta && notificationsEnabled);
+                this.androidPushEnabled.set(isAndroidBeta && notificationsEnabled);
+                this.webPushActivitySyncEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_activity_sync_enabled') === 'true');
+                this.webPushHistoryEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_history_import_enabled') === 'true');
+                this.webPushDeliveryEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_activity_delivery_enabled') === 'true');
+                this.webPushPublicKey.set(isAndroidBeta ? '' : getString(this.remoteConfig, 'web_push_vapid_public_key'));
             } catch {
                 this.webPushEnabled.set(false);
+                this.androidPushEnabled.set(false);
                 this.webPushActivitySyncEnabled.set(false);
                 this.webPushHistoryEnabled.set(false);
                 this.webPushDeliveryEnabled.set(false);

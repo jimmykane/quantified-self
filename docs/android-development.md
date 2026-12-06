@@ -1,0 +1,140 @@
+# Android development
+
+The native project lives in `android/` and uses the root `capacitor.config.json`. Build, provisioning, and synthetic demo scripts live in `tools/android/` with their own Node dependencies.
+
+The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK runs the full Angular app against the hosted `quantified-self-io` Firebase project. The two apps install side by side. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
+
+## Start the demo backend
+
+Use Node 22 from the worktree root. The ports in `firebase.android-demo.json` let this demo run alongside the normal local web app and its Functions emulator.
+
+```sh
+npm ci
+npm ci --prefix functions
+npm run firebase:tools
+npm --prefix functions run build
+
+state_dir="$HOME/.local/share/quantified-self/android-poc"
+umask 077
+mkdir -p "$state_dir"
+npm run firebase -- emulators:start --project demo-qs-mobile \
+  --config firebase.android-demo.json --only auth,firestore,storage,functions \
+  --export-on-exit="$state_dir/firebase"
+```
+
+In another Node 22 terminal, create a synthetic account and upload the sample GPX route.
+
+```sh
+state_dir="$HOME/.local/share/quantified-self/android-poc"
+umask 077
+node tools/android/seed.mjs --smoke > "$state_dir/demo-login.txt"
+npm run firebase -- emulators:export "$state_dir/firebase" --project demo-qs-mobile --config firebase.android-demo.json --force
+```
+
+After a reboot, add `--import="$state_dir/firebase"` to the emulator start command to restore the saved demo. Read `demo-login.txt` to sign in again if Android requests it.
+
+## Build and run the demo APK
+
+Use Node 24, Android SDK 37 (including build-tools 37.0.0), JDK 21 or compatible, and an Android emulator. Set `ANDROID_HOME` to the SDK if it is installed outside the standard macOS location. Create an AVD named `QS_Mobile_PoC_API_34` using an API 34 Google Play image. Start it with hardware GPU acceleration for Mapbox WebGL.
+
+```sh
+emulator -avd QS_Mobile_PoC_API_34 -gpu host
+npm ci --prefix tools/android
+npm --prefix tools/android run android -- --profile demo --install --device emulator-5554
+```
+
+The runner reads the public Mapbox token from `src/environments/mapbox-token.local.ts` in the primary checkout. Set `QS_MOBILE_MAPBOX_TOKEN_FILE` to load a different local public-token file. Demo builds with an empty token show a basemap status on Activity Details. The runner verifies the selected token and the Mapbox worker and CSS assets. Generated web assets, APKs and local provisioning files are excluded from Git.
+
+The checked-in wrapper pins Gradle 9.4.1 and verifies its distribution checksum. The build uses Android Gradle Plugin 9.2.1 with the same version applied to the Capacitor library. For a cached offline build on the Mac, set `QS_ANDROID_GRADLE_9_4` to the absolute path of the installed Gradle 9.4.1 executable.
+
+Sign in to **Quantified Self Dev** with the demo credentials, open **Activities**, and select **Amsterdam Park Demo**. Confirm that the basemap and GPX trace both render in Activity Details. The demo ports are forwarded automatically on install.
+
+The WebView sends requests from `https://localhost`. A Mapbox token must be allowed to load tiles from that origin. A successful style request or a visible GPX trace alone does not establish that the basemap loaded. If the background is blank, check the tile responses for HTTP 403 and verify the token's tile access.
+
+## Build and provision the beta APK
+
+Use the persistent local debug keystore for APK updates. Connect your phone by authorized USB or wireless ADB, or start the API 34 Google Play AVD. Use `--device` or `ANDROID_SERIAL` when more than one device is connected.
+
+```sh
+npm --prefix tools/android run android -- --profile beta
+```
+
+The APK, checksum and build metadata are under `dist/android-artifacts/beta`. The app uses the configured local public Mapbox token and connects to hosted Firebase Auth, Firestore, Storage, Remote Config, and deployed Functions over the internet, like `npm run start:functions:prod`. It reuses the web app's navigation, editing, upload, and subscription access rules. Firebase Auth and App Check provide credentials for protected requests. Changes made in the beta APK affect the signed-in account's hosted data.
+
+The app's bundled content runs at `https://localhost`. Shared links and billing return URLs use `https://beta.quantified-self.io`. The packaged app receives updates through APK installs. See [connecting providers](#connecting-providers) for browser authorization and [Android notification registration](#android-notification-registration) for the beta push flow.
+
+Use the debug APK on devices and ADB hosts you trust. Authorized ADB can inspect its app data, and some WebView versions expose DevTools for debug builds.
+
+For first-time setup, switch to Node 22 for the pinned Firebase CLI. With the phone unlocked and authorized in ADB, run the setup command. It verifies the APK signer, installs the APK, writes the device's Firebase configuration, verifies App Check, and opens the sign-in screen. This setup applies to the installation and supports any Firebase account that can sign in to the beta web app.
+
+```sh
+node tools/android/android-provision.mjs --install --register-app-check
+```
+
+Use `--register-app-check` when you approve enrolling the selected device. The command checks for an existing registration first and makes at most one registration request. To enroll a device, use a gcloud account with permission to register App Check debug tokens. The script handles the token in memory. `--verify-only` checks the APK and Firebase configuration without touching a device.
+
+For regular updates, run the Node 24 build with `--profile beta --install`. A same-signed update preserves the device setup and its App Check registration.
+
+On launch, the beta obtains a native App Check token before Firebase Auth validates the saved WebView session.
+Firebase Auth can then restore a valid session across same-signed APK updates at `https://localhost`.
+A session that has been cleared or revoked requires sign-in again.
+
+### Sign-in methods
+
+Use the method already linked to your Quantified Self account. Google opens the Android account picker. GitHub opens Firebase's OAuth flow in a browser tab with the beta auth domain `beta.quantified-self.io`. Android exchanges the resulting provider credential with Firebase Auth in the WebView, which stores the app session across relaunches and same-signer updates.
+
+For email sign-in, request a magic link in the APK and tap it on the Android device. Firebase generates the link on `quantified-self-io.firebaseapp.com` under `/__/auth/links`. Android verifies this association using the app package `io.quantifiedself.mobilepoc.live` and the APK signer's SHA-256. Register the signer in Firebase and verify the Hosting domain's `/.well-known/assetlinks.json` before testing delivery. On a device that did not request the link, enter the email address that received it. Sign out before using a link to switch accounts.
+
+Check Android's domain verification state with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`. Verify GitHub cancellation and return to the APK, a magic link with the app closed and open, an expired link, and session restoration after a same-signer update. Keep test messages and OAuth credentials out of build and device logs.
+
+### Connecting providers
+
+Start a connection in the APK and authorize Suunto, Garmin, COROS, or Wahoo in the browser. The provider sends the browser to the existing beta `/services` callback with its existing redirect URI. Tap **Return to Quantified Self** there. The app uses its signed-in account to finish the connection and opens Connections. Chrome can be signed out of Quantified Self during this flow.
+
+Beta Hosting serves the App Link at `https://quantified-self-io-beta.web.app/android/provider-return` and the matching association at `/.well-known/assetlinks.json`. The association lists the beta package and the local debug signer. If the signer changes, update the beta association and rebuild and reinstall with the new signer. Confirm the domain is verified with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`.
+
+Roll out after approval. Deploy `stageAndroidProviderReturn`, the four provider authorization-start Functions, their four token-exchange Functions, and `retryPendingServiceDisconnects`. Then publish beta Hosting and distribute the APK. Check the deployed Suunto and Wahoo start and completion endpoints for the `https://localhost` CORS response. Verify that a real Suunto approval and cancellation return to the APK with Chrome signed out of Quantified Self. Exercise a closed app, a repeated ticket, a different QS account, and a web-started connection before expanding device verification to the other providers.
+
+## Android notification registration
+
+In the signed beta APK, **Settings → Notifications → Enable on this device** requests Android permission and
+registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
+on web and in the APK. The row can be disabled from either surface. Android beta supports a self-test which opens
+Notifications when tapped. Activity, import, and Training alerts use the browser transport.
+
+The APK uses the same provisioned Firebase Android app for FCM and App Check. FCM auto-initialization stays off.
+The app requests its token after explicit opt-in and reconciles it when the APK resumes. A token refresh can only update an existing registration. Device opt-out, Android
+permission loss, sign-out and account switching stop local consent. An offline sign-out can finish while cleanup
+is pending. Another account must explicitly opt in after either the old Firestore registration is deleted or FCM
+confirms invalidation. An old account's device row can remain until Firestore cleanup is acknowledged. The old
+account can remove the row from the web device list.
+
+The private leaf is `users/{uid}/androidPushRegistrations/{installationId}`. Each opt-in uses a fresh installation
+ID. Token rotation changes the generation and preserves the installation ID. Owner-only Firestore Rules validate
+the record and bound device-list reads. Impersonated sessions cannot access the registration. The existing recursive
+account deletion removes it. Device tokens must stay out of logs, analytics, screenshots and UI.
+
+The APK calls `sendTestPushNotification` with its installation ID and the Android transport selector. The callable
+requires the Android beta App Check identity and `https://localhost`, loads the signed-in owner's active token,
+and uses the shared one-per-minute and ten-per-UTC-day test limit. It rechecks the registration before sending
+and removes only the attempted generation when FCM confirms that token has expired. The test is fixed text, has a
+60-second lifetime, and uses the existing `web_push_enabled` configuration. FCM acceptance and phone display are
+separate outcomes. Already accepted messages may still arrive after device disable.
+
+A rollout requires approval for the Firestore Rules, callable and beta Hosting, then a signed APK update. Verify
+that the callable's runtime service account can send through the project's FCM API before any IAM change or device
+test. The selective backend command is:
+
+```sh
+npm run firebase -- deploy --only firestore:rules,functions:sendTestPushNotification --project quantified-self-io
+```
+
+With a separately approved live test, verify a single backgrounded Android alert and tap through to Notifications.
+Also verify permission denial, web disable, sign-out and switch behavior before using the Android transport for
+additional notification categories.
+
+## PR APKs and Play release
+
+The Android demo workflow builds the PR head with Node 24 and publishes the demo APK, checksum and commit metadata. Its Node 22 job checks the isolated Firebase sign-in, GPX upload and Storage download. To use the artifact locally, start the demo backend and reverse its four ports with adb. Android updates require the same signer, so use a separate demo installation or reinstall the demo package when switching between artifacts with different CI debug signers.
+
+The [Play release ticket draft](android-play-release-ticket.md) records the release work for review after Play Console access.

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MaterialModule } from '../../modules/material.module';
+import { isAndroidBeta } from '../../../environments/android-beta-profile';
+import { AndroidNotificationService } from '../../services/android-notification.service';
 import { AppPushService } from '../../services/app.push.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppNotificationPreferencesService } from '../../services/app.notification-preferences.service';
@@ -23,13 +25,16 @@ const STATUS = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PushNotificationSettingsComponent {
-  readonly push = inject(AppPushService);
+  readonly android = isAndroidBeta;
+  readonly push = this.android ? inject(AndroidNotificationService) : inject(AppPushService);
   readonly preferences = inject(AppNotificationPreferencesService);
   readonly devices = inject(AppNotificationDevicesService);
   private readonly haptics = inject(AppHapticsService);
   readonly status = computed(() => {
     const state = this.push.state();
-    return state === 'unavailable' ? this.push.unavailableReason() || STATUS.unavailable : STATUS[state];
+    if (state === 'unavailable') return this.push.unavailableReason() || STATUS.unavailable;
+    if (state === 'denied' && this.android) return 'Allow notifications in Android app settings, then return here.';
+    return STATUS[state];
   });
   async setCategory(category: NotificationCategoryId, enabled: boolean, toggle?: MatSlideToggle): Promise<void> {
     // Material toggles before emitting change; retain the saved value until the write is acknowledged.

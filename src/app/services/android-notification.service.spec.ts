@@ -1,0 +1,170 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Auth, user } from 'app/firebase/auth';
+import { Firestore, getDocFromServer, runTransaction } from 'app/firebase/firestore';
+import { ANDROID_PUSH_TEST_KIND } from '@shared/android-push';
+import { AndroidNotificationService } from './android-notification.service';
+import { AppFunctionsService } from './app.functions.service';
+import { AppRemoteConfigService } from './app.remote-config.service';
+import { AuthSessionCleanupService } from './auth-session-cleanup.service';
+import { BrowserCompatibilityService } from './browser.compatibility.service';
+
+vi.mock('../../environments/android-beta-profile', () => ({ isAndroidBeta: true }));
+vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), user: vi.fn() }));
+vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof import('app/firebase/firestore')>(),
+  doc: vi.fn((_db, path) => ({ path })), getDocFromServer: vi.fn(), runTransaction: vi.fn(), serverTimestamp: vi.fn(),
+}));
+
+const storedKey = 'qs-android-notification-installation';
+const installationId = '00000000-0000-4000-8000-000000000001';
+const generation = '00000000-0000-4000-8000-000000000002';
+const rotated = '00000000-0000-4000-8000-000000000003';
+const token = 'synthetic_android_registration_token';
+const saved = { schemaVersion: 1, generation, token };
+const path = `users/owner/androidPushRegistrations/${installationId}`;
+const createOwner = (uid = 'owner', claims = {}) => ({ uid, getIdTokenResult: vi.fn().mockResolvedValue({ claims }) });
+type Owner = ReturnType<typeof createOwner>;
+
+function setup() {
+  const owner = createOwner();
+  const auth = { currentUser: owner as Owner | null, authStateReady: vi.fn().mockResolvedValue(undefined) };
+  const owners = new BehaviorSubject(auth.currentUser);
+  vi.mocked(user).mockReturnValue(owners as never);
+  const records = new Map<string, object>();
+  const snapshot = (key: string) => ({ exists: () => records.has(key), data: () => records.get(key) });
+  const transaction = {
+    get: vi.fn(async (ref: { path: string }) => snapshot(ref.path)),
+    set: vi.fn((ref: { path: string }, value: object) => records.set(ref.path, value)),
+    update: vi.fn((ref: { path: string }, value: object) => records.set(ref.path, { ...records.get(ref.path), ...value })),
+    delete: vi.fn((ref: { path: string }) => records.delete(ref.path)),
+  };
+  vi.mocked(getDocFromServer).mockImplementation(async ref => snapshot(ref.path) as never);
+  vi.mocked(runTransaction).mockImplementation(async (_db, update) => update(transaction as never));
+  const native = {
+    notificationToken: vi.fn().mockResolvedValue({ token }),
+    revokeNotificationToken: vi.fn().mockResolvedValue(undefined),
+    notificationsAllowed: vi.fn().mockResolvedValue({ allowed: true }),
+  };
+  const listeners = new Map<string, (event: unknown) => void>();
+  const removeListener = vi.fn().mockResolvedValue(undefined);
+  const push = {
+    checkPermissions: vi.fn().mockResolvedValue({ receive: 'granted' }),
+    requestPermissions: vi.fn().mockResolvedValue({ receive: 'granted' }),
+    createChannel: vi.fn().mockResolvedValue(undefined),
+    addListener: vi.fn((event: string, handler: (event: unknown) => void) => {
+      listeners.set(event, handler);
+      return { remove: removeListener };
+    }),
+  };
+  vi.stubGlobal('location', { origin: 'https://localhost' });
+  vi.stubGlobal('Capacitor', { getPlatform: () => 'android', Plugins: { PushNotifications: push, HostedFirebase: native } });
+  const functions = { call: vi.fn().mockResolvedValue({ data: { status: 'accepted' } }) };
+  const router = { navigated: true, events: new Subject(), navigateByUrl: vi.fn().mockResolvedValue(true) };
+  const uuid = vi.fn().mockReturnValueOnce(installationId).mockReturnValueOnce(generation).mockReturnValue(rotated);
+  TestBed.configureTestingModule({ providers: [
+    { provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
+    { provide: Router, useValue: router }, { provide: AppFunctionsService, useValue: functions },
+    { provide: AppRemoteConfigService, useValue: { androidPushEnabled: signal(true) } },
+    { provide: BrowserCompatibilityService, useValue: { createRandomUUID: uuid } },
+  ] });
+  return { records, owner, auth, owners, transaction, native, push, functions, router, listeners, removeListener,
+    service: () => TestBed.inject(AndroidNotificationService), cleanup: () => TestBed.inject(AuthSessionCleanupService) };
+}
+
+function retain(state: 'enabling' | 'enabled' | 'revoking' = 'enabled') {
+  localStorage.setItem(storedKey, JSON.stringify({ uid: 'owner', id: installationId, state }));
+}
+beforeEach(() => { vi.clearAllMocks(); localStorage.removeItem(storedKey); });
+afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
+
+describe('Android notification registration', () => {
+  it('initializes with synchronous native listener handles and removes them on teardown', async () => {
+    const h = setup();
+    const service = h.service();
+    await vi.waitFor(() => expect(service.state()).toBe('disabled'));
+    expect(h.listeners.size).toBe(2);
+
+    TestBed.resetTestingModule();
+    expect(h.removeListener).toHaveBeenCalledTimes(2);
+  });
+
+  it('requires explicit opt-in even when Android permission was already granted and tests only the owner registration', async () => {
+    const h = setup(), service = h.service();
+    await vi.waitFor(() => expect(service.state()).toBe('disabled'));
+    expect(h.native.notificationToken).not.toHaveBeenCalled();
+    expect(h.transaction.set).not.toHaveBeenCalled();
+    expect(await service.enable()).toBe(true);
+    expect(h.records.get(path)).toMatchObject(saved);
+    expect(localStorage.getItem(storedKey)).not.toContain(token);
+    expect(await service.sendTest()).toBe(true);
+    expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('sendTestPushNotification',
+      { transport: 'android', installationId }, { canExecute: expect.any(Function) });
+  });
+
+  it('leaves no registration after permission denial', async () => {
+    const h = setup(), service = h.service();
+    h.push.requestPermissions.mockResolvedValue({ receive: 'denied' });
+    await vi.waitFor(() => expect(service.canEnable()).toBe(true));
+    expect(await service.enable()).toBe(false);
+    expect(service.state()).toBe('denied');
+    expect(h.native.notificationToken).not.toHaveBeenCalled();
+    expect(h.records.size).toBe(0);
+  });
+
+  it('updates a rotated token and reconciles remote disable without recreating the document', async () => {
+    const h = setup(); retain(); h.records.set(path, saved);
+    const newToken = token + '-rotated';
+    h.native.notificationToken.mockResolvedValue({ token: newToken });
+    h.transaction.update.mockClear();
+    const service = h.service();
+    await vi.waitFor(() => expect(h.records.get(path)).toMatchObject({ token: newToken }));
+    h.records.delete(path);
+    await service.refreshRegistration();
+    await service.refreshRegistration();
+    expect(h.transaction.set).not.toHaveBeenCalled();
+    expect(h.native.revokeNotificationToken).toHaveBeenCalledOnce();
+    expect(service.registered()).toBe(false);
+  });
+
+  it('invalidates an in-flight rotation before sign-out cleanup and requires a fresh opt-in for the next account', async () => {
+    const h = setup(); retain(); h.records.set(path, saved);
+    let resolve!: (value: { token: string }) => void;
+    h.native.notificationToken.mockImplementation(() => new Promise(done => { resolve = done; }));
+    const service = h.service();
+    await vi.waitFor(() => expect(h.native.notificationToken).toHaveBeenCalledOnce());
+    const signingOut = h.cleanup().run('signed_out');
+    resolve({ token: token + '-late' });
+    await signingOut;
+    h.auth.currentUser = createOwner('next'); h.owners.next(h.auth.currentUser);
+    await vi.waitFor(() => expect(service.canEnable()).toBe(true));
+    expect(h.transaction.update).not.toHaveBeenCalled();
+    expect(h.records.size).toBe(0);
+  });
+
+  it('blocks a different account until either server removal or token invalidation is confirmed', async () => {
+    const h = setup(); retain('revoking');
+    h.auth.currentUser = createOwner('next'); h.owners.next(h.auth.currentUser);
+    h.native.revokeNotificationToken.mockRejectedValue(new Error('offline'));
+    const service = h.service();
+    await vi.waitFor(() => expect(h.native.revokeNotificationToken).toHaveBeenCalled());
+    expect(service.canEnable()).toBe(false);
+    expect(h.records.size).toBe(0);
+    h.native.revokeNotificationToken.mockResolvedValue(undefined);
+    await service.refreshRegistration(); await service.refreshRegistration();
+    expect(service.canEnable()).toBe(true);
+  });
+
+  it('routes a notification tap only for the current consenting installation', async () => {
+    const h = setup(); retain(); h.records.set(path, saved);
+    const service = h.service();
+    await vi.waitFor(() => expect(service.canTest()).toBe(true));
+    const tap = h.listeners.get('pushNotificationActionPerformed');
+    tap?.({ actionId: 'tap', notification: { data: { kind: ANDROID_PUSH_TEST_KIND, installationId: rotated } } });
+    expect(h.router.navigateByUrl).not.toHaveBeenCalled();
+    tap?.({ actionId: 'tap', notification: { data: { kind: ANDROID_PUSH_TEST_KIND, installationId } } });
+    await vi.waitFor(() => expect(h.router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/settings?section=notifications'));
+  });
+});

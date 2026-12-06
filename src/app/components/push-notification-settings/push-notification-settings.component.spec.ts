@@ -142,7 +142,7 @@ describe('notification Settings', () => {
     expect(rows).toHaveLength(2); expect(rows[0].textContent).toContain('Production · This browser');
     expect(rows[1].textContent).toContain('Beta'); expect(rows[1].textContent).not.toContain('This browser');
     expect(rows[0].querySelector('button')?.getAttribute('aria-label')).toContain('Chrome on macOS on Production');
-    expect(fixture.nativeElement.textContent).toContain('Both sites receive notifications');
+    expect(fixture.nativeElement.textContent).toContain('Browser alerts can arrive from both sites');
     expect(haptics.selection).not.toHaveBeenCalled();
   });
   it('shows per-device progress and gives feedback after the operation succeeds or fails', async () => {

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
     const isConfiguredMock = vi.fn().mockReturnValue(true);
     let localhost = false;
     let useFunctionsEmulator = false;
+    let androidBeta = false;
     return {
         callableSpy,
         httpsCallableMock,
@@ -26,11 +27,15 @@ const mocks = vi.hoisted(() => {
         isConfiguredMock,
         getLocalhost: () => localhost,
         getUseFunctionsEmulator: () => useFunctionsEmulator,
+        getAndroidBeta: () => androidBeta,
         setLocalhost: (value: boolean) => {
             localhost = value;
         },
         setUseFunctionsEmulator: (value: boolean) => {
             useFunctionsEmulator = value;
+        },
+        setAndroidBeta: (value: boolean) => {
+            androidBeta = value;
         },
     };
 });
@@ -51,6 +56,12 @@ vi.mock('../../environments/environment', () => ({
         get useFunctionsEmulator() {
             return mocks.getUseFunctionsEmulator();
         },
+    },
+}));
+
+vi.mock('app/firebase/android-beta', () => ({
+    get isAndroidBeta() {
+        return mocks.getAndroidBeta();
     },
 }));
 
@@ -118,6 +129,7 @@ describe('AppFunctionsService', () => {
         mocks.isConfiguredMock.mockReturnValue(true);
         mocks.setLocalhost(false);
         mocks.setUseFunctionsEmulator(false);
+        mocks.setAndroidBeta(false);
 
         mockApp = { name: '[DEFAULT]' };
         auth = { currentUser: { uid: 'account-a' } };
@@ -443,6 +455,20 @@ describe('AppFunctionsService', () => {
 
         await expect(service.call('defaultRegionFunc' as any)).rejects.toMatchObject({ message: 'App Check bootstrap failed' });
         expect(mocks.callableSpy).not.toHaveBeenCalled();
+    });
+
+    it('sends Android beta requests to deployed Functions after App Check readiness', async () => {
+        mocks.setAndroidBeta(true);
+        const request = { metricKinds: ['form'] };
+
+        await expect(service.call('ensureDerivedMetrics', request)).resolves.toEqual({ data: 'success' });
+
+        expect(getFunctions).toHaveBeenCalledWith(mockApp, 'europe-west2');
+        expect(connectFunctionsEmulator).not.toHaveBeenCalled();
+        expect(mocks.ensureReadyMock).toHaveBeenCalledExactlyOnceWith();
+        expect(mocks.callableSpy).toHaveBeenCalledExactlyOnceWith(request);
+        expect(mocks.ensureReadyMock.mock.invocationCallOrder[0])
+            .toBeLessThan(mocks.callableSpy.mock.invocationCallOrder[0]);
     });
 
     it('does not dispatch a cancelled operation, including on the emulator', async () => {

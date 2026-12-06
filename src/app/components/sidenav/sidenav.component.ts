@@ -1,10 +1,10 @@
+import { isAndroidBeta } from 'app/firebase/android-beta';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EventInterface } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppSideNavService } from '../../services/side-nav/app-side-nav.service';
 import { AppThemes } from '@sports-alliance/sports-lib';
-import { User } from '@sports-alliance/sports-lib';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppThemeService } from '../../services/app.theme.service';
@@ -13,6 +13,7 @@ import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { environment } from '../../../environments/environment';
 import { AppThemePreference, SYSTEM_THEME_PREFERENCE } from '../../models/app-theme-preference.type';
+import { AppUserInterface } from '../../models/app-user.interface';
 import { getAssistantRequestLimitForRole } from '@shared/limits';
 
 @Component({
@@ -22,6 +23,7 @@ import { getAssistantRequestLimitForRole } from '@shared/limits';
   standalone: false
 })
 export class SideNavComponent {
+  readonly androidBeta = isAndroidBeta;
 
   public events: EventInterface[] = [];
   public appVersion = environment.appVersion;
@@ -78,8 +80,16 @@ export class SideNavComponent {
     }
   }
 
-  get user(): User | null {
+  get user(): AppUserInterface | null {
     return this.userService.user();
+  }
+
+  get profileAvatarBackground(): string | null {
+    const photoURL = this.user?.photoURL;
+    if (photoURL) return `url("${photoURL}")`;
+    if (this.androidBeta) return null;
+    const name = encodeURIComponent(this.user?.displayName || 'User');
+    return `url("https://ui-avatars.com/api/?name=${name}")`;
   }
 
   async donate() {

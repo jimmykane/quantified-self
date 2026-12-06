@@ -12,6 +12,27 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflow = file => load(readFileSync(resolve(root, '.github/workflows', file), 'utf8'));
 const testing = workflow('testing.yaml');
 const shared = workflow('_run-tests.yml');
+
+test('PR Android artifacts use the demo profile and least-privilege checkout', () => {
+  const android = workflow('android-demo-apk.yml');
+  assert.deepEqual(Object.keys(android.on), ['pull_request']);
+  assert.deepEqual(android.permissions, { contents: 'read' });
+  for (const job of Object.values(android.jobs)) {
+    const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
+    assert.equal(checkout.with['persist-credentials'], false);
+    assert.equal(checkout.with.ref, '${{ github.event.pull_request.head.sha }}');
+  }
+  const sdk = android.jobs.apk.steps.find(step => step.name === 'Install Android SDK');
+  assert.ok(sdk.run.startsWith('"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" '));
+  assert.ok(android.jobs.apk.steps.some(step => step.run === 'npm --prefix tools/android run android -- --profile demo'));
+  const upload = android.jobs.apk.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
+  assert.equal(upload.with.path, 'dist/android-artifacts/demo/');
+  assert.ok(android.jobs['firebase-smoke'].steps.some(step =>
+    step.run?.includes('--project demo-qs-mobile --config firebase.android-demo.json')
+    && step.run.includes('node tools/android/seed.mjs --smoke')));
+  assert.doesNotMatch(JSON.stringify(android), /secrets\.|id-token|--profile beta/);
+});
+
 const requiredJobs = ['unit_tests', 'functions_tests', 'functions_build', 'frontend_plan', 'frontend_tests', 'rules_tests', 'functions_emulators', 'delivery_plan', 'delivery_emulators'];
 const resultVariables = {
   UNIT_RESULT: 'unit_tests', FUNCTIONS_RESULT: 'functions_tests', FRONTEND_RESULT: 'frontend_tests',

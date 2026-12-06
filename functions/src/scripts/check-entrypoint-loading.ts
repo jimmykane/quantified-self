@@ -12,7 +12,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 203;
+const EXPECTED_FULL_EXPORT_COUNT = 204;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 const ACCOUNT_CLEANUP_SECRETS = [
   'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
@@ -422,6 +422,12 @@ function probe(targetArgument: string): void {
   }
 
   const normalizedModules = Object.keys(require.cache).map(path => path.replace(/\\/g, '/'));
+  if (runtimeTarget === 'stageAndroidProviderReturn') {
+    assert(normalizedModules.some(path => path.endsWith('/android-provider-return-handler.js')),
+      'Android provider callback owner module was not loaded.');
+    assert(!normalizedModules.some(path => path.endsWith('/OAuth2.js')),
+      'Android provider callback must not initialize provider token exchange.');
+  }
   const marketingTarget = runtimeTarget != null && MARKETING_TARGETS.has(runtimeTarget);
   const adminTarget = runtimeTarget ? ADMIN_TARGET_METADATA[runtimeTarget] : undefined;
   const assistantTarget = runtimeTarget != null && ASSISTANT_TARGETS.has(runtimeTarget);
@@ -1077,6 +1083,11 @@ async function check(): Promise<void> {
       } else {
         assert(endpoint.callableTrigger !== undefined, `${target} callable trigger changed.`);
       }
+    } else if (target === 'stageAndroidProviderReturn') {
+      assert(endpoint.availableMemoryMb === 256 && endpoint.timeoutSeconds === 15 && endpoint.maxInstances === 10,
+        'Android provider callback HTTP limits changed.');
+      assert(JSON.stringify(endpoint.httpsTrigger) === '{}' && secretKeys.length === 0,
+        'Android provider callback must remain a secret-free HTTPS endpoint.');
     } else if (target === 'getSuuntoAPIAuthRequestTokenRedirectURI'
       || target === 'requestAndSetSuuntoAPIAccessToken') {
       assert(endpoint.availableMemoryMb === 512, `${target} is no longer configured at 512 MiB.`);

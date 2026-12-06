@@ -20,8 +20,10 @@ const betaId = '00000000-0000-4000-8000-000000000002';
 const origin = 'https://quantified-self.io';
 const data = { generation: id, origin, device: { browser: 'Chrome', platform: 'macOS' },
   updatedAt: Timestamp.fromMillis(1000), endpoint: 'private-endpoint', keys: { auth: 'private-key' } };
-const row = (deviceId = id, value = data) => ({ id: deviceId, data: () => value });
+const row = (deviceId = id, value: Record<string, unknown> = data) => ({ id: deviceId, data: () => value });
 const snapshot = (docs = [row()]) => ({ docs }) as never;
+const readBrowser = vi.fn();
+const readAndroid = vi.fn();
 const tick = async () => { for (let n = 0; n < 20; n++) await Promise.resolve(); };
 let owner: { uid: string; getIdTokenResult: ReturnType<typeof vi.fn> };
 let owner$: BehaviorSubject<typeof owner | null>;
@@ -39,14 +41,17 @@ beforeEach(() => {
   push.isCurrentDevice.mockReturnValue(false); push.refreshRegistration.mockResolvedValue(undefined);
   owner = { uid: 'owner', getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }) };
   auth = { currentUser: owner }; owner$ = new BehaviorSubject(owner); vi.mocked(user).mockReturnValue(owner$ as never);
-  vi.mocked(getDocsFromServer).mockReset().mockResolvedValue(snapshot());
+  readBrowser.mockReset().mockResolvedValue(snapshot());
+  readAndroid.mockReset().mockResolvedValue(snapshot([]));
+  vi.mocked(getDocsFromServer).mockReset().mockImplementation(ref =>
+    (ref as unknown as { path: string }).path.endsWith('androidPushRegistrations') ? readAndroid() : readBrowser());
   tx = { set: vi.fn(), get: vi.fn().mockResolvedValue({ exists: () => true, data: () => data }), delete: vi.fn() };
   vi.mocked(runTransaction).mockImplementation(async (_db, update) => update(tx as never));
 });
 afterEach(() => TestBed.resetTestingModule());
 describe('notification device management', () => {
   it('lists both sites with safe hints, dates and no subscription credentials', async () => {
-    vi.mocked(getDocsFromServer).mockResolvedValue(snapshot([row(), row(betaId, { ...data, origin: 'https://beta.quantified-self.io', device: undefined })]));
+    readBrowser.mockResolvedValue(snapshot([row(), row(betaId, { ...data, origin: 'https://beta.quantified-self.io', device: undefined })]));
     push.isCurrentDevice.mockImplementation((deviceId, site) => deviceId === id && site === origin);
     const service = setup(); await tick();
     expect(service.devices()).toEqual([
@@ -55,6 +60,37 @@ describe('notification device management', () => {
     ]);
     expect(getDocsFromServer).toHaveBeenCalledWith({ path: 'users/owner/pushSubscriptions', constraints: [{ orderBy: '__name__' }, { limit: 26 }] });
     expect(JSON.stringify(service.devices())).not.toMatch(/private-|endpoint|keys/);
+  });
+  it('lists safe Android metadata and disables the same consent after a token rotation', async () => {
+    const registration = { schemaVersion: 1, generation: id, token: 'synthetic_android_registration_token', updatedAt: Timestamp.fromMillis(2000) };
+    readAndroid.mockResolvedValue(snapshot([row(betaId, registration)]));
+    const service = setup(); await tick();
+    const [browser, android] = service.devices();
+    expect(android).toMatchObject({ transport: 'android', id: betaId, site: 'Beta', label: 'Quantified Self on Android',
+      registeredAt: new Date(2000), current: false });
+    expect(android).not.toHaveProperty('token');
+    tx.get.mockResolvedValue({ exists: () => true, data: () => ({ ...registration, generation: betaId }) });
+    expect(await service.disable(android)).toBe(true);
+    expect(tx.delete).toHaveBeenCalledExactlyOnceWith({ path: `users/owner/androidPushRegistrations/${betaId}` });
+    expect(service.devices()).toEqual([browser]);
+    expect(tx.set).not.toHaveBeenCalled(); expect(logRemoval).not.toHaveBeenCalled();
+  });
+  it('lets the user disable a browser device before the Android Rules are deployed', async () => {
+    readAndroid.mockRejectedValue({ code: 'permission-denied' });
+    const service = setup(); await tick();
+    expect(service.status()).toBe('ready');
+    expect(service.hasMore()).toBe(false);
+    expect(service.devices().map(device => device.id)).toEqual([id]);
+    expect(await service.disable(service.devices()[0])).toBe(true);
+    expect(tx.delete).toHaveBeenCalledExactlyOnceWith({ path: `users/owner/pushSubscriptions/${id}` });
+  });
+  it('retries the Android read on refresh after previously denied Rules', async () => {
+    const registration = { schemaVersion: 1, generation: id, token: 'synthetic_android_registration_token',
+      updatedAt: Timestamp.fromMillis(2000) };
+    readAndroid.mockRejectedValueOnce({ code: 'firestore/permission-denied' }).mockResolvedValue(snapshot([row(betaId, registration)]));
+    const service = setup(); await tick();
+    await service.reload();
+    expect(service.devices().map(device => device.id)).toEqual([id, betaId]);
   });
   it('does not query on SSR, sign-out or impersonation', async () => {
     setup('server'); await tick(); expect(getDocsFromServer).not.toHaveBeenCalled();
@@ -65,20 +101,35 @@ describe('notification device management', () => {
   });
   it('paginates without truncating accounts with more than 25 registrations', async () => {
     const rows = Array.from({ length: 26 }, (_, index) => row(`00000000-0000-4000-8000-${String(index).padStart(12, '0')}`));
-    vi.mocked(getDocsFromServer).mockResolvedValueOnce(snapshot(rows)).mockResolvedValueOnce(snapshot([rows[25]]));
+    readBrowser.mockResolvedValueOnce(snapshot(rows)).mockResolvedValueOnce(snapshot([rows[25]]));
     const service = setup(); await tick(); expect(service.devices()).toHaveLength(25); expect(service.hasMore()).toBe(true);
     await service.loadMore(); expect(service.devices()).toHaveLength(26); expect(service.hasMore()).toBe(false);
     expect(getDocsFromServer).toHaveBeenLastCalledWith(expect.objectContaining({ constraints: [{ orderBy: '__name__' }, { startAfter: rows[24].id }, { limit: 26 }] }));
   });
-  it('retains rows but blocks mutations after a read failure until refreshed', async () => {
-    const service = setup(); await tick(); vi.mocked(getDocsFromServer).mockRejectedValueOnce(new Error('offline'));
+  it('keeps paginating browser devices if Android access is revoked between pages', async () => {
+    const browserRows = Array.from({ length: 26 }, (_, index) =>
+      row(`00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`));
+    const registration = { schemaVersion: 1, generation: id, token: 'synthetic_android_registration_token',
+      updatedAt: Timestamp.fromMillis(2000) };
+    const androidRows = browserRows.map(device => row(device.id, registration));
+    readBrowser.mockResolvedValueOnce(snapshot(browserRows)).mockResolvedValueOnce(snapshot([browserRows[25]]));
+    readAndroid.mockResolvedValueOnce(snapshot(androidRows)).mockRejectedValueOnce({ code: 'permission-denied' });
+    const service = setup(); await tick();
+    expect(service.devices()).toHaveLength(50);
+    await service.loadMore();
+    expect(service.devices().map(device => device.id)).toEqual(browserRows.map(device => device.id));
+    expect(service.canManage()).toBe(true);
+    expect(service.hasMore()).toBe(false);
+  });
+  it.each(['unavailable', 'permission-denied'])('preserves the error state on a browser read failure (%s)', async code => {
+    const service = setup(); await tick(); readBrowser.mockRejectedValueOnce({ code });
     await service.reload(); expect(service.status()).toBe('error'); expect(service.devices()).toHaveLength(1);
     expect(await service.disable(service.devices()[0])).toBe(false); expect(runTransaction).not.toHaveBeenCalled();
     await service.reload(); expect(service.canManage()).toBe(true);
   });
   it('supersedes an initial read when a completed device change requests a fresh list', async () => {
     let finish!: (value: never) => void;
-    vi.mocked(getDocsFromServer).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    readBrowser.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
       .mockResolvedValueOnce(snapshot([row(betaId)]));
     const service = setup(); await tick(); expect(service.status()).toBe('loading');
     await service.reload();
@@ -89,7 +140,7 @@ describe('notification device management', () => {
   it('drops an obsolete pagination result after refreshing for a local device change', async () => {
     const rows = Array.from({ length: 26 }, (_, index) => row(`00000000-0000-4000-8000-${String(index).padStart(12, '0')}`));
     let finish!: (value: never) => void;
-    vi.mocked(getDocsFromServer).mockResolvedValueOnce(snapshot(rows))
+    readBrowser.mockResolvedValueOnce(snapshot(rows))
       .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
       .mockResolvedValueOnce(snapshot([row(betaId)]));
     const service = setup(); await tick();
@@ -99,7 +150,7 @@ describe('notification device management', () => {
     expect(service.loadingMore()).toBe(false); expect(service.hasMore()).toBe(false);
   });
   it('removes only the chosen site registration and reconciles this browser after server acknowledgement', async () => {
-    vi.mocked(getDocsFromServer).mockResolvedValue(snapshot([row(), row(betaId, { ...data, origin: 'https://beta.quantified-self.io' })]));
+    readBrowser.mockResolvedValue(snapshot([row(), row(betaId, { ...data, origin: 'https://beta.quantified-self.io' })]));
     push.isCurrentDevice.mockImplementation(deviceId => deviceId === betaId);
     const service = setup(); await tick();
     tx.get.mockResolvedValue({ exists: () => true, data: () => ({ ...data, origin: 'https://beta.quantified-self.io' }) });
@@ -136,7 +187,7 @@ describe('notification device management', () => {
   });
   it('does not show old account results after a switch during a list read', async () => {
     let resolve!: (value: never) => void;
-    vi.mocked(getDocsFromServer).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    readBrowser.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     const service = setup(); await tick(); auth.currentUser = null; owner$.next(null); resolve(snapshot()); await tick();
     expect(service.devices()).toEqual([]); expect(service.status()).toBe('signed-out');
   });
@@ -148,14 +199,15 @@ describe('notification device management', () => {
   });
   it('ignores late results after the Settings service is destroyed', async () => {
     let resolve!: (value: never) => void;
-    vi.mocked(getDocsFromServer).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    readBrowser.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     const service = setup(); await tick(); TestBed.resetTestingModule(); resolve(snapshot()); await tick();
     expect(service.devices()).toEqual([]);
   });
   it('does not restart reads when a device action completes after Settings is closed', async () => {
     const service = setup(); await tick(); TestBed.resetTestingModule();
     await service.reload();
-    expect(getDocsFromServer).toHaveBeenCalledOnce();
+    expect(readBrowser).toHaveBeenCalledOnce();
+    expect(readAndroid).toHaveBeenCalledOnce();
     expect(await service.disable(service.devices()[0])).toBe(false);
     expect(runTransaction).not.toHaveBeenCalled();
   });

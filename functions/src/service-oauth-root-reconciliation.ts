@@ -1,4 +1,5 @@
 import { OAUTH_HISTORY_FIELD, OAUTH_HISTORY_RANGE_FIELD, OAUTH_ROUTE_HISTORY_FIELD } from './connection-history/model';
+import { ANDROID_PROVIDER_HANDOFF_FIELD } from './android-provider-return';
 import * as admin from 'firebase-admin';
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -116,6 +117,7 @@ function hasOAuthFlowContext(data: Record<string, unknown>): boolean {
   return !!(
     nonEmptyString(data.state)
     || nonEmptyString(data.codeVerifier)
+    || data[ANDROID_PROVIDER_HANDOFF_FIELD] != null
     || nonEmptyString(data[OAUTH_FLOW_GENERATION_FIELD])
     || timestampMillis(data[OAUTH_FLOW_CREATED_AT_FIELD]) !== null
     || timestampMillis(data[OAUTH_FLOW_EXPIRES_AT_FIELD]) !== null
@@ -126,6 +128,7 @@ function hasOAuthFlowSecrets(data: Record<string, unknown>): boolean {
   return !!(
     nonEmptyString(data.state)
     || nonEmptyString(data.codeVerifier)
+    || data[ANDROID_PROVIDER_HANDOFF_FIELD] != null
   );
 }
 
@@ -287,6 +290,7 @@ async function reconcileServiceOAuthRootSnapshot(
     if (currentDecision.expiredOAuthSecrets) {
       markDeleted('state');
       markDeleted('codeVerifier');
+      if (currentData[ANDROID_PROVIDER_HANDOFF_FIELD] != null) markDeleted(ANDROID_PROVIDER_HANDOFF_FIELD);
       markDeleted(OAUTH_HISTORY_FIELD);
       markDeleted(OAUTH_HISTORY_RANGE_FIELD);
       markDeleted(OAUTH_ROUTE_HISTORY_FIELD);

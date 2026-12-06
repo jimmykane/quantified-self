@@ -1,0 +1,81 @@
+name: Android demo APK
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-demo-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/android/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-37.0" "build-tools;37.0.0" platform-tools'
+      - name: Install pinned dependencies
+        run: |
+          npm ci
+          npm ci --prefix tools/android
+      - name: Build demo APK
+        run: npm --prefix tools/android run android -- --profile demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-demo-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          path: dist/android-artifacts/demo/
+          if-no-files-found: error
+          retention-days: 14
+
+  firebase-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build Functions and install the pinned Firebase CLI
+        run: |
+          npm ci
+          npm ci --prefix functions
+          npm run firebase:tools
+          npm --prefix functions run build
+      - name: Check synthetic account, GPX upload, and Storage download
+        run: |
+          umask 077
+          npm run firebase -- emulators:exec --project demo-qs-mobile --config firebase.android-demo.json \
+            --only auth,firestore,storage,functions \
+            'node tools/android/seed.mjs --smoke > "$RUNNER_TEMP/qs-android-demo-login.txt"'
+          sed -n '/^Verified /p' "$RUNNER_TEMP/qs-android-demo-login.txt"
+          rm "$RUNNER_TEMP/qs-android-demo-login.txt"

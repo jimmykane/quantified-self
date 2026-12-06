@@ -1,14 +1,18 @@
 import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
 import { Auth, user, type FirebaseUserType } from 'app/firebase/auth';
 import { Firestore, Timestamp, collection, doc, documentId, getDocsFromServer, limit, orderBy, query, runTransaction, startAfter } from 'app/firebase/firestore';
 import { logBrowserPushRemoval } from '../helpers/push-removal-log.helper';
 import { isPushDeviceInfo, isPushId, isPushOrigin, type PushDeviceInfo } from '@shared/web-push';
+import { ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, isAndroidPushRegistration } from '@shared/android-push';
+import { AndroidNotificationService } from './android-notification.service';
 import { AppPushService } from './app.push.service';
 
 export interface NotificationDevice {
   id: string;
+  transport?: 'android';
   generation: string;
   origin: string;
   label: string;
@@ -16,6 +20,8 @@ export interface NotificationDevice {
   registeredAt: Date | null;
 }
 const PAGE_SIZE = 25;
+const DEVICE_COLLECTIONS = ['pushSubscriptions', ANDROID_PUSH_COLLECTION] as const;
+type DeviceCollection = typeof DEVICE_COLLECTIONS[number];
 
 /** Scoped to the Settings component; subscription credentials never enter view state. */
 @Injectable()
@@ -23,6 +29,7 @@ export class AppNotificationDevicesService {
   private readonly auth = inject(Auth);
   private readonly firestore = inject(Firestore);
   private readonly push = inject(AppPushService);
+  private readonly android = isAndroidBeta ? inject(AndroidNotificationService) : undefined;
   private readonly destroy = inject(DestroyRef);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly records = signal<NotificationDevice[]>([]);
@@ -31,16 +38,18 @@ export class AppNotificationDevicesService {
   readonly loadingMore = signal(false);
   readonly hasMore = signal(false);
   readonly message = signal('');
-  readonly canManage = computed(() => this.status() === 'ready' && !this.saving() && !this.loadingMore() && !this.push.operation());
-  readonly canReload = computed(() => ['ready', 'error'].includes(this.status()) && !this.saving() && !this.loadingMore() && !this.push.operation());
+  readonly canManage = computed(() => this.status() === 'ready' && !this.saving() && !this.loadingMore() && !this.push.operation() && !this.android?.operation());
+  readonly canReload = computed(() => ['ready', 'error'].includes(this.status()) && !this.saving() && !this.loadingMore() && !this.push.operation() && !this.android?.operation());
   readonly devices = computed(() => {
     this.push.state(); // Re-evaluate the local installation marker after enable/disable/reconciliation.
-    return this.records().map(record => ({ ...record, current: this.push.isCurrentDevice(record.id, record.origin) }));
+    return this.records().map(record => ({ ...record, current: record.transport === 'android'
+      ? !!this.android?.isCurrentDevice(record.id) : this.push.isCurrentDevice(record.id, record.origin) }));
   });
   private owner: FirebaseUserType | null = null;
   private epoch = 0;
   private destroyed = false;
-  private cursor: string | null = null;
+  // Missing cursor means first page; null means that transport has no further pages.
+  private cursors = new Map<DeviceCollection, string | null>();
 
   constructor() {
     this.destroy.onDestroy(() => { this.destroyed = true; this.epoch++; });
@@ -54,7 +63,7 @@ export class AppNotificationDevicesService {
     if (this.destroyed) return;
     const epoch = ++this.epoch;
     if (this.owner !== owner) this.records.set([]);
-    this.owner = owner; this.cursor = null; this.hasMore.set(false); this.saving.set(null);
+    this.owner = owner; this.cursors.clear(); this.hasMore.set(false); this.saving.set(null);
     this.loadingMore.set(false); this.message.set(''); this.status.set(owner ? 'loading' : 'signed-out');
     if (!owner) return;
     try {
@@ -70,7 +79,7 @@ export class AppNotificationDevicesService {
   }
   async reload(): Promise<void> {
     // A completed local enable/disable must supersede any older list or pagination read.
-    if (this.browser && !this.saving() && !this.push.operation()
+    if (this.browser && !this.saving() && !this.push.operation() && !this.android?.operation()
       && ['loading', 'ready', 'error'].includes(this.status())) await this.observe(this.auth.currentUser);
   }
   async loadMore(): Promise<void> {
@@ -82,37 +91,67 @@ export class AppNotificationDevicesService {
     finally { if (this.current(owner, epoch)) this.loadingMore.set(false); }
   }
   private async loadPage(owner: FirebaseUserType, epoch: number, append: boolean): Promise<void> {
-    const constraints = [orderBy(documentId()), ...(append && this.cursor ? [startAfter(this.cursor)] : []), limit(PAGE_SIZE + 1)];
-    const snapshot = await getDocsFromServer(query(collection(this.firestore, `users/${owner.uid}/pushSubscriptions`), ...constraints));
+    const pages = await Promise.all(DEVICE_COLLECTIONS.map(async name => {
+      const cursor = append ? this.cursors.get(name) : undefined;
+      if (cursor === null) return { name, page: [], next: null };
+      const constraints = [orderBy(documentId()), ...(cursor ? [startAfter(cursor)] : []), limit(PAGE_SIZE + 1)];
+      try {
+        const { docs } = await getDocsFromServer(query(collection(this.firestore, `users/${owner.uid}/${name}`), ...constraints));
+        const page = docs.slice(0, PAGE_SIZE);
+        return { name, page, next: docs.length > PAGE_SIZE ? page[PAGE_SIZE - 1].id : null };
+      } catch (error) {
+        // Hosting can publish before Rules grant access to Android registrations.
+        if (name === ANDROID_PUSH_COLLECTION && typeof error === 'object' && error !== null && 'code' in error
+          && (error.code === 'permission-denied' || error.code === 'firestore/permission-denied')) {
+          return { name, page: [], next: null, androidDenied: true };
+        }
+        throw error;
+      }
+    }));
     if (!this.current(owner, epoch)) return;
-    const page = snapshot.docs.slice(0, PAGE_SIZE);
-    const devices: NotificationDevice[] = [];
-    for (const item of page) {
-      const data = item.data();
-      if (!isPushId(item.id) || !isPushId(data.generation) || !isPushOrigin(data.origin)) continue;
-      const device: PushDeviceInfo | null = isPushDeviceInfo(data.device) ? data.device : null;
-      devices.push({ id: item.id, generation: data.generation, origin: data.origin,
-        label: device ? `${device.browser} on ${device.platform}` : 'Browser device',
-        site: data.origin === 'https://quantified-self.io' ? 'Production' : 'Beta',
-        registeredAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : null });
+    const androidDenied = pages.some(page => page.androidDenied);
+    const devices = append ? this.records().filter(device => !androidDenied || device.transport !== 'android') : [];
+    for (const { name, page, next } of pages) {
+      this.cursors.set(name, next);
+      for (const item of page) {
+        const data = item.data();
+        if (!isPushId(item.id)) continue;
+        const registeredAt = data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : null;
+        if (name === ANDROID_PUSH_COLLECTION) {
+          if (isAndroidPushRegistration(data)) devices.push({ transport: 'android', id: item.id, generation: data.generation,
+            origin: ANDROID_PUSH_ORIGIN, label: 'Quantified Self on Android', site: 'Beta', registeredAt });
+          continue;
+        }
+        if (!isPushId(data.generation) || !isPushOrigin(data.origin)) continue;
+        const device: PushDeviceInfo | null = isPushDeviceInfo(data.device) ? data.device : null;
+        devices.push({ id: item.id, generation: data.generation, origin: data.origin,
+          label: device ? `${device.browser} on ${device.platform}` : 'Browser device',
+          site: data.origin === 'https://quantified-self.io' ? 'Production' : 'Beta', registeredAt });
+      }
     }
-    this.records.set(append ? [...this.records(), ...devices] : devices);
-    this.cursor = page.at(-1)?.id ?? null;
-    this.hasMore.set(snapshot.docs.length > PAGE_SIZE); this.status.set('ready');
+    this.records.set(devices);
+    this.hasMore.set(pages.some(page => page.next !== null));
+    this.status.set('ready');
   }
   async disable(device: NotificationDevice): Promise<boolean> {
     const owner = this.owner, epoch = this.epoch;
     if (!owner || !this.current(owner, epoch) || !this.canManage()
-      || !this.records().some(record => record.id === device.id && record.generation === device.generation && record.origin === device.origin)) return false;
+      || !this.records().some(record => record.transport === device.transport && record.id === device.id && record.generation === device.generation && record.origin === device.origin)) return false;
     this.saving.set(device.id); this.message.set('');
     try {
       const removed = await runTransaction(this.firestore, async transaction => {
         if (!this.current(owner, epoch)) throw new Error('Account changed.');
-        const ref = doc(this.firestore, `users/${owner.uid}/pushSubscriptions/${device.id}`);
+        const name = device.transport === 'android' ? ANDROID_PUSH_COLLECTION : 'pushSubscriptions';
+        const ref = doc(this.firestore, `users/${owner.uid}/${name}/${device.id}`);
         const snapshot = await transaction.get(ref);
         if (!this.current(owner, epoch)) throw new Error('Account changed.');
         if (!snapshot.exists()) return null;
         const current = snapshot.data();
+        if (device.transport === 'android') {
+          // A new opt-in has a fresh installation ID. Rotation alone must not block device opt-out.
+          transaction.delete(ref);
+          return { transport: 'android' as const };
+        }
         // A stale page must never revoke a replacement registration after a transaction retry.
         if (current.generation !== device.generation || current.origin !== device.origin) throw new Error('Registration changed.');
         const account = await transaction.get(doc(this.firestore, `users/${owner.uid}`));
@@ -123,14 +162,17 @@ export class AppNotificationDevicesService {
         }, { merge: true });
         // Registrations are leaves: Rules prohibit all descendants.
         transaction.delete(ref);
-        return { origin: current.origin, device: current.device };
+        return { transport: 'browser' as const, origin: current.origin, device: current.device };
       });
-      if (removed) await logBrowserPushRemoval({ uid: owner.uid, installationId: device.id, ...removed,
+      if (removed?.transport === 'browser') await logBrowserPushRemoval({ uid: owner.uid, installationId: device.id,
+        origin: removed.origin, device: removed.device,
         reason: 'disabled_from_device_list', action: 'registration_removed' });
       if (!this.current(owner, epoch)) return false;
-      this.records.update(records => records.filter(record => record.id !== device.id));
+      this.records.update(records => records.filter(record => record.transport !== device.transport || record.id !== device.id));
       this.message.set(removed ? `Notifications disabled for ${device.label} (${device.site}).` : 'This device was already disabled.');
-      if (this.push.isCurrentDevice(device.id, device.origin)) await this.push.refreshRegistration();
+      if (device.transport === 'android') {
+        if (this.android?.isCurrentDevice(device.id)) await this.android.refreshRegistration();
+      } else if (this.push.isCurrentDevice(device.id, device.origin)) await this.push.refreshRegistration();
       return this.current(owner, epoch) && !!removed;
     } catch {
       if (!this.current(owner, epoch)) return false;

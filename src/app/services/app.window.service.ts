@@ -1,4 +1,6 @@
-import {Injectable, NgZone} from '@angular/core';
+import { Injectable } from '@angular/core';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
+import { environment } from '../../environments/environment';
 
 
 @Injectable({
@@ -11,7 +13,8 @@ export class AppWindowService {
   }
 
   get currentDomain() {
-    return `${this.windowRef.location.protocol}//${this.windowRef.location.host}`
+    // Share links and hosted callbacks must resolve outside the packaged WebView.
+    return isAndroidBeta ? new URL(environment.appUrl).origin : this.windowRef.location.origin;
   }
 
 }

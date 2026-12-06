@@ -6,16 +6,19 @@
   </mat-toolbar-row>
 </mat-toolbar>
 
-<mat-nav-list>
+<mat-nav-list aria-label="Main navigation">
   <!-- User Profile Section (when logged in) -->
   @if (user) {
-  <div class="sidenav-profile" routerLink="/settings" [queryParams]="{ section: 'profile' }" (click)="closeSideNav()">
-    <div class="sidenav-avatar"
-      [style.backgroundImage]="'url('+ ($any(user).photoURL ? $any(user).photoURL : 'https://ui-avatars.com/api/?name=' + (user.displayName || 'User')) +')'">
+  <a class="sidenav-profile" routerLink="/settings" [queryParams]="{ section: 'profile' }"
+    (click)="closeSideNav()">
+    <div class="sidenav-avatar" [style.backgroundImage]="profileAvatarBackground" aria-hidden="true">
+      @if (androidBeta && !user.photoURL) {
+      <mat-icon>person</mat-icon>
+      }
     </div>
     <div class="sidenav-user-info">
       <span class="sidenav-user-name">{{ user.displayName || 'Welcome!' }}</span>
-      <span class="sidenav-user-email">{{ $any(user).email }}</span>
+      <span class="sidenav-user-email">{{ user.email }}</span>
       @if (isProUser) {
       <span class="sidenav-pro-badge">
         <mat-icon>verified</mat-icon>
@@ -28,7 +31,7 @@
       </span>
       }
     </div>
-  </div>
+  </a>
   }
 
   @if (!user) {
@@ -42,23 +45,23 @@
   @if (user) {
   <div role="group" aria-labelledby="sidenav-overview-heading">
     <div id="sidenav-overview-heading" class="sidenav-section-header">Overview</div>
-    <mat-list-item routerLinkActive="active" routerLink="/dashboard" (click)="closeSideNav()">
-      <mat-icon>dashboard</mat-icon>
-      <span>Dashboard</span>
-    </mat-list-item>
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/dashboard" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">dashboard</mat-icon>
+      <span matListItemTitle>Dashboard</span>
+    </a>
 
     <mat-list-item routerLinkActive="active" routerLink="/calendar" (click)="closeSideNav()">
       <mat-icon>calendar_month</mat-icon>
       <span>Calendar</span>
     </mat-list-item>
 
-    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page" routerLink="/activities"
-      (click)="sideNav.close()">
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/activities" (click)="sideNav.close()">
       <mat-icon matListItemIcon aria-hidden="true">list_alt</mat-icon>
       <span matListItemTitle>Activities</span>
     </a>
   </div>
-
   <div role="group" aria-labelledby="sidenav-training-health-heading">
     <div id="sidenav-training-health-heading" class="sidenav-section-header">Training &amp; health</div>
     <mat-list-item routerLinkActive="active"
@@ -139,10 +142,26 @@
   }
 
   @if (!user) {
+    @if (androidBeta) {
+      @if (userService.profileReadState().status === 'signed-out') {
+      <a mat-list-item class="sidenav-route-link" routerLink="/login" (click)="sideNav.close()">
+        <mat-icon matListItemIcon aria-hidden="true">login</mat-icon>
+        <span matListItemTitle>Sign in</span>
+      </a>
+      } @else if (userService.hasActionableProfileReadFailure()) {
+      <a mat-list-item class="sidenav-route-link" routerLink="/login" (click)="sideNav.close()">
+        <mat-icon matListItemIcon aria-hidden="true">account_circle</mat-icon>
+        <span matListItemTitle>Account recovery</span>
+      </a>
+      } @else {
+      <p class="sidenav-status" role="status">Loading account…</p>
+      }
+    } @else {
   <mat-list-item routerLinkActive="active" routerLink="/login" (click)="closeSideNav()">
     <mat-icon>assignment_ind</mat-icon>
     <span>Login</span>
   </mat-list-item>
+    }
   }
 
   <!-- Account Section -->
@@ -203,14 +222,17 @@
 
 
 
-  @if (user) {
-  <mat-divider></mat-divider>
-  <mat-list-item (click)="logout()">
-    <mat-icon>power_settings_new</mat-icon>
-    <span>Logout</span>
-  </mat-list-item>
-  }
+</mat-nav-list>
 
+@if (user || (androidBeta && userService.hasActionableProfileReadFailure())) {
+<mat-divider></mat-divider>
+<mat-action-list aria-label="Account actions">
+  <button mat-list-item class="sidenav-action" type="button" (click)="logout()">
+    <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
+    <span matListItemTitle>Sign out</span>
+  </button>
+</mat-action-list>
+}
   <!-- Compact Footer -->
   <div class="sidenav-footer">
     <button mat-stroked-button class="sidenav-cta-button" routerLink="/help" (click)="closeSideNav()">
@@ -238,6 +260,3 @@
       </button>
     </div>
   </div>
-
-
-</mat-nav-list>

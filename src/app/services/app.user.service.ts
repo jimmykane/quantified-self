@@ -91,6 +91,7 @@ import { DataRecoveryTime } from '@sports-alliance/sports-lib';
 import { Firestore, doc, docData, setDoc, updateDoc, runTransaction } from 'app/firebase/firestore';
 import { AppFunctionsService } from './app.functions.service';
 import { FunctionName } from '@shared/functions-manifest';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
   GarminHealthSyncAvailabilityResponse,
   SleepBackfillQueueResponse,
@@ -1762,11 +1763,27 @@ export class AppUserService implements OnDestroy {
     }
 
     const result = await this.functionsService.call<
-      { redirectUri: string; importRecentHistory: boolean; importHistoryRange: ConnectionHistoryRangePreset; importRouteHistory?: boolean },
+      { redirectUri: string; importRecentHistory: boolean; importHistoryRange: ConnectionHistoryRangePreset; importRouteHistory?: boolean; androidReturn?: boolean },
       { redirect_uri: string }
     >(functionName, { redirectUri, importRecentHistory, importHistoryRange,
+      ...(isAndroidBeta ? { androidReturn: true } : {}),
       ...(serviceName === ServiceNames.SuuntoApp ? { importRouteHistory: importRecentHistory } : {}),
     }, { canExecute });
+    return result.data;
+  }
+
+  async finishAndroidProviderReturn(service: ServiceNames, handoffId: string): Promise<ServiceOAuthCompletionResult> {
+    const callbacks: Record<ServiceNames, FunctionName> = {
+      [ServiceNames.GarminAPI]: 'requestAndSetGarminAPIAccessToken',
+      [ServiceNames.SuuntoApp]: 'requestAndSetSuuntoAPIAccessToken',
+      [ServiceNames.COROSAPI]: 'requestAndSetCOROSAPIAccessToken',
+      [ServiceNames.WahooAPI]: 'requestAndSetWahooAPIAccessToken',
+    };
+    const canExecute = this.captureServiceConnectionAccount();
+    const result = await this.functionsService.call<{ handoffId: string }, ServiceOAuthCompletionResult>(
+      callbacks[service], { handoffId }, { canExecute },
+    );
+    if (!canExecute()) throw new Error('The active account changed during connection.');
     return result.data;
   }
 
