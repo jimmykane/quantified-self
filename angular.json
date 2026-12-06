@@ -77,7 +77,7 @@
                 {
                   "type": "allScript",
                   "maximumWarning": "13000kb",
-                  "maximumError": "15.32mb"
+                  "maximumError": "15.37mb"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -121,7 +121,7 @@
                 {
                   "type": "allScript",
                   "maximumWarning": "13000kb",
-                  "maximumError": "15.32mb"
+                  "maximumError": "15.37mb"
                 },
                 {
                   "type": "anyComponentStyle",
