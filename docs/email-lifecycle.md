@@ -425,12 +425,22 @@ attempt that the legacy sender could retry remains unresolved. Restore the legac
 filter and legacy activity, and set `owner: "extension"`. Dry-run the rollback window with `--owner=extension` and
 signal only reviewed, confirmed unsent revisions. Verify results before resuming campaigns.
 
-After uninstall, rollback uses the last verified native revision. With deployment approval, redeploy only
-`processMailOutbox` from that revision using `npm run firebase -- deploy --only functions:processMailOutbox --project quantified-self-io`.
-Verify native ownership, the trigger and secret binding. Preserve `nativeSince` when ownership stays native. If
-ownership was paused, record the reactivation boundary and use the exact paused window for the `--owner=native`
-recovery preview. Reconcile provider receipts and signal only approved revisions proven unsent. Terminal and
-uncertain mail is excluded from recovery. Live mutations require explicit approval.
+Use the source commit for the last verified native revision when rolling back after uninstall.
+
+1. If rollback requires pausing delivery, record the UTC pause boundary and set `owner: "paused"` with approval. Wait
+   through the verified worker timeout for admitted invocations to drain. Inventory queued mail and outstanding native
+   `PROCESSING` claims, including claims written before the pause. Recheck each lease and reconcile provider receipts.
+   Record each candidate's current Firestore `updateTime` after the drain. A claim with an active lease remains ineligible.
+2. With deployment approval, redeploy only `processMailOutbox` from the last verified source commit using
+   `npm run firebase -- deploy --only functions:processMailOutbox --project quantified-self-io`. Verify the trigger and
+   secret binding. Preserve `nativeSince` if ownership stayed native. If it was paused, restore `owner: "native"` with a
+   fresh server timestamp after approval and record the reactivation boundary. Read back ownership and `nativeSince`.
+3. Preview recovery with `--owner=native` and private batches pinned to those observed revisions. Use the pause window
+   for revisions updated within it. Review a separate UTC window for pre-pause claims and any other eligible revisions
+   outside that interval. `--from` is inclusive and `--until` is exclusive. Bracket each candidate's recorded
+   `updateTime`, including when the candidate was last updated before the pause and its lease expired during the pause.
+4. Signal only approved revisions proven unsent. Leave terminal mail, active leases, and uncertain SMTP outcomes out of
+   recovery. Verify recovered delivery states before resuming campaigns. Live mutations require explicit approval.
 
 ## Firebase Authentication templates
 
