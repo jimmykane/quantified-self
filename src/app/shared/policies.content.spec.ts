@@ -16,8 +16,9 @@ describe('Policy consent fields', () => {
     for (const id of ['data', 'tos']) {
       const copy = POLICY_CONTENT.find(policy => policy.id === id)!.content.join(' ');
       for (const phrase of ['Inactive Free accounts', 'six calendar months', 'at least 30 days',
-        'no purchase is required', 'trials and gifts', 'grace period']) expect(copy).toContain(phrase);
+        'no purchase is required', 'Active paid memberships', 'trials and gifts', 'grace period']) expect(copy).toContain(phrase);
       expect(copy).toContain('not automatically deleted due to');
+      expect(copy).not.toMatch(/\bBasic\b/i);
     }
     const data = POLICY_CONTENT.find(policy => policy.id === 'data')!.content.join(' ');
     expect(data).toContain('Unconfirmed warning delivery prevents deletion');

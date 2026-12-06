@@ -131,7 +131,7 @@ export const COMPARISON_FAQ_ITEMS: readonly ComparisonFaqItem[] = [
   },
   {
     question: 'Is workout data comparison available on the free plan?',
-    answer: `Yes. Manual uploads, core analysis tools, and benchmark comparisons are available on the free plan for up to ${COMPARISON_FREE_PLAN_ACTIVITY_LIMIT} activities. Automatic service sync and higher activity limits require a paid plan.`,
+    answer: `Yes. Manual uploads, core analysis tools, and benchmark comparisons are available on the free plan for up to ${COMPARISON_FREE_PLAN_ACTIVITY_LIMIT} activities. Pro includes automatic provider sync and unlimited activities.`,
   },
 ];
 

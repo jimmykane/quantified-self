@@ -127,7 +127,7 @@ describe('PaymentSuccessComponent', () => {
         expect(authUser.getIdTokenResult).toHaveBeenCalledTimes(1);
         await vi.advanceTimersByTimeAsync(2000);
         fixture.detectChanges();
-        expect(fixture.nativeElement.textContent).toContain('Welcome to Basic!');
+        expect(fixture.nativeElement.textContent).toContain('Basic membership confirmed');
         expect(fixture.nativeElement.querySelector('button[mat-flat-button]').textContent).toContain('Go to Dashboard');
         expect(fixture.nativeElement.textContent).not.toContain('Open Connections');
     });

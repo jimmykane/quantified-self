@@ -177,7 +177,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
         expect(Array.from(fixture.nativeElement.querySelectorAll('.plan-title'), (el: Element) => el.textContent.trim()))
-            .toEqual(['Pro', 'Basic', 'Starter']);
+            .toEqual(['Pro', 'Starter']);
         const starter = fixture.nativeElement.querySelector('.free-card a.continue-free-button');
         expect(starter.textContent.trim()).toBe('Continue with Starter');
         expect(starter.getAttribute('href')).toBe('/dashboard');
@@ -218,7 +218,11 @@ describe('PricingComponent', () => {
         component.currentRole = 'basic' as any;
         const portal = vi.spyOn(TestBed.inject(AppPaymentService), 'manageSubscriptions');
         const checkout = vi.spyOn(TestBed.inject(AppPaymentService), 'appendCheckoutSession');
+        const dialog = vi.spyOn(TestBed.inject(MatDialog), 'open');
         await component.changePlanAndBilling();
+        expect(dialog).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+            data: expect.objectContaining({ message: expect.stringContaining('choose a paid Pro upgrade') }),
+        }));
         expect(portal).toHaveBeenCalledWith(undefined, 'sync');
         expect(haptics.selection).toHaveBeenCalledOnce();
         expect(checkout).not.toHaveBeenCalled();
@@ -269,7 +273,7 @@ describe('PricingComponent', () => {
         expect(fixture.nativeElement.querySelectorAll('h1').length).toBe(isOnboarding ? 0 : 1);
         expect(!!fixture.nativeElement.querySelector('.pricing-intro')).toBe(!isOnboarding);
         expect(Array.from(fixture.nativeElement.querySelectorAll('.plan-title') as NodeListOf<HTMLElement>)
-            .map(heading => heading.textContent?.trim())).toEqual(['Pro', 'Basic', 'Starter']);
+            .map(heading => heading.textContent?.trim())).toEqual(['Pro', 'Starter']);
         const firstCard = fixture.nativeElement.querySelector('.product-card') as HTMLElement;
         const billing = firstCard.querySelector('.plan-billing')!;
         const features = firstCard.querySelector('.features-list')!;
@@ -281,7 +285,7 @@ describe('PricingComponent', () => {
         expect(haptics.selection).not.toHaveBeenCalled();
     });
 
-    it('preserves an explicit Basic selection ahead of the default Pro recommendation', async () => {
+    it('shows an unavailable notice for a Basic link without selecting or buying Pro', async () => {
         await fixture.whenStable();
         const paymentService = TestBed.inject(AppPaymentService);
         const products: StripeProduct[] = (['basic', 'pro'] as const).map(role => ({
@@ -291,13 +295,16 @@ describe('PricingComponent', () => {
                 trial_period_days: null, recurring: { interval: 'month' } }],
         }));
         vi.spyOn(paymentService, 'getProducts').mockReturnValue(of(products));
+        vi.spyOn(paymentService, 'appendCheckoutSession');
         routeParams.next(convertToParamMap({ priceId: 'price_basic_monthly' }));
         await component.ngOnInit();
         fixture.detectChanges();
         const headings = Array.from(fixture.nativeElement.querySelectorAll('.plan-title') as NodeListOf<HTMLElement>);
-        expect(headings.map(heading => heading.textContent?.trim())).toEqual(['Basic', 'Pro', 'Starter']);
-        expect(component.selectedPriceId()).toBe('price_basic_monthly');
-        expect(headings[0].closest('mat-card')?.textContent).toContain('Your selection');
+        expect(headings.map(heading => heading.textContent?.trim())).toEqual(['Pro', 'Starter']);
+        expect(component.selectedPriceId()).toBeNull();
+        expect(fixture.nativeElement.querySelector('.pricing-intro[role="status"]').textContent).toContain('no longer available');
+        expect(fixture.nativeElement.querySelector('.selected-price-note')).toBeNull();
+        expect(paymentService.appendCheckoutSession).not.toHaveBeenCalled();
         expect(haptics.selection).not.toHaveBeenCalled();
     });
 
@@ -538,7 +545,7 @@ describe('PricingComponent', () => {
         fixture.detectChanges();
 
         expect((fixture.nativeElement.textContent as string)
-            .match(/Manual training plans and standalone workouts/g)).toHaveLength(3);
+            .match(/Manual training plans and standalone workouts/g)).toHaveLength(2);
     });
 
     it('should show public provider workout delivery and cross-device sync in the Pro plan feature list', async () => {
@@ -804,20 +811,20 @@ describe('PricingComponent', () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
         const recurringPaidProduct: StripeProduct = {
-            id: 'prod_basic',
+            id: 'prod_pro',
             active: true,
-            name: 'Basic',
-            description: 'Basic plan',
-            role: 'basic',
+            name: 'Pro',
+            description: 'Pro plan',
+            role: 'pro',
             images: [],
-            metadata: { role: 'basic' },
+            metadata: { role: 'pro' },
             prices: [
                 {
-                    id: 'price_basic_monthly',
+                    id: 'price_pro_monthly',
                     active: true,
                     currency: 'eur',
                     unit_amount: 200,
-                    description: 'Monthly basic',
+                    description: 'Monthly pro',
                     type: 'recurring',
                     interval: 'month',
                     interval_count: 1,
@@ -825,11 +832,11 @@ describe('PricingComponent', () => {
                     recurring: { interval: 'month' }
                 },
                 {
-                    id: 'price_basic_yearly',
+                    id: 'price_pro_yearly',
                     active: true,
                     currency: 'eur',
                     unit_amount: 1999,
-                    description: 'Yearly basic',
+                    description: 'Yearly pro',
                     type: 'recurring',
                     interval: 'year',
                     interval_count: 1,
@@ -860,20 +867,20 @@ describe('PricingComponent', () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
         const recurringPaidProduct: StripeProduct = {
-            id: 'prod_basic',
+            id: 'prod_pro',
             active: true,
-            name: 'Basic',
-            description: 'Basic plan',
-            role: 'basic',
+            name: 'Pro',
+            description: 'Pro plan',
+            role: 'pro',
             images: [],
-            metadata: { role: 'basic' },
+            metadata: { role: 'pro' },
             prices: [
                 {
-                    id: 'price_basic_quarterly',
+                    id: 'price_pro_quarterly',
                     active: true,
                     currency: 'eur',
                     unit_amount: 900,
-                    description: 'Quarterly basic',
+                    description: 'Quarterly pro',
                     type: 'recurring',
                     interval: 'month',
                     interval_count: 3,
@@ -1302,23 +1309,24 @@ describe('PricingComponent', () => {
         expect(component.getEligibleTrialDays(product, recurringPrice)).toBeNull();
     });
 
-    it.each(['basic', 'pro'])('renders the configured trial and correct payment terms for eligible %s members', async role => {
+    it('renders the configured trial and payment terms for eligible Pro members', async () => {
+        const role = 'pro';
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
         const recurringPaidProduct: StripeProduct = {
             id: `prod_${role}`,
             active: true,
-            name: 'Basic',
-            description: 'Basic plan',
+            name: 'Pro',
+            description: 'Pro plan',
             role,
             images: [],
             metadata: { role },
             prices: [{
-                id: 'price_basic',
+                id: 'price_pro',
                 active: true,
                 currency: 'usd',
                 unit_amount: 1000,
-                description: 'Monthly basic',
+                description: 'Monthly pro',
                 type: 'recurring',
                 interval: 'month',
                 interval_count: 1,
@@ -1337,14 +1345,9 @@ describe('PricingComponent', () => {
 
         const content = fixture.nativeElement.textContent as string;
         expect(content).toContain('30-day free trial for eligible new members');
-        if (role === 'pro') {
-            expect(content).toContain('Payment method required.');
-            expect(content).toContain('Cancel before your trial ends to avoid payment.');
-            expect(content).not.toContain('No card needed.');
-        } else {
-            expect(content).toContain('No card needed.');
-            expect(content).not.toContain('Payment method required.');
-        }
+        expect(content).toContain('Payment method required.');
+        expect(content).toContain('Cancel before your trial ends to avoid payment.');
+        expect(content).not.toContain('No card needed.');
     });
 
     it('should not render trial copy for returning users with paid history', async () => {
@@ -1879,6 +1882,8 @@ describe('PricingComponent', () => {
 
         const content = fixture.nativeElement.textContent as string;
         expect(content).toContain('Basic Membership');
+        expect(content).toContain('1,000 activities and 100 saved routes');
+        expect(content).toContain('50 Assistant requests per billing period');
         expect(content).toContain('Trialing');
         expect(content).toContain('Ends on');
         expect(content).toContain('Ends at period end');
