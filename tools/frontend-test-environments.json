@@ -261,6 +261,7 @@
     "src/app/helpers/reveal-calendar-day-context.helper.spec.ts",
     "src/app/helpers/table-row-activation.helper.spec.ts",
     "src/app/helpers/timeline-notes-chart.helper.spec.ts",
+    "src/app/services/app.window.service.spec.ts",
     "src/main.spec.ts"
   ]
 }

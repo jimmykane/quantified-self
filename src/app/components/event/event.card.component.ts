@@ -33,6 +33,7 @@ import {
 import {
   DataDistance,
   DataGradeAdjustedSpeed,
+  DataIBI,
   DataLatitudeDegrees,
   DataLongitudeDegrees,
   DataSpeed,
@@ -638,6 +639,10 @@ export class EventCardComponent implements OnInit {
       DataDistance.type,
       ...EVENT_DIVE_PROFILE_SOURCE_STREAM_TYPES,
     ];
+
+    if (this.isPublicShare()) {
+      streamTypes.push(DataIBI.type);
+    }
 
     const user = this.currentUser();
     if (user) {

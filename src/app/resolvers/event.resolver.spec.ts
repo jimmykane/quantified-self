@@ -6,11 +6,12 @@ import {
     DataGrade,
     DataGradeSmooth,
     DataHeartRate,
+    DataIBI,
     DataPotentialStamina,
     DataStamina,
     User,
 } from '@sports-alliance/sports-lib';
-import { of, throwError } from 'rxjs';
+import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AppEventService } from '../services/app.event.service';
 import { AppUserService } from '../services/app.user.service';
@@ -129,6 +130,25 @@ describe('eventResolver', () => {
             done();
         });
     }));
+
+    it.each(['event', 'comparison'] as const)('requests recorded R–R for a signed-out shared %s', async shareKind => {
+        authServiceSpy.user$ = of(null);
+        const event = { id: 'sharedEvent' };
+        eventServiceSpy.getEventActivitiesAndSomeStreams.mockReturnValue(of(event));
+        const route = new ActivatedRouteSnapshot();
+        route.data = { publicShare: true, shareKind };
+        const params = new Map([['eventID', '123'], ['userID', '456']]);
+        vi.spyOn(route.paramMap, 'get').mockImplementation(key => params.get(key) ?? null);
+
+        const result = await firstValueFrom(executeResolver(route, {} as RouterStateSnapshot) as Observable<EventResolverData>);
+
+        expect(result).toMatchObject({ event, user: null, publicShare: true, shareKind });
+        expect(eventServiceSpy.getEventActivitiesAndSomeStreams).toHaveBeenCalledWith(
+            expect.objectContaining({ uid: '456' }),
+            '123',
+            expect.arrayContaining([DataIBI.type]),
+        );
+    });
 
     it('should request grade streams when altitude charts are enabled', () => new Promise<void>(done => {
         const mockEvent = { id: 'testEvent' } as any;

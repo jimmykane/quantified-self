@@ -59,7 +59,7 @@ test('12 fixed-category metrics, 7 sustained policies and real email runtimes, n
   assert.match(metric('runtime_errors').filter, /ext-firestore-send-email-processQueue/);
   assert.match(metric('runtime_errors').filter, /ext-firestore-send-email-processqueue/);
   assert.doesNotMatch(metric('runtime_errors').filter, /changemarketingcampaignstatus/);
-  assert.equal(b.dashboard.mosaicLayout.tiles.length, 16);
+  assert.equal(b.dashboard.mosaicLayout.tiles.length, 17);
   const queries = b.dashboard.mosaicLayout.tiles.slice(1).map(tile => tile.widget.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter);
   for (const query of queries) {
     if (!query.filter.includes('logging.googleapis.com/user/')) continue;
@@ -67,6 +67,17 @@ test('12 fixed-category metrics, 7 sustained policies and real email runtimes, n
     assert.ok(query.aggregation.groupByFields.every(field => descriptor.labels.some(label => field === `metric.label.${label.key}`)));
   }
   for (const service of SERVICES) assert.ok(queries.some(query => query.filter.includes(service)));
+});
+test('new native sender runtime errors match only the exact project, location and service', () => {
+  const log = entry('failure', {}, 'processmailoutbox');
+  log.severity = 500;
+  log.resource.labels.location = 'europe-west3';
+  const filter = metric('runtime_errors').filter.replace('severity>=ERROR', 'severity>=500');
+  assert.equal(matches(filter, log), true);
+  assert.equal(matches(filter, { ...log, severity: 400 }), false);
+  for (const [label, lookalike] of [['location', 'europe-west2'], ['project_id', 'other-project'], ['service_name', 'processmailoutbox-test']]) {
+    assert.equal(matches(filter, { ...log, resource: { ...log.resource, labels: { ...log.resource.labels, [label]: lookalike } } }), false);
+  }
 });
 test('queued, extension processing, SMTP acceptance, partial acceptance and errors are distinct', () => {
   for (const state of ['queued', 'pending', 'processing', 'retry', 'smtp_accepted', 'smtp_partial', 'error', 'unknown']) {

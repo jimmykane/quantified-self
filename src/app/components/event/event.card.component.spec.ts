@@ -26,6 +26,7 @@ import {
     DataDepth,
     DataDepthFeet,
     DataHeartRate,
+    DataIBI,
     DataSpeed,
     DataDuration,
     DataRRRMSSD,
@@ -882,6 +883,11 @@ describe('EventCardComponent', () => {
         expect(component.event()).toBeNull();
         expect(component.loadError()).toBe(reason === 'missing' ? 'not_found' : 'unavailable');
         expect(mockEventService.getEventActivitiesAndSomeStreams).toHaveBeenCalledTimes(1);
+        expect(mockEventService.getEventActivitiesAndSomeStreams).toHaveBeenCalledWith(
+            expect.objectContaining({ uid: 'ownerUser' }),
+            'evt1',
+            expect.arrayContaining([DataIBI.type]),
+        );
     });
 
     it('should set targetUserID signal from route', () => {

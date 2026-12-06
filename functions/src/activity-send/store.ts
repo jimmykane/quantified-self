@@ -1,5 +1,5 @@
 import * as admin from 'firebase-admin';
-import { readFitMessages, readFitUnsignedField } from 'fit-file-parser/raw';
+import { FitMessageReaderError, readFitMessages, readFitUnsignedField } from 'fit-file-parser/raw';
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { ServiceNames, EventImporterFIT } from '@sports-alliance/sports-lib';
@@ -10,7 +10,7 @@ import { getActiveWahooTokenSnapshot } from '../wahoo/account';
 import { SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME } from '../suunto/constants';
 import { getDestinationConnectionStatus } from '../activity-sync/process-queue-item';
 import { createParsingOptions } from '../../../shared/parsing-options';
-import { decodeSendFile } from './policy';
+import { decodeSendFile, FitRecordingReviewError } from './policy';
 import { resolveWahooWorkoutType } from '../../../shared/wahoo-activity-types';
 import type { DeliveryNotificationConsent } from '../../../shared/activity-delivery-notifications';
 
@@ -75,19 +75,32 @@ export async function requireDraft(uid: string, batchId: string, allowClosed = f
   return data;
 }
 export async function describeFIT(fit: Buffer, name: string, provider: ActivitySendProvider): Promise<Pick<ActivitySendRow, 'name' | 'sport' | 'startDate' | 'warnings'>> {
-  let sourceSport: number | undefined;
-  let sourceSubSport: number | undefined;
+  let parsed: ReturnType<typeof readFitMessages>;
   try {
-    const parsed = readFitMessages(fit, { messageNumbers: [0, 18], maxInputBytes: ACTIVITY_SEND_LIMITS.fileBytes });
-    const fileIds = parsed.messages.filter(message => message.globalMessageNumber === 0);
-    if (parsed.issues.length || fileIds.length !== 1 || readFitUnsignedField(fileIds[0].fields.find(field => field.fieldNumber === 0), 0, 1, fileIds[0].littleEndian) !== 4) throw new Error('Recording required.');
-    const sessions = parsed.messages.filter(message => message.globalMessageNumber === 18);
-    const sport = sessions.length === 1 ? sessions[0].fields.find(field => field.fieldNumber === 5) : undefined;
-    if (sport?.baseType === 0 && sport.size === 1) sourceSport = sport.bytes[0];
-    const subSport = sessions.length === 1 ? sessions[0].fields.find(field => field.fieldNumber === 6) : undefined;
-    if (!subSport) sourceSubSport = 0;
-    else if (subSport.baseType === 0 && subSport.size === 1) sourceSubSport = subSport.bytes[0];
-  } catch { throw new HttpsError('invalid-argument', 'Choose a recorded activity FIT. Send course files from Routes.'); }
+    parsed = readFitMessages(fit, { messageNumbers: [0, 18], maxInputBytes: ACTIVITY_SEND_LIMITS.fileBytes });
+  } catch (error) {
+    throw new FitRecordingReviewError({
+      validationCheck: 'fit_message_reader', fitReaderCode: error instanceof FitMessageReaderError ? error.code : 'unknown',
+    });
+  }
+  if (parsed.issues.length) throw new FitRecordingReviewError({ validationCheck: 'fit_invalid_timestamp' });
+  const fileIds = parsed.messages.filter(message => message.globalMessageNumber === 0);
+  if (fileIds.length !== 1) {
+    throw new FitRecordingReviewError({ validationCheck: fileIds.length ? 'file_id_multiple' : 'file_id_missing' });
+  }
+  const typeField = fileIds[0].fields.find(field => field.fieldNumber === 0);
+  if (!typeField) throw new FitRecordingReviewError({ validationCheck: 'file_id_type_missing' });
+  let fileType: number | undefined;
+  try { fileType = readFitUnsignedField(typeField, 0, 1, fileIds[0].littleEndian); }
+  catch { throw new FitRecordingReviewError({ validationCheck: 'file_id_type_invalid' }); }
+  if (fileType === undefined) throw new FitRecordingReviewError({ validationCheck: 'file_id_type_invalid' });
+  if (fileType !== 4) throw new FitRecordingReviewError({ validationCheck: 'file_id_not_activity', fitFileType: fileType });
+
+  const sessions = parsed.messages.filter(message => message.globalMessageNumber === 18);
+  const sport = sessions.length === 1 ? sessions[0].fields.find(field => field.fieldNumber === 5) : undefined;
+  const sourceSport = sport?.baseType === 0 && sport.size === 1 ? sport.bytes[0] : undefined;
+  const subSport = sessions.length === 1 ? sessions[0].fields.find(field => field.fieldNumber === 6) : undefined;
+  const sourceSubSport = !subSport ? 0 : subSport.baseType === 0 && subSport.size === 1 ? subSport.bytes[0] : undefined;
   let event;
   try { event = await EventImporterFIT.getFromArrayBuffer(fit.buffer.slice(fit.byteOffset, fit.byteOffset + fit.length) as ArrayBuffer, createParsingOptions()); }
   catch { throw new HttpsError('invalid-argument', 'This FIT cannot be read as a recorded activity.'); }

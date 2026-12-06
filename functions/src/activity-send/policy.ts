@@ -2,6 +2,7 @@ import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { HttpsError } from 'firebase-functions/v2/https';
+import type { FitMessageReaderErrorCode } from 'fit-file-parser/raw';
 import { ACTIVITY_SEND_LIMITS, ActivitySendRecovery, ActivitySendStatus } from '../../../shared/activity-send';
 import { inspectFitPayload, type FitPayloadInspectionReason } from '../shared/fit-payload';
 
@@ -11,6 +12,18 @@ type SendFileValidationReason = 'empty_body' | 'file_too_large' | 'unsupported_e
 export class SendFileValidationError extends HttpsError {
   constructor(readonly validationReason: SendFileValidationReason, readonly receivedBytes: number, message: string) {
     super('invalid-argument', message);
+  }
+}
+
+type FitRecordingRejection =
+  | { validationCheck: 'fit_message_reader'; fitReaderCode: FitMessageReaderErrorCode | 'unknown' }
+  | { validationCheck: 'file_id_not_activity'; fitFileType: number }
+  | { validationCheck: 'fit_invalid_timestamp' | 'file_id_missing' | 'file_id_multiple'
+    | 'file_id_type_missing' | 'file_id_type_invalid' };
+
+export class FitRecordingReviewError extends HttpsError {
+  constructor(readonly diagnostic: FitRecordingRejection) {
+    super('invalid-argument', 'Choose a recorded activity FIT. Send course files from Routes.');
   }
 }
 
