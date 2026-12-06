@@ -15,7 +15,7 @@ import {
 } from '@sports-alliance/sports-lib';
 import Ajv, { AnySchema } from 'ajv';
 import addFormats from 'ajv-formats';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   DERIVED_METRIC_KINDS,
   DerivedMetricKind,
@@ -1745,6 +1745,16 @@ async function connectFixtureServerForTransport(
   return { client, server };
 }
 
+type FixtureConnection = Awaited<ReturnType<typeof connectFixtureServerForTransport>>;
+
+async function closeFixtureConnection({ client, server }: FixtureConnection) {
+  try {
+    await client.close();
+  } finally {
+    await server.close();
+  }
+}
+
 function createAjv() {
   const ajv = new Ajv({
     allErrors: true,
@@ -1795,18 +1805,56 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     dataService: InjectedDataService,
     scopes = Object.values(MCP_OAUTH_SCOPES),
   ) => connectFixtureServerForTransport(dataService, scopes, mode);
-  const connections: Array<{
-    client: Client;
-    server: { close(): Promise<void> };
-  }> = [];
+  const connections: FixtureConnection[] = [];
+  let successfulOutputFixture: {
+    connection: FixtureConnection;
+    dataService: InjectedDataService;
+    schemas: Promise<Map<string, AnySchema | undefined>>;
+    ajv: Ajv;
+  } | undefined;
+
+  async function getSuccessfulOutputFixture(toolName: PublicMcpToolName) {
+    // These cases use the same grants and default service responses. Discover
+    // the schemas from this transport once and keep each tool call independent.
+    if (!successfulOutputFixture) {
+      const dataService = createFixtureDataService();
+      const connection = await connectFixtureServer(dataService);
+      successfulOutputFixture = {
+        connection,
+        dataService,
+        schemas: connection.client.listTools().then(({ tools }) => new Map(
+          tools.map(({ name, outputSchema }) => [name, outputSchema]),
+        )),
+        ajv: createAjv(),
+      };
+    }
+
+    const { connection, dataService, schemas, ajv } = successfulOutputFixture;
+    onTestFinished(() => {
+      for (const mock of Object.values(dataService)) {
+        if (vi.isMockFunction(mock)) mock.mockClear();
+      }
+    });
+    const schema = (await schemas).get(toolName);
+    if (schema === undefined) {
+      throw new Error(`Missing advertised output schema for ${toolName}`);
+    }
+
+    // Ajv caches the compiled validator by schema object, including the Training
+    // metric schema shared by every derived payload case.
+    return { client: connection.client, dataService, validator: ajv.compile(schema) };
+  }
 
   afterEach(async () => {
-    await Promise.all(connections.splice(0).map(async ({ client, server }) => {
-      await client.close();
-      await server.close();
-    }));
+    await Promise.all(connections.splice(0).map(closeFixtureConnection));
     // Schema-heavy in-memory cases can otherwise starve worker result messages.
     await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  afterAll(async () => {
+    if (successfulOutputFixture) {
+      await closeFixtureConnection(successfulOutputFixture.connection);
+    }
   });
 
   it('keeps public tools and derived payload schemas mechanically exhaustive', () => {
@@ -2267,11 +2315,8 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
   });
 
   it.each(PUBLIC_MCP_TOOL_NAMES)('validates successful %s output and JSON-text equivalence', async toolName => {
-    const dataService = createFixtureDataService();
-    const connection = await connectFixtureServer(dataService); connections.push(connection);
-    const tool = (await connection.client.listTools()).tools.find(tool => tool.name === toolName)!;
-    const validator = createAjv().compile(tool.outputSchema as AnySchema);
-    const result = await connection.client.callTool({ name: toolName, arguments: successfulToolArguments[toolName] });
+    const { client, dataService, validator } = await getSuccessfulOutputFixture(toolName);
+    const result = await client.callTool({ name: toolName, arguments: successfulToolArguments[toolName] });
     expect(result.isError, toolName).not.toBe(true);
     expect(result.structuredContent, toolName).toBeDefined();
     expect(validator(result.structuredContent), `${toolName}: ${JSON.stringify(validator.errors)}`).toBe(true);
@@ -2291,7 +2336,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     if (toolName === 'list_activities') {
       expect(dataService.listActivities).toHaveBeenCalledWith(expect.objectContaining({
         startTimeMs: undefined, endTimeMs: undefined, activityTypes: ['Running'], limit: 1 }));
-      await connection.client.callTool({ name: toolName,
+      await client.callTool({ name: toolName,
         arguments: { relativePeriod: 'today', timeZone: 'Europe/Helsinki', limit: 1 } });
       expect(dataService.listActivities).toHaveBeenLastCalledWith(expect.objectContaining({
         startTimeMs: undefined, endTimeMs: undefined, relativePeriod: 'today', timeZone: 'Europe/Helsinki', limit: 1 }));
@@ -2303,17 +2348,15 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect.objectContaining({ activityTypes: ['Running'], search: 'ridge' }),
       undefined); // External calls never receive an internal Assistant family.
     if (toolName === 'get_activity_chart_data') {
-      const distance = await connection.client.callTool({ name: toolName,
+      const distance = await client.callTool({ name: toolName,
         arguments: { activityRef: ACTIVITY_REF, metrics: ['heart_rate'], xAxis: 'distance', includeLocation: false } });
       expect(distance.structuredContent).toMatchObject({ xAxis: 'distance', xAxisUnit: 'meters' });
     }
   });
 
   it.each(Object.values(DERIVED_METRIC_KINDS))('validates the complete %s derived payload', async metricKind => {
-    const connection = await connectFixtureServer(createFixtureDataService()); connections.push(connection);
-    const tool = (await connection.client.listTools()).tools.find(tool => tool.name === 'get_training_metric')!;
-    const validator = createAjv().compile(tool.outputSchema as AnySchema);
-    const result = await connection.client.callTool({ name: 'get_training_metric', arguments: { metricKind } });
+    const { client, validator } = await getSuccessfulOutputFixture('get_training_metric');
+    const result = await client.callTool({ name: 'get_training_metric', arguments: { metricKind } });
     expect(result.isError, metricKind).not.toBe(true);
     expect(validator(result.structuredContent), `${metricKind}: ${JSON.stringify(validator.errors)}`).toBe(true);
   });
