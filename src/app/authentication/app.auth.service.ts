@@ -1,4 +1,5 @@
-import { clearAndroidBetaGoogleSession, isAndroidBeta, signInToAndroidBeta } from 'app/firebase/android-beta';
+import { clearAndroidBetaGoogleSession, getAndroidGitHubCredential, getAndroidGoogleCredential, isAndroidBeta, signInToAndroidBeta, signInWithAndroidGitHub } from 'app/firebase/android-beta';
+import type { ActionCodeSettings } from 'firebase/auth';
 import { AuthSessionCleanupService } from '../services/auth-session-cleanup.service';
 import { inject, Injectable } from '@angular/core';
 import { combineLatest, firstValueFrom, Observable } from 'rxjs';
@@ -137,6 +138,11 @@ export class AppAuthService {
   }
 
   public async signInWithPopup(provider: AuthProvider) {
+    if (isAndroidBeta) {
+      if (provider.providerId === 'google.com') return this.googleLogin();
+      if (provider.providerId === 'github.com') return this.githubLogin();
+      throw new Error('Choose Google, GitHub, or an email sign-in link.');
+    }
     return signInWithPopup(this.auth, provider);
   }
 
@@ -147,11 +153,17 @@ export class AppAuthService {
   }
 
   async githubLogin() {
+    if (isAndroidBeta) {
+      const result = await signInWithAndroidGitHub(this.auth);
+      if (!result) throw new Error('GitHub sign-in did not finish.');
+      return result;
+    }
     const provider = new GithubAuthProvider();
     return this.signInWithProvider(provider);
   }
 
   async getRedirectResult() {
+    if (isAndroidBeta) return this.auth.currentUser ? null : signInWithAndroidGitHub(this.auth, true);
     return getRedirectResult(this.auth);
   }
 
@@ -202,6 +214,9 @@ export class AppAuthService {
   }
 
   async signInWithEmailLink(email: string, url: string) {
+    if (isAndroidBeta && this.auth.currentUser) {
+      throw Object.assign(new Error('Sign out before using another sign-in link.'), { code: 'android-beta/already-signed-in' });
+    }
     try {
       const result = await signInWithEmailLink(this.auth, email, url);
       this.localStorageService.removeItem('emailForSignIn');
@@ -300,7 +315,15 @@ export class AppAuthService {
     return linkWithCredential(user, credential);
   }
 
-  async linkWithPopup(user: any, provider: AuthProvider) {
+  async linkWithPopup(user: FirebaseUserType, provider: AuthProvider) {
+    if (isAndroidBeta) {
+      if (this.auth.currentUser?.uid !== user.uid) throw new Error('Sign in again before linking accounts.');
+      const credential = provider.providerId === GoogleAuthProvider.PROVIDER_ID ? await getAndroidGoogleCredential()
+        : provider.providerId === GithubAuthProvider.PROVIDER_ID ? await getAndroidGitHubCredential() : null;
+      if (!credential) throw new Error('Could not get the sign-in credential.');
+      if (this.auth.currentUser?.uid !== user.uid) throw new Error('Sign in again before linking accounts.');
+      return linkWithCredential(user, credential);
+    }
     return linkWithPopup(user, provider);
   }
 
@@ -347,13 +370,18 @@ export class AppAuthService {
     return parsedLoginUrl.toString();
   }
 
-  private buildActionCodeSettings(handleCodeInApp: boolean, returnUrl?: string | null): { url: string; handleCodeInApp?: boolean; linkDomain?: string } {
-    const actionCodeSettings: { url: string; handleCodeInApp?: boolean; linkDomain?: string } = {
+  private buildActionCodeSettings(handleCodeInApp: boolean, returnUrl?: string | null): ActionCodeSettings {
+    const actionCodeSettings: ActionCodeSettings = {
       url: this.getLoginActionUrl(returnUrl)
     };
 
     if (handleCodeInApp) {
       actionCodeSettings.handleCodeInApp = true;
+      if (isAndroidBeta) {
+        // Firebase generates the Android link on the project's default Hosting domain.
+        actionCodeSettings.android = { packageName: 'io.quantifiedself.mobilepoc.live', installApp: false };
+        return actionCodeSettings;
+      }
     }
 
     const linkDomain = this.getHostingLinkDomain();

@@ -65,19 +65,27 @@ The app's bundled content runs at `https://localhost`. Shared links, provider ca
 
 Use the debug APK on devices and ADB hosts you trust. Authorized ADB can inspect its app data, and some WebView versions expose DevTools for debug builds.
 
-For first-time setup, switch to Node 22 for the pinned Firebase CLI. With the phone unlocked and authorized in ADB, run the setup command and enter your existing Google-linked Firebase email. It verifies the APK signer, installs the APK, configures the app's private device settings, verifies App Check, and opens the app for Google sign-in.
+For first-time setup, switch to Node 22 for the pinned Firebase CLI. With the phone unlocked and authorized in ADB, run the setup command. It verifies the APK signer, installs the APK, writes the device's Firebase configuration, verifies App Check, and opens the sign-in screen. This setup applies to the installation and supports any Firebase account that can sign in to the beta web app.
 
 ```sh
 node tools/android/android-provision.mjs --install --register-app-check
 ```
 
-Use `--register-app-check` when you approve enrolling the selected device. The command checks for an existing registration first and makes at most one registration request. Use a gcloud account with permission to look up the Firebase account and register App Check tokens. The script handles the token in memory. It accepts a piped email for non-interactive use and supports `--verify-only` for the APK and Firebase configuration check.
+Use `--register-app-check` when you approve enrolling the selected device. The command checks for an existing registration first and makes at most one registration request. To enroll a device, use a gcloud account with permission to register App Check debug tokens. The script handles the token in memory. `--verify-only` checks the APK and Firebase configuration without touching a device.
 
 For regular updates, run the Node 24 build with `--profile beta --install`. A same-signed update preserves the device setup and its App Check registration.
 
 On launch, the beta obtains a native App Check token before Firebase Auth validates the saved WebView session.
 Firebase Auth can then restore a valid session across same-signed APK updates at `https://localhost`.
-A session that has already been cleared or revoked requires Google sign-in.
+A session that has been cleared or revoked requires sign-in again.
+
+### Sign-in methods
+
+Use the method already linked to your Quantified Self account. Google opens the Android account picker. GitHub opens Firebase's OAuth flow in a browser tab with the beta auth domain `beta.quantified-self.io`. Android exchanges the resulting provider credential with Firebase Auth in the WebView, which stores the app session across relaunches and same-signer updates.
+
+For email sign-in, request a magic link in the APK and tap it on the Android device. Firebase generates the link on `quantified-self-io.firebaseapp.com` under `/__/auth/links`. Android verifies this association using the app package `io.quantifiedself.mobilepoc.live` and the APK signer's SHA-256. Register the signer in Firebase and verify the Hosting domain's `/.well-known/assetlinks.json` before testing delivery. On a device that did not request the link, enter the email address that received it. Sign out before using a link to switch accounts.
+
+Check Android's domain verification state with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`. Verify GitHub cancellation and return to the APK, a magic link with the app closed and open, an expired link, and session restoration after a same-signer update. Keep test messages and OAuth credentials out of build and device logs.
 
 ## Android notification registration
 

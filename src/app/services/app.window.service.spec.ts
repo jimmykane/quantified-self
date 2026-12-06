@@ -3,7 +3,7 @@ import { AppWindowService } from './app.window.service';
 
 const runtime = vi.hoisted(() => ({ androidBeta: false }));
 
-vi.mock('app/firebase/android-beta', () => ({
+vi.mock('app/firebase/android-beta-profile', () => ({
   get isAndroidBeta() { return runtime.androidBeta; },
 }));
 vi.mock('../../environments/environment', () => ({
