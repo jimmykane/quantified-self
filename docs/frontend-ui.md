@@ -82,14 +82,16 @@ consent, preventing the route guard from redirecting against an older snapshot. 
 the view is destroyed; account changes prevent navigation. Failures retain consent and allow retry.
 
 After terms, Analyze opens `/subscriptions?setup=analyze` for new and Starter accounts. The picker offers
-every plan. **Continue with Starter** opens Dashboard directly, and canceling a paid checkout returns to
-this picker. Accounts with existing paid access go straight to Dashboard. Exploration opens Dashboard
-and Compare opens its workspace directly. Sync opens `/subscriptions?setup=sync`
-for Starter/Basic members, with the CTA **Choose a Pro plan**, Pro billing choices, and a free Dashboard exit.
-Existing Pro access (including existing admin, legacy and grace-period rules) goes straight to
-`/services?setup=sync` with **Continue to Connections**. Checkout success/cancellation and Basic's existing
-billing-portal upgrade preserve the sync hint; they do not create a second paid subscription. Confirmed Pro
-checkout offers Connections; Basic checkout still offers Dashboard. The hint only expands the existing
+free Starter and the current Pro billing options. **Continue with Starter** opens Dashboard directly.
+Returning from an unfinished Pro checkout opens the picker again. Accounts with existing paid access
+go straight to Dashboard. Exploration opens Dashboard and Compare opens its workspace directly.
+Sync opens `/subscriptions?setup=sync`. Starter members select **Choose a Pro plan** at the end of setup
+and can review Pro billing options or use **Use QS without sync** to open Dashboard. Existing Basic
+members see their current membership and use **Upgrade to Pro** to change it in the Stripe billing
+portal. Existing Pro access (including existing admin, legacy and grace-period rules) goes straight to
+`/services?setup=sync` with **Continue to Connections**. Checkout and the Basic portal upgrade preserve
+the sync hint. Confirmed Pro checkout offers Connections. A previously completed Basic checkout
+still offers Dashboard. The hint only expands the existing
 data-flow panel. Provider tabs retain this hint, while MCP and OAuth callback,
 connect or reconnect navigation take precedence. It never connects providers, enables a sync path or starts
 checkout. After source and destination connections are established, the existing matrix and sync controls
@@ -268,7 +270,8 @@ comparison, setup, ride, race, training block, swim chart and workout workflow. 
 the Garmin-only comparison on phones. The article and Connections share the question catalog and copy control.
 Connections shows three questions initially and reveals the remaining ten on request. The expanded guide
 exceeded the 15.29 MB total-script cap by 11.49 kB in production. Both release configurations use a 15.31 MB
-cap and retain the 1474 kB initial limit.
+cap and retain the 1474 kB initial limit. A later `develop` beta build measured 4.29 kB over that cap.
+Both release configurations now use a 15.32 MB total-script cap with the same initial limit.
 
 ## Navigation startup rendering
 

@@ -77,6 +77,22 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    it('keeps mail, templates and sender ownership private even from a signed-in admin', async () => {
+        const paths = ['mail/private-mail', 'email_templates/private-template', 'configuration/mailDelivery'];
+        await testEnv.withSecurityRulesDisabled(async context => {
+            for (const path of paths) await context.firestore().doc(path).set({ state: 'synthetic' });
+        });
+        for (const context of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext('owner'),
+            testEnv.authenticatedContext('admin', { admin: true })]) {
+            for (const path of paths) {
+                const ref = context.firestore().doc(path);
+                await assertFails(ref.get());
+                await assertFails(ref.set({ owner: 'native' }));
+                await assertFails(ref.delete());
+            }
+        }
+    });
+
     describe('Server-owned inactivity retention', () => {
         it('keeps episodes and raw runtime control private, and rejects incomplete activation writes', async () => {
             const paths = ['users/owner/inactivityRetention/state', 'users/owner/inactivityRetention/state/children/one',
@@ -645,7 +661,8 @@ describe('Firestore Security Rules', () => {
             [checkoutPath]: checkout(uid),
             'configuration/stripeBilling': { owner: 'native', requestsEnabled: true },
             'stripeBillingPrices/price_123': { active: true, product: 'prod_existing', mode: 'subscription', trialDays: 0 },
-            'products/prod_existing': { active: true },
+            'products/prod_existing': { active: true, metadata: { firebaseRole: 'pro' } },
+            'products/prod_existing/prices/price_123': { active: true, type: 'recurring' },
         };
         const mutations = [
             { name: 'profile creation', path: accountPath, operation: 'create', data: { displayName: 'Late profile' } },
@@ -1102,7 +1119,8 @@ describe('Firestore Security Rules', () => {
                 await db.doc(`users/${uid}`).set({});
                 await db.doc('configuration/stripeBilling').set({ owner: 'native', requestsEnabled: true });
                 await db.doc('stripeBillingPrices/price_existing123').set({ active: true, product: 'prod_existing', mode: 'subscription', trialDays: 7 });
-                await db.doc('products/prod_existing').set({ active: true });
+                await db.doc('products/prod_existing').set({ active: true, metadata: { firebaseRole: 'pro' } });
+                await db.doc('products/prod_existing/prices/price_existing123').set({ active: true, type: 'recurring' });
             });
         });
         it.each([
@@ -1115,6 +1133,31 @@ describe('Firestore Security Rules', () => {
         ])('rejects forged checkout fields %j', async patch => {
             await assertFails(testEnv.authenticatedContext(uid).firestore().doc(path).set({ ...payload, ...patch }));
         });
+        it.each([
+            { product: { firebaseRole: 'basic' }, price: { firebaseRole: 'pro' } },
+            { product: { firebaseRole: 'pro' }, price: { firebaseRole: 'basic' } },
+            { product: { role: 'pro' }, price: { firebaseRole: 'pro', role: 'basic' } },
+            { product: {}, price: { firebaseRole: 'pro' } },
+        ])('rejects a recurring offer with untrusted plan roles %j', async ({ product, price }) => {
+            await testEnv.withSecurityRulesDisabled(async context => {
+                const db = context.firestore();
+                await db.doc('products/prod_existing').update({ metadata: product });
+                await db.doc('products/prod_existing/prices/price_existing123').update({ metadata: price });
+            });
+            await assertFails(testEnv.authenticatedContext(uid).firestore().doc(path).set(payload));
+        });
+
+        it('preserves one-time checkout on a Basic product', async () => {
+            await testEnv.withSecurityRulesDisabled(async context => {
+                const db = context.firestore();
+                await db.doc('products/prod_existing').update({ metadata: { firebaseRole: 'basic' } });
+                await db.doc('stripeBillingPrices/price_existing123').update({ mode: 'payment' });
+            });
+            const payment: Partial<typeof payload> = { ...payload, mode: 'payment' };
+            delete payment.trial_period_days;
+            await assertSucceeds(testEnv.authenticatedContext(uid).firestore().doc(path).set(payment));
+        });
+
         it.each([0, 7, 14, 30])('uses the audited policy for %i-day trial admission', async days => {
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc('configuration/billingTrials').set({ revision: 1, basicTrialDays: 0, proTrialDays: days });

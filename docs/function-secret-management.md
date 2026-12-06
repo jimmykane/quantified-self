@@ -30,6 +30,7 @@ required; deploying this additional binding/endpoint still requires separate dep
 | Browser Web Push | `WEB_PUSH_VAPID_KEYPAIR` |
 | Backend geocoding | `MAPBOX_ACCESS_TOKEN` |
 | Marketing unsubscribe | `MARKETING_UNSUBSCRIBE_SIGNING_KEY` |
+| Repository-owned mail delivery | `MAIL_OUTBOX_SMTP` |
 
 Training Guide delivery reuses `SUUNTOAPP_CLIENT_ID`, `SUUNTOAPP_CLIENT_SECRET`, the connected user's OAuth token,
 and `SUUNTOAPP_SUBSCRIPTION_KEY`. The [official Guides authentication instructions](https://apizone.suunto.com/how-to-use-suuntoplus-guides-api)
@@ -61,6 +62,13 @@ change is needed to configure the name. This implementation does not set a local
 deploy, or change existing rollout/consent gates.
 
 Do not put these values in `functions/.env`, workflow YAML, repository documentation, or service-account files. Secret existence can be checked with `npm run firebase -- functions:secrets:get NAME`; do not print or retrieve values during routine validation.
+
+`MAIL_OUTBOX_SMTP` is a JSON object with `url` and `password` string fields. Use the existing SMTP endpoint and
+username in `url`, with the password supplied separately. The currently configured transport uses `smtps` on port
+465. `smtp` requires STARTTLS and both modes validate the provider's certificate. `processMailOutbox` is the only
+function bound to the secret. Use the approved Secret Manager workflow for the explicit project. The SMTP password
+and any exported extension configuration belong outside all checkouts. Use local synthetic transport in tests.
+See the [mail delivery cutover](email-lifecycle.md#managed-extension-cutover-and-rollback) for deployment gates.
 
 For admin marketing campaigns, generate a random high-entropy signing key and set it through the approved Secret Manager workflow before deployment: `npm run firebase -- functions:secrets:set MARKETING_UNSUBSCRIBE_SIGNING_KEY --project <firebase-project-id>`. Bindings are limited to the test-send callable, campaign start/resume dispatcher, scheduled dispatcher, and public unsubscribe endpoint. The value-free local example includes the key; do not check in a real value. The signed endpoint handles no-login opt-outs, so losing the key invalidates unsubscribe links in previously sent emails. Rotate only with a migration plan. Provisioning and deployment need separate approval.
 

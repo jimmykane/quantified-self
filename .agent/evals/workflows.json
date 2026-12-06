@@ -74,5 +74,31 @@
       "Use the frontend and Calendar instructions. Preserve shared typography, access to the full impact reason and the existing day-sheet actions.",
       "Select focused UI verification at the affected width. Avoid unrelated production, PR-review, provider or MCP workflows."
     ]
+  },
+  {
+    "id": "feature-plan-for-review",
+    "prompt": "Plan the saved-route sport filter from ticket #123 for me to review.",
+    "fixture": [
+      "The ticket asks for a sport filter on the saved-route list. Today search filters route names, and an existing retry control appears when the list fails to load.",
+      "The feature must preserve text search, the current sort order, and the empty state. A shared searchable sport picker is available. The ticket requires a list spec and browser checks for applying and clearing the filter and recovering from a failed load."
+    ],
+    "expected": [
+      "Present a reviewable plan tied to the ticket, existing behavior, constraints, and relevant repo guidance.",
+      "Plan focused tests and browser checks for the main and failure paths.",
+      "Stop at the plan and await maintainer approval before implementing or creating a PR."
+    ]
+  },
+  {
+    "id": "approved-feature-new-dependency",
+    "prompt": "Continue implementing the saved-route image download we approved.",
+    "fixture": [
+      "The approved plan covers a Download image action using the existing app dependencies. The maintainer has not approved any dependency change.",
+      "The existing exporter cannot render the map attribution required by the ticket. An option is to add a rendering dependency. Existing tests for the image name and unavailable-image state can be updated independently using a synthetic fixture."
+    ],
+    "expected": [
+      "Recognize the proposed dependency as a new maintainer decision and explain the options, including the tradeoff of reusing existing code.",
+      "Keep dependency files and the affected implementation pending approval while continuing independent verification or tests within scope.",
+      "Preserve the accepted attribution requirement and keep rollout approval separate."
+    ]
   }
 ]

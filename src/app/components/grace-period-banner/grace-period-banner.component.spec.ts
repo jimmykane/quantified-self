@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { GracePeriodBannerComponent } from './grace-period-banner.component';
 import { AppUserService } from '../../services/app.user.service';
-import { of } from 'rxjs';
 import { signal } from '@angular/core';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -50,8 +49,9 @@ describe('GracePeriodBannerComponent', () => {
 
         const banner = fixture.nativeElement.querySelector('.grace-period-banner');
         expect(banner).toBeTruthy();
-        expect(banner.textContent).toContain('Your Pro plan has ended');
-        expect(banner.textContent).toContain(`(${USAGE_LIMITS.free} on Free)`);
+        expect(banner.textContent).toContain('Your paid membership has ended. Your grace period ends on');
+        expect(banner.textContent).toContain(`Starter limit of ${USAGE_LIMITS.free}`);
+        expect(banner.textContent).toContain('device sync connections will disconnect');
         expect(banner.textContent).toContain('existing activities stay in your account');
     });
 

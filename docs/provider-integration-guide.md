@@ -2056,7 +2056,7 @@ Manual FIT uploads rejected by sports-lib with the exact `PARSING_LIB_ERROR` mes
 account/digest/envelope context, without filenames or file contents. These known rejections do not create new debug
 copies; unexpected parser failures retain their existing warnings and captures. Existing debug copies expire normally.
 
-Send activities file-validation rejections are not captured in debug storage. Their existing
+Send activities file-envelope rejections are outside the debug capture path. Their existing
 `[ActivitySendUpload] Request rejected.` warning includes `receivedBytes` (the raw HTTP body size) and a fixed
 `validationReason` for empty/oversized bodies, unsupported extensions, gzip failures, or the shared FIT-envelope
 inspection reason. These diagnostics do not include filenames, identities, headers, file contents, or raw exceptions;
@@ -2075,6 +2075,16 @@ Send file rejections at `recording_review` and `source_reservation` also include
 validation, FIT parser failure, no activities, changed/removed/conflicting sources, duplicates, temporary-storage
 limits, or an unavailable account. Only exact server-authored messages are mapped; other known errors use
 `unclassified`, and unexpected exceptions use `unexpected_error`. Messages, filenames and error details are not logged.
+
+For `fit_recording_validation_failed`, `validationCheck` distinguishes message-reader errors, invalid timestamps,
+missing or multiple File IDs, missing or invalid File ID types, and valid types for non-activity files. Structured
+diagnostics can include a fixed `fitReaderCode` or the numeric `fitFileType`. After authentication, App Check policy,
+Pro, draft, and FIT-envelope checks pass, the endpoint can capture the rejected parser input following a fresh
+account-deletion guard. `debugCaptureStatus` reports whether it saved, skipped, or failed. A saved capture is located
+at `activitySend/<debugCaptureId>.fit` in the separate private debug bucket. The ID is derived from the owner and
+the decoded FIT bytes, so retries reuse the object without resetting its expiry. Only private Storage metadata
+contains the owner UID. The client still receives HTTP 400, and these failures remain outside the delivery queue
+and its alert counts.
 
 Comparison parser failures reuse the shared activity-parser diagnostics: installed sports-lib version, normalized
 format, decompressed parser-input byte count, allowlisted error name/code/message, a message fingerprint and a
@@ -2095,9 +2105,9 @@ are outside `[RouteQueue]` worker/outcome metrics and do not add queue retries, 
 
 `storage.debug-lifecycle.json` defines native Cloud Storage deletion eligibility at object age 14 days for the entire
 **diagnostic bucket only**. The shared helper is called by Garmin activity import failures (`garmin/`), the common
-Suunto/COROS activity import failure path (`Suunto app/`, `COROS API/`), and manual archive parser failures
-(`manualUpload/`). Wahoo uses a separate import worker and does not currently call the debug helper. A bucket-level
-rule covers every existing/future debug prefix without adding provider-specific code, a scheduler, or Firestore TTL.
+Suunto/COROS activity import failure path (`Suunto app/`, `COROS API/`), manual archive parser failures (`manualUpload/`),
+and Send activities recording validation (`activitySend/`). Wahoo uses a separate import worker. The bucket-level
+rule covers every debug prefix without adding provider-specific code, a scheduler, or Firestore TTL.
 It never applies to normal retained originals or the Send activities temporary copies in other buckets.
 
 Apply only with explicit approval for this exact bucket and for existing older files: lifecycle rules cover existing

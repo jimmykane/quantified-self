@@ -9,6 +9,16 @@ Start with [the root instructions](../AGENTS.md). Use the nearest area instructi
 3. Preserve unrelated edits and stage explicit paths. A request to review, implement, update a PR, or prepare a release carries the scope of that action. Check the [Git and release effects](#git-and-release-effects) before extending it.
 4. For newly created issues, epics or subissues, add them to Quantified Self IO Project 2 and verify membership. Link the requested parent and preserve existing status unless the agreed workflow calls for a status update.
 
+## Feature delivery
+
+Use the shared `engineering-feature-delivery` skill when available. Follow these Quantified Self rules in every case.
+
+- Use a feature branch for PR work. Get explicit maintainer approval for dependency changes and decisions about migrations, authentication, and payments, including during routine fixes.
+- Use the [verification matrix](../.agent/rules/verify-changes-with-tests.md) and run relevant type checks. For UI changes, check the main flow and relevant failure states in the browser. Review in-app Help for feature changes and update it as needed.
+- Record verification and gaps in the [PR template](../.github/pull_request_template.md). Merge after maintainer review and successful CI on the current PR head. Follow the [Git and release approvals](#git-and-release-effects).
+
+If the skill is unavailable, start from the ticket, sanitized evidence, and scoped repository rules. For a new feature or a change that needs a design or rollout decision, get maintainer approval on a short plan covering scope and acceptance checks before implementing. For routine fixes, stay within agreed behavior.
+
 ## Review and finish a change
 
 - Review the diff against the relevant base and the intended behavior. Look for regressions in affected inputs, old data, failure and retry paths, and security or product contracts. For a findings-only request, return prioritized findings with their impact and file locations.

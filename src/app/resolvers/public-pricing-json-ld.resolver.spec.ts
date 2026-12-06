@@ -66,11 +66,10 @@ describe('publicPricingJsonLdResolver', () => {
       '@type': 'WebPage',
       url: 'https://quantified-self.io/pricing',
     });
-    expect(offers).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: 'Starter', price: '0', priceCurrency: 'USD' }),
-      expect.objectContaining({ name: 'Basic (month)', price: '5', priceCurrency: 'USD' }),
+    expect(offers).toEqual([
       expect.objectContaining({ name: 'Pro (year)', price: '96', priceCurrency: 'EUR' }),
-    ]));
+      expect.objectContaining({ name: 'Starter', price: '0', priceCurrency: 'USD' }),
+    ]);
   });
 
   it('keeps a safe Starter offer when the public catalog cannot be read at runtime', async () => {

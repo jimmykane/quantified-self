@@ -1,101 +1,18 @@
 import { resolveBillingTrialDays, type BillingTrialPolicy } from '@shared/billing-trial-policy';
+import { isProSubscriptionOffer } from '@shared/subscription-offer';
 import type { StripePrice, StripeProduct } from './app.payment.service';
 
-/**
- * Turns the Stripe extension's product documents into the Basic/Pro catalog
- * used everywhere in the application. A single Stripe product can contain
- * prices for both memberships, distinguished by `metadata.firebaseRole`.
- */
+/** Groups the saleable Pro offers across the Stripe products for each billing interval. */
 export function transformProductsForPricing(products: StripeProduct[]): StripeProduct[] {
-    const virtualProducts: StripeProduct[] = [];
-
-    for (const product of products) {
-        const paidRecurringPrices = (product.prices ?? []).filter(isPaidRecurringPrice);
-        const getRole = (price: StripePrice) => price.metadata?.['firebaseRole']?.toLowerCase();
-        const basicPrices = paidRecurringPrices.filter(price => getRole(price) === 'basic');
-        const proPrices = paidRecurringPrices.filter(price => getRole(price) === 'pro');
-
-        if (basicPrices.length > 0 || proPrices.length > 0) {
-            if (basicPrices.length > 0) {
-                virtualProducts.push({
-                    ...product,
-                    id: `${product.id}_basic`,
-                    name: 'Basic',
-                    description: 'Essential features for everyday users.',
-                    role: 'basic',
-                    metadata: { ...product.metadata, role: 'basic' },
-                    prices: basicPrices,
-                });
-            }
-
-            if (proPrices.length > 0) {
-                virtualProducts.push({
-                    ...product,
-                    id: `${product.id}_pro`,
-                    name: 'Pro',
-                    description: 'Advanced tools for power users.',
-                    role: 'pro',
-                    metadata: { ...product.metadata, role: 'pro' },
-                    prices: proPrices,
-                });
-            }
-            continue;
-        }
-
-        const metadata = { ...product.metadata };
-        if (!metadata['role'] && metadata['firebaseRole']) {
-            metadata['role'] = metadata['firebaseRole'];
-        }
-
-        if (metadata['role'] !== 'free' && paidRecurringPrices.length > 0) {
-            virtualProducts.push({ ...product, metadata, prices: paidRecurringPrices });
-        }
+    const proProducts = products.filter(product => product.active && isProSubscriptionOffer(product.metadata));
+    const prices = sortRecurringPrices(proProducts.flatMap(product => (product.prices ?? [])
+        .filter(price => isPaidRecurringPrice(price) && isProSubscriptionOffer(product.metadata, price.metadata))));
+    if (prices.length === 0) {
+        return [];
     }
 
-    const mergedRoleProducts = mergeRecurringProductsByRole(virtualProducts);
-    const roleOrder: Record<string, number> = { basic: 1, pro: 2 };
-
-    return mergedRoleProducts.sort((left, right) => {
-        const leftRole = left.role || left.metadata?.['role'] || '';
-        const rightRole = right.role || right.metadata?.['role'] || '';
-        return (roleOrder[leftRole] || 99) - (roleOrder[rightRole] || 99);
-    });
-}
-
-function mergeRecurringProductsByRole(products: StripeProduct[]): StripeProduct[] {
-    const mergedByRole = new Map<'basic' | 'pro', StripeProduct>();
-    const passthroughProducts: StripeProduct[] = [];
-
-    for (const product of products) {
-        const role = normalizePlanRole(product.role ?? product.metadata?.['role'] ?? null);
-        if (!role) {
-            passthroughProducts.push(product);
-            continue;
-        }
-
-        const existing = mergedByRole.get(role);
-        if (!existing) {
-            mergedByRole.set(role, {
-                ...product,
-                role,
-                metadata: { ...product.metadata, role },
-                prices: sortRecurringPrices(product.prices ?? []),
-            });
-            continue;
-        }
-
-        existing.prices = sortRecurringPrices([
-            ...(existing.prices ?? []),
-            ...(product.prices ?? []),
-        ]);
-    }
-
-    return [...mergedByRole.values(), ...passthroughProducts];
-}
-
-function normalizePlanRole(role: string | null | undefined): 'basic' | 'pro' | null {
-    const normalized = role?.toLowerCase();
-    return normalized === 'basic' || normalized === 'pro' ? normalized : null;
+    const [product] = proProducts;
+    return [{ ...product, name: 'Pro', role: 'pro', metadata: { ...product.metadata, role: 'pro' }, prices }];
 }
 
 function sortRecurringPrices(prices: StripePrice[]): StripePrice[] {
@@ -140,7 +57,10 @@ function isPaidRecurringPrice(price: StripePrice): boolean {
     }
 
     const interval = price.recurring?.interval ?? price.interval;
-    return interval === 'month' || interval === 'year';
+    return price.active
+        && (interval === 'month' || interval === 'year')
+        && typeof price.unit_amount === 'number' && Number.isSafeInteger(price.unit_amount) && price.unit_amount > 0
+        && typeof price.currency === 'string' && /^[A-Z]{3}$/.test(price.currency.trim().toUpperCase());
 }
 
 /** Apply app-owned terms before virtual plan grouping; Stripe product role is authoritative. */

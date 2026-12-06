@@ -78,6 +78,7 @@ import {
 } from '../../../helpers/event-chart-overlay.helper';
 import type { EventChartOverlayOption } from '../../../helpers/event-chart-overlay.helper';
 import { hasVisibleSwimLengths } from '../../../helpers/event-swim-length.helper';
+import type { EventChartZoomStep } from '../../../helpers/event-chart-range.helper';
 import { EventChartPanelWorkerService } from '../../../services/event-chart-panel-worker.service';
 import {
   EventChartSportProfileResolution,
@@ -145,6 +146,8 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   public renderedXAxisType: XAxisTypes = XAxisTypes.Duration;
   public showDateOnTimeAxis = false;
   public zoomRange: EventChartRange | null = null;
+  public zoomHistoryVersion = 0;
+  private readonly zoomHistory: Array<EventChartRange | null> = [];
   public previewSelectedRange: EventChartRange | null = null;
   public selectedRange: EventChartRange | null = null;
 
@@ -347,7 +350,11 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   public get hasResettableChartState(): boolean {
-    return this.hasActiveZoomRange || this.hasActiveSelectionRange;
+    return this.hasActiveZoomRange || this.hasActiveSelectionRange || this.hasPreviousZoom;
+  }
+
+  public get hasPreviousZoom(): boolean {
+    return this.zoomHistory.length > 0;
   }
 
   public get hasWaterMark(): boolean {
@@ -795,12 +802,38 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     this.cdr.markForCheck();
   }
 
+  public onZoomGestureEnd(step: EventChartZoomStep): void {
+    if (step.version !== this.zoomHistoryVersion || !this.xDomain) return;
+
+    const range = this.normalizeZoomRange(step.range, this.xDomain);
+    const previousRange = this.normalizeZoomRange(step.previousRange, this.xDomain);
+    if (range?.start !== this.zoomRange?.start || range?.end !== this.zoomRange?.end
+      || (range?.start === previousRange?.start && range?.end === previousRange?.end)) {
+      return;
+    }
+
+    this.zoomHistory.push(previousRange);
+    this.cdr.markForCheck();
+  }
+
+  public onPreviousZoomRequested(): void {
+    if (!this.hasPreviousZoom) return;
+
+    const previousRange = this.zoomHistory.pop();
+    this.zoomHistoryVersion++;
+    this.hapticsService.selection();
+    this.onZoomRangeChange(previousRange ?? null);
+    this.cdr.markForCheck();
+  }
+
   public onResetChartStateRequested(): void {
-    if (this.zoomRange === null && this.previewSelectedRange === null && this.selectedRange === null && !this.appliedSwimIntervalFocus) {
+    if (this.zoomRange === null && this.previewSelectedRange === null && this.selectedRange === null
+      && !this.appliedSwimIntervalFocus && !this.hasPreviousZoom) {
       return;
     }
 
     this.dismissSwimIntervalFocus();
+    this.clearZoomHistory();
     this.zoomRange = null;
     this.previewSelectedRange = null;
     this.selectedRange = null;
@@ -811,7 +844,13 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     if (!this.appliedSwimIntervalFocus) return;
     this.hapticsService.selection();
     this.dismissSwimIntervalFocus();
+    this.clearZoomHistory();
     this.zoomRange = null;
+  }
+
+  private clearZoomHistory(): void {
+    this.zoomHistory.length = 0;
+    this.zoomHistoryVersion++;
   }
 
   private dismissSwimIntervalFocus(focus = this.appliedSwimIntervalFocus): void {
@@ -890,7 +929,10 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     const shouldRebuildLaps = this.lastLapMarkersKey !== lapMarkersKey;
     const shouldRebuildSwimLengths = this.lastSwimLengthMarkersKey !== swimLengthMarkersKey;
 
-    const previousZoomRangeOwnerEventID = this.zoomRangeOwnerEventID;
+    if (nextEventID !== this.zoomRangeOwnerEventID || effectiveXAxisType !== this.renderedXAxisType) {
+      this.clearZoomHistory();
+      this.zoomRange = null;
+    }
     this.hasSelectedSwimLengths = hasSelectedSwimLengths;
     this.hasIntensityZoneColorData = hasEventChartIntensityZoneData(selectedActivities);
     this.renderedXAxisType = effectiveXAxisType;
@@ -975,10 +1017,11 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       }
 
       const globalDomain = this.resolveGlobalDomain(this.allChartPanels);
+      if (this.xDomain?.start !== globalDomain?.start || this.xDomain?.end !== globalDomain?.end) {
+        this.clearZoomHistory();
+      }
       this.xDomain = globalDomain;
-      this.zoomRange = previousZoomRangeOwnerEventID !== this.zoomRangeOwnerEventID
-        ? null
-        : this.normalizeZoomRange(this.zoomRange, globalDomain);
+      this.zoomRange = this.normalizeZoomRange(this.zoomRange, globalDomain);
       this.applySwimIntervalFocus();
       this.updateZoomBarOverviewData(globalDomain);
       this.showDateOnTimeAxis = this.resolveShowDateOnTimeAxis(globalDomain, effectiveXAxisType);
@@ -999,6 +1042,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       this.swimLengthMarkers = [];
       this.hasSelectedSwimLengths = false;
       this.xDomain = null;
+      this.clearZoomHistory();
       this.zoomRange = null;
       this.zoomBarOverviewData = [];
       this.showDateOnTimeAxis = false;

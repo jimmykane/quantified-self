@@ -26,12 +26,10 @@ describe('help.content', () => {
   });
   it('includes My Tracks on Starter while keeping provider imports and sync on Pro', () => {
     const billing = HELP_SECTIONS.find(section => section.id === 'plans-and-billing')!.content;
-    const starter = billing.split('### Starter (Free)')[1].split('### Basic')[0];
-    const basic = billing.split('### Basic')[1].split('### Pro')[0];
+    const starter = billing.split('### Starter (Free)')[1].split('### Pro')[0];
     expect(starter).toContain('**My Tracks (Beta)**');
-    expect(basic).not.toContain('My Tracks');
-    expect(billing).toContain('**My Tracks (Beta):** Starter, Basic, Pro');
-    expect(billing).toContain('automatic provider imports and sync require Pro');
+    expect(billing).toContain('**My Tracks (Beta):** All memberships');
+    expect(billing).toContain('Automatic provider imports and sync require Pro');
     expect(billing.split('### Pro')[1]).toContain('Compatible planned-workout delivery to connected Garmin, Suunto, COROS, and Wahoo accounts');
   });
   it('explains the searchable, ordered activity-table column dialog and save recovery', () => {
@@ -137,7 +135,7 @@ describe('help.content', () => {
     expect(content).toContain('Your starting point is kept when you reload or return from checkout');
     expect(content).toContain('**Continue with Starter**');
     expect(content).toContain('Connections shows the relevant Pro offer');
-    expect(content).toContain('takes Starter and Basic members to Pro plan selection');
+    expect(content).toContain('takes Starter members to Pro plan selection');
     expect(content).toContain('If you already have Pro access');
     expect(content).toContain('**Use QS without sync**');
   });
@@ -305,7 +303,7 @@ describe('help.content', () => {
     expect(copy).toContain('checks your access for up to 20 seconds');
     expect(copy).toContain('**Updating your checkout…**');
     expect(copy).toContain('Choosing the same offer resumes its existing checkout');
-    expect(copy).toContain('If a checkout expires, choose the offer again');
+    expect(copy).toContain('If a checkout expires, choose a current Pro offer');
     expect(copy).toContain('If checkout completed in another tab, refresh Membership');
     expect(copy).toContain('**Connect your devices** opens [Connections](/services)');
     expect(copy).toContain('Opening Connections does not connect an account automatically');
@@ -318,7 +316,13 @@ describe('help.content', () => {
     expect(billing.content).toContain('[open the Stripe billing portal](https://billing.stripe.com/p/login/3cI7sLf5ObXy84o8OqcIE00)');
     expect(billing.content).toContain('email address used for your subscription');
     expect(billing.content).toContain('Stripe emails you a login link');
-    expect(billing.content).toContain('usual billing button in [Membership](/subscriptions)');
+    expect(billing.content).toContain('open [Membership](/subscriptions) and select **Manage & Change Plan**');
+    expect(billing.content).toContain('Pro is the only paid plan offered in the app');
+    expect(billing.content).toContain('Existing paid memberships continue on their current terms.');
+    for (const id of ['getting-started', 'ai-insights', 'plans-and-billing', 'uploads-and-imports', 'service-connections', 'data-and-privacy']) {
+      const copy = HELP_SECTIONS.find(section => section.id === id)!.content;
+      expect(copy).not.toMatch(/\bBasic\b/);
+    }
     expect(troubleshooting.content).toContain('[billing access without signing in](/help#plans-and-billing)');
     expect(searchHelpSections(HELP_SECTIONS, "billing can't sign in").map(section => section.id)).toContain('plans-and-billing');
   });
@@ -712,7 +716,7 @@ describe('help.content', () => {
   it('explains inactive Free account notice, cancellation and paid protection', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'data-and-privacy')!.content;
     for (const phrase of ['six calendar months', 'Sign in within 30 days', 'no purchase is required',
-      'Provider sync and MCP requests do not reset', 'fresh warning period', 'Basic and Pro access',
+      'Provider sync and MCP requests do not reset', 'fresh warning period', 'Active paid memberships',
       'trials and gifts', 'grace period protect', 'run daily', 'Unconfirmed initial warning delivery prevents deletion',
       'one final reminder during the last seven days', 'original deadline in UTC', 'does not extend the 30-day warning period']) {
       expect(copy).toContain(phrase);
@@ -1081,12 +1085,15 @@ describe('help.content', () => {
     expect(searchHelpSections(HELP_SECTIONS, 'Avg SWOLF').map(section => section.id)).toContain('training-plans');
     expect(searchHelpSections(HELP_SECTIONS, 'AvgSWOLF').map(section => section.id)).toContain('training-plans');
   });
-  it('explains shared horizontal pinch zoom on Event details charts', () => {
+  it('explains touch zoom and panning on Event details charts', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
-    expect(content).toContain('In **Zoom** chart mode, pinch with two fingers');
-    expect(content).toContain('swipe left or right with one finger to move through the zoomed range');
+    expect(content).toContain('**Previous zoom** in the chart toolbar or fullscreen chart');
+    expect(content).toContain('returns to the full view and clears the zoom history');
+    expect(content).toContain('drag across the full chart with one finger and lift to zoom into that range');
+    expect(content).toContain('Swipe left or right with one finger to move through the zoomed range');
+    expect(content).toContain('pinch with two fingers to zoom in or out');
     expect(content).toContain('same time or distance range appears across the other event charts');
-    expect(content).toContain('In **Select** mode, one-finger drags select a range and pinching does not change the chart range');
+    expect(content).toContain('In **Select** mode, drag with one finger to select a range for statistics');
   });
 
   it('explains the daily browser cache and targeted daily suggestion status checks', () => {
@@ -2543,7 +2550,7 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('maps, charts');
     expect(gettingStartedSection?.content).toContain('reviewer workflows for device tests, YouTube videos, and blog posts');
     expect(gettingStartedSection?.content).toContain(`Manual uploads, core analysis, and benchmark comparisons are available on the free plan for up to ${USAGE_LIMITS.free} activities and ${ROUTE_USAGE_LIMITS.free} saved routes`);
-    expect(gettingStartedSection?.content).toContain('automatic provider sync and higher limits require a paid plan');
+    expect(gettingStartedSection?.content).toContain('Pro includes automatic provider sync and unlimited activities and saved routes');
     expect(gettingStartedSection?.content).not.toContain('overlays, AI insights, and reviewer workflows');
     expect(gettingStartedSection?.content).toContain('**Altitude** charts can color the altitude line by grade');
     expect(gettingStartedSection?.content).toContain('**Color Altitude by Grade**');
@@ -2748,15 +2755,14 @@ describe('help.content', () => {
 
     expect(plansSection?.content).toContain(`Up to **${USAGE_LIMITS.free} activities**`);
     expect(plansSection?.content).toContain(`Up to **${ROUTE_USAGE_LIMITS.free} saved routes**`);
-    expect(plansSection?.content).toContain(`Up to **${USAGE_LIMITS.basic.toLocaleString('en-US')} activities**`);
-    expect(plansSection?.content).toContain(`Up to **${ROUTE_USAGE_LIMITS.basic} saved routes**`);
+    expect(plansSection?.content).toContain('Open **Membership** to see your plan and its limits.');
     expect(plansSection?.content).toContain('**Unlimited saved routes**');
     expect(plansSection?.content).toContain('public pricing page shows the exact trial length as an offer for eligible new members');
     expect(plansSection?.content).toContain('Trial eligibility is confirmed after sign-in');
     expect(plansSection?.content).toContain('**Monthly** or **Yearly**');
     expect(plansSection?.content).toContain('**Compare all features**');
     expect(plansSection?.content).toContain('Yearly prices show the full yearly total');
-    expect(plansSection?.content).toContain('keeps that plan and billing option through sign-in and account setup');
+    expect(plansSection?.content).toContain('keeps that billing option through sign-in and account setup');
     expect(plansSection?.content).toContain('**Your selection**');
     expect(plansSection?.content).toContain('Opening the page never starts checkout automatically');
     expect(plansSection?.content).toContain('If the selected option is no longer available, choose a current option instead');
@@ -2765,7 +2771,7 @@ describe('help.content', () => {
     expect(plansSection?.content).toContain('internal admin notes are never included');
     expect(plansSection?.content).toContain('Existing activities and routes are retained. New uploads follow your current plan limits.');
     expect(uploadsSection?.content).toContain(`**Starter** includes up to **${ROUTE_USAGE_LIMITS.free} saved routes**`);
-    expect(uploadsSection?.content).toContain(`**Basic** includes up to **${ROUTE_USAGE_LIMITS.basic} saved routes**`);
+    expect(uploadsSection?.content).toContain('Check **Membership** for the limit on your current plan.');
     expect(uploadsSection?.content).toContain("You may have reached your current plan's activity or route limit.");
     expect(uploadsSection?.content).toContain('**Upload as route** appears after active upload batches finish');
     expect(uploadsSection?.content).toContain('[FIT and GPX Route Files](/features/fit-gpx-route-files)');
@@ -2814,7 +2820,7 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('uploaded FIT/TCX/GPX/JSON/SML activity files');
     expect(serviceConnectionsSection?.content).toContain('reviewer workflows for device tests, YouTube videos, and blog posts');
     expect(serviceConnectionsSection?.content).toContain(`Manual uploads, core analysis, and benchmark comparisons are available on the free plan for up to ${USAGE_LIMITS.free} activities and ${ROUTE_USAGE_LIMITS.free} saved routes`);
-    expect(serviceConnectionsSection?.content).toContain('automatic provider sync and higher limits require a paid plan');
+    expect(serviceConnectionsSection?.content).toContain('Pro includes automatic provider sync and unlimited activities and saved routes');
     expect(serviceConnectionsSection?.content).not.toContain('source-file workflows, AI insights, and reviewer workflows');
     expect(serviceConnectionsSection?.content).toContain('[Garmin Integration](/integrations/garmin)');
     expect(serviceConnectionsSection?.content).toContain('[COROS Integration](/integrations/coros)');
@@ -3302,7 +3308,7 @@ it('explains separately approved activity description access and event semantics
 
 it('documents durable activity sending, explicit review, Pro and retention', () => {
   const content = HELP_SECTIONS.map(section => section.content).join('\n');
-  for (const text of ['/send-activities', '20 MiB compressed and expanded', '200 MiB', '24 hours', 'seven days', '30 days', 'Unknown acceptance', 'Stop unsent activities', 'rather than Basic', 'temporary storage cleanup continues in the background', 'Start a new send to add a file you removed']) expect(content).toContain(text);
+  for (const text of ['/send-activities', '20 MiB compressed and expanded', '200 MiB', '24 hours', 'seven days', '30 days', 'Unknown acceptance', 'Stop unsent activities', 'preparing and starting a send requires **Pro**', 'temporary storage cleanup continues in the background', 'Start a new send to add a file you removed']) expect(content).toContain(text);
   expect(content).not.toContain('upload rows are not retained across reloads');
   expect(content).toContain('download it to this device and select it again');
   expect(content).toContain('A temporary file-read failure pauses the preview without excluding the recording');

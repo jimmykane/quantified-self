@@ -4,6 +4,13 @@ import { describeFIT } from './store';
 import { createCOROSActivityFITFixture } from '../../test-utils/coros-activity-fit';
 vi.unmock('@sports-alliance/sports-lib');
 
+function updateFixtureCRC(fit: Buffer): Buffer {
+  fit.writeUInt32LE(fit.length - 16, 4); // 14-byte header and two-byte file CRC.
+  fit.writeUInt16LE(FitEncoder.calculateCRC(fit.subarray(0, 12)), 12);
+  fit.writeUInt16LE(FitEncoder.calculateCRC(fit.subarray(0, -2)), fit.length - 2);
+  return fit;
+}
+
 describe('recording review', () => {
   it('reads the recorded sport and mapped Wahoo category from actual FIT bytes', async () => {
     const summary = await describeFIT(createCOROSActivityFITFixture({ sport: 1 }), 'Run.fit', 'wahoo');
@@ -66,10 +73,31 @@ describe('recording review', () => {
   it('rejects a course even when it contains session-like recording messages', async () => {
     const course = createCOROSActivityFITFixture({ headerSize: 14 });
     course[27] = 6; // Synthetic file_id type, after its fixed definition and data header.
-    course.writeUInt16LE(FitEncoder.calculateCRC(course.subarray(0, -2)), course.length - 2);
-    await expect(describeFIT(course, 'Course.fit', 'wahoo')).rejects.toThrow('Send course files from Routes');
+    await expect(describeFIT(updateFixtureCRC(course), 'Course.fit', 'wahoo')).rejects.toMatchObject({
+      code: 'invalid-argument', message: 'Choose a recorded activity FIT. Send course files from Routes.',
+      diagnostic: { validationCheck: 'file_id_not_activity', fitFileType: 6 },
+    });
   });
-  it('rejects an unreadable file before confirmation', async () => {
-    await expect(describeFIT(Buffer.from('invalid'), 'Broken.fit', 'suunto')).rejects.toMatchObject({ code: 'invalid-argument' });
+
+  it.each([
+    ['file_id_missing', (fit: Buffer) => { fit[17] = 3; return fit; }],
+    ['file_id_multiple', (fit: Buffer) => Buffer.concat([fit.subarray(0, 30), fit.subarray(26, 30), fit.subarray(30)])],
+    ['file_id_type_missing', (fit: Buffer) => { fit[20] = 9; return fit; }],
+    ['file_id_type_invalid', (fit: Buffer) => { fit[27] = 255; return fit; }],
+    ['fit_invalid_timestamp', (fit: Buffer) => { fit[38] = 0x85; return fit; }], // Signed type on the Session timestamp.
+  ] as const)('reports the exact recording check %s', async (validationCheck, mutate) => {
+    // The synthetic summary-only fixture places File ID first and Session second.
+    const fit = updateFixtureCRC(mutate(createCOROSActivityFITFixture({ headerSize: 14, summaryOnly: true })));
+    await expect(describeFIT(fit, 'Broken.fit', 'suunto')).rejects.toMatchObject({
+      code: 'invalid-argument', diagnostic: { validationCheck },
+    });
+  });
+
+  it('reports the FIT reader checksum failure before confirmation', async () => {
+    const fit = createCOROSActivityFITFixture();
+    fit[fit.length - 1] ^= 0xff;
+    await expect(describeFIT(fit, 'Broken.fit', 'suunto')).rejects.toMatchObject({
+      code: 'invalid-argument', diagnostic: { validationCheck: 'fit_message_reader', fitReaderCode: 'invalid_crc' },
+    });
   });
 });

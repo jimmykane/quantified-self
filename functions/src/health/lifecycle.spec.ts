@@ -10,7 +10,7 @@ describe('unified health account lifecycle', () => {
             resolve(__dirname, '../../../firebase.json'),
             'utf8',
         ));
-        expect(manifest.extensions).not.toHaveProperty('delete-user-data');
+        expect(manifest).not.toHaveProperty(['extensions', 'delete-user-data']);
         expect(ACCOUNT_DELETION_ROOT_COLLECTIONS).toContain('users');
 
         const db = {

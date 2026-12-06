@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildEmailMonitoring, OWNER, SERVICES, metricType } from './definitions.mjs';
 import { applyEmailMonitoring } from './cli.mjs';
@@ -56,10 +56,9 @@ test('12 fixed-category metrics, 7 sustained policies and real email runtimes, n
     assert.ok(m.metricDescriptor.labels.every(label => ['source', 'state', 'operation', 'outcome'].includes(label.key)));
     assert.doesNotMatch(JSON.stringify(m.labelExtractors), /uid|address|mailId|campaign|subject|token|error|body|messageId/i);
   }
-  assert.match(metric('runtime_errors').filter, /ext-firestore-send-email-processQueue/);
-  assert.match(metric('runtime_errors').filter, /ext-firestore-send-email-processqueue/);
+  assert.doesNotMatch(JSON.stringify(b), /ext-firestore-send-email-processqueue|cloud_function/i);
   assert.doesNotMatch(metric('runtime_errors').filter, /changemarketingcampaignstatus/);
-  assert.equal(b.dashboard.mosaicLayout.tiles.length, 16);
+  assert.equal(b.dashboard.mosaicLayout.tiles.length, 14);
   const queries = b.dashboard.mosaicLayout.tiles.slice(1).map(tile => tile.widget.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter);
   for (const query of queries) {
     if (!query.filter.includes('logging.googleapis.com/user/')) continue;
@@ -67,8 +66,26 @@ test('12 fixed-category metrics, 7 sustained policies and real email runtimes, n
     assert.ok(query.aggregation.groupByFields.every(field => descriptor.labels.some(label => field === `metric.label.${label.key}`)));
   }
   for (const service of SERVICES) assert.ok(queries.some(query => query.filter.includes(service)));
+  assert.ok(queries.some(query => query.filter.includes('run.googleapis.com/request_count') && query.filter.includes('processmailoutbox')));
 });
-test('queued, extension processing, SMTP acceptance, partial acceptance and errors are distinct', () => {
+test('Gen 2 sender runtime errors match only the exact project, location and service', () => {
+  const log = entry('failure', {}, 'processmailoutbox');
+  log.severity = 500;
+  log.resource.labels.location = 'europe-west3';
+  const filter = metric('runtime_errors').filter.replace('severity>=ERROR', 'severity>=500');
+  assert.equal(matches(filter, log), true);
+  assert.equal(matches(filter, { ...log, severity: 400 }), false);
+  for (const [label, lookalike] of [['location', 'europe-west2'], ['project_id', 'other-project'], ['service_name', 'processmailoutbox-test']]) {
+    assert.equal(matches(filter, { ...log, resource: { ...log.resource, labels: { ...log.resource.labels, [label]: lookalike } } }), false);
+  }
+  for (const service of ['dispatchmarketingcampaigns', 'trackmarketingdelivery']) {
+    assert.equal(matches(filter, { ...entry('failure', {}, service), severity: 500 }), true);
+  }
+  assert.equal(matches(filter, { ...log, resource: { ...log.resource, labels: {
+    ...log.resource.labels, service_name: 'ext-firestore-send-email-processqueue',
+  } } }), false);
+});
+test('queued, worker processing, SMTP acceptance, partial acceptance and errors are distinct', () => {
   for (const state of ['queued', 'pending', 'processing', 'retry', 'smtp_accepted', 'smtp_partial', 'error', 'unknown']) {
     assert.equal(selected('states', entry('state_observed', { state })), true);
     assert.equal(selected('smtp_failures', entry('state_observed', { state })), ['error', 'smtp_partial'].includes(state));
@@ -100,15 +117,16 @@ test('alerts use independent direct email, initialized idle heartbeat and no pub
     assert.match(policy.documentation.content, /not unique recipients/);
     for (const condition of policy.conditions) {
       const filter = (condition.conditionThreshold || condition.conditionAbsent).filter;
-      assert.match(filter, /resource.type="(cloud_run_revision|cloud_function)"/);
+      assert.match(filter, /resource.type="cloud_run_revision"/);
       if (condition.conditionThreshold) assert.equal(condition.conditionThreshold.evaluationMissingData, 'EVALUATION_MISSING_DATA_INACTIVE');
       else assert.equal(condition.conditionAbsent.duration, '3600s');
     }
   }
   assert.equal(bundle().policies.at(-1).conditions.length, 2);
   const native = bundle().policies.find(policy => policy.userLabels.policy_id === 'runtime');
-  assert.equal(native.conditions.length, 2);
-  assert.equal(new Set(native.conditions.map(condition => condition.displayName)).size, 2);
+  assert.deepEqual(native.conditions.map(condition => condition.displayName), ['runtime_errors cloud_run_revision']);
+  assert.equal(native.conditions[0].conditionThreshold.thresholdValue, 2);
+  assert.equal(native.conditions[0].conditionThreshold.aggregations[0].alignmentPeriod, '900s');
 });
 test('offline CLI preview is credential-free, unconfirmed apply refuses, CI runs this bundle', () => {
   for (const args of [[`--project=${project}`], [`--project=${project}`, '--apply'], [`--project=${project}`, '--delete']]) {
@@ -120,7 +138,14 @@ test('offline CLI preview is credential-free, unconfirmed apply refuses, CI runs
   assert.match(readFileSync('.github/workflows/_run-tests.yml', 'utf8'), /run: npm run test:email-monitoring/);
   assert.deepEqual(SERVICES, ['dispatchmarketingcampaigns', 'trackmarketingdelivery', 'changemarketingcampaignstatus']);
   assert.doesNotMatch(readFileSync('functions/src/full-entrypoint.ts', 'utf8'), /observeEmailDelivery/);
-  assert.equal(/^TTL_EXPIRE_TYPE=never$/m.test(readFileSync('extensions/firestore-send-email.env', 'utf8')), true, 'Initializing PENDING must preserve the configured external TTL boundary.');
+});
+test('the retired mail extension has no Firebase declaration, etag or parameter file', () => {
+  const instance = 'firestore-send-email';
+  const manifest = JSON.parse(readFileSync('firebase.json', 'utf8'));
+  const aliases = JSON.parse(readFileSync('.firebaserc', 'utf8'));
+  assert.equal(manifest.extensions?.[instance], undefined);
+  assert.ok(Object.values(aliases.etags || {}).every(item => item.extensionInstances?.[instance] === undefined));
+  assert.equal(existsSync('extensions/firestore-send-email.env'), false);
 });
 test('all application and operator mail producers initialize pending metadata in their existing write', () => {
   const paths = ['email/registration-welcome.ts', 'stripe/email-triggers.ts', 'users/initiate-deletion.ts', 'users/inactivity.ts', 'schedule/notifications.ts',
@@ -167,6 +192,34 @@ test('serial apply/reapply preserves six other bundles, condition IDs, channels 
   for (const key of Object.keys(before)) assert.deepEqual(source.state[key].slice(0, before[key].length), before[key]);
   assert.equal(source.calls.find(c => c.method === 'PATCH' && c.url.includes('/dashboards')).body.etag, 'next');
   assert.ok(source.calls.filter(c => c.method === 'PATCH' && c.url.includes('alertPolicies')).every(c => c.body.conditions.every(condition => condition.name)));
+});
+test('retirement updates the deployed runtime policy in place and retains its Gen 2 condition', async () => {
+  const source = transport();
+  const first = await applyEmailMonitoring(bundle(), source.request);
+  const existing = source.state.alertPolicies.find(policy => policy.userLabels.policy_id === 'runtime'
+    && policy.userLabels.managed_by === OWNER);
+  const gen2 = structuredClone(existing.conditions[0]);
+  const retired = 'ext-firestore-send-email-processqueue';
+  existing.displayName = 'QS Email: Repeated extension or runtime errors';
+  existing.conditions.push({
+    ...gen2, name: existing.name + '/conditions/legacy', displayName: 'runtime_errors cloud_function',
+    conditionThreshold: { ...gen2.conditionThreshold,
+      filter: gen2.conditionThreshold.filter.replace('cloud_run_revision', 'cloud_function') },
+  });
+  const runtimeMetric = source.state.metrics.find(item => item.name === 'qs_email_runtime_errors_v1');
+  runtimeMetric.filter += ' OR resource.labels.service_name="' + retired + '"';
+  const dashboard = source.state.dashboards.find(item => item.name === first.dashboard);
+  dashboard.mosaicLayout.tiles.push({ ...dashboard.mosaicLayout.tiles.at(-1), widget: { title: retired } });
+
+  source.calls.length = 0;
+  const applied = await applyEmailMonitoring(bundle(), source.request);
+  const updated = source.state.alertPolicies.find(policy => policy.name === existing.name);
+  assert.equal(applied.dashboard, first.dashboard);
+  assert.equal(updated.displayName, 'QS Email: Repeated email runtime errors');
+  assert.deepEqual(updated.conditions, [gen2]);
+  assert.deepEqual(updated.notificationChannels, [channel]);
+  assert.doesNotMatch(JSON.stringify(source.state), /ext-firestore-send-email-processqueue/i);
+  assert.ok(source.calls.every(call => call.method !== 'POST' && call.method !== 'DELETE'));
 });
 test('ownership collisions, immutable schemas, disabled channels and malformed inventories fail before writes', async () => {
   for (const bad of ['dashboard', 'policy', 'metric', 'schema', 'inventory', 'channel']) {

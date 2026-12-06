@@ -14,6 +14,7 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 
 | When changing or investigating | Read |
 | --- | --- |
+| Feature planning and delivery, or decisions about dependencies, migrations, authentication, or payments | [Feature delivery workflow](docs/agent-workflows.md#feature-delivery) |
 | Frontend, Functions, Extensions, or billing tooling | [Frontend](src/AGENTS.md), [Functions](functions/AGENTS.md), [Extensions](extensions/AGENTS.md), or [billing tools](tools/stripe-billing/AGENTS.md) |
 | Firestore and callable CRUD boundaries | [Backend CRUD boundary](.agent/rules/backend-crud-boundary.md) |
 | Displayed metrics and units | [Canonical metric display](.agent/rules/canonical-metric-display.md) |

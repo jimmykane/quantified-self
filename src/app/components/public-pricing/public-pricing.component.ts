@@ -8,13 +8,15 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router, RouterLink } from '@angular/router';
 import { buildPlanFeatures, type PlanFeature } from '../pricing/plan-features';
 import { Observable, catchError, defer, map, of, shareReplay, timeout } from 'rxjs';
-import type { StripeRole } from '../../models/stripe-role.model';
+import { isProSubscriptionOffer } from '@shared/subscription-offer';
 import type { StripePrice, StripeProduct } from '../../services/app.payment.service';
 import { LoggerService } from '../../services/logger.service';
 import { PublicPricingCatalogService } from '../../services/public-pricing-catalog.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { PUBLIC_PRICING_FAQS, PUBLIC_PRICING_SHARED_FEATURES } from './public-pricing.content';
 import { membershipReturnUrl } from '../../helpers/membership-selection.helper';
+
+type PublicPlanRole = 'free' | 'pro';
 
 type BillingPeriod = 'month' | 'year';
 
@@ -34,7 +36,7 @@ interface PublicPlanPriceViewModel {
 
 interface PublicPlanViewModel {
     id: string;
-    role: StripeRole;
+    role: PublicPlanRole;
     title: string;
     subtitle: string;
     features: PlanFeature[];
@@ -56,18 +58,14 @@ interface RecurringCadence {
 
 const PUBLIC_PRODUCTS_TIMEOUT_MS = 10_000;
 
-const PUBLIC_PLAN_COPY: Record<StripeRole, { title: string; subtitle: string }> = {
+const PUBLIC_PLAN_COPY: Record<PublicPlanRole, { title: string; subtitle: string }> = {
     free: {
         title: 'Starter',
         subtitle: 'Core tools, free forever.',
     },
-    basic: {
-        title: 'Basic',
-        subtitle: 'Everything in Starter, with more history and Assistant requests.',
-    },
     pro: {
         title: 'Pro',
-        subtitle: 'Everything in Basic, plus automatic imports, sync, and workout delivery.',
+        subtitle: 'Everything in Starter, plus unlimited history, automatic imports, sync, and workout delivery.',
     },
 };
 
@@ -136,8 +134,7 @@ export class PublicPricingComponent {
 export function buildPublicPricingCatalog(products: StripeProduct[]): PublicPricingCatalog {
     const paidPlans = products
         .map((product) => buildPaidPlan(product))
-        .filter((plan): plan is PublicPlanViewModel => plan !== null)
-        .sort((left, right) => getRoleOrder(left.role) - getRoleOrder(right.role));
+        .filter((plan): plan is PublicPlanViewModel => plan !== null);
 
     return {
         plans: [...paidPlans, buildStarterPlan()],
@@ -199,19 +196,14 @@ function buildStarterPlan(): PublicPlanViewModel {
 }
 
 function buildPaidPlan(product: StripeProduct): PublicPlanViewModel | null {
-    if (!product.active) {
+    if (!product.active || !isProSubscriptionOffer(product.metadata)) {
         return null;
     }
 
-    const role = normalizePaidRole(product.role)
-        ?? normalizePaidRole(product.metadata?.['role']);
-    if (!role) {
-        return null;
-    }
-
-    const prices = (product.prices ?? [])
-        .filter(isDisplayablePaidPrice)
-        .map((price) => buildPaidPrice(product, price));
+    const role = 'pro';
+    const offers = (product.prices ?? [])
+        .filter(price => isDisplayablePaidPrice(price) && isProSubscriptionOffer(product.metadata, price.metadata));
+    const prices = offers.map(price => buildPaidPrice({ ...product, prices: offers }, price));
     if (prices.length === 0) {
         return null;
     }
@@ -224,7 +216,7 @@ function buildPaidPlan(product: StripeProduct): PublicPlanViewModel | null {
     };
 }
 
-function buildPlanDetails(role: StripeRole, prices: PublicPlanPriceViewModel[]): Pick<PublicPlanViewModel, 'features' | 'highlights' | 'prices' | 'billingChoices'> {
+function buildPlanDetails(role: PublicPlanRole, prices: PublicPlanPriceViewModel[]): Pick<PublicPlanViewModel, 'features' | 'highlights' | 'prices' | 'billingChoices'> {
     const features = buildPlanFeatures(role);
     const choice = (period: BillingPeriod) => {
         const otherPeriod = period === 'month' ? 'year' : 'month';
@@ -285,15 +277,6 @@ function normalizeCurrency(currency: unknown): string | null {
 
     const normalizedCurrency = currency.trim().toUpperCase();
     return /^[A-Z]{3}$/.test(normalizedCurrency) ? normalizedCurrency : null;
-}
-
-function normalizePaidRole(role: string | null | undefined): 'basic' | 'pro' | null {
-    const normalizedRole = role?.toLowerCase();
-    return normalizedRole === 'basic' || normalizedRole === 'pro' ? normalizedRole : null;
-}
-
-function getRoleOrder(role: StripeRole): number {
-    return role === 'pro' ? 0 : role === 'basic' ? 1 : 2;
 }
 
 function getRecurringCadence(price: StripePrice): RecurringCadence | null {

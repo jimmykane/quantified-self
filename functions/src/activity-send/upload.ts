@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { HttpsError, onRequest } from 'firebase-functions/v2/https';
 import { ACTIVITY_SEND_LIMITS, ActivitySendRow } from '../../../shared/activity-send';
 import { ALLOWED_CORS_ORIGINS, hasProAccess, shouldEnforceAppCheck } from '../utils';
-import { decodeSendFile, SendFileValidationError, sendFileHash, sendIdentifier } from './policy';
+import { saveDebugCaptureIfAbsent } from '../debug-utils';
+import { getUserDeletionGuardState } from '../shared/user-deletion-guard';
+import { decodeSendFile, FitRecordingReviewError, SendFileValidationError, sendFileHash, sendIdentifier } from './policy';
 import { batchRef, describeFIT, guardedSendTransaction, operationRef, publicBatch, requireDraft, SendOperation, SendSource } from './store';
 import { queueRetiredSendSourceCleanup } from './source-cleanup';
 import { reserveSendUploadCleanup, sendUploadCleanupRef } from './upload-cleanup';
@@ -11,7 +14,10 @@ import { reserveSendUploadCleanup, sendUploadCleanupRef } from './upload-cleanup
 type UploadStage = 'request_validation' | 'authentication' | 'app_check' | 'entitlement_check'
   | 'draft_validation' | 'file_validation' | 'recording_review' | 'source_reservation'
   | 'storage_write' | 'storage_metadata' | 'source_adoption' | 'source_cleanup';
-interface UploadDiagnostic { stage: UploadStage; }
+interface UploadDiagnostic {
+  stage: UploadStage;
+  debugCapture?: { debugCaptureStatus: 'saved'; debugCaptureId: string } | { debugCaptureStatus: 'skipped' | 'failed' };
+}
 const UPLOAD_ERROR_CODES = new Set([
   'cancelled', 'unknown', 'invalid-argument', 'deadline-exceeded', 'not-found', 'already-exists',
   'permission-denied', 'resource-exhausted', 'failed-precondition', 'aborted', 'out-of-range',
@@ -30,7 +36,7 @@ const REVIEW_SOURCE_REJECTION_REASONS = new Map([
   ['Account is unavailable.', 'account_unavailable'],
 ]);
 
-function logUploadRejection(stage: UploadStage, code: string, httpStatus: number, error: unknown): void {
+function logUploadRejection({ stage, debugCapture }: UploadDiagnostic, code: string, httpStatus: number, error: unknown): void {
   try {
     const log = httpStatus >= 500 ? logger.error : logger.warn;
     // Use the existing request trace; never copy headers, identities or exceptions.
@@ -41,8 +47,24 @@ function logUploadRejection(stage: UploadStage, code: string, httpStatus: number
           ? REVIEW_SOURCE_REJECTION_REASONS.get(error.message) || 'unclassified' : 'unexpected_error' } : {}),
       ...(stage === 'file_validation' && error instanceof SendFileValidationError
         ? { validationReason: error.validationReason, receivedBytes: error.receivedBytes } : {}),
+      ...(stage === 'recording_review' && error instanceof FitRecordingReviewError
+        ? { ...error.diagnostic, ...debugCapture } : {}),
     });
   } catch { /* Diagnostics must not change the response or cleanup behavior. */ }
+}
+
+async function captureRejectedRecording(uid: string, fit: Buffer): Promise<NonNullable<UploadDiagnostic['debugCapture']>> {
+  try {
+    // Hash the authenticated owner and exact parser input. The reference can locate
+    // the object without logging a filename, account ID, or raw file digest.
+    const debugCaptureId = createHash('sha256').update(uid).update('\0').update(fit).digest('hex');
+    if ((await getUserDeletionGuardState(admin.firestore(), uid)).shouldSkip) return { debugCaptureStatus: 'skipped' };
+    await saveDebugCaptureIfAbsent(`activitySend/${debugCaptureId}.fit`, fit, uid);
+    return { debugCaptureStatus: 'saved', debugCaptureId };
+  } catch {
+    // Debugging is best effort. Preserve the original HTTP 400.
+    return { debugCaptureStatus: 'failed' };
+  }
 }
 
 export async function stageSendFile(uid: string, batchId: string, rowId: string, filename: string, raw: Buffer,
@@ -57,7 +79,10 @@ export async function stageSendFile(uid: string, batchId: string, rowId: string,
   diagnostic.stage = 'file_validation';
   const fit = decodeSendFile(raw, filename);
   diagnostic.stage = 'recording_review';
-  const description = await describeFIT(fit, filename, draft.provider);
+  const description = await describeFIT(fit, filename, draft.provider).catch(async (error: unknown) => {
+    if (error instanceof FitRecordingReviewError) diagnostic.debugCapture = await captureRejectedRecording(uid, fit);
+    throw error;
+  });
   diagnostic.stage = 'source_reservation';
   const digest = sendFileHash(fit);
   const ref = operationRef(uid, batchId);
@@ -160,7 +185,7 @@ export const uploadActivitySendFile = onRequest({ region: 'europe-west2', cors: 
     const known = error instanceof HttpsError;
     const code = known ? error.code : 'unavailable';
     const status = code === 'unauthenticated' ? 401 : code === 'permission-denied' ? 403 : code === 'resource-exhausted' ? 429 : code === 'already-exists' ? 409 : known ? 400 : 503;
-    logUploadRejection(diagnostic.stage, known ? code : 'unknown', status, error);
+    logUploadRejection(diagnostic, known ? code : 'unknown', status, error);
     response.status(status).json({ code, message: known ? error.message : 'File staging is temporarily unavailable. Retry the same file.' });
   }
 });

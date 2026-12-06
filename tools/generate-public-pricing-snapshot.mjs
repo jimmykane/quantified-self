@@ -1,3 +1,4 @@
+import { isProSubscriptionOffer } from '../shared/subscription-offer.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -73,15 +74,22 @@ export function buildPublicPricingSnapshot(products, generatedAt = new Date().to
   if (!Array.isArray(products) || products.length === 0) {
     throw new Error('Public pricing catalog has no active products.');
   }
-  if (!products.some(product => productHasPaidRole(product, 'basic'))
-    || !products.some(product => productHasPaidRole(product, 'pro'))) {
-    throw new Error('Public pricing catalog is missing an active Basic or Pro recurring price.');
+  const offers = products
+    .filter(product => product.active === true && isProSubscriptionOffer(product.metadata))
+    .map(product => ({
+      ...product,
+      prices: (product.prices ?? []).filter(price =>
+        isRenderablePaidRecurringPrice(price) && isProSubscriptionOffer(product.metadata, price.metadata)),
+    }))
+    .filter(product => product.prices.length > 0);
+  if (!offers.length) {
+    throw new Error('Public pricing catalog is missing an active Pro recurring price.');
   }
 
   return {
     version: SNAPSHOT_VERSION,
     generatedAt,
-    products,
+    products: offers,
   };
 }
 
@@ -204,26 +212,6 @@ function sanitizeRecurring(value) {
     : { interval: value.interval, interval_count: intervalCount };
 }
 
-function productHasPaidRole(product, role) {
-  if (product.active !== true) {
-    return false;
-  }
-
-  const paidRecurringPrices = (product.prices ?? []).filter(isActivePaidRecurringPrice);
-  const pricesWithExplicitRoles = paidRecurringPrices.filter(price => getPriceRole(price) !== null);
-
-  // This mirrors transformProductsForPricing(): when any price defines a
-  // Basic/Pro role, it splits the product exclusively by those price roles.
-  if (pricesWithExplicitRoles.length > 0) {
-    return pricesWithExplicitRoles.some(price => (
-      getPriceRole(price) === role && isRenderablePaidRecurringPrice(price)
-    ));
-  }
-
-  const productRole = getProductRole(product);
-  return productRole === role && paidRecurringPrices.some(isRenderablePaidRecurringPrice);
-}
-
 /**
  * Keep the build-time catalog contract aligned with the public pricing
  * renderer. A price that cannot produce a visible paid offer must not make a
@@ -245,19 +233,6 @@ function isActivePaidRecurringPrice(price) {
   return price.active === true
     && price.type === 'recurring'
     && (interval === 'month' || interval === 'year');
-}
-
-function getProductRole(product) {
-  return normalizePaidRole(product.role ?? product.metadata?.role ?? product.metadata?.firebaseRole);
-}
-
-function getPriceRole(price) {
-  return normalizePaidRole(price.metadata?.firebaseRole);
-}
-
-function normalizePaidRole(value) {
-  const normalized = typeof value === 'string' ? value.toLowerCase() : null;
-  return normalized === 'basic' || normalized === 'pro' ? normalized : null;
 }
 
 function stringOrEmpty(value) {

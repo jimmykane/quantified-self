@@ -2,9 +2,9 @@
     <div #bannerElement *ngIf="!isDismissed" class="grace-period-banner mat-typography">
         <mat-icon class="banner-warning-icon">warning</mat-icon>
         <span class="banner-text">
-            Your Pro plan has ended. You have until <strong>{{ gracePeriodUntil | date }}</strong> before your device
-            sync
-            is disconnected and plan limits apply to new uploads ({{ freeActivityLimit }} on Free). Your existing activities stay in your account.
+            Your paid membership has ended. Your grace period ends on <strong>{{ gracePeriodUntil | date }}</strong>.
+            After that, any active device sync connections will disconnect and the Starter limit of {{ freeActivityLimit }}
+            activities applies to new uploads. Your existing activities stay in your account.
             <a routerLink="/subscriptions" class="qs-link-accent">Upgrade now</a> to restore full access.
         </span>
         <button mat-icon-button class="banner-close-btn" aria-label="Dismiss notification" (click)="dismiss()">

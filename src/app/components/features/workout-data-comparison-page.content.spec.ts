@@ -74,7 +74,7 @@ describe('workout-data-comparison-page.content', () => {
     expect(visibleCopy).toContain('maps, charts, statistics, and recorded metrics');
     expect(visibleCopy).not.toMatch(/\bprivate\b/i);
     expect(visibleCopy).toContain('Manual uploads, core analysis tools, and benchmark comparisons are available on the free plan for up to 100 activities');
-    expect(visibleCopy).toContain('Automatic service sync and higher activity limits require a paid plan');
+    expect(visibleCopy).toContain('Pro includes automatic provider sync and unlimited activities');
     expect(visibleCopy).not.toContain('AI insights');
     expect(visibleCopy).not.toContain('AI-backed');
     expect(visibleCopy).not.toContain('AI analysis');
