@@ -22,8 +22,8 @@ interface NativePush {
   checkPermissions(): Promise<{ receive: Permission }>;
   requestPermissions(): Promise<{ receive: Permission }>;
   createChannel(channel: { id: string; name: string; importance: number }): Promise<void>;
-  addListener(event: 'registration', listener: () => void): Promise<Listener>;
-  addListener(event: 'pushNotificationActionPerformed', listener: (event: Action) => void): Promise<Listener>;
+  addListener(event: 'registration', listener: () => void): Listener | Promise<Listener>;
+  addListener(event: 'pushNotificationActionPerformed', listener: (event: Action) => void): Listener | Promise<Listener>;
 }
 interface NativeFirebase {
   notificationsAllowed(): Promise<{ allowed: boolean }>;
@@ -112,8 +112,8 @@ export class AndroidNotificationService {
     user(this.auth).pipe(takeUntilDestroyed()).subscribe(owner => { void this.observe(owner); });
   }
 
-  private listen(listener: Promise<Listener>): void {
-    void listener.then(handle => {
+  private listen(listener: Listener | Promise<Listener>): void {
+    void Promise.resolve(listener).then(handle => {
       if (this.destroy.destroyed) void handle.remove().catch(() => undefined);
       else this.destroy.onDestroy(() => { void handle.remove().catch(() => undefined); });
     }).catch(() => undefined);
