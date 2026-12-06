@@ -8,7 +8,7 @@
     @if (catalog.paidPlansUnavailable) {
       <p class="catalog-status" role="status">
         <mat-icon aria-hidden="true">info</mat-icon>
-        Paid plans are temporarily unavailable. You can still start with Starter.
+        Pro is temporarily unavailable. You can still use Starter for free.
       </p>
     }
     @if (catalog.showBillingSelector) {
@@ -74,7 +74,7 @@
         <section><h2>{{ plan.title }}</h2><ul>@for (feature of plan.features; track feature.label) { <li>{{ feature.label }}</li> }</ul></section>
       }
     </div>
-    <p class="provider-note">Health and Training views use your available data. Provider imports and delivery require Pro. Provider permissions and device compatibility apply. Paid plans renew until cancelled.</p>
+    <p class="provider-note">Health and Training views use your available data. Provider imports and delivery require Pro. Provider permissions and device compatibility apply. Pro renews automatically until you cancel.</p>
   } @else {
     <div class="loading-state" role="status" aria-live="polite">
       <mat-spinner diameter="40"></mat-spinner>

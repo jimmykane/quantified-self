@@ -560,7 +560,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         if (this.currentRole === 'pro' || this.currentRole === 'basic') {
             const isPro = this.currentRole === 'pro';
             const htmlMessage = `You will be redirected to our secure billing portal where you can manage your plan and payment methods.<br><br>` +
-                `<strong>Important:</strong> If you decide to downgrade your plan, you will keep your features for a 30-day grace period. ` +
+                `<strong>Important:</strong> If you cancel, you will keep your features through the current billing period and for a 30-day grace period after it ends. ` +
                 (isPro ? `After that, your device sync will be disconnected, and your new plan limits will apply to future uploads. Existing activities are not automatically deleted.` :
                     `After that, your new plan limits will apply to future uploads. Existing activities are not automatically deleted.`);
 

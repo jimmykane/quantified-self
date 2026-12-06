@@ -313,7 +313,7 @@ describe('public-seo-pages.content', () => {
 
   it('keeps My Tracks Starter access and Pro provider requirements in visible and structured content', () => {
     const page = PUBLIC_SEO_PAGES.activityMap;
-    expect(page.accessNote).toContain('included with Starter, Basic and Pro');
+    expect(page.accessNote).toContain('included with every membership');
     expect(page.accessNote).toContain('Automatic provider imports and sync require Pro');
     expect(page.faqItems.find(item => item.question === 'Which plans include My Tracks?')?.answer)
       .toContain('Manual activity file uploads are available on every plan');

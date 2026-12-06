@@ -329,7 +329,7 @@ describe('PublicPricingComponent', () => {
 
         const text = fixture.nativeElement.textContent as string;
         expect(text).toContain('Starter');
-        expect(text).toContain('Paid plans are temporarily unavailable');
+        expect(text).toContain('Pro is temporarily unavailable');
         expect(text).not.toContain('Loading plans...');
     });
 
@@ -346,7 +346,7 @@ describe('PublicPricingComponent', () => {
 
             const text = fixture.nativeElement.textContent as string;
             expect(text).toContain('Starter');
-            expect(text).toContain('Paid plans are temporarily unavailable');
+            expect(text).toContain('Pro is temporarily unavailable');
             expect(text).not.toContain('Loading plans...');
         } finally {
             vi.useRealTimers();

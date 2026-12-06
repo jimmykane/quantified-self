@@ -2,37 +2,22 @@
 
 This document outlines the pricing structure, usage limits, and enforcement policies for the application.
 
-## Subscription Tiers
+## Available memberships
 
-New eligible Pro trials require a reusable payment method in Stripe Checkout; the configured free trial is not a subscription charge. The selected price renews after trial end unless the member cancels beforehand. Public pricing, onboarding and Membership disclose these terms, with the final total and first payment date confirmed in Checkout. Starter remains free without a payment method, and existing trials and complimentary extensions retain their original terms.
+| Membership | Billing | Activities | Saved routes | Assistant requests | Provider sync | Role key |
+| --- | --- | --- | --- | --- | --- | --- |
+| Starter | Free, no payment method required | 100 | 10 | 20 per calendar month | Unavailable | `free` |
+| Pro | Monthly or yearly | Unlimited | Unlimited | 100 per billing period | Garmin, Suunto, COROS, Wahoo | `pro` |
 
-The authoritative server policy, offer-version compatibility, trial-reminder verification and coordinated rollout are in [Stripe billing](stripe-billing.md#payment-methods-for-new-pro-trials). Collection at trial start is not evidence of a successful later payment or conversion lift.
+Stripe supplies the current Pro prices. When a Pro trial is available, eligible members provide a reusable payment method at Checkout. There is no subscription charge during the free trial. The selected subscription renews after the trial unless the member cancels before it ends. Checkout confirms the price and first payment date.
 
-The application defines three primary user roles based on subscription status:
+## Existing Basic memberships
 
-### 1. Free
-*   **Cost:** $0 / month
-*   **Activity Limit:** 100 Activities (Events)
-*   **Assistant Limit:** 20 requests per calendar month
-*   **Device Sync:** Not Available
-*   **Role Key:** `free`
+Basic is closed to new subscriptions. Current members keep their access, renewals, and any trial or gift terms. They can manage payments, invoices, and cancellation in the Stripe portal or choose a paid upgrade to Pro there.
 
-### 2. Basic
-*   **Activity Limit:** 1,000 Activities (Events)
-*   **Assistant Limit:** 50 requests per billing period
-*   **Device Sync:** Not Available
-*   **Role Key:** `basic`
+The `basic` role includes up to 1,000 activities, 100 saved routes, and 50 Assistant requests per billing period. Provider sync requires Pro.
 
-### 3. Pro
-*   **Activity Limit:** Unlimited
-*   **Assistant Limit:** 100 requests per billing period
-*   **Device Sync:** Full Access (Garmin, Suunto, COROS, Wahoo)
-*   **Role Key:** `pro`
-
-> **Note:** Exact pricing amounts are configured in the Stripe Dashboard and populated dynamically in the UI.
-> Activity-count limits are defined in `shared/limits.ts` and reused by backend enforcement and frontend plan messaging.
-
----
+See [Closing Basic to new sales](stripe-billing.md#closing-basic-to-new-sales) for the rollout and [Payment methods for new Pro trials](stripe-billing.md#payment-methods-for-new-pro-trials) for offer and trial policy. Limits for each role are defined in [`shared/limits.ts`](../shared/limits.ts).
 
 ## Limits Enforcement
 
@@ -73,7 +58,7 @@ The application provides visibility into the grace period status to keep the use
 *   **Global Banner:** If a user is currently in a grace period, a persistent banner appears at the top of the application (implemented in `AppComponent`).
     *   **Message:** "Your Pro plan has ended. You have until [DATE] before your device sync is disconnected and plan limits apply to new uploads."
     *   **Action:** Includes a direct link to the Pricing page to "Upgrade now".
-*   **Downgrade Warning:** When a Pro user explicitly chooses to downgrade in the UI, they are presented with a confirmation dialog explaining the 30-day grace period ahead of time.
+*   **Billing portal confirmation:** Pro members see how cancellation, the 30-day grace period, and the loss of device sync work before opening the billing portal.
 
 ---
 

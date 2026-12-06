@@ -92,7 +92,7 @@ registering GA4 custom dimensions:
 | Goal | Prefix | Expected destination |
 | --- | --- | --- |
 | Analyze my training | `onboarding_analyze_` | `membership` for new and Starter accounts, `dashboard` for existing paid access |
-| Sync between services | `onboarding_sync_` | `pro_plans` for Starter/Basic, `connections` for existing Pro access |
+| Sync between services | `onboarding_sync_` | `pro_plans` for Starter plan selection or existing Basic membership management, `connections` for existing Pro access |
 | Compare device recordings | `onboarding_compare_` | `compare` or `saved_comparisons` for an explicit saved-list entry |
 
 The suffixes are `selected`, `consent_saved`, `destination_reached` and `failed`. Each event also includes the

@@ -259,7 +259,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Which features are available on the free plan?',
-        answer: `File uploads, training plans and standalone workouts, core analysis, benchmark comparisons, and ${FREE_ASSISTANT_REQUEST_LIMIT} Assistant requests per calendar month are available on the free plan. Automatic provider sync and higher limits require a paid plan.`,
+        answer: `File uploads, training plans and standalone workouts, core analysis, benchmark comparisons, and ${FREE_ASSISTANT_REQUEST_LIMIT} Assistant requests per calendar month are available on the free plan. Pro includes automatic provider sync and higher limits.`,
       },
     ],
     closingTitle: 'Choose what you want to understand next',
@@ -623,8 +623,8 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     description: 'Explore your GPS workouts on one activity map. Filter by sport or date, follow the route of a single workout, or see where you trained on a trip.',
     h1: 'See all your runs, rides and hikes on one map',
     intro: 'Bring GPS workouts from your devices and uploaded files into My Tracks. Select a start marker to see the workout details, or choose a trip to see where you trained away from home.',
-    accessNote: 'My Tracks is included with Starter, Basic and Pro. Activity limits apply. Automatic provider imports and sync require Pro.',
-    freeOfferDescription: 'My Tracks mapping is included with Starter, Basic and Pro; activity limits apply. Automatic provider imports and sync require Pro.',
+    accessNote: 'My Tracks is included with every membership. Activity limits apply. Automatic provider imports and sync require Pro.',
+    freeOfferDescription: 'My Tracks mapping is included with free Starter. Activity limits apply. Automatic provider imports and sync require Pro.',
     chips: ['Trip detection', 'Inferred Home', 'Destination visits', 'Date and sport filters', 'Activity details', 'MTB jump heatmaps'],
     actions: [
       routeAction('Start Free', '/login', 'flat', 'arrow_forward'),
@@ -665,7 +665,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
     ],
     faqItems: [
-      { question: 'Which plans include My Tracks?', answer: 'My Tracks is included with Starter, Basic and Pro. Manual activity file uploads are available on every plan, within its activity allowance. Automatic provider imports and sync require Pro.' },
+      { question: 'Which plans include My Tracks?', answer: 'My Tracks is included with every membership, including free Starter. Manual activity file uploads are available on every plan, within its activity allowance. Automatic provider imports and sync require Pro.' },
       { question: 'Which activities appear on the activity map?', answer: 'Activities need compatible recorded coordinates. Runs, rides, hikes, open-water swims, and other outdoor activities can appear when location data is available.' },
       { question: 'How does My Tracks detect trips?', answer: 'My Tracks uses recorded activity start coordinates and dates to group recurring destinations into visit windows. It also infers a likely Home area from recurring history so local activity groups are not presented as trips.' },
       { question: 'What appears in the Trips panel?', answer: 'Each detected visit shows a resolved location, date range, and activity count. You can sort the list newest- or oldest-first and select a trip to focus its workout traces on the map.' },
@@ -906,7 +906,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Is the Assistant available on the free plan?',
-        answer: `Yes. Free accounts include up to ${FREE_ASSISTANT_REQUEST_LIMIT} Assistant requests per calendar month. Basic and Pro increase the request limits.`,
+        answer: `Yes. Starter includes up to ${FREE_ASSISTANT_REQUEST_LIMIT} Assistant requests per calendar month. Pro has a higher allowance per billing period. Existing Basic members keep their current allowance.`,
       },
       {
         question: 'Can I still use ChatGPT through MCP?',
@@ -997,7 +997,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Is workout file analysis free?',
-        answer: `Manual uploads and core analysis are available on the free plan for up to ${STARTER_ACTIVITY_LIMIT} activities. Automatic provider sync and higher activity limits require a paid plan.`,
+        answer: `Manual uploads and core analysis are available on the free plan for up to ${STARTER_ACTIVITY_LIMIT} activities. Pro includes automatic provider sync and unlimited activities.`,
       },
     ],
     closingTitle: 'Upload the file, inspect the workout, then decide what to compare',
@@ -1043,7 +1043,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
           {
             icon: 'inventory_2',
             title: 'Plan-aware limits',
-            copy: `Starter includes up to ${STARTER_ROUTE_LIMIT} saved routes, Basic includes up to ${ROUTE_USAGE_LIMITS.basic} saved routes, and Pro supports unlimited saved routes.`,
+            copy: `Starter includes up to ${STARTER_ROUTE_LIMIT} saved routes. Pro includes unlimited saved routes. Existing Basic members can save up to ${ROUTE_USAGE_LIMITS.basic} routes.`,
           },
         ],
       },
@@ -1124,7 +1124,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Are route files counted separately from activities?',
-        answer: `Yes. Saved route limits are separate from activity limits. Free accounts include up to ${STARTER_ROUTE_LIMIT} saved routes, Basic includes up to ${ROUTE_USAGE_LIMITS.basic}, and Pro includes unlimited saved routes.`,
+        answer: `Yes. Saved route limits are separate from activity limits. Starter includes up to ${STARTER_ROUTE_LIMIT} saved routes. Pro includes unlimited saved routes. Existing Basic members can save up to ${ROUTE_USAGE_LIMITS.basic} routes.`,
       },
       {
         question: 'Is this a public route planner?',

@@ -61,8 +61,8 @@
         </div>
         } @else {
         <div class="manage-description">
-          <p class="manage-description-main">Your Basic membership gives you room to upload and check your analysis while supporting independent, privacy-first development.</p>
-          <p class="manage-description-help">Your current Basic membership is still available to manage. You can choose a paid Pro upgrade in the billing portal.</p>
+          <p class="manage-description-main">Your Basic membership continues on its current terms.</p>
+          <p class="manage-description-help">Use the billing portal to view invoices, change your payment method, or cancel.</p>
         </div>
         }
 
@@ -109,7 +109,7 @@
 
         <div class="price-section manage-actions">
           <p class="manage-actions-help">Manage billing securely to update your payment method, invoices, and subscription status.</p>
-          <p class="manage-switch-hint">{{ currentRole === 'basic' ? 'Review paid Pro options in the billing portal.' : 'Change between monthly and yearly Pro billing in the billing portal.' }}</p>
+          <p class="manage-switch-hint">{{ currentRole === 'basic' ? 'You can choose a paid Pro upgrade in the billing portal.' : 'Change between monthly and yearly Pro billing in the billing portal.' }}</p>
           @if (currentRole === 'basic') {
           <button mat-flat-button class="qs-mat-primary" (click)="changePlanAndBilling()" [disabled]="isLoading || onboardingBusy">
             @if (isLoading) {
@@ -139,7 +139,7 @@
   <p class="pricing-intro" role="status">That plan option is no longer available. Choose a current option below.</p>
   }
   @if (syncSetup() && products.length === 0) {
-  <p role="status">Pro plans are unavailable right now. Please try again later, or continue with free analysis and Compare.</p>
+  <p role="status">Pro is unavailable right now. Please try again later, or continue with free analysis and Compare.</p>
   }
   <div class="products-grid" [class.sync-products]="syncSetup()">
     @for (product of products; track product.id) {
