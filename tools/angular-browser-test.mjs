@@ -155,6 +155,44 @@ async function connectToPage(debuggerUrl) {
   return { send, evaluate, errors, close: () => socket.close() };
 }
 
+async function waitForChromeExit(stopped, timeout) {
+  let timer;
+  try {
+    return await Promise.race([
+      stopped.then(() => true, () => true),
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), timeout); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function cleanupChrome({ browser, stopped, page, server, profile }, {
+  shutdownTimeout = 3000,
+  remove = rm,
+} = {}) {
+  try {
+    if (browser && stopped) {
+      // Browser.close can disconnect DevTools before its response arrives.
+      if (page) void page.send('Browser.close').catch(() => {});
+      let exited = page && await waitForChromeExit(stopped, shutdownTimeout);
+      for (const signal of ['SIGTERM', 'SIGKILL']) {
+        if (exited) break;
+        browser.kill(signal);
+        exited = await waitForChromeExit(stopped, shutdownTimeout);
+      }
+      if (!exited) throw new Error('Chrome did not exit; its temporary profile was retained');
+    }
+  } finally {
+    page?.close();
+    server.close();
+    server.closeAllConnections();
+  }
+  // Chrome's helper processes can finish writing after the main process exits.
+  // Retry transient ENOTEMPTY/EBUSY errors, but still fail on exhausted retries.
+  await remove(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
+
 async function withChrome(executable, directory, profile, verify) {
   const server = serveBrowserBuild(directory);
   let browser;
@@ -193,12 +231,7 @@ async function withChrome(executable, directory, profile, verify) {
     const version = (await loadDevTools('version')).Browser;
     await verify({ ...page, url, version });
   } finally {
-    page?.close();
-    browser?.kill();
-    if (stopped) await Promise.race([stopped.catch(() => {}), delay(3000, undefined, { ref: false })]);
-    server.close();
-    server.closeAllConnections();
-    await rm(profile, { recursive: true, force: true });
+    await cleanupChrome({ browser, stopped, page, server, profile });
   }
 }
 

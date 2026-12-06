@@ -38,7 +38,7 @@
     "test:emulator-coverage": "node --test tools/functions-emulator-suites.test.mjs",
     "test:delivery-shards": "node --test tools/delivery-test-shards.test.mjs",
     "test:agent-docs": "node --test tools/agent-docs.test.mjs",
-    "test:workflows": "node --test tools/testing-workflow.test.mjs tools/hosting-ticket-tracking.test.mjs tools/angular-build.test.mjs tools/prepare-service-worker-javascript.test.mjs tools/frontend-deferred-load.test.mjs",
+    "test:workflows": "node --test tools/testing-workflow.test.mjs tools/hosting-ticket-tracking.test.mjs tools/angular-build.test.mjs tools/prepare-service-worker-javascript.test.mjs tools/frontend-deferred-load.test.mjs tools/angular-browser-test.test.mjs",
     "test:frontend-config": "node --test tools/frontend-test-config.test.mjs",
     "test:frontend-policy": "node tools/frontend-test-policy-cli.mjs",
     "test:frontend-policy-guards": "node --test tools/frontend-test-policy.test.mjs",
