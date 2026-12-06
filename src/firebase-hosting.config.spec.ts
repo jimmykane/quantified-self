@@ -385,7 +385,7 @@ describe('Firebase Hosting configuration', () => {
     // Benchmark Help covers grouped Min, Avg, and Max ranges and per-device readings (2026-11-19).
     // Activity Help locates the Tracks menu beside Layers above the map (2026-11-19).
     // Activity Help explains automatic display of the sole recorded intensity metric (2026-11-22).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-04');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-06');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -527,19 +527,19 @@ describe('Firebase Hosting configuration', () => {
     // Sync help adds pre-checkout compatibility and whole-batch delivery outcomes (2026-11-14).
     // Shared preferences help replaces the Dashboard-only unit setup prompt (2026-11-15).
     // Final inactivity reminder retains the original deletion deadline (2026-11-18).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-04');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-06');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-04');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
     // The hero preview now names the charts: Training load and recovery (2026-11-10).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-04');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/health`)).toBe('2026-10-15');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features`)).toBe('2026-11-27');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/activity-calendar`)).toBe('2026-11-12');
     // Pricing now explicitly names plans and pricing in its title and heading.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/pricing`)).toBe('2026-12-04');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/pricing`)).toBe('2026-12-06');
     // Published 10.23.0 was created and updated on Nov 11; see docs/public-pricing-prerender.md.
     expect(sitemapLastmodForUrl(`${siteOrigin}/releases`)).toBe('2026-11-11');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/ai-insights`)).toBe('2026-11-01');
@@ -622,7 +622,7 @@ describe('Firebase Hosting configuration', () => {
     // Sync help adds pre-checkout compatibility and whole-batch delivery outcomes (2026-11-14).
     // Shared preferences help replaces the Dashboard-only unit setup prompt (2026-11-15).
     // Final inactivity reminder retains the original deletion deadline (2026-11-18).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-04');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-04');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-04');
     // Inactive Free account notice and retention policy (2026-11-13).

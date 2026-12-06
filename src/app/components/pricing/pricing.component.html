@@ -62,7 +62,7 @@
         } @else {
         <div class="manage-description">
           <p class="manage-description-main">Your Basic membership gives you room to upload and check your analysis while supporting independent, privacy-first development.</p>
-          <p class="manage-description-help">Need more headroom? You can upgrade to Pro instantly from this page or in the billing portal.</p>
+          <p class="manage-description-help">Your current Basic membership is still available to manage. You can choose a paid Pro upgrade in the billing portal.</p>
         </div>
         }
 
@@ -109,7 +109,7 @@
 
         <div class="price-section manage-actions">
           <p class="manage-actions-help">Manage billing securely to update your payment method, invoices, and subscription status.</p>
-          <p class="manage-switch-hint">Switch between Basic and Pro, and change monthly or yearly billing from the billing portal.</p>
+          <p class="manage-switch-hint">{{ currentRole === 'basic' ? 'Review paid Pro options in the billing portal.' : 'Change between monthly and yearly Pro billing in the billing portal.' }}</p>
           @if (currentRole === 'basic') {
           <button mat-flat-button class="qs-mat-primary" (click)="changePlanAndBilling()" [disabled]="isLoading || onboardingBusy">
             @if (isLoading) {
@@ -150,7 +150,7 @@
       <mat-card class="product-card"
         [class.single-price-card]="product.prices?.length === 1"
         [class.current-plan-highlight]="(product.metadata['role'] === 'free' && (!currentRole || currentRole === 'free')) || product.metadata['role'] === currentRole"
-        [class.pro-card]="product.metadata['role'] === 'pro'" [class.basic-card]="product.metadata['role'] === 'basic'"
+        [class.pro-card]="product.metadata['role'] === 'pro'"
         [class.free-card]="product.metadata['role'] === 'free'">
 
       <mat-card-header>
@@ -158,8 +158,6 @@
           <h2 class="plan-title">
           @if (product.metadata['role'] === 'free') {
           Starter
-          } @else if (product.metadata['role'] === 'basic') {
-          Basic
           } @else if (product.metadata['role'] === 'pro') {
           Pro
           } @else {
@@ -169,10 +167,8 @@
         </mat-card-title>
         @if (product.metadata['role'] === 'free') {
         <mat-card-subtitle>Core tools, free forever.</mat-card-subtitle>
-        } @else if (product.metadata['role'] === 'basic') {
-        <mat-card-subtitle>Everything in Starter, with more history and Assistant requests.</mat-card-subtitle>
         } @else if (product.metadata['role'] === 'pro') {
-        <mat-card-subtitle>Everything in Basic, plus automatic imports, sync, and workout delivery.</mat-card-subtitle>
+        <mat-card-subtitle>Everything in Starter, plus unlimited history, automatic imports, sync, and workout delivery.</mat-card-subtitle>
         } @else if (product.description && product.description !== product.name) {
         <mat-card-subtitle>{{ product.description }}</mat-card-subtitle>
         }

@@ -37,7 +37,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const customer = { id: customerId, livemode: false, metadata: { firebaseUID: uid }, email: 'synthetic@example.com' };
     const price = { id: priceId, product: productId, type: mode === 'subscription' ? 'recurring' : 'one_time', active: true,
       unit_amount: 1000, currency: 'eur', recurring: mode === 'subscription' ? { interval: 'month', interval_count: 1 } : null, metadata: { trial_days: '7' } };
-    const product = { id: productId, active: true, metadata: { firebaseRole: 'basic' } as Record<string, string>, name: 'Synthetic billing product',
+    const product = { id: productId, active: true, metadata: { firebaseRole: mode === 'subscription' ? 'pro' : 'basic' } as Record<string, string>, name: 'Synthetic billing product',
       description: null, images: [], tax_code: null };
     const sub = { id: `sub_${uid}`, customer: customerId, status: 'active', created: 100,
       livemode: false, metadata: {}, cancel_at_period_end: false, trial_start: null, trial_end: null, cancel_at: null, canceled_at: null, ended_at: null,
@@ -94,12 +94,11 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await db.doc(`products/${f.product.id}/prices/${f.price.id}`).set(f.price);
     return { ...f.request, price: f.price.id };
   }
-  it.each(['annual to monthly', 'Basic to Pro', 'one-time payment'])('safely switches %s, retaining only one open checkout', async scenario => {
+  it.each(['annual to monthly', 'new Pro price', 'one-time payment'])('safely switches %s, retaining only one open checkout', async scenario => {
     const f = await fixture(scenario === 'one-time payment' ? 'payment' : 'subscription');
     if (scenario === 'annual to monthly') f.price.recurring!.interval = 'year';
     await f.run((await f.admit())!);
     const original = (await db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`).get()).data()!;
-    if (scenario === 'Basic to Pro') f.product.metadata.firebaseRole = 'pro';
     if (scenario === 'annual to monthly') f.price.recurring!.interval = 'month';
     const next = await nextRequest(f, await changePrice(f));
     const expire = f.stripe.checkout.sessions.expire.getMockImplementation()!;
@@ -555,7 +554,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     });
     it('rejects a policy change between preparation and the acceptance transaction', async () => {
       const f = await fixture();
-      const data = { ...f.request, trial_period_days: 7 };
+      const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
       await f.ref.set(data);
       const policyRef = db.doc(BILLING_TRIAL_POLICY_PATH);
       const readPolicy = policyRef.get.bind(policyRef);
@@ -575,10 +574,10 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     });
     it.each(['create', 'reuse', 'replace'])('checks prepared terms when a source request is recreated during %s', async action => {
       const f = await fixture();
-      const originalData = { ...f.request, trial_period_days: 7 };
+      const originalData = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
       await f.ref.set(originalData);
       if (action !== 'create') await f.run((await admitBillingCheckout(db, f.uid, f.requestId, originalData, Timestamp.now()))!);
-      const data = action === 'replace' ? { ...await changePrice(f), trial_period_days: 7 } : originalData;
+      const data = action === 'replace' ? { ...await changePrice(f), trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION } : originalData;
       const selected = action === 'create'
         ? { ref: f.ref, requestId: f.requestId, id: (await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))! }
         : await nextRequest(f, data);
@@ -606,7 +605,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     });
     it('preserves an accepted operation across policy changes and recovery', async () => {
       const f = await fixture();
-      const data = { ...f.request, trial_period_days: 7 };
+      const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
       await f.ref.set(data);
       const lease = await acquireBillingLease(db, `customer:${f.uid}`);
       try {
@@ -620,7 +619,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     });
     it.each(['open', 'expired', 'complete'])('recovers an accepted reused offer after trials are disabled (checkout %s)', async status => {
       const f = await fixture();
-      const data = { ...f.request, trial_period_days: 7 };
+      const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
       await f.ref.set(data);
       await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
       const originalRef = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
@@ -651,7 +650,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     });
     it.each([false, true])('recovers every accepted reuse after another tab selects the same offer (newest first: %s)', async newestFirst => {
       const f = await fixture();
-      const data = { ...f.request, trial_period_days: 7 };
+      const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
       await f.ref.set(data);
       await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
       const older = await nextRequest(f, data), newer = await nextRequest(f, data);
@@ -737,14 +736,14 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   });
   it('creates one durable customer and checkout, retaining automatic tax, promotions and trial policy', async () => {
     const f = await fixture();
-    const data = { ...f.request, trial_period_days: 7 };
+    const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
     await f.ref.set(data);
     const id = await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now());
     await f.run(id!); await f.run(id!);
     expect(f.stripe.customers.create).toHaveBeenCalledTimes(1);
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
     expect(f.stripe.checkout.sessions.create.mock.calls[0][0]).toMatchObject({ customer: f.customerId, allow_promotion_codes: true,
-      automatic_tax: { enabled: true }, payment_method_collection: 'if_required', subscription_data: { billing_mode: { type: 'classic' }, trial_period_days: 7 }, line_items: [{ price: f.price.id, quantity: 1 }] });
+      automatic_tax: { enabled: true }, payment_method_collection: 'always', subscription_data: { billing_mode: { type: 'classic' }, trial_period_days: 7 }, line_items: [{ price: f.price.id, quantity: 1 }] });
     expect((await f.ref.get()).data()).toMatchObject({ sessionId: expect.stringMatching(/^cs_/), url: expect.stringContaining('checkout.stripe.com'), error: null });
     expect((await db.doc(`customers/${f.uid}`).get()).get('stripeId')).toBe(f.customerId);
   });
@@ -767,11 +766,19 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     expect((await f.ref.get()).get('error.code')).toBe('checkout_terms_changed');
     expect((await db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`).get()).exists).toBe(false);
   });
-  it('keeps a Basic trial unchanged even when its price claims a Pro role', async () => {
-    const f = await fixture(); Object.assign(f.price.metadata, { firebaseRole: 'pro' });
-    const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
-    await f.ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
-    expect(f.stripe.checkout.sessions.create.mock.calls[0][0].payment_method_collection).toBe('if_required');
+  it.each([
+    { product: { firebaseRole: 'basic' }, price: { firebaseRole: 'pro' } },
+    { product: { firebaseRole: 'pro' }, price: { firebaseRole: 'basic' } },
+    { product: { role: 'pro' }, price: { firebaseRole: 'pro', role: 'basic' } },
+    { product: {}, price: { firebaseRole: 'pro' } },
+  ])('rejects queued recurring checkout with untrusted Stripe roles %j', async ({ product, price }) => {
+    const f = await fixture();
+    f.product.metadata = product;
+    Object.assign(f.price.metadata, price);
+    await f.run((await f.admit())!);
+    expect(f.stripe.customers.create).not.toHaveBeenCalled();
+    expect(f.stripe.checkout.sessions.create).not.toHaveBeenCalled();
+    expect((await f.ref.get()).get('error.code')).toBe('invalid_request');
   });
   it('does not introduce a trial or change a returning Pro payment', async () => {
     const f = await fixture(); f.product.metadata.firebaseRole = 'pro';
@@ -780,34 +787,23 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     expect(f.stripe.checkout.sessions.create.mock.calls[0][0]).toMatchObject({ payment_method_collection: 'if_required' });
     expect(f.stripe.checkout.sessions.create.mock.calls[0][0].subscription_data.trial_period_days).toBeUndefined();
   });
-  it.each([true, false])('validates updated trial terms before replacing an open session (card required=%s)', async modern => {
+  it('validates trial terms before replacing an open Pro session', async () => {
     const f = await fixture();
-    if (modern) f.product.metadata.firebaseRole = 'pro';
-    const data = { ...f.request, trial_period_days: 7, ...(modern ? { checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION } : {}) };
+    const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
     await f.ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
-    f.product.metadata.firebaseRole = 'pro';
     const operation = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
     const frozen = (await operation.get()).data()!;
-    const next = unique(), ref = db.doc(`customers/${f.uid}/checkout_sessions/${next}`);
-    const other = { ...f.request, trial_period_days: 7, ...(!modern ? { checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION } : {}) };
-    await ref.set(other); await f.run((await admitBillingCheckout(db, f.uid, next, other, Timestamp.now()))!);
-    if (modern) {
-      expect((await ref.get()).get('error.code')).toBe('checkout_terms_changed');
-      expect(f.stripe.checkout.sessions.expire).not.toHaveBeenCalled();
-      expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
-    } else {
-      expect((await ref.get()).get('url')).toBeTruthy();
-      expect(f.stripe.checkout.sessions.expire).toHaveBeenCalledTimes(1);
-      expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(2);
-      expect(f.stripe.checkout.sessions.create.mock.calls[1][0].payment_method_collection).toBe('always');
-    }
+    const next = await nextRequest(f, { ...f.request, trial_period_days: 7 });
+    await f.run(next.id);
+    expect((await next.ref.get()).get('error.code')).toBe('checkout_terms_changed');
+    expect(f.stripe.checkout.sessions.expire).not.toHaveBeenCalled();
+    expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
     expect((await operation.get()).get('params')).toEqual(frozen.params);
     expect((await operation.get()).get('key')).toEqual(frozen.key);
   });
-  it.each([true, false])('retries the original trial operation unchanged across a policy rollout (new offer=%s)', async modern => {
+  it('retries the original Pro trial operation unchanged across a trial policy update', async () => {
     const f = await fixture();
-    if (modern) f.product.metadata.firebaseRole = 'pro';
-    const data = { ...f.request, trial_period_days: 7, ...(modern ? { checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION } : {}) };
+    const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
     await f.ref.set(data);
     const create = f.stripe.checkout.sessions.create.getMockImplementation()!;
     f.stripe.checkout.sessions.create.mockImplementationOnce(async (...args) => { await create(...args); throw new Error('lost response'); });
@@ -815,21 +811,21 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await expect(f.run(id)).rejects.toThrow();
     const ref = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
     const original = (await ref.get()).data();
-    f.product.metadata.firebaseRole = 'pro';
+    await db.doc(BILLING_TRIAL_POLICY_PATH).set({ revision: 1, basicTrialDays: null, proTrialDays: 0 });
     await f.readyRetry(id); await f.run(id);
     expect(f.stripe.checkout.sessions.create.mock.calls[0]).toEqual(f.stripe.checkout.sessions.create.mock.calls[1]);
-    expect(f.stripe.checkout.sessions.create.mock.calls[1][0].payment_method_collection).toBe(modern ? 'always' : 'if_required');
+    expect(f.stripe.checkout.sessions.create.mock.calls[1][0].payment_method_collection).toBe('always');
     expect((await ref.get()).get('params')).toEqual(original!.params);
-    expect((await ref.get()).get('key')).toBe(original!.key);
+    expect((await ref.get()).get('key')).toEqual(original!.key);
     expect((await f.ref.get()).get('sessionId')).toBeTruthy();
   });
-  it.each(['basic', 'pro'])('reuses the same modern %s trial offer without another Stripe create', async role => {
-    const f = await fixture(); f.product.metadata.firebaseRole = role;
+  it('reuses the same modern Pro trial offer without another Stripe create', async () => {
+    const f = await fixture();
     const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
     await f.ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
-    const next = unique(), ref = db.doc(`customers/${f.uid}/checkout_sessions/${next}`);
-    await ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, next, data, Timestamp.now()))!);
-    expect((await ref.get()).get('url')).toBeTruthy();
+    const next = await nextRequest(f, data);
+    await f.run(next.id);
+    expect((await next.ref.get()).get('url')).toBeTruthy();
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
   });
   it.each([[0, 7], [7, 0], [7, 14]])('replaces a checkout after validated trial length changes from %s to %s days', async (before, after) => {
@@ -850,16 +846,34 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     expect((await operation.get()).get('key')).toEqual(original!.key);
     expect([...f.sessions.values()][0].status).toBe('expired');
   });
-  it('replaces a card-required Pro trial after the trusted product becomes Basic', async () => {
-    const f = await fixture(); f.product.metadata.firebaseRole = 'pro';
-    const data = { ...f.request, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION, trial_period_days: 7 };
-    await f.ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
+  it.each(['reserved', 'issued', 'reuse receipt'])('rejects recovery of a Basic offer with a %s journal', async phase => {
+    const f = await fixture();
+    const id = (await f.admit())!;
+    const operationRef = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
+    if (phase === 'reserved') {
+      f.stripe.checkout.sessions.create.mockRejectedValueOnce(new Error('uncertain provider response'));
+      await expect(f.run(id)).rejects.toThrow();
+      await f.readyRetry(id);
+    } else {
+      await f.run(id);
+    }
+    const original = (await operationRef.get()).data()!;
+    let requestId = f.requestId;
+    if (phase === 'reuse receipt') {
+      const next = await nextRequest(f);
+      await f.run(next.id);
+      requestId = next.requestId;
+    }
     f.product.metadata.firebaseRole = 'basic';
-    const next = unique(), ref = db.doc(`customers/${f.uid}/checkout_sessions/${next}`);
-    await ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, next, data, Timestamp.now()))!);
-    expect((await ref.get()).get('url')).toBeTruthy();
-    expect(f.stripe.checkout.sessions.expire).toHaveBeenCalledTimes(1);
-    expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(2);
+    const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+    try {
+      await expect(createBillingCheckout(f.ctx, lease, f.uid, requestId, f.request))
+        .rejects.toMatchObject({ code: 'invalid_request' });
+    } finally { await releaseBillingLease(db, lease); }
+    expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
+    expect(f.stripe.checkout.sessions.expire).not.toHaveBeenCalled();
+    expect((await operationRef.get()).get('params')).toEqual(original.params);
+    expect((await operationRef.get()).get('key')).toBe(original.key);
   });
   it.each(['canceled', 'past_due'])('rechecks %s subscription history before reusing an open trial', async status => {
     const f = await fixture(); f.product.metadata.firebaseRole = 'pro';

@@ -45,9 +45,7 @@
                   }
                   @if (price.trialDays !== null) {
                     <p class="trial-offer-copy">{{ price.trialDays }}-day free trial for eligible new members.
-                      @if (plan.role === 'pro') {
-                        Payment method required. Then renews at the price above until canceled. Cancel before your trial ends to avoid payment.
-                      } @else { No card needed. }
+                      Payment method required. Then renews at the price above until canceled. Cancel before your trial ends to avoid payment.
                     </p>
                   } @else if (plan.role === 'free') {
                     <p class="trial-offer-copy">No card needed.</p>
@@ -55,7 +53,7 @@
                   @if (plan.role === 'pro') {
                     <button mat-flat-button type="button" class="plan-cta qs-mat-primary" [attr.data-plan-role]="plan.role" [attr.data-price-id]="price.id" [attr.aria-label]="plan.title + ': Get Started, ' + price.ctaLabel" (click)="continueToMembership(price.id)">Get Started</button>
                   } @else {
-                    <button mat-stroked-button type="button" class="plan-cta" [attr.data-plan-role]="plan.role" [attr.data-price-id]="price.id" [attr.aria-label]="plan.title + ': ' + (plan.role === 'free' ? price.ctaLabel : 'Choose Basic, ' + price.ctaLabel)" (click)="continueToMembership(plan.role === 'free' ? undefined : price.id)">{{ plan.role === 'free' ? 'Start Free' : 'Choose Basic' }}</button>
+                    <button mat-stroked-button type="button" class="plan-cta" [attr.data-plan-role]="plan.role" [attr.data-price-id]="price.id" [attr.aria-label]="plan.title + ': ' + price.ctaLabel" (click)="continueToMembership()">Start Free</button>
                   }
                 </div>
               }
@@ -85,16 +83,16 @@
   }
   <section class="plan-details" aria-labelledby="included-heading">
     <h2 id="included-heading">Included on every plan</h2>
-    <p class="section-intro">Starter includes the tools below. Basic adds more history and customization; Pro adds connected services.</p>
+    <p class="section-intro">Starter includes the core tools below for free.</p>
     <div class="plan-capabilities">@for (feature of sharedFeatures; track feature.title) {
       <article><mat-icon aria-hidden="true">{{ feature.icon }}</mat-icon><div><h3>{{ feature.title }}</h3><p>{{ feature.copy }}</p><a mat-button [routerLink]="feature.path" [attr.aria-label]="'Learn more about ' + feature.title">Learn more<mat-icon iconPositionEnd>arrow_forward</mat-icon></a></div></article>
     }</div>
   </section>
-  <section class="plan-details" aria-label="What paid plans add">
-    <h2>What paid plans add</h2>
+  <section class="plan-details" aria-label="What Pro adds">
+    <h2>What Pro adds</h2>
     <div class="plan-capabilities plan-capabilities--paid">
-      <article><mat-icon aria-hidden="true">layers</mat-icon><div><h3>Basic: more history and customization</h3><p>Everything in Starter, with higher activity, saved-route and Assistant allowances, plus custom chart watermark text.</p></div></article>
-      <article><mat-icon aria-hidden="true">sync</mat-icon><div><h3>Pro: connected services</h3><p>Everything in Basic, plus Garmin, Suunto, COROS, and Wahoo workflows, supported history imports, and compatible activity, route, and workout delivery.</p></div></article>
+      <article><mat-icon aria-hidden="true">layers</mat-icon><div><h3>More history and customization</h3><p>Unlimited activities and saved routes, a higher Assistant allowance, and custom chart watermark text.</p></div></article>
+      <article><mat-icon aria-hidden="true">sync</mat-icon><div><h3>Connected services</h3><p>Garmin, Suunto, COROS, and Wahoo workflows, supported history imports, and compatible activity, route, and workout delivery.</p></div></article>
     </div>
   </section>
   <section class="plan-faq" aria-labelledby="faq-heading">

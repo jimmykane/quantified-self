@@ -80,74 +80,36 @@ test('sanitizes pricing documents to the exact public rendering fields', () => {
   assert.equal('internal_note' in price.metadata, false);
 });
 
-test('rejects a snapshot that cannot render both paid public memberships', () => {
-  assert.throws(
-    () => buildPublicPricingSnapshot([{ active: true, prices: [] }]),
-    /Basic or Pro recurring price/,
-  );
+const proPrice = {
+  active: true,
+  type: 'recurring',
+  interval: 'month',
+  currency: 'usd',
+  unit_amount: 500,
+};
+const pro = { id: 'pro', active: true, metadata: { firebaseRole: 'pro' }, prices: [proPrice] };
+const basic = { id: 'basic', active: true, metadata: { firebaseRole: 'basic' }, prices: [proPrice] };
+
+test('only includes renderable Pro offers in a Pro-only or mixed source catalog', () => {
+  const withConflicts = { ...pro, prices: [proPrice, { ...proPrice, metadata: { firebaseRole: 'basic' } }] };
+  assert.deepEqual(buildPublicPricingSnapshot([withConflicts]).products, [pro]);
+  assert.deepEqual(buildPublicPricingSnapshot([basic, withConflicts]).products, [pro]);
 });
 
-test('rejects inactive or non-renderable paid prices instead of publishing an empty paid catalog', () => {
-  const basicPrice = {
-    active: true,
-    type: 'recurring',
-    interval: 'month',
-    currency: 'usd',
-    unit_amount: 500,
-    metadata: { firebaseRole: 'basic' },
-  };
-  const proPrice = {
-    ...basicPrice,
-    metadata: { firebaseRole: 'pro' },
-  };
-
-  assert.throws(
-    () => buildPublicPricingSnapshot([
-      { active: false, prices: [basicPrice] },
-      { active: true, prices: [proPrice] },
-    ]),
-    /Basic or Pro recurring price/,
-  );
-  assert.throws(
-    () => buildPublicPricingSnapshot([
-      { active: true, prices: [{ ...basicPrice, unit_amount: 0 }] },
-      { active: true, prices: [proPrice] },
-    ]),
-    /Basic or Pro recurring price/,
-  );
-  assert.throws(
-    () => buildPublicPricingSnapshot([
-      { active: true, prices: [{ ...basicPrice, currency: 'invalid' }] },
-      { active: true, prices: [proPrice] },
-    ]),
-    /Basic or Pro recurring price/,
-  );
-});
-
-test('uses price-level roles with the same precedence as the rendered catalog', () => {
-  const basicPrice = {
-    active: true,
-    type: 'recurring',
-    interval: 'month',
-    currency: 'usd',
-    unit_amount: 500,
-    metadata: { firebaseRole: 'basic' },
-  };
-
-  assert.throws(
-    () => buildPublicPricingSnapshot([{ active: true, role: 'pro', prices: [basicPrice] }]),
-    /Basic or Pro recurring price/,
-  );
-  assert.doesNotThrow(() => buildPublicPricingSnapshot([
-    { active: true, role: 'pro', prices: [basicPrice] },
-    {
-      active: true,
-      prices: [{
-        ...basicPrice,
-        metadata: { firebaseRole: 'pro' },
-      }],
-    },
-  ]));
+test('rejects a snapshot without an active renderable Pro offer', () => {
+  for (const product of [
+    basic,
+    { ...basic, prices: [{ ...proPrice, metadata: { firebaseRole: 'pro' } }] },
+    { ...pro, active: false },
+    { ...pro, prices: [] },
+    { ...pro, prices: [{ ...proPrice, active: false }] },
+    { ...pro, prices: [{ ...proPrice, unit_amount: 0 }] },
+    { ...pro, prices: [{ ...proPrice, currency: 'invalid' }] },
+    { ...pro, prices: [{ ...proPrice, metadata: { firebaseRole: 'pro', role: 'basic' } }] },
+    { ...pro, metadata: {}, prices: [{ ...proPrice, metadata: { firebaseRole: 'pro' } }] },
+  ]) {
+    assert.throws(() => buildPublicPricingSnapshot([product]), /active Pro recurring price/);
+  }
 });
 
 test('follows pagination and fetches active nested prices from the public catalog', async () => {
@@ -158,6 +120,7 @@ test('follows pagination and fetches active nested prices from the public catalo
   const proProduct = firestoreDocument('membership-pro', {
     active: { booleanValue: true },
     name: stringValue('Membership Pro'),
+    metadata: { mapValue: { fields: { firebaseRole: stringValue('pro') } } },
   });
   const calls = [];
   const fetchImpl = async url => {

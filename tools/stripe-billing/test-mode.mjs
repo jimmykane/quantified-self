@@ -1,6 +1,6 @@
 // Explicit local/test-mode fixture driver. No production project or credential input.
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync, existsSync, openSync, closeSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, openSync, closeSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -8,7 +8,9 @@ import { root, readLocalEnvironment, project } from './local.mjs';
 import { assertProTrialCheckout } from './test-mode-verification.mjs';
 Object.assign(process.env, readLocalEnvironment());
 // Fixture evidence is one local journal; reject overlapping driver processes.
-const lockFile = resolve(root, '.local/stripe-billing/fixture-driver.lock');
+const fixtureDirectory = resolve(root, '.local/stripe-billing');
+mkdirSync(fixtureDirectory, { recursive: true, mode: 0o700 });
+const lockFile = resolve(fixtureDirectory, 'fixture-driver.lock');
 try { closeSync(openSync(lockFile, 'wx', 0o600)); }
 catch { throw new Error('A fixture driver is already running. Run commands sequentially; remove a stale local lock only after verifying that no driver remains.'); }
 process.once('exit', () => unlinkSync(lockFile));
@@ -18,7 +20,7 @@ const app = admin.initializeApp({ projectId: project }); const db = app.firestor
 db.settings({ ignoreUndefinedProperties: true });
 const Stripe = require('stripe');
 const stripe = new Stripe(process.env.STRIPE_BILLING_KEY, { apiVersion: '2026-07-29.dahlia', timeout: 20000 });
-const stateFile = resolve(root, '.local/stripe-billing/fixtures.json');
+const stateFile = resolve(fixtureDirectory, 'fixtures.json');
 const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : { run: randomUUID().replaceAll('-', ''), users: {}, results: [] };
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 2), { mode: 0o600 });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -67,6 +69,13 @@ async function seed() {
     const promotion = await stripe.promotionCodes.create({ promotion: { type: 'coupon', coupon: coupon.id }, code: `QSTEST${state.run.slice(0, 10)}` });
     state.prices = { monthly, yearly, once }; state.products = [basic, pro]; state.promotion = promotion.code; save();
   }
+  if (!state.prices.proMonthly) {
+    const pro = state.products.find(product => product.metadata.firebaseRole === 'pro');
+    assert.ok(pro, 'Seed a synthetic Pro product first.');
+    state.prices.proMonthly = await stripe.prices.create({ product: pro.id, unit_amount: 1000, currency: 'eur',
+      recurring: { interval: 'month' }, tax_behavior: 'exclusive' });
+    save();
+  }
   if (!state.prices.proTrial) {
     const pro = state.products.find(product => product.metadata.firebaseRole === 'pro');
     assert.ok(pro, 'Seed a synthetic Pro product first.');
@@ -85,24 +94,34 @@ async function seed() {
   for (const projection of [...state.products.map(productProjection), ...Object.values(state.prices).flatMap(priceProjections)]) await db.doc(projection.path).set(projection.data);
   console.log('Synthetic test catalog and local admission seeded.');
 }
-async function checkout(label, mode, trial, yearly = false) {
-  assert.ok(!trial || mode === 'subscription', 'A trial requires subscription mode.');
-  assert.ok(!yearly || trial, 'The yearly trial fixture requires --trial.');
-  const trialPrice = yearly ? state.prices.proTrialYearly : state.prices.proTrial;
-  assert.ok(!trial || trialPrice, 'Run seed to create the Pro trial fixture.');
-  const fixture = await user(label, trial); const requestId = randomUUID().replaceAll('-', '');
-  assert.ok(!trial || fixture.clockId, 'Use a fresh trial label to create a test-clock customer.');
-  const data = { price: mode === 'payment' ? state.prices.once.id : trial ? trialPrice.id : state.prices.monthly.id, mode,
+function checkoutRequest(fixture, price, mode) {
+  return { price, mode,
     success_url: 'http://127.0.0.1:4210/payment/success', cancel_url: 'http://127.0.0.1:4210/payment/cancel',
     allow_promotion_codes: true, automatic_tax: { enabled: true }, metadata: { firebaseUID: fixture.uid },
-    checkout_terms_version: 'pro-trial-payment-method-v1',
-    ...(trial ? { trial_period_days: 7, payment_method_collection: 'if_required' } : {}) };
+    checkout_terms_version: 'pro-trial-payment-method-v1' };
+}
+
+async function submitCheckout(fixture, requestId, data) {
   // Authenticated REST create exercises the deployed emulator Rules as a cached client would.
   const field = value => typeof value === 'string' ? { stringValue: value } : typeof value === 'boolean' ? { booleanValue: value }
     : typeof value === 'number' ? { integerValue: String(value) } : { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, field(v)])) } };
-  const response = await fetch(`http://127.0.0.1:8181/v1/projects/${project}/databases/(default)/documents/customers/${fixture.uid}/checkout_sessions?documentId=${requestId}`, {
+  return fetch(`http://127.0.0.1:8181/v1/projects/${project}/databases/(default)/documents/customers/${fixture.uid}/checkout_sessions?documentId=${requestId}`, {
     method: 'POST', headers: { Authorization: `Bearer ${await token(fixture)}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, field(v)])) }) });
+}
+
+async function checkout(label, mode, trial, yearly = false) {
+  assert.ok(!trial || mode === 'subscription', 'A trial requires subscription mode.');
+  assert.ok(!yearly || mode === 'subscription', 'Yearly billing requires subscription mode.');
+  const price = mode === 'payment' ? state.prices.once
+    : yearly ? (trial ? state.prices.proTrialYearly : state.prices.yearly)
+      : (trial ? state.prices.proTrial : state.prices.proMonthly);
+  assert.ok(price, 'Run seed for the requested test price.');
+  const fixture = await user(label, trial); const requestId = randomUUID().replaceAll('-', '');
+  assert.ok(!trial || fixture.clockId, 'Use a fresh trial label to create a test-clock customer.');
+  const data = { ...checkoutRequest(fixture, price.id, mode),
+    ...(trial ? { trial_period_days: 7, payment_method_collection: 'if_required' } : {}) };
+  const response = await submitCheckout(fixture, requestId, data);
   if (!response.ok) throw new Error(`Checkout request rejected: ${response.status}`);
   const result = await until(async () => (await db.doc(`customers/${fixture.uid}/checkout_sessions/${requestId}`).get()).data(), value => value?.url || value?.error, 'checkout');
   if (result.error) throw new Error(`Checkout failed: ${result.error.code}`);
@@ -124,7 +143,7 @@ async function verify(label) {
     const proTrial = [state.prices.proTrial?.id, state.prices.proTrialYearly?.id].includes(request.get('price'))
       && request.get('trial_period_days') > 0;
     const sub = await until(async () => (await db.doc(`customers/${fixture.uid}/subscriptions/${session.subscription}`).get()).data(), value => ['active', 'trialing'].includes(value?.status), 'subscription synchronization');
-    const role = proTrial ? 'pro' : 'basic';
+    const role = 'pro';
     assert.equal(sub.role, role); assert.ok(sub.current_period_end?.toMillis() > 0);
     if (proTrial) {
       const subscription = await stripe.subscriptions.retrieve(session.subscription);
@@ -296,9 +315,40 @@ async function switchCheckout(label) {
   assert.ok(all.data.every(session => !session.subscription && !session.payment_intent));
   const jobs = await db.collection('stripeBillingJobs').where('uid', '==', fixture.uid).get();
   assert.ok(jobs.docs.filter(job => job.get('kind') === 'checkout').every(job => job.get('state') === 'done'));
-  state.results.push({ case: 'annual/monthly, same offer, Pro/Basic and one-time checkout switching; no payment',
+  state.results.push({ case: 'annual/monthly, same offer and one-time checkout switching; no payment',
     passedAt: new Date().toISOString() }); save();
   console.log('Verified Stripe test-mode switching: previous sessions expired, same offer reused, one open session, no payment.');
+}
+
+async function verifySalesCutoff(label) {
+  assert.ok(!state.users[label], 'Use a fresh synthetic label for the cutoff flow.');
+  const fixture = await user(label);
+  const legacyRequest = checkoutRequest(fixture, state.prices.monthly.id, 'subscription');
+  const denied = await submitCheckout(fixture, randomUUID().replaceAll('-', ''), legacyRequest);
+  assert.equal(denied.status, 403, 'Rules must reject an active Basic price.');
+
+  // Reproduce a still-open URL issued by Stripe before the cutover. This uses
+  // only this run's synthetic Basic test price and never completes payment.
+  const legacy = await stripe.checkout.sessions.create({ mode: 'subscription',
+    line_items: [{ price: legacyRequest.price, quantity: 1 }],
+    success_url: legacyRequest.success_url, cancel_url: legacyRequest.cancel_url });
+  assert.equal(legacy.livemode, false);
+  assert.equal(legacy.status, 'open');
+  await stripe.checkout.sessions.expire(legacy.id);
+  assert.equal((await stripe.checkout.sessions.retrieve(legacy.id)).status, 'expired');
+
+  await checkout(label, 'subscription', false);
+  const monthly = await stripe.checkout.sessions.retrieve(fixture.checkout.sessionId);
+  assert.equal(monthly.status, 'open');
+  await checkout(label, 'subscription', false, true);
+  const yearly = await stripe.checkout.sessions.retrieve(fixture.checkout.sessionId);
+  assert.equal(yearly.status, 'open');
+  const prices = await stripe.checkout.sessions.listLineItems(yearly.id);
+  assert.equal(prices.data[0]?.price?.id, state.prices.yearly.id);
+  assert.equal((await stripe.checkout.sessions.retrieve(monthly.id)).status, 'expired');
+  state.results.push({ case: 'Basic checkout denied, legacy link expired, monthly and yearly Pro open in sequence',
+    passedAt: new Date().toISOString() }); save();
+  console.log('Verified the Basic sales cutoff and both Pro prices in Stripe test mode.');
 }
 
 async function retryCheckout(label) {
@@ -325,8 +375,9 @@ try {
   else if (command === 'lifecycle') await lifecycle();
   else if (command === 'policy') await policy(label);
   else if (command === 'switch-checkout') await switchCheckout(label);
+  else if (command === 'sales-cutoff') await verifySalesCutoff(label);
   else if (command === 'retry') await retryCheckout(label);
-  else throw new Error('Use seed, checkout LABEL [subscription|payment] [--trial [--yearly]], verify LABEL, policy LABEL, lifecycle, switch-checkout FRESH_LABEL, or retry LABEL.');
+  else throw new Error('Use seed, checkout LABEL [subscription|payment] [--trial] [--yearly], verify LABEL, policy LABEL, lifecycle, switch-checkout FRESH_LABEL, sales-cutoff FRESH_LABEL, or retry LABEL.');
 } catch (error) {
   // Fixed test-driver messages contain no provider bodies, credentials or customer data.
   if (error.type?.startsWith('Stripe')) console.error(`Stripe test fixture failed (${error.type}, ${error.code ?? 'no_code'}, parameter ${error.param ?? 'none'}).`);

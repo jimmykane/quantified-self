@@ -61,10 +61,10 @@ Entrypoint verification compares each isolated handler's endpoint and trigger me
 
 ## Admin introductory trial policy
 
-**Admin → Billing policy** (`/admin/billing`) controls new Basic and Pro introductory offers independently.
-Each plan supports **Off**, **7**, **14**, or **30 days**, across monthly and yearly billing.
+**Admin → Billing policy** (`/admin/billing`) controls Pro introductory offers across monthly and yearly billing.
+Available settings are **Off**, **7**, **14**, or **30 days**. The legacy Basic field remains in the policy and its audit history.
 **Use price settings** preserves each active price's existing `trial_days` metadata; the initial absent policy
-uses that behavior for both plans. Shipping this feature does not turn trials off or alter Stripe products.
+uses that behavior.
 
 The public `configuration/billingTrials` document contains only `basicTrialDays`, `proTrialDays`, `revision`
 and `updatedAt`. Null means use price settings; zero disables introductory trials. A single client Firestore
@@ -124,7 +124,7 @@ in the demo emulators verify outgoing parameters and durable behavior, not live 
 
 New ordinary Pro trial Checkouts use Stripe `payment_method_collection: 'always'`. This collects a reusable payment method before the free trial starts, without charging the subscription during the trial. It does not restrict the customer to credit cards: eligible debit cards and other dynamically enabled Stripe payment methods remain available. It cannot guarantee that a later payment succeeds. See [Stripe Checkout trials](https://docs.stripe.com/payments/checkout/free-trials) and the [Checkout API](https://docs.stripe.com/api/checkout/sessions/create#create_checkout_session-payment_method_collection).
 
-The worker determines Pro from the retrieved product's `metadata.firebaseRole ?? metadata.role`, and trial length from the current introductory trial policy, using the retrieved price only when that plan uses price settings. Browser/price role claims cannot choose the policy. Only an eligible, explicitly requested new Pro trial changes to `always`; Basic trials, non-trial subscriptions, one-time payments, gifts and existing subscriptions retain their prior behavior. Promotions and automatic tax remain enabled; a discount does not waive payment-method collection on a new Pro trial.
+The worker determines Pro from the retrieved product's `metadata.firebaseRole ?? metadata.role`, and trial length from the current introductory trial policy, using the retrieved price only when that plan uses price settings. Browser/price role claims cannot choose the policy. An eligible, explicitly requested new Pro trial uses `always`. Non-trial checkout, one-time payments and existing subscriptions, trials and gifts retain their prior behavior. Promotions and automatic tax remain enabled; a discount does not waive payment-method collection on a new Pro trial.
 
 The current app adds `checkout_terms_version: 'pro-trial-payment-method-v1'` to immutable requests after showing the updated offer. This is a client offer-version acknowledgement, not a new tracking event, policy consent checkbox, or authority to set Stripe parameters. Rules and native validation allow only that exact optional value. An older cached client remains readable/admissible but a new Pro trial fails safely with `checkout_terms_changed` before any Checkout operation is reserved or Session is created. It asks the member to refresh and review the new terms. The legacy browser `payment_method_collection: 'if_required'` field remains an accepted compatibility hint; the server alone chooses collection policy and never forwards the offer-version field to Stripe.
 
@@ -165,6 +165,48 @@ Expected worker contention (`billing_busy`) commits a successor generation in th
 Auth cleanup and customer-document deletion call the same idempotent staging helper. It captures remote IDs before customer-root cleanup, sets a deletion fence, and queues deletion under the same customer lease. The outbox also retains those IDs: a late deletion event cannot lose its customer identity when the worker removes the private account journal. Completion checks every admitted identity atomically. Duplicate lifecycle events preserve pending/terminal retry budgets; exhausted deletion requires explicit replay, while a completed deletion can reopen for a newly discovered identity or later Auth cleanup. The existing Auth cleanup retains the customer root and retries if billing admission fails, while allowing unrelated cleanup stages to continue. Both event orderings work. A customer accepted during deletion is retained only in the private operation journal long enough to delete that exact remote customer. Recovery checks processor ownership and the lease before each Stripe call. Normal workers cannot recreate public data. Cleanup removes associated jobs, dead letters and operations recursively, including the deletion receipt after Auth deletion. It does not wait for TTL. Already-enqueued Cloud Tasks become harmless no-ops when their job disappears; Cloud Tasks drains them. Removing only a customer document retains a private deletion fence until reviewed, preventing automatic recreation while the Auth account still exists.
 
 After confirmed remote customer deletion, cleanup cancels any surviving active/trialing subscription documents for an existing app account. This covers customer-root deletion that leaves descendants behind. The transaction checks the user-deletion guard, lease, processor ownership and replacement customer bindings; it updates existing subscription documents without recreating the customer root. Pages are bounded at 100 subscriptions and continue through the retained deletion job. The existing subscription trigger remains responsible for claims, grace periods and emails. Auth cleanup skips these public writes and removes the account tree through its existing cleanup path.
+
+## Closing Basic to new sales
+
+Starter signup stays free. New recurring checkout requires a trusted Stripe Pro product. Firestore Rules validate the
+server-written product and price documents, and the worker independently checks the Stripe price and product before it
+can create or return any subscription Checkout Session, including a retry or reused session. Product metadata determines
+the entitlement. Each role field present on a price must agree with Pro. The request contract and one-time payment path
+are unchanged. Existing Basic subscriptions retain renewals, trial or gift terms, feature access, and billing management.
+A member can opt into a paid Pro upgrade from the existing portal.
+
+After specific production approval, use the following order for [#1093](https://github.com/jimmykane/quantified-self/issues/1093):
+
+1. Confirm native ownership, the Basic/Pro price IDs, portal configurations used by both callable names and the
+   hosted Help link, active payment links, in-flight jobs, and scheduled changes. Record the initial state. Review
+   any previously accepted move into Basic without changing customer-selected terms during the inventory.
+2. Pause new app billing requests through `configuration/stripeBilling.requestsEnabled`. Leave webhook processing
+   enabled. Remove Basic portal switch destinations and deactivate Basic payment links. Retain the Pro destinations
+   and existing cancellation, payment method and invoice controls. Verify the Basic-to-Pro option in the sandbox
+   before applying the live configuration.
+3. Drain already-admitted work. Match ambiguous responses to the original customer and operation key using the
+   existing reconciliation procedure. Never clear a reservation or create a replacement solely because a provider
+   reply was lost. Reconcile completed checkouts into the Basic inventory. Expire each open Checkout Session
+   containing a retired Basic price, then archive only the Basic prices. Verify that outstanding URLs and previously
+   opened portal sessions cannot complete a move into Basic. Preserve the products and billing history.
+4. Deploy the approved checkout worker and Rules before the Hosting release. Read back the catalog projections and
+   verify legacy Basic renewal and management, both Pro intervals, and the stale Basic denial. Restore approved
+   admission, record the UTC cutoff and aggregate evidence on the issue, then hand off to stage 2. If the readback
+   or reconciliation fails, keep the cutoff open and resolve the discrepancy before reopening the affected path.
+
+For the approved production targets in step 4, run these commands from the verified release checkout:
+
+```sh
+npm run firebase -- deploy --only functions:processStripeBillingTask --project quantified-self-io
+npm run firebase -- deploy --only firestore:rules --project quantified-self-io
+npm run build-production
+npm run firebase -- deploy --only hosting:production --project quantified-self-io
+```
+
+Monitoring coverage is **unchanged**. The cutover uses the existing billing job, lease, retry and dead-letter paths.
+A worker rejection of a retired offer uses the existing safe invalid-request result and checkout/terminal counters.
+Review actionable backlog and unexpected churn in these counters around cutoff. Source monitoring and production
+activation evidence are tracked separately in [#921](https://github.com/jimmykane/quantified-self/issues/921).
 
 ## Existing subscription policy
 
@@ -221,7 +263,7 @@ committed processing; expected completed/expired/superseded requests count as sk
 entrypoint, MCP or Training surface is added. Release requires the existing worker `processStripeBillingTask` and the
 frontend; the current Rules already reject client-supplied status/result fields. Local implementation authorizes no deploy.
 
-Emulator regressions cover annual/monthly and Basic/Pro switching, one-time payments, same-offer reuse, concurrent tabs,
+Emulator regressions cover switching Pro billing intervals, retired Basic checkout, one-time payments, same-offer reuse, concurrent tabs,
 late retries, lost reservation/expiry/create replies, completed-session races, invalid offers, returning canceled subscriptions,
 retry exhaustion and account deletion. To verify the real Stripe expiry contract without charging anything, run
 `node tools/stripe-billing/test-mode.mjs switch-checkout FRESH_LABEL` after `seed` in the existing local sandbox. The
@@ -285,6 +327,7 @@ node tools/stripe-billing/test-mode.mjs checkout trial subscription --trial
 node tools/stripe-billing/test-mode.mjs checkout trial-yearly subscription --trial --yearly
 node tools/stripe-billing/test-mode.mjs checkout once payment
 node tools/stripe-billing/test-mode.mjs lifecycle
+node tools/stripe-billing/test-mode.mjs sales-cutoff FRESH_LABEL
 ```
 
 Catalog seeding is bounded to 100 prices and refuses a partial seed. The launcher also supports `exec '<local test command>'` for a bounded emulator run. Unit/emulator tests use injected Stripe mocks and no credentials; actual fake-payment validation separately uses Stripe test mode. Neither local task HTTP success nor offline tests establish production IAM/Cloud Tasks readiness.

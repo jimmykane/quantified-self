@@ -603,7 +603,7 @@ Review Privacy, Data Availability, and Terms & Subscription separately. Analytic
 
 With **Analyze my training**, accept the required policies and select **Choose a plan**. Select **Continue with Starter** to open Dashboard and upload your first activity for free, or choose a paid plan. If you already have paid access, you go straight to Dashboard.
 
-**Sync between services** takes Starter and Basic members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
+**Sync between services** takes Starter members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. Existing Basic members can choose a paid Pro upgrade through the billing portal. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
 
 The sync guides' **Start Setup** action opens Connections. If sign-in or onboarding is required, complete it to resume setup. Sync setup offers Pro plan selection if you do not already have Pro access; existing Pro members continue to Connections. Provider connections require Pro. Opening setup does not connect a provider or enable automatic sync; you choose those actions in Connections.
 
@@ -1306,17 +1306,10 @@ If you are already signed in, use the usual billing button in [Membership](/subs
 - Up to **${ASSISTANT_REQUEST_LIMITS.free}** built-in Assistant requests per calendar month
 - Free permission-scoped MCP connections, including approval-gated Training plan and workout changes
 
-### Basic
-
-- Everything in Starter
-- Up to **${getNumberFormatter('en-US').format(USAGE_LIMITS.basic)} activities**
-- Up to **${ROUTE_USAGE_LIMITS.basic} saved routes**
-- Up to **${ASSISTANT_REQUEST_LIMITS.basic}** built-in Assistant requests per billing period
-- Paid-only chart customization such as custom watermark text
-
 ### Pro
 
-- Everything in Basic
+- Everything in Starter
+- Custom chart watermark text
 - **Unlimited activities**
 - **Unlimited saved routes**
 - Up to **${ASSISTANT_REQUEST_LIMITS.pro}** built-in Assistant requests per billing period
@@ -1325,6 +1318,16 @@ If you are already signed in, use the usual billing button in [Membership](/subs
 - History import workflows (provider limits still apply)
 - Suunto FIT activity upload and GPX/FIT route upload tools
 - COROS FIT activity upload tool
+
+### Existing Basic memberships
+
+Basic is closed to new subscriptions. Current Basic members can keep managing their subscription in Membership or choose a paid upgrade to Pro in the Stripe portal.
+
+- Everything in Starter
+- Up to **${getNumberFormatter('en-US').format(USAGE_LIMITS.basic)} activities**
+- Up to **${ROUTE_USAGE_LIMITS.basic} saved routes**
+- Up to **${ASSISTANT_REQUEST_LIMITS.basic}** built-in Assistant requests per billing period
+- Paid-only chart customization such as custom watermark text
 
 ## Feature access by area
 
@@ -1345,22 +1348,22 @@ If you are already signed in, use the usual billing button in [Membership](/subs
 - Paid plans renew automatically until you cancel.
 - You can manage billing from the subscription area.
 - During billing maintenance, new checkout and portal requests are temporarily paused. Existing subscriptions continue billing normally. Wait for billing to reopen before trying again.
-- If you return from an unfinished checkout, you can choose a different plan or billing interval. **Updating your checkout…** means the old payment link is being closed before the new one opens. Choosing the same offer resumes its existing checkout. If a checkout expires, choose the offer again to start a new checkout.
+- If you return from an unfinished Pro checkout, you can choose a different billing interval. **Updating your checkout…** means the old payment link is being closed before the new one opens. Choosing the same offer resumes its existing checkout. If a checkout expires, choose a current Pro offer to start again.
 - If checkout completed in another tab, refresh Membership to see your access. If a payment result is still being confirmed, wait for confirmation before trying another payment; contact support if it stays unresolved.
 - Cancellation takes effect at the end of the current billing period.
-- When a paid plan has a trial available, the public pricing page shows the exact trial length as an offer for eligible new members after loading the current offers. Membership confirms the terms before checkout.
-- Trials may differ by plan or be unavailable. With no trial, paid billing starts at checkout. Trial eligibility is confirmed after sign-in; accounts with any previous subscription are not eligible for a new introductory trial.
+- When Pro has a trial available, the public pricing page shows the exact trial length as an offer for eligible new members after loading the current offers. Membership confirms the terms before checkout.
+- Introductory Pro trials may be unavailable. With no trial, paid billing starts at checkout. Trial eligibility is confirmed after sign-in; accounts with any previous subscription are not eligible for a new introductory trial.
 - New Pro trials require a payment method in Stripe Checkout. There is no subscription charge during the free trial. Review the selected price, billing interval, any applicable tax, and first payment date in Checkout before confirming.
 - After the trial, the selected subscription renews automatically until you cancel. Cancel from **Membership → Manage subscription** before the trial ends to avoid the first payment. Existing trials keep the terms you originally accepted; complimentary extensions are unchanged.
 - Starter stays free and does not require a payment method.
 - If the app asks you to review updated trial terms, refresh it and review the offer again. Choosing the updated offer safely replaces an earlier unfinished checkout; existing subscriptions keep their accepted terms.
-- Yearly paid plans appear automatically when active yearly Stripe prices are available.
+- Yearly Pro offers appear when an active yearly Stripe price is available.
 - Yearly plans can show a **Save X% vs monthly** label based on the matching monthly price.
-- If you start monthly, you can switch to yearly later from the billing portal.
+- Pro members can switch between monthly and yearly billing from the billing portal.
 
 ## Admin trial settings
 
-Administrators can use **Admin → Billing policy** to set Basic and Pro introductory trials independently: **Off**, **7**, **14**, or **30 days**. **Use price settings** keeps each price’s existing offer. The setting covers monthly and yearly billing. Review the proposed terms before applying them; a change record keeps the administrator and time. Changes affect new checkouts. Existing subscriptions, accepted checkout terms, complimentary extensions and grace periods keep their current terms.
+Administrators can use **Admin → Billing policy** to set the Pro introductory trial: **Off**, **7**, **14**, or **30 days**. **Use price settings** keeps each price’s existing offer. The setting covers monthly and yearly billing. Review the proposed terms before applying them; a change record keeps the administrator and time. Changes affect new checkouts. Existing subscriptions, accepted checkout terms, complimentary extensions and grace periods keep their current terms.
 
 ## Complimentary extensions
 

@@ -34,7 +34,6 @@ import { getNumberFormatter } from '../../helpers/number-format.helper';
 import { membershipPriceId, membershipPriceIdFromReturnUrl, membershipReturnUrl, prioritizeMembershipSelection } from '../../helpers/membership-selection.helper';
 
 const FREE_PRICE_ID = 'free_price';
-const PLAN_DISPLAY_ORDER: Record<string, number> = { pro: 0, basic: 1, free: 2 };
 
 interface SubscriptionSummary {
     status: StripeSubscription['status'];
@@ -162,13 +161,8 @@ export class PricingComponent implements OnInit, OnDestroy {
             map(([products, params]) => {
                 const requestedPriceId = membershipPriceId(params?.get('priceId'))
                     ?? membershipPriceIdFromReturnUrl(params?.get('returnUrl'));
-                const availableProducts = params?.get('setup') === 'sync'
-                    ? products.filter(product => (product.metadata?.role ?? product.role) === 'pro')
-                    : [freeProduct, ...products];
-                const offeredProducts = availableProducts.sort((left, right) => (
-                    (PLAN_DISPLAY_ORDER[left.metadata?.role ?? left.role] ?? 3)
-                    - (PLAN_DISPLAY_ORDER[right.metadata?.role ?? right.role] ?? 3)
-                ));
+                const proProducts = products.filter(product => (product.metadata?.role ?? product.role) === 'pro');
+                const offeredProducts = params?.get('setup') === 'sync' ? proProducts : [...proProducts, freeProduct];
                 const selection = prioritizeMembershipSelection(offeredProducts, requestedPriceId);
                 this.selectedPriceId.set(selection.selectedPriceId);
                 this.selectionUnavailable.set(selection.selectionUnavailable);
@@ -608,8 +602,8 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const changeDescription = this.currentRole === 'basic'
-            ? 'switch from Basic to Pro, keep Basic, and choose monthly or yearly billing'
-            : 'switch between Pro and Basic and choose monthly or yearly billing';
+            ? 'manage your Basic subscription or choose a paid Pro upgrade'
+            : 'manage your Pro subscription or change its billing interval';
 
         const confirmed = await firstValueFrom(
             this.dialog.open(ConfirmationDialogComponent, {

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { AppPaymentService, CheckoutStartError, type StripePrice } from './app.payment.service';
+import { AppPaymentService, CheckoutStartError, type StripePrice, type StripeProduct } from './app.payment.service';
 import { Firestore } from 'app/firebase/firestore';
 import { Auth } from 'app/firebase/auth';
 import { Functions } from 'app/firebase/functions';
@@ -1223,148 +1223,35 @@ describe('AppPaymentService', () => {
     });
 
     describe('transformProductsForPricing', () => {
-        it('should keep monthly and yearly recurring prices for role-split products', () => {
-            const result = transformProductsForPricing([
-                {
-                    id: 'prod_role_split',
-                    metadata: {},
-                    prices: [
-                        {
-                            id: 'price_basic_monthly',
-                            type: 'recurring',
-                            interval: 'month',
-                            metadata: { firebaseRole: 'basic' }
-                        },
-                        {
-                            id: 'price_basic_yearly',
-                            type: 'recurring',
-                            interval: 'year',
-                            metadata: { firebaseRole: 'basic' }
-                        },
-                        {
-                            id: 'price_pro_monthly',
-                            type: 'recurring',
-                            interval: 'month',
-                            metadata: { firebaseRole: 'pro' }
-                        },
-                        {
-                            id: 'price_pro_yearly',
-                            type: 'recurring',
-                            interval: 'year',
-                            metadata: { firebaseRole: 'pro' }
-                        }
-                    ]
-                }
-            ]);
+        function product(id: string, role: string, interval: 'month' | 'year', metadata: StripePrice['metadata'] = {}): StripeProduct {
+            return {
+                id, active: true, name: id, description: null, role, images: [], metadata: { firebaseRole: role },
+                prices: [{ id: `price_${id}`, active: true, currency: 'eur', unit_amount: 1000, description: null,
+                    type: 'recurring', interval, interval_count: 1, trial_period_days: null, metadata }],
+            };
+        }
 
-            expect(result).toHaveLength(2);
-            expect(result[0].role).toBe('basic');
-            expect(result[0].prices).toEqual([
-                expect.objectContaining({ id: 'price_basic_monthly' }),
-                expect.objectContaining({ id: 'price_basic_yearly' })
-            ]);
-            expect(result[1].role).toBe('pro');
-            expect(result[1].prices).toEqual([
-                expect.objectContaining({ id: 'price_pro_monthly' }),
-                expect.objectContaining({ id: 'price_pro_yearly' })
-            ]);
+        it('merges the available Pro billing intervals and excludes Basic products and conflicting prices', () => {
+            const products = [
+                product('basic', 'basic', 'month'),
+                product('invalid_pro', 'pro', 'month', { firebaseRole: 'pro', role: 'basic' }),
+                product('year', 'pro', 'year'),
+                product('month', 'pro', 'month'),
+            ];
+            const result = transformProductsForPricing(products);
+
+            expect(result).toHaveLength(1);
+            expect(result[0].role).toBe('pro');
+            expect(result[0].prices.map(price => price.id)).toEqual(['price_month', 'price_year']);
         });
 
-        it('should keep fallback products when they only have yearly prices', () => {
+        it('shows a yearly-only trusted Pro offer without inferring access from price metadata', () => {
             const result = transformProductsForPricing([
-                {
-                    id: 'prod_legacy_yearly_only',
-                    metadata: { role: 'basic' },
-                    prices: [
-                        {
-                            id: 'price_yearly_only',
-                            type: 'recurring',
-                            interval: 'year',
-                            metadata: {}
-                        }
-                    ]
-                },
-                {
-                    id: 'prod_legacy_monthly',
-                    metadata: { role: 'pro' },
-                    prices: [
-                        {
-                            id: 'price_monthly_only',
-                            type: 'recurring',
-                            interval: 'month',
-                            metadata: {}
-                        }
-                    ]
-                }
+                product('unknown', 'membership', 'month', { firebaseRole: 'pro' }),
+                product('legacy_pro', 'pro', 'year'),
             ]);
-
-            expect(result).toHaveLength(2);
-            expect(result[0].id).toBe('prod_legacy_yearly_only');
-            expect(result[0].prices).toEqual([
-                expect.objectContaining({ id: 'price_yearly_only' })
-            ]);
-            expect(result[1].id).toBe('prod_legacy_monthly');
-            expect(result[1].prices).toEqual([
-                expect.objectContaining({ id: 'price_monthly_only' })
-            ]);
-        });
-
-        it('should merge same-role recurring prices across separate Stripe products into one pricing card', () => {
-            const result = transformProductsForPricing([
-                {
-                    id: 'prod_basic_monthly',
-                    metadata: { role: 'basic' },
-                    prices: [
-                        {
-                            id: 'price_basic_monthly',
-                            type: 'recurring',
-                            interval: 'month',
-                            interval_count: 1,
-                            unit_amount: 99,
-                            metadata: {}
-                        }
-                    ]
-                },
-                {
-                    id: 'prod_basic_yearly',
-                    metadata: { role: 'basic' },
-                    prices: [
-                        {
-                            id: 'price_basic_yearly',
-                            type: 'recurring',
-                            interval: 'year',
-                            interval_count: 1,
-                            unit_amount: 1999,
-                            metadata: {}
-                        }
-                    ]
-                },
-                {
-                    id: 'prod_pro_monthly',
-                    metadata: { role: 'pro' },
-                    prices: [
-                        {
-                            id: 'price_pro_monthly',
-                            type: 'recurring',
-                            interval: 'month',
-                            interval_count: 1,
-                            unit_amount: 399,
-                            metadata: {}
-                        }
-                    ]
-                }
-            ]);
-
-            expect(result).toHaveLength(2);
-            expect(result[0].role).toBe('basic');
-            expect(result[0].prices).toEqual([
-                expect.objectContaining({ id: 'price_basic_monthly' }),
-                expect.objectContaining({ id: 'price_basic_yearly' })
-            ]);
-            expect(result[1].role).toBe('pro');
-            expect(result[1].prices).toEqual([
-                expect.objectContaining({ id: 'price_pro_monthly' })
-            ]);
+            expect(result).toHaveLength(1);
+            expect(result[0].prices.map(price => price.id)).toEqual(['price_legacy_pro']);
         });
     });
 });

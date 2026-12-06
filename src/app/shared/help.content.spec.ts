@@ -26,8 +26,8 @@ describe('help.content', () => {
   });
   it('includes My Tracks on Starter while keeping provider imports and sync on Pro', () => {
     const billing = HELP_SECTIONS.find(section => section.id === 'plans-and-billing')!.content;
-    const starter = billing.split('### Starter (Free)')[1].split('### Basic')[0];
-    const basic = billing.split('### Basic')[1].split('### Pro')[0];
+    const starter = billing.split('### Starter (Free)')[1].split('### Pro')[0];
+    const basic = billing.split('### Existing Basic memberships')[1].split('## Feature access')[0];
     expect(starter).toContain('**My Tracks (Beta)**');
     expect(basic).not.toContain('My Tracks');
     expect(billing).toContain('**My Tracks (Beta):** Starter, Basic, Pro');
@@ -137,7 +137,7 @@ describe('help.content', () => {
     expect(content).toContain('Your starting point is kept when you reload or return from checkout');
     expect(content).toContain('**Continue with Starter**');
     expect(content).toContain('Connections shows the relevant Pro offer');
-    expect(content).toContain('takes Starter and Basic members to Pro plan selection');
+    expect(content).toContain('takes Starter members to Pro plan selection');
     expect(content).toContain('If you already have Pro access');
     expect(content).toContain('**Use QS without sync**');
   });
@@ -305,7 +305,7 @@ describe('help.content', () => {
     expect(copy).toContain('checks your access for up to 20 seconds');
     expect(copy).toContain('**Updating your checkout…**');
     expect(copy).toContain('Choosing the same offer resumes its existing checkout');
-    expect(copy).toContain('If a checkout expires, choose the offer again');
+    expect(copy).toContain('If a checkout expires, choose a current Pro offer');
     expect(copy).toContain('If checkout completed in another tab, refresh Membership');
     expect(copy).toContain('**Connect your devices** opens [Connections](/services)');
     expect(copy).toContain('Opening Connections does not connect an account automatically');

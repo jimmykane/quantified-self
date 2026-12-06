@@ -1,6 +1,7 @@
 import { BILLING_TRIAL_POLICY_PATH, parseBillingTrialPolicy, resolveBillingTrialDays } from '../../../../shared/billing-trial-policy';
 import { randomUUID } from 'node:crypto';
 import { STRIPE_CHECKOUT_TERMS_VERSION } from '../../../../shared/stripe-checkout-terms';
+import { isProSubscriptionOffer } from '../../../../shared/subscription-offer';
 import { guardedBillingStripe } from './guarded-client';
 import type Stripe from 'stripe';
 import type { Auth } from 'firebase-admin/auth';
@@ -177,15 +178,25 @@ export async function ensureBillingCustomer(ctx: BillingDependencies, lease: Bil
   return customer.id;
 }
 
-async function checkoutParameters(ctx: BillingDependencies, lease: BillingLease, uid: string, customer: string, request: CheckoutRequest): Promise<Stripe.Checkout.SessionCreateParams> {
+async function loadCheckoutPrice(ctx: BillingDependencies, lease: BillingLease, uid: string, request: CheckoutRequest, customer?: string) {
   await assertBillingAuthority(ctx, lease, uid, customer);
   const price = await ctx.stripe.prices.retrieve(request.price);
   const productId = stripeId(price.product);
-  if (!productId || !price.active || (price.type === 'recurring') !== (request.mode === 'subscription')) throw new BillingError('invalid_request');
+  if (!productId || (price.type === 'recurring') !== (request.mode === 'subscription')) throw new BillingError('invalid_request');
   await assertBillingAuthority(ctx, lease, uid, customer);
   const product = await ctx.stripe.products.retrieve(productId);
+  if (request.mode === 'subscription' && !isProSubscriptionOffer(product.metadata, price.metadata))
+    throw new BillingError('invalid_request');
+  return { price, product, productId };
+}
+
+async function checkoutParameters(ctx: BillingDependencies, lease: BillingLease, uid: string, customer: string, request: CheckoutRequest,
+  subscriptionPrice?: Awaited<ReturnType<typeof loadCheckoutPrice>>): Promise<Stripe.Checkout.SessionCreateParams> {
+  const { price, product, productId } = subscriptionPrice ?? await loadCheckoutPrice(ctx, lease, uid, request, customer);
   const [registeredPrice, registeredProduct] = await ctx.db.getAll(ctx.db.doc(`products/${productId}/prices/${price.id}`), ctx.db.doc(`products/${productId}`));
-  if (!product.active || registeredPrice.get('active') !== true || registeredProduct.get('active') !== true) throw new BillingError('invalid_request');
+  if (!price.active || !product.active || registeredPrice.get('active') !== true || registeredProduct.get('active') !== true
+    || (request.mode === 'subscription' && !isProSubscriptionOffer(registeredProduct.get('metadata'), registeredPrice.get('metadata'))))
+    throw new BillingError('invalid_request');
   let trialDays: number | undefined;
   if (request.mode === 'subscription') {
     await assertBillingAuthority(ctx, lease, uid, customer);
@@ -327,13 +338,21 @@ async function expireReplacedCheckout(ctx: BillingDependencies, lease: BillingLe
   await assertBillingAuthority(ctx, lease, uid, customer);
 }
 
+function assertFrozenCheckoutOffer(operation: Operation, request: CheckoutRequest): void {
+  if (operation.params.mode !== request.mode || operation.params.line_items?.length !== 1
+    || operation.params.line_items[0].price !== request.price) throw new BillingError('operation_uncertain');
+}
+
 export async function createBillingCheckout(ctx: BillingDependencies, lease: BillingLease, uid: string, requestId: string, request: CheckoutRequest): Promise<{ sessionId: string; url: string; customerId: string }> {
+  // A retired offer cannot create or recover a Checkout URL, even with a pre-cutoff journal.
+  const subscriptionPrice = request.mode === 'subscription' ? await loadCheckoutPrice(ctx, lease, uid, request) : undefined;
   const customer = await ensureBillingCustomer(ctx, lease, uid);
   const name = `checkout_${requestId}`;
   const root = accountRef(ctx.db, uid);
   let saved = (await operationRef(ctx.db, uid, name).get()).data() as Operation | undefined;
   if (saved?.replacedBy) throw new BillingError('checkout_replaced');
   if (saved?.completed) throw new BillingError('checkout_completed');
+  if (saved) assertFrozenCheckoutOffer(saved, request);
   const active = (await root.get()).get('activeCheckout') as string | undefined;
   if (saved?.reusedOperation) {
     const original = (await operationRef(ctx.db, uid, saved.reusedOperation).get()).data() as Operation | undefined;
@@ -341,6 +360,7 @@ export async function createBillingCheckout(ctx: BillingDependencies, lease: Bil
     if (original?.completed) throw new BillingError('checkout_completed');
     if (active !== saved.reusedOperation || !original?.result || original.key !== saved.key
       || original.result.id !== saved.result?.id) throw new BillingError('operation_uncertain');
+    assertFrozenCheckoutOffer(original, request);
     if (original.params.customer !== customer || saved.params.customer !== customer) throw new BillingError('customer_conflict');
     await assertBillingAuthority(ctx, lease, uid, customer);
     const session = await ctx.stripe.checkout.sessions.retrieve(original.result.id);
@@ -373,13 +393,16 @@ export async function createBillingCheckout(ctx: BillingDependencies, lease: Bil
       if (session.status !== 'open') checkoutSelection(source, previousSource, previous);
       // Reuse was already accepted for this exact request. Recover its frozen
       // offer even after a policy change; closed sessions must never be recreated.
-      if (previous.selection?.requestId === requestId) return checkoutResult(session, customer);
+      if (previous.selection?.requestId === requestId) {
+        assertFrozenCheckoutOffer(previous, request);
+        return checkoutResult(session, customer);
+      }
       if (session.status === 'open') {
         const lineItems = previous.params.line_items as { price: string }[];
         // A different browser request must still be eligible for the current
         // offer. Price/mode alone cannot distinguish trial changes or policy
         // changes. Original-operation recovery below retains its frozen terms.
-        const current = await checkoutParameters(ctx, lease, uid, customer, request);
+        const current = await checkoutParameters(ctx, lease, uid, customer, request, subscriptionPrice);
         const sameOffer = previous.params.mode === request.mode && lineItems[0]?.price === request.price
           && (previous.params.subscription_data?.trial_period_days ?? 0) === (current.subscription_data?.trial_period_days ?? 0)
           && previous.params.payment_method_collection === current.payment_method_collection;
@@ -402,7 +425,7 @@ export async function createBillingCheckout(ctx: BillingDependencies, lease: Bil
       }
     }
   }
-  const params = saved?.params ?? await checkoutParameters(ctx, lease, uid, customer, request);
+  const params = saved?.params ?? await checkoutParameters(ctx, lease, uid, customer, request, subscriptionPrice);
   const operation = saved ?? await reserveOperation(ctx, lease, uid, name, params, { customer, expectedActive: active, request });
   if (operation.params.customer !== customer) throw new BillingError('customer_conflict');
   if (operation.rejected) throw new BillingError('checkout_rejected');
