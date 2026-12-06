@@ -135,7 +135,12 @@ For key rotation, provision the new matching pair and public parameter together 
 
 ## Managing notification devices
 
-The Notifications settings component owns a short-lived device-list service. It reads only the signed-in owner's
+The same device list displays the signed beta APK's Android registrations and supports disabling them from either
+surface. The APK uses native FCM and the same account self-test allowance. See
+[Android notification registration](android-development.md#android-notification-registration) for its storage,
+consent and rollout. The browser details below apply to its Web Push subscriptions.
+
+The Notifications settings component owns a short-lived device-list service. It reads the signed-in owner's
 `pushSubscriptions` collection, ordered by document ID, in pages of 25 plus one lookahead document. Rules require
 an explicit limit of at most 26 and deny impersonated and cross-account queries. The SDK reads the existing private
 registration records directly; there is no new callable, public projection or collection-group query. Only identifiers,

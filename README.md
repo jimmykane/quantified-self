@@ -275,7 +275,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [Maintainer and agent workflows](docs/agent-workflows.md)
 - [Production log triage](docs/production-log-triage.md)
 - [CI test coverage and emulator isolation](docs/ci-testing.md)
-- [Android APK builds, device provisioning, and PR artifacts](docs/android-development.md)
+- [Android APK builds, device provisioning, notifications, and PR artifacts](docs/android-development.md)
 - [Helper test environment benchmark](docs/ci-helper-test-benchmark.md)
 - [Component fixture benchmark](docs/ci-component-fixture-benchmark.md)
 - [Firebase Functions target-aware entrypoint loading](docs/functions-entrypoint-loading.md)

@@ -1,4 +1,8 @@
-<p class="mat-body-small">Receive notifications on this device. Your browser permission applies separately to each site and device.</p>
+@if (android) {
+  <p class="mat-body-small">Enable Android notifications to register this installation and send a test.</p>
+} @else {
+  <p class="mat-body-small">Receive notifications on this device. Your browser permission applies separately to each site and device.</p>
+}
 <p role="status" aria-live="polite">{{ status() }}</p>
 <div class="notification-actions">
   @if (push.state() !== 'enabled' && !push.registered()) {
@@ -6,7 +10,7 @@
       <span class="notification-button-content">@if (push.operation() === 'enable') { <mat-spinner diameter="20" aria-label="Enabling notifications" /> } @else { <mat-icon aria-hidden="true">notifications</mat-icon> }<span>Enable on this device</span></span>
     </button>
   }
-  @if (push.registered()) {
+  @if (push.registered() || (android && push.canDisable())) {
     <button mat-stroked-button type="button" [disabled]="!push.canDisable() || !!devices.saving()" (click)="act('disable')">
       <span class="notification-button-content">@if (push.operation() === 'disable') { <mat-spinner diameter="20" aria-label="Disabling notifications" /> } @else { <mat-icon aria-hidden="true">notifications_off</mat-icon> }<span>Disable on this device</span></span>
     </button>
@@ -21,13 +25,13 @@
     <h3 id="notification-devices-title">Notification devices</h3>
     <button mat-button type="button" [disabled]="!devices.canReload()" (click)="loadDevices()">Refresh list</button>
   </div>
-  <p class="mat-body-small">Devices registered to your account on production and beta. Both sites receive notifications. If you enable both in the same browser, you may receive a notification from each.</p>
+  <p class="mat-body-small">Browser and Android devices registered to your account. Browser alerts can arrive from both sites if you enable both in the same browser.</p>
   <ul class="notification-device-list">
-    @for (device of devices.devices(); track device.id) {
+    @for (device of devices.devices(); track device.origin + device.id) {
       <li class="notification-device-row">
         <div class="notification-device-description">
           <span>{{ device.label }}</span>
-          <p class="mat-body-small">{{ device.site }}@if (device.current) { · This browser } · {{ device.id.slice(-8) }}</p>
+          <p class="mat-body-small">{{ device.site }}@if (device.current) { · {{ device.transport === 'android' ? 'This device' : 'This browser' }} } · {{ device.id.slice(-8) }}</p>
           @if (device.registeredAt) { <p class="mat-body-small">Registration updated {{ device.registeredAt | date:'medium' }}</p> }
         </div>
         <button mat-stroked-button type="button" [disabled]="!devices.canManage()"
@@ -47,11 +51,11 @@
       <span class="notification-button-content">@if (devices.loadingMore()) { <mat-spinner diameter="20" aria-label="Loading more devices" /> }<span>Show more devices</span></span>
     </button>
   }
-  <p class="mat-body-small">Disabling stops future QS notifications for that browser and site. Its browser permission stays unchanged. Notifications already sent may still arrive. Open QS on that device to enable it again.</p>
+  <p class="mat-body-small">Disabling stops future sends to that registration. Notifications already sent may still arrive. Open QS on that device to enable it again.</p>
 </section>
 <section class="notification-categories" aria-labelledby="notification-categories-title">
   <h3 id="notification-categories-title">Notification categories</h3>
-  <p class="mat-body-small">These preferences apply across your account. Morning check-in is on by default. Each device needs notification permission.</p>
+  <p class="mat-body-small">These preferences apply to browser alerts across your account. Morning check-in is on by default. Each browser needs notification permission.</p>
   @for (category of preferences.categories(); track category.id) {
     <div>
       <mat-slide-toggle [checked]="category.enabled" [disabled]="!preferences.canEdit()"
