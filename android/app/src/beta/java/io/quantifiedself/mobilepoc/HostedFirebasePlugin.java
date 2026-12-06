@@ -74,6 +74,7 @@ public final class HostedFirebasePlugin extends Plugin {
     }
 
     private boolean allowFromApp(PluginCall call) {
+        // Capacitor plugin methods must reach the UI thread before reading the WebView.
         String currentUrl = getBridge().getWebView().getUrl();
         Uri uri = currentUrl == null ? null : Uri.parse(currentUrl);
         if (uri != null && "https".equals(uri.getScheme()) && "localhost".equals(uri.getAuthority())) return true;
@@ -271,48 +272,54 @@ public final class HostedFirebasePlugin extends Plugin {
 
     @PluginMethod
     public void notificationsAllowed(PluginCall call) {
-        if (!allowFromApp(call)) return;
-        JSObject result = new JSObject();
-        result.put("allowed", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
-        call.resolve(result);
+        getActivity().runOnUiThread(() -> {
+            if (!allowFromApp(call)) return;
+            JSObject result = new JSObject();
+            result.put("allowed", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+            call.resolve(result);
+        });
     }
 
     @SuppressWarnings("deprecation") // The packaged SDK's token API also backs the Capacitor plugin.
     @PluginMethod
     public void notificationToken(PluginCall call) {
-        if (!requireSetup(call)) return;
-        try {
-            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-                if (!allowFromApp(call)) return;
-                if (!task.isSuccessful() || task.getResult() == null) {
-                    call.reject("Could not register Android notifications.");
-                    return;
-                }
-                JSObject result = new JSObject();
-                result.put("token", task.getResult());
-                call.resolve(result);
-            });
-        } catch (IllegalStateException | IllegalArgumentException error) {
-            call.reject("Could not register Android notifications.");
-        }
+        getActivity().runOnUiThread(() -> {
+            if (!requireSetup(call)) return;
+            try {
+                FirebaseMessaging.getInstance().getToken().addOnCompleteListener(ContextCompat.getMainExecutor(getContext()), task -> {
+                    if (!allowFromApp(call)) return;
+                    if (!task.isSuccessful() || task.getResult() == null) {
+                        call.reject("Could not register Android notifications.");
+                        return;
+                    }
+                    JSObject result = new JSObject();
+                    result.put("token", task.getResult());
+                    call.resolve(result);
+                });
+            } catch (IllegalStateException | IllegalArgumentException error) {
+                call.reject("Could not register Android notifications.");
+            }
+        });
     }
 
     @SuppressWarnings("deprecation")
     @PluginMethod
     public void revokeNotificationToken(PluginCall call) {
-        if (!requireSetup(call)) return;
-        try {
-            FirebaseMessaging messaging = FirebaseMessaging.getInstance();
-            messaging.setAutoInitEnabled(false);
-            // The Capacitor unregister promise resolves before FCM confirms deletion.
-            messaging.deleteToken().addOnCompleteListener(task -> {
-                if (!allowFromApp(call)) return;
-                if (task.isSuccessful()) call.resolve();
-                else call.reject("Could not revoke Android notifications.");
-            });
-        } catch (IllegalStateException | IllegalArgumentException error) {
-            call.reject("Could not revoke Android notifications.");
-        }
+        getActivity().runOnUiThread(() -> {
+            if (!requireSetup(call)) return;
+            try {
+                FirebaseMessaging messaging = FirebaseMessaging.getInstance();
+                messaging.setAutoInitEnabled(false);
+                // The Capacitor unregister promise resolves before FCM confirms deletion.
+                messaging.deleteToken().addOnCompleteListener(ContextCompat.getMainExecutor(getContext()), task -> {
+                    if (!allowFromApp(call)) return;
+                    if (task.isSuccessful()) call.resolve();
+                    else call.reject("Could not revoke Android notifications.");
+                });
+            } catch (IllegalStateException | IllegalArgumentException error) {
+                call.reject("Could not revoke Android notifications.");
+            }
+        });
     }
 
     private FirebaseApp getOrInitializeHostedApp() {
