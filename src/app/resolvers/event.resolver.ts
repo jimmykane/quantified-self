@@ -8,6 +8,7 @@ import {
     DataGPSAltitude,
     DataGrade,
     DataGradeSmooth,
+    DataIBI,
     DataLatitudeDegrees,
     DataLongitudeDegrees,
     DataSpeed,
@@ -94,6 +95,10 @@ export const eventResolver: ResolveFn<EventResolverData> = (
                 DataDistance.type,
                 ...EVENT_DIVE_PROFILE_SOURCE_STREAM_TYPES,
             ];
+
+            if (publicShare) {
+                dataTypes.push(DataIBI.type);
+            }
 
             if (user) {
                 const userChartDataTypes = getUserChartDataTypesToUse(user);
