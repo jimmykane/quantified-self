@@ -252,6 +252,7 @@ section.component-container {
   --mat-sys-on-surface: rgba(0, 0, 0, 0.87);
   --mat-sys-on-surface-variant: rgba(0, 0, 0, 0.60);
   --mat-sys-surface-container-lowest: #ffffff;
+  --qs-android-window-background: var(--mat-sys-surface-container-lowest);
   --mat-sys-surface-container-low: rgba(0, 0, 0, 0.03);
   --mat-sys-surface-container: rgba(0, 0, 0, 0.05);
   --mat-sys-surface-container-high: rgba(0, 0, 0, 0.08);
@@ -274,6 +275,7 @@ section.component-container {
   --qs-theme-on-accent: rgba(0, 0, 0, 0.87);
   --mat-sys-background: rgba(30, 30, 30, 0.80);
   --mat-sys-surface: #121212;
+  --qs-android-window-background: var(--mat-sys-surface);
   --mat-sys-on-surface: rgba(255, 255, 255, 0.87);
   --mat-sys-on-surface-variant: rgba(255, 255, 255, 0.60);
   --mat-sys-surface-container-lowest: rgba(18, 18, 18, 0.96);

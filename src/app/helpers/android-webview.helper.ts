@@ -17,3 +17,20 @@ export function updateAndroidWebBack(window: AndroidBridgeWindow, overlayOpen: b
 export async function resetAndroidWebBackHistory(window: AndroidBridgeWindow): Promise<void> {
   await window.Capacitor?.nativePromise?.('WebBack', 'resetHistory', {}).catch(() => undefined);
 }
+
+export function updateAndroidWindowAppearance(window: AndroidBridgeWindow, dark: boolean): void {
+  const bridge = window.Capacitor;
+  if (!bridge?.nativePromise) return;
+
+  const surface = window.getComputedStyle(window.document.body)
+    .getPropertyValue('--qs-android-window-background').trim();
+  const color = /^#[\da-f]{3}$/i.test(surface)
+    ? surface.replace(/[\da-f]/gi, digit => digit + digit)
+    : surface;
+  if (!/^#[\da-f]{6}$/i.test(color)) return;
+
+  void Promise.all([
+    bridge.nativePromise('WindowAppearance', 'setBackground', { color }),
+    bridge.nativePromise('SystemBars', 'setStyle', { style: dark ? 'DARK' : 'LIGHT' }),
+  ]).catch(() => undefined);
+}

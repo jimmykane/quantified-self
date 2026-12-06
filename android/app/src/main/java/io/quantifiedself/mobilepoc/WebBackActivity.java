@@ -17,6 +17,7 @@ public abstract class WebBackActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(WebBackPlugin.class);
+        registerPlugin(WindowAppearancePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         webBack = new OnBackPressedCallback(false) {

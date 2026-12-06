@@ -5,6 +5,7 @@ import { AppThemes, User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { AppUserService } from './app.user.service';
 import { AppAuthService } from '../authentication/app.auth.service';
+import { isAndroidWebView, updateAndroidWindowAppearance } from '../helpers/android-webview.helper';
 import {
   AppThemePreference,
   isAppThemePreference,
@@ -178,15 +179,13 @@ export class AppThemeService implements OnDestroy {
 
   public applyBodyTheme(appTheme: AppThemes) {
     const overlayContainerElement = this.overlayContainer.getContainerElement();
+    const dark = appTheme !== AppThemes.Normal;
+    document.body.classList.toggle('dark-theme', dark);
+    overlayContainerElement.classList.toggle('dark-theme', dark);
 
-    if (appTheme === AppThemes.Normal) {
-      document.body.classList.remove('dark-theme');
-      overlayContainerElement.classList.remove('dark-theme');
-      return;
+    if (isAndroidWebView(window)) {
+      updateAndroidWindowAppearance(window, dark);
     }
-
-    document.body.classList.add('dark-theme');
-    overlayContainerElement.classList.add('dark-theme');
   }
 
   /**
