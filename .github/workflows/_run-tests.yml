@@ -182,9 +182,34 @@ jobs:
           cd functions
           npm ci
           npm run build
-          npm run entrypoint:check:compiled
+          npm run entrypoint:check:compiled -- --shard discovery
           npm run mcp:contract:check:compiled
           cd ..
+
+  functions_entrypoint_isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Install shared dependencies
+        run: npm ci
+
+      - name: Verify isolated Functions entrypoints
+        run: |
+          npm --prefix functions ci
+          npm --prefix functions run build
+          npm --prefix functions run entrypoint:check:compiled -- --shard isolated
 
   frontend_plan:
     runs-on: ubuntu-latest
@@ -327,7 +352,7 @@ jobs:
   # Preserve the existing protected-branch context: run-tests / run_tests.
   # No individual runner can satisfy the gate when another fails or is skipped.
   run_tests:
-    needs: [unit_tests, functions_tests, functions_build, frontend_plan, frontend_tests, rules_tests, functions_emulators, delivery_plan, delivery_emulators]
+    needs: [unit_tests, functions_tests, functions_build, functions_entrypoint_isolated, frontend_plan, frontend_tests, rules_tests, functions_emulators, delivery_plan, delivery_emulators]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -337,6 +362,7 @@ jobs:
           UNIT_RESULT: ${{ needs.unit_tests.result }}
           FUNCTIONS_RESULT: ${{ needs.functions_tests.result }}
           FUNCTIONS_BUILD_RESULT: ${{ needs.functions_build.result }}
+          FUNCTIONS_ENTRYPOINT_ISOLATED_RESULT: ${{ needs.functions_entrypoint_isolated.result }}
           FRONTEND_PLAN_RESULT: ${{ needs.frontend_plan.result }}
           FRONTEND_RESULT: ${{ needs.frontend_tests.result }}
           RULES_RESULT: ${{ needs.rules_tests.result }}
@@ -344,9 +370,9 @@ jobs:
           DELIVERY_PLAN_RESULT: ${{ needs.delivery_plan.result }}
           DELIVERY_RESULT: ${{ needs.delivery_emulators.result }}
         run: |
-          for result in "$UNIT_RESULT" "$FUNCTIONS_RESULT" "$FUNCTIONS_BUILD_RESULT" "$FRONTEND_PLAN_RESULT" "$FRONTEND_RESULT" "$RULES_RESULT" "$EMULATOR_RESULT" "$DELIVERY_PLAN_RESULT" "$DELIVERY_RESULT"; do
+          for result in "$UNIT_RESULT" "$FUNCTIONS_RESULT" "$FUNCTIONS_BUILD_RESULT" "$FUNCTIONS_ENTRYPOINT_ISOLATED_RESULT" "$FRONTEND_PLAN_RESULT" "$FRONTEND_RESULT" "$RULES_RESULT" "$EMULATOR_RESULT" "$DELIVERY_PLAN_RESULT" "$DELIVERY_RESULT"; do
             if [[ "$result" != "success" ]]; then
-              echo "Required test gate failed: validation=$UNIT_RESULT, functions=$FUNCTIONS_RESULT, functions-build=$FUNCTIONS_BUILD_RESULT, frontend-plan=$FRONTEND_PLAN_RESULT, frontend=$FRONTEND_RESULT, rules=$RULES_RESULT, emulators=$EMULATOR_RESULT, delivery-plan=$DELIVERY_PLAN_RESULT, delivery=$DELIVERY_RESULT"
+              echo "Required test gate failed: validation=$UNIT_RESULT, functions=$FUNCTIONS_RESULT, functions-build=$FUNCTIONS_BUILD_RESULT, functions-entrypoint-isolated=$FUNCTIONS_ENTRYPOINT_ISOLATED_RESULT, frontend-plan=$FRONTEND_PLAN_RESULT, frontend=$FRONTEND_RESULT, rules=$RULES_RESULT, emulators=$EMULATOR_RESULT, delivery-plan=$DELIVERY_PLAN_RESULT, delivery=$DELIVERY_RESULT"
               exit 1
             fi
           done

@@ -7,7 +7,8 @@ approved manual deployment workflows. Independent jobs run the same mandatory ch
 | --- | --- |
 | `unit_tests` | Credentials, workflow/emulator coverage contracts, monitoring definitions, plugin validation and frontend lint |
 | `functions_tests` | Functions install/lint, the complete ordinary suite and SDK-backed Web Push monitoring checks |
-| `functions_build` | Independent Functions build, compiled entrypoint and MCP contract checks |
+| `functions_build` | Functions build, entrypoint discovery overrides, secret bindings, Firebase manifest and MCP contract |
+| `functions_entrypoint_isolated` | Separate Functions build and a fresh-process check of every isolated entrypoint |
 | `frontend_plan` | Frontend allocation/policy/shard guards and one automatically balanced plan for the tested commit |
 | `frontend_tests` | Two runners covering the complete suite across all three projects |
 | `rules_tests` | Firestore and Storage Rules tests with Java/Firebase emulators |
@@ -30,10 +31,21 @@ The Web Push monitoring checks use the real `firebase-functions/logger` output, 
 are installed in `functions_tests`. Keep SDK-dependent checks out of the root-only validation job; do not add another
 Functions installation there or replace the SDK fixture with a mock just to satisfy CI.
 
-Both Functions jobs install root dependencies because shared sources resolve them there. Build/compiled checks
-run concurrently with ordinary tests instead of waiting behind them; the MCP comparison still uses the PR base SHA
-or push's previous SHA, fetched when needed. Only Rules and
-emulator runners need Java/Firebase Tools; the Rules job shares the existing emulator binary cache.
+The Functions unit, build and isolated-entrypoint jobs install root dependencies because shared sources resolve them
+there. The two compiled entrypoint shards run independently on the same revision and the required gate checks both jobs.
+Each shard takes a fresh full-discovery snapshot. The discovery shard checks both Firebase discovery overrides,
+inherited-target secret bindings and the Firebase manifest. The isolated shard checks every target in a fresh process
+and compares its handler and metadata with full discovery. The MCP comparison still uses the PR base SHA or push's
+previous SHA, fetched when needed. Only Rules and emulator runners need Java/Firebase Tools; the Rules job shares
+the existing emulator binary cache.
+
+Run the complete local entrypoint check with `npm --prefix functions run entrypoint:check`. To reproduce the two CI
+commands after `npm --prefix functions run build`, run each compiled shard explicitly.
+
+```bash
+npm --prefix functions run entrypoint:check:compiled -- --shard discovery
+npm --prefix functions run entrypoint:check:compiled -- --shard isolated
+```
 
 The previous serial job took about 32 minutes in [run 37779620977](https://github.com/jimmykane/quantified-self/actions/runs/37779620977):
 Functions install/lint/tests/build/contracts took 14m38s and frontend tests took 14m19s. These observed step durations
