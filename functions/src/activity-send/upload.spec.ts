@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpsError } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
+import { FitRecordingReviewError } from './policy';
 
 const mocks = vi.hoisted(() => ({
   verifyIdToken: vi.fn(), verifyAppCheck: vi.fn(), enforceAppCheck: vi.fn(), pro: vi.fn(),
   draft: vi.fn(), describe: vi.fn(), decode: vi.fn(), transaction: vi.fn(), matching: vi.fn(),
   save: vi.fn(), metadata: vi.fn(), remove: vi.fn(), cleanup: vi.fn(), adopted: vi.fn(),
+  storageBucket: vi.fn(), storageFile: vi.fn(), deletionGuard: vi.fn(),
 }));
 vi.mock('firebase-functions/v2/https', async original => ({
   ...await original<typeof import('firebase-functions/v2/https')>(), onRequest: (_options: unknown, handler: unknown) => handler,
@@ -14,8 +16,10 @@ vi.mock('firebase-functions/logger', () => ({ warn: vi.fn(), error: vi.fn() }));
 vi.mock('firebase-admin', () => ({
   auth: () => ({ verifyIdToken: mocks.verifyIdToken }), appCheck: () => ({ verifyToken: mocks.verifyAppCheck }),
   firestore: () => ({ doc: vi.fn() }),
-  storage: () => ({ bucket: () => ({ file: () => ({ save: mocks.save, getMetadata: mocks.metadata, delete: mocks.remove }) }) }),
+  storage: () => ({ bucket: mocks.storageBucket }),
 }));
+vi.mock('../config', () => ({ config: { debug: { bucketName: 'quantified-self-io-debug-files' } } }));
+vi.mock('../shared/user-deletion-guard', () => ({ getUserDeletionGuardState: mocks.deletionGuard }));
 vi.mock('../utils', () => ({ ALLOWED_CORS_ORIGINS: [], hasProAccess: mocks.pro, shouldEnforceAppCheck: mocks.enforceAppCheck }));
 vi.mock('./policy', async original => ({ ...await original<typeof import('./policy')>(), decodeSendFile: mocks.decode, sendFileHash: () => 'synthetic-digest' }));
 vi.mock('./store', () => ({
@@ -50,6 +54,9 @@ describe('Send file rejection diagnostics', () => {
     mocks.pro.mockResolvedValue(true); mocks.draft.mockResolvedValue({ source: 'files', provider: 'suunto' });
     mocks.decode.mockReturnValue(Buffer.from('synthetic-fit')); mocks.describe.mockResolvedValue({});
     mocks.matching.mockResolvedValue({ empty: true }); mocks.transaction.mockResolvedValue(false);
+    mocks.storageBucket.mockReturnValue({ file: mocks.storageFile });
+    mocks.storageFile.mockReturnValue({ save: mocks.save, getMetadata: mocks.metadata, delete: mocks.remove });
+    mocks.deletionGuard.mockResolvedValue({ shouldSkip: false });
     mocks.save.mockResolvedValue(undefined); mocks.metadata.mockResolvedValue([{ generation: '1', metadata: { sendDigest: 'synthetic-digest' } }]);
     mocks.cleanup.mockResolvedValue(undefined); mocks.adopted.mockResolvedValue({ data: () => undefined }); mocks.remove.mockResolvedValue(undefined);
   });
@@ -112,6 +119,49 @@ describe('Send file rejection diagnostics', () => {
     });
     expect(mocks.save).not.toHaveBeenCalled();
   });
+
+  it('captures only the decoded FIT and logs the failed check with an opaque reference', async () => {
+    mocks.describe.mockRejectedValueOnce(new FitRecordingReviewError({ validationCheck: 'file_id_not_activity', fitFileType: 6 }));
+    const req = request({ 'X-QS-Filename': 'private.fit.gz' });
+    const res = response();
+    await invoke(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ code: 'invalid-argument', message: 'Choose a recorded activity FIT. Send course files from Routes.' });
+    const [, diagnostic] = vi.mocked(logger.warn).mock.calls[0];
+    expect(diagnostic).toEqual({ stage: 'recording_review', errorCode: 'invalid-argument', httpStatus: 400,
+      reason: 'fit_recording_validation_failed', validationCheck: 'file_id_not_activity', fitFileType: 6,
+      debugCaptureStatus: 'saved', debugCaptureId: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    expect(mocks.deletionGuard).toHaveBeenCalledWith(expect.anything(), 'private-user');
+    expect(mocks.storageBucket).toHaveBeenCalledExactlyOnceWith('quantified-self-io-debug-files');
+    expect(mocks.storageFile).toHaveBeenCalledExactlyOnceWith(`activitySend/${diagnostic.debugCaptureId}.fit`);
+    expect(mocks.save).toHaveBeenCalledExactlyOnceWith(Buffer.from('synthetic-fit'), expect.objectContaining({
+      preconditionOpts: { ifGenerationMatch: 0 }, metadata: { metadata: { ownerUid: 'private-user' } },
+    }));
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('private');
+  });
+
+  it.each(['account_unavailable', 'guard_failed', 'storage_failed', 'already_saved'] as const)(
+    'preserves the FIT rejection when diagnostic capture reports %s', async outcome => {
+      mocks.describe.mockRejectedValueOnce(new FitRecordingReviewError({ validationCheck: 'file_id_missing' }));
+      if (outcome === 'account_unavailable') mocks.deletionGuard.mockResolvedValueOnce({ shouldSkip: true });
+      if (outcome === 'guard_failed') mocks.deletionGuard.mockRejectedValueOnce(new Error(PRIVATE));
+      if (outcome === 'storage_failed') mocks.save.mockRejectedValueOnce(new Error(PRIVATE));
+      if (outcome === 'already_saved') mocks.save.mockRejectedValueOnce(Object.assign(new Error(PRIVATE), { code: 412 }));
+      const res = response();
+      await invoke(request(), res);
+      const debugCaptureStatus = outcome === 'account_unavailable' ? 'skipped' : outcome === 'already_saved' ? 'saved' : 'failed';
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[ActivitySendUpload] Request rejected.', {
+        stage: 'recording_review', errorCode: 'invalid-argument', httpStatus: 400,
+        reason: 'fit_recording_validation_failed', validationCheck: 'file_id_missing', debugCaptureStatus,
+        ...(outcome === 'already_saved' ? { debugCaptureId: expect.stringMatching(/^[a-f0-9]{64}$/) } : {}),
+      });
+      expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('private');
+      expect(res.status).toHaveBeenCalledWith(400);
+      if (outcome === 'account_unavailable' || outcome === 'guard_failed') expect(mocks.save).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ['storage_write', 'save'], ['storage_metadata', 'metadata'], ['source_adoption', 'transaction'],
@@ -180,6 +230,7 @@ describe('Send file rejection diagnostics', () => {
         errorCode: reference ? 'invalid-argument' : 'unauthenticated', httpStatus: reference ? 400 : 401,
       });
       expect(mocks.pro).not.toHaveBeenCalled();
+      expect(mocks.storageBucket).not.toHaveBeenCalled();
     },
   );
 

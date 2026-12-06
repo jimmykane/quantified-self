@@ -2,6 +2,20 @@ import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { config } from './config';
 
+/** Saves a content-addressed capture once without refreshing its lifecycle age. */
+export async function saveDebugCaptureIfAbsent(path: string, bytes: Buffer, uid: string): Promise<void> {
+    try {
+        await admin.storage().bucket(config.debug.bucketName).file(path).save(bytes, {
+            contentType: 'application/octet-stream', resumable: false, timeout: 5000,
+            preconditionOpts: { ifGenerationMatch: 0 },
+            metadata: { metadata: { ownerUid: uid } },
+        });
+    } catch (error) {
+        // A concurrent request already saved the exact capture.
+        if (Number((error as { code?: unknown } | null)?.code) !== 412) throw error;
+    }
+}
+
 /**
  * Uploads a file to the debug folder in Cloud Storage.
  * Swallow errors to ensure the main error handling flow is not interrupted.
