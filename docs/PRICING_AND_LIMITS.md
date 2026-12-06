@@ -13,11 +13,11 @@ Stripe supplies the current Pro prices. When a Pro trial is available, eligible 
 
 ## Existing Basic memberships
 
-Basic is closed to new subscriptions. Current members keep their access, renewals, and any trial or gift terms. They can manage payments, invoices, and cancellation in the Stripe portal or choose a paid upgrade to Pro there.
+The app no longer offers Basic to new members. Current members keep their access, renewals, and any trial or gift terms. They can manage payments, invoices, and cancellation in the Stripe portal or choose a paid upgrade to Pro there.
 
 The `basic` role includes up to 1,000 activities, 100 saved routes, and 50 Assistant requests per billing period. Provider sync requires Pro.
 
-See [Closing Basic to new sales](stripe-billing.md#closing-basic-to-new-sales) for the rollout and [Payment methods for new Pro trials](stripe-billing.md#payment-methods-for-new-pro-trials) for offer and trial policy. Limits for each role are defined in [`shared/limits.ts`](../shared/limits.ts).
+Track the live Stripe cutoff in [#1099](https://github.com/jimmykane/quantified-self/issues/1099) and see [Closing Basic to new sales](stripe-billing.md#closing-basic-to-new-sales) for the procedure and [Payment methods for new Pro trials](stripe-billing.md#payment-methods-for-new-pro-trials) for offer and trial policy. Limits for each role are defined in [`shared/limits.ts`](../shared/limits.ts).
 
 ## Limits Enforcement
 
@@ -56,7 +56,7 @@ Once the 30-day window expires:
 The application provides visibility into the grace period status to keep the user informed:
 
 *   **Global Banner:** If a user is currently in a grace period, a persistent banner appears at the top of the application (implemented in `AppComponent`).
-    *   **Message:** "Your Pro plan has ended. You have until [DATE] before your device sync is disconnected and plan limits apply to new uploads."
+    *   **Message:** The banner shows the grace-period deadline and explains that active device sync ends and Starter limits apply to new uploads after that date.
     *   **Action:** Includes a direct link to the Pricing page to "Upgrade now".
 *   **Billing portal confirmation:** Pro members see how cancellation, the 30-day grace period, and the loss of device sync work before opening the billing portal.
 

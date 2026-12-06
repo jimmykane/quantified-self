@@ -178,7 +178,12 @@ when Stripe returns exactly one session with the original operation key and trus
 session ID in the journal and follows the existing expiry or completed-subscription checks. Missing, ambiguous or
 foreign results keep the reservation in place for review.
 
-After specific production approval, use the following order for [#1093](https://github.com/jimmykane/quantified-self/issues/1093):
+The Hosting release can hide Basic from the app before the live Stripe cutoff. Stripe portal destinations, payment
+links, and already-issued sessions need to be handled during that cutoff. Track the work in
+[#1099](https://github.com/jimmykane/quantified-self/issues/1099) as part of
+[#1093](https://github.com/jimmykane/quantified-self/issues/1093).
+
+After specific production approval, use the following order.
 
 1. Confirm native ownership, the Basic/Pro price IDs, portal configurations used by both callable names and the
    hosted Help link, active payment links, in-flight jobs, and scheduled changes. Record the initial state. Review
@@ -192,12 +197,14 @@ After specific production approval, use the following order for [#1093](https://
    reply was lost. Reconcile completed checkouts into the Basic inventory. Expire each open Checkout Session
    containing a retired Basic price, then archive only the Basic prices. Verify that outstanding URLs and previously
    opened portal sessions cannot complete a move into Basic. Preserve the products and billing history.
-4. Deploy the approved checkout worker and Rules before the Hosting release. Read back the catalog projections and
-   verify legacy Basic renewal and management, both Pro intervals, and the stale Basic denial. Restore approved
-   admission, record the UTC cutoff and aggregate evidence on the issue, then hand off to stage 2. If the readback
-   or reconciliation fails, keep the cutoff open and resolve the discrepancy before reopening the affected path.
+4. Confirm the approved checkout worker and Rules are live, or deploy them if pending. If the Hosting release is
+   pending, deploy it after the worker and Rules. Read back the catalog projections and verify legacy Basic renewal
+   and management, both Pro intervals, and the stale Basic denial. Restore approved admission, record the UTC cutoff
+   and aggregate evidence on the issue, then hand off to stage 2. If the readback or reconciliation fails, keep the
+   cutoff open and resolve the discrepancy before reopening the affected path.
 
-For the approved production targets in step 4, run these commands from the verified release checkout:
+For each approved production deployment still pending in step 4, use the corresponding command from the verified
+release checkout.
 
 ```sh
 npm run firebase -- deploy --only functions:processStripeBillingTask --project quantified-self-io

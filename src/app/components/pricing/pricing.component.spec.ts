@@ -1882,6 +1882,8 @@ describe('PricingComponent', () => {
 
         const content = fixture.nativeElement.textContent as string;
         expect(content).toContain('Basic Membership');
+        expect(content).toContain('1,000 activities and 100 saved routes');
+        expect(content).toContain('50 Assistant requests per billing period');
         expect(content).toContain('Trialing');
         expect(content).toContain('Ends on');
         expect(content).toContain('Ends at period end');

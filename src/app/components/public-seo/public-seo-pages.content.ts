@@ -906,7 +906,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Is the Assistant available on the free plan?',
-        answer: `Yes. Starter includes up to ${FREE_ASSISTANT_REQUEST_LIMIT} Assistant requests per calendar month. Pro has a higher allowance per billing period. Existing Basic members keep their current allowance.`,
+        answer: `Yes. Starter includes up to ${FREE_ASSISTANT_REQUEST_LIMIT} Assistant requests per calendar month. Pro includes up to ${ASSISTANT_REQUEST_LIMITS.pro} requests per billing period.`,
       },
       {
         question: 'Can I still use ChatGPT through MCP?',
@@ -1043,7 +1043,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
           {
             icon: 'inventory_2',
             title: 'Plan-aware limits',
-            copy: `Starter includes up to ${STARTER_ROUTE_LIMIT} saved routes. Pro includes unlimited saved routes. Existing Basic members can save up to ${ROUTE_USAGE_LIMITS.basic} routes.`,
+            copy: `Starter includes up to ${STARTER_ROUTE_LIMIT} saved routes. Pro includes unlimited saved routes.`,
           },
         ],
       },
@@ -1124,7 +1124,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Are route files counted separately from activities?',
-        answer: `Yes. Saved route limits are separate from activity limits. Starter includes up to ${STARTER_ROUTE_LIMIT} saved routes. Pro includes unlimited saved routes. Existing Basic members can save up to ${ROUTE_USAGE_LIMITS.basic} routes.`,
+        answer: `Yes. Saved route limits are separate from activity limits. Starter includes up to ${STARTER_ROUTE_LIMIT} saved routes. Pro includes unlimited saved routes.`,
       },
       {
         question: 'Is this a public route planner?',

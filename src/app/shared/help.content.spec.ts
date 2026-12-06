@@ -27,9 +27,7 @@ describe('help.content', () => {
   it('includes My Tracks on Starter while keeping provider imports and sync on Pro', () => {
     const billing = HELP_SECTIONS.find(section => section.id === 'plans-and-billing')!.content;
     const starter = billing.split('### Starter (Free)')[1].split('### Pro')[0];
-    const basic = billing.split('### Existing Basic memberships')[1].split('## Feature access')[0];
     expect(starter).toContain('**My Tracks (Beta)**');
-    expect(basic).not.toContain('My Tracks');
     expect(billing).toContain('**My Tracks (Beta):** All memberships');
     expect(billing).toContain('Automatic provider imports and sync require Pro');
     expect(billing.split('### Pro')[1]).toContain('Compatible planned-workout delivery to connected Garmin, Suunto, COROS, and Wahoo accounts');
@@ -319,8 +317,12 @@ describe('help.content', () => {
     expect(billing.content).toContain('email address used for your subscription');
     expect(billing.content).toContain('Stripe emails you a login link');
     expect(billing.content).toContain('open [Membership](/subscriptions) and select **Manage & Change Plan**');
-    expect(billing.content).toContain('Pro is the only plan available to buy');
-    expect(billing.content).toContain('Existing members keep their access, renewals, and any trial or gift terms.');
+    expect(billing.content).toContain('Pro is the only paid plan offered in the app');
+    expect(billing.content).toContain('Existing paid memberships continue on their current terms.');
+    for (const id of ['getting-started', 'ai-insights', 'plans-and-billing', 'uploads-and-imports', 'service-connections', 'data-and-privacy']) {
+      const copy = HELP_SECTIONS.find(section => section.id === id)!.content;
+      expect(copy).not.toMatch(/\bBasic\b/);
+    }
     expect(troubleshooting.content).toContain('[billing access without signing in](/help#plans-and-billing)');
     expect(searchHelpSections(HELP_SECTIONS, "billing can't sign in").map(section => section.id)).toContain('plans-and-billing');
   });
@@ -714,7 +716,7 @@ describe('help.content', () => {
   it('explains inactive Free account notice, cancellation and paid protection', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'data-and-privacy')!.content;
     for (const phrase of ['six calendar months', 'Sign in within 30 days', 'no purchase is required',
-      'Provider sync and MCP requests do not reset', 'fresh warning period', 'Basic and Pro access',
+      'Provider sync and MCP requests do not reset', 'fresh warning period', 'Active paid memberships',
       'trials and gifts', 'grace period protect', 'run daily', 'Unconfirmed initial warning delivery prevents deletion',
       'one final reminder during the last seven days', 'original deadline in UTC', 'does not extend the 30-day warning period']) {
       expect(copy).toContain(phrase);
@@ -2752,8 +2754,7 @@ describe('help.content', () => {
 
     expect(plansSection?.content).toContain(`Up to **${USAGE_LIMITS.free} activities**`);
     expect(plansSection?.content).toContain(`Up to **${ROUTE_USAGE_LIMITS.free} saved routes**`);
-    expect(plansSection?.content).toContain(`Up to **${USAGE_LIMITS.basic.toLocaleString('en-US')} activities**`);
-    expect(plansSection?.content).toContain(`Up to **${ROUTE_USAGE_LIMITS.basic} saved routes**`);
+    expect(plansSection?.content).toContain('Open **Membership** to see your plan and its limits.');
     expect(plansSection?.content).toContain('**Unlimited saved routes**');
     expect(plansSection?.content).toContain('public pricing page shows the exact trial length as an offer for eligible new members');
     expect(plansSection?.content).toContain('Trial eligibility is confirmed after sign-in');
@@ -2769,7 +2770,7 @@ describe('help.content', () => {
     expect(plansSection?.content).toContain('internal admin notes are never included');
     expect(plansSection?.content).toContain('Existing activities and routes are retained. New uploads follow your current plan limits.');
     expect(uploadsSection?.content).toContain(`**Starter** includes up to **${ROUTE_USAGE_LIMITS.free} saved routes**`);
-    expect(uploadsSection?.content).toContain(`Existing **Basic** memberships include up to **${ROUTE_USAGE_LIMITS.basic} saved routes**`);
+    expect(uploadsSection?.content).toContain('Check **Membership** for the limit on your current plan.');
     expect(uploadsSection?.content).toContain("You may have reached your current plan's activity or route limit.");
     expect(uploadsSection?.content).toContain('**Upload as route** appears after active upload batches finish');
     expect(uploadsSection?.content).toContain('[FIT and GPX Route Files](/features/fit-gpx-route-files)');

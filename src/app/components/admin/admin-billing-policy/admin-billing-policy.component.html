@@ -16,7 +16,7 @@
         <app-compact-select label="Pro free trial" [value]="pro()" [options]="options" [disabled]="loading() || saving()" (selectionChange)="select('pro', $event)"></app-compact-select>
       </div>
       <p aria-live="polite">{{ summary() }}</p>
-      <p class="secondary">New Pro trials require a payment method. The legacy Basic setting is retained in billing policy. Basic is closed to new subscriptions.</p>
+      <p class="secondary">New Pro trials require a payment method. The legacy trial setting is retained in the billing policy.</p>
       <button mat-flat-button type="button" [disabled]="!canSave()" (click)="save()">
         <span class="button-content"><span class="button-icon">
           @if (saving()) { <mat-progress-spinner mode="indeterminate" diameter="18" aria-label="Saving trial settings"></mat-progress-spinner> }

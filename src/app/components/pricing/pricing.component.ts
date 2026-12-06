@@ -23,6 +23,7 @@ import { StripeRole } from '../../models/stripe-role.model';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { User } from '@sports-alliance/sports-lib';
 import { UpcomingRenewalAmountResult } from '@shared/stripe-renewal';
+import { ASSISTANT_REQUEST_LIMITS, ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '@shared/limits';
 
 import { environment } from '../../../environments/environment';
 
@@ -65,6 +66,11 @@ interface SubscriptionSummary {
 })
 export class PricingComponent implements OnInit, OnDestroy {
     readonly dailyWorkoutBenefit = DAILY_WORKOUT_PRO_BENEFIT;
+    readonly basicLimits = {
+        activities: USAGE_LIMITS.basic,
+        routes: ROUTE_USAGE_LIMITS.basic,
+        assistantRequests: ASSISTANT_REQUEST_LIMITS.basic,
+    };
     readonly planFeatures = new Map<string, PlanFeature[]>([
         ['free', buildPlanFeatures('free')],
         ['basic', buildPlanFeatures('basic')],
@@ -602,7 +608,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const changeDescription = this.currentRole === 'basic'
-            ? 'manage your Basic subscription or choose a paid Pro upgrade'
+            ? 'manage your subscription or choose a paid Pro upgrade'
             : 'manage your Pro subscription or change its billing interval';
 
         const confirmed = await firstValueFrom(

@@ -1,6 +1,5 @@
 import { environment } from '../../environments/environment';
 import { ASSISTANT_REQUEST_LIMITS, ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '../../../shared/limits';
-import { getNumberFormatter } from '../helpers/number-format.helper';
 import {
   POLICIES_AI_AND_PROCESSORS_FRAGMENT,
   POLICIES_CONNECTED_SERVICES_FRAGMENT,
@@ -603,7 +602,7 @@ Review Privacy, Data Availability, and Terms & Subscription separately. Analytic
 
 With **Analyze my training**, accept the required policies and select **Choose a plan**. Select **Continue with Starter** to open Dashboard and upload your first activity for free, or choose Pro. If you already have paid access, you go straight to Dashboard.
 
-**Sync between services** takes Starter members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. Existing Basic members can select **Upgrade to Pro** to review a paid upgrade in the Stripe billing portal. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
+**Sync between services** takes Starter members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. If Membership shows a paid upgrade, select **Upgrade to Pro** to review it in the Stripe billing portal. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
 
 The sync guides' **Start Setup** action opens Connections. If sign-in or onboarding is required, complete it to resume setup. Sync setup offers Pro plan selection if you do not already have Pro access; existing Pro members continue to Connections. Provider connections require Pro. Opening setup does not connect a provider or enable automatic sync; you choose those actions in Connections.
 
@@ -1181,14 +1180,13 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
     summary: 'How grounded chat, evidence, quotas, short retention, and external MCP differ.',
     content: `## Access and quota
 
-- The Assistant is available with **Starter**, **Pro**, and existing **Basic** memberships.
+- The Assistant is available with every membership.
 - It is the zero-setup choice inside Quantified Self. You do not need to install an MCP client.
 - The public [Quantified Self Assistant](/features/ai-insights) page explains the feature before sign-in.
 - Request limits:
   - Starter: up to **${ASSISTANT_REQUEST_LIMITS.free}** requests per calendar month
   - Pro: up to **${ASSISTANT_REQUEST_LIMITS.pro}** requests per billing period
-  - Existing Basic: up to **${ASSISTANT_REQUEST_LIMITS.basic}** requests per billing period
-- The composer shows your live remaining allowance.
+- The composer shows your current allowance and how many requests you have left.
 - A request consumes one allowance once grounded-answer processing begins. Loading or resetting the saved conversation does not.
 - If a Training snapshot is still preparing, the Assistant keeps your question ready to retry and returns that attempt to your allowance.
 
@@ -1294,7 +1292,7 @@ If you are already signed in, open [Membership](/subscriptions) and select **Man
 
 ## Current plan structure
 
-Starter is free. Pro is the only plan available to buy, with monthly and yearly billing.
+Starter is free. Pro is the only paid plan offered in the app, with monthly and yearly billing.
 
 ### Starter (Free)
 
@@ -1321,16 +1319,6 @@ Starter is free. Pro is the only plan available to buy, with monthly and yearly 
 - Suunto FIT activity upload and GPX/FIT route upload tools
 - COROS FIT activity upload tool
 
-### Existing Basic memberships
-
-Basic is closed to new subscriptions. Existing members keep their access, renewals, and any trial or gift terms. In **Membership**, select **Manage & Change Plan** to manage payment methods, invoices, or cancellation, or to choose a paid upgrade to Pro in the Stripe billing portal.
-
-- Everything in Starter
-- Up to **${getNumberFormatter('en-US').format(USAGE_LIMITS.basic)} activities**
-- Up to **${ROUTE_USAGE_LIMITS.basic} saved routes**
-- Up to **${ASSISTANT_REQUEST_LIMITS.basic}** built-in Assistant requests per billing period
-- Paid-only chart customization such as custom watermark text
-
 ## Feature access by area
 
 - **Dashboard / event analysis:** All memberships
@@ -1341,6 +1329,7 @@ Basic is closed to new subscriptions. Existing members keep their access, renewa
 
 ## Billing basics
 
+- Existing paid memberships continue on their current terms. Open **Membership** to see your plan and its limits. Select **Manage & Change Plan** for invoices, payment methods, cancellation, and available plan changes.
 - The public pricing page shows Pro first. Use **Monthly** or **Yearly** to choose billing, and **Compare all features** to expand the full plan details. Yearly prices show the full yearly total.
 
 - Selecting a Pro offer on the public pricing page keeps that billing option through sign-in and account setup. It is shown first with **Your selection** on the subscription page.
@@ -1368,7 +1357,7 @@ Administrators can use **Admin → Billing policy** to set the Pro introductory 
 
 ## Complimentary extensions
 
-Support may occasionally add complimentary calendar months to an existing Basic or Pro membership as a thank-you or service credit. The time is added after the later of the current paid period or an existing trial. It postpones the next renewal date, or the final access date if cancellation is already scheduled, without changing the plan, creating a charge or proration, or turning automatic renewal back on.
+Support may occasionally add complimentary calendar months to an existing paid membership as a thank-you or service credit. The time is added after the later of the current paid period or an existing trial. It postpones the next renewal date, or the final access date if cancellation is already scheduled, without changing the plan, creating a charge or proration, or turning automatic renewal back on.
 
 During gifted time, the subscription page shows **Complimentary extension** instead of an ordinary trial label. The optional notification email states the plan, gifted time, and new access date; internal admin notes are never included.
 
@@ -1423,14 +1412,13 @@ When sending routes, provider sport profiles can be broader than your saved QS s
 ## Activity limits
 
 - Manual uploads count toward your activity limit on limited plans.
-- **Starter** and existing **Basic** memberships have activity caps.
+- **Starter** includes up to **${USAGE_LIMITS.free} activities**. Check **Membership** for the limit on your current plan.
 - **Pro** does not have an activity cap.
 
 ## Route limits
 
 - Saved FIT and GPX route uploads count toward a separate route limit on limited plans.
 - **Starter** includes up to **${ROUTE_USAGE_LIMITS.free} saved routes**.
-- Existing **Basic** memberships include up to **${ROUTE_USAGE_LIMITS.basic} saved routes**.
 - **Pro** does not have a saved-route cap.
 
 ## Common upload issues
@@ -1496,7 +1484,7 @@ After you return from a provider, Quantified Self shows a successful connection 
 
 If Suunto cannot complete sign-in, start the connection again using your Suunto email and password instead of Facebook. This message does not mean an existing connection was removed.
 
-The **Connections** page is available to every signed-in account. Starter accounts and existing Basic members open on the free **MCP** tab by default and can select every provider tab to review its capabilities. Provider tabs are marked **PRO**, while MCP is marked **FREE**. Connecting a provider, importing history, uploading to a provider, and automatic sync still require Pro.
+The **Connections** page is available to every signed-in account. Accounts without Pro access open on the free **MCP** tab by default and can select every provider tab to review its capabilities. Provider tabs are marked **PRO**, while MCP is marked **FREE**. Connecting a provider, importing history, uploading to a provider, and automatic sync still require Pro.
 
 On phones, the provider tabs keep their full labels. Use the tab arrows or keyboard to reach the other providers. A disconnected provider can show a Pro benefit preview. **Try Pro free for N days** appears only when the current Pro offer includes a trial and your account has no paid subscription history; otherwise the action is **Get Pro**. Both open Membership to review the selected price and current terms, without starting checkout or connecting a provider automatically. **Keep using Starter** returns to Dashboard; paid accounts keep their current plan. Manual file uploads and analysis stay available with Starter. Existing disconnect, reconnect and recovery controls remain available after Pro access ends.
 
@@ -2008,7 +1996,7 @@ This action cannot be undone in the app. Deleted uploaded files can remain in pr
 
 Some older email delivery records may remain after account deletion. Those with a 90-day expiry are removed automatically after that date.
 
-**Inactive Free accounts:** If you have not signed in or refreshed an app session for more than six calendar months and your account is Free, we may email your current sign-in address with a deletion warning. This includes former Basic or Pro members whose paid access and grace period have ended. Basic and Pro access, including trials and gifts, and an active grace period protect your account.
+**Inactive Free accounts:** If you have not signed in or refreshed an app session for more than six calendar months and your account is Free, we may email your current sign-in address with a deletion warning. This includes former paid members whose access and grace period have ended. Active paid memberships, including trials and gifts, and an active grace period protect your account.
 
 Sign in within 30 days of the warning to keep your account; no purchase is required. An existing app session refreshing also counts as activity. Provider sync and MCP requests do not reset this period. If your sign-in email changes, a fresh warning period is required at the new address.
 
