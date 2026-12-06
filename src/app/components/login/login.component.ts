@@ -19,7 +19,7 @@ import { AppWindowService } from '../../services/app.window.service';
 import { appCheckFailureDetails, isAppCheckVerificationFailure } from '../../helpers/app-check-error.helper';
 import { EMAIL_LINK_RETURN_URL_STORAGE_KEY, sanitizeLocalAuthRedirectUrl } from '../../authentication/auth-redirect-url';
 import { AndroidEmailLinkService } from '../../authentication/android-email-link.service';
-import { isAndroidWebView } from '../../helpers/android-webview.helper';
+import { isAndroidWebView, resetAndroidWebBackHistory } from '../../helpers/android-webview.helper';
 
 
 @Component({
@@ -573,10 +573,10 @@ export class LoginComponent implements OnInit, OnDestroy {
     try {
       const targetUrl = this.getPostLoginRedirectUrl();
       const window = this.windowService.windowRef;
-      // The launcher loads /login for both new and restored sessions. Back at the
-      // first authenticated screen should hand off to Android instead of reopening it.
-      const replaceLauncherEntry = isAndroidWebView(window) && window.history.length === 1;
-      const didNavigate = await (replaceLauncherEntry
+      const android = isAndroidWebView(window);
+      // Start the authenticated WebView history at the destination of sign-in.
+      if (android) await resetAndroidWebBackHistory(window);
+      const didNavigate = await (android
         ? this.router.navigateByUrl(targetUrl, { replaceUrl: true })
         : this.router.navigateByUrl(targetUrl));
       this.hasCompletedPostLoginNavigation = didNavigate === true;

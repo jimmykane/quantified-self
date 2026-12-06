@@ -14,4 +14,12 @@ public class WebBackPlugin extends Plugin {
             call.resolve();
         });
     }
+
+    @PluginMethod
+    public void resetHistory(PluginCall call) {
+        getBridge().executeOnMainThread(() -> {
+            ((WebBackActivity) getActivity()).resetWebBackHistory();
+            call.resolve();
+        });
+    }
 }

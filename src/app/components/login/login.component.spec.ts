@@ -55,7 +55,7 @@ describe('LoginComponent', () => {
         retryProfileRead: vi.fn().mockResolvedValue(true),
     };
     const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
-    const appWindow = { windowRef: { location: { reload: vi.fn() }, history: { length: 1 } } };
+    const appWindow = { windowRef: { location: { reload: vi.fn() } } };
 
     const mockRouter = {
         navigate: vi.fn(),
@@ -828,16 +828,20 @@ describe('LoginComponent', () => {
         }));
     });
 
-    it('replaces the Android launcher sign-in entry on a restored session', async () => {
+    it('resets Android Back history before replacing the sign-in entry', async () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const resetHistory = vi.spyOn(androidWebView, 'resetAndroidWebBackHistory').mockResolvedValue();
         try {
             await component.ngOnInit();
             (mockAuthService.user$ as BehaviorSubject<any>).next({ uid: 'returning-user' });
             await new Promise(resolve => setTimeout(resolve, 0));
 
+            expect(resetHistory).toHaveBeenCalledExactlyOnceWith(appWindow.windowRef);
+            expect(resetHistory.mock.invocationCallOrder[0]).toBeLessThan(mockRouter.navigateByUrl.mock.invocationCallOrder[0]);
             expect(mockRouter.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/dashboard', { replaceUrl: true });
         } finally {
             platform.mockRestore();
+            resetHistory.mockRestore();
         }
     });
 

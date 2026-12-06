@@ -13,3 +13,7 @@ export function isAndroidWebView(window: AndroidBridgeWindow | null): boolean {
 export function updateAndroidWebBack(window: AndroidBridgeWindow, overlayOpen: boolean): void {
   void window.Capacitor?.nativePromise?.('WebBack', 'update', { overlayOpen }).catch(() => undefined);
 }
+
+export async function resetAndroidWebBackHistory(window: AndroidBridgeWindow): Promise<void> {
+  await window.Capacitor?.nativePromise?.('WebBack', 'resetHistory', {}).catch(() => undefined);
+}

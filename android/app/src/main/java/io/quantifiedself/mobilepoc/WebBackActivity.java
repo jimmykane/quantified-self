@@ -62,6 +62,11 @@ public abstract class WebBackActivity extends BridgeActivity {
         refreshWebBack();
     }
 
+    void resetWebBackHistory() {
+        bridge.getWebView().clearHistory();
+        refreshWebBack();
+    }
+
     private void refreshWebBack() {
         if (webBack == null || bridge == null) return;
         WebView webView = bridge.getWebView();
