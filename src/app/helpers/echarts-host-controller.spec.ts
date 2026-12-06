@@ -322,6 +322,31 @@ describe('EChartsHostController', () => {
     controller.dispose();
   });
 
+  it('resizes an opted-in chart in the observer callback before the next paint', async () => {
+    const queuedFrames: FrameRequestCallback[] = [];
+    globalThis.requestAnimationFrame = vi.fn(callback => {
+      queuedFrames.push(callback);
+      return queuedFrames.length;
+    });
+    const loader = buildLoaderMock();
+    const controller = new EChartsHostController({ eChartsLoader: loader as any, resizeBeforePaint: true });
+    const container = document.createElement('div');
+    let width = 840;
+    Object.defineProperty(container, 'clientWidth', { get: () => width });
+    Object.defineProperty(container, 'clientHeight', { value: 320 });
+    await controller.init(container);
+    resizeObserverRecords[0].trigger();
+
+    width = 390;
+    resizeObserverRecords[0].trigger();
+
+    expect(queuedFrames).toHaveLength(1);
+    expect(loader.resize).toHaveBeenLastCalledWith(chartMock, { width: 390, height: 320, silent: true });
+    queuedFrames.shift()!(16);
+    expect(loader.resize).toHaveBeenCalledTimes(2);
+    controller.dispose();
+  });
+
   it('ignores repeated viewport-height events when the chart size is unchanged', async () => {
     const frames: FrameRequestCallback[] = [];
     globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback); return frames.length; });
