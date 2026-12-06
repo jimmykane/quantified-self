@@ -4,6 +4,7 @@ import { logBrowserPushRemoval } from './app/helpers/push-removal-log.helper';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const startup = vi.hoisted(() => ({
+  providerReturn: vi.fn(),
   redirect: vi.fn(),
   initSentry: vi.fn(),
   browserTracing: vi.fn(),
@@ -24,12 +25,10 @@ const startup = vi.hoisted(() => ({
 
 vi.mock('@angular/core', () => ({ enableProdMode: startup.enableProdMode }));
 vi.mock('@angular/platform-browser-dynamic', () => ({ platformBrowserDynamic: startup.platformBrowserDynamic }));
-vi.mock('@sports-alliance/sports-lib', async importOriginal => {
-  const { ServiceNames } = await importOriginal<typeof import('@sports-alliance/sports-lib')>();
-  return { AppThemes: { Normal: 'Normal', Dark: 'Dark' }, ServiceNames };
-});
+vi.mock('@sports-alliance/sports-lib', () => ({ AppThemes: { Normal: 'Normal', Dark: 'Dark' } }));
 vi.mock('@sentry/angular', () => ({ init: startup.initSentry, browserTracingIntegration: startup.browserTracing }));
 vi.mock('./environments/environment', () => ({ environment: startup.environment }));
+vi.mock('./app/authentication/android-provider-browser-return', () => ({ handleAndroidProviderBrowserReturn: startup.providerReturn }));
 vi.mock('./app/shared/adapters/date-locale.config', () => ({ registerAppLocale: startup.registerLocale }));
 vi.mock('./app/shared/adapters/firebase-hosting-redirect', () => ({ redirectFromFirebaseHostingAlias: startup.redirect }));
 
@@ -39,6 +38,7 @@ describe('browser startup', () => {
     vi.clearAllMocks();
     startup.environment.localhost = false;
     startup.environment.production = true;
+    startup.providerReturn.mockReturnValue(false);
     startup.redirect.mockReturnValue(false);
     startup.registerLocale.mockResolvedValue(undefined);
     startup.bootstrapModule.mockResolvedValue(undefined);
@@ -55,6 +55,19 @@ describe('browser startup', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('handles the Android provider return before redirects, telemetry or App Check startup', async () => {
+    startup.providerReturn.mockReturnValue(true);
+
+    await import('./main');
+    await vi.dynamicImportSettled();
+
+    expect(startup.providerReturn).toHaveBeenCalledOnce();
+    expect(startup.redirect).not.toHaveBeenCalled();
+    expect(startup.initSentry).not.toHaveBeenCalled();
+    expect(startup.loadAppModule).not.toHaveBeenCalled();
+    expect(startup.bootstrapModule).not.toHaveBeenCalled();
   });
 
   it('does not initialize telemetry or load the App Check-owning app module after requesting a redirect', async () => {
