@@ -8,7 +8,7 @@ import { USAGE_LIMITS } from '../../../shared/limits';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 
 const CSV_FILE_PATH = path.join(__dirname, '../../users_export.csv');
-const MAIL_COLLECTION = 'mail'; // As per extensions/firestore-send-email.env
+const MAIL_COLLECTION = 'mail';
 const TRACKING_COLLECTION = 'development_update_email_tracking';
 const TEMPLATE_NAME = 'development_update';
 

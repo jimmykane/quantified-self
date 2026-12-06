@@ -4,34 +4,37 @@ This document is the source of truth for Quantified Self transactional and admin
 
 ## Lifecycle and ownership
 
-| Event | Delivery owner | Template ID | From | Reply-To |
+Cloud Functions and admin jobs queue application mail in `mail` for `processMailOutbox`. Firebase Authentication
+sends the sign-in and password-reset emails directly.
+
+| Event | Producer | Template ID | From | Reply-To |
 | --- | --- | --- | --- | --- |
-| Inactive Free account warning and final reminder | `processInactiveAccounts` / `continueInactiveAccounts` + Trigger Email extension | `account_inactivity_warning`, `account_inactivity_final_reminder` | Standard transactional sender | Standard transactional reply address |
-| Onboarding first becomes complete | Cloud Function + Trigger Email extension | `registration_welcome` | `Dimitrios from Quantified Self <hello@quantified-self.io>` | `dimitrios@quantified-self.io` |
-| Subscription starts or trial starts | `onSubscriptionUpdated` + Trigger Email extension | `welcome_email` | `Quantified Self <hello@quantified-self.io>` | `support@quantified-self.io` |
-| Subscription upgrade | `onSubscriptionUpdated` + Trigger Email extension | `subscription_upgrade` | Standard transactional sender | Standard transactional reply address |
-| Subscription downgrade | `onSubscriptionUpdated` + Trigger Email extension | `subscription_downgrade` | Standard transactional sender | Standard transactional reply address |
-| Cancellation scheduled | `onSubscriptionUpdated` + Trigger Email extension | `subscription_cancellation` | Standard transactional sender | Standard transactional reply address |
-| Subscription expiring soon | `checkSubscriptionNotifications` + Trigger Email extension | `subscription_expiring_soon` | Standard transactional sender | Standard transactional reply address |
-| Admin grants complimentary subscription time | `grantAdminSubscriptionGift` + Trigger Email extension | `subscription_time_gift` | Standard transactional sender | Standard transactional reply address |
-| Account deletion accepted | `deleteSelf` + Trigger Email extension | `account_deleted_confirmation` | Standard transactional sender | Standard transactional reply address |
-| Admin marketing campaign | Admin workspace + scheduled worker + Trigger Email extension | Inline-rendered `marketing_campaign` | `<campaign sender name> <updates@quantified-self.io>` (default: Dimitrios from Quantified Self) | `Dimitrios <dimitrios@quantified-self.io>` |
+| Inactive Free account warning and final reminder | `processInactiveAccounts` / `continueInactiveAccounts` | `account_inactivity_warning`, `account_inactivity_final_reminder` | Standard transactional sender | Standard transactional reply address |
+| Onboarding first becomes complete | `sendRegistrationWelcomeEmail` | `registration_welcome` | `Dimitrios from Quantified Self <hello@quantified-self.io>` | `dimitrios@quantified-self.io` |
+| Subscription starts or trial starts | `onSubscriptionUpdated` | `welcome_email` | `Quantified Self <hello@quantified-self.io>` | `support@quantified-self.io` |
+| Subscription upgrade | `onSubscriptionUpdated` | `subscription_upgrade` | Standard transactional sender | Standard transactional reply address |
+| Subscription downgrade | `onSubscriptionUpdated` | `subscription_downgrade` | Standard transactional sender | Standard transactional reply address |
+| Cancellation scheduled | `onSubscriptionUpdated` | `subscription_cancellation` | Standard transactional sender | Standard transactional reply address |
+| Subscription expiring soon | `checkSubscriptionNotifications` | `subscription_expiring_soon` | Standard transactional sender | Standard transactional reply address |
+| Admin grants complimentary subscription time | `grantAdminSubscriptionGift` | `subscription_time_gift` | Standard transactional sender | Standard transactional reply address |
+| Account deletion accepted | `deleteSelf` | `account_deleted_confirmation` | Standard transactional sender | Standard transactional reply address |
+| Admin marketing campaign | Admin workspace + scheduled dispatcher | Inline-rendered `marketing_campaign` | `<campaign sender name> <updates@quantified-self.io>` (default: Dimitrios from Quantified Self) | `Dimitrios <dimitrios@quantified-self.io>` |
 | Passwordless sign-in | Firebase Authentication | Firebase email-link template | `Quantified Self <noreply@quantified-self.io>` | `support@quantified-self.io` |
 | Password reset | Firebase Authentication | Firebase password-reset template | Firebase Auth sender above | `support@quantified-self.io` |
 
 The founder welcome is sent once, only when `users/{uid}.onboardingCompleted` first changes to `true`. It combines a formal welcome to the Quantified Self platform with Dimitrios's personal introduction and asks which one question the recipient would ask their training history. The hypothetical wording does not claim that connected data is complete, and the invitation to reply also covers support needs, feature requests, and other product feedback. The copy deliberately avoids assuming why someone joined or how they intend to use the platform. Its recipient and greeting come from Firebase Auth, not profile email data supplied by the client. The TTL-managed mail document is `registration_welcome_{uid}`; durable deduplication is stored in the server-owned `users/{uid}/system/emailLifecycle` document and is created atomically with the mail item. There is no existing-user backfill, generic registration email, delayed follow-up, or marketing-consent dependency.
 
-The subscription-time gift email is optional and defaults on in the admin dialog. It names the existing plan, gifted calendar-month count, and new access date, but never receives or renders the internal admin reason. Mail is queued only after Stripe is confirmed successful. Its deterministic document ID includes a digest of the user and operation plus a bounded attempt number; a retry reuses the same operation, deduplicates a pending or delivered message, and creates a new attempt only after the Trigger Email extension records an error. While requested delivery is queued or remains retryable, the preview API restores the successful operation and the dialog exposes a notification-only check or retry action; that path cannot apply the Stripe gift again. Email failure is recorded on the audit operation and never rolls back access. New gift mail addresses the current Auth email once in `to` and carries an inert top-level `uid` so normal account deletion can remove it even if the Auth email lookup later becomes unavailable. Do not also set `toUids`: the Trigger Email extension expands it into additional recipients. Retained mail is not rewritten; a new retry attempt uses the same single-address contract.
+The subscription-time gift email is optional and defaults on in the admin dialog. It names the existing plan, gifted calendar-month count, and new access date, but never receives or renders the internal admin reason. Mail is queued only after Stripe is confirmed successful. Its deterministic document ID includes a digest of the user and operation plus a bounded attempt number; a retry reuses the same operation, deduplicates a pending or delivered message, and creates a new attempt only after the mail worker records an error. While requested delivery is queued or remains retryable, the preview API restores the successful operation and the dialog exposes a notification-only check or retry action; that path cannot apply the Stripe gift again. Email failure is recorded on the audit operation and never rolls back access. New gift mail addresses the current Auth email once in `to` and carries an inert top-level `uid` so normal account deletion can remove it even if the Auth email lookup later becomes unavailable. Do not also set `toUids`: the mail worker expands it into additional recipients. Retained mail is not rewritten; a new retry attempt uses the same single-address contract.
 
 ## Admin marketing campaigns
 
-Admins use `/admin/marketing` to create a structured email in a constrained rich editor (paragraphs, emphasis, lists, links and one optional button). A debounced live preview uses the server renderer and shows the complete HTML, including the fixed footer, at desktop and phone widths or plaintext beside the editor; the preview uses a sample greeting and never submits mail. The preview frame grows with the email, and HTTPS and mailto links open separately instead of replacing the preview. Admins can choose Free, Basic or Pro plus an inclusive UTC Auth signup-date range. Server validation accepts only the supported document nodes and HTTPS or `mailto:` links; button links require HTTPS. The server renders the local `marketing_campaign` template using the founder welcome's header layout and a separate marketing footer. The onboarding welcome and its footer stay unchanged. The local template files are copied into the Functions deployment bundle by `npm --prefix functions run build`; the campaign does not depend on seeding a Firestore template. The Trigger Email extension receives a trusted inline `message` with HTML and text. Its top-level `headers` include `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`.
+Admins use `/admin/marketing` to create a structured email in a constrained rich editor (paragraphs, emphasis, lists, links and one optional button). A debounced live preview uses the server renderer and shows the complete HTML, including the fixed footer, at desktop and phone widths or plaintext beside the editor; the preview uses a sample greeting and never submits mail. The preview frame grows with the email, and HTTPS and mailto links open separately instead of replacing the preview. Admins can choose Free, Basic or Pro plus an inclusive UTC Auth signup-date range. Server validation accepts only the supported document nodes and HTTPS or `mailto:` links; button links require HTTPS. The server renders the local `marketing_campaign` template using the founder welcome's header layout and a separate marketing footer. The onboarding welcome and its footer stay unchanged. The local template files are copied into the Functions deployment bundle by `npm --prefix functions run build`; the campaign does not depend on seeding a Firestore template. The mail worker receives a trusted inline `message` with HTML and text. Its top-level `headers` include `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`.
 
 ### Sender name
 
 Each campaign stores `senderName`, defaulting to **Dimitrios from Quantified Self** for new drafts and existing documents without the field. Admins can change this display name in drafts or paused campaigns. The actual sending address remains `updates@quantified-self.io`, Reply-to remains `Dimitrios <dimitrios@quantified-self.io>`, and the founder signature, header and marketing footer stay unchanged. The live preview returns and displays From, Reply-to and Subject; saved and unsaved test sends use the same sender formatter as campaign submissions.
 
-The server trims the name and requires 1–120 printable characters, rejecting control characters before trimming. Punctuation, quotes, backslashes and Unicode names are safely quoted/escaped for the Trigger Email extension's address parser; clients cannot change the sending address through this field. Cloning preserves the name. A save from an older client that omits `senderName` preserves the stored name. A sender-only edit clears the saved test approval, and sender names participate in the stale-composer comparison for test, Start and Resume requests. Already queued mail keeps its original From header; remaining recipients and explicit retries use the sender read from the current campaign inside the reservation transaction.
+The server trims the name and requires 1–120 printable characters, rejecting control characters before trimming. Punctuation, quotes, backslashes and Unicode names are quoted and escaped for SMTP address parsing; clients cannot change the sending address through this field. Cloning preserves the name. A save from an older client that omits `senderName` preserves the stored name. A sender-only edit clears the saved test approval, and sender names participate in the stale-composer comparison for test, Start and Resume requests. Already queued mail keeps its original From header; remaining recipients and explicit retries use the sender read from the current campaign inside the reservation transaction.
 
 The form and server share sender-name validation. Whitespace-only names and control characters produce an accessible error beside the field, including before a subject or body has been entered. Deploy the marketing Functions before the frontend: an older server ignores `senderName`. The frontend rejects preview responses missing From or Reply-to instead of enabling a test with an unverified sender.
 
@@ -71,7 +74,7 @@ Composer controls stay disabled during mutations so a save response cannot disca
 
 If preparation fails, the campaign returns to draft. A hard timeout may prevent that cleanup; after an 11-minute lease expires, admins can retry preparation. The retry replaces any partial recipient snapshot before marking the campaign ready. The worker pages through running campaigns in creation order, and through each campaign's pending recipients before moving to a newer campaign, so queued or skipped recipients do not hide later work. If an in-flight worker observes a pause or a future sending time, it stops processing that audience and moves to the next campaign. Account-based skips recheck the campaign status and schedule transactionally, leaving recipients pending until the edited schedule is due. The admin list retains all active campaigns alongside the newest 100 campaigns.
 
-The worker runs every five minutes in UTC, processes running campaigns oldest first, and submits at most 25 messages per invocation. Before each submission it re-reads Auth state, consent, profile/deletion guard and current active subscription plan. A Firestore transaction reads `marketingControl/global.dailyCap` (default 10), the day's `marketingDispatchDays/YYYY-MM-DD.used`, recipient and campaign state, and creates a deterministic `mail` document together with the slot reservation. Rendering uses the campaign content read in that transaction, so a worker that began before pause/edit/resume cannot submit its earlier cached text. Tests and explicit failed-recipient retries consume the same global cap. Lowering the cap below already used slots blocks further submissions until a later UTC day. A campaign may be paused or resumed. `mail/{mailId}.delivery.state` updates recipient counts idempotently; `SUCCESS` means [SMTP acceptance by the extension](https://firebase.google.com/docs/extensions/official/firestore-send-email/delivery-status), not inbox delivery or opens. Failed recipients require an admin retry. Open, click, bounce and inbox placement metrics are not collected here.
+The worker runs every five minutes in UTC, processes running campaigns oldest first, and submits at most 25 messages per invocation. Before each submission it re-reads Auth state, consent, profile/deletion guard and current active subscription plan. A Firestore transaction reads `marketingControl/global.dailyCap` (default 10), the day's `marketingDispatchDays/YYYY-MM-DD.used`, recipient and campaign state, and creates a deterministic `mail` document together with the slot reservation. Rendering uses the campaign content read in that transaction, so a worker that began before pause/edit/resume cannot submit its earlier cached text. Tests and explicit failed-recipient retries consume the same global cap. Lowering the cap below already used slots blocks further submissions until a later UTC day. A campaign may be paused or resumed. `mail/{mailId}.delivery.state` updates recipient counts idempotently; `SUCCESS` means SMTP acceptance, not inbox delivery or opens. Failed recipients require an admin retry. Open, click, bounce and inbox placement metrics are not collected here.
 
 The signed `/email/unsubscribe?token=...` endpoint is public: GET only shows a confirmation form; POST changes the canonical marketing preference to false and is idempotent. The same POST supports one-click mail client requests. It does not affect transactional mail. The signing key is the bound `MARKETING_UNSUBSCRIBE_SIGNING_KEY` Secret Manager parameter. Account deletion removes recipient records and marketing mail documents by their server-owned UID marker; historical aggregate campaign counts remain without the deleted recipient's details. All marketing collections are inaccessible to clients through Firestore Rules.
 
@@ -82,28 +85,26 @@ Rollout requires separate approval. Before deployment, an operator must provisio
 The email monitoring dashboard, twelve metrics and seven policies were activated on 12 October 2026 with explicit
 owner approval. Configuration readback, all chart/condition queries and duplicate-free serial reapplication passed.
 Following the approved dispatcher timing correction, both source heartbeats and live sampled-count/age series were
-verified from a natural scheduler run. Production acceptance evidence is recorded in #835. It uses the existing Firestore `mail`
-outbox and installed Trigger Email extension, not Cloud Tasks or another SMTP sender. Future production deployments,
-monitoring changes and any controlled email send require separate approval. See
-[Firebase delivery states](https://firebase.google.com/docs/extensions/official/firestore-send-email/delivery-status).
+verified from a natural scheduler run. Production acceptance evidence is recorded in #835. Monitoring covers the Firestore
+`mail` outbox and the Gen 2 worker. Keep the deployed dual-sender bundle while the legacy extension is parked. Follow
+the [retirement procedure](#retire-the-parked-extension) before applying the Gen 2 bundle in this checkout.
+Future production deployments, monitoring changes and controlled email sends require separate approval.
 
 ### Lean storage and lifecycle
 
 Every new application/operator mail producer spreads `newEmailDeliveryFields()` into its **existing** mail write.
 It supplies `queuedAt` and a complete initial `delivery` object: `PENDING`, `startTime`, zero attempts and null error.
-Both timestamps are server commit timestamps. This lets a read-only state query see mail even if the extension has
+Both timestamps are server commit timestamps. This lets a read-only state query see mail even if the worker has
 not picked it up. It adds fields, not another write, collection, projection, observer Function or recipient history.
 Never use the helper to update retained mail: resetting a terminal state can resend it. Existing deterministic IDs,
 deduplication, deletion guards, consent, sender/template content and retry controls remain unchanged.
 
-The checked-in extension has `TTL_EXPIRE_TYPE=never`; the existing top-level `expireAt` mail policy remains 90 days.
-No TTL policy, retention, cleanup or extension configuration changes. The offline contract test deliberately rejects
-changing that extension TTL boundary without reviewing pending-state initialization. Existing account cleanup still
-owns the original mail, with no new user-data copy to remove.
+Mail retention uses the existing top-level `expireAt` field and 90-day policy. Existing account cleanup owns the
+original mail records.
 
 The existing `trackMarketingDelivery` updated-document trigger emits fixed-category observations for all mail, while
-preserving its marketing-only tracking behavior. `PENDING` is queued work, **not extension acceptance**; `PROCESSING`
-is a claimed attempt, not delivery. `SUCCESS` is SMTP acceptance; nonempty rejected/pending recipient arrays make it
+preserving its marketing-only tracking behavior. `PENDING` is queued work. `PROCESSING` is a claimed attempt.
+`SUCCESS` is SMTP acceptance. Nonempty rejected/pending recipient arrays make it
 partial acceptance. `ERROR` is failure. None proves inbox delivery, reading, opens or clicks. Only state categories
 are emitted, never those arrays or SMTP response/error text. Unchanged state/attempt updates do not count as a new
 transition. Eventarc notifications are at-least-once; counters are observations, not unique recipients or messages.
@@ -137,24 +138,24 @@ Source markers are used only to select the fixed `transactional`/`marketing` cat
 
 The fixed log envelope is `[EmailDelivery]`, `telemetryVersion: 1`, with events `state_observed`, `operation`,
 `dispatch_deferred`, `outbox_sample`, `outbox_sample_unavailable`. Labels are fixed source/state/operation/outcome
-categories, not IDs or payload-derived strings. Native ERROR metrics select only the exact installed extension and
-background email runtimes, without free-text extraction. Callable Auth/validation/test-approval failures are excluded
+categories, not IDs or payload-derived strings. Native ERROR metrics select the exact Gen 2 mail worker, dispatcher
+and delivery tracker without free-text extraction. Callable Auth/validation/test-approval failures are excluded
 from native runtime pages; actual callable-triggered dispatch exceptions still have their structured dispatch signal.
-Generated extension code/logging is not modified; keep any existing
-private diagnostics in the authorized console, never copied into incident documentation.
+Keep private diagnostics in the authorized console and record only sanitized evidence in incident documentation.
 
 ### Bundle, initial thresholds and cost
 
 `tools/email-monitoring/` reuses the shared ownership-checked, paginated provisioner. Owner is
-`qs-email-monitoring-v1`: one dashboard, twelve versioned log metrics and seven policies (nine conditions). It preserves
+`qs-email-monitoring-v1`: one dashboard, twelve versioned log metrics and seven policies (eight conditions after
+retirement). It preserves
 other bundles/channels and retained policy/condition identities on serial reapplication; it has no DELETE operation.
-Alerts use the existing **direct Cloud Monitoring Alerts email channel**, not the monitored Send Email extension.
+Alerts use the existing **direct Cloud Monitoring Alerts email channel**.
 
 | Policy | Initial condition |
 | --- | --- |
 | Submitted-mail stall | Three positive samples at least 15 minutes overdue, per source, within one hour |
 | SMTP/delivery errors | Three observed ERROR/partial-success attempts per source in 15 minutes |
-| Extension/runtime errors | Three native ERROR log observations per generation in 15 minutes, with explicit Gen 1/Gen 2 conditions |
+| Email runtime errors | Three native ERROR log observations in 15 minutes across the Gen 2 worker, dispatcher and delivery tracker |
 | Marketing dispatcher failures | Three actual dispatch exceptions in 15 minutes |
 | Delivery tracking failures | Three existing-tracker exceptions in 15 minutes |
 | Observation unavailable | Two unknown/unavailable samples per source within one hour |
@@ -162,8 +163,7 @@ Alerts use the existing **direct Cloud Monitoring Alerts email channel**, not th
 
 Thresholds are initial operational values to tune from measured volume. Idle mail is not an outage. Absence conditions
 need an initial post-activation series. The dashboard distinguishes supported states, submissions, SMTP errors,
-runtime failures, bounded backlog/age and heartbeats; extension Gen 1/Gen 2 native charts are generation-dependent.
-Do not treat empty native charts for the other generation as failed delivery.
+runtime failures, bounded backlog/age, heartbeats and requests to the Gen 2 runtimes.
 
 No extra document write or Function invocation is added to a mail producer; the existing trigger adds bounded logs.
 At the normal 96 quarter-hour sampling slots/day, the probe reads at most 2,016 mail documents (an empty query still incurs its
@@ -177,7 +177,7 @@ Local checks: `npm run test:email-monitoring`, focused Functions email/marketing
 emulator group (including caps, schedules, consent, idempotency and a 100-mail bounded sample), emulator/workflow guards,
 Functions build, entrypoint/secret/deployment-file checks, targeted lint and `git diff --check`.
 The demo runner starts only loopback Auth/Firestore, never Functions/Extensions or SMTP, and scrubs real credentials.
-Local tests are not live extension acceptance or production policy/email evidence.
+Production policy readback and controlled sends establish the live evidence.
 
 After separate approval:
 
@@ -192,9 +192,9 @@ After separate approval:
    With separately approved configuration authority, apply using `--apply`, matching
    `--confirm-project=quantified-self-io` and `--notification-channel=projects/quantified-self-io/notificationChannels/CHANNEL_ID`.
    Verify that channel is the existing independent Alerts channel; do not create another sender/channel.
-4. Read back the owned dashboard/metrics/seven policies, validate every chart/condition query, then reapply serially
-   and prove no duplicates or changes to unrelated configuration. Record both native extension generation and actual
-   post-creation heartbeat/count/age series from a natural first-slot tick in a UTC quarter-hour. Native-only idle is not delivery proof.
+4. Read back the owned dashboard, metrics and seven policies, validate every chart and condition query, then reapply
+   serially and prove no duplicates or changes to unrelated configuration. Record the deployed Gen 2 revision and
+   heartbeat, count and age series from a natural first-slot tick in a UTC quarter-hour. Use SMTP outcomes to verify sends.
 5. Reuse #655's same-channel alert-email proof where valid. Any new controlled SMTP email, temporary test policy,
    deliberate fault or resource deletion requires separate exact-scope approval. Record representative real delivery
    state/dispatcher evidence and exclusions on #835 before operational completion.
@@ -223,7 +223,8 @@ email monitoring covers the reminder's pending/unknown state, backlog and SMTP o
 
 The allowlisted template and partial catalog is in `functions/src/email/template-catalog.ts`. HTML and plaintext sources are under `functions/templates/`. Standard sender addresses, URLs, date formatting, grace-period calculation, and plan descriptions are centralized in `functions/src/email/config.ts`; numeric limits and device-sync entitlement come from `shared/limits.ts`.
 
-The templates use escaped Handlebars expressions, responsive table layouts, plaintext alternatives, and environment-specific partials supported by the [Firebase Trigger Email extension](https://firebase.google.com/docs/extensions/official/firestore-send-email/templates). Unknown plan roles intentionally render without a benefits list.
+The Gen 2 worker renders templates with escaped Handlebars expressions, responsive table layouts, plaintext alternatives
+and partials from `email_templates`. Unknown plan roles intentionally render without a benefits list.
 
 Manual campaign templates live in the same source directory so their HTML, plaintext, URLs, and Handlebars variables receive the same local verification. They are cataloged separately from transactional templates. Running `seed-emails` or `test-emails` without `--templates` never selects a manual campaign. A controlled test can queue an explicitly named manual campaign only after copy review, for example:
 
@@ -239,7 +240,7 @@ npm --prefix functions run seed-emails -- --templates=mcp_connection_update
 npm --prefix functions run test-emails -- controlled-inbox@example.com --project=quantified-self-io --inline --templates=mcp_connection_update
 ```
 
-The reviewed bulk queue is intentionally separate from generic campaign tooling. It reads active (`active`, `trialing`, or `past_due`) Basic and Pro Stripe subscription records, deduplicates by Firebase UID, confirms the Auth account and user document are still present, excludes disabled or deletion-marked accounts, and renders the local source inline through the Trigger Email extension. It defaults to dry-run and requires the exact live recipient count before it can queue mail. It uses deterministic `mail` document IDs plus the existing cleanup-recognized `uid` marker so account deletion can remove pending mail. It queues one message at a time, 200 ms apart by default, to stay below the provider's per-second limit.
+The reviewed bulk queue is intentionally separate from generic campaign tooling. It reads active (`active`, `trialing`, or `past_due`) Basic and Pro Stripe subscription records, deduplicates by Firebase UID, confirms the Auth account and user document are still present, excludes disabled or deletion-marked accounts, and renders the local source inline for the Gen 2 worker. It defaults to dry-run and requires the exact live recipient count before it can queue mail. It uses deterministic `mail` document IDs plus the existing cleanup-recognized `uid` marker so account deletion can remove pending mail. It queues one message at a time, 200 ms apart by default, to stay below the provider's per-second limit.
 
 ```bash
 # Inspect only: prints counts by role and exclusion reason, without writing mail.
@@ -263,18 +264,17 @@ npm --prefix functions run build
 
 The template spec compiles every approved subject, HTML body, plaintext body, and partial with Free, Basic, Pro, trial, conditional-device-sync, and unknown-role examples. It validates rendered URLs, rejects unresolved variables, and pins the SHA-256 of `development_update.hbs` so an accidental byte change fails the test.
 
-To send the local, unseeded template sources through the already-installed Trigger Email extension, use the explicit inline smoke-test mode with a controlled inbox:
+To send local, unseeded template sources through `processMailOutbox`, use the explicit inline smoke-test mode with a controlled inbox:
 
 ```bash
 npm --prefix functions run test-emails -- controlled-inbox@example.com --project=quantified-self-io --inline
 ```
 
-Inline mode compiles the local subjects, HTML, plaintext, and partials before writing each message to the `mail` collection. It does not read or modify `email_templates`, and `development_update` remains excluded. The command uses Application Default Credentials and requires `--project` so the write target is explicit; authenticate with `gcloud auth application-default login` or an approved service-account impersonation flow before running it. Because inline mode bypasses the extension's Firestore template lookup and Handlebars rendering, run at least one template-based smoke test after seeding as part of the final rollout.
+Inline mode compiles the local subjects, HTML, plaintext, and partials before writing each message to the `mail` collection. It does not read or modify `email_templates`, and `development_update` remains excluded. The command uses Application Default Credentials and requires `--project` so the write target is explicit. Authenticate with `gcloud auth application-default login` or an approved service-account impersonation flow before running it. Use a template-based smoke test after seeding to verify the worker's Firestore template lookup and Handlebars rendering.
 
 ## Managed extension cutover and rollback
 
-The installed `firebase/firestore-send-email@0.2.10` remains the sender until an approved ownership transfer. The
-repository-owned `processMailOutbox` is a Gen 2 Firestore write trigger in `europe-west3` for `(default)/mail/{mailId}`.
+The repository-owned `processMailOutbox` is a Gen 2 Firestore write trigger in `europe-west3` for `(default)/mail/{mailId}`.
 Mail producers keep their current document IDs, expiry and UID ownership. It uses `email_templates` and the existing
 SMTP transport, including document sender/reply overrides, `users` email lookups for explicit recipient UID lists and
 inline marketing headers. `SUCCESS` means the provider accepted at least one recipient. Acceptance records carry the
@@ -298,6 +298,9 @@ can be recorded as `ERROR` under that same control before using the existing exp
 
 ### Isolated staging rehearsal
 
+These handoff steps apply when rehearsing with an installed legacy extension. Use the reviewed pre-retirement
+monitoring bundle for a dual-sender rehearsal.
+
 Select an approved Firebase project with its own default Firestore database in `europe-west3`. The
 `quantified-self-io-beta` Hosting site shares the production Firebase backend. Stage with synthetic accounts, mail and
 fixture templates. Use staging-only SMTP credentials whose relay routes only to a controlled inbox or mail sink. If
@@ -320,7 +323,6 @@ require_mail_staging_project() {
 
 require_mail_staging_project && npm run firebase -- functions:secrets:set MAIL_OUTBOX_SMTP --project "$MAIL_STAGING_PROJECT"
 require_mail_staging_project && npm run firebase -- deploy --only functions:processMailOutbox --project "$MAIL_STAGING_PROJECT"
-require_mail_staging_project && node tools/email-monitoring/cli.mjs --project="$MAIL_STAGING_PROJECT"
 ```
 
 Start with `configuration/mailDelivery` absent or paused. In staging, verify that the legacy sender delivers a synthetic
@@ -348,9 +350,9 @@ require_mail_staging_project && node functions/lib/functions/src/scripts/reconci
    queue/monitoring baseline. Keep extension config and the recovery inventory outside all checkouts.
 2. With deployment approval, provision the bound [SMTP secret](function-secret-management.md#managed-inventory) and deploy
    just the new worker with the ownership control absent or paused. Verify trigger path, region, deployed revision,
-   secret binding and the existing direct Alerts channel. Prepare the email monitoring bundle for the new service; it
-   includes both senders during the rollback window. Use `node tools/email-monitoring/cli.mjs --project=quantified-self-io`
-   to preview. A monitoring apply and readback use the existing independent channel and require separate approval.
+   secret binding and the existing direct Alerts channel. Keep both senders covered during the rollback window. Use the
+   reviewed [dual-sender bundle from the handoff](https://github.com/jimmykane/quantified-self/tree/49ecd1f612a4bce6d321b7c344e15f22424bc0f1/tools/email-monitoring)
+   if that coverage has to be restored. A monitoring apply and readback require separate approval.
 
    ```bash
    npm run firebase -- deploy --only functions:processMailOutbox --project quantified-self-io
@@ -368,10 +370,31 @@ require_mail_staging_project && node functions/lib/functions/src/scripts/reconci
    HTML/text, unsubscribe headers, Firestore terminal state and marketing tracking. After both canaries and the first
    monitoring observations pass, resume approved campaign operations. Check outbox age and accepted/error signals for
    24 hours including a normal send window. A duplicate, payload mismatch, sustained backlog or missing
-   telemetry halts rollout. Capture sanitized evidence keyed to the deployed commit. After a successful observation
-   window, separately approve uninstalling just the parked instance and coordinate removal of its `firebase.json`
-   declaration and env from source so a later extension deployment cannot reinstall it. Complete retirement before
-   the March 31, 2027 [Extensions management sunset](https://firebase.google.com/docs/extensions/faq-and-troubleshooting).
+   telemetry halts rollout. Capture sanitized evidence keyed to the deployed commit and follow the retirement procedure
+   after a successful observation window.
+
+### Retire the parked extension
+
+1. Review the full 24-hour observation window, including a normal send window, against queue age, processing leases,
+   SMTP outcomes, runtime errors and both heartbeats. Review failures and reconcile uncertain SMTP outcomes before
+   retiring the legacy rollback path. Verify that `configuration/mailDelivery` records native ownership and the legacy trigger watches only
+   the empty `mailExtensionParking` collection.
+2. Coordinate retirement with the source cleanup. Verify that the deployment checkout omits the extension declaration
+   in `firebase.json`, its etag in `.firebaserc` and `extensions/firestore-send-email.env`. The next full Functions deploy
+   must use a `main` commit that includes `processMailOutbox`.
+3. After separate approval, [uninstall](https://firebase.google.com/docs/extensions/manage-installed-extensions#uninstall_an_extension_instance)
+   just the `firestore-send-email` instance in `quantified-self-io`. Read back the instance, its Function and its Eventarc
+   trigger to confirm removal. Verify native ownership, the active `mail/{mailId}` trigger, the enabled
+   `MAIL_OUTBOX_SMTP` binding and representative delivery evidence. Gen 2 uses the same Resend credential in its own
+   secret. Update and verify Gen 2 before any provider-side rotation. Inventory any leftover extension-owned resources
+   and obtain separate approval for their removal.
+4. After confirming removal, preview `node tools/email-monitoring/cli.mjs --project=quantified-self-io`. Apply the Gen 2
+   bundle only with separately approved monitoring authority. Reuse the existing direct Alerts channel and read back
+   the dashboard, twelve log metrics and seven enabled policies. Verify the Gen 2 runtime condition was retained and
+   that SMTP outcomes, queue age and both heartbeats are still covered.
+
+Complete retirement before the March 31, 2027
+[Extensions management sunset](https://firebase.google.com/docs/extensions/faq-and-troubleshooting).
 
 ### Handoff reconciliation and rollback
 
@@ -400,9 +423,24 @@ To roll back while the extension is parked, set `owner: "paused"`, record the ro
 verified native timeout and reconcile active/ambiguous attempts against the provider. Keep routing paused if an
 attempt that the legacy sender could retry remains unresolved. Restore the legacy trigger to `mail`, verify the exact
 filter and legacy activity, and set `owner: "extension"`. Dry-run the rollback window with `--owner=extension` and
-signal only reviewed, confirmed unsent revisions. Verify results before resuming campaigns. After uninstall, retain
-the queue and redeploy the last verified native build with the same control and delivery contract. Terminal and
-uncertain mail is excluded from automatic recovery. No part of this runbook grants live mutation authority.
+signal only reviewed, confirmed unsent revisions. Verify results before resuming campaigns.
+
+Use the source commit for the last verified native revision when rolling back after uninstall.
+
+1. If rollback requires pausing delivery, record the UTC pause boundary and set `owner: "paused"` with approval. Wait
+   through the verified worker timeout for admitted invocations to drain. Inventory queued mail and outstanding native
+   `PROCESSING` claims, including claims written before the pause. Recheck each lease and reconcile provider receipts.
+   Record each candidate's current Firestore `updateTime` after the drain. A claim with an active lease remains ineligible.
+2. With deployment approval, redeploy only `processMailOutbox` from the last verified source commit using
+   `npm run firebase -- deploy --only functions:processMailOutbox --project quantified-self-io`. Verify the trigger and
+   secret binding. Preserve `nativeSince` if ownership stayed native. If it was paused, restore `owner: "native"` with a
+   fresh server timestamp after approval and record the reactivation boundary. Read back ownership and `nativeSince`.
+3. Preview recovery with `--owner=native` and private batches pinned to those observed revisions. Use the pause window
+   for revisions updated within it. Review a separate UTC window for pre-pause claims and any other eligible revisions
+   outside that interval. `--from` is inclusive and `--until` is exclusive. Bracket each candidate's recorded
+   `updateTime`, including when the candidate was last updated before the pause and its lease expired during the pause.
+4. Signal only approved revisions proven unsent. Leave terminal mail, active leases, and uncertain SMTP outcomes out of
+   recovery. Verify recovered delivery states before resuming campaigns. Live mutations require explicit approval.
 
 ## Firebase Authentication templates
 

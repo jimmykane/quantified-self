@@ -25,12 +25,5 @@
         ]
       }
     }
-  },
-  "etags": {
-    "quantified-self-io": {
-      "extensionInstances": {
-        "firestore-send-email": "26c7d6166603a3394173c1ebef587e828902e462ff8b2667563b802fe2c26e52"
-      }
-    }
   }
 }
