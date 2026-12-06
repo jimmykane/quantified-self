@@ -382,13 +382,11 @@ describe('HomeComponent', () => {
     expect(memberships[0].features).toContain(`Up to ${USAGE_LIMITS.free} activities`);
     expect(memberships[0].features).toContain(`Up to ${ROUTE_USAGE_LIMITS.free} saved routes`);
     expect(memberships[0].features).toContain(`Up to ${ASSISTANT_REQUEST_LIMITS.free} Assistant requests per calendar month`);
-    expect(memberships[1].features).toContain('Up to 1,000 activities');
-    expect(memberships[1].features).toContain(`Up to ${ROUTE_USAGE_LIMITS.basic} saved routes`);
-    expect(memberships[1].features).toContain(`Up to ${ASSISTANT_REQUEST_LIMITS.basic} Assistant requests per billing period`);
-    expect(memberships[2].features).toContain(`Up to ${ASSISTANT_REQUEST_LIMITS.pro} Assistant requests per billing period`);
-    expect(fixture.nativeElement.querySelectorAll('.membership-grid mat-card')).toHaveLength(3);
+    expect(memberships[1].features).toContain('Unlimited activities and routes');
+    expect(memberships[1].features).toContain(`Up to ${ASSISTANT_REQUEST_LIMITS.pro} Assistant requests per billing period`);
+    expect(fixture.nativeElement.querySelectorAll('.membership-grid mat-card')).toHaveLength(2);
     expect(Array.from(fixture.nativeElement.querySelectorAll('.membership-grid h3'))
-      .map((heading: Element) => heading.textContent)).toEqual(['Starter', 'Basic', 'Pro']);
+      .map((heading: Element) => heading.textContent)).toEqual(['Starter', 'Pro']);
     const steps = fixture.nativeElement.querySelector('.getting-started-steps');
     expect(steps.querySelectorAll('li')).toHaveLength(3);
     expect(steps.textContent).toContain('connect a supported provider with Pro');

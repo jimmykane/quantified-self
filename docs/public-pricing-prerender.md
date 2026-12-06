@@ -31,8 +31,10 @@ reads instead use OAuth and IAM authorization. See
 ### Snapshot contents
 
 - **Pricing:** active `products` and their active `prices` subcollections,
-  allowlisted public display fields and role/trial metadata. An empty catalog
-  or one without renderable Basic and Pro recurring prices fails the build.
+  allowlisted public display fields and role/trial metadata. The snapshot keeps
+  active, renderable Pro recurring offers. An empty Pro catalog fails generation.
+  Release verification requires the current monthly and yearly Pro offers in
+  the hydration state and Offer JSON-LD.
   The ignored output is `tmp/public-pricing-snapshot.json`.
 - **Releases:** a projected `changelogs` query with `published == true`, ordered
   by date and document name descending. Pagination preserves the original
@@ -48,6 +50,10 @@ into browser assets. Only the validated public content enters rendered HTML
 and Angular TransferState. The snapshots themselves remain ignored build inputs.
 
 ## GitHub Actions and local authentication
+
+Both Hosting workflows use the Node version from `.nvmrc` so their snapshot
+generator can load the shared TypeScript subscription-offer helper. Use the same
+Node version for local release builds.
 
 The existing protected Hosting jobs already authenticate through
 `google-github-actions/auth@v3`, using the shared GitHub Workload Identity

@@ -121,7 +121,7 @@
 .getting-started-steps li::marker { color: var(--mat-sys-primary); font-weight: 700; }
 .getting-started-steps h3 { font: var(--mat-sys-title-medium); }
 .getting-started-steps p { font: var(--mat-sys-body-medium); }
-.membership-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; text-align: left; }
+.membership-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; text-align: left; }
 .membership-grid mat-card { background: var(--mat-sys-surface-container-lowest); }
 .membership-grid mat-card-content { flex: 1; }
 .membership-grid ul { padding-left: 1rem; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); line-height: 1.8; }

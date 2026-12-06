@@ -522,14 +522,28 @@ function assertReleasesDocument(documentRef) {
 
 function assertPricingDocument(documentRef) {
   assertPublicSnapshotMetadata(documentRef, '/pricing', PRICING_PRERENDER_METADATA);
-  for (const role of ['basic', 'pro']) {
-    const plan = documentRef.querySelector(`[data-plan="${role}"]`);
-    if (!plan?.querySelector('.price-amount')?.textContent?.trim()
-      || !plan.querySelector('[data-price-id]')) throw new Error(`Prerendered pricing is missing the paid ${role} plan.`);
+  const cards = [...documentRef.querySelectorAll('app-public-pricing [data-plan]')];
+  if (cards.map(card => card.dataset.plan).join(',') !== 'pro,free'
+    || !cards[0].querySelector('.price-amount')?.textContent?.trim()
+    || !cards[0].querySelector('button[data-price-id]')) {
+    throw new Error('Prerendered pricing must show Pro and free Starter.');
   }
   if (documentRef.querySelector('.catalog-status')) throw new Error('Prerendered pricing contains an unavailable catalog.');
+
   const state = JSON.parse(documentRef.querySelector('script[id$="-state"]')?.textContent ?? '{}');
-  if (!state['quantified-self.public-pricing-catalog.v1']?.length) throw new Error('Prerendered pricing is missing its public hydration state.');
+  const products = state['quantified-self.public-pricing-catalog.v1'];
+  const statePrices = products?.flatMap(product => product.prices ?? []) ?? [];
+  if (products?.length !== 1 || products[0].role !== 'pro'
+    || !['month', 'year'].every(interval => statePrices.some(price => (price.recurring?.interval ?? price.interval) === interval))) {
+    throw new Error('Prerendered pricing hydration must contain monthly and yearly Pro offers only.');
+  }
+  const offerNames = [...documentRef.querySelectorAll('script[type="application/ld+json"]')]
+    .map(script => JSON.parse(script.textContent).mainEntity)
+    .find(entity => entity?.['@type'] === 'OfferCatalog')?.itemListElement.map(offer => offer.name) ?? [];
+  if (!['Starter', 'Pro (month)', 'Pro (year)'].every(name => offerNames.includes(name))
+    || offerNames.some(name => name !== 'Starter' && !name.startsWith('Pro ('))) {
+    throw new Error('Prerendered pricing structured offers must match the Starter and Pro catalog.');
+  }
 }
 
 function assertToolsCompareDocument(documentRef) {

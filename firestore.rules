@@ -953,6 +953,15 @@ service cloud.firestore {
       match /checkout_sessions/{id} {
         allow read: if request.auth.uid == userID;
         allow delete: if mayWriteAccount(userID);
+        function isProSubscriptionOffer(product, productId, priceId) {
+          let metadata = product.get('metadata', {});
+          let price = get(/databases/$(database)/documents/products/$(productId)/prices/$(priceId)).data;
+          let priceMetadata = price.get('metadata', {});
+          return metadata.get('firebaseRole', metadata.get('role', '')) == 'pro'
+            && price.active == true && price.type == 'recurring'
+            && priceMetadata.get('firebaseRole', 'pro') == 'pro'
+            && priceMetadata.get('role', 'pro') == 'pro';
+        }
         function validCheckout() {
           let data = request.resource.data;
           let control = get(/databases/$(database)/documents/configuration/stripeBilling).data;
@@ -969,7 +978,8 @@ service cloud.firestore {
             && price.active == true && data.mode == price.mode
             && product.active == true
             && data.get('trial_policy_revision', 0) is int && data.get('trial_policy_revision', 0) >= 0
-            && (data.mode != 'subscription' || data.get('trial_policy_revision', 0) == billingTrialPolicy().revision)
+            && (data.mode != 'subscription' || (isProSubscriptionOffer(product, price.product, data.price)
+              && data.get('trial_policy_revision', 0) == billingTrialPolicy().revision))
             && data.allow_promotion_codes == true && data.automatic_tax == {'enabled': true}
             && data.metadata == {'firebaseUID': userID}
             && data.get('payment_method_collection', 'if_required') == 'if_required'

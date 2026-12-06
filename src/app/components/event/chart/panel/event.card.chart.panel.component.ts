@@ -159,8 +159,8 @@ type TooltipResolvedPoint = {
   point: EventChartPoint;
   index: number;
 };
-type PanelSelectTouchInteraction = {
-  kind: 'panelSelect';
+type PanelBrushTouchInteraction = {
+  kind: 'panelSelect' | 'panelZoom';
   startValue: number;
   lastRange: EventChartRange | null;
 };
@@ -181,7 +181,7 @@ type ZoomBarTouchInteraction = {
   startValue: number;
   lastRange: EventChartRange;
 };
-type EventChartTouchInteraction = PanelSelectTouchInteraction | PanelPanTouchInteraction | ZoomBarTouchInteraction;
+type EventChartTouchInteraction = PanelBrushTouchInteraction | PanelPanTouchInteraction | ZoomBarTouchInteraction;
 type PanelPinchInteraction = {
   domain: EventChartRange;
   initialRange: EventChartRange;
@@ -649,6 +649,9 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     if (changes.zoomHistoryVersion) {
       this.clearMouseZoomGesture();
+      if (this.touchInteraction?.kind === 'panelZoom') {
+        this.cancelHorizontalTouchInteraction();
+      }
       this.touchInteraction = null;
       this.pinchInteraction = null;
     }
@@ -2541,21 +2544,23 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       return;
     }
 
-    this.clearSelectionOverlay();
-    if (!nextRange) {
-      return;
+    if (nextRange) {
+      this.previewRangeChange.emit(nextRange);
     }
-
-    const chart = this.chartHost.getChart();
-    if (!chart) {
-      return;
-    }
-
     const previousRange = this.mouseZoomGesture ? this.mouseZoomGesture.initialRange : this.lastKnownVisibleZoomRange;
-    // brushEnd supplies the final range. Record it before the user can request Previous zoom.
+    this.finishBrushZoom(nextRange, previousRange);
+  }
+
+  private finishBrushZoom(nextRange: EventChartRange | null, previousRange: EventChartRange | null): void {
+    this.clearSelectionOverlay();
+    const chart = this.chartHost.getChart();
+    if (!chart || !nextRange || nextRange.end <= nextRange.start) {
+      return;
+    }
+
+    // Record the final range before the user can request Previous zoom.
     this.clearMouseZoomGesture();
     const range = this.normalizeZoomRange(nextRange);
-    this.previewRangeChange.emit(nextRange);
     this.zoomRangeChange.emit(range);
     const dataZoomAction: ChartAction = {
       type: 'dataZoom',
@@ -3220,15 +3225,16 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       return;
     }
 
-    if (this.cursorBehaviour === ChartCursorBehaviours.ZoomX) {
+    const zoomMode = this.cursorBehaviour === ChartCursorBehaviours.ZoomX;
+    const zoomedRange = zoomMode ? this.normalizeZoomRange(this.getVisibleXAxisRange()) : null;
+    if (zoomedRange) {
       const chart = this.chartHost.getChart();
       if (!chart) {
         return;
       }
 
-      const initialRange = this.getVisibleXAxisRange();
-      const pixelStart = Number(chart.convertToPixel({ xAxisIndex: 0 }, initialRange.start));
-      const pixelEnd = Number(chart.convertToPixel({ xAxisIndex: 0 }, initialRange.end));
+      const pixelStart = Number(chart.convertToPixel({ xAxisIndex: 0 }, zoomedRange.start));
+      const pixelEnd = Number(chart.convertToPixel({ xAxisIndex: 0 }, zoomedRange.end));
       if (!Number.isFinite(pixelStart) || !Number.isFinite(pixelEnd) || pixelEnd <= pixelStart) {
         return;
       }
@@ -3236,10 +3242,10 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       this.touchInteraction = {
         kind: 'panelPan',
         domain: this.getActiveDomain(),
-        initialRange,
+        initialRange: zoomedRange,
         axisPixelSpan: pixelEnd - pixelStart,
         startClientX: gesture.start.clientX,
-        lastRange: initialRange,
+        lastRange: zoomedRange,
       };
       return;
     }
@@ -3250,7 +3256,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     this.touchInteraction = {
-      kind: 'panelSelect',
+      kind: zoomMode ? 'panelZoom' : 'panelSelect',
       startValue,
       lastRange: null,
     };
@@ -3363,6 +3369,11 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const nextRange = touchInteraction.lastRange;
     this.updateSelectionBrushState(false);
+    if (touchInteraction.kind === 'panelZoom') {
+      this.finishBrushZoom(nextRange, null);
+      return;
+    }
+
     if (!nextRange) {
       this.clearSelectionOverlay();
       return;
@@ -3401,15 +3412,15 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       return;
     }
 
+    this.updateSelectionBrushState(false);
+    this.clearSelectionOverlay();
     if (touchInteraction.kind === 'panelSelect') {
-      this.updateSelectionBrushState(false);
-      this.clearSelectionOverlay();
       this.previewRangeChange.emit(null);
     }
   }
 
   private updatePanelTouchInteraction(
-    touchInteraction: PanelSelectTouchInteraction,
+    touchInteraction: PanelBrushTouchInteraction,
     currentClientX: number,
   ): void {
     const currentValue = this.resolvePanelTouchValue(currentClientX);
@@ -3435,7 +3446,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     };
     chart.dispatchAction(brushAction);
 
-    if (!ENABLE_LIVE_SELECTION_SYNC) {
+    if (touchInteraction.kind !== 'panelSelect' || !ENABLE_LIVE_SELECTION_SYNC) {
       return;
     }
 

@@ -40,7 +40,7 @@ describe('getPublicPricingProductsFromFirestore', () => {
           name: 'Membership',
           description: null,
           images: [],
-          metadata: {},
+          metadata: { role: 'pro' },
         }),
       }] })
       .mockResolvedValueOnce({ docs: [{
@@ -57,6 +57,12 @@ describe('getPublicPricingProductsFromFirestore', () => {
           metadata: { firebaseRole: 'basic' },
           recurring: { interval: 'month', interval_count: 1 },
         }),
+      }, {
+        id: 'price_pro_monthly',
+        data: () => ({
+          active: true, currency: 'usd', unit_amount: 1000, type: 'recurring', interval: 'month',
+          interval_count: 1, metadata: { firebaseRole: 'pro' },
+        }),
       }] });
 
     const products = await getPublicPricingProductsFromFirestore({} as never);
@@ -65,9 +71,9 @@ describe('getPublicPricingProductsFromFirestore', () => {
     expect(mockCollection).toHaveBeenNthCalledWith(2, {}, 'products/membership/prices');
     expect(mockWhere).toHaveBeenCalledWith('active', '==', true);
     expect(products).toEqual([expect.objectContaining({
-      id: 'membership_basic',
-      role: 'basic',
-      prices: [expect.objectContaining({ id: 'price_basic_monthly' })],
+      id: 'membership',
+      role: 'pro',
+      prices: [expect.objectContaining({ id: 'price_pro_monthly' })],
     })]);
   });
 });

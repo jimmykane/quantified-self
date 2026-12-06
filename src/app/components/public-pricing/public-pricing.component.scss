@@ -4,7 +4,8 @@
 .pricing-heading h1 { margin: 0 0 10px; font: var(--mat-sys-headline-large); font-weight: 300; }
 .pricing-heading p { margin: 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); }
 .billing-control { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 24px; }
-.products-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.products-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.products-grid:has(> .product-card:only-child) { grid-template-columns: minmax(0, 560px); justify-content: center; }
 .product-card { padding: 24px; min-width: 0; }
 .pro-card { border-color: var(--mat-sys-primary); }
 mat-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; }

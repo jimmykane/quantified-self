@@ -26,7 +26,7 @@ state, indexes and new Function are documented separately; the original logger-o
 `tools/cleanup-monitoring/` reuses the shared `tools/monitoring/` provisioner. Owner
 `qs-cleanup-monitoring-v1` originally had nine log metrics, seven policies and one dashboard,
 **QS Account Cleanup & Disconnect Recovery**. It reuses an explicitly selected,
-existing independent Alerts email channel, not the app's Trigger Email extension.
+existing independent Cloud Monitoring Alerts email channel.
 Training plan/workout deletion is already covered by #655 and is not duplicated.
 Gen 1 migration remains #719; this change preserves existing runtime generations,
 memory, secrets, leases, cursors, retry policies and schedules.

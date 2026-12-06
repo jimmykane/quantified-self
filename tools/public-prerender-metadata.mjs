@@ -27,8 +27,8 @@ export const ACTIVITY_MAP_PRERENDER_METADATA = {
   title: 'GPS Activity Map & Trip Detection',
   description: 'Explore your GPS workouts on one activity map. Filter by sport or date, follow the route of a single workout, or see where you trained on a trip.',
   h1: 'See all your runs, rides and hikes on one map',
-  accessNote: 'My Tracks is included with Starter, Basic and Pro. Activity limits apply. Automatic provider imports and sync require Pro.',
-  freeOfferDescription: 'My Tracks mapping is included with Starter, Basic and Pro; activity limits apply. Automatic provider imports and sync require Pro.',
+  accessNote: 'My Tracks is included with every membership. Activity limits apply. Automatic provider imports and sync require Pro.',
+  freeOfferDescription: 'My Tracks mapping is included with free Starter. Activity limits apply. Automatic provider imports and sync require Pro.',
 };
 
 export const TRAINING_PLANS_PRERENDER_METADATA = {

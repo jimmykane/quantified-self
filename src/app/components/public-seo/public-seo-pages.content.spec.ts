@@ -311,9 +311,16 @@ describe('public-seo-pages.content', () => {
 
   });
 
+  it('describes current plans on the Assistant and route feature pages and in their structured data', () => {
+    for (const key of ['assistant', 'routeFiles'] as const) {
+      expect(JSON.stringify(PUBLIC_SEO_PAGES[key])).not.toMatch(/\bBasic\b/i);
+      expect(JSON.stringify(PUBLIC_SEO_ROUTE_DATA[key].jsonLd)).not.toMatch(/\bBasic\b/i);
+    }
+  });
+
   it('keeps My Tracks Starter access and Pro provider requirements in visible and structured content', () => {
     const page = PUBLIC_SEO_PAGES.activityMap;
-    expect(page.accessNote).toContain('included with Starter, Basic and Pro');
+    expect(page.accessNote).toContain('included with every membership');
     expect(page.accessNote).toContain('Automatic provider imports and sync require Pro');
     expect(page.faqItems.find(item => item.question === 'Which plans include My Tracks?')?.answer)
       .toContain('Manual activity file uploads are available on every plan');

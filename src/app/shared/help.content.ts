@@ -1,6 +1,5 @@
 import { environment } from '../../environments/environment';
 import { ASSISTANT_REQUEST_LIMITS, ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '../../../shared/limits';
-import { getNumberFormatter } from '../helpers/number-format.helper';
 import {
   POLICIES_AI_AND_PROCESSORS_FRAGMENT,
   POLICIES_CONNECTED_SERVICES_FRAGMENT,
@@ -601,9 +600,9 @@ Review Privacy, Data Availability, and Terms & Subscription separately. Analytic
 
 **Just comparing files?** Enter through [Compare](/tools/compare), or choose **Compare device recordings** during setup. You’ll review your account policies without the tour, watch setup, or pricing step. Choose **Continue free** to open Compare, or **Open Compare** if you already have a paid membership. Your existing plan stays the same. Uploads and new comparisons use your activity allowance. Opening a Saved comparisons link takes you back to that list after setup. Add two or more recordings of the same workout; benchmark reports need recordings that overlap in time. Available measurements depend on your files. After you save a comparison, **Explore more of QS** opens Getting Started help.
 
-With **Analyze my training**, accept the required policies and select **Choose a plan**. Select **Continue with Starter** to open Dashboard and upload your first activity for free, or choose a paid plan. If you already have paid access, you go straight to Dashboard.
+With **Analyze my training**, accept the required policies and select **Choose a plan**. Select **Continue with Starter** to open Dashboard and upload your first activity for free, or choose Pro. If you already have paid access, you go straight to Dashboard.
 
-**Sync between services** takes Starter and Basic members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
+**Sync between services** takes Starter members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. If Membership shows a paid upgrade, select **Upgrade to Pro** to review it in the Stripe billing portal. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
 
 The sync guides' **Start Setup** action opens Connections. If sign-in or onboarding is required, complete it to resume setup. Sync setup offers Pro plan selection if you do not already have Pro access; existing Pro members continue to Connections. Provider connections require Pro. Opening setup does not connect a provider or enable automatic sync; you choose those actions in Connections.
 
@@ -886,7 +885,7 @@ HRV and Sleep each have their own date range and older/newer navigation. While a
 - Reviewers can assign account-level device color preferences from saved file comparisons; colors are keyed by the base device name rather than firmware/software version and carry through activity toggles, event tables, benchmark dialogs, charts, and maps.
 - Open **Device colors** or select a device's colored dot to choose named swatches or a custom color. **Standard** is selected by default and also offers dark gray and tan. **Use Okabe–Ito preset** assigns up to eight listed devices the published palette by color-blind researchers [Masataka Okabe and Kei Ito](https://jfly.uni-koeln.de/color/index.html#pallet), starting with vermillion (red-orange), blue, black, and reddish purple. Changes stay in the dialog until **Apply**; **Cancel** discards them and **Reset to Automatic** removes the selected device's saved preference.
 - **Distinct line patterns** is in **Settings -> Charts**, below **Line Width**, and in **Chart options** on merged and benchmark event details. It is off by default, keeping the previous solid lines, normal widths, and dot legends. Use **Save Changes** to apply this account preference from Settings; changes in event details save immediately and use the same preference. Your device color selections stay unchanged. When enabled, merged and benchmark time-series charts use solid, dashed, dotted, and dash-dot patterns, repeated after four activities. Legends show matching patterns, which stay stable when activities are hidden or a device lacks a metric. Primary and overlay lines keep their normal stroke widths when patterns are enabled, and legends match them. Overlay metric names appear in the legend and tooltip. Chart and timeline-marker colors adjust for background contrast in light and dark themes, so black becomes neutral gray in dark mode. Comparison charts prioritize device colors over intensity-zone and altitude-grade coloring. Colors alone cannot suit every form of color blindness; use the optional patterns, device labels, and custom colors to find a comfortable combination.
-- The public [Features hub](/features) links to [Workout Data Comparison](/features/workout-data-comparison), which brings provider activities and uploaded FIT/TCX/GPX/JSON/SML activity files into one workflow with maps, charts, sports-device benchmarks, and reviewer workflows for device tests, YouTube videos, and blog posts. The [Workout File Analyzer](/features/fit-gpx-tcx-file-analyzer) and [FIT and GPX Route Files](/features/fit-gpx-route-files) pages cover single-file analysis and saved-route workflows separately. Manual uploads, core analysis, and benchmark comparisons are available on the free plan for up to ${USAGE_LIMITS.free} activities and ${ROUTE_USAGE_LIMITS.free} saved routes; automatic provider sync and higher limits require a paid plan.
+- The public [Features hub](/features) links to [Workout Data Comparison](/features/workout-data-comparison), which brings provider activities and uploaded FIT/TCX/GPX/JSON/SML activity files into one workflow with maps, charts, sports-device benchmarks, and reviewer workflows for device tests, YouTube videos, and blog posts. The [Workout File Analyzer](/features/fit-gpx-tcx-file-analyzer) and [FIT and GPX Route Files](/features/fit-gpx-route-files) pages cover single-file analysis and saved-route workflows separately. Manual uploads, core analysis, and benchmark comparisons are available on the free plan for up to ${USAGE_LIMITS.free} activities and ${ROUTE_USAGE_LIMITS.free} saved routes; Pro includes automatic provider sync and unlimited activities and saved routes.
 
 ### Event jump tables
 
@@ -1027,7 +1026,7 @@ retrying; repeating the upload cannot resolve an ambiguous leg association.
 - A specialized chart can own a metric without duplicating it automatically in the ordinary chart stack. For example, a pinned **Dive Profile** owns Depth and every available dive overlay by default while those ordinary charts remain manually selectable when available.
 - When an event-chart zoom or selection is active, each chart panel shows a **Reset zoom or selection** button; using any one clears the shared chart state for the event.
 - Use **Previous zoom** in the chart toolbar or fullscreen chart to return to the preceding view. Press it again to go back another step. **Reset zoom or selection** returns to the full view and clears the zoom history.
-- In **Zoom** chart mode, pinch with two fingers on a touch screen to zoom an Event details chart's horizontal axis, then swipe left or right with one finger to move through the zoomed range. The same time or distance range appears across the other event charts and the zoom bar; vertical page scrolling remains available. In **Select** mode, one-finger drags select a range and pinching does not change the chart range.
+- In **Zoom** chart mode on a touch screen, drag across the full chart with one finger and lift to zoom into that range. Swipe left or right with one finger to move through the zoomed range, or pinch with two fingers to zoom in or out. The same time or distance range appears across the other event charts and the zoom bar. You can still scroll the page vertically. In **Select** mode, drag with one finger to select a range for statistics.
 - Each event chart panel can use the **Overlay** button to compare one other available metric on a shared y-axis when metrics are compatible, otherwise on a right-side y-axis; overlay choices are saved globally by primary metric, so **Heart Rate** can always request **Altitude** when both streams exist.
 - **Power** starts in **Raw**. **3s** adds a three-second average, including coasting zeros, with whiskers for recorded peaks and dips. It uses recorded time even on a distance axis; gaps stay empty. Stats and benchmarks use the original data.
 - **Line continuity** is in **Chart options** and **Settings → Charts → Event chart line continuity**. **Continuous** is the default: it draws lines between available readings, including across missing data. **Detect gaps** estimates breaks from nearby recording intervals; missing readings can sometimes look like normal sampling. **Custom gap limit** breaks the line when the time between readings exceeds your limit (1–86400 whole seconds). The choice applies to recorded activity lines and overlays, including comparisons, and is saved to your account. Event Details saves immediately; Settings uses **Save Changes**. It changes only the drawing: missing measurements stay missing in tooltips and statistics. Separate activities stay separate. Untimed routes keep their existing gaps, and Power **3s** still requires complete sample windows.
@@ -1181,14 +1180,13 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
     summary: 'How grounded chat, evidence, quotas, short retention, and external MCP differ.',
     content: `## Access and quota
 
-- The Assistant is available for **Free**, **Basic**, and **Pro** accounts.
+- The Assistant is available with every membership.
 - It is the zero-setup choice inside Quantified Self. You do not need to install an MCP client.
 - The public [Quantified Self Assistant](/features/ai-insights) page explains the feature before sign-in.
 - Request limits:
-  - Free: up to **${ASSISTANT_REQUEST_LIMITS.free}** requests per calendar month
-  - Basic: up to **${ASSISTANT_REQUEST_LIMITS.basic}** requests per billing period
+  - Starter: up to **${ASSISTANT_REQUEST_LIMITS.free}** requests per calendar month
   - Pro: up to **${ASSISTANT_REQUEST_LIMITS.pro}** requests per billing period
-- The composer shows your live remaining allowance.
+- The composer shows your current allowance and how many requests you have left.
 - A request consumes one allowance once grounded-answer processing begins. Loading or resetting the saved conversation does not.
 - If a Training snapshot is still preparing, the Assistant keeps your question ready to retry and returns that attempt to your allowance.
 
@@ -1290,9 +1288,11 @@ If you can't sign in to Quantified Self, [open the Stripe billing portal](https:
 
 If the email does not arrive, check spam or junk and confirm you used your billing email address. Contact [support](${SUPPORT_MAILTO}) if you still cannot access billing or no longer have access to that email address.
 
-If you are already signed in, use the usual billing button in [Membership](/subscriptions).
+If you are already signed in, open [Membership](/subscriptions) and select **Manage & Change Plan**.
 
 ## Current plan structure
+
+Starter is free. Pro is the only paid plan offered in the app, with monthly and yearly billing.
 
 ### Starter (Free)
 
@@ -1306,17 +1306,10 @@ If you are already signed in, use the usual billing button in [Membership](/subs
 - Up to **${ASSISTANT_REQUEST_LIMITS.free}** built-in Assistant requests per calendar month
 - Free permission-scoped MCP connections, including approval-gated Training plan and workout changes
 
-### Basic
-
-- Everything in Starter
-- Up to **${getNumberFormatter('en-US').format(USAGE_LIMITS.basic)} activities**
-- Up to **${ROUTE_USAGE_LIMITS.basic} saved routes**
-- Up to **${ASSISTANT_REQUEST_LIMITS.basic}** built-in Assistant requests per billing period
-- Paid-only chart customization such as custom watermark text
-
 ### Pro
 
-- Everything in Basic
+- Everything in Starter
+- Custom chart watermark text
 - **Unlimited activities**
 - **Unlimited saved routes**
 - Up to **${ASSISTANT_REQUEST_LIMITS.pro}** built-in Assistant requests per billing period
@@ -1328,49 +1321,49 @@ If you are already signed in, use the usual billing button in [Membership](/subs
 
 ## Feature access by area
 
-- **Dashboard / event analysis:** Starter, Basic, Pro
-- **My Tracks (Beta):** Starter, Basic, Pro (activity limits apply; automatic provider imports and sync require Pro)
-- **Connections page and MCP data access:** Starter, Basic, Pro
+- **Dashboard / event analysis:** All memberships
+- **My Tracks (Beta):** All memberships. Activity limits apply. Automatic provider imports and sync require Pro.
+- **Connections page and MCP data access:** All memberships
 - **Service connections and sync actions:** Pro (or active Pro grace period)
 - **History imports:** Pro (or active Pro grace period)
 
 ## Billing basics
 
+- Existing paid memberships continue on their current terms. Open **Membership** to see your plan and its limits. Select **Manage & Change Plan** for invoices, payment methods, cancellation, and available plan changes.
 - The public pricing page shows Pro first. Use **Monthly** or **Yearly** to choose billing, and **Compare all features** to expand the full plan details. Yearly prices show the full yearly total.
 
-- Choosing a paid plan on the public pricing page keeps that plan and billing option through sign-in and account setup. It is shown first with **Your selection** on the subscription page.
+- Selecting a Pro offer on the public pricing page keeps that billing option through sign-in and account setup. It is shown first with **Your selection** on the subscription page.
 - Review the current price and billing terms, then choose the plan to start checkout. Opening the page never starts checkout automatically. If the selected option is no longer available, choose a current option instead.
 - After checkout, the membership screen checks your access for up to 20 seconds. When Pro is ready, **Connect your devices** opens [Connections](/services), where you choose a provider and review its permissions. Opening Connections does not connect an account automatically.
 - A **Membership still syncing** message means paid-plan access has not been confirmed. Use **View membership** to check your status, or **Get help** if it remains unchanged; do not start another checkout while the result is unconfirmed.
-- Paid plans renew automatically until you cancel.
-- You can manage billing from the subscription area.
+- Paid subscriptions renew automatically until you cancel.
 - During billing maintenance, new checkout and portal requests are temporarily paused. Existing subscriptions continue billing normally. Wait for billing to reopen before trying again.
-- If you return from an unfinished checkout, you can choose a different plan or billing interval. **Updating your checkout…** means the old payment link is being closed before the new one opens. Choosing the same offer resumes its existing checkout. If a checkout expires, choose the offer again to start a new checkout.
+- If you return from an unfinished Pro checkout, you can choose a different billing interval. **Updating your checkout…** means the old payment link is being closed before the new one opens. Choosing the same offer resumes its existing checkout. If a checkout expires, choose a current Pro offer to start again.
 - If checkout completed in another tab, refresh Membership to see your access. If a payment result is still being confirmed, wait for confirmation before trying another payment; contact support if it stays unresolved.
 - Cancellation takes effect at the end of the current billing period.
-- When a paid plan has a trial available, the public pricing page shows the exact trial length as an offer for eligible new members after loading the current offers. Membership confirms the terms before checkout.
-- Trials may differ by plan or be unavailable. With no trial, paid billing starts at checkout. Trial eligibility is confirmed after sign-in; accounts with any previous subscription are not eligible for a new introductory trial.
+- When Pro has a trial available, the public pricing page shows the exact trial length as an offer for eligible new members after loading the current offers. Membership confirms the terms before checkout.
+- Introductory Pro trials may be unavailable. With no trial, paid billing starts at checkout. Trial eligibility is confirmed after sign-in; accounts with any previous subscription are not eligible for a new introductory trial.
 - New Pro trials require a payment method in Stripe Checkout. There is no subscription charge during the free trial. Review the selected price, billing interval, any applicable tax, and first payment date in Checkout before confirming.
-- After the trial, the selected subscription renews automatically until you cancel. Cancel from **Membership → Manage subscription** before the trial ends to avoid the first payment. Existing trials keep the terms you originally accepted; complimentary extensions are unchanged.
+- After the trial, the selected subscription renews automatically until you cancel. Cancel from **Membership → Manage & Change Plan** before the trial ends to avoid the first payment. Existing trials keep the terms you originally accepted; complimentary extensions are unchanged.
 - Starter stays free and does not require a payment method.
 - If the app asks you to review updated trial terms, refresh it and review the offer again. Choosing the updated offer safely replaces an earlier unfinished checkout; existing subscriptions keep their accepted terms.
-- Yearly paid plans appear automatically when active yearly Stripe prices are available.
+- Yearly Pro offers appear when an active yearly Stripe price is available.
 - Yearly plans can show a **Save X% vs monthly** label based on the matching monthly price.
-- If you start monthly, you can switch to yearly later from the billing portal.
+- Pro members can switch between monthly and yearly billing from the billing portal.
 
 ## Admin trial settings
 
-Administrators can use **Admin → Billing policy** to set Basic and Pro introductory trials independently: **Off**, **7**, **14**, or **30 days**. **Use price settings** keeps each price’s existing offer. The setting covers monthly and yearly billing. Review the proposed terms before applying them; a change record keeps the administrator and time. Changes affect new checkouts. Existing subscriptions, accepted checkout terms, complimentary extensions and grace periods keep their current terms.
+Administrators can use **Admin → Billing policy** to set the Pro introductory trial: **Off**, **7**, **14**, or **30 days**. **Use price settings** keeps each price’s existing offer. The setting covers monthly and yearly billing. Review the proposed terms before applying them; a change record keeps the administrator and time. Changes affect new checkouts. Existing subscriptions, accepted checkout terms, complimentary extensions and grace periods keep their current terms.
 
 ## Complimentary extensions
 
-Support may occasionally add complimentary calendar months to an existing Basic or Pro membership as a thank-you or service credit. The time is added after the later of the current paid period or an existing trial. It postpones the next renewal date, or the final access date if cancellation is already scheduled, without changing the plan, creating a charge or proration, or turning automatic renewal back on.
+Support may occasionally add complimentary calendar months to an existing paid membership as a thank-you or service credit. The time is added after the later of the current paid period or an existing trial. It postpones the next renewal date, or the final access date if cancellation is already scheduled, without changing the plan, creating a charge or proration, or turning automatic renewal back on.
 
 During gifted time, the subscription page shows **Complimentary extension** instead of an ordinary trial label. The optional notification email states the plan, gifted time, and new access date; internal admin notes are never included.
 
-## Downgrades and grace period
+## Cancellation and grace period
 
-If you downgrade from a paid plan, the app keeps your access through the current billing period and then applies a **30-day grace period**.
+If you cancel a paid subscription, the app keeps your access through the current billing period and then applies a **30-day grace period**.
 
 After the grace period:
 
@@ -1419,14 +1412,13 @@ When sending routes, provider sport profiles can be broader than your saved QS s
 ## Activity limits
 
 - Manual uploads count toward your activity limit on limited plans.
-- **Starter** and **Basic** have activity caps.
+- **Starter** includes up to **${USAGE_LIMITS.free} activities**. Check **Membership** for the limit on your current plan.
 - **Pro** does not have an activity cap.
 
 ## Route limits
 
 - Saved FIT and GPX route uploads count toward a separate route limit on limited plans.
 - **Starter** includes up to **${ROUTE_USAGE_LIMITS.free} saved routes**.
-- **Basic** includes up to **${ROUTE_USAGE_LIMITS.basic} saved routes**.
 - **Pro** does not have a saved-route cap.
 
 ## Common upload issues
@@ -1492,7 +1484,7 @@ After you return from a provider, Quantified Self shows a successful connection 
 
 If Suunto cannot complete sign-in, start the connection again using your Suunto email and password instead of Facebook. This message does not mean an existing connection was removed.
 
-The **Connections** page is available to every signed-in account. Starter and Basic accounts open on the free **MCP** tab by default and can select every provider tab to review its capabilities. Provider tabs are marked **PRO**, while MCP is marked **FREE**. Connecting a provider, importing history, uploading to a provider, and automatic sync still require Pro.
+The **Connections** page is available to every signed-in account. Accounts without Pro access open on the free **MCP** tab by default and can select every provider tab to review its capabilities. Provider tabs are marked **PRO**, while MCP is marked **FREE**. Connecting a provider, importing history, uploading to a provider, and automatic sync still require Pro.
 
 When you start a connection in the Android app, authorize the provider in your browser and tap **Return to Quantified Self**. Use the same signed-in Quantified Self account in the app to finish connecting.
 
@@ -1552,7 +1544,7 @@ For **COROS to Suunto**, the guide's **Get Started** action keeps COROS selected
 
 The public [Tools hub](/tools) links to the [File Comparison Tool](/tools/compare), which creates saved benchmark events directly from FIT, GPX, TCX, JSON, and SML files.
 
-The public [Features hub](/features) links to [Workout Data Comparison](/features/workout-data-comparison), [Workout File Analyzer](/features/fit-gpx-tcx-file-analyzer), and [FIT and GPX Route Files](/features/fit-gpx-route-files). The comparison page combines centralized Garmin, Suunto, COROS, and Wahoo activities with uploaded FIT/TCX/GPX/JSON/SML activity files, synchronized overlays, sports-device benchmarks, and reviewer workflows for device tests, YouTube videos, and blog posts. Manual uploads, core analysis, and benchmark comparisons are available on the free plan for up to ${USAGE_LIMITS.free} activities and ${ROUTE_USAGE_LIMITS.free} saved routes; automatic provider sync and higher limits require a paid plan.
+The public [Features hub](/features) links to [Workout Data Comparison](/features/workout-data-comparison), [Workout File Analyzer](/features/fit-gpx-tcx-file-analyzer), and [FIT and GPX Route Files](/features/fit-gpx-route-files). The comparison page combines centralized Garmin, Suunto, COROS, and Wahoo activities with uploaded FIT/TCX/GPX/JSON/SML activity files, synchronized overlays, sports-device benchmarks, and reviewer workflows for device tests, YouTube videos, and blog posts. Manual uploads, core analysis, and benchmark comparisons are available on the free plan for up to ${USAGE_LIMITS.free} activities and ${ROUTE_USAGE_LIMITS.free} saved routes; Pro includes automatic provider sync and unlimited activities and saved routes.
 
 Activity-history date pickers for Garmin and Suunto default to the latest **2 calendar years** through today. COROS defaults to its full **3-month** provider limit, and Wahoo defaults to the latest **2 years**. You can select a longer or shorter range before importing, subject to each provider's available-history limit. Use **Activity history range** for recent presets, **Maximum available** for Garmin/COROS, **All available history** for Suunto/Wahoo, or **Custom dates**. The selected dates use your local calendar days; an available-history minimum can shorten a preset. Review the dates and confirm again after changing them. This action imports activities only. Garmin applies its 30-day cooldown after accepting a request. Suunto, COROS and Wahoo use a count-based waiting period before another import: one day per 500 activities scheduled. This waiting period is not a processing-time estimate.
 
@@ -1576,7 +1568,7 @@ On the plan-selection page, **Check what you can sync** shows the supported dire
 
 ## Send activities once
 
-[Send activities](/send-activities) supports **Suunto, COROS, and Wahoo**. It is a separate workspace from automatic sync and route/course uploads. Anyone signed in can view the page and their retained results; preparing and starting a send requires **Pro**, rather than Basic. Connect the destination in **Connections**, choose local files or saved activities, review the selected recordings and warnings, then explicitly confirm **Send**.
+[Send activities](/send-activities) supports **Suunto, COROS, and Wahoo**. It is a separate workspace from automatic sync and route/course uploads. Anyone signed in can view the page and their retained results; preparing and starting a send requires **Pro**. Connect the destination in **Connections**, choose local files or saved activities, review the selected recordings and warnings, then explicitly confirm **Send**.
 
 For a saved workout, open **Activity actions → Delivery status** to check each recorded transfer. **Delivered** means the destination confirmed receipt. A queued transfer is waiting to send. **Waiting to retry** means QS will try again. If the status asks you to reconnect, open Connections. Use **Refresh** to check again. Temporary FIT files sent directly to a service have their receipts under **Recent sends** on the Send activities page.
 
@@ -2006,7 +1998,7 @@ This action cannot be undone in the app. Deleted uploaded files can remain in pr
 
 Some older email delivery records may remain after account deletion. Those with a 90-day expiry are removed automatically after that date.
 
-**Inactive Free accounts:** If you have not signed in or refreshed an app session for more than six calendar months and your account is Free, we may email your current sign-in address with a deletion warning. This includes former Basic or Pro members whose paid access and grace period have ended. Basic and Pro access, including trials and gifts, and an active grace period protect your account.
+**Inactive Free accounts:** If you have not signed in or refreshed an app session for more than six calendar months and your account is Free, we may email your current sign-in address with a deletion warning. This includes former paid members whose access and grace period have ended. Active paid memberships, including trials and gifts, and an active grace period protect your account.
 
 Sign in within 30 days of the warning to keep your account; no purchase is required. An existing app session refreshing also counts as activity. Provider sync and MCP requests do not reset this period. If your sign-in email changes, a fresh warning period is required at the new address.
 
