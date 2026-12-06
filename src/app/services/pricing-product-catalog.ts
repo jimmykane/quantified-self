@@ -1,7 +1,6 @@
 import { resolveBillingTrialDays, type BillingTrialPolicy } from '@shared/billing-trial-policy';
-import type { StripePrice, StripeProduct } from './app.payment.service';
-
 import { isProSubscriptionOffer } from '@shared/subscription-offer';
+import type { StripePrice, StripeProduct } from './app.payment.service';
 
 /** Groups the saleable Pro offers across the Stripe products for each billing interval. */
 export function transformProductsForPricing(products: StripeProduct[]): StripeProduct[] {
@@ -61,7 +60,7 @@ function isPaidRecurringPrice(price: StripePrice): boolean {
     return price.active
         && (interval === 'month' || interval === 'year')
         && typeof price.unit_amount === 'number' && Number.isSafeInteger(price.unit_amount) && price.unit_amount > 0
-        && /^[A-Z]{3}$/.test(price.currency?.trim().toUpperCase());
+        && typeof price.currency === 'string' && /^[A-Z]{3}$/.test(price.currency.trim().toUpperCase());
 }
 
 /** Apply app-owned terms before virtual plan grouping; Stripe product role is authoritative. */

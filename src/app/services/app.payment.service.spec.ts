@@ -1245,6 +1245,15 @@ describe('AppPaymentService', () => {
             expect(result[0].prices.map(price => price.id)).toEqual(['price_month', 'price_year']);
         });
 
+        it('keeps valid Pro offers when a catalog price has a malformed currency', () => {
+            const invalid = product('invalid', 'pro', 'month');
+            invalid.prices[0].currency = 123 as unknown as string;
+
+            const result = transformProductsForPricing([invalid, product('valid', 'pro', 'year')]);
+
+            expect(result[0].prices.map(price => price.id)).toEqual(['price_valid']);
+        });
+
         it('shows a yearly-only trusted Pro offer without inferring access from price metadata', () => {
             const result = transformProductsForPricing([
                 product('unknown', 'membership', 'month', { firebaseRole: 'pro' }),

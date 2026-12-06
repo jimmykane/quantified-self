@@ -178,15 +178,16 @@ export async function ensureBillingCustomer(ctx: BillingDependencies, lease: Bil
   return customer.id;
 }
 
-async function loadCheckoutPrice(ctx: BillingDependencies, lease: BillingLease, uid: string, request: CheckoutRequest, customer?: string) {
+async function loadCheckoutPrice(ctx: BillingDependencies, lease: BillingLease, uid: string,
+  request: Pick<CheckoutRequest, 'price' | 'mode'>, customer?: string) {
   await assertBillingAuthority(ctx, lease, uid, customer);
   const price = await ctx.stripe.prices.retrieve(request.price);
   const productId = stripeId(price.product);
-  if (!productId || (price.type === 'recurring') !== (request.mode === 'subscription')) throw new BillingError('invalid_request');
+  const recurring = request.mode === 'subscription';
+  if (!productId || (price.type === 'recurring') !== recurring || (!recurring && !price.active))
+    throw new BillingError('invalid_request');
   await assertBillingAuthority(ctx, lease, uid, customer);
   const product = await ctx.stripe.products.retrieve(productId);
-  if (request.mode === 'subscription' && !isProSubscriptionOffer(product.metadata, price.metadata))
-    throw new BillingError('invalid_request');
   return { price, product, productId };
 }
 
@@ -343,16 +344,50 @@ function assertFrozenCheckoutOffer(operation: Operation, request: CheckoutReques
     || operation.params.line_items[0].price !== request.price) throw new BillingError('operation_uncertain');
 }
 
+async function findCheckoutOperationSession(stripe: Stripe, customer: string, operation: Operation): Promise<Stripe.Checkout.Session | undefined> {
+  const candidates = await stripe.checkout.sessions.list({ customer,
+    created: { gte: Math.floor(operation.startedAt.toMillis() / 1000) - 1 }, limit: 100 });
+  const matches = candidates.data.filter(session => session.metadata?.qsBillingOperation === operation.key);
+  if (candidates.has_more || matches.length > 1) throw new BillingError('operation_uncertain');
+  return matches[0];
+}
+
+/** Recover the known result of a pre-cutoff POST without ever reposting the retired offer. */
+async function recoverRetiredPredecessor(ctx: BillingDependencies, lease: BillingLease, uid: string,
+  customer: string, name: string, previous: Operation): Promise<Operation> {
+  const price = stripeId(previous.params.line_items?.[0]?.price);
+  if (previous.params.mode !== 'subscription' || previous.params.line_items?.length !== 1 || !price)
+    throw new BillingError('operation_uncertain');
+  if (previous.params.customer !== customer) throw new BillingError('customer_conflict');
+
+  const offer = await loadCheckoutPrice(ctx, lease, uid, { price, mode: 'subscription' }, customer);
+  if (isProSubscriptionOffer(offer.product.metadata, offer.price.metadata)) throw new BillingError('operation_uncertain');
+
+  await assertBillingAuthority(ctx, lease, uid, customer);
+  const session = await findCheckoutOperationSession(ctx.stripe, customer, previous);
+  if (!session || session.mode !== 'subscription' || !session.status) throw new BillingError('operation_uncertain');
+  if (stripeId(session.customer) !== customer) throw new BillingError('customer_conflict');
+
+  const result = { id: session.id };
+  await checkpointOperation(ctx, lease, uid, name, previous.key, result);
+  await assertBillingAuthority(ctx, lease, uid, customer);
+  return { ...previous, result };
+}
+
 export async function createBillingCheckout(ctx: BillingDependencies, lease: BillingLease, uid: string, requestId: string, request: CheckoutRequest): Promise<{ sessionId: string; url: string; customerId: string }> {
-  // A retired offer cannot create or recover a Checkout URL, even with a pre-cutoff journal.
-  const subscriptionPrice = request.mode === 'subscription' ? await loadCheckoutPrice(ctx, lease, uid, request) : undefined;
-  const customer = await ensureBillingCustomer(ctx, lease, uid);
   const name = `checkout_${requestId}`;
   const root = accountRef(ctx.db, uid);
   let saved = (await operationRef(ctx.db, uid, name).get()).data() as Operation | undefined;
   if (saved?.replacedBy) throw new BillingError('checkout_replaced');
   if (saved?.completed) throw new BillingError('checkout_completed');
+  if (saved?.rejected) throw new BillingError('checkout_rejected');
   if (saved) assertFrozenCheckoutOffer(saved, request);
+
+  // A retired offer cannot create or recover a Checkout URL, even with a pre-cutoff journal.
+  const subscriptionPrice = request.mode === 'subscription' ? await loadCheckoutPrice(ctx, lease, uid, request) : undefined;
+  if (subscriptionPrice && !isProSubscriptionOffer(subscriptionPrice.product.metadata, subscriptionPrice.price.metadata))
+    throw new BillingError('invalid_request');
+  const customer = await ensureBillingCustomer(ctx, lease, uid);
   const active = (await root.get()).get('activeCheckout') as string | undefined;
   if (saved?.reusedOperation) {
     const original = (await operationRef(ctx.db, uid, saved.reusedOperation).get()).data() as Operation | undefined;
@@ -375,12 +410,15 @@ export async function createBillingCheckout(ctx: BillingDependencies, lease: Bil
     const [original, source, previousSource] = await ctx.db.getAll(operationRef(ctx.db, uid, active),
       ctx.db.doc(`customers/${uid}/checkout_sessions/${requestId}`),
       ctx.db.doc(`customers/${uid}/checkout_sessions/${active.slice('checkout_'.length)}`));
-    const previous = original.data() as Operation | undefined;
+    let previous = original.data() as Operation | undefined;
     if (previous?.rejected && !previous.result) {
       // A definitive rejection retains ordering but has no remote checkout to
       // recover. Only a later browser selection may reserve another operation.
       checkoutSelection(source, previousSource, previous);
     } else if (previous) {
+      if (!previous.result?.id && request.mode === 'subscription') {
+        previous = await recoverRetiredPredecessor(ctx, lease, uid, customer, active, previous);
+      }
       if (!previous.result?.id) throw new BillingError('operation_uncertain');
       await assertBillingAuthority(ctx, lease, uid, customer);
       const session = await ctx.stripe.checkout.sessions.retrieve(previous.result.id);
@@ -388,6 +426,7 @@ export async function createBillingCheckout(ctx: BillingDependencies, lease: Bil
       // A retained operation may predate a repaired customer binding. Never
       // return its URL or retire its reservation using another customer's state.
       if (stripeId(session.customer) !== customer) throw new BillingError('customer_conflict');
+      if (!session.status) throw new BillingError('operation_uncertain');
       // An older selection may reuse an identical open offer, but must never
       // create a new session after the latest selection expired or completed.
       if (session.status !== 'open') checkoutSelection(source, previousSource, previous);
@@ -449,10 +488,9 @@ export async function createBillingCheckout(ctx: BillingDependencies, lease: Bil
   let session: Stripe.Checkout.Session;
   if (operation.result) session = await ctx.stripe.checkout.sessions.retrieve(operation.result.id);
   else if (now(ctx) - operation.startedAt.toMillis() >= IDEMPOTENCY_WINDOW_MS) {
-    const candidates = await ctx.stripe.checkout.sessions.list({ customer, created: { gte: Math.floor(operation.startedAt.toMillis() / 1000) - 1 }, limit: 100 });
-    const matches = candidates.data.filter(s => s.metadata?.qsBillingOperation === operation.key);
-    if (matches.length !== 1 || candidates.has_more) throw new BillingError('operation_uncertain');
-    session = matches[0];
+    const recovered = await findCheckoutOperationSession(ctx.stripe, customer, operation);
+    if (!recovered) throw new BillingError('operation_uncertain');
+    session = recovered;
   } else {
     try {
       session = await ctx.stripe.checkout.sessions.create({ ...operation.params,
@@ -462,11 +500,8 @@ export async function createBillingCheckout(ctx: BillingDependencies, lease: Bil
       // A cached, definitive content rejection can survive a configuration fix.
       // Never classify transport errors, 409s, idempotency errors or 5xx this way.
       if (failure.type !== 'StripeInvalidRequestError' || failure.statusCode !== 400) throw error;
-      const candidates = await ctx.stripe.checkout.sessions.list({ customer,
-        created: { gte: Math.floor(operation.startedAt.toMillis() / 1000) - 1 }, limit: 100 });
-      const matches = candidates.data.filter(s => s.metadata?.qsBillingOperation === operation.key);
-      if (candidates.has_more || matches.length > 1) throw new BillingError('operation_uncertain');
-      if (matches[0]) session = matches[0];
+      const recovered = await findCheckoutOperationSession(ctx.stripe, customer, operation);
+      if (recovered) session = recovered;
       else {
         await ctx.db.runTransaction(async tx => {
           await checkLease(tx, lease, now(ctx));

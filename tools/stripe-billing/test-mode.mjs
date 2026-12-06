@@ -140,10 +140,11 @@ async function verify(label) {
     // the immutable original request, never a transient driver flag or label.
     const request = await db.doc(`customers/${fixture.uid}/checkout_sessions/${fixture.checkout.requestId}`).get();
     assert.ok(request.exists, 'The original checkout request is required for verification.');
-    const proTrial = [state.prices.proTrial?.id, state.prices.proTrialYearly?.id].includes(request.get('price'))
-      && request.get('trial_period_days') > 0;
+    const price = await stripe.prices.retrieve(request.get('price'), { expand: ['product'] });
+    const role = price.product.metadata?.firebaseRole ?? price.product.metadata?.role;
+    assert.ok(role === 'basic' || role === 'pro', 'Subscription fixture must have a trusted Basic or Pro product.');
+    const proTrial = role === 'pro' && request.get('trial_period_days') > 0;
     const sub = await until(async () => (await db.doc(`customers/${fixture.uid}/subscriptions/${session.subscription}`).get()).data(), value => ['active', 'trialing'].includes(value?.status), 'subscription synchronization');
-    const role = 'pro';
     assert.equal(sub.role, role); assert.ok(sub.current_period_end?.toMillis() > 0);
     if (proTrial) {
       const subscription = await stripe.subscriptions.retrieve(session.subscription);

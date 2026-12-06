@@ -50,12 +50,13 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
         retrieve: vi.fn(async () => customer), search: vi.fn(async () => ({ data: acceptedCustomer ? [customer] : [], has_more: false })),
         del: vi.fn(async () => ({ id: customerId, deleted: true })),
       },
-      prices: { retrieve: vi.fn(async () => price) }, products: { retrieve: vi.fn(async () => product) },
+      prices: { retrieve: vi.fn<(id: string) => Promise<typeof price>>(async () => price) },
+      products: { retrieve: vi.fn<(id: string) => Promise<typeof product>>(async () => product) },
       subscriptions: { list: vi.fn(async () => ({ data: [] as any[], has_more: false })), retrieve: vi.fn(async () => sub) },
       checkout: { sessions: {
         create: vi.fn(async (params: any, opts: any) => {
           if (!sessions.has(opts.idempotencyKey)) sessions.set(opts.idempotencyKey, { id: `cs_${opts.idempotencyKey}`, status: 'open', customer: params.customer,
-            url: 'https://checkout.stripe.com/c/pay/synthetic', metadata: params.metadata });
+            url: 'https://checkout.stripe.com/c/pay/synthetic', mode: params.mode, metadata: params.metadata });
           return sessions.get(opts.idempotencyKey);
         }),
         retrieve: vi.fn(async (id: string) => [...sessions.values()].find(s => s.id === id)),
@@ -734,6 +735,15 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
     });
   });
+  it('rejects an archived one-time price before retrieving its product', async () => {
+    const f = await fixture('payment');
+    f.price.active = false;
+    await f.run((await f.admit())!);
+    expect((await f.ref.get()).get('error.code')).toBe('invalid_request');
+    expect(f.stripe.products.retrieve).not.toHaveBeenCalled();
+    expect(f.stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
   it('creates one durable customer and checkout, retaining automatic tax, promotions and trial policy', async () => {
     const f = await fixture();
     const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
@@ -1009,6 +1019,60 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     expect(f.stripe.checkout.sessions.create.mock.calls[0]).toEqual(f.stripe.checkout.sessions.create.mock.calls[1]);
     expect(f.sessions.size).toBe(1);
   });
+  async function lostBasicCheckout() {
+    const f = await fixture();
+    const create = f.stripe.checkout.sessions.create.getMockImplementation()!;
+    // Simulate a pre-cutoff operation with an accepted POST and a lost reply.
+    f.stripe.checkout.sessions.create.mockImplementationOnce(async (...args) => { await create(...args); throw new Error('lost response'); });
+    const firstJob = (await f.admit())!;
+    await expect(f.run(firstJob)).rejects.toThrow();
+    const retiredProduct = { ...f.product, id: `prod_${unique()}`, metadata: { firebaseRole: 'basic' } };
+    const retiredPrice = { ...f.price, product: retiredProduct.id, active: false };
+    const next = await nextRequest(f, await changePrice(f));
+    f.stripe.prices.retrieve.mockImplementation(async id => id === retiredPrice.id ? retiredPrice : f.price);
+    f.stripe.products.retrieve.mockImplementation(async id => id === retiredProduct.id ? retiredProduct : f.product);
+    const operation = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
+    const original = (await operation.get()).data()!;
+    const session = f.sessions.get(original.key);
+    return { f, next, operation, original, session };
+  }
+
+  it.each(['open', 'expired', 'complete'])('reconciles an uncheckpointed %s Basic session before a Pro checkout', async status => {
+    const { f, next, operation, original, session } = await lostBasicCheckout();
+    session.status = status;
+    if (status === 'complete') session.subscription = f.sub.id;
+    await f.run(next.id);
+    expect((await operation.get()).data()).toMatchObject({ params: original.params, key: original.key, result: { id: session.id } });
+    expect((await operation.get()).get('result.url')).toBeUndefined();
+    expect((await f.ref.get()).get('sessionId')).toBeUndefined();
+    expect(f.stripe.checkout.sessions.list).toHaveBeenCalledTimes(1);
+
+    if (status === 'complete') {
+      expect((await next.ref.get()).get('error.code')).toBe('checkout_completed');
+      expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
+    } else {
+      expect((await next.ref.get()).get('sessionId')).toBeTruthy();
+      expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(2);
+      expect(f.stripe.checkout.sessions.create.mock.calls[1][0].line_items[0].price).toBe(f.price.id);
+      expect(session.status).toBe('expired');
+    }
+    expect(f.stripe.checkout.sessions.expire).toHaveBeenCalledTimes(status === 'open' ? 1 : 0);
+  });
+
+  it.each(['missing', 'duplicate', 'truncated', 'foreign'])('retains the Basic reservation when recovery is %s', async outcome => {
+    const { f, next, operation, original, session } = await lostBasicCheckout();
+    const matches = outcome === 'missing' ? [] : outcome === 'duplicate' ? [session, session] : [session];
+    if (outcome === 'foreign') session.customer = 'cus_foreign';
+    f.stripe.checkout.sessions.list.mockResolvedValueOnce({ data: matches, has_more: outcome === 'truncated' });
+
+    await f.run(next.id);
+    expect((await next.ref.get()).get('error.code')).toBe(outcome === 'foreign' ? 'customer_conflict' : 'operation_uncertain');
+    expect((await operation.get()).data()).toEqual(original);
+    expect((await next.operation.get()).exists).toBe(false);
+    expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
+    expect(f.stripe.checkout.sessions.expire).not.toHaveBeenCalled();
+  });
+
   it('blocks blind create after the Stripe idempotency window', async () => {
     const f = await fixture(); f.stripe.checkout.sessions.create.mockRejectedValue(new Error('timeout'));
     const id = (await f.admit())!; await expect(f.run(id)).rejects.toThrow();

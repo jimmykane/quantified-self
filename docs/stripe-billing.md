@@ -173,7 +173,10 @@ server-written product and price documents, and the worker independently checks 
 can create or return any subscription Checkout Session, including a retry or reused session. Product metadata determines
 the entitlement. Each role field present on a price must agree with Pro. The request contract and one-time payment path
 are unchanged. Existing Basic subscriptions retain renewals, trial or gift terms, feature access, and billing management.
-A member can opt into a paid Pro upgrade from the existing portal.
+A member can opt into a paid Pro upgrade from the existing portal. A later Pro checkout can reconcile a retired reservation
+when Stripe returns exactly one session with the original operation key and trusted customer. The worker keeps the old
+session ID in the journal and follows the existing expiry or completed-subscription checks. Missing, ambiguous or
+foreign results keep the reservation in place for review.
 
 After specific production approval, use the following order for [#1093](https://github.com/jimmykane/quantified-self/issues/1093):
 
