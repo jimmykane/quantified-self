@@ -16,7 +16,7 @@ type NativeBridge = {
   getPlatform?: () => string;
   nativePromise?: (plugin: string, method: string, options: object) => Promise<NativeResult | undefined>;
   Plugins?: { HostedFirebase?: {
-    addListener(event: 'emailSignInLinkAvailable', listener: () => void): Promise<ListenerHandle>;
+    addListener(event: 'emailSignInLinkAvailable', listener: () => void): ListenerHandle | Promise<ListenerHandle>;
   } };
 };
 

@@ -49,13 +49,14 @@ function setup() {
     notificationsAllowed: vi.fn().mockResolvedValue({ allowed: true }),
   };
   const listeners = new Map<string, (event: unknown) => void>();
+  const removeListener = vi.fn().mockResolvedValue(undefined);
   const push = {
     checkPermissions: vi.fn().mockResolvedValue({ receive: 'granted' }),
     requestPermissions: vi.fn().mockResolvedValue({ receive: 'granted' }),
     createChannel: vi.fn().mockResolvedValue(undefined),
-    addListener: vi.fn(async (event: string, handler: (event: unknown) => void) => {
+    addListener: vi.fn((event: string, handler: (event: unknown) => void) => {
       listeners.set(event, handler);
-      return { remove: vi.fn().mockResolvedValue(undefined) };
+      return { remove: removeListener };
     }),
   };
   vi.stubGlobal('location', { origin: 'https://localhost' });
@@ -69,7 +70,7 @@ function setup() {
     { provide: AppRemoteConfigService, useValue: { androidPushEnabled: signal(true) } },
     { provide: BrowserCompatibilityService, useValue: { createRandomUUID: uuid } },
   ] });
-  return { records, owner, auth, owners, transaction, native, push, functions, router, listeners,
+  return { records, owner, auth, owners, transaction, native, push, functions, router, listeners, removeListener,
     service: () => TestBed.inject(AndroidNotificationService), cleanup: () => TestBed.inject(AuthSessionCleanupService) };
 }
 
@@ -80,6 +81,16 @@ beforeEach(() => { vi.clearAllMocks(); localStorage.removeItem(storedKey); });
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('Android notification registration', () => {
+  it('initializes with synchronous native listener handles and removes them on teardown', async () => {
+    const h = setup();
+    const service = h.service();
+    await vi.waitFor(() => expect(service.state()).toBe('disabled'));
+    expect(h.listeners.size).toBe(2);
+
+    TestBed.resetTestingModule();
+    expect(h.removeListener).toHaveBeenCalledTimes(2);
+  });
+
   it('requires explicit opt-in even when Android permission was already granted and tests only the owner registration', async () => {
     const h = setup(), service = h.service();
     await vi.waitFor(() => expect(service.state()).toBe('disabled'));
