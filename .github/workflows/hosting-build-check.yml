@@ -1,0 +1,50 @@
+name: Hosting build check
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/hosting-build-check.yml'
+      - 'src/**'
+      - 'shared/**'
+      - 'tools/**'
+      - 'angular.json'
+      - 'firebase.json'
+      - 'ngsw-config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - '.nvmrc'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosting-build-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.configuration }} Hosting output
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [beta, production]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: node tools/write-hosting-build-fixtures.mjs
+
+      - name: Build and verify Hosting output
+        env:
+          QS_HOSTING_CONFIGURATION: ${{ matrix.configuration }}
+        run: npm run "build-${QS_HOSTING_CONFIGURATION}:output"

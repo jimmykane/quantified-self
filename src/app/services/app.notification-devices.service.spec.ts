@@ -75,6 +75,23 @@ describe('notification device management', () => {
     expect(service.devices()).toEqual([browser]);
     expect(tx.set).not.toHaveBeenCalled(); expect(logRemoval).not.toHaveBeenCalled();
   });
+  it('lets the user disable a browser device before the Android Rules are deployed', async () => {
+    readAndroid.mockRejectedValue({ code: 'permission-denied' });
+    const service = setup(); await tick();
+    expect(service.status()).toBe('ready');
+    expect(service.hasMore()).toBe(false);
+    expect(service.devices().map(device => device.id)).toEqual([id]);
+    expect(await service.disable(service.devices()[0])).toBe(true);
+    expect(tx.delete).toHaveBeenCalledExactlyOnceWith({ path: `users/owner/pushSubscriptions/${id}` });
+  });
+  it('retries the Android read on refresh after previously denied Rules', async () => {
+    const registration = { schemaVersion: 1, generation: id, token: 'synthetic_android_registration_token',
+      updatedAt: Timestamp.fromMillis(2000) };
+    readAndroid.mockRejectedValueOnce({ code: 'firestore/permission-denied' }).mockResolvedValue(snapshot([row(betaId, registration)]));
+    const service = setup(); await tick();
+    await service.reload();
+    expect(service.devices().map(device => device.id)).toEqual([id, betaId]);
+  });
   it('does not query on SSR, sign-out or impersonation', async () => {
     setup('server'); await tick(); expect(getDocsFromServer).not.toHaveBeenCalled();
     TestBed.resetTestingModule(); auth.currentUser = null; owner$.next(null);
@@ -89,8 +106,23 @@ describe('notification device management', () => {
     await service.loadMore(); expect(service.devices()).toHaveLength(26); expect(service.hasMore()).toBe(false);
     expect(getDocsFromServer).toHaveBeenLastCalledWith(expect.objectContaining({ constraints: [{ orderBy: '__name__' }, { startAfter: rows[24].id }, { limit: 26 }] }));
   });
-  it('retains rows but blocks mutations after a read failure until refreshed', async () => {
-    const service = setup(); await tick(); readBrowser.mockRejectedValueOnce(new Error('offline'));
+  it('keeps paginating browser devices if Android access is revoked between pages', async () => {
+    const browserRows = Array.from({ length: 26 }, (_, index) =>
+      row(`00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`));
+    const registration = { schemaVersion: 1, generation: id, token: 'synthetic_android_registration_token',
+      updatedAt: Timestamp.fromMillis(2000) };
+    const androidRows = browserRows.map(device => row(device.id, registration));
+    readBrowser.mockResolvedValueOnce(snapshot(browserRows)).mockResolvedValueOnce(snapshot([browserRows[25]]));
+    readAndroid.mockResolvedValueOnce(snapshot(androidRows)).mockRejectedValueOnce({ code: 'permission-denied' });
+    const service = setup(); await tick();
+    expect(service.devices()).toHaveLength(50);
+    await service.loadMore();
+    expect(service.devices().map(device => device.id)).toEqual(browserRows.map(device => device.id));
+    expect(service.canManage()).toBe(true);
+    expect(service.hasMore()).toBe(false);
+  });
+  it.each(['unavailable', 'permission-denied'])('preserves the error state on a browser read failure (%s)', async code => {
+    const service = setup(); await tick(); readBrowser.mockRejectedValueOnce({ code });
     await service.reload(); expect(service.status()).toBe('error'); expect(service.devices()).toHaveLength(1);
     expect(await service.disable(service.devices()[0])).toBe(false); expect(runTransaction).not.toHaveBeenCalled();
     await service.reload(); expect(service.canManage()).toBe(true);

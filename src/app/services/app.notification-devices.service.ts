@@ -95,12 +95,22 @@ export class AppNotificationDevicesService {
       const cursor = append ? this.cursors.get(name) : undefined;
       if (cursor === null) return { name, page: [], next: null };
       const constraints = [orderBy(documentId()), ...(cursor ? [startAfter(cursor)] : []), limit(PAGE_SIZE + 1)];
-      const { docs } = await getDocsFromServer(query(collection(this.firestore, `users/${owner.uid}/${name}`), ...constraints));
-      const page = docs.slice(0, PAGE_SIZE);
-      return { name, page, next: docs.length > PAGE_SIZE ? page[PAGE_SIZE - 1].id : null };
+      try {
+        const { docs } = await getDocsFromServer(query(collection(this.firestore, `users/${owner.uid}/${name}`), ...constraints));
+        const page = docs.slice(0, PAGE_SIZE);
+        return { name, page, next: docs.length > PAGE_SIZE ? page[PAGE_SIZE - 1].id : null };
+      } catch (error) {
+        // Hosting can publish before Rules grant access to Android registrations.
+        if (name === ANDROID_PUSH_COLLECTION && typeof error === 'object' && error !== null && 'code' in error
+          && (error.code === 'permission-denied' || error.code === 'firestore/permission-denied')) {
+          return { name, page: [], next: null, androidDenied: true };
+        }
+        throw error;
+      }
     }));
     if (!this.current(owner, epoch)) return;
-    const devices: NotificationDevice[] = [];
+    const androidDenied = pages.some(page => page.androidDenied);
+    const devices = append ? this.records().filter(device => !androidDenied || device.transport !== 'android') : [];
     for (const { name, page, next } of pages) {
       this.cursors.set(name, next);
       for (const item of page) {
@@ -119,7 +129,7 @@ export class AppNotificationDevicesService {
           site: data.origin === 'https://quantified-self.io' ? 'Production' : 'Beta', registeredAt });
       }
     }
-    this.records.set(append ? [...this.records(), ...devices] : devices);
+    this.records.set(devices);
     this.hasMore.set(pages.some(page => page.next !== null));
     this.status.set('ready');
   }
