@@ -23,6 +23,8 @@ import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
 import { AppRemoteConfigService } from './services/app.remote-config.service';
+import { AndroidNotificationService } from './services/android-notification.service';
+import { isAndroidBeta } from './firebase/android-beta-profile';
 import { slideInAnimation } from './animations/animations';
 import { LoggerService } from './services/logger.service';
 import { AppAnalyticsService } from './services/app.analytics.service';
@@ -266,6 +268,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   constructor() {
+    if (isAndroidBeta && this.isBrowser) inject(AndroidNotificationService);
     // this.afa.setAnalyticsCollectionEnabled(true)
     this.iconService.registerIcons();
 
