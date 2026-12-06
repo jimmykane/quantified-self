@@ -1503,18 +1503,46 @@ describe('EventCardChartPanelComponent', () => {
     }
   });
 
-  it('leaves an unzoomed chart in place during a horizontal mobile drag', async () => {
+  it.each(['touchend', 'touchcancel'] as const)('handles the first mobile drag to zoom on %s', async finalEvent => {
     setMobileViewport();
+    component.zoomHistoryVersion = 2;
+    const zoomRangeChanged = vi.fn();
+    const zoomStep = vi.fn();
+    const selectedRangeChanged = vi.fn();
+    component.zoomRangeChange.subscribe(zoomRangeChanged);
+    component.zoomGestureEnd.subscribe(zoomStep);
+    component.selectedRangeChange.subscribe(selectedRangeChanged);
     await renderComponent();
+    vi.spyOn(component.chartDiv.nativeElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 320, 360),
+    );
     chart.dispatchAction.mockClear();
-    const zoomRangeEmit = vi.spyOn(component.zoomRangeChange, 'emit');
 
-    dispatchChartTouch('touchstart', [createTouch(1, 40, 100)]);
-    dispatchChartTouch('touchmove', [createTouch(1, 80, 102)]);
-    dispatchChartTouch('touchend', [], [createTouch(1, 100, 102)]);
-
+    dispatchChartTouch('touchstart', [createTouch(1, 30, 100)]);
+    dispatchChartTouch('touchmove', [createTouch(1, 70, 102)]);
     expect(chart.dispatchAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'dataZoom' }));
-    expect(zoomRangeEmit).not.toHaveBeenCalled();
+    expect(chart.dispatchAction).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'brush',
+      areas: [expect.objectContaining({ coordRange: [30, 70] })],
+    }));
+
+    dispatchChartTouch(finalEvent, [], [createTouch(1, 80, 102)]);
+
+    expect(selectedRangeChanged).not.toHaveBeenCalled();
+    expect(chart.dispatchAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'brush', areas: [] }));
+    if (finalEvent === 'touchcancel') {
+      expect(chart.dispatchAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'dataZoom' }));
+      expect(zoomRangeChanged).not.toHaveBeenCalled();
+      expect(zoomStep).not.toHaveBeenCalled();
+    } else {
+      expect(chart.dispatchAction).toHaveBeenLastCalledWith({
+        type: 'dataZoom', startValue: 30, endValue: 80, $from: 'event-chart-brush-zoom',
+      });
+      expect(zoomRangeChanged).toHaveBeenCalledExactlyOnceWith({ start: 30, end: 80 });
+      expect(zoomStep).toHaveBeenCalledExactlyOnceWith({
+        previousRange: null, range: { start: 30, end: 80 }, version: 2,
+      });
+    }
   });
 
   it('records a pan left visible after touch cancellation so Previous zoom can restore its starting range', async () => {

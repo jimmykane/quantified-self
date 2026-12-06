@@ -1081,14 +1081,15 @@ describe('help.content', () => {
     expect(searchHelpSections(HELP_SECTIONS, 'Avg SWOLF').map(section => section.id)).toContain('training-plans');
     expect(searchHelpSections(HELP_SECTIONS, 'AvgSWOLF').map(section => section.id)).toContain('training-plans');
   });
-  it('explains shared horizontal pinch zoom on Event details charts', () => {
+  it('explains touch zoom and panning on Event details charts', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
     expect(content).toContain('**Previous zoom** in the chart toolbar or fullscreen chart');
     expect(content).toContain('returns to the full view and clears the zoom history');
-    expect(content).toContain('In **Zoom** chart mode, pinch with two fingers');
-    expect(content).toContain('swipe left or right with one finger to move through the zoomed range');
+    expect(content).toContain('drag across the full chart with one finger and lift to zoom into that range');
+    expect(content).toContain('Swipe left or right with one finger to move through the zoomed range');
+    expect(content).toContain('pinch with two fingers to zoom in or out');
     expect(content).toContain('same time or distance range appears across the other event charts');
-    expect(content).toContain('In **Select** mode, one-finger drags select a range and pinching does not change the chart range');
+    expect(content).toContain('In **Select** mode, drag with one finger to select a range for statistics');
   });
 
   it('explains the daily browser cache and targeted daily suggestion status checks', () => {

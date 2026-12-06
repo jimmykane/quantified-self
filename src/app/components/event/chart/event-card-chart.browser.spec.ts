@@ -17,7 +17,7 @@ function sameRange(left: Range | null, right: Range | null): boolean {
   return Math.abs(left.start - right.start) < 0.00001 && Math.abs(left.end - right.end) < 0.00001;
 }
 
-it('restores linked activity chart ranges after a quick Previous click and interrupted touch pans in Chrome', async () => {
+it('zooms with a mouse or a finger and restores linked ranges after Previous in Chrome', async () => {
   await withAngularBrowser(new URL('./event-card-chart.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
     const chart = `ng.getComponent(document.querySelector('${root}'))`;
     const range = (): Promise<Range | null> => evaluate(`${chart}.zoomRange`);
@@ -152,6 +152,24 @@ it('restores linked activity chart ranges after a quick Previous click and inter
       return ranges.length === 3 && ranges.every(view => sameRange(view, wide));
     }, 'all chart panels to show the restored range');
 
+    await openCharts(true);
+    const fullPlot = await plotBounds();
+    const start = { x: fullPlot.x + fullPlot.width * 0.2, y: fullPlot.y };
+    const end = { x: fullPlot.x + fullPlot.width * 0.8, y: fullPlot.y };
+    await touch('touchStart', start);
+    await touch('touchMove', { x: (start.x + end.x) / 2, y: start.y });
+    await touch('touchMove', end);
+    assert.equal(await range(), null, 'The first drag only previews its range until release');
+    await touch('touchEnd');
+    const dragZoom = await waitFor(async () => await undoAvailable() && await range(), 'the first mobile drag to zoom');
+    await waitFor(async () => {
+      const ranges: Range[] = await evaluate(`[...document.querySelectorAll('${panel}')]
+        .map(panel => ng.getComponent(panel).getVisibleXAxisRange())`);
+      return ranges.length === 3 && ranges.every(view => sameRange(view, dragZoom));
+    }, 'all chart panels to show the first mobile zoom');
+    await undo();
+    await expectRange(null, 'Previous to restore the full view after the first mobile drag');
+
     const canceled = await startPanFromZoom();
     await touch('touchCancel');
     assert.ok((await range())!.start < canceled.beforePan.start, 'The interrupted pan stays visible');
@@ -172,6 +190,6 @@ it('restores linked activity chart ranges after a quick Previous click and inter
     assert.ok(Math.abs(width(panned) - width(handoff.beforePan)) < 0.00001, 'Previous first restores the panned view');
     await undo();
     await expectRange(handoff.beforePan, 'second Previous to restore the pre-pan view');
-    console.info(`${version} verified immediate Previous, touch cancellation, and a pan interrupted by a pinch`);
+    console.info(`${version} verified desktop and mobile drag zoom, immediate Previous, and interrupted touch pans`);
   });
 }, 180000);
