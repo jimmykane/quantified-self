@@ -6,6 +6,7 @@
       "ignore": [
         "firebase.json",
         "**/.*",
+        "**/.well-known/**",
         "**/node_modules/**"
       ],
       "headers": [
@@ -462,10 +463,16 @@
       "public": "dist/browser",
       "ignore": [
         "firebase.json",
-        "**/.*",
+        "**/.!(well-known)",
+        "**/.!(well-known)/**",
+        "**/.well-known/!(assetlinks.json)",
+        "**/.well-known/!(assetlinks.json)/**",
         "**/node_modules/**"
       ],
       "headers": [
+        { "source": "/.well-known/assetlinks.json", "headers": [{ "key": "Content-Type", "value": "application/json" }] },
+        { "source": "/services", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }] },
+        { "source": "/android/provider-return", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }] },
         {
           "regex": "^/media/[^/]+-[A-Z0-9]{8}\\.(woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|cur|ani)$",
           "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
@@ -550,6 +557,14 @@
         }
       ],
       "rewrites": [
+        {
+          "source": "/android/provider-callback",
+          "function": { "functionId": "stageAndroidProviderReturn", "region": "europe-west2" }
+        },
+        {
+          "source": "/android/provider-return",
+          "destination": "/index.csr.html"
+        },
         {
           "source": "/mcp/authorize",
           "destination": "/index.csr.html"

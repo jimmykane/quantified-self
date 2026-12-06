@@ -1201,3 +1201,14 @@ tr.mat-row:focus,
     margin-top: 1rem;
   }
 }
+.android-provider-return {
+  max-width: 32rem;
+  margin: 4rem auto;
+  padding: 1.5rem;
+}
+
+.android-provider-return a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}

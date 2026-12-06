@@ -61,7 +61,7 @@ npm --prefix tools/android run android -- --profile beta
 
 The APK, checksum and build metadata are under `dist/android-artifacts/beta`. The app uses the configured local public Mapbox token and connects to hosted Firebase Auth, Firestore, Storage, Remote Config, and deployed Functions over the internet, like `npm run start:functions:prod`. It reuses the web app's navigation, editing, upload, and subscription access rules. Firebase Auth and App Check provide credentials for protected requests. Changes made in the beta APK affect the signed-in account's hosted data.
 
-The app's bundled content runs at `https://localhost`. Shared links, provider callbacks, and billing return URLs use `https://beta.quantified-self.io` so they can open in the browser. The browser has its own sign-in session. The packaged app receives updates through APK installs. See [Android notification registration](#android-notification-registration) for the beta push flow.
+The app's bundled content runs at `https://localhost`. Shared links and billing return URLs use `https://beta.quantified-self.io`. The packaged app receives updates through APK installs. See [connecting providers](#connecting-providers) for browser authorization and [Android notification registration](#android-notification-registration) for the beta push flow.
 
 Use the debug APK on devices and ADB hosts you trust. Authorized ADB can inspect its app data, and some WebView versions expose DevTools for debug builds.
 
@@ -86,6 +86,14 @@ Use the method already linked to your Quantified Self account. Google opens the 
 For email sign-in, request a magic link in the APK and tap it on the Android device. Firebase generates the link on `quantified-self-io.firebaseapp.com` under `/__/auth/links`. Android verifies this association using the app package `io.quantifiedself.mobilepoc.live` and the APK signer's SHA-256. Register the signer in Firebase and verify the Hosting domain's `/.well-known/assetlinks.json` before testing delivery. On a device that did not request the link, enter the email address that received it. Sign out before using a link to switch accounts.
 
 Check Android's domain verification state with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`. Verify GitHub cancellation and return to the APK, a magic link with the app closed and open, an expired link, and session restoration after a same-signer update. Keep test messages and OAuth credentials out of build and device logs.
+
+### Connecting providers
+
+Start a connection in the APK and authorize Suunto, Garmin, COROS, or Wahoo in the browser. The provider sends the browser to the existing beta `/services` callback with its existing redirect URI. Tap **Return to Quantified Self** there. The app uses its signed-in account to finish the connection and opens Connections. Chrome can be signed out of Quantified Self during this flow.
+
+Beta Hosting serves the App Link at `https://quantified-self-io-beta.web.app/android/provider-return` and the matching association at `/.well-known/assetlinks.json`. The association lists the beta package and the local debug signer. If the signer changes, update the beta association and rebuild and reinstall with the new signer. Confirm the domain is verified with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`.
+
+Roll out after approval. Deploy `stageAndroidProviderReturn`, the four provider authorization-start Functions, their four token-exchange Functions, and `retryPendingServiceDisconnects`. Then publish beta Hosting and distribute the APK. Check the deployed Suunto and Wahoo start and completion endpoints for the `https://localhost` CORS response. Verify that a real Suunto approval and cancellation return to the APK with Chrome signed out of Quantified Self. Exercise a closed app, a repeated ticket, a different QS account, and a web-started connection before expanding device verification to the other providers.
 
 ## Android notification registration
 

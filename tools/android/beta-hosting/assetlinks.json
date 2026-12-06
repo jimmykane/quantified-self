@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.quantifiedself.mobilepoc.live",
+      "sha256_cert_fingerprints": [
+        "B1:E4:EF:65:BD:78:1C:5D:0D:ED:E3:C3:40:2A:AF:47:04:08:79:18:48:FA:44:1B:B4:C3:D8:2C:0E:D1:2C:5C"
+      ]
+    }
+  }
+]

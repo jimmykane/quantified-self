@@ -3,12 +3,12 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import { Auth } from 'app/firebase/auth';
-import { listenForAndroidEmailSignInLink, takeAndroidEmailSignInLink } from 'app/firebase/android-beta';
+import { listenForAndroidAppLink, takeAndroidAppLink } from 'app/firebase/android-beta';
 import { AndroidEmailLinkService } from './android-email-link.service';
 
 vi.mock('app/firebase/android-beta', () => ({
-  listenForAndroidEmailSignInLink: vi.fn(),
-  takeAndroidEmailSignInLink: vi.fn(),
+  listenForAndroidAppLink: vi.fn(),
+  takeAndroidAppLink: vi.fn(),
 }));
 
 const origin = 'https://quantified-self-io.firebaseapp.com';
@@ -27,11 +27,11 @@ function setup(firstLink: string | null, currentUser: { uid: string } | null = n
   const auth = { currentUser, app: { options: { apiKey: 'test-project-key' } }, authStateReady: vi.fn().mockResolvedValue(undefined) };
   const remove = vi.fn().mockResolvedValue(undefined);
   let onLink = () => {};
-  vi.mocked(listenForAndroidEmailSignInLink).mockImplementation(async listener => {
+  vi.mocked(listenForAndroidAppLink).mockImplementation(async (_event, listener) => {
     onLink = listener;
     return { remove };
   });
-  vi.mocked(takeAndroidEmailSignInLink).mockReset().mockResolvedValueOnce(firstLink).mockResolvedValue(null);
+  vi.mocked(takeAndroidAppLink).mockReset().mockResolvedValueOnce(firstLink).mockResolvedValue(null);
   TestBed.configureTestingModule({ providers: [
     { provide: Auth, useValue: auth },
     { provide: Router, useValue: router },
@@ -51,7 +51,7 @@ describe('Android email sign-in links', () => {
     expect(service.take()).toBeNull();
 
     router.url = '/login';
-    vi.mocked(takeAndroidEmailSignInLink).mockResolvedValueOnce(link);
+    vi.mocked(takeAndroidAppLink).mockResolvedValueOnce(link);
     notifyLink();
     await vi.waitFor(() => expect(service.pendingLink()).toBe(link));
     expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
@@ -64,7 +64,7 @@ describe('Android email sign-in links', () => {
     const { service, router, auth } = setup(link);
     await service.start();
 
-    expect(takeAndroidEmailSignInLink).toHaveBeenCalledOnce();
+    expect(takeAndroidAppLink).toHaveBeenCalledOnce();
     expect(auth.authStateReady).not.toHaveBeenCalled();
     expect(service.pendingLink()).toBeNull();
     expect(router.navigateByUrl).not.toHaveBeenCalled();
