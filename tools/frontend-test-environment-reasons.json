@@ -3,6 +3,10 @@
     "environment": "angular",
     "reason": "Uses TestBed to verify injected Firebase Auth and Router, native App Link delivery to Angular signals, and listener cleanup through DestroyRef."
   },
+  "src/app/authentication/android-provider-return.service.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses TestBed to exercise Firebase Auth readiness, native bridge listener teardown, authenticated completion, and Router navigation."
+  },
   "src/app/components/activities/activities-page.component.spec.ts": {
     "environment": "angular",
     "reason": "Compiles the Activities route with TestBed to verify Material filter bindings, projected shared-table controls, query hydration, paginated owner changes, DestroyRef teardown and haptic ownership."

@@ -78,6 +78,7 @@ export const FUNCTIONS_MANIFEST = {
 
     // Suunto Functions
     getSuuntoAPIAuthRequestTokenRedirectURI: { name: 'getSuuntoAPIAuthRequestTokenRedirectURI', region: 'europe-west2' },
+    stageAndroidProviderReturn: { name: 'stageAndroidProviderReturn', region: 'europe-west2' },
     requestAndSetSuuntoAPIAccessToken: { name: 'requestAndSetSuuntoAPIAccessToken', region: 'europe-west2' },
     deauthorizeSuuntoApp: { name: 'deauthorizeSuuntoApp', region: 'europe-west2' },
     addSuuntoAppHistoryToQueue: { name: 'addSuuntoAppHistoryToQueue', region: 'europe-west2' },

@@ -285,3 +285,4 @@ export { queueTrainingSyncNotification } from './web-push/training-admission';
 
 export { processInactiveAccounts, continueInactiveAccounts } from './schedule/inactive-accounts';
 export { getInactivityAdmin } from './admin/handlers/inactivity.handlers';
+export { stageAndroidProviderReturn } from './android-provider-return-handler';

@@ -16,9 +16,10 @@ import { filterPushRemovalLog } from './app/helpers/push-removal-log.helper';
 import { isAndroidBeta } from './app/firebase/android-beta-profile';
 import { cacheFirstVisitChunks } from './app/shared/adapters/first-visit-chunks';
 import { getSentryBuildTags } from './app/helpers/sentry-build-tags.helper';
+import { handleAndroidProviderBrowserReturn } from './app/authentication/android-provider-browser-return';
 
 // Navigation is asynchronous: do not start App Check on the alias while leaving it.
-if (!redirectFromFirebaseHostingAlias(environment.localhost, environment.appUrl)) {
+if (!handleAndroidProviderBrowserReturn() && !redirectFromFirebaseHostingAlias(environment.localhost, environment.appUrl)) {
   if (!isAndroidBeta && (environment.production || environment.beta)) cacheFirstVisitChunks();
 
   // Only initialize Sentry in non-localhost environments

@@ -12,11 +12,12 @@ let androidAppCheck: AppCheck | undefined;
 
 type NativeResult = Record<string, unknown>;
 type ListenerHandle = { remove(): Promise<void> };
+type AppLinkEvent = 'emailSignInLinkAvailable' | 'providerReturnLinkAvailable';
 type NativeBridge = {
   getPlatform?: () => string;
   nativePromise?: (plugin: string, method: string, options: object) => Promise<NativeResult | undefined>;
   Plugins?: { HostedFirebase?: {
-    addListener(event: 'emailSignInLinkAvailable', listener: () => void): ListenerHandle | Promise<ListenerHandle>;
+    addListener(event: AppLinkEvent, listener: () => void): ListenerHandle | Promise<ListenerHandle>;
   } };
 };
 
@@ -97,14 +98,14 @@ export async function signInWithAndroidGitHub(auth: Auth, resumeOnly = false) {
   return credential ? signInWithCredential(auth, credential) : null;
 }
 
-export async function listenForAndroidEmailSignInLink(listener: () => void): Promise<ListenerHandle> {
+export async function listenForAndroidAppLink(event: AppLinkEvent, listener: () => void): Promise<ListenerHandle> {
   const plugin = nativeBridge().Plugins?.HostedFirebase;
-  if (!plugin) throw new Error('Android sign-in links are unavailable.');
-  return plugin.addListener('emailSignInLinkAvailable', listener);
+  if (!plugin) throw new Error('Android App Links are unavailable.');
+  return plugin.addListener(event, listener);
 }
 
-export async function takeAndroidEmailSignInLink(): Promise<string | null> {
-  const { link } = await callNative('takeEmailSignInLink');
+export async function takeAndroidAppLink(method: 'takeEmailSignInLink' | 'takeProviderReturnLink'): Promise<string | null> {
+  const { link } = await callNative(method);
   return typeof link === 'string' && link ? link : null;
 }
 

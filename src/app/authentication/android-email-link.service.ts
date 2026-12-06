@@ -3,7 +3,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { parseActionCodeURL } from 'firebase/auth';
 import { Auth } from 'app/firebase/auth';
-import { listenForAndroidEmailSignInLink, takeAndroidEmailSignInLink } from 'app/firebase/android-beta';
+import { listenForAndroidAppLink, takeAndroidAppLink } from 'app/firebase/android-beta';
 import { APP_LOGIN_PATH } from '../shared/adapters/firebase-auth-link.constants';
 
 @Injectable({ providedIn: 'root' })
@@ -22,7 +22,7 @@ export class AndroidEmailLinkService {
         this.snackBar.open('Could not open the sign-in link. Tap it again from your email.', 'Close', { duration: 5000 });
       });
     };
-    const handle = await listenForAndroidEmailSignInLink(check);
+    const handle = await listenForAndroidAppLink('emailSignInLinkAvailable', check);
     this.destroy.onDestroy(() => { void handle.remove().catch(() => undefined); });
     check();
   }
@@ -34,7 +34,7 @@ export class AndroidEmailLinkService {
   }
 
   private async receive(): Promise<void> {
-    const link = await takeAndroidEmailSignInLink();
+    const link = await takeAndroidAppLink('takeEmailSignInLink');
     if (!link) return;
     const action = parseActionCodeURL(link);
     if (action?.operation !== 'EMAIL_SIGNIN' || action.apiKey !== this.auth.app.options.apiKey) return;

@@ -98,6 +98,8 @@ public final class HostedFirebasePlugin extends Plugin {
     protected void handleOnNewIntent(Intent intent) {
         if (MainActivity.isEmailSignInLink(intent)) {
             notifyListeners("emailSignInLinkAvailable", new JSObject(), true);
+        } else if (MainActivity.isProviderReturnLink(intent)) {
+            notifyListeners("providerReturnLinkAvailable", new JSObject(), true);
         }
     }
 
@@ -106,6 +108,17 @@ public final class HostedFirebasePlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (!allowFromApp(call)) return;
             String link = ((MainActivity) getActivity()).takeEmailSignInLink();
+            JSObject result = new JSObject();
+            if (link != null) result.put("link", link);
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
+    public void takeProviderReturnLink(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (!allowFromApp(call)) return;
+            String link = ((MainActivity) getActivity()).takeProviderReturnLink();
             JSObject result = new JSObject();
             if (link != null) result.put("link", link);
             call.resolve(result);

@@ -38,6 +38,7 @@ describe('function target loader', () => {
       'processStripeBillingTask',
       'deleteStripeCustomerOnDocumentDeleted',
       'mcpApi',
+      'stageAndroidProviderReturn',
       'getSuuntoAPIAuthRequestTokenRedirectURI',
       'requestAndSetSuuntoAPIAccessToken',
       'receiveSuunto247Data',
