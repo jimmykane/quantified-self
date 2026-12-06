@@ -121,6 +121,7 @@ describe('AppRemoteConfigService', () => {
         await vi.waitFor(() => expect(androidConfig.configLoaded()).toBe(true));
         expect(androidConfig.maintenanceMode()).toBe(true);
         expect(androidConfig.webPushEnabled()).toBe(false);
+        expect(androidConfig.androidPushEnabled()).toBe(true);
         expect(androidConfig.webPushActivitySyncEnabled()).toBe(false);
         expect(androidConfig.webPushHistoryEnabled()).toBe(false);
         expect(androidConfig.webPushDeliveryEnabled()).toBe(false);

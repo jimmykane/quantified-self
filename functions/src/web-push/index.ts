@@ -1,3 +1,5 @@
+import { getMessaging } from 'firebase-admin/messaging';
+import { ANDROID_PUSH_TEST_CHANNEL, ANDROID_PUSH_TEST_KIND } from '../../../shared/android-push';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getRemoteConfig } from 'firebase-admin/remote-config';
@@ -19,7 +21,7 @@ export const sendTestPushNotification = onCall({
   let pair: ReturnType<typeof parseVapidKeyPair> | undefined;
   try {
     return await sendPushTest({ uid: request.auth?.uid, impersonatedBy: request.auth?.token.impersonatedBy,
-      origin: request.rawRequest.get('origin'), data: request.data }, {
+      origin: request.rawRequest.get('origin'), appId: request.app?.appId, data: request.data }, {
       db: getFirestore(), now: Date.now, emulator: isFunctionsEmulator(),
       configuration: async () => {
         const template = await getRemoteConfig().getTemplate();
@@ -36,6 +38,18 @@ export const sendTestPushNotification = onCall({
         ...(new URL(subscription.endpoint).hostname.endsWith('.notify.windows.com')
           ? { headers: { 'X-WNS-Type': 'wns/raw', 'X-WNS-TTL': '60' } } : {}),
       }),
+      android: {
+        enabled: async () => {
+          const value = (await getRemoteConfig().getTemplate()).parameters.web_push_enabled?.defaultValue;
+          return !!value && 'value' in value && value.value === 'true';
+        },
+        send: (registration, installationId) => getMessaging().send({
+          token: registration.token,
+          notification: { title: 'Quantified Self', body: 'Notifications are working on this device.' },
+          data: { kind: ANDROID_PUSH_TEST_KIND, installationId },
+          android: { ttl: 60_000, priority: 'high', notification: { channelId: ANDROID_PUSH_TEST_CHANNEL } },
+        }),
+      },
       outcome: outcome => logger[outcome === 'failed' ? 'error' : 'info']('[WebPush]', { telemetryVersion: 1, outcome }),
     });
   } catch (error: unknown) {
