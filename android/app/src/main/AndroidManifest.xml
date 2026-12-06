@@ -38,4 +38,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Required by Android WebView for navigator.vibrate(). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>
