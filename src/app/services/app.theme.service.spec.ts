@@ -82,21 +82,27 @@ describe('AppThemeService', () => {
         expect(service).toBeTruthy();
     });
 
-    it('matches Android window background and system icons to the active app theme', () => {
+    it('updates Android system icons before setting the matching window background', async () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         const nativePromise = vi.fn().mockResolvedValue(undefined);
         vi.stubGlobal('Capacitor', { nativePromise });
         try {
             document.body.style.setProperty('--qs-android-window-background', '#121212');
             service.setAppTheme(AppThemes.Dark, false);
-            expect(nativePromise).toHaveBeenCalledWith('WindowAppearance', 'setBackground', { color: '#121212' });
-            expect(nativePromise).toHaveBeenCalledWith('SystemBars', 'setStyle', { style: 'DARK' });
+            await Promise.resolve();
+            expect(nativePromise.mock.calls).toEqual([
+                ['SystemBars', 'setStyle', { style: 'DARK' }],
+                ['WindowAppearance', 'setBackground', { color: '#121212' }],
+            ]);
 
             nativePromise.mockClear();
             document.body.style.setProperty('--qs-android-window-background', '#fff');
             service.setAppTheme(AppThemes.Normal, false);
-            expect(nativePromise).toHaveBeenCalledWith('WindowAppearance', 'setBackground', { color: '#ffffff' });
-            expect(nativePromise).toHaveBeenCalledWith('SystemBars', 'setStyle', { style: 'LIGHT' });
+            await Promise.resolve();
+            expect(nativePromise.mock.calls).toEqual([
+                ['SystemBars', 'setStyle', { style: 'LIGHT' }],
+                ['WindowAppearance', 'setBackground', { color: '#ffffff' }],
+            ]);
         } finally {
             document.body.style.removeProperty('--qs-android-window-background');
             vi.unstubAllGlobals();

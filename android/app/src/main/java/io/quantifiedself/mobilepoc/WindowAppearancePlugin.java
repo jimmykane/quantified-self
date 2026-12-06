@@ -1,5 +1,6 @@
 package io.quantifiedself.mobilepoc;
 
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import com.getcapacitor.Plugin;
@@ -9,6 +10,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "WindowAppearance")
 public class WindowAppearancePlugin extends Plugin {
+    private Integer backgroundColor;
+
     @PluginMethod
     public void setBackground(PluginCall call) {
         String color = call.getString("color");
@@ -18,10 +21,23 @@ public class WindowAppearancePlugin extends Plugin {
         }
 
         getBridge().executeOnMainThread(() -> {
-            // Capacitor pads the WebView for system bars and the cutout. Paint
-            // the exposed window with the same surface as the app.
-            getActivity().getWindow().setBackgroundDrawable(new ColorDrawable(Color.parseColor(color)));
+            backgroundColor = Color.parseColor(color);
+            applyBackground();
             call.resolve();
         });
+    }
+
+    @Override
+    protected void handleOnConfigurationChanged(Configuration newConfig) {
+        super.handleOnConfigurationChanged(newConfig);
+        // Capacitor reapplies the icon appearance on rotation, which can restore
+        // the default window background. Paint after its configuration callback.
+        getActivity().getWindow().getDecorView().post(this::applyBackground);
+    }
+
+    private void applyBackground() {
+        if (backgroundColor != null) {
+            getActivity().getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
+        }
     }
 }

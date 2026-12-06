@@ -29,8 +29,8 @@ export function updateAndroidWindowAppearance(window: AndroidBridgeWindow, dark:
     : surface;
   if (!/^#[\da-f]{6}$/i.test(color)) return;
 
-  void Promise.all([
-    bridge.nativePromise('WindowAppearance', 'setBackground', { color }),
-    bridge.nativePromise('SystemBars', 'setStyle', { style: dark ? 'DARK' : 'LIGHT' }),
-  ]).catch(() => undefined);
+  // Updating the Android icon appearance can restore the theme's default window background.
+  void bridge.nativePromise('SystemBars', 'setStyle', { style: dark ? 'DARK' : 'LIGHT' })
+    .then(() => bridge.nativePromise('WindowAppearance', 'setBackground', { color }))
+    .catch(() => undefined);
 }
