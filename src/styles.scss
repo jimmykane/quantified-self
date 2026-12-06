@@ -188,7 +188,8 @@ body.app-hydrated mat-icon {
 }
 
 body.dark-theme {
-  background-color: var(--mat-sys-background);
+  // An opaque page canvas keeps the backing color from showing during a viewport resize.
+  background-color: var(--mat-sys-surface);
 }
 
 .cdk-overlay-container.dark-theme {
