@@ -75,6 +75,10 @@ Use `--register-app-check` when you approve enrolling the selected device. The c
 
 For regular updates, run the Node 24 build with `--profile beta --install`. A same-signed update preserves the device setup and its App Check registration.
 
+On launch, the beta obtains a native App Check token before Firebase Auth validates the saved WebView session.
+Firebase Auth can then restore a valid session across same-signed APK updates at `https://localhost`.
+A session that has already been cleared or revoked requires Google sign-in.
+
 ## PR APKs and Play release
 
 The Android demo workflow builds the PR head with Node 24 and publishes the demo APK, checksum and commit metadata. Its Node 22 job checks the isolated Firebase sign-in, GPX upload and Storage download. To use the artifact locally, start the demo backend and reverse its four ports with adb. Android updates require the same signer, so use a separate demo installation or reinstall the demo package when switching between artifacts with different CI debug signers.
