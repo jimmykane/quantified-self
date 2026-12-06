@@ -62,7 +62,8 @@ describe('WorkoutDataComparisonPageComponent', () => {
     expect(text).toContain('sports watch and bike-computer reviews');
     expect(text).toContain('Is workout data comparison available on the free plan?');
     expect(text).toContain('Upload FIT, TCX, GPX, JSON, and SML activities');
-    expect(text).toContain('free to try on the Starter plan');
+    expect(text).toContain('available with free Starter');
+    expect(text).toContain('Pro includes automatic provider sync and unlimited activities.');
     expect(text).not.toContain('AI insights');
     expect(text).not.toContain('AI-backed');
     expect(text).not.toContain('AI analysis');
