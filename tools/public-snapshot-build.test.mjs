@@ -17,7 +17,7 @@ test('every build refreshes both snapshots and requires their validated server f
   assert.ok(devDependencies['google-auth-library']);
 });
 
-test('protected Hosting builds supply ADC through the existing service-account WIF setup before building', () => {
+test('protected Hosting builds select the repo Node runtime and supply ADC before building', () => {
   for (const [file, account, build, environment] of [
     ['buildAndDeployMain.yml', 'qs-github-production-hosting', 'build-production', 'production-hosting'],
     ['buildAndDeployBeta.yml', 'qs-github-beta-hosting', 'build-beta', 'beta-hosting'],
@@ -25,8 +25,12 @@ test('protected Hosting builds supply ADC through the existing service-account W
     const workflow = load(readFileSync(new URL(`.github/workflows/${file}`, root), 'utf8'));
     const job = workflow.jobs.deploy;
     const authIndex = job.steps.findIndex(step => step.uses?.startsWith('google-github-actions/auth@'));
+    const nodeIndex = job.steps.findIndex(step => step.uses?.startsWith('actions/setup-node@'));
     const buildIndex = job.steps.findIndex(step => step.run?.includes(`npm run ${build}`));
     assert.ok(authIndex >= 0 && authIndex < buildIndex);
+    assert.ok(nodeIndex >= 0 && nodeIndex < buildIndex, `${file} must select Node before building`);
+    assert.equal(job.steps[nodeIndex].with['node-version-file'], '.nvmrc', file);
+    assert.equal(job.steps[nodeIndex].with['node-version'], undefined, file);
     assert.equal(job.environment, environment);
     assert.equal(job.permissions['id-token'], 'write');
     const auth = job.steps[authIndex].with;

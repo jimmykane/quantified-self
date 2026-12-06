@@ -51,6 +51,10 @@ and Angular TransferState. The snapshots themselves remain ignored build inputs.
 
 ## GitHub Actions and local authentication
 
+Both Hosting workflows use the Node version from `.nvmrc` so their snapshot
+generator can load the shared TypeScript subscription-offer helper. Use the same
+Node version for local release builds.
+
 The existing protected Hosting jobs already authenticate through
 `google-github-actions/auth@v3`, using the shared GitHub Workload Identity
 Provider and these service accounts:
