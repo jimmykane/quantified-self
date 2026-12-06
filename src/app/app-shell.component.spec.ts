@@ -20,6 +20,7 @@ import { AppWhatsNewService } from './services/app.whats-new.service';
 import { AppUpdateService } from './services/app.update.service';
 import { MatDialog } from '@angular/material/dialog';
 import { AppHapticsService } from './services/app.haptics.service';
+import * as androidWebView from './helpers/android-webview.helper';
 
 import { Router, ActivatedRoute, NavigationEnd, NavigationStart } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -78,7 +79,8 @@ describe('AppShellComponent', () => {
 
     const mockAppSideNavService = {
         setSidenav: vi.fn(),
-        toggle: vi.fn()
+        toggle: vi.fn(),
+        closeIfOpen: vi.fn(),
     };
 
     const mockAppIconService = {
@@ -143,6 +145,7 @@ describe('AppShellComponent', () => {
         mockRouter.url = '/';
         mockThemeService.themeChange$ = new Subject();
         mockAppAuthService.user$ = of(null);
+        mockAppSideNavService.closeIfOpen.mockReset();
         mockLocaleService.reconcileAccountPreference.mockReset();
 
         await TestBed.configureTestingModule({
@@ -198,6 +201,54 @@ describe('AppShellComponent', () => {
             schemas: [CUSTOM_ELEMENTS_SCHEMA]
         }).compileComponents();
 
+    });
+
+    it('sends Escape to Material before attempting to close the drawer on Android Back', () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const overlay = document.createElement('div');
+        overlay.className = 'cdk-overlay-pane';
+        overlay.append(document.createElement('mat-bottom-sheet-container'));
+        const escape = vi.fn();
+        document.body.append(overlay);
+        document.body.addEventListener('keydown', escape);
+        try {
+            const shell = TestBed.createComponent(AppShellComponent);
+            shell.detectChanges();
+            const back = new Event('qs-android-back', { cancelable: true });
+
+            expect(window.dispatchEvent(back)).toBe(false);
+            expect(escape).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: 'Escape', keyCode: 27 }));
+            expect(mockAppSideNavService.closeIfOpen).not.toHaveBeenCalled();
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+        } finally {
+            document.body.removeEventListener('keydown', escape);
+            overlay.remove();
+            platform.mockRestore();
+        }
+    });
+
+    it('consumes Android Back for an open drawer and lets Android handle the next Back', () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        mockAppSideNavService.closeIfOpen.mockReturnValueOnce(true).mockReturnValueOnce(false);
+        try {
+            const shell = TestBed.createComponent(AppShellComponent);
+            shell.detectChanges();
+
+            expect(window.dispatchEvent(new Event('qs-android-back', { cancelable: true }))).toBe(false);
+            expect(window.dispatchEvent(new Event('qs-android-back', { cancelable: true }))).toBe(true);
+            expect(mockAppSideNavService.closeIfOpen).toHaveBeenCalledTimes(2);
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+        } finally {
+            platform.mockRestore();
+        }
+    });
+
+    it('leaves browser handling alone', () => {
+        const shell = TestBed.createComponent(AppShellComponent);
+        shell.detectChanges();
+
+        expect(window.dispatchEvent(new Event('qs-android-back', { cancelable: true }))).toBe(true);
+        expect(mockAppSideNavService.closeIfOpen).not.toHaveBeenCalled();
     });
 
     const createPendingStartup = () => {

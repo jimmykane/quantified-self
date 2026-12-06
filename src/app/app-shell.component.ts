@@ -9,10 +9,12 @@ import {
   PLATFORM_ID,
   ViewChild,
   afterNextRender,
+  effect,
   inject,
   signal,
 } from '@angular/core';
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, Location, isPlatformBrowser } from '@angular/common';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenav, MatSidenavContainer } from '@angular/material/sidenav';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
@@ -43,6 +45,7 @@ import { AppHapticsService } from './services/app.haptics.service';
 import { AppUserInterface } from './models/app-user.interface';
 import { AppUserAccess } from './helpers/user-access.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
+import { isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
 import {
   hasAngularServerContext,
   isAuthSensitivePublicStartupDocument,
@@ -54,12 +57,14 @@ export const APP_SHELL_HEADER_HEIGHT_PX = 64;
 const APP_SHELL_BANNER_HEIGHT_WOBBLE_TOLERANCE_PX = 2;
 const APP_SHELL_HEADER_VISIBILITY_TOGGLE_DELTA_PX = 24;
 const APP_STARTUP_TIMEOUT_MS = 15_000;
+const ANDROID_BACK_OVERLAY = '.cdk-overlay-pane :is(mat-dialog-container, mat-bottom-sheet-container, [role="menu"], [role="listbox"], [role="dialog"])';
 
 @Component({
   selector: 'app-shell',
   templateUrl: './app-shell.component.html',
   styleUrls: ['./app-shell.component.scss'],
   animations: [slideInAnimation],
+  host: { '(window:qs-android-back)': 'onAndroidBack($event)' },
   standalone: false
 })
 
@@ -85,12 +90,12 @@ export class AppShellComponent implements OnInit, OnDestroy {
     this.bindShellScrollTracking(container);
   }
 
-  @ViewChild('sidenav') set sidenav(sidenav: MatSidenav) {
-    if (sidenav) {
-      this.sideNavService.setSidenav(sidenav);
-    }
+  @ViewChild('sidenav') set sidenav(sidenav: MatSidenav | undefined) {
+    this.sideNavService.setSidenav(sidenav);
+    if (!sidenav) this.sidenavOpen.set(false);
   }
   private readonly bannerHeightSignal = signal(0);
+  readonly sidenavOpen = signal(false);
   private readonly headerHeightSignal = signal(APP_SHELL_HEADER_HEIGHT_PX);
   private readonly hasBannerSignal = signal(false);
   public authState: boolean | null = null;
@@ -297,6 +302,27 @@ export class AppShellComponent implements OnInit, OnDestroy {
       void androidEmailLinks?.start().catch(() => undefined);
       void androidProviderReturns?.start().catch(() => undefined);
     });
+
+    const window = this.documentRef.defaultView;
+    if (isAndroidWebView(window)) {
+      const location = inject(Location);
+      const overlays = inject(OverlayContainer);
+      let lastOverlayOpen: boolean | undefined;
+      const update = (refreshHistory = false) => {
+        const overlayOpen = this.sidenavOpen() || !!this.documentRef.querySelector(ANDROID_BACK_OVERLAY);
+        if (overlayOpen === lastOverlayOpen && !refreshHistory) return;
+        lastOverlayOpen = overlayOpen;
+        updateAndroidWebBack(window, overlayOpen);
+      };
+      effect(() => update());
+      const offUrlChange = location.onUrlChange(() => update(true));
+      const observer = new MutationObserver(() => update());
+      observer.observe(overlays.getContainerElement(), { childList: true, subtree: true });
+      this.destroyRef.onDestroy(() => {
+        offUrlChange();
+        observer.disconnect();
+      });
+    }
   }
 
   async ngOnInit() {
@@ -458,6 +484,21 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public toggleSidenav() {
     this.hapticsService.selection();
     this.sideNavService.toggle();
+  }
+
+  onAndroidBack(event: Event): void {
+    if (!isAndroidWebView(this.documentRef.defaultView)) return;
+
+    // Let CDK deliver Escape to the top overlay, including overlays with an explicit close guard.
+    if (this.documentRef.querySelector(ANDROID_BACK_OVERLAY)) {
+      event.preventDefault();
+      this.documentRef.body.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true,
+      }));
+      return;
+    }
+
+    if (this.sideNavService.closeIfOpen()) event.preventDefault();
   }
 
   public navigateToDashboard() {

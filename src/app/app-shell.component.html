@@ -43,7 +43,7 @@
   <app-shell-header [bannerHeight]="bannerHeight" [class.app-shell-header--hidden]="headerHidden"
     [authState]="authState" [isDashboardRoute]="isDashboardRoute" [isLoginRoute]="isLoginRoute"
     [isAdminRoute]="isAdminRoute" [isHandset]="isHandset()"
-    [showUploadActivities]="showUploadActivities()" [isAdminUser]="isAdminUser"
+    [showUploadActivities]="showUploadActivities()" [isAdminUser]="isAdminUser" [sidenavOpen]="sidenavOpen()"
     [unreadWhatsNewCount]="unreadWhatsNewCount"
     [isUpdateAvailable]="isUpdateAvailable()"
     (toggleSidenav)="toggleSidenav()" (logoClick)="onLogoClick()"
@@ -54,8 +54,8 @@
 
   <mat-sidenav-container class="app-sidenav-container">
     @if (showNavigation()) {
-    <mat-sidenav #sidenav [mode]="'over'" [fixedInViewport]="true" [fixedTopGap]="layoutTopOffsetPx"
-      [autoFocus]="false">
+    <mat-sidenav #sidenav id="app-navigation" [mode]="'over'" [fixedInViewport]="true" [fixedTopGap]="layoutTopOffsetPx"
+      [autoFocus]="false" (openedStart)="sidenavOpen.set(true)" (closedStart)="sidenavOpen.set(false)">
       @defer (on idle; when sidenav.opened) {
       <app-sidenav></app-sidenav>
       } @error {

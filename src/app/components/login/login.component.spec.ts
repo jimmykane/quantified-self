@@ -18,6 +18,7 @@ import { MemoryStorage } from '../../services/storage/memory.storage';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppWindowService } from '../../services/app.window.service';
+import * as androidWebView from '../../helpers/android-webview.helper';
 import { MatButtonModule } from '@angular/material/button';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -54,7 +55,7 @@ describe('LoginComponent', () => {
         retryProfileRead: vi.fn().mockResolvedValue(true),
     };
     const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
-    const appWindow = { windowRef: { location: { reload: vi.fn() } } };
+    const appWindow = { windowRef: { location: { reload: vi.fn() }, history: { length: 1 } } };
 
     const mockRouter = {
         navigate: vi.fn(),
@@ -825,6 +826,19 @@ describe('LoginComponent', () => {
                 message: expect.stringContaining('Link error')
             })
         }));
+    });
+
+    it('replaces the Android launcher sign-in entry on a restored session', async () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        try {
+            await component.ngOnInit();
+            (mockAuthService.user$ as BehaviorSubject<any>).next({ uid: 'returning-user' });
+            await new Promise(resolve => setTimeout(resolve, 0));
+
+            expect(mockRouter.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/dashboard', { replaceUrl: true });
+        } finally {
+            platform.mockRestore();
+        }
     });
 
     it('should handle successful redirect result on init', async () => {

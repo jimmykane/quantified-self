@@ -41,6 +41,17 @@ describe('AppShellHeaderComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('names the navigation trigger and exposes whether its drawer is open', () => {
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('button[aria-label="Main navigation"]');
+
+    expect(trigger.getAttribute('aria-controls')).toBe('app-navigation');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fixture.componentRef.setInput('sidenavOpen', true);
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it.each([1, 22])('groups %i unread releases into one badge', (unreadCount) => {
     component.authState = false;
     fixture.componentRef.setInput('unreadWhatsNewCount', unreadCount);
