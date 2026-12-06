@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { isAndroidBeta } from 'app/firebase/android-beta-profile';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
 import { environment } from '../../environments/environment';
 
 

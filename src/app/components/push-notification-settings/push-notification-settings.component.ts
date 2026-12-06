@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MaterialModule } from '../../modules/material.module';
-import { isAndroidBeta } from 'app/firebase/android-beta-profile';
+import { isAndroidBeta } from '../../../environments/android-beta-profile';
 import { AndroidNotificationService } from '../../services/android-notification.service';
 import { AppPushService } from '../../services/app.push.service';
 import { AppHapticsService } from '../../services/app.haptics.service';

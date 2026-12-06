@@ -24,7 +24,7 @@ import { AppUserService } from './services/app.user.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
 import { AppRemoteConfigService } from './services/app.remote-config.service';
 import { AndroidNotificationService } from './services/android-notification.service';
-import { isAndroidBeta } from './firebase/android-beta-profile';
+import { isAndroidBeta } from '../environments/android-beta-profile';
 import { AndroidEmailLinkService } from './authentication/android-email-link.service';
 import { AndroidProviderReturnService } from './authentication/android-provider-return.service';
 import { slideInAnimation } from './animations/animations';

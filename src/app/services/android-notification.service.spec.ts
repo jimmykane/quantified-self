@@ -12,7 +12,7 @@ import { AppRemoteConfigService } from './app.remote-config.service';
 import { AuthSessionCleanupService } from './auth-session-cleanup.service';
 import { BrowserCompatibilityService } from './browser.compatibility.service';
 
-vi.mock('app/firebase/android-beta-profile', () => ({ isAndroidBeta: true }));
+vi.mock('../../environments/android-beta-profile', () => ({ isAndroidBeta: true }));
 vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), user: vi.fn() }));
 vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof import('app/firebase/firestore')>(),
   doc: vi.fn((_db, path) => ({ path })), getDocFromServer: vi.fn(), runTransaction: vi.fn(), serverTimestamp: vi.fn(),

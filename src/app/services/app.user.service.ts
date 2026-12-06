@@ -27,7 +27,7 @@ import { mergeUserProfileDocuments, UserProfileVerificationService } from './use
 import { Firestore, doc, docData, setDoc, updateDoc, runTransaction } from 'app/firebase/firestore';
 import { AppFunctionsService } from './app.functions.service';
 import { FunctionName } from '@shared/functions-manifest';
-import { isAndroidBeta } from 'app/firebase/android-beta-profile';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
   GarminHealthSyncAvailabilityResponse,
   SleepBackfillQueueResponse,

@@ -4,7 +4,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter, take } from 'rxjs';
 import { Auth, user, type FirebaseUserType } from 'app/firebase/auth';
 import { Firestore, doc, getDocFromServer, runTransaction, serverTimestamp } from 'app/firebase/firestore';
-import { isAndroidBeta } from 'app/firebase/android-beta-profile';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
   ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, ANDROID_PUSH_TEST_CHANNEL, ANDROID_PUSH_TEST_KIND,
   isAndroidPushRegistration, isAndroidPushToken, type AndroidPushTestRequest,
