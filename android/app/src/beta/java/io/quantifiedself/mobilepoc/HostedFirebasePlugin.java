@@ -3,6 +3,7 @@ package io.quantifiedself.mobilepoc;
 import android.net.Uri;
 import android.util.Base64;
 import androidx.core.content.ContextCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
@@ -21,6 +22,7 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
+import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.appcheck.FirebaseAppCheck;
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory;
 import java.io.File;
@@ -37,7 +39,7 @@ public final class HostedFirebasePlugin extends Plugin {
     private static final String APP_NAME = "qs-android-hosted";
     private Provisioning provisioning;
 
-    private record Provisioning(String appId, String apiKey, String clientId, String uid, String subject) {
+    record Provisioning(String appId, String apiKey, String clientId, String uid, String subject) {
         static Provisioning read(File file) throws IOException, JSONException {
             JSONObject json = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
             String app = json.getString("androidAppId");
@@ -54,6 +56,15 @@ public final class HostedFirebasePlugin extends Plugin {
                 throw new JSONException("Invalid Android Firebase setup.");
             }
             return new Provisioning(app, key, client, uid, subject);
+        }
+
+        FirebaseOptions firebaseOptions() {
+            return new FirebaseOptions.Builder()
+                .setApplicationId(appId)
+                .setApiKey(apiKey)
+                .setProjectId(PROJECT)
+                .setGcmSenderId(appId.split(":")[1])
+                .build();
         }
     }
 
@@ -185,6 +196,52 @@ public final class HostedFirebasePlugin extends Plugin {
         });
     }
 
+    @PluginMethod
+    public void notificationsAllowed(PluginCall call) {
+        if (!allowFromApp(call)) return;
+        JSObject result = new JSObject();
+        result.put("allowed", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+        call.resolve(result);
+    }
+
+    @SuppressWarnings("deprecation") // The packaged SDK's token API also backs the Capacitor plugin.
+    @PluginMethod
+    public void notificationToken(PluginCall call) {
+        if (!requireSetup(call)) return;
+        try {
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                if (!allowFromApp(call)) return;
+                if (!task.isSuccessful() || task.getResult() == null) {
+                    call.reject("Could not register Android notifications.");
+                    return;
+                }
+                JSObject result = new JSObject();
+                result.put("token", task.getResult());
+                call.resolve(result);
+            });
+        } catch (IllegalStateException | IllegalArgumentException error) {
+            call.reject("Could not register Android notifications.");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @PluginMethod
+    public void revokeNotificationToken(PluginCall call) {
+        if (!requireSetup(call)) return;
+        try {
+            FirebaseMessaging messaging = FirebaseMessaging.getInstance();
+            messaging.setAutoInitEnabled(false);
+            // The Capacitor unregister promise resolves before FCM confirms deletion.
+            messaging.deleteToken().addOnCompleteListener(task -> {
+                if (!allowFromApp(call)) return;
+                if (task.isSuccessful()) call.resolve();
+                else call.reject("Could not revoke Android notifications.");
+            });
+        } catch (IllegalStateException | IllegalArgumentException error) {
+            call.reject("Could not revoke Android notifications.");
+        }
+    }
+
     private FirebaseAppCheck getOrInitializeAppCheck() {
         // A recreated Activity can create a new plugin while the process still owns its Firebase app.
         for (FirebaseApp app : FirebaseApp.getApps(getContext())) {
@@ -192,12 +249,7 @@ public final class HostedFirebasePlugin extends Plugin {
                 return FirebaseAppCheck.getInstance(app);
             }
         }
-        FirebaseOptions options = new FirebaseOptions.Builder()
-            .setApplicationId(provisioning.appId())
-            .setApiKey(provisioning.apiKey())
-            .setProjectId(PROJECT)
-            .build();
-        FirebaseApp app = FirebaseApp.initializeApp(getContext(), options, APP_NAME);
+        FirebaseApp app = FirebaseApp.initializeApp(getContext(), provisioning.firebaseOptions(), APP_NAME);
         FirebaseAppCheck appCheck = FirebaseAppCheck.getInstance(app);
         appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
         return appCheck;

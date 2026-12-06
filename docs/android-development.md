@@ -61,7 +61,7 @@ npm --prefix tools/android run android -- --profile beta
 
 The APK, checksum and build metadata are under `dist/android-artifacts/beta`. The app uses the configured local public Mapbox token and connects to hosted Firebase Auth, Firestore, Storage, Remote Config, and deployed Functions over the internet, like `npm run start:functions:prod`. It reuses the web app's navigation, editing, upload, and subscription access rules. Firebase Auth and App Check provide credentials for protected requests. Changes made in the beta APK affect the signed-in account's hosted data.
 
-The app's bundled content runs at `https://localhost`. Shared links, provider callbacks, and billing return URLs use `https://beta.quantified-self.io` so they can open in the browser. The browser has its own sign-in session. The packaged app receives updates through APK installs. Push notifications require a separate native integration.
+The app's bundled content runs at `https://localhost`. Shared links, provider callbacks, and billing return URLs use `https://beta.quantified-self.io` so they can open in the browser. The browser has its own sign-in session. The packaged app receives updates through APK installs. See [Android notification registration](#android-notification-registration) for the beta push flow.
 
 Use the debug APK on devices and ADB hosts you trust. Authorized ADB can inspect its app data, and some WebView versions expose DevTools for debug builds.
 
@@ -78,6 +78,44 @@ For regular updates, run the Node 24 build with `--profile beta --install`. A sa
 On launch, the beta obtains a native App Check token before Firebase Auth validates the saved WebView session.
 Firebase Auth can then restore a valid session across same-signed APK updates at `https://localhost`.
 A session that has already been cleared or revoked requires Google sign-in.
+
+## Android notification registration
+
+In the signed beta APK, **Settings → Notifications → Enable on this device** requests Android permission and
+registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
+on web and in the APK. The row can be disabled from either surface. Android beta supports a self-test which opens
+Notifications when tapped. Activity, import, and Training alerts use the browser transport.
+
+The APK uses the same provisioned Firebase Android app for FCM and App Check. FCM auto-initialization stays off.
+The app requests its token after explicit opt-in and reconciles it when the APK resumes. A token refresh can only update an existing registration. Device opt-out, Android
+permission loss, sign-out and account switching stop local consent. An offline sign-out can finish while cleanup
+is pending. Another account must explicitly opt in after either the old Firestore registration is deleted or FCM
+confirms invalidation. An old account's device row can remain until Firestore cleanup is acknowledged. The old
+account can remove the row from the web device list.
+
+The private leaf is `users/{uid}/androidPushRegistrations/{installationId}`. Each opt-in uses a fresh installation
+ID. Token rotation changes the generation and preserves the installation ID. Owner-only Firestore Rules validate
+the record and bound device-list reads. Impersonated sessions cannot access the registration. The existing recursive
+account deletion removes it. Device tokens must stay out of logs, analytics, screenshots and UI.
+
+The APK calls `sendTestPushNotification` with its installation ID and the Android transport selector. The callable
+requires the Android beta App Check identity and `https://localhost`, loads the signed-in owner's active token,
+and uses the shared one-per-minute and ten-per-UTC-day test limit. It rechecks the registration before sending
+and removes only the attempted generation when FCM confirms that token has expired. The test is fixed text, has a
+60-second lifetime, and uses the existing `web_push_enabled` configuration. FCM acceptance and phone display are
+separate outcomes. Already accepted messages may still arrive after device disable.
+
+A rollout requires approval for the Firestore Rules, callable and beta Hosting, then a signed APK update. Verify
+that the callable's runtime service account can send through the project's FCM API before any IAM change or device
+test. The selective backend command is:
+
+```sh
+npm run firebase -- deploy --only firestore:rules,functions:sendTestPushNotification --project quantified-self-io
+```
+
+With a separately approved live test, verify a single backgrounded Android alert and tap through to Notifications.
+Also verify permission denial, web disable, sign-out and switch behavior before using the Android transport for
+additional notification categories.
 
 ## PR APKs and Play release
 

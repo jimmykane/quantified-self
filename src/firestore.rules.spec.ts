@@ -193,6 +193,59 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('Android notification registrations', () => {
+        const id = '00000000-0000-4000-8000-000000000001';
+        const rotated = '00000000-0000-4000-8000-000000000002';
+        const collection = 'users/android-owner/androidPushRegistrations';
+        const path = `${collection}/${id}`;
+        const token = 'synthetic_android_registration_token';
+        beforeEach(async () => {
+            await testEnv.withSecurityRulesDisabled(async context => {
+                await context.firestore().doc('users/android-owner').set({});
+            });
+        });
+        it('allows private owner opt-in and update-only rotation, then rejects rotation after disable', async () => {
+            const { serverTimestamp } = await import('firebase/firestore');
+            const owner = testEnv.authenticatedContext('android-owner').firestore();
+            const ref = owner.doc(path);
+            await assertSucceeds(ref.set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() }));
+            await assertSucceeds(owner.collection(collection).limit(26).get());
+            await assertFails(owner.collection(collection).limit(27).get());
+            await assertFails(owner.collection(collection).get());
+            await assertFails(ref.update({ token: token + '-rotated', updatedAt: serverTimestamp() }));
+            await assertSucceeds(ref.update({ token: token + '-rotated', generation: rotated, updatedAt: serverTimestamp() }));
+            await assertFails(owner.doc(path + '/child/unsafe').set({}));
+            await assertSucceeds(ref.delete());
+            await assertFails(ref.update({ token, generation: id, updatedAt: serverTimestamp() }));
+        });
+        it('denies access by other accounts, impersonation, and anonymous clients', async () => {
+            const { serverTimestamp } = await import('firebase/firestore');
+            const owner = testEnv.authenticatedContext('android-owner').firestore();
+            const value = { schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() };
+            await assertSucceeds(owner.doc(path).set(value));
+            for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext(),
+                testEnv.authenticatedContext('android-owner', { impersonatedBy: 'admin' })]) {
+                const firestore = context.firestore();
+                await assertFails(firestore.doc(path).get());
+                await assertFails(firestore.collection(collection).limit(26).get());
+                await assertFails(firestore.doc(path).set(value));
+                await assertFails(firestore.doc(path).delete());
+            }
+        });
+        it('rejects invalid credentials, unknown fields, client timestamps and writes during deletion', async () => {
+            const { serverTimestamp } = await import('firebase/firestore');
+            const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
+            const value = { schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() };
+            for (const invalid of [{ token: 'bad' }, { token: 'x'.repeat(4097) }, { uid: 'other' }, { updatedAt: new Date(0) }]) {
+                await assertFails(ref.set({ ...value, ...invalid }));
+            }
+            await testEnv.withSecurityRulesDisabled(async context => {
+                await context.firestore().doc('userDeletionTombstones/android-owner').set({});
+            });
+            await assertFails(ref.set(value));
+        });
+    });
+
     describe('Web Push registrations', () => {
         const id = '00000000-0000-4000-8000-000000000001';
         const path = `users/push-owner/pushSubscriptions/${id}`;

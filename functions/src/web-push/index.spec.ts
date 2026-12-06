@@ -3,7 +3,8 @@ import webpush from 'web-push';
 import { sendTestPushNotification } from './index';
 import { sendPushTest } from './service';
 import { SECRET_PARAMS } from '../secrets';
-const mocks = vi.hoisted(() => ({ getTemplate: vi.fn(), log: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getTemplate: vi.fn(), log: vi.fn(), sendFcm: vi.fn().mockResolvedValue('synthetic-message') }));
+vi.mock('firebase-admin/messaging', () => ({ getMessaging: () => ({ send: mocks.sendFcm }) }));
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({}) }));
 vi.mock('firebase-admin/remote-config', () => ({ getRemoteConfig: () => ({ getTemplate: mocks.getTemplate }) }));
 vi.mock('firebase-functions/logger', () => ({ info: mocks.log, error: mocks.log }));
@@ -34,6 +35,24 @@ describe('Web Push callable adapter', () => {
       TTL: 60, timeout: 5000, urgency: 'normal', vapidDetails: { subject: 'mailto:support@quantified-self.io', ...pair },
     });
     vi.restoreAllMocks();
+  });
+  it('adapts the registered Android destination to a fixed short-lived FCM message', async () => {
+    const app = { appId: '1:242713487388:android:3d0cce3aec93d3cd9917d9' };
+    const installationId = '00000000-0000-4000-8000-000000000001';
+    const token = 'synthetic_android_registration_token';
+    const data = { installationId, transport: 'android' };
+    mocks.getTemplate.mockResolvedValue({ parameters: { web_push_enabled: { defaultValue: { value: 'true' } } } });
+    await sendTestPushNotification.run({ ...request(), app, data, rawRequest: { get: () => 'https://localhost' } } as never);
+    const [input, deps] = vi.mocked(sendPushTest).mock.calls[0];
+    expect(input).toMatchObject({ appId: app.appId, origin: 'https://localhost', data });
+    expect(await deps.android?.enabled()).toBe(true);
+    await deps.android?.send({ token, schemaVersion: 1, generation: installationId }, installationId);
+    expect(mocks.sendFcm).toHaveBeenCalledExactlyOnceWith({
+      token, notification: { title: 'Quantified Self', body: 'Notifications are working on this device.' },
+      android: { ttl: 60_000, priority: 'high', notification: { channelId: 'qs-notification-tests' } },
+      data: { kind: 'qs-android-notification-test', installationId },
+    });
+    expect(JSON.stringify(mocks.log.mock.calls)).not.toContain(token);
   });
   it('does not expose unknown SDK failures or payload details', async () => {
     vi.mocked(sendPushTest).mockRejectedValue(new Error('private-canary'));

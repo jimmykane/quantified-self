@@ -3,6 +3,9 @@
   "appName": "Quantified Self Beta",
   "webDir": "dist/android-beta/browser",
   "loggingBehavior": "none",
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["alert"] }
+  },
   "android": {
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false

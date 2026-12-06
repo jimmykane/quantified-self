@@ -1,4 +1,4 @@
-# Android notification device registration proposal
+# Android notification device registration
 
 ## Desired behavior
 
@@ -6,19 +6,18 @@ When a signed-in user enables notifications in the Android beta APK, the app req
 
 The APK proof of concept in [PR #1089](https://github.com/jimmykane/quantified-self/pull/1089) established that Firebase Cloud Messaging (FCM) can deliver a test to an installed build. That test used a device token directly. An account device record is a separate step. The current [browser notification system](web-push-notifications.md) manages Web Push subscriptions and explicitly clears registrations on sign-out.
 
-## Proposed first PR
+## First PR
 
 - Decide how to distinguish Android FCM registrations from browser subscriptions in the account device list. Preserve existing browser documents and scope each native record to the authenticated owner and installation. Prefer owner-scoped Firestore access where Rules can enforce the invariants. Use server-side code only for operations that need it.
 - Require an explicit enable action and Android notification permission before registering. Reconcile token rotation for an opted-in installation, handle denied or revoked permission, and prevent an older refresh from recreating a disabled record or writing to a different account. Keep device tokens out of the list UI, logs, analytics, and test fixtures.
 - Label the native entry **Quantified Self on Android** and route disable through the existing device management UI. Cover remote disable, sign-out, account switching, and stale records. Keep per-account opt-in and device opt-out decisions explicit.
 - Reuse the existing notification test limit and category preferences when wiring delivery. For the first milestone, verify a single-device test and tap routing. Connecting activity, import, and training senders is a follow-up decision after registration and revocation work end to end.
 
-## Decisions for maintainer review
+## Approved design and rollout
 
-- Approve the registration storage and ownership design, including what happens when the same phone switches accounts and when a token expires.
-- Confirm how the native self-test client from the APK proof of concept will reach this branch. This draft is stacked on the published APK branch. The handoff records the later local self-test commit for targeted reuse.
-- Approve any additional dependency separately. The APK proof of concept already verified the Capacitor Push Notifications plugin for the direct FCM test.
-- Review the exact Firestore Rules, Functions, or other hosted changes proposed for rollout and approve each deployment separately. The local plan and draft PR authorize review.
+- Use the existing account root and owner-scoped Firestore access for an Android registration. A new opt-in has a fresh installation ID, while a token rotation changes only its generation and token.
+- Reuse the native Capacitor integration from the APK proof of concept on the registration branch. The existing callable takes the installation ID, verifies App Check and loads the active token from the owner's registration.
+- See [Android notification registration](android-development.md#android-notification-registration) for the design and selective rollout. Deployments, permission changes in Firebase, and an additional test send each require separate approval.
 
 ## Verification to record
 
