@@ -370,6 +370,7 @@ interface DiscoveredStack {
 }
 
 type DiscoveryMode = 'none' | 'control-api' | 'manifest-output';
+type CheckShard = 'all' | 'discovery' | 'isolated';
 
 function sortedKeys(value: Record<string, unknown>): string[] {
   return Object.keys(value).sort();
@@ -578,7 +579,7 @@ async function loadFirebaseManifest(): Promise<DiscoveredStack> {
   return runtimeLoader.loadStack(functionsDirectory);
 }
 
-async function check(): Promise<void> {
+function verifyFullDiscovery(): ProbeResult {
   const discovery = runProbe(NO_TARGET);
   assert(discovery.matchesFullEntrypoint, 'Discovery exports do not match the complete entrypoint.');
   assert(!discovery.exports.includes('garminWebhookProbe'), 'The retired Garmin probe is still exported.');
@@ -592,7 +593,10 @@ async function check(): Promise<void> {
 
   assert(arraysEqual(discovery.exports, [...OPTIMIZED_FUNCTION_TARGETS].sort()),
     'Every discovered function must have an isolated loader; remove stale loaders too.');
+  return discovery;
+}
 
+function verifyDiscoveryOverrides(discovery: ProbeResult): void {
   const unknown = runProbe(UNKNOWN_TARGET);
   assert(unknown.matchesFullEntrypoint, 'An unknown runtime target did not use the complete entrypoint.');
   assert(
@@ -643,7 +647,9 @@ async function check(): Promise<void> {
       `Firebase ${discoveryMode} discovery changed runtime metadata with inherited ${target}.`);
     }
   }
+}
 
+function verifyIsolatedTargets(discovery: ProbeResult): void {
   for (const target of OPTIMIZED_FUNCTION_TARGETS) {
     const optimized = runProbe(target);
     assert(
@@ -662,7 +668,9 @@ async function check(): Promise<void> {
       `${target} loaded unrelated modules: ${optimized.forbiddenModules.join(', ')}`,
     );
   }
+}
 
+async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<void> {
   for (const target of [
     'generateDayWorkout', 'assistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
@@ -1086,10 +1094,31 @@ async function check(): Promise<void> {
       );
     }
   }
+}
 
-  console.log(
-    `Entrypoint loading verified: ${discovery.exports.length} Firebase endpoints and ${OPTIMIZED_FUNCTION_TARGETS.length} isolated targets.`,
-  );
+function parseShard(args: readonly string[]): CheckShard {
+  if (args.length === 0) return 'all';
+  const [flag, shard] = args;
+  if (args.length === 2 && flag === '--shard' && (shard === 'discovery' || shard === 'isolated')) {
+    return shard;
+  }
+  throw new Error('Usage: entrypoint:check:compiled [--shard discovery|isolated]');
+}
+
+async function check(): Promise<void> {
+  const shard = parseShard(process.argv.slice(2));
+  const discovery = verifyFullDiscovery();
+  if (shard !== 'isolated') verifyDiscoveryOverrides(discovery);
+  if (shard !== 'discovery') verifyIsolatedTargets(discovery);
+  if (shard !== 'isolated') await verifySecretBindingsAndManifest(discovery);
+
+  if (shard === 'discovery') {
+    console.log(`Entrypoint discovery and secret bindings verified for ${discovery.exports.length} Firebase endpoints.`);
+  } else if (shard === 'isolated') {
+    console.log(`Entrypoint loading verified for ${OPTIMIZED_FUNCTION_TARGETS.length} isolated targets.`);
+  } else {
+    console.log(`Entrypoint loading verified: ${discovery.exports.length} Firebase endpoints and ${OPTIMIZED_FUNCTION_TARGETS.length} isolated targets.`);
+  }
 }
 
 if (process.argv[2] === '--probe') {

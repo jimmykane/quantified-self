@@ -12,10 +12,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflow = file => load(readFileSync(resolve(root, '.github/workflows', file), 'utf8'));
 const testing = workflow('testing.yaml');
 const shared = workflow('_run-tests.yml');
-const requiredJobs = ['unit_tests', 'functions_tests', 'functions_build', 'frontend_plan', 'frontend_tests', 'rules_tests', 'functions_emulators', 'delivery_plan', 'delivery_emulators'];
+const requiredJobs = ['unit_tests', 'functions_tests', 'functions_build', 'functions_entrypoint_isolated', 'frontend_plan', 'frontend_tests', 'rules_tests', 'functions_emulators', 'delivery_plan', 'delivery_emulators'];
 const resultVariables = {
   UNIT_RESULT: 'unit_tests', FUNCTIONS_RESULT: 'functions_tests', FRONTEND_RESULT: 'frontend_tests',
-  FUNCTIONS_BUILD_RESULT: 'functions_build', FRONTEND_PLAN_RESULT: 'frontend_plan',
+  FUNCTIONS_BUILD_RESULT: 'functions_build', FUNCTIONS_ENTRYPOINT_ISOLATED_RESULT: 'functions_entrypoint_isolated',
+  FRONTEND_PLAN_RESULT: 'frontend_plan',
   RULES_RESULT: 'rules_tests', EMULATOR_RESULT: 'functions_emulators',
   DELIVERY_PLAN_RESULT: 'delivery_plan', DELIVERY_RESULT: 'delivery_emulators',
 };
@@ -98,11 +99,11 @@ test('MCP push checks retain both complete suites with a non-interactive report 
   assert.doesNotMatch(command, /dangerouslyIgnoreUnhandledErrors|passWithNoTests|testNamePattern|--retry|\|\|/);
 });
 
-test('Functions build and compiled checks run independently with the same comparison revision', () => {
+test('Functions CI runs both entrypoint shards and keeps the MCP comparison revision', () => {
   const steps = shared.jobs.functions_build.steps;
   const functionsStep = steps.find(step => step.name === 'Build and verify functions');
   const commands = functionsStep.run.split('\n').map(line => line.trim());
-  for (const command of ['npm ci', 'npm run build', 'npm run entrypoint:check:compiled', 'npm run mcp:contract:check:compiled']) {
+  for (const command of ['npm ci', 'npm run build', 'npm run entrypoint:check:compiled -- --shard discovery', 'npm run mcp:contract:check:compiled']) {
     assert.ok(commands.includes(command));
   }
   assert.ok(!commands.includes('npm run test -- --no-file-parallelism'));
@@ -116,6 +117,24 @@ test('Functions build and compiled checks run independently with the same compar
   assert.ok(steps.indexOf(sharedDependencies) < steps.indexOf(functionsStep));
   assert.equal(steps.find(step => step.uses === 'actions/checkout@v4').with['fetch-depth'], 0);
   assert.doesNotMatch(functionsStep.run, /dangerouslyIgnoreUnhandledErrors|passWithNoTests|\|\|\s*true/);
+
+  const isolatedSteps = shared.jobs.functions_entrypoint_isolated.steps;
+  const isolated = isolatedSteps.find(step => step.name === 'Verify isolated Functions entrypoints');
+  assert.deepEqual(isolated.run.trim().split('\n'), [
+    'npm --prefix functions ci',
+    'npm --prefix functions run build',
+    'npm --prefix functions run entrypoint:check:compiled -- --shard isolated',
+  ]);
+  const isolatedDependencies = isolatedSteps.find(step => step.run === 'npm ci');
+  assert.ok(isolatedDependencies && isolatedSteps.indexOf(isolatedDependencies) < isolatedSteps.indexOf(isolated));
+
+  const entrypointCommands = Object.entries(shared.jobs).flatMap(([id, job]) =>
+    (job.steps ?? []).flatMap(step => (step.run ?? '').split('\n')
+      .filter(line => line.includes('entrypoint:check:compiled')).map(line => [id, line.trim()])));
+  assert.deepEqual(entrypointCommands, [
+    ['functions_build', 'npm run entrypoint:check:compiled -- --shard discovery'],
+    ['functions_entrypoint_isolated', 'npm --prefix functions run entrypoint:check:compiled -- --shard isolated'],
+  ]);
 });
 
 test('app CI checks discovery and runs two complete, independently isolated frontend shards', () => {
