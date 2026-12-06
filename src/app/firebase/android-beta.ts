@@ -4,9 +4,9 @@ import type { AppCheck } from 'firebase/app-check';
 import { getAuth, GithubAuthProvider, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import type { Auth } from 'firebase/auth';
 import { environment } from '../../environments/environment';
-import { isAndroidBeta } from './android-beta-profile';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
 
-export { isAndroidBeta } from './android-beta-profile';
+export { isAndroidBeta } from '../../environments/android-beta-profile';
 
 let androidAppCheck: AppCheck | undefined;
 

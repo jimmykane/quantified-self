@@ -13,7 +13,7 @@ import { appCheckBeforeBreadcrumb } from './app/helpers/app-check-console-diagno
 import { appCheckBeforeSend } from './app/helpers/app-check-sentry-filter.helper';
 import { scrubSentryOAuthEvent } from './app/helpers/sentry-oauth-url.helper';
 import { filterPushRemovalLog } from './app/helpers/push-removal-log.helper';
-import { isAndroidBeta } from './app/firebase/android-beta-profile';
+import { isAndroidBeta } from './environments/android-beta-profile';
 import { cacheFirstVisitChunks } from './app/shared/adapters/first-visit-chunks';
 import { getSentryBuildTags } from './app/helpers/sentry-build-tags.helper';
 import { handleAndroidProviderBrowserReturn } from './app/authentication/android-provider-browser-return';

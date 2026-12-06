@@ -1,7 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { isAndroidBeta } from 'app/firebase/android-beta-profile';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
 import { Auth, user, type FirebaseUserType } from 'app/firebase/auth';
 import { Firestore, Timestamp, collection, doc, documentId, getDocsFromServer, limit, orderBy, query, runTransaction, startAfter } from 'app/firebase/firestore';
 import { logBrowserPushRemoval } from '../helpers/push-removal-log.helper';
