@@ -9,6 +9,7 @@ const hoisted = vi.hoisted(() => ({
     deleteSleepQueueRevisionWithTombstone: vi.fn(),
     markQueueItemDispatchedIfUserActive: vi.fn(),
     enqueueSleepSyncTask: vi.fn(),
+    loggerInfo: vi.fn(),
     loggerWarn: vi.fn(),
 }));
 
@@ -17,6 +18,7 @@ vi.mock('firebase-admin', () => ({
 }));
 
 vi.mock('firebase-functions/logger', () => ({
+    info: hoisted.loggerInfo,
     warn: hoisted.loggerWarn,
     error: vi.fn(),
 }));
@@ -139,6 +141,8 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
             recoveryTaskKey: 'firestore-private-event-id',
         });
         expect(hoisted.markQueueItemDispatchedIfUserActive).toHaveBeenCalledOnce();
+        expect(hoisted.loggerInfo.mock.calls.map(([message]) => message))
+            .not.toContain('[GarminPingBatchDispatcher] Invocation summary');
     });
 
     it('acknowledges a confirmed task when its revision is replaced before the marker write', async () => {
@@ -433,6 +437,12 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
         await expect(writeEvent(undefined, queueItem()).run())
             .rejects.toThrow('Garmin Ping batch Cloud Task dispatch was not confirmed.');
         expect(hoisted.markQueueItemDispatchedIfUserActive).not.toHaveBeenCalled();
+        expect(hoisted.loggerWarn).toHaveBeenCalledExactlyOnceWith(
+            '[GarminPingBatchDispatcher] Cloud Task state was ambiguous; leaving batch for scheduled reconciliation.',
+            { queueItemId: 'batch-1' },
+        );
+        expect(hoisted.loggerInfo.mock.calls.map(([message]) => message))
+            .not.toContain('[GarminPingBatchDispatcher] Invocation summary');
     });
 
     it('ignores non-batch and already-dispatched writes', async () => {

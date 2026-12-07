@@ -149,12 +149,15 @@ npm run firebase -- deploy --project quantified-self-io \
   --only functions:dispatchGarminPingBatchOnWrite,functions:dispatchSleepSyncQueue
 ```
 
-1. Record both update times, the verified source commit and the active Garmin revision. Confirm the effective
-   trigger, retry and scheduler configuration.
-2. After two natural 30-minute scheduler runs and a window with ordinary Garmin traffic, query each Function
-   from its own update cutoff. Confirm there are zero new temporary Garmin summary logs and that each new
-   reconciliation summary contains the three baseline totals with the temporary fields absent. Allow for
-   Logging latency and extend the window if either Function has too little traffic to check.
+1. Record both update times, the verified source commit, the active Garmin revision and the scheduled Function version.
+   Confirm the effective trigger, retry and scheduler configuration. Verify that the ready Garmin revision serves all
+   traffic and has received requests during the check window.
+2. Observe two natural 30-minute scheduler runs and a window with ordinary Garmin traffic. For each Function, query
+   from its own UTC update cutoff using the resource and message selectors above. Omit the historical
+   `telemetryVersion` predicate so the query can see the retained summary and detect a temporary summary even if its
+   version field changes. Check the Garmin service across revisions for zero new invocation summaries. Match the two
+   scheduler runs to `[SleepSyncDispatcher] Reconciliation completed` and confirm each summary contains exactly the
+   three baseline totals. Extend the window if traffic is sparse or logs are still arriving.
 3. Check all four Health & Sleep heartbeat series for fresh observations. Confirm each lane also emits a
    `queue_sample` with numerical `dueSample` and `ageLowerBoundMs` values during the window. An idle lane can
    report zero for both. The heartbeat counts `queue_sample_unavailable` too, so check `probe_failures` for
