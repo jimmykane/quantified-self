@@ -1515,8 +1515,8 @@ stage and token/operation outcomes before attributing a login failure or changin
 
 Private startup uses the same branded screen before and after Angular bootstraps. The shell reveals the destination
 after the first account result and successful navigation. New routes appear in normal layout flow at their final
-position. Startup route
-failures report the `route-navigation` stage and offer **Try again**, which retries the original destination.
+position. During in-app navigation, the route spinner appears after 250 ms and the current page stays visible.
+Startup route failures report the `route-navigation` stage and offer **Try again**, which retries the original destination.
 The browser's performance timeline records local `qs-startup:account-ready` and `qs-startup:ready` marks.
 The Android beta adds device-check and session-ready marks to distinguish native verification from account and route work.
 

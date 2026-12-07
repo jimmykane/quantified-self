@@ -31,7 +31,7 @@
   [style.--qs-banner-height]="(showNavigation() ? bannerHeight : 0) + 'px'">
   <app-grace-period-banner (heightChanged)="onBannerHeightChanged($event)"></app-grace-period-banner>
 
-  <app-route-loader></app-route-loader>
+  <app-route-loader [suppressed]="showInitialLoader"></app-route-loader>
 
   <!-- Maintenance & Replacement Logic -->
   @if (maintenanceMode() && !isHomeRoute && !isOnboardingRoute) {

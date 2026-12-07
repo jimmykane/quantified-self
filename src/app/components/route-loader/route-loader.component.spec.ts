@@ -45,6 +45,22 @@ describe('RouteLoaderComponent', () => {
         expect(component.isLoading).toBe(true);
     });
 
+    it('keeps the route spinner off the startup screen and resumes handling later navigations', () => {
+        fixture.componentRef.setInput('suppressed', true);
+        routerEvents$.next(new NavigationStart(1, '/dashboard'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.route-loading-overlay')).toBeNull();
+
+        routerEvents$.next(new NavigationEnd(1, '/dashboard', '/dashboard'));
+        fixture.componentRef.setInput('suppressed', false);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.route-loading-overlay')).toBeNull();
+
+        routerEvents$.next(new NavigationStart(2, '/routes'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[aria-label="Loading page"]')).not.toBeNull();
+    });
+
     it('should set isLoading to false on NavigationEnd', () => {
         // Start loading first
         component.isLoading = true;

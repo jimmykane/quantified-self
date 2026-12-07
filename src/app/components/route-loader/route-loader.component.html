@@ -1,3 +1,5 @@
-<div class="route-loading-overlay" *ngIf="isLoading">
-    <mat-spinner class="qs-spinner-accent" diameter="64"></mat-spinner>
+@if (isLoading && !suppressed) {
+<div class="route-loading-overlay">
+    <mat-spinner class="qs-spinner-accent" diameter="64" aria-label="Loading page"></mat-spinner>
 </div>
+}
