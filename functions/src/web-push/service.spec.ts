@@ -141,3 +141,49 @@ describe('Push credentials and destinations', () => {
     'https://user@wns2-test.notify.windows.com/w/?token=test'])('rejects destination %s', url => expect(isPushEndpoint(url)).toBe(false));
   it.each(['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', 'wns2-test.notify.windows.com'])('accepts supported service %s', host => expect(isPushEndpoint(`https://${host}/w/?token=synthetic%2Btoken`)).toBe(true));
 });
+
+describe('Android notification self-test', () => {
+  const path = `users/owner/androidPushRegistrations/${id}`;
+  const token = 'synthetic_android_registration_token';
+  const appId = '1:242713487388:android:3d0cce3aec93d3cd9917d9';
+  function androidHarness() {
+    const h = harness();
+    const registration = { schemaVersion: 1, generation, token };
+    h.records.set(path, registration);
+    const android = { enabled: vi.fn().mockResolvedValue(true), send: vi.fn().mockResolvedValue({}) };
+    h.deps.android = android;
+    const input = { ...h.input, origin: 'https://localhost', appId, data: { transport: 'android', installationId: id } };
+    return { ...h, registration, android, input };
+  }
+  it('uses the owner registration and shares the browser account rate limit', async () => {
+    const h = androidHarness();
+    await expect(sendPushTest(h.input, h.deps)).resolves.toEqual({ status: 'accepted' });
+    expect(h.android.send).toHaveBeenCalledExactlyOnceWith(h.registration, id);
+    expect(h.deps.send).not.toHaveBeenCalled();
+    await expect(sendPushTest({ ...h.input, origin: 'https://quantified-self.io', data: { installationId: id } }, h.deps))
+      .rejects.toMatchObject({ code: 'resource-exhausted' });
+  });
+  it.each([{ appId: 'other-app' }, { origin: 'https://beta.quantified-self.io' }, { uid: 'other' },
+    { uid: undefined }, { impersonatedBy: 'admin' }, { data: { transport: 'android', installationId: id, token } }])(
+    'denies an unauthorized test request', async override => {
+      const h = androidHarness();
+      await expect(sendPushTest({ ...h.input, ...override }, h.deps)).rejects.toBeDefined();
+      expect(h.android.send).not.toHaveBeenCalled();
+    });
+  it('rechecks opt-out after admission', async () => {
+    const h = androidHarness();
+    h.android.enabled.mockImplementation(async () => { h.records.delete(path); return true; });
+    await expect(sendPushTest(h.input, h.deps)).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(h.android.send).not.toHaveBeenCalled();
+  });
+  it.each([false, true])('removes only a confirmed-expired token (rotated=%s)', async rotated => {
+    const h = androidHarness();
+    h.android.send.mockImplementation(async () => {
+      if (rotated) h.records.set(path, { ...h.registration, token: token + '-rotated', generation: id });
+      throw { code: 'messaging/registration-token-not-registered', message: token };
+    });
+    await expect(sendPushTest(h.input, h.deps)).resolves.toEqual({ status: 'subscription_expired' });
+    expect(h.records.has(path)).toBe(rotated);
+    expect(h.deps.outcome).toHaveBeenCalledExactlyOnceWith('expired');
+  });
+});

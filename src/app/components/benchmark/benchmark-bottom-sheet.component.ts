@@ -49,7 +49,7 @@ type NativeShareStatus = 'shared' | 'unsupported' | 'cancelled' | 'failed';
             </button>
         </app-bottom-sheet-header>
         <mat-progress-bar *ngIf="isSharing" class="share-progress qs-progress-accent" mode="indeterminate"></mat-progress-bar>
-        <div class="bottom-sheet-content qs-scrollbar">
+        <div class="bottom-sheet-content">
             <div #shareFrame class="benchmark-share-frame">
               <app-benchmark-report
                   [result]="data.result"

@@ -138,6 +138,7 @@ describe('service OAuth root reconciliation', () => {
       initialData: {
         state: 'state',
         codeVerifier: 'verifier',
+        androidProviderHandoff: { ticket: 'synthetic', code: 'synthetic-code', expiresAt: 500 },
         oauthFlowGeneration: 'flow-1',
         oauthFlowCreatedAt: 100,
         oauthFlowExpiresAt: 500,
@@ -155,6 +156,7 @@ describe('service OAuth root reconciliation', () => {
     expect(harness.transaction.update).toHaveBeenCalledWith(harness.rootRef, {
       state: hoisted.fieldDelete,
       codeVerifier: hoisted.fieldDelete,
+      androidProviderHandoff: hoisted.fieldDelete,
       oauthImportRecentHistory: hoisted.fieldDelete,
       oauthImportRouteHistory: hoisted.fieldDelete,
       oauthImportHistoryRange: hoisted.fieldDelete,

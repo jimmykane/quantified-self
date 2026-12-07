@@ -7,14 +7,33 @@ const root = new URL('../', import.meta.url);
 const { scripts, devDependencies } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
 
 test('every build refreshes both snapshots and requires their validated server files', () => {
-  for (const name of ['build', 'build-beta', 'build-production']) {
-    assert.match(scripts[name], /^npm run generate:public-snapshots && /);
+  assert.match(scripts.build, /^npm run generate:public-snapshots && /);
+  for (const configuration of ['beta', 'production']) {
+    const build = `build-${configuration}`;
+    assert.equal(scripts[build], `npm run generate:public-snapshots && npm run ${build}:output`);
+  }
+  for (const name of ['build', 'build-beta:output', 'build-production:output']) {
     assert.match(scripts[name], /QS_REQUIRE_PUBLIC_PRICING_SNAPSHOT=true/);
     assert.match(scripts[name], /QS_REQUIRE_PUBLIC_RELEASES_SNAPSHOT=true/);
   }
   assert.match(scripts['test:public-snapshots'], /public-snapshot-firestore.test.mjs/);
   assert.match(scripts['test:public-snapshots'], /generate-public-releases-snapshot.test.mjs/);
   assert.ok(devDependencies['google-auth-library']);
+});
+
+test('PR Hosting checks build both configurations with synthetic snapshots and read-only permissions', () => {
+  const workflow = load(readFileSync(new URL('.github/workflows/hosting-build-check.yml', root), 'utf8'));
+  const job = workflow.jobs.build;
+  assert.deepEqual(Object.keys(workflow.on), ['pull_request']);
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  assert.deepEqual(job.strategy.matrix.configuration, ['beta', 'production']);
+  assert.equal(job.environment, undefined);
+  assert.equal(job.permissions, undefined);
+  assert.deepEqual(
+    job.steps.flatMap(step => step.run ? [step.run] : []),
+    ['npm ci', 'node tools/write-hosting-build-fixtures.mjs', 'npm run "build-${QS_HOSTING_CONFIGURATION}:output"'],
+  );
+  assert.ok(job.steps.every(step => !step.uses || /^actions\/(checkout|setup-node)@/.test(step.uses)));
 });
 
 test('protected Hosting builds select the repo Node runtime and supply ADC before building', () => {

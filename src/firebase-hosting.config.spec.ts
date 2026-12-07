@@ -394,13 +394,26 @@ describe('Firebase Hosting configuration', () => {
       const csrRewrites = rewrites.filter(rewrite => rewrite.destination !== undefined);
       const functionRewrites = rewrites.filter(rewrite => rewrite.function !== undefined);
       const sources = csrRewrites.map(rewrite => rewrite.source);
+      const expectedCsrSources = target.target === 'beta'
+        ? ['/android/provider-return', ...expectedCsrRewriteSources]
+        : expectedCsrRewriteSources;
+      const expectedFunctionRewrites = [
+        ...expectedMcpFunctionRewriteSources.map(source => ({
+          source,
+          function: { functionId: 'mcpApi', region: 'europe-west2' },
+        })),
+        unsubscribeFunctionRewrite,
+      ];
+      if (target.target === 'beta') {
+        expectedFunctionRewrites.unshift({
+          source: '/android/provider-callback',
+          function: { functionId: 'stageAndroidProviderReturn', region: 'europe-west2' },
+        });
+      }
 
       expect(target.public).toBe('dist/browser');
-      expect(sources).toEqual(expectedCsrRewriteSources);
-      expect(functionRewrites.map(rewrite => rewrite.source)).toEqual([
-        ...expectedMcpFunctionRewriteSources,
-        unsubscribeFunctionRewrite.source,
-      ]);
+      expect(sources).toEqual(expectedCsrSources);
+      expect(functionRewrites).toEqual(expectedFunctionRewrites);
       expect(new Set(rewrites.map(rewrite => rewrite.source)).size).toBe(rewrites.length);
       expect(sources).not.toContain('**');
       expect(sources).not.toContain('/**');
@@ -408,11 +421,6 @@ describe('Firebase Hosting configuration', () => {
 
       for (const rewrite of csrRewrites) {
         expect(rewrite.destination).toBe('/index.csr.html');
-      }
-      for (const rewrite of functionRewrites) {
-        expect(rewrite.function).toEqual(rewrite.source === unsubscribeFunctionRewrite.source
-          ? unsubscribeFunctionRewrite.function
-          : { functionId: 'mcpApi', region: 'europe-west2' });
       }
     }
   });
@@ -745,7 +753,7 @@ describe('Firebase Hosting configuration', () => {
   it.each(['production', 'beta'])('bounds total scripts with matching release budgets for %s', configuration => {
     const budgets = angularConfig.projects['track-tools'].architect.build.configurations[configuration].budgets;
     expect(budgets?.find(budget => budget.type === 'allScript')).toEqual({
-      type: 'allScript', maximumWarning: '13000kb', maximumError: '15.32mb',
+      type: 'allScript', maximumWarning: '13000kb', maximumError: '15.37mb',
     });
   });
 

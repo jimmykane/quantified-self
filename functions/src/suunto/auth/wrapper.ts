@@ -7,11 +7,13 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import {
   disconnectServiceForUser,
   getAndSetServiceOAuth2AccessTokenForUser,
+  finishAndroidProviderReturn,
   getServiceOAuth2CodeRedirectAndSaveStateToUser,
   isOAuthFlowContextMismatchError,
   isServiceDisconnectInProgressError,
   validateOAuth2State,
 } from '../../OAuth2';
+import { isAndroidProviderTicket } from '../../../../shared/android-provider-return';
 import { FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
 import { hasServiceOAuthConnectAccess } from '../../service-oauth-access';
 import { extractRefreshFailureDetails } from '../../service-auth-lifecycle';
@@ -24,6 +26,7 @@ const SERVICE_NAME = ServiceNames.SuuntoApp;
 
 
 interface GetAuthRedirectURIRequest {
+  androidReturn?: boolean;
   importRecentHistory?: boolean;
   importRouteHistory?: boolean;
   importHistoryRange?: ConnectionHistoryRangePreset;
@@ -71,6 +74,7 @@ export const getSuuntoAPIAuthRequestTokenRedirectURI = onCall({
         request.data?.importRecentHistory,
         request.data?.importHistoryRange,
         request.data?.importRouteHistory,
+        ...(request.data?.androidReturn === true ? [true] as const : [] as const),
       ),
     };
   } catch (error) {
@@ -87,6 +91,7 @@ export const getSuuntoAPIAuthRequestTokenRedirectURI = onCall({
 
 
 interface SetAccessTokenRequest {
+  handoffId?: string;
   state: string;
   code: string;
   redirectUri: string;
@@ -115,19 +120,24 @@ export const requestAndSetSuuntoAPIAccessToken = onCall({
     throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
   }
 
-  const { state, code, redirectUri } = request.data as SetAccessTokenRequest;
+  const { state, code, redirectUri, handoffId } = request.data as SetAccessTokenRequest;
+  if (handoffId !== undefined && !isAndroidProviderTicket(handoffId)) {
+    throw new HttpsError('invalid-argument', 'Invalid Android handoff.');
+  }
 
-  if (!state || !code || !redirectUri) {
+  if (!handoffId && (!state || !code || !redirectUri)) {
     logger.error('Missing state or code or redirectUri');
     throw new HttpsError('invalid-argument', 'Missing state, code, or redirectUri');
   }
 
-  if (!await validateOAuth2State(userID, SERVICE_NAME, state)) {
+  if (!handoffId && !await validateOAuth2State(userID, SERVICE_NAME, state)) {
     throw new HttpsError('permission-denied', 'Invalid OAuth state');
   }
 
   try {
-    return await getAndSetServiceOAuth2AccessTokenForUser(userID, SERVICE_NAME, redirectUri, code, state);
+    return handoffId
+      ? await finishAndroidProviderReturn(userID, SERVICE_NAME, handoffId)
+      : await getAndSetServiceOAuth2AccessTokenForUser(userID, SERVICE_NAME, redirectUri, code, state);
   } catch (e: any) {
     const failure = extractRefreshFailureDetails(e);
     const status = failure.statusCode || 500;

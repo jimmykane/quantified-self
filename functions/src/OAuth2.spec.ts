@@ -184,6 +184,7 @@ import {
     deauthorizeServiceForSubscriptionEnforcement,
     deauthorizeServiceForUser,
     getAndSetServiceOAuth2AccessTokenForUser,
+    finishAndroidProviderReturn,
     deleteLocalServiceToken,
     getServiceOAuth2CodeRedirectAndSaveStateToUser,
     validateOAuth2State,
@@ -193,6 +194,8 @@ import { TokenNotFoundError, hasProAccess } from './utils';
 import { getTokenData } from './tokens';
 import { clearServiceConnectionState } from './service-connection-meta';
 import { OAUTH_FLOW_TTL_MS } from './service-token-store';
+import { androidProviderCallbackUri } from '../../shared/android-provider-return';
+import { stageAndroidProviderCallback } from './android-provider-return';
 
 describe('OAuth2', () => {
     let firestore: OAuthFirestoreHarness;
@@ -1538,6 +1541,86 @@ describe('OAuth2', () => {
             // Explicitly restore any spies from previous tests if they weren't cleaned up
             const simpleOAuth2 = await import('simple-oauth2');
             vi.spyOn(simpleOAuth2.AuthorizationCode.prototype, 'getToken').mockRestore();
+        });
+
+        it('stages an Android return and exchanges it once for the owning account with the original callback URL', async () => {
+            const service = ServiceNames.SuuntoApp;
+            const callbackUrl = androidProviderCallbackUri(service);
+            const collection = getServiceConfig(service).tokenCollectionName;
+            const owner = firestore.connection(collection, userID);
+            owner.seedRoot({});
+            await getServiceOAuth2CodeRedirectAndSaveStateToUser(userID, service, callbackUrl, false, '30_days', false, true);
+            const [root] = owner.root.writes.set.mock.calls[0];
+            const state = String(root.state);
+            expect(state).toMatch(/^android-suunto-[a-f0-9]{40}$/);
+
+            const ticket = await stageAndroidProviderCallback(state, code);
+            expect(ticket).toMatch(/^[a-f0-9]{64}$/);
+            expect(await stageAndroidProviderCallback(state, code)).toBe(ticket);
+            expect(await stageAndroidProviderCallback(state, 'other-code')).toBeNull();
+
+            const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+            const exchange = vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
+                token: { user: 'test-external-user', access_token: 'mock-token' }, expired: () => false,
+            } as any);
+
+            await expect(finishAndroidProviderReturn('different-user', service, ticket!))
+                .rejects.toMatchObject({ name: 'OAuthFlowContextMismatchError' });
+            await expect(getAndSetServiceOAuth2AccessTokenForUser(userID, service, callbackUrl, code, state))
+                .rejects.toMatchObject({ name: 'OAuthFlowContextMismatchError' });
+            expect(exchange).not.toHaveBeenCalled();
+
+            await expect(finishAndroidProviderReturn(userID, service, ticket!))
+                .resolves.toMatchObject({ connected: true, outcome: 'connected' });
+            expect(exchange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code, redirect_uri: callbackUrl }));
+            await expect(finishAndroidProviderReturn(userID, service, ticket!))
+                .rejects.toMatchObject({ name: 'OAuthFlowContextMismatchError' });
+            expect(await stageAndroidProviderCallback(state, code)).toBeNull();
+            expect(exchange).toHaveBeenCalledTimes(1);
+        });
+
+        it('refuses staging for expired, ambiguous, or deleted Android OAuth attempts', async () => {
+            const service = ServiceNames.SuuntoApp;
+            const collection = getServiceConfig(service).tokenCollectionName;
+            const owner = firestore.connection(collection, userID);
+            const state = 'android-suunto-' + 'a'.repeat(40);
+            owner.seedRoot({
+                state,
+                oauthFlowGeneration: 'old-flow',
+                oauthFlowExpiresAt: Date.now() - 1,
+            });
+            expect(await stageAndroidProviderCallback(state, code)).toBeNull();
+
+            const flow = { state, oauthFlowGeneration: 'active-flow', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS };
+            owner.seedRoot(flow);
+            const duplicate = firestore.connection(collection, 'other-user');
+            duplicate.seedRoot(flow);
+            expect(await stageAndroidProviderCallback(state, code)).toBeNull();
+
+            duplicate.seedRoot({ ...flow, state: 'android-suunto-' + 'b'.repeat(40) });
+            mockGetUserDeletionGuardStateInTransaction.mockResolvedValueOnce({
+                userExists: true, deletionInProgress: true, shouldSkip: true,
+            });
+            expect(await stageAndroidProviderCallback(state, code)).toBeNull();
+            expect(owner.root.writes.update).not.toHaveBeenCalled();
+        });
+
+        it('rejects an expired Android handoff before the provider exchange', async () => {
+            const service = ServiceNames.SuuntoApp;
+            const owner = firestore.connection(getServiceConfig(service).tokenCollectionName, userID);
+            const ticket = 'a'.repeat(64);
+            owner.seedRoot({
+                state: 'android-suunto-' + 'b'.repeat(40),
+                oauthFlowGeneration: 'active-flow',
+                oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS,
+                androidProviderHandoff: { ticket, code, expiresAt: Date.now() - 1 },
+            });
+            const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+            const exchange = vi.spyOn(MockAuthCode.prototype, 'getToken');
+
+            await expect(finishAndroidProviderReturn(userID, service, ticket))
+                .rejects.toMatchObject({ name: 'OAuthFlowContextMismatchError' });
+            expect(exchange).not.toHaveBeenCalled();
         });
 
         it('should cleanup state and codeVerifier after successful token exchange', async () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
@@ -157,8 +157,9 @@ vi.mock('firebase-admin', () => {
   };
 });
 
-vi.mock('../utils', () => ({
+vi.mock('../utils', async () => ({
   ALLOWED_CORS_ORIGINS: [],
+  isFunctionsEmulator: (await import('../shared/callable-policy')).isFunctionsEmulator,
   get ENFORCE_APP_CHECK() {
     return hoisted.mockEnforceAppCheckFlag.value;
   },
@@ -291,6 +292,8 @@ function expectedUploadEventID(userID: string, payload: Buffer, baseExtension: s
 const ROUTE_OR_COURSE_ACTIVITY_UPLOAD_ERROR_MESSAGE = 'This file looks like a route/course, not a workout activity. Use route upload for routes.';
 
 describe('uploadActivity', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.capturedFirestoreAdapter.value = undefined;
@@ -539,6 +542,26 @@ describe('uploadActivity', () => {
     }), response);
 
     expect(response.status).toHaveBeenCalledWith(401);
+  });
+
+  it.each([
+    ['demo-qs-mobile', 'true', 200],
+    ['demo-qs-mobile', '', 401],
+    ['quantified-self-io', 'true', 401],
+    ['quantified-self-io', '', 401],
+  ])('scopes the header exemption for %s with FUNCTIONS_EMULATOR=%s to the Android demo', async (
+    projectId, emulator, expectedStatus,
+  ) => {
+    vi.stubEnv('GCLOUD_PROJECT', projectId);
+    vi.stubEnv('FUNCTIONS_EMULATOR', emulator);
+    const response = makeResponse();
+
+    await invokeUploadActivity(makeRequest({
+      headers: { Authorization: 'Bearer token' },
+    }), response);
+
+    expect(response.status).toHaveBeenCalledWith(expectedStatus);
+    expect(hoisted.mockVerifyIdToken).toHaveBeenCalledWith('token', true);
   });
 
   it('should reject invalid app check token', async () => {

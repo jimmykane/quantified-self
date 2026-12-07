@@ -4,6 +4,7 @@ yarn-error.log
 
 # compiled output
 /dist
+/android-build/
 /tmp
 /out-tsc
 
@@ -73,6 +74,7 @@ licenses.json
 functions/.env
 functions/.secret.billing-test.local
 src/environments/mapbox-token.local.ts
+src/environments/mapbox-token.android.ts
 
 # Local Quantified Self plugin configuration and generated bundle files
 /.local/quantified-self-plugin.json
