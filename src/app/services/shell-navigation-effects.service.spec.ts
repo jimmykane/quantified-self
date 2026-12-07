@@ -18,20 +18,7 @@ describe('ShellNavigationEffectsService', () => {
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     events$ = new Subject<unknown>();
-    mockRouter = {
-      events: events$,
-      routerState: {
-        snapshot: {
-          root: {
-            data: { animation: 'Root' },
-            firstChild: {
-              data: { animation: 'Dashboard' },
-              firstChild: null
-            }
-          }
-        }
-      }
-    } as unknown as Router;
+    mockRouter = { events: events$ } as unknown as Router;
     hapticsMock = { selection: vi.fn() };
 
     TestBed.configureTestingModule({
@@ -57,48 +44,7 @@ describe('ShellNavigationEffectsService', () => {
     expect(drawerContent.scrollTop).toBe(0);
     expect(drawerContent.scrollLeft).toBe(0);
     expect(scrollSpy).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'auto' });
-    expect(service.animationState()).toBeNull();
     expect(hapticsMock.selection).not.toHaveBeenCalled();
-  });
-
-  it('starts with null animation state', () => {
-    expect(service.animationState()).toBeNull();
-  });
-
-  it('suppresses animation on initial navigation end', () => {
-    events$.next(new NavigationEnd(1, '/login', '/login'));
-    expect(service.animationState()).toBeNull();
-  });
-
-  it('uses deepest route animation after initial navigation end', () => {
-    events$.next(new NavigationEnd(1, '/login', '/login'));
-    events$.next(new NavigationEnd(2, '/dashboard', '/dashboard'));
-    expect(service.animationState()).toBe('Dashboard');
-  });
-
-  it('does not start a full-page animation for a query-only navigation after refresh', () => {
-    events$.next(new NavigationEnd(1, '/calendar?view=year&date=2026-08-03', '/calendar?view=year&date=2026-08-03'));
-    events$.next(new NavigationEnd(2, '/calendar?view=year&date=2027-08-03', '/calendar?view=year&date=2027-08-03'));
-
-    expect(service.animationState()).toBeNull();
-  });
-
-  it('uses the disabled animation state when any active route opts out', () => {
-    (mockRouter as any).routerState.snapshot.root = {
-      data: { animation: 'Root' },
-      firstChild: {
-        data: { animation: 'MyTracks', disableRouteAnimation: true },
-        firstChild: {
-          data: { animation: 'MyTracksChild' },
-          firstChild: null
-        }
-      }
-    };
-
-    events$.next(new NavigationEnd(1, '/login', '/login'));
-    events$.next(new NavigationEnd(2, '/mytracks', '/mytracks'));
-
-    expect(service.animationState()).toBe('RouteAnimationDisabled');
   });
 
   it('triggers haptics only for imperative navigation after initial navigation', () => {

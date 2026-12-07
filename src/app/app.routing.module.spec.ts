@@ -70,11 +70,6 @@ describe('AppRoutingModule routes', () => {
     expect(url.fragment).toBe('history');
   });
 
-  it('disables shell cross-fades for public layout navigation', () => {
-    expect(publicLayoutRoute?.data?.['disableRouteAnimation']).toBe(true);
-    expect(publicLayoutRoute?.children?.some(route => route.path === 'help')).toBe(true);
-  });
-
   it.each([
     ['/membership?source=footer#plans', '/pricing?source=footer#plans'],
     ['/help/getting-started?source=guide', '/help?source=guide#getting-started'],
@@ -102,7 +97,6 @@ describe('AppRoutingModule routes', () => {
     expect(helpRoute?.data).toMatchObject({
       title: 'Help & Support',
       description: 'Get help with Training analysis, provider imports and sync, Wahoo activity and route delivery, MCP client setup, uploads, billing, privacy, and troubleshooting.',
-      animation: 'Help',
       preload: true,
       jsonLd: {
         '@context': 'https://schema.org',
@@ -203,15 +197,13 @@ describe('AppRoutingModule routes', () => {
 
     expect(myTracksRoute).toBeTruthy();
     expect(myTracksRoute?.canMatch).toEqual([authGuard, onboardingGuard]);
-    expect(myTracksRoute?.data?.['disableRouteAnimation']).toBe(true);
   });
 
-  it('should skip the shell cross-fade when opening Training', () => {
+  it('protects Training and supplies its page metadata', () => {
     const trainingRoute = routes.find(route => route.path === 'training');
 
     expect(trainingRoute).toBeTruthy();
     expect(trainingRoute?.canMatch).toEqual([authGuard, onboardingGuard]);
-    expect(trainingRoute?.data?.['disableRouteAnimation']).toBe(true);
     expect(trainingRoute?.data?.['description']).toContain('Training analysis');
     expect(trainingRoute?.data?.['description']).not.toMatch(/\bprivate\b/i);
     expect(trainingRoute?.data?.['robots']).toBe('noindex, follow');
@@ -226,7 +218,6 @@ describe('AppRoutingModule routes', () => {
     expect(healthRoute?.data).toMatchObject({
       title: 'Health',
       preload: true,
-      animation: 'Health',
       robots: 'noindex, follow',
     });
     expect(healthRoute?.data?.['description']).toContain('source-separated');
@@ -292,7 +283,6 @@ describe('AppRoutingModule routes', () => {
       && route.canMatch?.length === 2)).toBe(true);
     expect(planRoutes.every(route => route.loadComponent instanceof Function)).toBe(true);
     expect(planRoutes.every(route => route.data?.['robots'] === 'noindex, follow')).toBe(true);
-    expect(planRoutes.every(route => route.data?.['disableRouteAnimation'] === true)).toBe(true);
     expect(planRoutes.find(route => route.path === 'training/plans/workout/:workoutId')?.data)
       .toMatchObject({ trainingPlansMode: 'edit', trainingPlansScope: 'plans' });
     expect(planRoutes.find(route => route.path === 'training/plans/library/new')?.data)
@@ -373,8 +363,6 @@ describe('AppRoutingModule routes', () => {
     expect(assistantRoute?.data).toMatchObject({
       title: 'Assistant',
       preload: true,
-      animation: 'Assistant',
-      disableRouteAnimation: true,
     });
   });
 
@@ -387,7 +375,6 @@ describe('AppRoutingModule routes', () => {
     expect(integrationsRoute?.loadComponent).toBeTypeOf('function');
     expect(integrationsRoute?.data).toMatchObject({
       preload: true,
-      animation: 'Integrations',
     });
     expect(integrationsRoute?.data?.['title']).toBeUndefined();
     expect(routeData).toMatchObject({
@@ -421,7 +408,6 @@ describe('AppRoutingModule routes', () => {
       expect(route?.loadComponent).toBeTypeOf('function');
       expect(route?.data).toMatchObject({
         preload: true,
-        animation: 'Integrations',
       });
       expect(route?.data?.['title']).toBeUndefined();
       expect(route?.data?.['integrationProvider']).toBe(expectedRoute.provider);
@@ -485,7 +471,6 @@ describe('AppRoutingModule routes', () => {
     expect(route?.loadComponent).toBeTypeOf('function');
     expect(route?.data).toMatchObject({
       preload: true,
-      animation: 'Features',
     });
     expect(route?.data?.['title']).toBeUndefined();
     expect(routeData['title']).toBe('Workout File, Provider & Sports Device Comparison');
@@ -525,7 +510,6 @@ describe('AppRoutingModule routes', () => {
     expect(route?.loadComponent).toBeTypeOf('function');
     expect(route?.data).toMatchObject({
       preload: true,
-      animation: 'Features',
     });
     expect(routeData['title']).toBe('Supported Activity Types');
     expect(routeData['description']).toContain('activity types Quantified Self recognizes');
@@ -621,7 +605,6 @@ describe('AppRoutingModule routes', () => {
       expect(route?.loadComponent).toBeTypeOf('function');
       expect(route?.data).toMatchObject({
         preload: true,
-        animation: 'PublicSeo',
       });
       expect(route?.data?.['title']).toBeUndefined();
       expect(routeData['title']).toBe(expectedRoute.title);
@@ -655,7 +638,6 @@ describe('AppRoutingModule routes', () => {
     expect(route?.loadComponent).toBeTypeOf('function');
     expect(route?.data).toMatchObject({
       preload: true,
-      animation: 'PublicSeo',
     });
     expect(route?.data?.['title']).toBeUndefined();
     expect(routeData['title']).toBe('Training Data Sync Guides');
@@ -721,7 +703,6 @@ describe('AppRoutingModule routes', () => {
       expect(route?.loadComponent).toBeTypeOf('function');
       expect(route?.data).toMatchObject({
         preload: true,
-        animation: 'PublicSeo',
       });
       expect(route?.data?.['title']).toBeUndefined();
       expect(routeData['keywords']).toBeUndefined();
@@ -739,7 +720,6 @@ describe('AppRoutingModule routes', () => {
     expect(homeRoute?.pathMatch).toBe('full');
     expect(homeRoute?.data).toMatchObject({
       title: 'Training Analysis & Workout Planning',
-      animation: 'Home',
     });
     expect(homeRoute?.data?.['description']).toBe('Bring activities, sleep and health together. Analyze training, generate AI workouts and build plans. Pro includes opt-in daily workout suggestions.');
     expect(homeRoute?.data?.['jsonLd']?.['description']).toBe(homeRoute?.data?.['description']);

@@ -24,7 +24,6 @@ export interface ComparisonFaqItem {
 export interface ComparisonRouteData {
   title: string;
   preload: boolean;
-  animation: string;
   description: string;
   jsonLd: Record<string, unknown>;
 }
@@ -138,7 +137,6 @@ export const COMPARISON_FAQ_ITEMS: readonly ComparisonFaqItem[] = [
 export const WORKOUT_DATA_COMPARISON_ROUTE_DATA: ComparisonRouteData = {
   title: 'Workout File, Provider & Sports Device Comparison',
   preload: true,
-  animation: 'Features',
   description: 'Compare Garmin, Suunto, COROS, Wahoo, FIT, TCX, GPX, JSON, and SML workouts with synchronized charts, GNSS analysis, and reviewer-ready benchmarks.',
   jsonLd: {
     '@context': 'https://schema.org',

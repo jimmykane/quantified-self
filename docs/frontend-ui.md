@@ -1514,7 +1514,8 @@ rejection and a script-level reCAPTCHA error are different diagnoses. Check the 
 stage and token/operation outcomes before attributing a login failure or changing provider configuration.
 
 Private startup uses the same branded screen before and after Angular bootstraps. The shell reveals the destination
-after the first account result and successful navigation. Startup route
+after the first account result and successful navigation. New routes appear in normal layout flow at their final
+position. Startup route
 failures report the `route-navigation` stage and offer **Try again**, which retries the original destination.
 The browser's performance timeline records local `qs-startup:account-ready` and `qs-startup:ready` marks.
 The Android beta adds device-check and session-ready marks to distinguish native verification from account and route work.

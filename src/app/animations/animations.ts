@@ -1,4 +1,4 @@
-import { trigger, sequence, state, animate, transition, style, query, group } from '@angular/animations';
+import { trigger, sequence, state, animate, transition, style } from '@angular/animations';
 
 export const rowsAnimation =
   trigger('rowsAnimation', [
@@ -22,22 +22,4 @@ export const expandCollapse =
       style({ width: '*', opacity: 1, overflow: 'hidden' }),
       animate('0.3s ease-in-out', style({ width: '0', opacity: 0 }))
     ])
-  ]);
-
-export const slideInAnimation =
-  trigger('routeAnimations', [
-    transition('* => RouteAnimationDisabled, RouteAnimationDisabled => *', []),
-    transition('* <=> *', [
-      query(':enter, :leave', style({ position: 'absolute', inset: 0, width: '100%' }), { optional: true }),
-      group([
-        query(':enter', [
-          style({ opacity: 0 }),
-          animate('633ms ease-out', style({ opacity: 1 }))
-        ], { optional: true }),
-        query(':leave', [
-          style({ opacity: 1 }),
-          animate('180ms ease-in', style({ opacity: 0 }))
-        ], { optional: true }),
-      ])
-    ]),
   ]);

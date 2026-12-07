@@ -29,7 +29,6 @@ import { AndroidNotificationService } from './services/android-notification.serv
 import { isAndroidBeta } from '../environments/android-beta-profile';
 import { AndroidEmailLinkService } from './authentication/android-email-link.service';
 import { AndroidProviderReturnService } from './authentication/android-provider-return.service';
-import { slideInAnimation } from './animations/animations';
 import { LoggerService } from './services/logger.service';
 import { AppAnalyticsService } from './services/app.analytics.service';
 import { SeoService } from './services/seo.service';
@@ -64,7 +63,6 @@ const ANDROID_BACK_OVERLAY = '.cdk-overlay-pane :is(mat-dialog-container, mat-bo
   selector: 'app-shell',
   templateUrl: './app-shell.component.html',
   styleUrls: ['./app-shell.component.scss'],
-  animations: [slideInAnimation],
   host: { '(window:qs-android-back)': 'onAndroidBack($event)' },
   standalone: false
 })
@@ -118,7 +116,6 @@ export class AppShellComponent implements OnInit, OnDestroy {
   });
   private destroyRef = inject(DestroyRef);
   private shellNavigationEffectsService = inject(ShellNavigationEffectsService);
-  public routeAnimationState = this.shellNavigationEffectsService.animationState;
   private readonly onboardingCompletedSignal = signal(true); // Default to true to avoid hiding chrome of non-authenticated users prematurely
   private readonly currentUserSignal = signal<AppUserInterface | null>(null);
   public readonly showNavigation = computed(() => {

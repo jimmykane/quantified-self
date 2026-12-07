@@ -75,7 +75,6 @@ export interface PublicSeoPage {
 export interface PublicSeoRouteData {
   title: string;
   preload: boolean;
-  animation: string;
   description: string;
   publicSeoPage: PublicSeoPage;
   jsonLd: Record<string, unknown>;
@@ -2172,7 +2171,6 @@ function buildRouteData(page: PublicSeoPage): PublicSeoRouteData {
   return {
     title: page.title,
     preload: true,
-    animation: 'PublicSeo',
     description: page.description,
     publicSeoPage: page,
     jsonLd: buildJsonLd(page),
