@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "candidateSha256": "42de8558da59304174e798a9335fd97f9b7f59451721968e13a6a63e4f08ba66",
+  "candidateSha256": "256e928bd7c9fd0da5fcc3daf46af5917fd463e157e8b18620104d474d623d97",
   "lifecycleAction": "developer-refresh",
-  "summary": "Retains pending Sports Lib, Training, calendar goals, thresholds, manual HR and HR formula preferences. Readiness formula 5 treats above-range HRV as informational. Frozen formula-3 contracts stay intact. Adds whole-plan catalog reads, opt-in private template reads and reviewed enrollment into a paused plan. Adds scheduling modes, coaching notes, licensed template credit and an enrolled-plan attribution read. Requires backend release and app rescan.",
+  "summary": "Retains pending Sports Lib, Training, calendar goals, thresholds, manual HR and HR formula preferences. Readiness formula 5 treats above-range HRV as informational and preserves formula 3. Adds whole-plan catalog reads, opt-in private template reads and reviewed enrollment into a paused plan. Adds scheduling modes, coaching notes, licensed template credit and an enrolled-plan attribution read. Adds v3 charts and samples for ten activity streams. Requires backend release and app rescan.",
   "rescanRequired": true
 }
