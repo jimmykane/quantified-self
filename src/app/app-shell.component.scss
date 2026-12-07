@@ -1,3 +1,7 @@
+@use '@angular/cdk' as cdk;
+
+@include cdk.a11y-visually-hidden();
+
 /* Main App Layout */
 .startup-recovery {
   box-sizing: border-box;
