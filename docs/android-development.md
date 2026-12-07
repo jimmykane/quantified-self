@@ -63,7 +63,7 @@ Use the demo account to check both screen edges and the on-screen three-button B
 
 ### Window appearance
 
-Capacitor applies the native system bar and display cutout insets to the packaged WebView. The app theme sets the native window background and the system bar icon style so the space around the WebView matches the app in portrait and landscape. Check both orientations with light and dark app themes. [Capacitor System Bars](https://capacitorjs.com/docs/apis/system-bars)
+Capacitor applies the native system bar and display cutout insets to the packaged WebView. The native splash and startup window use the same light or dark surface based on Android's theme. Once the web app loads, its theme sets the native window background and the system bar icon style so the space around the WebView matches the app in portrait and landscape. Check both orientations with light and dark app themes. [Capacitor System Bars](https://capacitorjs.com/docs/apis/system-bars)
 
 ## Build and provision the beta APK
 
