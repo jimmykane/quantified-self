@@ -1,3 +1,5 @@
+import { complimentaryProExpiry, roleWithComplimentaryPro } from '../../shared/complimentary-pro';
+import { readComplimentaryProStatus } from './stripe/complimentary-pro';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { ALLOWED_CORS_ORIGINS } from './shared/callable-policy';
 import { assertHistoryWrite, currentHistoryExecution } from './connection-history/context';
@@ -516,12 +518,16 @@ export async function createFirebaseAccount(serviceUserID: string) {
   return token;
 }
 
-export async function getUserRoleAndGracePeriod(userID: string): Promise<{ role: string, gracePeriodUntil?: number }> {
+export async function getUserRoleAndGracePeriod(userID: string): Promise<{ role: string, gracePeriodUntil?: number, complimentaryProUntil?: number }> {
   try {
     const userRecord = await admin.auth().getUser(userID);
     const role = (userRecord.customClaims?.['stripeRole'] as string) || 'free';
     const gracePeriodUntil = userRecord.customClaims?.['gracePeriodUntil'] as number;
-    return { role, gracePeriodUntil };
+    const status = role === 'pro' ? undefined : await readComplimentaryProStatus(admin.firestore(), userID);
+    const now = Date.now();
+    const complimentaryProUntil = complimentaryProExpiry(status?.complimentaryProUntil);
+    return { role: roleWithComplimentaryPro(role, status, now), gracePeriodUntil,
+      ...(complimentaryProUntil !== undefined && complimentaryProUntil > now ? { complimentaryProUntil } : {}) };
   } catch (e: any) {
     if (e.code === 'auth/user-not-found') {
       throw new UserNotFoundError(`User ${userID} not found in Auth`);

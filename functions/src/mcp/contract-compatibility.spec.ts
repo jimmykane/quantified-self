@@ -131,6 +131,26 @@ describe('MCP registered-contract compatibility', () => {
   it('captures the modern contract with identical tool schemas and scoped visibility', async () => {
     const legacy = await captureMcpContract();
     const modern = await captureMcpContract(undefined, '2026-07-28');
+    // The promoted baseline predates v2 and the first sample tool. Pin their
+    // pre-v3 definitions separately. The modern comparison below covers both protocols.
+    const preV3Tools = {
+      get_activity_samples: '9ac78a8cc336a45787a24f72ed5868b93ddf3aa6cc107aff932ace627731bb7e',
+      get_activity_samples_v2: '4cec03bbbf46e118d5b7fa2ef1c2b16acb6eb90163513bf27250feea0e12517f',
+      list_activity_chart_metrics_v2: 'b09ad70defae3bfe3d28b4c549552d5f9577c1c08eb2e224be81c86715c85214',
+    };
+    expect(legacy.profiles['activity-details'].tools).toMatchObject({
+      ...preV3Tools,
+      get_activity_chart_data_v2: '8580618b47b2349f06494f42d3ad3d7beb99d3411824f4a686299cedf82ae585',
+    });
+    expect(legacy.profiles['activity-location'].tools).toMatchObject({
+      ...preV3Tools,
+      get_activity_chart_data_v2: '7b627d97386bf995b16fc1a09d439ff18c761c2c132a20b2f1ce989fd811ab96',
+    });
+    for (const profile of Object.values(legacy.profiles)) {
+      expect('get_activity_chart_data_v3' in profile.tools).toBe('get_activity_chart_data_v2' in profile.tools);
+      expect('get_activity_samples_v3' in profile.tools).toBe('get_activity_samples_v2' in profile.tools);
+      expect('list_activity_chart_metrics_v3' in profile.tools).toBe('list_activity_chart_metrics_v2' in profile.tools);
+    }
     expect(modern.server).toEqual({
       ...legacy.server,
       protocolVersion: '2026-07-28',

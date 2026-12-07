@@ -1,3 +1,4 @@
+import { roleWithComplimentaryPro } from '@shared/complimentary-pro';
 import { defaultDashboardTodaySettings } from '../helpers/dashboard-today-settings.helper';
 import { supportsHistoryNotification, isHistoryNotificationTarget, type HistoryNotificationTarget } from '@shared/history-import-notifications';
 import { loadUserSettingsUtilities } from '../helpers/user-settings.loader';
@@ -383,9 +384,27 @@ export class AppUserService implements OnDestroy {
   );
 
   public readonly user$ = this.mergedAuthenticatedUser$.pipe(
-    map(({ user: mergedUser }) => mergedUser),
+    switchMap(({ user: mergedUser }) => this.observeComplimentaryMembership(mergedUser)),
     shareReplay(1)
   );
+
+  private observeComplimentaryMembership(user: AppUserInterface | null): Observable<AppUserInterface | null> {
+    if (!user || !user.complimentaryProUntil) return of(user);
+
+    const effectiveUser = (): AppUserInterface => ({
+      ...user,
+      toJSON: user.toJSON,
+      stripeRole: roleWithComplimentaryPro(user.stripeRole, user),
+    });
+    const expires = (): Observable<AppUserInterface> => defer(() => {
+      const remaining = user.complimentaryProUntil! - Date.now();
+      if (remaining <= 0) return of(effectiveUser());
+      // The browser's timer cannot represent a delay longer than 24.8 days.
+      return timer(Math.min(remaining, 2_147_483_647)).pipe(switchMap(expires));
+    });
+    if (user.complimentaryProUntil <= Date.now()) return expires();
+    return expires().pipe(startWith(effectiveUser()));
+  }
 
   /**
    * Merges Firebase Auth User claims (stripeRole, gracePeriodUntil) with Firestore database data.
@@ -1922,6 +1941,8 @@ export class AppUserService implements OnDestroy {
       'gracePeriodUntil',
       'lastDowngradedAt',
       'stripeRole',
+      'complimentaryProUntil',
+      'basicRetirementCompleted',
       'isPro',
       'lastSignInDate',
       'impersonatedBy',

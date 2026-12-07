@@ -95,6 +95,7 @@ const hoisted = vi.hoisted(() => {
         path,
         _path: path,
         collection: (name: string) => makeCollection(`${path}/${name}`),
+        get: async () => ({ data: () => undefined }),
         set: vi.fn(),
         update: vi.fn(),
     });

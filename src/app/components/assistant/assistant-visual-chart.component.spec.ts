@@ -3,8 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   AppThemes,
   DataDistance,
+  DataTemperature,
+  DataVerticalSpeed,
   DistanceUnits,
   DynamicDataLoader,
+  VerticalSpeedUnits,
 } from '@sports-alliance/sports-lib';
 import type { EChartsType } from 'echarts/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -185,6 +188,36 @@ describe('AssistantVisualChartComponent', () => {
         .toContain(distanceUnits === DistanceUnits.Miles ? '6.22 mi' : '10.00 km');
       expect(option.series[1].data).toEqual([[0, 10000], [1, 0]]);
     }
+  });
+
+  it('keeps canonical v3 temperature and vertical-speed values through unit conversion', () => {
+    fixture.componentInstance.visual = {
+      kind: 'chart', title: 'Source conditions', chartType: 'line',
+      xAxis: {type: 'linear', label: 'Elapsed time', unit: 's', timeZone: null},
+      series: [
+        {label: 'Recorded temperature', unit: '°C', dataType: DataTemperature.type, points: [{x: 0, y: -2}, {x: 1, y: 0}]},
+        {label: 'Vertical speed', unit: 'm/s', dataType: DataVerticalSpeed.type, points: [{x: 0, y: -1}, {x: 1, y: 0}]},
+      ],
+    };
+    const buildOption = () => (
+      fixture.componentInstance as unknown as {
+        buildOption: (darkTheme: boolean) => Parameters<EChartsType['setOption']>[0];
+      }
+    ).buildOption(false) as {
+      yAxis: Array<{name: string; axisLabel: {formatter: (value: number) => string}}>;
+      series: Array<{data: Array<[number, number | null]>}>;
+    };
+
+    const canonical = buildOption();
+    expect(canonical.yAxis.map(axis => axis.name)).toEqual(['°C', 'm/s']);
+    expect(canonical.yAxis[0].axisLabel.formatter(-2)).toBe('-2');
+    expect(canonical.yAxis[1].axisLabel.formatter(-1)).toBe('-1');
+
+    unitSettings.set(normalizeUserUnitSettings({verticalSpeedUnits: [VerticalSpeedUnits.FeetPerSecond]}));
+    const converted = buildOption();
+    expect(converted.yAxis.map(axis => axis.name)).toEqual(['°C', 'ft/s']);
+    expect(converted.yAxis[1].axisLabel.formatter(-1)).toBe('-3.28');
+    expect(converted.series.map(series => series.data)).toEqual([[[0, -2], [1, 0]], [[0, -1], [1, 0]]]);
   });
 
   it('formats a canonical distance X axis and its tooltip title', () => {

@@ -2596,6 +2596,23 @@ describe('Firestore Security Rules', () => {
                 await assertFails(db.doc(path).delete());
             });
 
+            it('allows the grant owner to read the expiry and keeps its authority and operation journal private', async () => {
+                const status = `users/${userId}/system/status`;
+                const journal = `users/${userId}/billingMigrations/basicToPro`;
+                await testEnv.withSecurityRulesDisabled(async context => {
+                    await context.firestore().doc(status).set({ complimentaryProUntil: Date.now() + 100_000 });
+                    await context.firestore().doc(journal).set({ completed: true });
+                });
+                const owner = testEnv.authenticatedContext(userId).firestore();
+                const other = testEnv.authenticatedContext('other-member').firestore();
+                await assertSucceeds(owner.doc(status).get());
+                await assertFails(other.doc(status).get());
+                await assertFails(owner.doc(status).update({ complimentaryProUntil: Date.now() + 100_000_000 }));
+                await assertFails(owner.doc(`users/${userId}`).set({ complimentaryProUntil: Date.now() + 100_000 }, { merge: true }));
+                await assertFails(owner.doc(journal).get());
+                await assertFails(owner.doc(journal).delete());
+            });
+
             it('should allow user to read their own status', async () => {
                 const db = testEnv.authenticatedContext(userId).firestore();
                 await assertSucceeds(db.collection('users').doc(userId).collection('system').doc('status').get());

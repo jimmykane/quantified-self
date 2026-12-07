@@ -536,6 +536,22 @@ describe('Assistant quota', () => {
     expect(quotaStatus.periodKind).toBe('subscription');
   });
 
+  it('grants the full Pro allowance with an independent window ending at complimentary expiry', async () => {
+    const expires = new Date(Date.parse(FIXED_NOW_ISO) + 60_000);
+    setAssistantQuotaDependenciesForTesting({
+      now: () => new Date(FIXED_NOW_ISO),
+      db: () => fakeDb as unknown as FirebaseFirestore.Firestore,
+      getUserRoleAndGracePeriod: async () => ({ role: 'pro', complimentaryProUntil: expires.getTime() }),
+      getActiveSubscriptionPeriod: async () => null,
+    });
+
+    const quotaStatus = await getAssistantQuotaStatus('user-1');
+    expect(quotaStatus).toMatchObject({
+      role: 'pro', isEligible: true, limit: ASSISTANT_REQUEST_LIMITS.pro,
+      periodKind: 'calendar_month', periodStart: PERIOD_START, periodEnd: expires.toISOString(),
+    });
+  });
+
   it('returns an eligible calendar-month quota for free users without a billing period', async () => {
     setAssistantQuotaDependenciesForTesting({
       now: () => new Date(FIXED_NOW_ISO),

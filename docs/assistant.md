@@ -463,6 +463,11 @@ schemas with the full read catalogue exceeds its accepted tool request. The auth
 complete. Regression coverage walks every tool with all optional permissions enabled and checks that Gemini cannot
 receive an undefined required property, array item, or non-string enum.
 
+The built-in Assistant discovers the current v3 activity chart catalog for time-series questions about recorded
+temperature, stroke rate, depth, vertical speed, running dynamics, power balance, and MTB Grit and Flow. Availability
+depends on the recording. Activity location controls still govern the breadcrumb, and paginated detailed samples are
+available through external MCP clients.
+
 Raw chart-stream labels are also normalized to their persisted summary family when an aggregate or per-activity
 summary read requires it. For example, an average/minimum/maximum `Temperature` selection resolves to Sports Lib's
 `Average Temperature`, `Minimum Temperature`, and `Maximum Temperature` stats rather than treating the absence of a raw

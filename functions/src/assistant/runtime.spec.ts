@@ -2392,6 +2392,51 @@ describe('Assistant runtime', () => {
     expect(system.includes('Choose Banister only when explicitly requested')).toBe(enabled);
   });
 
+  it('tells the model that a dive chart does not identify water temperature', async () => {
+    const chart = {
+      activityType: 'Snorkeling',
+      series: [{ metric: 'temperature', canonicalUnit: 'celsius', xValues: [0], values: [18] }],
+    };
+    const toolRequest = {
+      name: 'get_activity_chart_data_v3',
+      input: { activityRef: 'dive-activity', metrics: ['temperature'] },
+      ref: 'chart-1',
+    };
+    const execute = vi.fn().mockResolvedValue(chart);
+    const generate = vi.spyOn(assistantGenkit, 'generate')
+      .mockResolvedValueOnce({ toolRequests: [{ toolRequest }], messages: [] } as never)
+      .mockResolvedValueOnce({
+        toolRequests: [],
+        text: JSON.stringify({
+          answer: 'The recording shows 18 °C.',
+          visuals: { chart: null, map: null },
+        }),
+      } as never);
+
+    await generateAssistantModelAnswer({
+      currentTime: '2026-11-12T12:00:00Z',
+      timeZone: 'UTC',
+      prompt: 'Plot the water temperature from my dive.',
+      history: [],
+      mcpInstructions: 'Use current granted tools only.',
+      tools: [{
+        name: 'get_activity_chart_data_v3',
+        description: 'Read an activity chart.',
+        inputJsonSchema: { type: 'object', properties: {} },
+        execute,
+      }],
+      workflow: null,
+      onBillableAttempt: vi.fn().mockResolvedValue(undefined),
+    });
+
+    expect(execute).toHaveBeenCalledWith(toolRequest.input);
+    expect(generate).toHaveBeenCalledTimes(2);
+    for (const [request] of generate.mock.calls) {
+      expect(request.system).toContain('Use “recorded temperature” unless the source identifies what was measured.');
+      expect(request.system).toContain('The activity type alone does not establish whether a reading represents air, water, or the device.');
+    }
+  });
+
   it('requires an initial tool request and then permits a final model answer', async () => {
     const tool: AssistantRuntimeTool = {
       name: 'get_daily_report',

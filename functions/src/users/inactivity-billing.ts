@@ -21,7 +21,7 @@ export async function readInactivityBilling(db: Firestore, uid: string, now: num
     const b = account.get('customerId');
     const validId = (value: unknown): value is string => typeof value === 'string' && /^cus_[A-Za-z0-9]+$/.test(value);
     const customerId = validId(a) ? a : validId(b) ? b : null;
-    const grace = ['gracePeriodUntil', 'scheduledGracePeriodUntil'].some(key => {
+    const grace = ['gracePeriodUntil', 'scheduledGracePeriodUntil', 'complimentaryProUntil'].some(key => {
         const value = status.get(key);
         return value !== undefined && value !== null && (timestampMillis(value) === null || timestampMillis(value)! > now);
     });
@@ -36,7 +36,7 @@ export async function readInactivityBilling(db: Firestore, uid: string, now: num
     // Daily claims reconciliation updates claimsUpdatedAt even for unchanged Free
     // accounts. Only entitlement fields from system/status can reset this notice.
     const revision = createHash('sha256').update(JSON.stringify({
-        grace: ['gracePeriodUntil', 'scheduledGracePeriodUntil'].map(key => status.get(key) ?? null),
+        grace: ['gracePeriodUntil', 'scheduledGracePeriodUntil', 'complimentaryProUntil'].map(key => status.get(key) ?? null),
         documents: snapshots.map(s => [s.ref.path, s.updateTime?.seconds ?? null, s.updateTime?.nanoseconds ?? null])
             .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
     })).digest('hex');

@@ -41,6 +41,7 @@ class MockAppPaymentService {
 }
 
 class MockAppUserService {
+    user() { return null; }
     getSubscriptionRole() {
         return Promise.resolve('free');
     }
@@ -1814,6 +1815,19 @@ describe('PricingComponent', () => {
         expect(currentPlanButton?.disabled).toBe(true);
         expect(currentPlanButton?.textContent).toContain('Current Plan');
         expect(fixture.nativeElement.textContent).not.toContain('Continue for Free');
+    });
+
+    it('shows complimentary Pro expiry and the billing terms instead of renewal details', async () => {
+        const userService = TestBed.inject(AppUserService);
+        const expiry = Date.now() + 90 * 86_400_000;
+        vi.spyOn(userService, 'user').mockReturnValue({ stripeRole: 'pro', complimentaryProUntil: expiry } as never);
+        await component.ngOnInit();
+        fixture.detectChanges();
+        const text = fixture.nativeElement.querySelector('.manage-subscription-container').textContent;
+        expect(text).toContain('Complimentary Pro');
+        expect(text).toContain('UTC');
+        expect(text).toContain('no automatic charge or renewal');
+        expect(text).not.toContain('Next renewal');
     });
 
     it('should render pro subscription details inside manage container', async () => {

@@ -285,6 +285,14 @@ or the QS Assistant's prepare-only model and app-owned Apply/Dismiss, remain req
 send phases to a provider, infer new delivery consent, or bypass a missing capability with another mutation.
 An older catalog may need separate backend release and refresh; stored text and analytical conclusions never authorize writes.
 
+## Recorded activity streams
+
+Use the newest advertised catalog for workout charts or elapsed-second sample analysis. Discover stream support
+from the catalog and confirm coverage from the selected recording. Temperature is the recorded sensor reading.
+Describe it as air, water, or device temperature only when the source establishes that context. Align depth and
+temperature on elapsed time. Use paginated samples for calculations, preserving gaps and completing the range
+before reporting full-activity results.
+
 ## Endurance estimates
 
 Discover the advertised catalog and additive endurance-capable chart/sample tools rather than guessing fields.
