@@ -135,6 +135,15 @@ additional notification categories.
 
 ## PR APKs and Play release
 
+The Android tooling can verify a release APK against its expected package, version code and public signing
+certificate fingerprint. The check rejects debuggable APKs and APKs whose signature the SDK cannot verify.
+
+```sh
+npm --prefix tools/android run android:verify-apk -- \
+  --apk /path/to/release.apk --package-id "$QS_RELEASE_PACKAGE_ID" \
+  --version-code "$QS_RELEASE_VERSION_CODE" --signer-sha256 "$QS_RELEASE_SIGNER_SHA256"
+```
+
 The Android demo workflow builds the PR head with Node 24 and publishes the demo APK, checksum and commit metadata. Its Node 22 job checks the isolated Firebase sign-in, GPX upload and Storage download. To use the artifact locally, start the demo backend and reverse its four ports with adb. Android updates require the same signer, so use a separate demo installation or reinstall the demo package when switching between artifacts with different CI debug signers.
 
 The [Play release ticket draft](android-play-release-ticket.md) records the release work for review after Play Console access.

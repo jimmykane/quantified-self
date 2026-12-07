@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "android": "node android.mjs",
-    "android:provision": "node android-provision.mjs"
+    "android:provision": "node android-provision.mjs",
+    "android:verify-apk": "node verify-release-apk.mjs"
   },
   "engines": {
     "node": ">=24"

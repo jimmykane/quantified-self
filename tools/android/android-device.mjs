@@ -20,8 +20,18 @@ export function inspectApk(apk) {
   const tools = join(androidSdk, 'build-tools/37.0.0');
   const manifest = execFileSync(join(tools, 'aapt'), ['dump', 'badging', apk], { encoding: 'utf8' });
   const signer = execFileSync(join(tools, 'apksigner'), ['verify', '--print-certs', apk], { encoding: 'utf8' });
-  const packageName = manifest.match(/^package: name='([a-z0-9._]+)'/m)?.[1];
-  const hashes = [...signer.matchAll(/certificate SHA-1 digest: ([a-f0-9]{40})$/gmi)];
-  if (!packageName || hashes.length !== 1) throw new Error('Expected one valid APK signer and package name.');
-  return { packageName, sha1: hashes[0][1].toLowerCase() };
+  const packageInfo = manifest.match(/^package: name='([a-z0-9._]+)' versionCode='([0-9]+)'/mi);
+  const versionCode = Number(packageInfo?.[2]);
+  const sha1 = [...signer.matchAll(/certificate SHA-1 digest: ([a-f0-9]{40})$/gmi)];
+  const sha256 = [...signer.matchAll(/certificate SHA-256 digest: ([a-f0-9]{64})$/gmi)];
+  if (!packageInfo || !Number.isSafeInteger(versionCode) || sha1.length !== 1 || sha256.length !== 1) {
+    throw new Error('Expected one valid APK signer, package name, and version code.');
+  }
+  return {
+    packageName: packageInfo[1],
+    versionCode,
+    debuggable: /^application-debuggable$/m.test(manifest),
+    sha1: sha1[0][1].toLowerCase(),
+    signerSha256: sha256[0][1].toLowerCase(),
+  };
 }
