@@ -4,6 +4,7 @@ import {
     HEALTH_COVERAGE_STATUSES,
     HEALTH_MAX_SOURCE_RECORD_DOCUMENT_BYTES,
     HEALTH_MAX_SAMPLE_CHUNK_DOCUMENT_BYTES,
+    HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK,
     HEALTH_MAX_WRITE_BYTES,
     HEALTH_METRIC_IDS,
     HEALTH_NORMALIZATION_STATUSES,
@@ -147,6 +148,27 @@ function validInput(pointCount = 2): Record<string, unknown> {
     };
 }
 
+function multibyteSampleInput(sourceRecordKey: string, value: string, chunkCount = 1) {
+    const input = validInput(HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK);
+    const [sample] = input.sampleSeries as Array<Record<string, unknown>>;
+    return {
+        ...input,
+        sourceRecordKey,
+        sampleSeries: Array.from({ length: chunkCount }, (_, index) => ({
+            ...sample,
+            seriesKey: `stress-state-${index}`,
+            metricId: HEALTH_METRIC_IDS.StressState,
+            valueType: HEALTH_VALUE_TYPES.Category,
+            nativeMetric: 'stressState',
+            nativeUnit: null,
+            normalizationStatus: HEALTH_NORMALIZATION_STATUSES.NativeOnly,
+            canonicalUnit: null,
+            canonicalValues: null,
+            nativeValues: Array<string>(HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK).fill(value),
+        })),
+    };
+}
+
 function sourceRecordPath(id: string): string {
     return `users/user-1/healthSourceRecords/${id}`;
 }
@@ -185,6 +207,7 @@ describe('health writer', () => {
     it('builds deterministic bounded chunks without persisting the raw provider account ID', async () => {
         const built = await buildHealthSourceRecordWrite('user-1', validInput(1441), 10_000, fakeId);
 
+        expect(built).not.toHaveProperty('writeBytes');
         expect(built.chunks).toHaveLength(2);
         expect(built.chunks[0].offsetMs).toHaveLength(1440);
         expect(built.chunks[1].offsetMs).toEqual([0]);
@@ -454,6 +477,77 @@ describe('health writer', () => {
 
         expect(fake.db.runTransaction).not.toHaveBeenCalled();
         expect(hoisted.deletionGuard).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        {
+            scope: 'one record',
+            recordCount: 1,
+            chunksPerRecord: 8,
+            overflowError: {
+                name: 'HealthWriteSizeError',
+                message: 'Health source-record replacement exceeds the bounded transaction payload size.',
+            },
+        },
+        {
+            scope: 'a batch',
+            recordCount: HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE,
+            chunksPerRecord: 1,
+            overflowError: { name: 'HealthSourceRecordBatchSplitRequiredError' },
+        },
+    ])('accepts $scope at the UTF-8 byte limit and rejects one byte more before a transaction', async ({
+        recordCount, chunksPerRecord, overflowError,
+    }) => {
+        const inputs = Array.from({ length: recordCount }, (_, index) => (
+            multibyteSampleInput(`day-${index}`, '界'.repeat(114), chunksPerRecord)
+        ));
+        const totalWriteBytes = async () => {
+            const built = await Promise.all(inputs.map(input => (
+                buildHealthSourceRecordWrite('user-1', input, 10_000, fakeId)
+            )));
+            return built.flatMap(({ sourceRecord, chunks }) => [sourceRecord, ...chunks])
+                .reduce((bytes, doc) => bytes + Buffer.byteLength(JSON.stringify(doc), 'utf8'), 0);
+        };
+        const paddingBytes = HEALTH_MAX_WRITE_BYTES - await totalWriteBytes();
+        expect(paddingBytes).toBeGreaterThan(0);
+        const [seriesToPad] = inputs[inputs.length - 1].sampleSeries;
+        const paddingPerValue = Math.floor(paddingBytes / seriesToPad.nativeValues.length);
+        const remainder = paddingBytes % seriesToPad.nativeValues.length;
+        seriesToPad.nativeValues = seriesToPad.nativeValues.map((value, index) => (
+            value + 'x'.repeat(paddingPerValue + Number(index < remainder))
+        ));
+        expect(await totalWriteBytes()).toBe(HEALTH_MAX_WRITE_BYTES);
+
+        const accepted = fakeDatabase();
+        const results = await replaceHealthSourceRecords('user-1', inputs, 10_000, {
+            db: accepted.db as never,
+            generateId: fakeId,
+        });
+        expect(results.map(result => result.status)).toEqual(inputs.map(() => 'written'));
+        expect(accepted.db.runTransaction).toHaveBeenCalledOnce();
+        expect(accepted.sets).toHaveBeenCalledTimes(recordCount * (1 + chunksPerRecord));
+
+        seriesToPad.nativeValues[0] += 'x';
+        const rejected = fakeDatabase();
+        await expect(replaceHealthSourceRecords('user-1', inputs, 10_000, {
+            db: rejected.db as never,
+            generateId: fakeId,
+        })).rejects.toMatchObject(overflowError);
+        expect(rejected.db.runTransaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a sample chunk whose UTF-8 byte size exceeds the chunk limit before a transaction', async () => {
+        const fake = fakeDatabase();
+        const input = multibyteSampleInput('day-oversized', '界'.repeat(220));
+
+        await expect(replaceHealthSourceRecord('user-1', input, 10_000, {
+            db: fake.db as never,
+            generateId: fakeId,
+        })).rejects.toMatchObject({
+            name: 'HealthWriteSizeError',
+            message: expect.stringMatching(/^Health sample chunk [a-f0-9]{64} exceeds the bounded document size\.$/),
+        });
+        expect(fake.db.runTransaction).not.toHaveBeenCalled();
     });
 
     it('rejects duplicate source identities before starting a batch transaction', async () => {

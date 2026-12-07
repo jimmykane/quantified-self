@@ -151,6 +151,10 @@ export interface BuiltHealthSourceRecordWrite {
     chunks: HealthSampleChunk[];
 }
 
+interface PreparedHealthSourceRecordWrite extends BuiltHealthSourceRecordWrite {
+    writeBytes: number;
+}
+
 function cleanUndefined<T>(value: T): T {
     return JSON.parse(JSON.stringify(value)) as T;
 }
@@ -240,22 +244,24 @@ export function assertHealthSourceRecordWriteSize(
     sourceRecord: HealthSourceRecord,
     chunks: readonly HealthSampleChunk[],
 ): void {
-    healthSourceRecordWriteBytes(sourceRecord, chunks);
-}
-
-function healthSourceRecordWriteBytes(
-    sourceRecord: HealthSourceRecord,
-    chunks: readonly HealthSampleChunk[],
-): number {
-    const sourceRecordBytes = documentBytes(sourceRecord);
-    if (sourceRecordBytes > HEALTH_MAX_SOURCE_RECORD_DOCUMENT_BYTES) {
-        throw new HealthWriteSizeError(`Health source record ${sourceRecord.id} exceeds the bounded document size.`);
-    }
-    let totalBytes = sourceRecordBytes;
+    let totalBytes = healthSourceRecordDocumentBytes(sourceRecord);
     for (const chunk of chunks) {
         totalBytes = addHealthSampleChunkWriteBytes(totalBytes, chunk);
     }
-    return totalBytes;
+}
+
+function healthSourceRecordDocumentBytes(sourceRecord: HealthSourceRecord): number {
+    const bytes = documentBytes(sourceRecord);
+    if (bytes > HEALTH_MAX_SOURCE_RECORD_DOCUMENT_BYTES) {
+        throw new HealthWriteSizeError(`Health source record ${sourceRecord.id} exceeds the bounded document size.`);
+    }
+    return bytes;
+}
+
+function assertHealthReplacementWriteBytes(bytes: number): void {
+    if (bytes > HEALTH_MAX_WRITE_BYTES) {
+        throw new HealthWriteSizeError('Health source-record replacement exceeds the bounded transaction payload size.');
+    }
 }
 
 function addHealthSampleChunkWriteBytes(totalBytes: number, chunk: HealthSampleChunk): number {
@@ -264,9 +270,7 @@ function addHealthSampleChunkWriteBytes(totalBytes: number, chunk: HealthSampleC
         throw new HealthWriteSizeError(`Health sample chunk ${chunk.id} exceeds the bounded document size.`);
     }
     const nextBytes = totalBytes + chunkBytes;
-    if (nextBytes > HEALTH_MAX_WRITE_BYTES) {
-        throw new HealthWriteSizeError('Health source-record replacement exceeds the bounded transaction payload size.');
-    }
+    assertHealthReplacementWriteBytes(nextBytes);
     return nextBytes;
 }
 
@@ -319,6 +323,16 @@ export async function buildHealthSourceRecordWrite(
     nowMs = Date.now(),
     generateId: HealthIdGenerator = generateIDFromParts,
 ): Promise<BuiltHealthSourceRecordWrite> {
+    const { sourceRecord, chunks } = await prepareHealthSourceRecordWrite(userID, value, nowMs, generateId);
+    return { sourceRecord, chunks };
+}
+
+async function prepareHealthSourceRecordWrite(
+    userID: string,
+    value: unknown,
+    nowMs: number,
+    generateId: HealthIdGenerator,
+): Promise<PreparedHealthSourceRecordWrite> {
     validateWriteContext(userID, nowMs);
     const input = canonicalizeInput(validateHealthSourceRecordInput(value));
     const accountKey = await generateOpaqueId(generateId, healthAccountIdentityParts(userID, input.provider, input.providerAccountId));
@@ -433,8 +447,9 @@ export async function buildHealthSourceRecordWrite(
         createdAtMs: nowMs,
         updatedAtMs: nowMs,
     });
-    assertHealthSourceRecordWriteSize(sourceRecord, chunks);
-    return { sourceRecord, chunks };
+    const writeBytes = healthSourceRecordDocumentBytes(sourceRecord) + chunkWriteBytes;
+    assertHealthReplacementWriteBytes(writeBytes);
+    return { sourceRecord, chunks, writeBytes };
 }
 
 function userHealthCollection(
@@ -535,10 +550,6 @@ function validateRequiredExistingHealthLifecycleGuard(
             'An existing Health token-credential guard requires a document reference.',
         );
     }
-}
-
-interface PreparedHealthSourceRecordWrite extends BuiltHealthSourceRecordWrite {
-    writeBytes: number;
 }
 
 interface PlannedHealthSourceRecordWrite {
@@ -782,13 +793,9 @@ export async function replaceHealthSourceRecords(
         throw new HealthSourceRecordBatchSplitRequiredError();
     }
     const generateId = dependencies.generateId || generateIDFromParts;
-    const prepared = await Promise.all(values.map(async value => {
-        const built = await buildHealthSourceRecordWrite(userID, value, nowMs, generateId);
-        return {
-            ...built,
-            writeBytes: healthSourceRecordWriteBytes(built.sourceRecord, built.chunks),
-        };
-    }));
+    const prepared = await Promise.all(values.map(value => (
+        prepareHealthSourceRecordWrite(userID, value, nowMs, generateId)
+    )));
     assertPreparedHealthSourceRecordBatchIsBounded(prepared);
     return replacePreparedHealthSourceRecordBatch(userID, prepared, nowMs, dependencies);
 }
