@@ -19,8 +19,8 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenav, MatSidenavContainer } from '@angular/material/sidenav';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Observable, Subscription } from 'rxjs';
-import { map } from 'rxjs/operators';
-import { Router } from '@angular/router';
+import { filter, map } from 'rxjs/operators';
+import { NavigationError, Router } from '@angular/router';
 import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
@@ -57,6 +57,7 @@ export const APP_SHELL_HEADER_HEIGHT_PX = 64;
 const APP_SHELL_BANNER_HEIGHT_WOBBLE_TOLERANCE_PX = 2;
 const APP_SHELL_HEADER_VISIBILITY_TOGGLE_DELTA_PX = 24;
 const APP_STARTUP_TIMEOUT_MS = 15_000;
+const APP_STARTUP_STATUS_DELAY_MS = 300;
 const ANDROID_BACK_OVERLAY = '.cdk-overlay-pane :is(mat-dialog-container, mat-bottom-sheet-container, [role="menu"], [role="listbox"], [role="dialog"])';
 
 @Component({
@@ -100,8 +101,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly hasBannerSignal = signal(false);
   public authState: boolean | null = null;
   private readonly showInitialLoaderSignal = signal(true);
+  public readonly showStartupStatus = signal(false);
   public readonly startupStalled = signal(false);
   public readonly startupReloading = signal(false);
+  private startupStatusTimeout: ReturnType<typeof setTimeout> | null = null;
   private startupTimeout: ReturnType<typeof setTimeout> | null = null;
   private startupReloadTimeout: ReturnType<typeof setTimeout> | null = null;
   private readonly renderPublicShellWhileAuthPendingSignal = signal(false);
@@ -166,6 +169,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private themeOverlayApplyTimeout: ReturnType<typeof setTimeout> | null = null;
   private themeOverlayResetTimeout: ReturnType<typeof setTimeout> | null = null;
   private initialAuthResolved = false;
+  private initialNavigationResolved = false;
 
   private breakpointObserver = inject(BreakpointObserver);
   public isHandset = toSignal(this.breakpointObserver.observe([Breakpoints.XSmall, Breakpoints.Small]).pipe(map(result => result.matches)), { initialValue: false });
@@ -335,8 +339,19 @@ export class AppShellComponent implements OnInit, OnDestroy {
     }
 
     if (this.showInitialLoader) {
+      const elapsedMs = this.documentRef.defaultView?.performance.now() ?? 0;
+      if (elapsedMs >= APP_STARTUP_STATUS_DELAY_MS) {
+        this.showStartupStatus.set(true);
+      } else {
+        this.startupStatusTimeout = setTimeout(() => this.showStartupStatus.set(true), APP_STARTUP_STATUS_DELAY_MS - elapsedMs);
+      }
       this.startupTimeout = setTimeout(() => this.showStartupRecovery('timeout'), APP_STARTUP_TIMEOUT_MS);
     }
+
+    this.initialNavigationResolved = !!this.router.lastSuccessfulNavigation;
+    this.router.events
+      .pipe(filter(event => event instanceof NavigationError), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.showStartupRecovery('navigation-error'));
 
     this.authService.user$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -351,7 +366,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
           this.updateOnboardingState();
           if (!this.initialAuthResolved) {
             this.initialAuthResolved = true;
-            this.hideInitialLoader();
+            if (this.showInitialLoader) {
+              this.documentRef.defaultView?.performance.mark?.('qs-startup:account-ready');
+              this.finishStartupIfReady();
+            }
           }
           // Check admin status when user is authenticated
           if (user) {
@@ -375,6 +393,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
     this.shellNavigationEffectsService.navigationEnd$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        this.initialNavigationResolved = true;
+        this.finishStartupIfReady();
         this.updateOnboardingState();
         if (this.shouldForceVisibleHeader()) {
           this.resetHeaderVisibilityTracking(0);
@@ -680,19 +700,19 @@ export class AppShellComponent implements OnInit, OnDestroy {
     }
   }
 
-  private hideInitialLoader(): void {
+  private finishStartupIfReady(): void {
+    if (!this.showInitialLoader || !this.initialAuthResolved || !this.initialNavigationResolved) return;
     this.clearStartupTimeouts();
     this.startupStalled.set(false);
     this.startupReloading.set(false);
-    if (!this.showInitialLoader) {
-      return;
-    }
-
     this.showInitialLoader = false;
+    this.documentRef.defaultView?.performance.mark?.('qs-startup:ready');
   }
 
-  private showStartupRecovery(reason: 'timeout' | 'user-stream-error' | 'user-stream-completed'): void {
-    if (this.destroyRef.destroyed || this.initialAuthResolved || !this.showInitialLoader || this.startupStalled()) return;
+  private showStartupRecovery(reason: 'timeout' | 'user-stream-error' | 'user-stream-completed' | 'navigation-error'): void {
+    if (this.destroyRef.destroyed || !this.showInitialLoader || this.startupStalled()) return;
+    if (this.initialAuthResolved && (reason === 'user-stream-error' || reason === 'user-stream-completed')) return;
+    const navigationPending = reason === 'navigation-error' || this.initialAuthResolved;
     this.clearStartupTimeouts();
     this.startupStalled.set(true);
     try {
@@ -700,7 +720,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.logger.captureMessage('App startup stalled', {
         level: 'warning',
         tags: { startup_failure: reason, profile_state: this.userService.profileReadState().status,
-          startup_stage: diagnostic.activeStages[0] ?? diagnostic.lastFailedStage ?? 'auth-state' },
+          startup_stage: navigationPending ? 'route-navigation' : diagnostic.activeStages[0] ?? diagnostic.lastFailedStage ?? 'auth-state' },
         contexts: { accountStartup: diagnostic },
       });
     } catch { /* Reporting must never block the recovery controls. */ }
@@ -719,8 +739,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   private clearStartupTimeouts(): void {
+    if (this.startupStatusTimeout !== null) clearTimeout(this.startupStatusTimeout);
     if (this.startupTimeout !== null) clearTimeout(this.startupTimeout);
     if (this.startupReloadTimeout !== null) clearTimeout(this.startupReloadTimeout);
+    this.startupStatusTimeout = null;
     this.startupTimeout = null;
     this.startupReloadTimeout = null;
   }

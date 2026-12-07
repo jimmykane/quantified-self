@@ -1513,6 +1513,12 @@ means Auth has not finished restoring; it does not prove that App Check caused t
 rejection and a script-level reCAPTCHA error are different diagnoses. Check the existing build tags, Auth/profile
 stage and token/operation outcomes before attributing a login failure or changing provider configuration.
 
+Private startup uses the same screen before and after Angular bootstraps. The session status appears after roughly
+300 ms. The shell reveals the destination after the first account result and successful navigation. Startup route
+failures report the `route-navigation` stage and offer the existing explicit reload.
+The browser's performance timeline records local `qs-startup:account-ready` and `qs-startup:ready` marks.
+The Android beta adds device-check and session-ready marks to distinguish native verification from account and route work.
+
 An inline-page `Dk`/`Fk` stack-overflow pattern can originate in Chrome's injected Google translation library.
 The `TE_20261118` library served through Google's [Translate Element loader](https://translate.googleapis.com/translate_a/element.js)
 contains both mutually calling functions at line 236. Attribute against the actual library and stack coordinates;

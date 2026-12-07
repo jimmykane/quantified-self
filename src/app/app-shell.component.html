@@ -12,19 +12,19 @@
   </div>
 </section>
 } @else {
+@if (showInitialLoader) {
+<div class="qs-app-boot-screen qs-loader-overlay">
+  <span class="qs-app-boot-brand">Quantified Self</span>
+  <div class="qs-app-boot-status" role="status">@if (showStartupStatus()) { Restoring your session… }</div>
+</div>
+}
 @if (authState !== null || renderPublicShellWhileAuthPending) {
 <!-- Circular Reveal Theme Overlay -->
 @if (themeOverlayActive) {
 <div class="theme-reveal-overlay" [ngClass]="themeOverlayClass">
 </div>
 }
-@if (showInitialLoader) {
-<div class="qs-loader-overlay" aria-hidden="true">
-  <app-metric-loader></app-metric-loader>
-</div>
-}
-
-<div [class.has-banner]="hasBanner" class="app-layout-wrapper"
+<div [class.has-banner]="hasBanner" [attr.inert]="showInitialLoader ? '' : null" class="app-layout-wrapper"
   [style.--qs-layout-top-offset]="layoutTopOffsetPx + 'px'"
   [style.--qs-effective-top-offset]="effectiveTopOffsetPx + 'px'"
   [style.--qs-visible-top-offset]="visibleTopOffsetPx + 'px'"
@@ -82,7 +82,5 @@
   </mat-sidenav-container>
   }
 </div>
-} @else {
-<app-metric-loader></app-metric-loader>
 }
 }

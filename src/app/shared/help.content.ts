@@ -2052,7 +2052,7 @@ Deletion checks run daily and never delete an account before the full 30-day war
 
 ### App stays on the loading screen
 
-If sign-in or account loading has not finished after 15 seconds, **Loading is taking longer than expected** replaces the rolling numbers. Check your connection and select **Reload page** to try again. Reloading keeps your browser session and does not clear storage or change saved account data. If loading finishes in the meantime, the app continues automatically. If you then see an account recovery message, use **Retry** there. For repeated failures, contact support with your browser name and the time it happened; never send passwords or verification tokens.
+When you reopen QS, **Restoring your session…** can appear briefly while your account and page load. If startup takes longer than expected, check your connection and select **Reload page** to try again. Reloading keeps your session and saved account data. If loading finishes in the meantime, the app continues automatically. If you then see an account recovery message, use **Retry** there. For repeated failures, contact support with your app or browser version and the time it happened. Keep passwords and verification tokens private.
 
 If account loading stalls after sign-in, QS attempts an independent server check automatically. Temporary connection failures during this check retry automatically a limited number of times. If it still fails or times out, use **Retry** on the account recovery screen. A browser-verification timeout instead offers **Reload page**. Neither recovery signs you out, clears browser storage or changes saved account data.
 

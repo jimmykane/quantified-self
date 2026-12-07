@@ -42,7 +42,6 @@ import { GracePeriodBannerComponent } from './components/grace-period-banner/gra
 import { RouteLoaderComponent } from './components/route-loader/route-loader.component';
 import { ProcessingIndicatorComponent } from './components/notifications/processing-indicator/processing-indicator.component';
 import { ImpersonationBannerComponent } from './components/impersonation-banner/impersonation-banner.component';
-import { MetricLoaderComponent } from './components/metric-loader/metric-loader.component';
 import { AppShellHeaderComponent } from './components/app-shell-header/app-shell-header.component';
 import { PublicFooterComponent } from './components/public-footer/public-footer.component';
 import { PublicLayoutComponent } from './components/public-layout/public-layout.component';
@@ -85,7 +84,6 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     ProcessingIndicatorComponent,
     GracePeriodBannerComponent,
     RouteLoaderComponent,
-    MetricLoaderComponent,
     AppShellHeaderComponent,
     PublicFooterComponent,
     PublicLayoutComponent,

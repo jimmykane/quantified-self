@@ -3,6 +3,7 @@ import { Router, RouterModule } from '@angular/router';
 import type { Data, ResolveData, Route, Routes } from '@angular/router';
 import { NetworkAwarePreloadingStrategy } from './resolvers/network-aware-preloading.strategy';
 import { authGuard } from './authentication/app.auth.guard';
+import { loadDashboard } from './modules/load-dashboard';
 import { assistantGuard } from './authentication/assistant.guard';
 import { onboardingGuard } from './authentication/onboarding.guard';
 import { adminGuard } from './authentication/admin.guard';
@@ -655,7 +656,7 @@ const topLevelRoutes: Routes = [
   },
   {
     path: 'dashboard',
-    loadChildren: () => import('./modules/dashboard.module').then(module => module.DashboardModule),
+    loadChildren: loadDashboard,
     data: { title: 'Dashboard', animation: 'Dashboard', preload: true },
     canMatch: [authGuard, onboardingGuard]
   },

@@ -22,7 +22,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { AppHapticsService } from './services/app.haptics.service';
 import * as androidWebView from './helpers/android-webview.helper';
 
-import { Router, ActivatedRoute, NavigationEnd, NavigationStart } from '@angular/router';
+import { Router, ActivatedRoute, NavigationEnd, NavigationError, NavigationStart } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { of, Subject } from 'rxjs';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -70,6 +70,7 @@ describe('AppShellComponent', () => {
         navigate: vi.fn(),
         createUrlTree: vi.fn(),
         serializeUrl: vi.fn(),
+        lastSuccessfulNavigation: {} as object | null,
         url: '/'
     };
 
@@ -143,6 +144,7 @@ describe('AppShellComponent', () => {
         window.history.pushState({}, '', '/');
         mockRouter.events = new Subject();
         mockRouter.url = '/';
+        mockRouter.lastSuccessfulNavigation = {};
         mockThemeService.themeChange$ = new Subject();
         mockAppAuthService.user$ = of(null);
         mockAppSideNavService.closeIfOpen.mockReset();
@@ -271,7 +273,7 @@ describe('AppShellComponent', () => {
             expect(report).not.toHaveBeenCalled();
             await vi.advanceTimersByTimeAsync(1);
             pendingFixture.detectChanges();
-            expect(pendingFixture.nativeElement.querySelector('app-metric-loader')).toBeNull();
+            expect(pendingFixture.nativeElement.querySelector('.qs-app-boot-screen')).toBeNull();
             expect(pendingFixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Loading is taking longer');
             expect(report).toHaveBeenCalledExactlyOnceWith('App startup stalled', {
                 level: 'warning', tags: { startup_failure: 'timeout', profile_state: 'initializing', startup_stage: 'auth-state' },
@@ -281,6 +283,47 @@ describe('AppShellComponent', () => {
             await vi.advanceTimersByTimeAsync(120_000);
             expect(report).toHaveBeenCalledTimes(1);
         } finally { pendingFixture.destroy(); vi.useRealTimers(); }
+    });
+
+    it('shows status after 300 ms and keeps startup over the shell until the route is ready', async () => {
+        vi.useFakeTimers();
+        const clock = vi.spyOn(window.performance, 'now').mockReturnValue(0);
+        mockRouter.lastSuccessfulNavigation = null;
+        const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+        const startupText = () => pendingFixture.nativeElement.querySelector('[role="status"]')?.textContent?.trim();
+        try {
+            await vi.advanceTimersByTimeAsync(299);
+            pendingFixture.detectChanges();
+            expect(startupText()).toBe('');
+            await vi.advanceTimersByTimeAsync(1);
+            pendingFixture.detectChanges();
+            expect(startupText()).toBe('Restoring your session…');
+
+            authUser.next(null);
+            pendingFixture.detectChanges();
+            expect(pendingFixture.nativeElement.querySelector('.app-layout-wrapper').hasAttribute('inert')).toBe(true);
+            expect(pendingComponent.showInitialLoader).toBe(true);
+
+            mockRouter.events.next(new NavigationEnd(1, '/dashboard', '/login'));
+            pendingFixture.detectChanges();
+            expect(pendingFixture.nativeElement.querySelector('.qs-app-boot-screen')).toBeNull();
+            expect(pendingFixture.nativeElement.querySelector('.app-layout-wrapper').hasAttribute('inert')).toBe(false);
+        } finally { pendingFixture.destroy(); clock.mockRestore(); vi.useRealTimers(); }
+    });
+
+    it('shows startup recovery when the initial route fails after authentication resolves', () => {
+        const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
+        mockRouter.lastSuccessfulNavigation = null;
+        const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+        try {
+            authUser.next(null);
+            mockRouter.events.next(new NavigationError(1, '/dashboard', new Error('Chunk failed')));
+            pendingFixture.detectChanges();
+            expect(pendingComponent.startupStalled()).toBe(true);
+            expect(report).toHaveBeenCalledWith('App startup stalled', expect.objectContaining({
+                tags: expect.objectContaining({ startup_failure: 'navigation-error', startup_stage: 'route-navigation' }),
+            }));
+        } finally { pendingFixture.destroy(); }
     });
 
     it.each(['before', 'after'])('accepts late auth %s the startup deadline without a reload', async timing => {
@@ -1183,13 +1226,14 @@ describe('AppShellComponent', () => {
         expect(fixture.nativeElement.querySelector('.logo-spinner')).toBeNull();
     });
 
-    it('should no-op when hideInitialLoader is called while already hidden', () => {
+    it('keeps startup hidden on later navigations', () => {
         renderShellFixture();
-        component.showInitialLoader = false;
 
-        (component as any).hideInitialLoader();
+        mockRouter.events.next(new NavigationEnd(2, '/dashboard', '/dashboard'));
+        fixture.detectChanges();
 
         expect(component.showInitialLoader).toBe(false);
+        expect(fixture.nativeElement.querySelector('.qs-app-boot-screen')).toBeNull();
     });
 
     it('should reset scroll to top when NavigationEnd changes route', () => {
