@@ -370,6 +370,29 @@ describe('AppUserService', () => {
         expect(loadUserSettingsUtilities).not.toHaveBeenCalled();
     });
 
+    it.each([['basic', 'free'], ['pro', 'pro']])(
+        'preserves complimentary Pro until expiry and then resolves a %s claim to %s', async (claim, expiredRole) => {
+            vi.useFakeTimers();
+            try {
+                const expiry = Date.now() + 1_000;
+                mockAuth.currentUser.getIdTokenResult.mockResolvedValue({ claims: { stripeRole: claim } });
+                vi.mocked(docData)
+                    .mockReturnValueOnce(of({}))
+                    .mockReturnValueOnce(of({}))
+                    .mockReturnValueOnce(of({ complimentaryProUntil: expiry, basicRetirementCompleted: true }));
+
+                service = TestBed.inject(AppUserService);
+                await vi.advanceTimersByTimeAsync(999);
+                expect(service.user()).toMatchObject({ stripeRole: 'pro', complimentaryProUntil: expiry });
+                expect(service.hasProAccessSignal()).toBe(true);
+
+                await vi.advanceTimersByTimeAsync(1);
+                expect(service.stripeRoleSignal()).toBe(expiredRole);
+                expect(service.hasProAccessSignal()).toBe(expiredRole === 'pro');
+            } finally { vi.useRealTimers(); }
+        }
+    );
+
     it.each(['switch', 'sign out'])('never publishes a pending settings profile after %s', async change => {
         const authChanges = new BehaviorSubject<any>(mockAuth.currentUser);
         const tokenChanges = new BehaviorSubject<any>(mockAuth.currentUser);
