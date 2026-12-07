@@ -13,25 +13,9 @@
 </section>
 } @else {
 @if (showInitialLoader) {
-<div class="qs-loader-overlay" role="status">
+<div class="qs-app-boot-screen qs-loader-overlay" role="status">
   <span class="cdk-visually-hidden">Loading Quantified Self</span>
-  @if (showDashboardStartupPlaceholder()) {
-  <div class="dashboard-startup-placeholder" aria-hidden="true">
-    <div class="dashboard-startup-placeholder__header"></div>
-    <div class="qs-workspace-page">
-      <div class="dashboard-startup-placeholder__title"></div>
-      <div class="dashboard-startup-placeholder__today">
-        <div class="dashboard-startup-placeholder__card"></div>
-        <div class="dashboard-startup-placeholder__card"></div>
-      </div>
-      <div class="dashboard-startup-placeholder__chart"></div>
-    </div>
-  </div>
-  } @else {
-  <div class="qs-app-boot-screen">
-    <span class="qs-app-boot-brand" aria-hidden="true">Quantified Self</span>
-  </div>
-  }
+  <span class="qs-app-boot-brand" aria-hidden="true">Quantified Self</span>
 </div>
 }
 @if (authState !== null || renderPublicShellWhileAuthPending) {

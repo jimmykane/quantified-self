@@ -62,7 +62,6 @@ describe('AppShellComponent', () => {
     };
 
     const mockAppAuthService = {
-        authState$: of(null) as AppAuthService['authState$'],
         user$: of(null)
     };
 
@@ -147,7 +146,6 @@ describe('AppShellComponent', () => {
         mockRouter.url = '/';
         mockRouter.lastSuccessfulNavigation = {};
         mockThemeService.themeChange$ = new Subject();
-        mockAppAuthService.authState$ = of(null);
         mockAppAuthService.user$ = of(null);
         mockAppSideNavService.closeIfOpen.mockReset();
         mockHapticsService.selection.mockClear();
@@ -288,48 +286,26 @@ describe('AppShellComponent', () => {
         } finally { pendingFixture.destroy(); vi.useRealTimers(); }
     });
 
-    it('shows Dashboard placeholders during a slower restored session until the route is ready', async () => {
+    it('keeps the branded startup screen until the restored account and route are ready', async () => {
         vi.useFakeTimers();
-        const clock = vi.spyOn(window.performance, 'now').mockReturnValue(0);
         mockRouter.lastSuccessfulNavigation = null;
-        const firebaseUser = new Subject<NonNullable<AppAuthService['currentUser']>>();
-        mockAppAuthService.authState$ = firebaseUser.asObservable();
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
-        const placeholder = () => pendingFixture.nativeElement.querySelector('.dashboard-startup-placeholder');
+        const startupScreen = () => pendingFixture.nativeElement.querySelector('.qs-app-boot-screen');
         try {
-            firebaseUser.next({ uid: 'u1' } as NonNullable<AppAuthService['currentUser']>);
-            await vi.advanceTimersByTimeAsync(299);
-            pendingFixture.detectChanges();
-            expect(placeholder()).toBeNull();
-            await vi.advanceTimersByTimeAsync(1);
-            pendingFixture.detectChanges();
-            expect(placeholder()?.getAttribute('aria-hidden')).toBe('true');
-            expect(pendingFixture.nativeElement.querySelector('.qs-app-boot-screen')).toBeNull();
-
+            const initialScreen = startupScreen();
+            expect(initialScreen.querySelector('.qs-app-boot-brand').textContent).toBe('Quantified Self');
+            await vi.advanceTimersByTimeAsync(2_000);
             authUser.next({ uid: 'u1' });
             pendingFixture.detectChanges();
+            expect(startupScreen()).toBe(initialScreen);
             expect(pendingFixture.nativeElement.querySelector('.app-layout-wrapper').hasAttribute('inert')).toBe(true);
             expect(pendingComponent.showInitialLoader).toBe(true);
 
             mockRouter.events.next(new NavigationEnd(1, '/dashboard', '/dashboard'));
             pendingFixture.detectChanges();
-            expect(placeholder()).toBeNull();
+            expect(startupScreen()).toBeNull();
             expect(pendingFixture.nativeElement.querySelector('.app-layout-wrapper').hasAttribute('inert')).toBe(false);
-        } finally { pendingFixture.destroy(); clock.mockRestore(); vi.useRealTimers(); }
-    });
-
-    it('skips Dashboard placeholders when the session and route are ready quickly', async () => {
-        vi.useFakeTimers();
-        const clock = vi.spyOn(window.performance, 'now').mockReturnValue(0);
-        mockAppAuthService.authState$ = of({ uid: 'u1' } as NonNullable<AppAuthService['currentUser']>);
-        const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
-        try {
-            authUser.next({ uid: 'u1' });
-            await vi.advanceTimersByTimeAsync(300);
-            pendingFixture.detectChanges();
-            expect(pendingFixture.nativeElement.querySelector('.qs-loader-overlay')).toBeNull();
-            expect(pendingComponent.showDashboardStartupPlaceholder()).toBe(false);
-        } finally { pendingFixture.destroy(); clock.mockRestore(); vi.useRealTimers(); }
+        } finally { pendingFixture.destroy(); vi.useRealTimers(); }
     });
 
     it('keeps the branded startup screen for a signed-out Dashboard visit until Login is ready', async () => {
@@ -340,7 +316,6 @@ describe('AppShellComponent', () => {
             await vi.advanceTimersByTimeAsync(300);
             pendingFixture.detectChanges();
             expect(pendingFixture.nativeElement.querySelector('.qs-app-boot-screen')).not.toBeNull();
-            expect(pendingFixture.nativeElement.querySelector('.dashboard-startup-placeholder')).toBeNull();
 
             authUser.next(null);
             mockRouter.events.next(new NavigationEnd(1, '/dashboard', '/login'));
