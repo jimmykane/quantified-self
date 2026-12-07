@@ -148,16 +148,15 @@ function validInput(pointCount = 2): Record<string, unknown> {
     };
 }
 
-function multibyteSampleInput(sourceRecordKey: string, value: string) {
+function multibyteSampleInput(sourceRecordKey: string, value: string, chunkCount = 1) {
     const input = validInput(HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK);
     const [sample] = input.sampleSeries as Array<Record<string, unknown>>;
-    const nativeValues = Array<string>(HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK).fill(value);
     return {
         ...input,
         sourceRecordKey,
-        sampleSeries: [{
+        sampleSeries: Array.from({ length: chunkCount }, (_, index) => ({
             ...sample,
-            seriesKey: 'stress-state',
+            seriesKey: `stress-state-${index}`,
             metricId: HEALTH_METRIC_IDS.StressState,
             valueType: HEALTH_VALUE_TYPES.Category,
             nativeMetric: 'stressState',
@@ -165,8 +164,8 @@ function multibyteSampleInput(sourceRecordKey: string, value: string) {
             normalizationStatus: HEALTH_NORMALIZATION_STATUSES.NativeOnly,
             canonicalUnit: null,
             canonicalValues: null,
-            nativeValues,
-        }],
+            nativeValues: Array<string>(HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK).fill(value),
+        })),
     };
 }
 
@@ -208,6 +207,7 @@ describe('health writer', () => {
     it('builds deterministic bounded chunks without persisting the raw provider account ID', async () => {
         const built = await buildHealthSourceRecordWrite('user-1', validInput(1441), 10_000, fakeId);
 
+        expect(built).not.toHaveProperty('writeBytes');
         expect(built.chunks).toHaveLength(2);
         expect(built.chunks[0].offsetMs).toHaveLength(1440);
         expect(built.chunks[1].offsetMs).toEqual([0]);
@@ -479,26 +479,44 @@ describe('health writer', () => {
         expect(hoisted.deletionGuard).not.toHaveBeenCalled();
     });
 
-    it('accepts a batch at the UTF-8 byte limit and rejects one byte more before a transaction', async () => {
-        const inputs = Array.from({ length: HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE }, (_, index) => (
-            multibyteSampleInput(`day-${index}`, '界'.repeat(114))
+    it.each([
+        {
+            scope: 'one record',
+            recordCount: 1,
+            chunksPerRecord: 8,
+            overflowError: {
+                name: 'HealthWriteSizeError',
+                message: 'Health source-record replacement exceeds the bounded transaction payload size.',
+            },
+        },
+        {
+            scope: 'a batch',
+            recordCount: HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE,
+            chunksPerRecord: 1,
+            overflowError: { name: 'HealthSourceRecordBatchSplitRequiredError' },
+        },
+    ])('accepts $scope at the UTF-8 byte limit and rejects one byte more before a transaction', async ({
+        recordCount, chunksPerRecord, overflowError,
+    }) => {
+        const inputs = Array.from({ length: recordCount }, (_, index) => (
+            multibyteSampleInput(`day-${index}`, '界'.repeat(114), chunksPerRecord)
         ));
-        const batchBytes = async () => {
+        const totalWriteBytes = async () => {
             const built = await Promise.all(inputs.map(input => (
                 buildHealthSourceRecordWrite('user-1', input, 10_000, fakeId)
             )));
             return built.flatMap(({ sourceRecord, chunks }) => [sourceRecord, ...chunks])
                 .reduce((bytes, doc) => bytes + Buffer.byteLength(JSON.stringify(doc), 'utf8'), 0);
         };
-        const paddingBytes = HEALTH_MAX_WRITE_BYTES - await batchBytes();
+        const paddingBytes = HEALTH_MAX_WRITE_BYTES - await totalWriteBytes();
         expect(paddingBytes).toBeGreaterThan(0);
-        const [lastSeries] = inputs[inputs.length - 1].sampleSeries;
-        const paddingPerValue = Math.floor(paddingBytes / lastSeries.nativeValues.length);
-        const remainder = paddingBytes % lastSeries.nativeValues.length;
-        lastSeries.nativeValues = lastSeries.nativeValues.map((value, index) => (
+        const [seriesToPad] = inputs[inputs.length - 1].sampleSeries;
+        const paddingPerValue = Math.floor(paddingBytes / seriesToPad.nativeValues.length);
+        const remainder = paddingBytes % seriesToPad.nativeValues.length;
+        seriesToPad.nativeValues = seriesToPad.nativeValues.map((value, index) => (
             value + 'x'.repeat(paddingPerValue + Number(index < remainder))
         ));
-        expect(await batchBytes()).toBe(HEALTH_MAX_WRITE_BYTES);
+        expect(await totalWriteBytes()).toBe(HEALTH_MAX_WRITE_BYTES);
 
         const accepted = fakeDatabase();
         const results = await replaceHealthSourceRecords('user-1', inputs, 10_000, {
@@ -507,14 +525,14 @@ describe('health writer', () => {
         });
         expect(results.map(result => result.status)).toEqual(inputs.map(() => 'written'));
         expect(accepted.db.runTransaction).toHaveBeenCalledOnce();
-        expect(accepted.sets).toHaveBeenCalledTimes(inputs.length * 2);
+        expect(accepted.sets).toHaveBeenCalledTimes(recordCount * (1 + chunksPerRecord));
 
-        lastSeries.nativeValues[0] += 'x';
+        seriesToPad.nativeValues[0] += 'x';
         const rejected = fakeDatabase();
         await expect(replaceHealthSourceRecords('user-1', inputs, 10_000, {
             db: rejected.db as never,
             generateId: fakeId,
-        })).rejects.toBeInstanceOf(HealthSourceRecordBatchSplitRequiredError);
+        })).rejects.toMatchObject(overflowError);
         expect(rejected.db.runTransaction).not.toHaveBeenCalled();
     });
 
@@ -525,7 +543,10 @@ describe('health writer', () => {
         await expect(replaceHealthSourceRecord('user-1', input, 10_000, {
             db: fake.db as never,
             generateId: fakeId,
-        })).rejects.toThrow('exceeds the bounded document size.');
+        })).rejects.toMatchObject({
+            name: 'HealthWriteSizeError',
+            message: expect.stringMatching(/^Health sample chunk [a-f0-9]{64} exceeds the bounded document size\.$/),
+        });
         expect(fake.db.runTransaction).not.toHaveBeenCalled();
     });
 
