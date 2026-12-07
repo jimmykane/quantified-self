@@ -3,7 +3,7 @@ import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { HttpsError } from 'firebase-functions/v2/https';
 
-const mocks = vi.hoisted(() => ({ getUser: vi.fn(), legal: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getUser: vi.fn(), legal: vi.fn(), read: vi.fn(), membership: vi.fn() }));
 vi.mock('./access', () => ({ assertAssistantLegalAccess: mocks.legal }));
 vi.mock('./daily-workout-suggestion-store', () => ({
   createDailyWorkoutSuggestionStore: () => ({ read: mocks.read }),
@@ -23,6 +23,10 @@ describe('daily workout production access wiring', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(now);
     vi.spyOn(admin, 'auth').mockReturnValue({ getUser: mocks.getUser } as unknown as admin.auth.Auth);
+    mocks.membership.mockReturnValue(undefined);
+    vi.spyOn(admin, 'firestore').mockReturnValue({
+      doc: () => ({ get: async () => ({ data: mocks.membership }) }),
+    } as unknown as admin.firestore.Firestore);
     mocks.legal.mockResolvedValue(undefined);
     mocks.read.mockResolvedValue({ preferences: null, status: { localDate: '2026-11-21', state: 'off' } });
   });
@@ -39,6 +43,16 @@ describe('daily workout production access wiring', () => {
     expect(mocks.read).toHaveBeenCalledExactlyOnceWith('test-owner');
     expect(logger.info).not.toHaveBeenCalledWith('[DailyWorkoutSuggestion]',
       expect.objectContaining({ outcome: 'access_rejected' }));
+  });
+
+  it('admits complimentary Pro until its server-owned expiry', async () => {
+    mocks.getUser.mockResolvedValue({ customClaims: { stripeRole: 'free' } });
+    mocks.membership.mockReturnValue({ complimentaryProUntil: now.getTime() + 60_000 });
+    await expect(runDailyWorkoutSuggestion(input, identity)).resolves.toMatchObject({ state: 'off' });
+
+    mocks.membership.mockReturnValue({ complimentaryProUntil: now.getTime() });
+    await expect(runDailyWorkoutSuggestion(input, identity)).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(mocks.read).toHaveBeenCalledTimes(1);
   });
 
   it.each([

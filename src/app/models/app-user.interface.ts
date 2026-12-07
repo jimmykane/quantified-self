@@ -347,6 +347,8 @@ export interface AppUserInterface extends User {
     claimsUpdatedAt?: Timestamp | null;
     settings?: AppUserSettingsInterface;
     stripeRole?: StripeRole | null;
+    complimentaryProUntil?: number;
+    basicRetirementCompleted?: boolean;
     gracePeriodUntil?: { seconds: number, nanoseconds: number } | { toDate: () => Date; toMillis?: () => number } | Date | number | null;
     admin?: boolean;
     impersonatedBy?: string;
