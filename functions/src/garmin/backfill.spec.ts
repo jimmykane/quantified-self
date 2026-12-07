@@ -135,6 +135,19 @@ import * as tokens from '../tokens';
 
 describe('Garmin Backfill', () => {
     let context: any;
+    const connectedToken = {
+        id: 'tokenId',
+        serviceName: ServiceNames.GarminAPI,
+        accessToken: 'valid-access-token',
+        refreshToken: 'valid-refresh-token',
+        tokenType: 'bearer',
+        expiresAt: Date.parse('2026-08-13'),
+        scope: 'workout',
+        dateCreated: Date.parse('2026-08-11'),
+        dateRefreshed: Date.parse('2026-08-12'),
+        userID: 'garmin-user-123',
+        permissions: ['HISTORICAL_DATA_EXPORT', 'ACTIVITY_EXPORT'],
+    };
 
     beforeEach(() => {
         vi.useFakeTimers();
@@ -155,12 +168,7 @@ describe('Garmin Backfill', () => {
         (utils.hasProAccess as any).mockResolvedValue(true);
 
         // Mock getTokenData to return a valid token
-        (tokens.getTokenData as any).mockResolvedValue({
-            accessToken: 'valid-access-token',
-            refreshToken: 'valid-refresh-token',
-            userID: 'garmin-user-123',
-            permissions: ['HISTORICAL_DATA_EXPORT', 'ACTIVITY_EXPORT']
-        });
+        vi.mocked(tokens.getTokenData).mockResolvedValue(connectedToken);
         (requestHelper.get as any).mockReset().mockResolvedValue({ success: true });
 
         // Reset default mock returns
@@ -340,6 +348,28 @@ describe('Garmin Backfill', () => {
         await withHistoryExecution(execution, () => processGarminBackfill('testUserID', new Date('2026-08-06'), new Date('2026-08-10'), execution));
         expect(requestHelper.get).toHaveBeenCalledTimes(2);
         expect(metaState.activitySyncCutoffMs).toBe(startedAt);
+    });
+
+    it.each([
+        { permissions: ['ACTIVITY_EXPORT'], name: 'HistoryUnavailableError', guidance: 'enable Historical Data Export.' },
+        { permissions: ['HISTORICAL_DATA_EXPORT'], name: 'HistoryUnavailableError', guidance: 'enable Activity Export.' },
+        { permissions: ['HEALTH_EXPORT'], name: 'HistoryUnavailableError', guidance: 'enable Historical Data Export and Activity Export.' },
+        { permissions: [], name: 'Error', guidance: 'Please reconnect your Garmin account' },
+        { permissions: undefined, name: 'Error', guidance: 'Please reconnect your Garmin account' },
+    ])('guides background imports using the reported Garmin grants $permissions', async ({ permissions, name, guidance }) => {
+        const execution: HistoryExecution = {
+            userID: 'testUserID', serviceName: ServiceNames.GarminAPI, runId: 'run',
+            tokenPath: 'token', providerUserId: 'account', cooldownStartedAtMs: Date.now(),
+            requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
+        };
+        vi.mocked(tokens.getTokenData).mockResolvedValueOnce({ ...connectedToken, permissions });
+
+        const result = processGarminBackfill('testUserID', new Date('2026-08-01'), new Date('2026-08-05'), execution);
+
+        await expect(result).rejects.toMatchObject({ name, message: expect.stringContaining(guidance) });
+        expect(requestHelper.get).not.toHaveBeenCalled();
+        expect(metaState).not.toHaveProperty('historyImportLeaseOwner');
+        expect(metaState).not.toHaveProperty('didLastHistoryImport');
     });
 
     it('does not move a newer cutoff backwards when an older run resumes', async () => {
