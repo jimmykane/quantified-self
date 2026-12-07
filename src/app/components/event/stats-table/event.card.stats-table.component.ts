@@ -44,7 +44,6 @@ export class EventCardStatsTableComponent implements OnChanges {
   appColors = AppColors;
   selection = new SelectionModel<any>(true, []);
   private readonly rowTypeKey = '__statType';
-  private readonly verticalSpeedRegex = /vertical speed/i;
   private activitySeriesColumns: Array<{ columnKey: string; activity: ActivityInterface }> = [];
   private exportOptions: DataExportOptions | undefined;
   private exportOptionsRequestId = 0;
@@ -319,38 +318,6 @@ export class EventCardStatsTableComponent implements OnChanges {
       return ActivityTypes[activityType] || String(activityType);
     }
     return String(activityType);
-  }
-
-  private getSafeType(stat: DataInterface): string {
-    try {
-      return String(stat?.getType?.() || '');
-    } catch {
-      return '';
-    }
-  }
-
-  private getSafeDisplayType(stat: DataInterface): string {
-    try {
-      return String(stat?.getDisplayType?.() || '');
-    } catch {
-      return '';
-    }
-  }
-
-  private getSafeDisplayValue(stat: DataInterface): string {
-    try {
-      return String(stat?.getDisplayValue?.() ?? '');
-    } catch {
-      return '';
-    }
-  }
-
-  private getSafeDisplayUnit(stat: DataInterface): string {
-    try {
-      return String(stat?.getDisplayUnit?.() ?? '');
-    } catch {
-      return '';
-    }
   }
 
   private getPreferredDerivedTypes(unitTypes: string[] = []): Set<string> {

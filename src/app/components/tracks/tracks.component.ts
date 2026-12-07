@@ -1866,10 +1866,6 @@ export class TracksComponent implements OnInit, OnDestroy {
     return `idx:${activityIndex}`;
   }
 
-  private clearAllPolylines() {
-    this.tracksMapManager.clearAllTracks();
-  }
-
   private centerMapToStartingLocation(map: any) {
     if (isPlatformBrowser(this.platformId)) {
       if (navigator.geolocation) {
@@ -2144,23 +2140,6 @@ export class TracksComponent implements OnInit, OnDestroy {
     );
 
     return historyEvents;
-  }
-
-  private collectTripDetectionInputsFromEvents(events: any[]): TripDetectionInput[] {
-    const detectionCandidatesByEvent = new Map<string, TripDetectionInput>();
-
-    (events || [])
-      .filter((event) => !event?.isMerge)
-      .forEach((event) => {
-        const detectionInput = this.getTripDetectionInputFromEvent(event);
-        if (!detectionInput) {
-          return;
-        }
-
-        detectionCandidatesByEvent.set(detectionInput.eventId, detectionInput);
-      });
-
-    return Array.from(detectionCandidatesByEvent.values());
   }
 
   private resolveHomeInferenceAnchorTimestamp(selectedRangeEndDate: Date | null, currentRangeEvents: any[]): number | null {
@@ -2770,11 +2749,6 @@ export class TracksComponent implements OnInit, OnDestroy {
         });
       }
     });
-  }
-
-  // Refactored helpers
-  private isStyleLoaded(): boolean {
-    return this.mapSignal() && this.mapSignal().isStyleLoaded();
   }
 
   private resolveDesktopViewportDefault(): boolean {
