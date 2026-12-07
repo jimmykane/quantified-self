@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { load } from 'js-yaml';
+import { androidArtifactDirectory, androidBuildDirectory } from './android/android-device.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflow = file => load(readFileSync(resolve(root, '.github/workflows', file), 'utf8'));
@@ -26,7 +27,12 @@ test('PR Android artifacts use the demo profile and least-privilege checkout', (
   assert.ok(sdk.run.startsWith('"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" '));
   assert.ok(android.jobs.apk.steps.some(step => step.run === 'npm --prefix tools/android run android -- --profile demo'));
   const upload = android.jobs.apk.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
-  assert.equal(upload.with.path, 'android-build/artifacts/demo/');
+  assert.equal(upload.with.path, androidArtifactDirectory + '/demo/');
+  const angular = JSON.parse(readFileSync(resolve(root, 'angular.json'), 'utf8'));
+  const hostingOutput = angular.projects['track-tools'].architect.build.options.outputPath;
+  const androidFromHosting = relative(resolve(root, hostingOutput), resolve(root, androidBuildDirectory));
+  assert.ok(androidFromHosting === '..' || androidFromHosting.startsWith('..' + sep),
+    'Hosting builds must leave Android outputs and build locks intact');
   assert.ok(android.jobs['firebase-smoke'].steps.some(step =>
     step.run?.includes('--project demo-qs-mobile --config firebase.android-demo.json')
     && step.run.includes('node tools/android/seed.mjs --smoke')));

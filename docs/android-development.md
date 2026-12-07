@@ -143,6 +143,7 @@ certificate for every update. Give each update a higher version code.
 ### Signing and Firebase inputs
 
 Use Node 24 and the SDK from the demo setup. Supply the following environment variables for the build command.
+Relative input paths resolve from the directory where you run the npm command.
 Keep the signing key, password files and local configuration in a private directory outside all Git checkouts.
 Protect the key and its backups before giving anyone a build they will need to upgrade.
 

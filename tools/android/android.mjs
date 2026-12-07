@@ -4,7 +4,10 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { androidSdk, getAndroidDevice, inspectApk, mainActivity, packageIds } from './android-device.mjs';
+import {
+  androidArtifactDirectory, androidBuildDirectory, androidSdk, getAndroidDevice, inspectApk, mainActivity,
+  packageIds, resolveAndroidInputPath,
+} from './android-device.mjs';
 import { readReleaseInputs, signReleaseApk } from './android-release.mjs';
 
 const tool = dirname(fileURLToPath(import.meta.url));
@@ -39,26 +42,25 @@ function readPublicMapboxToken() {
   const file = configuredFile ?? (!process.env.CI && existsSync(defaultFile) ? defaultFile : null);
   if (!file && profile === 'demo') return '';
   if (!file) throw new Error('Set up your local public Mapbox token for the hosted Android build.');
-  const token = readFileSync(file, 'utf8').match(/mapboxAccessToken\s*=\s*['"](pk\.[A-Za-z0-9._-]+)['"]/)?.[1];
+  const token = readFileSync(resolveAndroidInputPath(file), 'utf8').match(/mapboxAccessToken\s*=\s*['"](pk\.[A-Za-z0-9._-]+)['"]/)?.[1];
   if (!token) throw new Error('The Mapbox token file must export a public mapboxAccessToken.');
   return token;
 }
 
-const buildDirectory = 'android-build';
-const lock = join(root, buildDirectory, '.build-lock');
-mkdirSync(join(root, buildDirectory), { recursive: true });
+const lock = join(root, androidBuildDirectory, '.build-lock');
+mkdirSync(join(root, androidBuildDirectory), { recursive: true });
 try {
   mkdirSync(lock);
 } catch (error) {
   if (error.code !== 'EEXIST') throw error;
-  throw new Error('Another Android build owns android-build/.build-lock.');
+  throw new Error('Another Android build owns ' + androidBuildDirectory + '/.build-lock.');
 }
 
 try {
   const token = readPublicMapboxToken();
   writeFileSync(join(root, 'src/environments/mapbox-token.android.ts'),
     'export const mapboxAccessToken = ' + JSON.stringify(token) + ';\n', { mode: 0o600 });
-  const output = buildDirectory + '/web/' + profile;
+  const output = androidBuildDirectory + '/web/' + profile;
   const config = profile === 'demo' ? 'android-demo' : 'android-beta';
   run(process.execPath, [join(root, 'node_modules/@angular/cli/bin/ng.js'),
     'build', '--configuration=' + config, '--output-path=' + output]);
@@ -113,7 +115,7 @@ function buildApk(web, webDir) {
   ], android);
   const suffix = release ? '-unsigned' : '';
   const compiled = join(android, 'app/build/outputs/apk', profile, buildType, 'app-' + profile + '-' + buildType + suffix + '.apk');
-  const artifact = join(root, buildDirectory, 'artifacts', profile);
+  const artifact = join(root, androidArtifactDirectory, profile);
   const name = 'quantified-self-' + profile + '.apk';
   mkdirSync(artifact, { recursive: true });
   const apk = join(artifact, name);

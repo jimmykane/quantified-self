@@ -4,12 +4,17 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { getAndroidDevice, inspectApk, mainActivity, packageIds } from './android-device.mjs';
+import {
+  androidArtifactDirectory, getAndroidDevice, inspectApk, mainActivity, normalizeCertificateFingerprint,
+  packageIds, resolveAndroidInputPath,
+} from './android-device.mjs';
+import {
+  hostedFirebaseProjectId as projectId, hostedFirebaseProjectNumber as projectNumber,
+  isHostedAndroidAppId, parseHostedAndroidSdkConfig,
+} from './android-firebase-config.mjs';
 import { readAppCheckDebugSecret, verifyDeviceAppCheck } from './android-app-check.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const projectId = 'quantified-self-io';
-const projectNumber = '242713487388';
 const betaPackage = packageIds.beta;
 const { values } = parseArgs({ options: {
   apk: { type: 'string' },
@@ -60,34 +65,26 @@ function reopenBeta(adb) {
 
 const temp = mkdtempSync(join(tmpdir(), 'qs-android-beta-'));
 try {
-  const apk = values.apk ?? join(root, 'android-build/artifacts/beta/quantified-self-beta.apk');
+  const apk = values.apk === undefined
+    ? join(root, androidArtifactDirectory, 'beta/quantified-self-beta.apk')
+    : resolveAndroidInputPath(values.apk);
   const signer = inspectApk(apk);
   if (signer.packageName !== betaPackage) throw new Error('Select the beta APK.');
   const apps = firebase('apps:list', 'ANDROID');
   const app = apps.find(entry => entry.namespace === betaPackage || entry.packageName === betaPackage);
-  if (!app || !new RegExp('^1:' + projectNumber + ':android:[a-f0-9]+$').test(app.appId)) {
+  if (!app || !isHostedAndroidAppId(app.appId)) {
     throw new Error('The beta package needs an approved Firebase Android app registration.');
   }
   const aliases = firebase('apps:android:sha:list', app.appId);
-  const normalizedSha = hash => String(hash).replaceAll(':', '').toLowerCase();
-  if (!aliases.some(entry => normalizedSha(entry.shaHash) === signer.sha1)) {
+  if (!aliases.some(entry => normalizeCertificateFingerprint(entry.shaHash) === signer.sha1)) {
     throw new Error('The beta APK signer SHA-1 needs approval in Firebase. Fingerprint: ' + signer.sha1);
   }
   const sdkPath = join(temp, 'google-services.json');
   firebase('apps:sdkconfig', 'ANDROID', app.appId, '--out', sdkPath);
   const sdk = JSON.parse(readFileSync(sdkPath, 'utf8'));
-  const client = sdk.client?.find(entry => entry.client_info?.mobilesdk_app_id === app.appId
-    && entry.client_info?.android_client_info?.package_name === betaPackage);
-  const oauth = client?.oauth_client ?? [];
-  const androidClient = oauth.some(entry => entry.client_type === 1 && entry.android_info?.package_name === betaPackage
-    && normalizedSha(entry.android_info?.certificate_hash) === signer.sha1);
-  const webIds = new Set(oauth.filter(entry => entry.client_type === 3).map(entry => entry.client_id));
-  const [googleServerClientId] = webIds;
-  const androidApiKey = client?.api_key?.[0]?.current_key;
-  if (sdk.project_info?.project_id !== projectId || sdk.project_info?.project_number !== projectNumber
-      || !androidClient || webIds.size !== 1 || !new RegExp('^' + projectNumber + '-[0-9a-z]+\\.apps\\.googleusercontent\\.com$').test(googleServerClientId)
-      || !/^AIza[0-9A-Za-z_-]{35}$/.test(androidApiKey ?? '')) {
-    throw new Error('Firebase SDK configuration is missing the matching Android and Google web OAuth clients.');
+  const { firebase: config, googleAndroidSigners } = parseHostedAndroidSdkConfig(sdk, betaPackage, app.appId);
+  if (!googleAndroidSigners.includes(signer.sha1)) {
+    throw new Error('Firebase SDK configuration is missing the beta APK signer’s Google OAuth client.');
   }
   console.log('Verified the beta APK package, signer registration, and Google OAuth configuration.');
   if (!values['verify-only']) {
@@ -104,11 +101,11 @@ try {
       adb(['install', '-r', apk], { timeout: 120_000 });
       console.log('Installed the beta APK on the selected device.');
     }
-    provisionDevice(adb, { projectId, androidAppId: app.appId, androidApiKey, googleServerClientId }, signer, temp);
+    provisionDevice(adb, config, signer, temp);
     reopenBeta(adb);
     const secret = await readAppCheckDebugSecret(adb, betaPackage);
     const status = await verifyDeviceAppCheck({
-      projectId, projectNumber, appId: app.appId, apiKey: androidApiKey,
+      projectId, projectNumber, appId: app.appId, apiKey: config.androidApiKey,
       secret, register: values['register-app-check'], accessToken,
     });
     if (status === 'registration-required') {

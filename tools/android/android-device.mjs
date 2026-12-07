@@ -1,10 +1,21 @@
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 export const packageIds = { demo: 'io.quantifiedself.mobilepoc', beta: 'io.quantifiedself.mobilepoc.live' };
 export const mainActivity = 'io.quantifiedself.mobilepoc.MainActivity';
 export const androidSdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? join(homedir(), 'Library/Android/sdk');
+export const androidBuildTools = join(androidSdk, 'build-tools/37.0.0');
+export const androidBuildDirectory = 'android-build';
+export const androidArtifactDirectory = androidBuildDirectory + '/artifacts';
+
+export function normalizeCertificateFingerprint(value) {
+  return String(value ?? '').replaceAll(':', '').toLowerCase();
+}
+
+export function resolveAndroidInputPath(path, invocationDirectory = process.env.INIT_CWD ?? process.cwd()) {
+  return resolve(invocationDirectory, path);
+}
 
 export function getAndroidDevice(requested = process.env.ANDROID_SERIAL) {
   const adb = join(androidSdk, 'platform-tools/adb');
@@ -17,9 +28,8 @@ export function getAndroidDevice(requested = process.env.ANDROID_SERIAL) {
 }
 
 export function inspectApk(apk) {
-  const tools = join(androidSdk, 'build-tools/37.0.0');
-  const manifest = execFileSync(join(tools, 'aapt'), ['dump', 'badging', apk], { encoding: 'utf8' });
-  const signer = execFileSync(join(tools, 'apksigner'), ['verify', '--print-certs', apk], { encoding: 'utf8' });
+  const manifest = execFileSync(join(androidBuildTools, 'aapt'), ['dump', 'badging', apk], { encoding: 'utf8' });
+  const signer = execFileSync(join(androidBuildTools, 'apksigner'), ['verify', '--print-certs', apk], { encoding: 'utf8' });
   const packageInfo = manifest.match(/^package: name='([a-z0-9._]+)' versionCode='([0-9]+)'/mi);
   const versionCode = Number(packageInfo?.[2]);
   const sha1 = [...signer.matchAll(/certificate SHA-1 digest: ([a-f0-9]{40})$/gmi)];
