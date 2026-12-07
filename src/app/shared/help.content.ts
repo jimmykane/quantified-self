@@ -1361,9 +1361,9 @@ Support may occasionally add complimentary calendar months to an existing paid m
 
 During gifted time, the subscription page shows **Complimentary extension** instead of an ordinary trial label. The optional notification email states the plan, gifted time, and new access date; internal admin notes are never included.
 
-## Complimentary Pro for former Basic members
+## Complimentary Pro access
 
-If your Basic membership was migrated, **Membership** shows the expiry of your complimentary Pro access. Your remaining paid, trial, or gifted time is included, followed by three calendar months of Pro. There is no automatic charge or renewal. Your account returns to free Starter at expiry, when you can choose to buy Pro.
+If your membership moved to complimentary Pro, **Membership** shows the expiry. The move preserves any remaining paid, trial, or gifted time and adds three calendar months of Pro. There is no automatic charge or renewal. Your account returns to free Starter at expiry, when you can choose to buy Pro.
 
 ## Cancellation and grace period
 
