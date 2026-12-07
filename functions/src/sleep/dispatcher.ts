@@ -25,7 +25,6 @@ import {
     isCurrentSleepQueueRevision,
 } from './queue-revision';
 import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
-import { SleepDispatchReconciliationTelemetry } from './dispatch-telemetry';
 import { observeHealthSleepQueue, recordHealthSleepDispatch, recordHealthSleepUnavailable } from './monitoring';
 
 const MAX_SLEEP_SYNC_QUEUE_SCAN = 500;
@@ -210,7 +209,6 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
     dispatched: number;
     skippedRecent: number;
 }> {
-    const telemetry = new SleepDispatchReconciliationTelemetry();
     const [pendingSleepTasks, pendingGarminHealthBackfillTasks] = await Promise.all([
         getCloudTaskQueueDepthForQueue(config.cloudtasks.sleepSyncQueue, true),
         getCloudTaskQueueDepthForQueue(config.cloudtasks.garminHealthBackfillQueue, true),
@@ -219,11 +217,11 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
     if (pendingSleepTasks >= MAX_PENDING_TASKS
         && pendingGarminHealthBackfillTasks >= MAX_PENDING_TASKS) {
         logger.info('[SleepSyncDispatcher] Both task queues are at capacity; skipping dispatch reconciliation.');
-        return telemetry.complete({
+        return {
             inspected: 0,
             dispatched: 0,
             skippedRecent: 0,
-        });
+        };
     }
 
     const availableSleepSlots = Math.max(0, MAX_PENDING_TASKS - pendingSleepTasks);
@@ -240,17 +238,13 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
             ? await scanSleepSyncQueueTaskClass('garmin_health_backfill')
             : []),
     ];
-    telemetry.setScannedTaskClasses({
-        sleepSync: availableSleepSlots > 0,
-        garminHealthBackfill: availableGarminHealthBackfillSlots > 0,
-    });
 
     if (!scannedDocs.length) {
-        return telemetry.complete({
+        return {
             inspected: 0,
             dispatched: 0,
             skippedRecent: 0,
-        });
+        };
     }
 
     const candidates = scannedDocs
@@ -284,7 +278,6 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
                 provider,
                 providerUserId: toNonEmptyString(data.providerUserId),
                 type: data.type,
-                measurements: telemetry.inspect({ provider, type: data.type, dateCreated: data.dateCreated }, nowMs),
             };
         })
         .sort((left, right) => {
@@ -307,21 +300,17 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
             && garminHealthBackfillDispatched >= availableGarminHealthBackfillSlots) {
             break;
         }
-        const measurements = candidate.measurements;
-        measurements.considered += 1;
 
         // Legacy task identity falls back to the exact dateCreated value. Do
         // not normalize malformed values into a synthetic timestamp: the
         // worker would reject that task as stale while leaving the bad row
         // eligible for dispatch forever.
         if (candidate.dateCreated === null) {
-            measurements.skippedInvalidDate += 1;
             await deleteSleepSyncCandidateBeforeDispatch(candidate.doc, 'invalid dateCreated');
             continue;
         }
 
         if (!candidate.isUndispatched && !candidate.isStale) {
-            measurements.skippedRecent += 1;
             skippedRecent += 1;
             continue;
         }
@@ -331,7 +320,6 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
             if ((isGarminHealthBackfill
                     && garminHealthBackfillDispatched >= availableGarminHealthBackfillSlots)
                 || (!isGarminHealthBackfill && sleepDispatched >= availableSleepSlots)) {
-                measurements.skippedCapacity += 1;
                 continue;
             }
             if (!(await shouldDispatchSleepSyncCandidate(
@@ -340,7 +328,6 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
                 candidate.provider,
                 candidate.providerUserId,
             ))) {
-                measurements.skippedGuard += 1;
                 continue;
             }
 
@@ -362,18 +349,15 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
             );
             if (!wasTaskEnqueued) {
                 recordHealthSleepDispatch(candidate.doc.data(), 'failed');
-                measurements.unconfirmed += 1;
                 logger.info(`[SleepSyncDispatcher] Task not enqueued for ${candidate.doc.id}; leaving dispatch marker unchanged.`);
                 continue;
             }
-            measurements.enqueueConfirmed += 1;
             const userIDForMarker = candidate.userID || (
                 candidate.provider && candidate.providerUserId
                     ? await resolveFirebaseUserIDForSleepDispatchCandidate(candidate.provider, candidate.providerUserId)
                     : null
             );
             if (!userIDForMarker) {
-                measurements.notMarked += 1;
                 await deleteSleepSyncCandidateBeforeDispatch(candidate.doc, 'provider user no longer resolves to a local token before dispatch marker');
                 continue;
             }
@@ -390,13 +374,8 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
                 }),
             });
             if (markerResult !== QueueDispatchMarkerResult.Marked) {
-                measurements.notMarked += 1;
                 continue;
             }
-            measurements.markedDispatched += 1;
-            if (candidate.needsLeaseRecovery) measurements.markedLeaseRecovery += 1;
-            else if (candidate.isStale) measurements.markedStaleRecovery += 1;
-            else measurements.markedUndispatched += 1;
             dispatched += 1;
             if (isGarminHealthBackfill) {
                 garminHealthBackfillDispatched += 1;
@@ -405,16 +384,15 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
             }
         } catch (error) {
             recordHealthSleepDispatch(candidate.doc.data(), 'failed');
-            measurements.errors += 1;
             logger.error(`[SleepSyncDispatcher] Failed to dispatch queue item ${candidate.doc.id}`, error);
         }
     }
 
-    return telemetry.complete({
+    return {
         inspected: candidates.length,
         dispatched,
         skippedRecent,
-    });
+    };
 }
 
 export const dispatchSleepSyncQueue = functions.region('europe-west2').runWith({
@@ -424,7 +402,12 @@ export const dispatchSleepSyncQueue = functions.region('europe-west2').runWith({
 }).pubsub.schedule(QUEUE_SCHEDULE).onRun(async () => {
     let backfillDepth: number | undefined;
     try {
-        await reconcileSleepSyncQueueDispatches(Date.now(), depth => { backfillDepth = depth; });
+        const totals = await reconcileSleepSyncQueueDispatches(Date.now(), depth => { backfillDepth = depth; });
+        try {
+            logger.info('[SleepSyncDispatcher] Reconciliation completed', totals);
+        } catch {
+            // Summary logging must not fail a completed reconciliation.
+        }
         recordHealthSleepDispatch(undefined, 'completed');
     } catch (error) {
         recordHealthSleepDispatch(undefined, 'failed');
