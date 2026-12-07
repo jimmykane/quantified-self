@@ -44,26 +44,27 @@ function readPublicMapboxToken() {
   return token;
 }
 
-const dist = join(root, 'dist');
-const lock = join(dist, '.android-build-lock');
-mkdirSync(dist, { recursive: true });
+const buildDirectory = 'android-build';
+const lock = join(root, buildDirectory, '.build-lock');
+mkdirSync(join(root, buildDirectory), { recursive: true });
 try {
   mkdirSync(lock);
 } catch (error) {
   if (error.code !== 'EEXIST') throw error;
-  throw new Error('Another Android build owns dist/.android-build-lock.');
+  throw new Error('Another Android build owns android-build/.build-lock.');
 }
 
 try {
   const token = readPublicMapboxToken();
   writeFileSync(join(root, 'src/environments/mapbox-token.android.ts'),
     'export const mapboxAccessToken = ' + JSON.stringify(token) + ';\n', { mode: 0o600 });
-  const output = 'dist/android-' + profile;
+  const output = buildDirectory + '/web/' + profile;
   const config = profile === 'demo' ? 'android-demo' : 'android-beta';
   run(process.execPath, [join(root, 'node_modules/@angular/cli/bin/ng.js'),
     'build', '--configuration=' + config, '--output-path=' + output]);
 
-  const web = join(root, output, 'browser');
+  const webDir = output + '/browser';
+  const web = join(root, webDir);
   if (token && !readdirSync(web).some(file => file.endsWith('.js') && readFileSync(join(web, file), 'utf8').includes(token))) {
     throw new Error('Angular output is missing the selected public Mapbox token.');
   }
@@ -71,12 +72,12 @@ try {
     if (!existsSync(join(web, asset))) throw new Error('Missing Mapbox asset ' + asset);
   }
   console.log('Verified the Android web bundle and Mapbox worker assets.');
-  if (!webOnly) buildApk(web);
+  if (!webOnly) buildApk(web, webDir);
 } finally {
   rmSync(lock, { recursive: true, force: true });
 }
 
-function buildApk(web) {
+function buildApk(web, webDir) {
   const android = join(root, 'android');
   const assets = join(android, 'app/build/qs-assets', profile);
   rmSync(assets, { recursive: true, force: true });
@@ -84,7 +85,7 @@ function buildApk(web) {
   cpSync(web, join(assets, 'public'), { recursive: true });
   const config = JSON.parse(readFileSync(join(root, 'capacitor.config.json'), 'utf8'));
   config.appId = packageName;
-  config.webDir = 'dist/android-' + profile + '/browser';
+  config.webDir = webDir;
   if (profile === 'demo') {
     config.appName = 'Quantified Self Dev';
     config.loggingBehavior = 'debug';
@@ -112,7 +113,7 @@ function buildApk(web) {
   ], android);
   const suffix = release ? '-unsigned' : '';
   const compiled = join(android, 'app/build/outputs/apk', profile, buildType, 'app-' + profile + '-' + buildType + suffix + '.apk');
-  const artifact = join(dist, 'android-artifacts', profile);
+  const artifact = join(root, buildDirectory, 'artifacts', profile);
   const name = 'quantified-self-' + profile + '.apk';
   mkdirSync(artifact, { recursive: true });
   const apk = join(artifact, name);

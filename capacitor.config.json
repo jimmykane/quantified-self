@@ -1,7 +1,7 @@
 {
   "appId": "io.quantifiedself.mobilepoc.live",
   "appName": "Quantified Self Beta",
-  "webDir": "dist/android-beta/browser",
+  "webDir": "android-build/web/beta/browser",
   "loggingBehavior": "none",
   "plugins": {
     "PushNotifications": { "presentationOptions": ["alert"] }

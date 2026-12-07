@@ -42,7 +42,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-demo-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
-          path: dist/android-artifacts/demo/
+          path: android-build/artifacts/demo/
           if-no-files-found: error
           retention-days: 14
 

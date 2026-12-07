@@ -43,7 +43,7 @@ npm ci --prefix tools/android
 npm --prefix tools/android run android -- --profile demo --install --device emulator-5554
 ```
 
-The runner reads the public Mapbox token from `src/environments/mapbox-token.local.ts` in the primary checkout. Set `QS_MOBILE_MAPBOX_TOKEN_FILE` to load a different local public-token file. Demo builds with an empty token show a basemap status on Activity Details. The runner verifies the selected token and the Mapbox worker and CSS assets. Generated web assets, APKs and local provisioning files are excluded from Git.
+The runner reads the public Mapbox token from `src/environments/mapbox-token.local.ts` in the primary checkout. Set `QS_MOBILE_MAPBOX_TOKEN_FILE` to load a different local public-token file. Demo builds with an empty token show a basemap status on Activity Details. The runner verifies the selected token and the Mapbox worker and CSS assets. Generated web assets, APKs and local provisioning files are excluded from Git. Android bundles and APKs use `android-build/` so rebuilding the web app leaves them available.
 
 The checked-in wrapper pins Gradle 9.4.1 and verifies its distribution checksum. The build uses Android Gradle Plugin 9.2.1 with the same version applied to the Capacitor library. For a cached offline build on the Mac, set `QS_ANDROID_GRADLE_9_4` to the absolute path of the installed Gradle 9.4.1 executable.
 
@@ -59,7 +59,7 @@ Use the persistent local debug keystore for APK updates. Connect your phone by a
 npm --prefix tools/android run android -- --profile beta
 ```
 
-The APK, checksum and build metadata are under `dist/android-artifacts/beta`. The app uses the configured local public Mapbox token and connects to hosted Firebase Auth, Firestore, Storage, Remote Config, and deployed Functions over the internet, like `npm run start:functions:prod`. It reuses the web app's navigation, editing, upload, and subscription access rules. Firebase Auth and App Check provide credentials for protected requests. Changes made in the beta APK affect the signed-in account's hosted data.
+The APK, checksum and build metadata are under `android-build/artifacts/beta`. The app uses the configured local public Mapbox token and connects to hosted Firebase Auth, Firestore, Storage, Remote Config, and deployed Functions over the internet, like `npm run start:functions:prod`. It reuses the web app's navigation, editing, upload, and subscription access rules. Firebase Auth and App Check provide credentials for protected requests. Changes made in the beta APK affect the signed-in account's hosted data.
 
 The app's bundled content runs at `https://localhost`. Shared links and billing return URLs use `https://beta.quantified-self.io`. The packaged app receives updates through APK installs. See [connecting providers](#connecting-providers) for browser authorization and [Android notification registration](#android-notification-registration) for the beta push flow.
 
@@ -163,7 +163,7 @@ Protect the key and its backups before giving anyone a build they will need to u
 npm --prefix tools/android run android -- --profile distribution
 ```
 
-The runner writes the APK, file checksum, and metadata into `dist/android-artifacts/distribution`.
+The runner writes the APK, file checksum, and metadata into `android-build/artifacts/distribution`.
 It verifies the release variant, package, version code and certificate SHA-256, and matches the certificate
 SHA-1 to the Android Google OAuth entry in the supplied Firebase SDK configuration. Use
 `--install --device <serial>` to install and launch on a selected device. After Firebase is ready, install a

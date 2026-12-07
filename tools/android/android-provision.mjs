@@ -60,7 +60,7 @@ function reopenBeta(adb) {
 
 const temp = mkdtempSync(join(tmpdir(), 'qs-android-beta-'));
 try {
-  const apk = values.apk ?? join(root, 'dist/android-artifacts/beta/quantified-self-beta.apk');
+  const apk = values.apk ?? join(root, 'android-build/artifacts/beta/quantified-self-beta.apk');
   const signer = inspectApk(apk);
   if (signer.packageName !== betaPackage) throw new Error('Select the beta APK.');
   const apps = firebase('apps:list', 'ANDROID');

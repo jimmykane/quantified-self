@@ -26,7 +26,7 @@ test('PR Android artifacts use the demo profile and least-privilege checkout', (
   assert.ok(sdk.run.startsWith('"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" '));
   assert.ok(android.jobs.apk.steps.some(step => step.run === 'npm --prefix tools/android run android -- --profile demo'));
   const upload = android.jobs.apk.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
-  assert.equal(upload.with.path, 'dist/android-artifacts/demo/');
+  assert.equal(upload.with.path, 'android-build/artifacts/demo/');
   assert.ok(android.jobs['firebase-smoke'].steps.some(step =>
     step.run?.includes('--project demo-qs-mobile --config firebase.android-demo.json')
     && step.run.includes('node tools/android/seed.mjs --smoke')));

@@ -4,6 +4,7 @@ yarn-error.log
 
 # compiled output
 /dist
+/android-build/
 /tmp
 /out-tsc
 
