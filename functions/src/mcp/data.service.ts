@@ -218,6 +218,7 @@ import {
   getActivityChartDataFromSources,
   getUnsupportedActivityChartMetrics,
   listActivityChartMetrics,
+  type ActivityStreamCatalogVersion,
   MCP_ACTIVITY_CHART_MAX_SOURCE_FILES,
 } from './activity-chart.service';
 import {
@@ -6411,8 +6412,8 @@ export function createMcpDataService(
         activityTypes,
       };
     },
-    listActivityChartMetrics(activityType?: string, includeEndurance = false) {
-      return listActivityChartMetrics(activityType, includeEndurance);
+    listActivityChartMetrics(activityType?: string, version: ActivityStreamCatalogVersion = 1) {
+      return listActivityChartMetrics(activityType, version);
     },
     async listMetrics(input: ListMetricsInput): Promise<ListMetricsResult> {
       const rawLimit = Math.floor(input.limit || 50);
