@@ -1,5 +1,6 @@
 package io.quantifiedself.mobilepoc;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.util.Base64;
@@ -32,11 +33,10 @@ import com.google.firebase.auth.OAuthCredential;
 import com.google.firebase.auth.OAuthProvider;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.appcheck.FirebaseAppCheck;
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory;
-import java.io.File;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.SecureRandom;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -49,8 +49,15 @@ public final class HostedFirebasePlugin extends Plugin {
     private Provisioning provisioning;
 
     record Provisioning(String appId, String apiKey, String clientId) {
-        static Provisioning read(File file) throws IOException, JSONException {
-            JSONObject json = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        static Provisioning read(Context context) throws IOException, JSONException {
+            StringBuilder contents = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    HostedFirebaseProfile.openSetup(context), StandardCharsets.UTF_8))) {
+                for (String line; (line = reader.readLine()) != null;) {
+                    contents.append(line);
+                }
+            }
+            JSONObject json = new JSONObject(contents.toString());
             String app = json.getString("androidAppId");
             String key = json.getString("androidApiKey");
             String client = json.getString("googleServerClientId");
@@ -86,7 +93,7 @@ public final class HostedFirebasePlugin extends Plugin {
         if (!allowFromApp(call)) return false;
         try {
             if (provisioning == null) {
-                provisioning = Provisioning.read(new File(getContext().getFilesDir(), "hosted-firebase.json"));
+                provisioning = Provisioning.read(getContext());
             }
             return true;
         } catch (IOException | JSONException error) {
@@ -102,6 +109,16 @@ public final class HostedFirebasePlugin extends Plugin {
         } else if (MainActivity.isProviderReturnLink(intent)) {
             notifyListeners("providerReturnLinkAvailable", new JSObject(), true);
         }
+    }
+
+    @PluginMethod
+    public void appPackageName(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (!allowFromApp(call)) return;
+            JSObject result = new JSObject();
+            result.put("packageName", getContext().getPackageName());
+            call.resolve(result);
+        });
     }
 
     @PluginMethod
@@ -331,7 +348,7 @@ public final class HostedFirebasePlugin extends Plugin {
         }
         FirebaseApp app = FirebaseApp.initializeApp(getContext(), provisioning.firebaseOptions(), APP_NAME);
         FirebaseAppCheck appCheck = FirebaseAppCheck.getInstance(app);
-        appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance());
+        appCheck.installAppCheckProviderFactory(HostedFirebaseProfile.appCheckProvider());
         return app;
     }
 }

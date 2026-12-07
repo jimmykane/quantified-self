@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { androidBetaAppCheckToken, getAndroidBetaAppCheck, prepareAndroidBeta, signInToAndroidBeta, signInWithAndroidGitHub } from './android-beta';
+import { androidBetaAppCheckToken, getAndroidBetaAppCheck, getAndroidPackageName, prepareAndroidBeta, signInToAndroidBeta, signInWithAndroidGitHub } from './android-beta';
 
 const sdk = vi.hoisted(() => ({
   app: {},
@@ -61,6 +61,14 @@ describe('Android beta sign-in boundary', () => {
     await expect(prepareAndroidBeta()).rejects.toThrow('Android Firebase setup required');
     expect(native).not.toHaveBeenCalled();
     expect(sdk.getAuth).not.toHaveBeenCalled();
+  });
+
+  it('uses the installed application ID for Android email links', async () => {
+    native.mockResolvedValueOnce({ packageName: 'io.quantifiedself.distributionfixture' });
+    await expect(getAndroidPackageName()).resolves.toBe('io.quantifiedself.distributionfixture');
+    expect(native).toHaveBeenCalledWith('HostedFirebase', 'appPackageName', {});
+    native.mockResolvedValueOnce({ packageName: 'io.quantifiedself/app' });
+    await expect(getAndroidPackageName()).rejects.toThrow('invalid application ID');
   });
 
   it('waits for App Check before exposing the restored session', async () => {

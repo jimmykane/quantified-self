@@ -1,5 +1,6 @@
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { inspectApk } from './android-device.mjs';
+import { verifyReleaseApk } from './android-device.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -16,10 +17,10 @@ if (!values.apk || !values['package-id'] || !expectedSigner || !/^[a-f0-9]{64}$/
   throw new Error('Supply --apk, --package-id, --version-code, and --signer-sha256.');
 }
 
-const identity = inspectApk(values.apk);
-if (identity.debuggable) throw new Error('The APK is debuggable.');
-if (identity.packageName !== values['package-id']) throw new Error('APK package ID does not match.');
-if (identity.versionCode !== expectedVersion) throw new Error('APK version code does not match.');
-if (identity.signerSha256 !== expectedSigner) throw new Error('APK signing certificate SHA-256 does not match.');
-
+const apk = resolve(process.env.INIT_CWD ?? process.cwd(), values.apk);
+const identity = verifyReleaseApk(apk, {
+  packageName: values['package-id'],
+  versionCode: expectedVersion,
+  signerSha256: expectedSigner,
+});
 console.log(JSON.stringify(identity, null, 2));

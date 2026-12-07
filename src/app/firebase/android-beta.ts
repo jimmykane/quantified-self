@@ -34,6 +34,14 @@ async function callNative(method: string, options = {}): Promise<NativeResult> {
   return (await nativeBridge().nativePromise!('HostedFirebase', method, options)) ?? {};
 }
 
+export async function getAndroidPackageName(): Promise<string> {
+  const { packageName } = await callNative('appPackageName');
+  if (typeof packageName !== 'string' || !/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(packageName)) {
+    throw new Error('Android Firebase returned an invalid application ID.');
+  }
+  return packageName;
+}
+
 export async function androidBetaAppCheckToken(forceRefresh = false): Promise<{ token: string; expireTimeMillis: number }> {
   const { token, expireTimeMillis } = await callNative('appCheckToken', { forceRefresh });
   if (typeof token !== 'string' || !token || typeof expireTimeMillis !== 'number'

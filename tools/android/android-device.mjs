@@ -35,3 +35,12 @@ export function inspectApk(apk) {
     signerSha256: sha256[0][1].toLowerCase(),
   };
 }
+
+export function verifyReleaseApk(apk, expected) {
+  const identity = inspectApk(apk);
+  if (identity.debuggable) throw new Error('The APK is debuggable.');
+  if (identity.packageName !== expected.packageName) throw new Error('APK package ID does not match.');
+  if (identity.versionCode !== expected.versionCode) throw new Error('APK version code does not match.');
+  if (identity.signerSha256 !== expected.signerSha256) throw new Error('APK signing certificate SHA-256 does not match.');
+  return identity;
+}

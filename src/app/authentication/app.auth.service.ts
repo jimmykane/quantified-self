@@ -1,4 +1,4 @@
-import { clearAndroidBetaGoogleSession, getAndroidGitHubCredential, getAndroidGoogleCredential, isAndroidBeta, signInToAndroidBeta, signInWithAndroidGitHub } from 'app/firebase/android-beta';
+import { clearAndroidBetaGoogleSession, getAndroidGitHubCredential, getAndroidGoogleCredential, getAndroidPackageName, isAndroidBeta, signInToAndroidBeta, signInWithAndroidGitHub } from 'app/firebase/android-beta';
 import type { ActionCodeSettings } from 'firebase/auth';
 import { AuthSessionCleanupService } from '../services/auth-session-cleanup.service';
 import { inject, Injectable } from '@angular/core';
@@ -177,11 +177,12 @@ export class AppAuthService {
   async sendEmailLink(email: string, returnUrl?: string | null) {
     const redirectSource = returnUrl === undefined ? this.redirectUrl : returnUrl;
     const sanitizedReturnUrl = sanitizeLocalAuthRedirectUrl(redirectSource);
-    const actionCodeSettings = this.buildActionCodeSettings(true, sanitizedReturnUrl);
     let attempt: AppCheckOperationAttempt | undefined;
     try { attempt = this.appCheckDiagnostics.beginOperation(); } catch { /* Diagnostics must not gate sign-in. */ }
 
     try {
+      const packageName = isAndroidBeta ? await getAndroidPackageName() : undefined;
+      const actionCodeSettings = this.buildActionCodeSettings(true, sanitizedReturnUrl, packageName);
       await sendSignInLinkToEmail(this.auth, email, actionCodeSettings);
       try {
         if (attempt) this.appCheckDiagnostics.reportOperationSucceeded('email-link-send', attempt);
@@ -370,16 +371,18 @@ export class AppAuthService {
     return parsedLoginUrl.toString();
   }
 
-  private buildActionCodeSettings(handleCodeInApp: boolean, returnUrl?: string | null): ActionCodeSettings {
+  private buildActionCodeSettings(
+    handleCodeInApp: boolean, returnUrl?: string | null, androidPackageName?: string,
+  ): ActionCodeSettings {
     const actionCodeSettings: ActionCodeSettings = {
       url: this.getLoginActionUrl(returnUrl)
     };
 
     if (handleCodeInApp) {
       actionCodeSettings.handleCodeInApp = true;
-      if (isAndroidBeta) {
+      if (androidPackageName) {
         // Firebase generates the Android link on the project's default Hosting domain.
-        actionCodeSettings.android = { packageName: 'io.quantifiedself.mobilepoc.live', installApp: false };
+        actionCodeSettings.android = { packageName: androidPackageName, installApp: false };
         return actionCodeSettings;
       }
     }

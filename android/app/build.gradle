@@ -7,6 +7,10 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def releasePackageId = providers.gradleProperty('qsReleasePackageId')
+def releaseVersionCode = providers.gradleProperty('qsReleaseVersionCode')
+def releaseVersionName = providers.gradleProperty('qsReleaseVersionName')
+
 android {
     namespace = "io.quantifiedself.mobilepoc"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -36,11 +40,23 @@ android {
             dimension 'backend'
             applicationIdSuffix '.live'
         }
+        distribution {
+            dimension 'backend'
+            applicationId releasePackageId.getOrElse('io.quantifiedself.unconfigured')
+            versionCode releaseVersionCode.map { it.toInteger() }.getOrElse(1)
+            versionName releaseVersionName.getOrElse('unconfigured')
+        }
     }
     sourceSets {
         main.assets.srcDirs = []
         demo.assets.srcDirs = [layout.buildDirectory.dir('qs-assets/demo')]
         beta.assets.srcDirs = [layout.buildDirectory.dir('qs-assets/beta')]
+        distribution.assets.srcDirs = [layout.buildDirectory.dir('qs-assets/distribution')]
+        [beta, distribution].each { hosted ->
+            hosted.java.srcDir 'src/hosted/java'
+            hosted.res.srcDir 'src/hosted/res'
+            hosted.manifest.srcFile 'src/hosted/AndroidManifest.xml'
+        }
     }
     buildTypes {
         release {
@@ -51,8 +67,13 @@ android {
 }
 
 androidComponents {
-    beforeVariants(selector().withBuildType('release')) { variant ->
-        variant.enable = false
+    beforeVariants(selector().all()) { variant ->
+        if (variant.flavorName == 'distribution') {
+            variant.enable = variant.buildType == 'release' && releasePackageId.isPresent()
+                && releaseVersionCode.isPresent() && releaseVersionName.isPresent()
+        } else {
+            variant.enable = variant.buildType == 'debug'
+        }
     }
 }
 
@@ -62,13 +83,16 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    betaImplementation project(':capacitor-push-notifications')
-    betaImplementation 'com.google.firebase:firebase-messaging:25.0.1'
-    betaImplementation 'com.google.firebase:firebase-auth:25.0.0'
-    betaImplementation 'androidx.credentials:credentials:1.6.0'
-    betaImplementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
-    betaImplementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    ['betaImplementation', 'distributionImplementation'].each { configuration ->
+        add(configuration, project(':capacitor-push-notifications'))
+        add(configuration, 'com.google.firebase:firebase-messaging:25.0.1')
+        add(configuration, 'com.google.firebase:firebase-auth:25.0.0')
+        add(configuration, 'androidx.credentials:credentials:1.6.0')
+        add(configuration, 'androidx.credentials:credentials-play-services-auth:1.6.0')
+        add(configuration, 'com.google.android.libraries.identity.googleid:googleid:1.1.1')
+    }
     betaImplementation 'com.google.firebase:firebase-appcheck-debug:20.1.0'
+    distributionImplementation 'com.google.firebase:firebase-appcheck-playintegrity:20.1.0'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

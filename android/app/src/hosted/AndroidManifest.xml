@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <application android:name="io.quantifiedself.mobilepoc.BetaApplication">
+    <application android:name="io.quantifiedself.mobilepoc.HostedApplication">
         <activity android:name="io.quantifiedself.mobilepoc.MainActivity">
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

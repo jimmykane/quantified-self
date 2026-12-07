@@ -133,6 +133,54 @@ With a separately approved live test, verify a single backgrounded Android alert
 Also verify permission denial, web disable, sign-out and switch behavior before using the Android transport for
 additional notification categories.
 
+## Build a signed distribution APK
+
+The `distribution` profile builds the hosted beta Angular bundle with the release application ID and a
+non-debuggable Android build. The native Firebase configuration ships in the APK, and the WebView waits for
+a Play Integrity App Check token before restoring Firebase Auth. Installation uses the same package and signing
+certificate for every update. Give each update a higher version code.
+
+### Signing and Firebase inputs
+
+Use Node 24 and the SDK from the demo setup. Supply the following environment variables for the build command.
+Keep the signing key, password files and local configuration in a private directory outside all Git checkouts.
+Protect the key and its backups before giving anyone a build they will need to upgrade.
+
+| Variable | Value |
+| --- | --- |
+| `QS_RELEASE_PACKAGE_ID` | Approved distribution application ID |
+| `QS_RELEASE_VERSION_CODE` | Positive Android version code |
+| `QS_RELEASE_SIGNER_SHA256` | Public SHA-256 fingerprint of the app signing certificate |
+| `QS_RELEASE_FIREBASE_CONFIG` | Path to the Firebase Android `google-services.json` for the package in `quantified-self-io`, downloaded after registering the signing certificate's SHA-1 |
+| `QS_RELEASE_KEYSTORE` | Path to the app signing keystore |
+| `QS_RELEASE_KEY_ALIAS` | App signing key alias |
+| `QS_RELEASE_KEYSTORE_PASSWORD_FILE` | Path to a private, single-line keystore password file |
+| `QS_RELEASE_KEY_PASSWORD_FILE` | Path to the key password file when it differs from the keystore password |
+| `QS_MOBILE_MAPBOX_TOKEN_FILE` | Path to the local public Mapbox token file when using a custom location |
+
+```sh
+npm --prefix tools/android run android -- --profile distribution
+```
+
+The runner writes the APK, file checksum, and metadata into `dist/android-artifacts/distribution`.
+It verifies the release variant, package, version code and certificate SHA-256, and matches the certificate
+SHA-1 to the Android Google OAuth entry in the supplied Firebase SDK configuration. Use
+`--install --device <serial>` to install and launch on a selected device. After Firebase is ready, install a
+second build signed with the same key and verify that the signed-in session restores.
+
+### Enable and verify App Check
+
+Reserve the package in Play Console once the organization account is available. Link the Firebase project
+in Play Console's **App integrity** section and register the Android app and signer SHA-256 with Firebase App
+Check. For an outside-Play-only launch, Firebase documents device integrity with the app recognition and licensing
+requirements off. Review the settings for both distribution channels before the Play rollout, and verify
+App Check on a certified physical phone for each channel before distributing. [Firebase Play Integrity setup](https://firebase.google.com/docs/app-check/android/play-integrity-provider).
+
+For the first hosted build, verify Google sign-in, session restore, Dashboard, Activities, an activity chart,
+and a protected deployed Functions request. Email and provider callbacks need App Links associations for the
+distribution package and signer. Android's notification self-test also requires the backend to recognize the
+distribution Firebase app ID. Track the Play signing and upload work in the [Play release ticket draft](android-play-release-ticket.md).
+
 ## PR APKs and Play release
 
 The Android tooling can verify a release APK against its expected package, version code and public signing
