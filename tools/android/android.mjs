@@ -4,6 +4,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { readBuildMetadata } from '../angular-build.mjs';
 import {
   androidArtifactDirectory, androidBuildDirectory, androidSdk, getAndroidDevice, inspectApk, mainActivity,
   packageIds, resolveAndroidInputPath,
@@ -57,6 +58,7 @@ try {
 }
 
 try {
+  const buildMetadata = release ? readBuildMetadata() : null;
   const token = readPublicMapboxToken();
   writeFileSync(join(root, 'src/environments/mapbox-token.android.ts'),
     'export const mapboxAccessToken = ' + JSON.stringify(token) + ';\n', { mode: 0o600 });
@@ -74,12 +76,12 @@ try {
     if (!existsSync(join(web, asset))) throw new Error('Missing Mapbox asset ' + asset);
   }
   console.log('Verified the Android web bundle and Mapbox worker assets.');
-  if (!webOnly) buildApk(web, webDir);
+  if (!webOnly) buildApk(web, webDir, buildMetadata);
 } finally {
   rmSync(lock, { recursive: true, force: true });
 }
 
-function buildApk(web, webDir) {
+function buildApk(web, webDir, buildMetadata) {
   const android = join(root, 'android');
   const assets = join(android, 'app/build/qs-assets', profile);
   rmSync(assets, { recursive: true, force: true });
@@ -134,10 +136,12 @@ function buildApk(web, webDir) {
     if (signature.packageName !== packageName) throw new Error('APK package does not match the selected profile.');
     copyFileSync(compiled, apk);
   }
-  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const metadata = buildMetadata ?? {
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
+  };
   const sha256 = createHash('sha256').update(readFileSync(apk)).digest('hex');
   writeFileSync(join(artifact, name + '.sha256'), sha256 + '  ' + name + '\n');
-  writeFileSync(join(artifact, 'build.json'), JSON.stringify({ profile, commit, sha256, ...signature }, null, 2) + '\n');
+  writeFileSync(join(artifact, 'build.json'), JSON.stringify({ profile, ...metadata, sha256, ...signature }, null, 2) + '\n');
   console.log(apk);
   if (!install) return;
 

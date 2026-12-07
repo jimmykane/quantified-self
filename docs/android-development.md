@@ -165,6 +165,7 @@ npm --prefix tools/android run android -- --profile distribution
 ```
 
 The runner writes the APK, file checksum, and metadata into `android-build/artifacts/distribution`.
+The metadata records the Git commit and whether the checkout contained uncommitted changes when the build started.
 It verifies the release variant, package, version code and certificate SHA-256, and matches the certificate
 SHA-1 to the Android Google OAuth entry in the supplied Firebase SDK configuration. Use
 `--install --device <serial>` to install and launch on a selected device. After Firebase is ready, install a
