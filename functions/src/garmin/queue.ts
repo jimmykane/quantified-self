@@ -34,7 +34,7 @@ import { shouldSkipQueueWorkForDeletedUser } from '../queue/user-deletion-skip';
 import { resolveProviderImportEventID } from '../queue/provider-event-id';
 import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
 import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
-import { skipVerifiedProviderFITCopy } from '../shared/provider-fit-copy';
+import { skipVerifiedGarminRecordingCopy } from '../shared/provider-fit-copy';
 import {
   deferWorkoutQueueItemForTokenRefreshContention,
 } from '../queue/token-refresh-contention';
@@ -561,7 +561,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
     }
     if (isActivityIdentityConflict(e)) {
       if (importedEventID) {
-        const copy = await skipVerifiedProviderFITCopy(queueItem, firebaseUserID, importedEventID, result);
+        const copy = await skipVerifiedGarminRecordingCopy(queueItem, firebaseUserID, importedEventID, result);
         if (copy !== null) return copy;
       }
       return moveToDeadLetterQueue(queueItem, e, bulkWriter, e.code);

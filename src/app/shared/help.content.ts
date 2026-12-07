@@ -1642,6 +1642,8 @@ The picker starts with the latest two calendar years selected. You can expand it
 
 Garmin delivers imported activities separately after accepting history requests.
 
+If Garmin sends a copy of a walk already imported from Suunto, **Connections → Garmin** can show **Activity already imported** with the activity time and the reason. Quantified Self keeps the saved Suunto workout and your edits.
+
 While Garmin activity history is being requested, another request is blocked. Closing the dialog does not cancel the request; reopening it shows the current running state. If another tab started the request before the status arrived, the duplicate request shows a wait message. Once Garmin accepts a batch, the usual **30-day cooldown** applies while activities continue arriving from Garmin.
 
 Manual Garmin activity imports run in the background through the same request processing as history selected when connecting. **Requesting Garmin history** means requests are being submitted in batches; temporary failures retry from the unfinished batch. **History requested** means submission finished. Garmin delivers activities separately; this status does not confirm that every activity has arrived. Use **History import** in Connections for progress, permission guidance and **Retry failed imports**. The selected range and **30-day cooldown** still apply.

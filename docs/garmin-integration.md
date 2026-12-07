@@ -108,6 +108,23 @@ Only `processWorkoutTask` needs approved deployment; replay/failed-job removal r
 Monitoring is **covered/unchanged** by the existing committed skip and worker-attempt signals; no new resource or label.
 The existing Help and already-imported outcome remain applicable; no frontend or MCP contract change is needed.
 
+### Verified TCX copies of Suunto walks
+
+After a Garmin activity identity conflict, the same verifier can recognize one Garmin Running TCX lap as a copy of
+one saved Suunto Walking FIT session. It requires the already selected event and one generation-pinned original.
+Both files must share the same start, complete ordered sample timestamps, varying identical heart rate, and closely
+aligned GPS. The verifier allows one second of timer and end-time difference and up to 2% aggregate distance drift.
+It requires at least 120 points, limits GPS deviation to 20 metres per point, and requires at least half the points
+to agree within 0.1 metres. A same-start recording with insufficient evidence follows the existing conflict path.
+
+A confirmed match commits `cross_provider_duplicate` and the latest reason shown in **Connections → Garmin** in one
+transaction. The user sees the activity time and why QS kept the saved Suunto workout. Only the existing owner-readable
+Garmin connection document receives the reason and time. The verifier reuses the event, activity, deletion, queue and
+provider lifecycle checks, and reads one bounded original only for a conflict candidate. Ordinary imports add no
+reads or writes. The saved source, activities, edits, Training controls and outbound sends are untouched.
+Monitoring is **covered/unchanged** under the existing committed `skipped` and `dead_lettered` outcomes. Release
+`processWorkoutTask` and the frontend after separate approval. No MCP or Training contract is affected.
+
 ### Health worker diagnostics
 
 Daily heart-rate normalization keeps the inclusive sample interval from zero through the declared

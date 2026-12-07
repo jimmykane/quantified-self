@@ -7,6 +7,7 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { ServiceSyncingStateComponent } from '../../shared/service-syncing-state/service-syncing-state.component';
+import { StatusInfoComponent } from '../../shared/status-info/status-info.component';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
@@ -39,6 +40,7 @@ import { of, Subject } from 'rxjs';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '@shared/activity-sync-routes';
 import { ServiceConnectionStatusComponent } from '../service-connection-status/service-connection-status.component';
 import { buildSuuntoServiceConnectionViewModel } from '../../../helpers/suunto-service-connection.helper';
+import { RecordedHistoryStartService } from '../../../services/recorded-history-start.service';
 
 const ACTIVITY_SYNC_ALLOWLISTED_UID = 'test-user-uid';
 
@@ -133,6 +135,7 @@ describe('ServicesGarminComponent', () => {
         mockUserService = {
             user: vi.fn(() => ({ uid: 'test-user-uid' })),
             isAdmin: vi.fn(),
+            isPro: vi.fn(() => false),
             requestAndSetCurrentUserGarminAPIAccessToken: vi.fn(),
             getCurrentUserServiceTokenAndRedirectURI: vi.fn(),
             getServiceToken: vi.fn().mockReturnValue(of([])),
@@ -148,7 +151,7 @@ describe('ServicesGarminComponent', () => {
         };
 
         await TestBed.configureTestingModule({
-            declarations: [ServicesGarminComponent, ServiceSyncingStateComponent, ServiceConnectionStatusComponent, HapticTapDirective],
+            declarations: [ServicesGarminComponent, ServiceSyncingStateComponent, ServiceConnectionStatusComponent, HapticTapDirective, StatusInfoComponent],
             imports: [
                 GarminPermissionsComponent,
                 MatIconTestingModule,
@@ -176,6 +179,11 @@ describe('ServicesGarminComponent', () => {
                 { provide: AppEventService, useValue: {} },
                 { provide: AppAuthService, useValue: { user$: { pipe: () => ({ subscribe: () => { } }) } } },
                 { provide: AppUserService, useValue: mockUserService },
+                { provide: RecordedHistoryStartService, useValue: {
+                    firstSleepDate: vi.fn().mockResolvedValue(null),
+                    firstHealthDate: vi.fn().mockResolvedValue(null),
+                    lastReportedGarminSleepCutoff: vi.fn().mockResolvedValue(null),
+                } },
                 { provide: AppHapticsService, useValue: haptics },
                 { provide: AppWindowService, useValue: { currentDomain: 'http://localhost', windowRef: { location: { href: '' } } } },
                 { provide: AppDeepLinkService, useValue: { openGarminConnectApp: vi.fn() } },
@@ -197,6 +205,29 @@ describe('ServicesGarminComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('explains a verified Garmin duplicate when the connection metadata reports it', async () => {
+        const account = { providerUserId: 'garmin-account', permissions: ['ACTIVITY_EXPORT'] };
+        const base = { connectionState: 'connected', connectionAccounts: [account] };
+        const meta = new Subject<typeof base & { lastGarminActivityDuplicate?: { reason: string; activityStartMs: number } }>();
+        mockUserService.getUserMetaForService.mockReturnValue(meta);
+        component.showAdvancedTools = false;
+        component.user = { uid: 'owner', settings: {} } as typeof component.user;
+        await component.ngOnChanges();
+        meta.next(base);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).not.toContain('Activity already imported');
+
+        meta.next({ ...base, lastGarminActivityDuplicate: { reason: 'matched_suunto_recording', activityStartMs: Date.UTC(2026, 0, 1) } });
+        fixture.detectChanges();
+
+        const notice = fixture.nativeElement.querySelector('app-status-info[role="status"]');
+        expect(notice?.textContent).toContain('Activity already imported');
+        expect(notice?.textContent).toContain('matched a workout already imported from Suunto');
+        expect(notice?.textContent).toContain('kept the saved Suunto workout and your edits');
+        expect(haptics.selection).not.toHaveBeenCalled();
+        expect(haptics.success).not.toHaveBeenCalled();
     });
 
     it('uses one authoritative metadata snapshot even when the old token stream would say disconnected', async () => {

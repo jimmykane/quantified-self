@@ -3,21 +3,22 @@ import { Readable } from 'node:stream';
 import { FitBaseType as T, FitEncoder } from 'fit-file-parser';
 import { Timestamp } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { isRetainedHikeFITCopy, skipVerifiedProviderFITCopy } from './provider-fit-copy';
+import { isRetainedHikeFITCopy, skipVerifiedGarminRecordingCopy } from './provider-fit-copy';
+import { isRetainedSuuntoWalkTCXCopy, readGarminRunningTCX } from './garmin-tcx-copy';
 import { withHistoryExecution } from '../connection-history/context';
 import type { HistoryExecution } from '../connection-history/execution';
 
 const state = vi.hoisted(() => ({
   docs: new Map<string, { data: Record<string, unknown>; version: number }>(),
   activities: [] as Array<{ id: string; data: Record<string, unknown>; version: number }>,
-  read: vi.fn(), update: vi.fn(), deleted: false,
+  read: vi.fn(), update: vi.fn(), set: vi.fn(), deleted: false,
 }));
 vi.mock('firebase-admin', () => ({
   firestore: () => ({ doc: (path: string) => ref(path), collection: (path: string) => query(path),
     getAll: async (...refs: Array<{ path: string }>) => refs.map(snapshot),
     runTransaction: async (work: (tx: unknown) => Promise<unknown>) => work({
       get: async (target: { path: string; isQuery?: boolean }) => target.isQuery ? children() : snapshot(target),
-      getAll: async (...refs: Array<{ path: string }>) => refs.map(snapshot), update: state.update,
+      getAll: async (...refs: Array<{ path: string }>) => refs.map(snapshot), update: state.update, set: state.set,
     }),
   }),
   storage: () => ({ bucket: () => ({ name: 'test-bucket', file: state.read }) }),
@@ -105,11 +106,73 @@ describe('retained FIT copy evidence', () => {
   });
 });
 
+const walkPoints = 180;
+const walkEndMs = +start + walkPoints * 1_000;
+const latSemicircles = (i: number) => 100_000_000 + i * 230;
+const lonSemicircles = 200_000_000;
+const degrees = (semicircles: number) => semicircles * 180 / 2 ** 31;
+const heartRateAt = (i: number, constant = false) => 100 + (constant ? 0 : i % 24);
+
+function walkFIT(constantHeartRate = false) {
+  const encoder = new FitEncoder();
+  const time = FitEncoder.toFitTimestamp(start);
+  encoder.writeMessage(0, [{ number: 0, size: 1, baseType: T.Enum, value: 4 }]);
+  for (let i = 0; i < walkPoints; i++) encoder.writeMessage(20, [
+    { number: 253, size: 4, baseType: T.Uint32, value: time + i },
+    { number: 0, size: 4, baseType: T.Sint32, value: latSemicircles(i) },
+    { number: 1, size: 4, baseType: T.Sint32, value: lonSemicircles },
+    { number: 3, size: 1, baseType: T.Uint8, value: heartRateAt(i, constantHeartRate) },
+  ], 1);
+  encoder.writeMessage(18, [
+    { number: 2, size: 4, baseType: T.Uint32, value: time },
+    { number: 253, size: 4, baseType: T.Uint32, value: time + walkPoints },
+    { number: 5, size: 1, baseType: T.Enum, value: 11 }, // Walking
+    { number: 8, size: 4, baseType: T.Uint32, value: walkPoints * 1_000 },
+    { number: 9, size: 4, baseType: T.Uint32, value: 36_000 },
+  ], 2);
+  return Buffer.from(encoder.close());
+}
+
+function runTCX(kind?: 'time' | 'heartRate' | 'gps' | 'parallelRoute' | 'missingSample' | 'constantHeartRate' | 'distance' | 'sport') {
+  const track = Array.from({ length: walkPoints }, (_, i) => {
+    if (kind === 'missingSample' && i === 65) return '';
+    const time = new Date(+start + i * 1_000 + (kind === 'time' && i === 65 ? 500 : 0));
+    const drift = kind === 'gps' && i === 65 ? 0.0003 : kind === 'parallelRoute' || i > 120 ? 0.00009 : 0;
+    const heartRate = heartRateAt(i, kind === 'constantHeartRate') + Number(kind === 'heartRate' && i === 65);
+    return `<Trackpoint><Time>${time.toISOString()}</Time><Position><LatitudeDegrees>${degrees(latSemicircles(i)) + drift}</LatitudeDegrees><LongitudeDegrees>${degrees(lonSemicircles)}</LongitudeDegrees></Position><HeartRateBpm><Value>${heartRate}</Value></HeartRateBpm><DistanceMeters>${i * 2}</DistanceMeters></Trackpoint>`;
+  }).join('');
+  return `<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="${kind === 'sport' ? 'Other' : 'Running'}"><Lap StartTime="${start.toISOString()}"><TotalTimeSeconds>${walkPoints - 1}</TotalTimeSeconds><DistanceMeters>${kind === 'distance' ? 400 : 366}</DistanceMeters><Track>${track}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+}
+
+describe('Garmin TCX copy of a Suunto walk', () => {
+  const window = { startMs: +start, endMs: walkEndMs };
+  it('accepts a changed sport when all sample times and heart rates match and the GPS differences are bounded', async () => {
+    const incoming = readGarminRunningTCX(runTCX());
+    expect(incoming).not.toBeNull();
+    expect(await isRetainedSuuntoWalkTCXCopy(walkFIT(), incoming!, window)).toBe(true);
+  });
+
+  it.each(['time', 'heartRate', 'gps', 'parallelRoute', 'missingSample', 'constantHeartRate', 'distance'] as const)(
+    'keeps the %s case unresolved', async kind => {
+      const incoming = readGarminRunningTCX(runTCX(kind));
+      expect(incoming).not.toBeNull();
+      expect(await isRetainedSuuntoWalkTCXCopy(walkFIT(kind === 'constantHeartRate'), incoming!, window)).toBe(false);
+    });
+
+  it('requires the expected sport, well-formed TCX and an intact FIT', async () => {
+    expect(readGarminRunningTCX(runTCX('sport'))).toBeNull();
+    expect(readGarminRunningTCX('<TrainingCenterDatabase><Activity>')).toBeNull();
+    const fit = walkFIT();
+    fit[32] ^= 1;
+    expect(await isRetainedSuuntoWalkTCXCopy(fit, readGarminRunningTCX(runTCX())!, window)).toBe(false);
+  });
+});
+
 describe('verified provider copy completion', () => {
   const parent = 'users/owner/events/event';
   const queue = { id: 'job', ref: ref('garminAPIActivityQueue/job'), userID: 'provider', firebaseUserID: 'owner',
     dateCreated: 1000, activityFileID: 'file', activityFileType: 'FIT', callbackURL: 'private-callback', token: 'private-token' };
-  const run = () => skipVerifiedProviderFITCopy(queue as never, 'owner', 'event', fixture({ incoming: true }));
+  const run = () => skipVerifiedGarminRecordingCopy(queue as never, 'owner', 'event', fixture({ incoming: true }));
   beforeEach(() => {
     vi.clearAllMocks(); state.docs.clear(); state.deleted = false;
     state.docs.set(queue.ref.path, { version: 1, data: { ...queue, processed: false } });
@@ -135,6 +198,34 @@ describe('verified provider copy completion', () => {
     }));
     expect(state.update.mock.calls.every(([r]) => r.path === queue.ref.path)).toBe(true);
     expect(state.read).toHaveBeenCalledWith(`${parent}/original.fit`, { generation: '123' });
+    expect(state.set).not.toHaveBeenCalled();
+  });
+  it.each([false, true])('preserves the Suunto walk and commits the user notice with the skip only while current (stale=%s)', async stale => {
+    const tcxQueue = { ...queue, activityFileType: 'TCX' };
+    const connectionPath = `users/owner/meta/${ServiceNames.GarminAPI}`;
+    state.docs.set(queue.ref.path, { version: 1, data: { ...tcxQueue, processed: false } });
+    state.docs.set(connectionPath, { version: 1, data: { connectionState: 'connected', providerUserId: 'provider' } });
+    state.activities = [{ id: 'walk', version: 1, data: { type: 'Walking', startDate: start, endDate: new Date(walkEndMs),
+      creator: { name: 'Owner watch name' }, ascentCorrection: { value: 20 } } }];
+    const before = structuredClone({ event: state.docs.get(parent), training: state.docs.get(`${parent}/metaData/trainingLoad`), legs: state.activities });
+    state.read.mockReturnValue({ createReadStream: () => {
+      if (stale) state.docs.get(connectionPath)!.version++;
+      return Readable.from([walkFIT()]);
+    } });
+
+    expect(await skipVerifiedGarminRecordingCopy(tcxQueue as never, 'owner', 'event', runTCX())).toBe(stale ? 'FAILED' : 'PROCESSED');
+    expect({ event: state.docs.get(parent), training: state.docs.get(`${parent}/metaData/trainingLoad`), legs: state.activities }).toEqual(before);
+    if (stale) {
+      expect(state.set).not.toHaveBeenCalled();
+      expect(state.update).not.toHaveBeenCalled();
+    } else {
+      expect(state.update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: queue.ref.path }), expect.objectContaining({
+        processed: true, resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: 'event',
+      }));
+      expect(state.set).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: connectionPath }), {
+        lastGarminActivityDuplicate: { reason: 'matched_suunto_recording', activityStartMs: +start },
+      }, { merge: true });
+    }
   });
   it.each(['source', 'activity', 'provider', 'pending', 'connection', 'root', 'queue', 'token', 'revision', 'start', 'deletion'])('does not change queue state after a concurrent %s change', async kind => {
     state.read.mockReturnValue({ createReadStream: () => {
@@ -194,7 +285,7 @@ describe('verified provider copy completion', () => {
     if (kind === 'pending-disconnect') state.docs.set('garminAPITokens/owner', { version: 1, data: { disconnectState: 'disconnect_pending' } });
     const attempt = { ...queue, ...(kind === 'wrong-owner' ? { firebaseUserID: 'other' } : {}),
       ...(kind === 'wrong-queue' ? { ref: ref('other/job') } : {}) };
-    expect(await skipVerifiedProviderFITCopy(attempt as never, 'owner', 'event', fixture({ incoming: true }))).toBeNull();
+    expect(await skipVerifiedGarminRecordingCopy(attempt as never, 'owner', 'event', fixture({ incoming: true }))).toBeNull();
     expect(state.read).not.toHaveBeenCalled(); expect(state.update).not.toHaveBeenCalled();
   });
 });

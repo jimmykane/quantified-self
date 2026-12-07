@@ -11,6 +11,8 @@ import { readActivitySourceIdentity } from '../../../shared/activity-source-iden
 import { getActivitySourceWindow } from './activity-identity-matcher';
 import { savedActivityIdentity } from './activity-source-binding';
 import { assertHistoryWrite } from '../connection-history/context';
+import { isRetainedSuuntoWalkTCXCopy, readGarminRunningTCX } from './garmin-tcx-copy';
+import type { ServiceConnectionMetaFields } from '../../../shared/service-connection';
 
 const MAX_COPY_BYTES = 8 * 1024 * 1024;
 type Fields = Record<string, unknown>;
@@ -83,10 +85,13 @@ export async function isRetainedHikeFITCopy(retained: Buffer, incoming: Buffer, 
 }
 
 /** Called only after Garmin source preparation aborted with an identity conflict, before any source write. */
-export async function skipVerifiedProviderFITCopy(queue: GarminAPIActivityQueueItemInterface,
+export async function skipVerifiedGarminRecordingCopy(queue: GarminAPIActivityQueueItemInterface,
   uid: string, eventID: string, incoming: unknown): Promise<QueueResult.Processed | QueueResult.Failed | null> {
-  if (queue.activityFileType !== 'FIT' || !queue.ref || queue.ref.parent.id !== 'garminAPIActivityQueue'
-    || queue.firebaseUserID !== uid || !Buffer.isBuffer(incoming) || !incoming.length || incoming.length > MAX_COPY_BYTES) return null;
+  if (!queue.ref || queue.ref.parent.id !== 'garminAPIActivityQueue' || queue.firebaseUserID !== uid) return null;
+  const fit = queue.activityFileType === 'FIT' && Buffer.isBuffer(incoming) && incoming.length > 0 && incoming.length <= MAX_COPY_BYTES ? incoming : null;
+  const tcx = queue.activityFileType === 'TCX' && typeof incoming === 'string' && Buffer.byteLength(incoming) <= MAX_COPY_BYTES
+    ? readGarminRunningTCX(incoming) : null;
+  if (!fit && !tcx) return null;
   const db = admin.firestore(), path = `users/${uid}/events/${eventID}`;
   const refs = [db.doc(path), db.doc(`${path}/metaData/trainingLoad`), ...[
     ServiceNames.SuuntoApp, ServiceNames.GarminAPI, ServiceNames.COROSAPI, ServiceNames.WahooAPI,
@@ -95,23 +100,25 @@ export async function skipVerifiedProviderFITCopy(queue: GarminAPIActivityQueueI
   const activities = db.collection(`users/${uid}/activities`).where('eventID', '==', eventID)
     .select('type', 'sourceIdentity', 'startDate', 'endDate').limit(3);
   const [snapshots, children] = await Promise.all([db.getAll(...refs), activities.get()]);
-  const [parent, load, suunto, ...others] = snapshots;
+  const [parent, load, suunto, garmin, coros, wahoo, connectionSnapshot, rootSnapshot] = snapshots;
   const windows = children.docs.map(s => getActivitySourceWindow(savedActivityIdentity(s)));
   const data = parent.data(), source = data && retainedSourceReferences(data);
   const original = source?.length === 1 ? source[0] : null;
   const bucket = admin.storage().bucket();
   if (!parent.exists || data?.isMerge || data?.benchmarkSourceWritePending || load.data()?.sourceWritePending
     || load.data()?.sourceFirstImport || !isSameProviderRecording(suunto.data(), { ...suunto.data(), serviceName: ServiceNames.SuuntoApp })
-    || others.slice(0, 3).some(s => s.exists) || !children.docs.length || children.docs.length > 2 || windows.some(w => !w)
-    || children.docs.some(s => (readActivitySourceIdentity(s.data().sourceIdentity, s.id)?.importedType ?? s.data().type) !== 'Hiking')
+    || [garmin, coros, wahoo].some(s => s.exists) || !children.docs.length || children.docs.length > (tcx ? 1 : 2) || windows.some(w => !w)
+    || children.docs.some(s => (readActivitySourceIdentity(s.data().sourceIdentity, s.id)?.importedType ?? s.data().type) !== (tcx ? 'Walking' : 'Hiking'))
     || typeof original?.path !== 'string' || !original.path.startsWith(`${path}/`) || !/\.fit$/i.test(original.path)
     || typeof original.generation !== 'string' || !/^\d+$/.test(original.generation)
     || original.bucket && original.bucket !== bucket.name) return null;
-  const connection = snapshots[6].data(), root = snapshots[7].data();
-  if (connection?.connectionState && connection.connectionState !== 'connected'
+  const connection = connectionSnapshot.data(), root = rootSnapshot.data();
+  if ((tcx || connection?.connectionState) && connection?.connectionState !== 'connected'
     || connection?.providerUserId && connection.providerUserId !== queue.userID
     || Array.isArray(connection?.connectionAccounts) && !connection.connectionAccounts.some(a => a.providerUserId === queue.userID)
     || root?.disconnectState === 'disconnect_pending') return null;
+  const start = time(data?.startDate);
+  if (tcx && (tcx.startMs !== start || windows[0]?.startMs !== start)) return null;
   let retained: Buffer;
   try {
     const chunks: Buffer[] = [];
@@ -127,11 +134,13 @@ export async function skipVerifiedProviderFITCopy(queue: GarminAPIActivityQueueI
     if ((error as { code?: unknown })?.code === 404) return null;
     throw new Error('Could not read the retained FIT for copy verification.');
   }
-  if (!(await isRetainedHikeFITCopy(retained, incoming, time(data?.startDate), windows as Array<{ startMs: number; endMs: number }>))) return null;
+  const verified = tcx && windows[0] ? await isRetainedSuuntoWalkTCXCopy(retained, tcx, windows[0])
+    : !!fit && await isRetainedHikeFITCopy(retained, fit, start, windows as Array<{ startMs: number; endMs: number }>);
+  if (!verified) return null;
   const completion = { resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: eventID };
   const result = await updateQueueItemIfUserActive({
     queueItemDocument: queue.ref, queueItemId: queue.id, userID: uid,
-    phase: 'verified_fit_copy', logPrefix: 'ProviderFITCopy', actionDescription: 'verified copy completion', cleanupOnDeletedUser: false,
+    phase: 'verified_recording_copy', logPrefix: 'ProviderRecordingCopy', actionDescription: 'verified copy completion', cleanupOnDeletedUser: false,
     updateData: { processed: true, processedAt: Date.now(), ...completion, callbackURL: FieldValue.delete(), token: FieldValue.delete() },
     isCurrent: current => current.processed !== true && current.dateCreated === queue.dateCreated
       && current.firebaseUserID === uid && current.userID === queue.userID && current.activityFileID === queue.activityFileID
@@ -146,6 +155,10 @@ export async function skipVerifiedProviderFITCopy(queue: GarminAPIActivityQueueI
       return fresh.every((s, i) => unchanged(snapshots[i], s)) && legs.docs.length === children.docs.length
         && children.docs.every(old => legs.docs.some(current => old.id === current.id && unchanged(old, current)));
     },
+    writeRelatedState: tcx ? tx => {
+      const notice = { reason: 'matched_suunto_recording', activityStartMs: start } satisfies ServiceConnectionMetaFields['lastGarminActivityDuplicate'];
+      tx.set(connectionSnapshot.ref, { lastGarminActivityDuplicate: notice }, { merge: true });
+    } : undefined,
   });
   if (result === QueueItemUserGuardedUpdateResult.Updated) recordImportCompletion(queue.ref.parent.id, completion);
   return result === QueueItemUserGuardedUpdateResult.NotCurrent ? QueueResult.Failed : QueueResult.Processed;

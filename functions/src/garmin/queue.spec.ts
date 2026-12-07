@@ -35,7 +35,7 @@ const {
     mockGetServiceConnectionMeta,
     mockUpdateQueueItemIfUserActive,
     mockRecordImportCompletion,
-    mockSkipVerifiedProviderFITCopy,
+    mockSkipVerifiedGarminRecordingCopy,
 } = vi.hoisted(() => {
     class MockTerminalServiceAuthError extends Error {
         readonly name = 'TerminalServiceAuthError';
@@ -77,7 +77,7 @@ const {
         mockGetServiceConnectionMeta: vi.fn(),
         mockUpdateQueueItemIfUserActive: vi.fn(),
         mockRecordImportCompletion: vi.fn(),
-        mockSkipVerifiedProviderFITCopy: vi.fn().mockResolvedValue(null),
+        mockSkipVerifiedGarminRecordingCopy: vi.fn().mockResolvedValue(null),
     };
 });
 
@@ -96,7 +96,7 @@ vi.mock('../queue/import-monitoring', async importOriginal => ({
     recordImportCompletion: mockRecordImportCompletion,
 }));
 
-vi.mock('../shared/provider-fit-copy', () => ({ skipVerifiedProviderFITCopy: mockSkipVerifiedProviderFITCopy }));
+vi.mock('../shared/provider-fit-copy', () => ({ skipVerifiedGarminRecordingCopy: mockSkipVerifiedGarminRecordingCopy }));
 
 vi.mock('../tokens', () => ({
     getTokenData: mockGetTokenData,
@@ -247,7 +247,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
         mockShouldSkipQueueWorkForDeletedUser.mockResolvedValue(false);
         mockGetServiceConnectionMeta.mockReset().mockResolvedValue(null);
         mockUpdateQueueItemIfUserActive.mockResolvedValue('updated');
-        mockSkipVerifiedProviderFITCopy.mockReset().mockResolvedValue(null);
+        mockSkipVerifiedGarminRecordingCopy.mockReset().mockResolvedValue(null);
 
         // Default: Mock Where returning Get
         mockWhere.mockReturnValue({ get: mockGet, limit: vi.fn().mockReturnValue({ get: mockGet }) });
@@ -1437,15 +1437,17 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             expect(mockIncreaseRetryCountForQueueItem).not.toHaveBeenCalled();
         });
 
-        it.each(['PROCESSED', 'FAILED'])('uses the guarded FIT-copy outcome %s without a second terminal write', async outcome => {
+        it.each([['FIT', 'PROCESSED'], ['TCX', 'PROCESSED'], ['TCX', 'FAILED']] as const)(
+            'uses the guarded %s copy outcome %s without a second terminal write', async (fileType, outcome) => {
+            const source = fileType === 'FIT' ? new ArrayBuffer(8) : '<TrainingCenterDatabase/>';
+            queueItem.activityFileType = fileType;
+            mockRequestGet.mockResolvedValueOnce(source);
             mockSetEvent.mockRejectedValueOnce(new ActivityIdentityConflictError());
-            mockSkipVerifiedProviderFITCopy.mockResolvedValueOnce(outcome);
+            mockSkipVerifiedGarminRecordingCopy.mockResolvedValueOnce(outcome);
 
             await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe(outcome);
 
-            expect(mockSkipVerifiedProviderFITCopy).toHaveBeenCalledExactlyOnceWith(
-                queueItem, firebaseUserID, 'event-id', expect.any(ArrayBuffer),
-            );
+            expect(mockSkipVerifiedGarminRecordingCopy).toHaveBeenCalledExactlyOnceWith(queueItem, firebaseUserID, 'event-id', source);
             expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();
             expect(mockUpdateToProcessed).not.toHaveBeenCalled();
             expect(mockRetainGarminFITWorkoutReferences).not.toHaveBeenCalled();

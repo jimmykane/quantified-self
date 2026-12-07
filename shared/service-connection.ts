@@ -80,6 +80,8 @@ export interface ServiceConnectionMetaFields {
   /** Garmin's server-owned lower bound for automatic recorded-activity sending. */
   activitySyncCutoffMs?: number;
   connectionHistoryImport?: ConnectionHistoryStatusProjection;
+  /** Latest verified Garmin duplicate, visible only to the connection owner. */
+  lastGarminActivityDuplicate?: { reason: 'matched_suunto_recording'; activityStartMs: number };
   /** Creation time of the latest manual history run claimed for a completion alert. */
   historyNotificationRunCreatedAtMs?: number;
   connectionState?: ServiceConnectionState | null;

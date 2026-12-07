@@ -117,6 +117,14 @@
       </button>
     </div>
 
+    @if (serviceMeta?.lastGarminActivityDuplicate; as duplicate) {
+      @if (duplicate.reason === 'matched_suunto_recording') {
+      <app-status-info type="info" title="Activity already imported" role="status">
+        The Garmin activity from {{ duplicate.activityStartMs | date:'short' }} matched a workout already imported from Suunto.
+        Quantified Self kept the saved Suunto workout and your edits.
+      </app-status-info>
+      }
+    }
     }
     <app-garmin-permissions [accounts]="user ? serviceTokens : undefined" [loading]="isLoading"></app-garmin-permissions>
     <ng-container [ngTemplateOutlet]="garminPermissionUpdateGuidance"></ng-container>

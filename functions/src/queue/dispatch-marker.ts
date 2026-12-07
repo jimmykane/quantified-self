@@ -39,6 +39,8 @@ export interface UpdateQueueItemIfUserActiveParams {
         db: admin.firestore.Firestore,
         transaction: admin.firestore.Transaction,
     ) => Promise<boolean>;
+    /** Write related state only when the guarded transition can commit. */
+    writeRelatedState?: (transaction: admin.firestore.Transaction) => void;
     /**
      * Disable the generic post-transaction cleanup when the caller must use a
      * provider/revision-specific atomic delete. Defaults to true.
@@ -167,6 +169,7 @@ export async function updateQueueItemIfUserActive(
             return QueueItemUserGuardedUpdateResult.NotCurrent;
         }
 
+        params.writeRelatedState?.(transaction);
         await Promise.resolve(transaction.update(params.queueItemDocument, params.updateData));
         return QueueItemUserGuardedUpdateResult.Updated;
     });

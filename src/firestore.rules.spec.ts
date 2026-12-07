@@ -1575,6 +1575,9 @@ describe('Firestore Security Rules', () => {
                         providerUserId: 'display-account',
                         connectedAtMs: 1_700_000_000_000,
                     }],
+                    ...(serviceName === 'Garmin API' ? {
+                        lastGarminActivityDuplicate: { reason: 'matched_suunto_recording', activityStartMs: 1_700_000_000_000 },
+                    } : {}),
                 });
             });
 
@@ -1584,6 +1587,11 @@ describe('Firestore Security Rules', () => {
             await assertFails(testEnv.authenticatedContext(userId).firestore().doc(path).update({
                 connectionAccounts: [],
             }));
+            if (serviceName === 'Garmin API') {
+                await assertFails(testEnv.authenticatedContext(userId).firestore().doc(path).update({
+                    lastGarminActivityDuplicate: { reason: 'matched_suunto_recording', activityStartMs: 0 },
+                }));
+            }
         });
     });
 
