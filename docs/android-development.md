@@ -185,7 +185,10 @@ gcloud recaptcha keys create --project=quantified-self-io \
 In Firebase **App Check**, register the distribution app with **reCAPTCHA Enterprise** and its Android site
 key. Use the default token lifetime and risk threshold for the first phone test. The native provider uses this
 key to obtain App Check tokens for the WebView through the existing Capacitor bridge. This flow uses Firebase
-and Google Cloud and can be tested while Play Console access is pending. [Firebase Android App Check setup](https://firebase.google.com/docs/app-check/android/recaptcha-enterprise-provider).
+and Google Cloud and can be tested while Play Console access is pending. Firebase lists the Android provider
+as Preview. Verify the signed distribution APK on a physical Android phone because attestation can reject
+emulators. Use the private [beta APK](#build-and-provision-the-beta-apk) for hosted data on an emulator or the
+[demo APK](#build-and-run-the-demo-apk) for local Firebase data. [Firebase Android App Check setup](https://firebase.google.com/docs/app-check/android/recaptcha-enterprise-provider).
 
 For the first hosted build, verify Google sign-in, session restore, Dashboard, Activities, an activity chart,
 and a protected deployed Functions request. Email and provider callbacks need App Links associations for the
