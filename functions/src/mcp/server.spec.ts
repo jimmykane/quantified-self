@@ -404,6 +404,18 @@ describe('MCP HTTP scope enforcement', () => {
     })).toEqual([MCP_OAUTH_SCOPES.MeasurementsRead]);
   });
 
+  it.each([
+    ['list_activity_chart_metrics_v3', {}],
+    ['get_activity_samples_v3', {}],
+    ['get_activity_chart_data_v3', { includeLocation: false }],
+    ['get_activity_chart_data_v3', { includeLocation: true }],
+  ] as const)('checks v3 request scopes before dispatch for %s %j', (name, args) => {
+    expect(requiredScopesForRequest({ method: 'tools/call', params: { name, arguments: args } })).toEqual([
+      MCP_OAUTH_SCOPES.ActivityDetailsRead,
+      ...('includeLocation' in args && args.includeLocation ? [MCP_OAUTH_SCOPES.ActivityLocationRead] : []),
+    ]);
+  });
+
   it('authorizes detailed samples with the existing Activity details grant', () => {
     expect(requiredScopesForRequest({method: 'tools/call', params: {name: 'get_activity_samples'}}))
       .toEqual([MCP_OAUTH_SCOPES.ActivityDetailsRead]);
@@ -847,11 +859,14 @@ describe('MCP HTTP scope enforcement', () => {
     await expect(listToolNames([MCP_OAUTH_SCOPES.ActivityDetailsRead])).resolves.toEqual([
       'get_activity_chart_data',
       'get_activity_chart_data_v2',
+      'get_activity_chart_data_v3',
       'get_activity_samples',
       'get_activity_samples_v2',
+      'get_activity_samples_v3',
       'list_activities',
       'list_activity_chart_metrics',
       'list_activity_chart_metrics_v2',
+      'list_activity_chart_metrics_v3',
       'list_activity_jumps',
       'list_activity_laps',
       'list_activity_swim_lengths',
@@ -865,15 +880,18 @@ describe('MCP HTTP scope enforcement', () => {
     ])).resolves.toEqual([
       'get_activity_chart_data',
       'get_activity_chart_data_v2',
+      'get_activity_chart_data_v3',
       'get_activity_metrics',
       'get_activity_overview',
       'get_activity_samples',
       'get_activity_samples_v2',
+      'get_activity_samples_v3',
       'get_training_impact',
       'get_training_metric',
       'list_activities',
       'list_activity_chart_metrics',
       'list_activity_chart_metrics_v2',
+      'list_activity_chart_metrics_v3',
       'list_activity_jumps',
       'list_activity_laps',
       'list_activity_swim_lengths',
@@ -909,11 +927,14 @@ describe('MCP HTTP scope enforcement', () => {
       'find_activities_near_location',
       'get_activity_chart_data',
       'get_activity_chart_data_v2',
+      'get_activity_chart_data_v3',
       'get_activity_samples',
       'get_activity_samples_v2',
+      'get_activity_samples_v3',
       'list_activities',
       'list_activity_chart_metrics',
       'list_activity_chart_metrics_v2',
+      'list_activity_chart_metrics_v3',
       'list_activity_jumps',
       'list_activity_laps',
       'list_activity_swim_lengths',
@@ -930,11 +951,14 @@ describe('MCP HTTP scope enforcement', () => {
       'find_activities_near_location',
       'get_activity_chart_data',
       'get_activity_chart_data_v2',
+      'get_activity_chart_data_v3',
       'get_activity_samples',
       'get_activity_samples_v2',
+      'get_activity_samples_v3',
       'list_activities',
       'list_activity_chart_metrics',
       'list_activity_chart_metrics_v2',
+      'list_activity_chart_metrics_v3',
       'list_activity_jumps',
       'list_activity_laps',
       'list_activity_swim_lengths',
@@ -1617,7 +1641,8 @@ describe('MCP HTTP scope enforcement', () => {
       await client.connect(clientTransport);
       const instructions = client.getInstructions() || '';
       expect(instructions).toContain('Use existing activity summaries for ordinary workout overviews');
-      expect(instructions).toContain('Use get_activity_chart_data for a visual overview');
+      expect(instructions).toContain('Use a bounded chart for a visual overview');
+      expect(instructions).toContain('Use the newest advertised activity chart catalog');
       expect(instructions).not.toContain('For an activity overview use get_activity_chart_data');
       expect(instructions.includes('Use get_activity_overview before granular activity reads')).toBe(includeMetrics);
       const sampleTool = (await client.listTools()).tools.find(tool => tool.name === 'get_activity_samples');

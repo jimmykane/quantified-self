@@ -1,6 +1,6 @@
 import { activityStreamSeriesSchema } from './activity-stream.schema';
 import { z } from 'zod';
-import { MCP_ACTIVITY_CHART_METRICS, MCP_ACTIVITY_STREAM_METRICS, ChartMetricDefinition } from './activity-stream.service';
+import { MCP_ACTIVITY_CHART_METRICS, MCP_ACTIVITY_STREAM_METRICS, MCP_ACTIVITY_STREAM_METRICS_V3, ChartMetricDefinition } from './activity-stream.service';
 import { MCP_ACTIVITY_SAMPLES_LIMITS as limits } from './activity-samples.service';
 
 const offset = z.number().int().min(0).max(limits.maxOffsetSeconds);
@@ -23,7 +23,7 @@ function sampleSchema(metrics: readonly ChartMetricDefinition[], compact = false
     series: z.array(compact ? activityStreamSeriesSchema({
       sourceSampleCount: offset, missingSampleCount: rowCount,
       values: z.array(z.number().nullable()).max(limits.maxRows),
-    }) : z.union(variants)).min(1).max(4),
+    }, metrics) : z.union(variants)).min(1).max(4),
     nextCursor: z.string().min(1).max(512).nullable(),
   }).superRefine((value, context) => {
     const {range, page} = value;
@@ -45,3 +45,4 @@ function sampleSchema(metrics: readonly ChartMetricDefinition[], compact = false
 }
 export const MCP_ACTIVITY_SAMPLES_SCHEMA = sampleSchema(MCP_ACTIVITY_CHART_METRICS);
 export const MCP_ACTIVITY_SAMPLES_V2_SCHEMA = sampleSchema(MCP_ACTIVITY_STREAM_METRICS, true);
+export const MCP_ACTIVITY_SAMPLES_V3_SCHEMA = sampleSchema(MCP_ACTIVITY_STREAM_METRICS_V3, true);

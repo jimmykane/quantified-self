@@ -494,7 +494,8 @@ this does not use the mail extension or create another notification channel.
 - `worker_attempts` and `worker_latency` reuse `[SleepSyncTaskWorker] Invocation summary`
   and the independent `[GarminHealthBackfillTaskWorker] Invocation summary`. `processed`
   includes lifecycle skips; HTTP acknowledgement and DLQ handling are not ingestion
-  success. Existing #759 dispatcher diagnostics remain intact and are not dependencies.
+  success. #759 used separate dispatcher measurements for cost attribution. These worker
+  metrics and the queue observation policies use their own operational signals.
 - A Health checkpoint with a confirmed enqueue and dispatch marker logs
   `Health progress saved; remaining work scheduled.` at INFO. It still ACKs as
   incomplete work with summary outcome `deferred`, not successful ingestion.

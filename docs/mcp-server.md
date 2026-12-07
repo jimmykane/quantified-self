@@ -2214,14 +2214,13 @@ an `elapsed_time` or `distance` axis, at most 400 points per metric, and an opti
 The frozen catalog covers heart rate, power, cadence, altitude, grade, distance, speed, running pace, swim pace, and trail
 grade-adjusted pace/speed with canonical units. Cadence is omitted for activity types whose Sports Lib semantic is
 Stroke Rate so the source parser cannot silently return an empty or mislabeled series. Canonical persisted Stroke Rate
-remains discoverable through `list_metrics` and the selected event/activity metric tools; adding a continuous
-`stroke_rate` chart ID would be a separate registered-contract change.
+remains discoverable through `list_metrics` and the selected event/activity metric tools. The v3 stream catalog
+adds continuous stroke rate only for activity types with stroke-rate semantics.
 
-Event Details has a frontend-only pinned Dive Profile for source-native Depth, decompression, CNS/N2 load, air-time,
-SAC/RMV, PO₂, dive-ascent-rate, Temperature, and Heart Rate streams. Those continuous streams remain intentionally
-absent from `list_activity_chart_metrics` and `get_activity_chart_data`, preserving the frozen registered MCP chart
-schemas and source-stream allowlist. Persisted numeric dive summaries are governed by the automatic Sports Lib metric
-catalog described above; continuous samples are not projected through MCP.
+Event Details has a pinned Dive Profile. The v3 activity tools can read its recorded depth and temperature on an
+elapsed-time axis. Clients can request heart rate alongside them when the source includes it. Decompression, CNS/N2
+load, air-time, SAC/RMV, PO₂ and dive-ascent-rate streams stay within the Dive Profile. Persisted numeric dive summaries
+continue to use the automatic Sports Lib metric catalog.
 
 The service decrypts the connection-bound `activityRef`, reads only the target event source metadata and its bounded
 activity identity set, and validates every object path under `users/{uid}/events/{eventId}/` in an approved project
@@ -3185,6 +3184,36 @@ Root and Functions now pin published 23.0.0, retaining the 22.0.0 EnergySense su
 chart choice on class availability; existing Stamina keys and stored data remain compatible. No local tarball path is shipped. Separately approved backend/frontend
 release, digest-bound registered-app refresh/rescan and bundled plugin sync are required; no deployment, contract
 promotion, real-profile plugin install or historical reparse is performed by this implementation.
+
+## Activity chart streams v3
+
+`list_activity_chart_metrics_v3`, `get_activity_chart_data_v3`, and `get_activity_samples_v3` are additive read
+tools under the existing Individual activity details grant. The catalog includes the v2 choices and the following
+canonical metric/unit pairs:
+
+| Metric | Unit | Source behavior |
+| --- | --- | --- |
+| `temperature` | `celsius` | Recorded temperature. Air, water, or device context depends on the source. |
+| `stroke_rate` | `strokes_per_minute` | Sports Lib uses the selected activity's stroke-rate semantics. Cadence can be a parser dependency. |
+| `depth` | `meters` | Recorded depth. Compare with temperature over elapsed time. |
+| `vertical_speed` | `meters_per_second` | Signed source readings. Altitude alone does not produce a vertical-speed series. |
+| `ground_contact_time` | `milliseconds` | Canonical running ground contact time. |
+| `vertical_oscillation` | `millimeters` | Canonical running vertical oscillation. |
+| `power_balance_left`, `power_balance_right` | `percent` | The parser's decoded FIT split. A valid 0/100 split stays valid. |
+| `grit`, `flow` | `unitless` | Native MTB scores on the recorded scale. |
+
+v3 uses the same original-file limits, source matching, chart downsampling, detailed pagination and access checks
+as v2. A static catalog entry describes support. If an individual source is missing a selected stream, charts return
+an empty series and detailed sample values are null wherever another selected stream supplies the elapsed-second
+grid. A request with all selected streams absent returns an empty range. Existing original files can supply v3 data
+as soon as the server supports it. The projections never persist samples. Chart breadcrumbs still require the
+dependent location grant.
+
+The built-in Assistant uses the v3 catalog and bounded charts with the same per-chat location controls, and user unit
+settings govern display. Detailed v3 samples are an external MCP workflow. The legacy overview continues to use its
+documented catalog. The older chart and sample tools retain their advertised schemas and reject v3-only metric requests
+before source reads. v3 requires a backend release and refreshed client discovery. Follow the pending digest's
+registered-app refresh and promotion workflow, and validate and sync the updated bundled skills separately.
 
 ## Stable activity source associations
 

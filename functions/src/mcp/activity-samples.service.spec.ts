@@ -1,4 +1,7 @@
 import { ActivityTypes, DynamicDataLoader, DataHeartRate, DataPower, DataCadence, DataAltitude, DataLatitudeDegrees, EventImporterJSON, FileType, Privacy } from '@sports-alliance/sports-lib';
+import { FitBaseType, FitEncoder, type FitEncoderField } from 'fit-file-parser/encoder';
+import { getActivityChartDataFromSources, type ActivityChartSourceContext } from './activity-chart.service';
+import { parseActivityFilePayload } from '../shared/activity-file-parser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActivitySampleCache, ACTIVITY_SAMPLE_CACHE_LIMITS } from './activity-sample-cache';
 import { activitySampleResultBytes, ActivitySamplesCodec, ActivitySamplesDependencies, ActivitySamplesInput, buildActivitySampleDataset, MCP_ACTIVITY_SAMPLES_LIMITS, queryActivitySamples } from './activity-samples.service';
@@ -34,6 +37,131 @@ function fixture(streams: Record<string, (number | null)[]> = { [DataHeartRate.t
   const input: ActivitySamplesInput = {uid: 'u', connectionId: 'c', scopes: ['activity-details:read'], activityRef: 'ref', metrics: ['heart_rate'], limit: 2};
   return {deps, codec, input, advance: (ms: number) => { now += ms; }, run: (overrides: Partial<ActivitySamplesInput> = {}) => queryActivitySamples({...input, ...overrides}, deps, codec)};
 }
+
+const STREAM_FIXTURE_START = new Date('2026-07-01T08:00:00Z');
+
+function originalStreamContext(path: string, type: ActivityTypes, durationSeconds: number): ActivityChartSourceContext {
+  const startDate = STREAM_FIXTURE_START.getTime();
+  return {
+    sourceFiles: [{path, startDate: STREAM_FIXTURE_START}],
+    targetExistingIndex: 0,
+    existingActivities: [{startDate, endDate: startDate + durationSeconds * 1000, type, getStat: () => null}],
+  };
+}
+
+function activityFit(sport: number, subSport: number, records: FitEncoderField[][]): Buffer {
+  const fit = new FitEncoder();
+  const start = FitEncoder.toFitTimestamp(STREAM_FIXTURE_START);
+  const end = start + records.length - 1;
+  fit.writeMessage(0, [{number: 0, size: 1, baseType: FitBaseType.Enum, value: 4}]);
+  records.forEach((fields, second) => fit.writeMessage(20, [
+    {number: 253, size: 4, baseType: FitBaseType.Uint32, value: start + second},
+    ...fields,
+  ], 1));
+  fit.writeMessage(18, [
+    {number: 253, size: 4, baseType: FitBaseType.Uint32, value: end},
+    {number: 2, size: 4, baseType: FitBaseType.Uint32, value: start},
+    {number: 5, size: 1, baseType: FitBaseType.Enum, value: sport},
+    {number: 6, size: 1, baseType: FitBaseType.Enum, value: subSport},
+    {number: 7, size: 4, baseType: FitBaseType.Uint32, value: (end - start) * 1000},
+    {number: 8, size: 4, baseType: FitBaseType.Uint32, value: (end - start) * 1000},
+  ], 2);
+  return Buffer.from(fit.close());
+}
+
+describe('v3 streams from original activity files', () => {
+  it('uses the pinned FIT parser for signed vertical speed, running dynamics and temperature', async () => {
+    const fit = activityFit(1, 0, [-500, 0, 1000].map((speed, index) => [
+      {number: 13, size: 1, baseType: FitBaseType.Sint8, value: [-3, 0, 2][index]}, // °C
+      {number: 32, size: 2, baseType: FitBaseType.Sint16, value: speed}, // m/s × 1000
+      {number: 39, size: 2, baseType: FitBaseType.Uint16, value: 800 + index * 10}, // mm × 10
+      {number: 41, size: 2, baseType: FitBaseType.Uint16, value: 2500 - index * 10}, // ms × 10
+    ]));
+    const result = await buildActivitySampleDataset(originalStreamContext('run.fit', ActivityTypes.Running, 2),
+      ['temperature', 'vertical_speed', 'ground_contact_time', 'vertical_oscillation'], {loadSource: async () => fit});
+    expect(result.series).toEqual([
+      {metric: 'temperature', canonicalUnit: 'celsius', values: [-3, 0, 2]},
+      {metric: 'vertical_speed', canonicalUnit: 'meters_per_second', values: [-0.5, 0, 1]},
+      {metric: 'ground_contact_time', canonicalUnit: 'milliseconds', values: [250, 249, 248]},
+      {metric: 'vertical_oscillation', canonicalUnit: 'millimeters', values: [80, 81, 82]},
+    ]);
+  });
+
+  it('uses the FIT parser side flag for balance and preserves unscaled Grit and Flow scores', async () => {
+    const fit = activityFit(2, 8, [0, 128, 255].map((balance, index) => [
+      {number: 30, size: 1, baseType: FitBaseType.Uint8, value: balance}, // left 0%, right 0%, invalid
+      {number: 114, size: 4, baseType: FitBaseType.Float32, value: [0, 20.25, 16][index]},
+      {number: 115, size: 4, baseType: FitBaseType.Float32, value: [2.5, 3.25, 0][index]},
+    ]));
+    const result = await buildActivitySampleDataset(originalStreamContext('ride.fit', ActivityTypes.MountainBiking, 2),
+      ['power_balance_left', 'power_balance_right', 'grit', 'flow'], {loadSource: async () => fit});
+    expect(result.series).toEqual([
+      {metric: 'power_balance_left', canonicalUnit: 'percent', values: [0, 100, null]},
+      {metric: 'power_balance_right', canonicalUnit: 'percent', values: [100, 0, null]},
+      {metric: 'grit', canonicalUnit: 'unitless', values: [0, 20.25, 16]},
+      {metric: 'flow', canonicalUnit: 'unitless', values: [2.5, 3.25, 0]},
+    ]);
+  });
+
+  it('selects FIT cadence only as a dependency for the swim stroke-rate stream', async () => {
+    const fit = activityFit(5, 18, [30, 0, 33].map(value => [
+      {number: 4, size: 1, baseType: FitBaseType.Uint8, value},
+    ]));
+    const parseSource = vi.fn(parseActivityFilePayload);
+    const result = await buildActivitySampleDataset(originalStreamContext('swim.fit', ActivityTypes.OpenWaterSwimming, 2),
+      ['stroke_rate'], {loadSource: async () => fit, parseSource});
+    expect(result.series).toEqual([{metric: 'stroke_rate', canonicalUnit: 'strokes_per_minute', values: [30, 0, 33]}]);
+    expect(parseSource.mock.calls[0][2]?.streams.includeTypes).toEqual(['Stroke Rate', 'Cadence']);
+  });
+
+  it('charts paired depth and Celsius from Suunto JSON across the full recording', async () => {
+    const params = [
+      {Depth: 0, Temperature: 278.15},
+      {Depth: 3, Temperature: 277.15},
+      {Depth: 6},
+      {Depth: 9, Temperature: 276.15},
+      {Depth: 6, Temperature: 277.15},
+      {Depth: 3, Temperature: 278.15},
+      {Depth: 0, Temperature: 278.15},
+    ];
+    const duration = params.length - 1;
+    const source = Buffer.from(JSON.stringify({DeviceLog: {
+      Device: {Name: 'Synthetic dive watch', SerialNumber: 'private-fixture', Info: {HW: '1', SW: '1'}},
+      Header: {DateTime: STREAM_FIXTURE_START.toISOString(), Duration: duration},
+      Samples: params.map((sample, second) => ({
+        ...sample, TimeISO8601: new Date(STREAM_FIXTURE_START.getTime() + second * 1000).toISOString(),
+        ...(second === 0 ? {Events: [{Activity: {ActivityType: 53}}]} : {}),
+        ...(second === duration ? {Events: [{Lap: {Type: 'Stop'}}]} : {}),
+      })),
+    }}));
+    const context = originalStreamContext('snorkel.json', ActivityTypes.Snorkeling, duration);
+    const dependencies = {loadSource: async () => source};
+    const samples = await buildActivitySampleDataset(context, ['depth', 'temperature'], dependencies);
+    expect(samples.series).toEqual([
+      {metric: 'depth', canonicalUnit: 'meters', values: [0, 3, 6, 9, 6, 3, 0]},
+      {metric: 'temperature', canonicalUnit: 'celsius', values: [5, 4, null, 3, 4, 5, 5]},
+    ]);
+
+    const chart = await getActivityChartDataFromSources(context, {
+      metrics: ['depth', 'temperature'], xAxis: 'elapsed_time', maxPoints: 4,
+    }, dependencies);
+    expect(chart.series).toMatchObject([
+      {metric: 'depth', xValues: [0, 1, 3, 6], values: [0, 3, 9, 0]},
+      {metric: 'temperature', xValues: [0, 3, 5, 6], values: [5, 3, 5, 5], missingSampleCount: 1},
+    ]);
+    expect(JSON.stringify(chart)).not.toContain('private-fixture');
+  });
+
+  it('leaves vertical speed missing when FIT records contain only altitude', async () => {
+    const fit = activityFit(1, 0, [3200, 3210, 3200].map(value => [
+      {number: 2, size: 2, baseType: FitBaseType.Uint16, value},
+    ]));
+    const result = await buildActivitySampleDataset(originalStreamContext('altitude.fit', ActivityTypes.Running, 2),
+      ['altitude', 'vertical_speed'], {loadSource: async () => fit});
+    expect(result.series[0]).toMatchObject({metric: 'altitude', values: [140, 142, 140]});
+    expect(result.series[1]).toMatchObject({metric: 'vertical_speed', values: []});
+  });
+});
 
 describe('activity samples', () => {
   it('reads EnergySense from the original JSON with canonical units, null gaps, zero and rebound across pages', async () => {

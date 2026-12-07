@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as admin from 'firebase-admin';
-import { performance } from 'node:perf_hooks';
 import { QueueDispatchMarkerResult } from '../queue/dispatch-marker';
 import { SleepSyncQueueItemInterface } from '../queue/queue-item.interface';
 
@@ -10,8 +9,8 @@ const hoisted = vi.hoisted(() => ({
     deleteSleepQueueRevisionWithTombstone: vi.fn(),
     markQueueItemDispatchedIfUserActive: vi.fn(),
     enqueueSleepSyncTask: vi.fn(),
-    loggerWarn: vi.fn(),
     loggerInfo: vi.fn(),
+    loggerWarn: vi.fn(),
 }));
 
 vi.mock('firebase-admin', () => ({
@@ -75,8 +74,6 @@ function queueItem(overrides: Partial<SleepSyncQueueItemInterface> = {}): SleepS
 describe('Garmin Ping batch Firestore dispatcher', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        hoisted.loggerInfo.mockReset();
-        vi.spyOn(Math, 'random').mockReturnValue(0.99);
         hoisted.getUserDeletionGuardState.mockResolvedValue({
             userExists: true,
             deletionInProgress: false,
@@ -87,7 +84,6 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
             .mockResolvedValue(QueueDispatchMarkerResult.Marked);
         hoisted.deleteSleepQueueRevisionWithTombstone.mockResolvedValue(true);
     });
-    afterEach(() => vi.restoreAllMocks());
 
     function writeEvent(beforeItem: SleepSyncQueueItemInterface | undefined, afterItem: SleepSyncQueueItemInterface | undefined,
         currentItem = afterItem) {
@@ -106,118 +102,92 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
     }
 
     it.each([
-        ['other_provider_or_type', queueItem({ type: 'garmin_ping' }), undefined],
-        ['already_processed', queueItem({ processed: true }), undefined],
-        ['already_dispatched', queueItem({ dispatchedToCloudTask: 1234 }), undefined],
-        ['same_revision', queueItem({ retryCount: 1 }), queueItem()],
-        ['invalid_revision', queueItem({ queueRevision: undefined, dateCreated: NaN }), queueItem()],
-    ] as const)('classifies %s writes without querying or enqueueing', async (outcome, after, before) => {
-        vi.mocked(Math.random).mockReturnValue(0);
+        ['another queue type', queueItem({ type: 'garmin_ping' }), undefined],
+        ['a processed batch', queueItem({ processed: true }), undefined],
+        ['a marked batch', queueItem({ dispatchedToCloudTask: 1234 }), undefined],
+        ['the same revision', queueItem({ retryCount: 1 }), queueItem()],
+        ['an invalid revision', queueItem({ queueRevision: undefined, dateCreated: NaN }), queueItem()],
+    ] as const)('acknowledges %s without querying or enqueueing', async (_label, after, before) => {
         const { run, ref } = writeEvent(before, after);
         await run();
-        expect(ref.get).not.toHaveBeenCalled();
-        expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
-        expect(hoisted.loggerInfo).toHaveBeenCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome, sampleRate: 0.05, sampleWeight: 20 }));
-    });
 
-    it('samples deleted writes using the before workload without querying Firestore', async () => {
-        vi.mocked(Math.random).mockReturnValue(0);
-        const { run, ref } = writeEvent(queueItem(), undefined);
-        await run();
         expect(ref.get).not.toHaveBeenCalled();
-        expect(hoisted.loggerInfo).toHaveBeenCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome: 'deleted_write', writeKind: 'delete', queueType: 'garmin_ping_batch' }));
         expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
     });
 
-    it('does not decode an unsampled deleted snapshot', async () => {
-        const { run, event } = writeEvent(queueItem(), undefined);
+    it('acknowledges missing data and deletes without reading a deleted snapshot or enqueueing', async () => {
+        const { run, event, ref } = writeEvent(queueItem(), undefined);
         const beforeData = vi.fn(() => queueItem());
         event.data.before.data = beforeData;
-        await run();
-        expect(beforeData).not.toHaveBeenCalled();
-        expect(hoisted.loggerInfo).not.toHaveBeenCalled();
-    });
-
-    it('excludes sampled snapshot decoding from duration and retains submillisecond handler time', async () => {
-        vi.mocked(Math.random).mockReturnValue(0);
-        vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValue(100.375);
-        const { run, event } = writeEvent(queueItem(), undefined);
-        event.data.before.data = () => {
-            vi.mocked(performance.now).mockReturnValue(10_000);
-            return queueItem();
-        };
-        await run();
-        expect(hoisted.loggerInfo).toHaveBeenCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome: 'deleted_write', durationMs: 0.375, sampleWeight: 20 }));
-    });
-
-    it('records a current newly durable revision and preserves revision-bound task identity', async () => {
-        const { run, ref } = writeEvent(queueItem(), queueItem({ queueRevision: 'revision-2' }));
-        await run();
-        expect(ref.get).toHaveBeenCalledOnce();
-        expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledWith('batch-1', 1_700_000_000_000, undefined, {
-            queueRevision: 'revision-2', queueDateCreated: 1_700_000_000_000,
-            recoveryTaskKey: 'firestore-private-event-id',
-        });
-        expect(hoisted.loggerInfo).toHaveBeenCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome: 'dispatched', writeKind: 'update', sampleRate: 1, enqueueConfirmed: true }));
-        expect(JSON.stringify(hoisted.loggerInfo.mock.calls)).not.toContain('private-event-id');
-    });
-
-    it('distinguishes task confirmation from a stale or failed marker transition', async () => {
-        hoisted.markQueueItemDispatchedIfUserActive.mockResolvedValueOnce(QueueDispatchMarkerResult.NotCurrent);
-        await writeEvent(undefined, queueItem()).run();
-        expect(hoisted.loggerInfo).toHaveBeenLastCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome: 'stale', enqueueConfirmed: true }));
-        hoisted.markQueueItemDispatchedIfUserActive.mockRejectedValueOnce(new Error('marker unavailable'));
-        await expect(writeEvent(undefined, queueItem()).run()).rejects.toThrow('marker unavailable');
-        expect(hoisted.loggerInfo).toHaveBeenLastCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome: 'error', enqueueConfirmed: true }));
-    });
-
-    it('records stale and leased work while preserving the no-enqueue decisions', async () => {
-        const stale = writeEvent(undefined, queueItem(), queueItem({ queueRevision: 'revision-2' }));
-        await stale.run();
-        expect(hoisted.loggerInfo).toHaveBeenLastCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome: 'stale', sampleRate: 1 }));
-        const leased = writeEvent(undefined, queueItem({
-            processingOwner: 'private-worker', processingRevision: 'revision:revision-1',
-            processingLeaseExpiresAt: Date.now() + 60_000,
-        }));
-        await leased.run();
-        expect(leased.ref.get).not.toHaveBeenCalled();
-        expect(hoisted.loggerInfo).toHaveBeenLastCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome: 'leased', sampleRate: 1 }));
-        expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
-    });
-
-    it('records an error without acknowledging an ambiguous Cloud Tasks result, even if logging fails', async () => {
-        hoisted.enqueueSleepSyncTask.mockResolvedValue(false);
-        const { run } = writeEvent(undefined, queueItem());
-        await expect(run()).rejects.toThrow('Garmin Ping batch Cloud Task dispatch was not confirmed.');
-        expect(hoisted.loggerInfo).toHaveBeenCalledWith('[GarminPingBatchDispatcher] Invocation summary',
-            expect.objectContaining({ outcome: 'error', sampleRate: 1, enqueueConfirmed: false }));
-        hoisted.loggerInfo.mockImplementation(() => { throw new Error('logger unavailable'); });
-        await expect(run()).rejects.toThrow('Garmin Ping batch Cloud Task dispatch was not confirmed.');
-        expect(hoisted.markQueueItemDispatchedIfUserActive).not.toHaveBeenCalled();
-    });
-
-    it('preserves successful acknowledgement when diagnostic logging throws', async () => {
-        hoisted.loggerInfo.mockImplementation(() => { throw new Error('logger unavailable'); });
-        await expect(writeEvent(undefined, queueItem()).run()).resolves.toBeUndefined();
-        expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledOnce();
-        expect(hoisted.markQueueItemDispatchedIfUserActive).toHaveBeenCalledOnce();
-    });
-
-    it('acknowledges missing data and deleted writes even when diagnostic snapshot access fails', async () => {
-        const { run, event } = writeEvent(queueItem(), undefined);
-        event.data.before.data = () => { throw new Error('invalid before snapshot'); };
         await expect(run()).resolves.toBeUndefined();
         const handler = dispatchGarminPingBatchOnWrite as unknown as (event: { params: object }) => Promise<void>;
         await expect(handler({ params: {} })).resolves.toBeUndefined();
+
+        expect(beforeData).not.toHaveBeenCalled();
+        expect(ref.get).not.toHaveBeenCalled();
         expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a new document', undefined],
+        ['a replacement revision', queueItem()],
+    ] as const)('acknowledges a confirmed dispatch of %s with revision-bound task identity', async (_label, before) => {
+        const { run, ref } = writeEvent(before, queueItem({ queueRevision: 'revision-2' }));
+        await expect(run()).resolves.toBeUndefined();
+
+        expect(ref.get).toHaveBeenCalledOnce();
+        expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledExactlyOnceWith('batch-1', 1_700_000_000_000, undefined, {
+            queueRevision: 'revision-2', queueDateCreated: 1_700_000_000_000,
+            recoveryTaskKey: 'firestore-private-event-id',
+        });
+        expect(hoisted.markQueueItemDispatchedIfUserActive).toHaveBeenCalledOnce();
+        expect(hoisted.loggerInfo.mock.calls.map(([message]) => message))
+            .not.toContain('[GarminPingBatchDispatcher] Invocation summary');
+    });
+
+    it('acknowledges a confirmed task when its revision is replaced before the marker write', async () => {
+        const replacement = queueItem({ queueRevision: 'revision-2' });
+        hoisted.markQueueItemDispatchedIfUserActive.mockImplementationOnce(async ({ isCurrent }) => {
+            expect(isCurrent(replacement)).toBe(false);
+            return QueueDispatchMarkerResult.NotCurrent;
+        });
+
+        await expect(writeEvent(undefined, queueItem()).run()).resolves.toBeUndefined();
+        expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledOnce();
+        expect(hoisted.markQueueItemDispatchedIfUserActive).toHaveBeenCalledOnce();
+        expect(hoisted.deleteSleepQueueRevisionWithTombstone).not.toHaveBeenCalled();
+    });
+
+    it('propagates the original marker error after a confirmed task', async () => {
+        const error = new Error('marker unavailable');
+        hoisted.markQueueItemDispatchedIfUserActive.mockRejectedValueOnce(error);
+
+        await expect(writeEvent(undefined, queueItem()).run()).rejects.toBe(error);
+        expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ['the event snapshot', true, 0],
+        ['the current snapshot', false, 1],
+    ] as const)('acknowledges an active processing lease in %s without enqueueing', async (_label, leaseInEvent, expectedReads) => {
+        const leasedItem = queueItem({
+            processingOwner: 'private-worker', processingRevision: 'revision:revision-1',
+            processingLeaseExpiresAt: Date.now() + 60_000,
+        });
+        const { run, ref } = writeEvent(undefined, leaseInEvent ? leasedItem : queueItem(), leasedItem);
+
+        await expect(run()).resolves.toBeUndefined();
+        expect(ref.get).toHaveBeenCalledTimes(expectedReads);
+        expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
+        expect(hoisted.markQueueItemDispatchedIfUserActive).not.toHaveBeenCalled();
+    });
+
+    it('propagates an enqueue exception without marking the revision', async () => {
+        const error = new Error('Cloud Tasks unavailable');
+        hoisted.enqueueSleepSyncTask.mockRejectedValueOnce(error);
+
+        await expect(writeEvent(undefined, queueItem()).run()).rejects.toBe(error);
+        expect(hoisted.markQueueItemDispatchedIfUserActive).not.toHaveBeenCalled();
     });
 
     it('registers a retryable queue-write trigger outside the webhook handler', () => {
@@ -462,20 +432,17 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
     });
 
     it('retries the Firestore event when Cloud Task creation is not confirmed', async () => {
-        const item = queueItem();
-        const ref = {
-            get: vi.fn().mockResolvedValue({ exists: true, data: () => item }),
-            parent: { id: 'sleepSyncQueue' },
-        } as unknown as admin.firestore.DocumentReference;
         hoisted.enqueueSleepSyncTask.mockResolvedValueOnce(false);
 
-        await expect(dispatchGarminPingBatchQueueRevision(
-            item.id,
-            ref,
-            item,
-            'event-1',
-        )).rejects.toThrow('Garmin Ping batch Cloud Task dispatch was not confirmed.');
+        await expect(writeEvent(undefined, queueItem()).run())
+            .rejects.toThrow('Garmin Ping batch Cloud Task dispatch was not confirmed.');
         expect(hoisted.markQueueItemDispatchedIfUserActive).not.toHaveBeenCalled();
+        expect(hoisted.loggerWarn).toHaveBeenCalledExactlyOnceWith(
+            '[GarminPingBatchDispatcher] Cloud Task state was ambiguous; leaving batch for scheduled reconciliation.',
+            { queueItemId: 'batch-1' },
+        );
+        expect(hoisted.loggerInfo.mock.calls.map(([message]) => message))
+            .not.toContain('[GarminPingBatchDispatcher] Invocation summary');
     });
 
     it('ignores non-batch and already-dispatched writes', async () => {

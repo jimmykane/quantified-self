@@ -6,7 +6,7 @@ import { MCP_WORKOUT_REFLECTION_TOOLS, MCP_WORKOUT_REFLECTION_OUTPUTS } from './
 import { calculateReadinessScore as calculateCurrentReadinessScore, READINESS_FORMULA_VERSION as CURRENT_READINESS_FORMULA_VERSION, resolveReadinessConfidence } from '../../../shared/readiness';
 import { isReadinessHrvRangeValidAt, normalizeReadinessHrvPersonalRange } from '../../../shared/readiness-hrv-validation';
 import { currentHrvRangeSchema, currentReadinessHistorySchema } from './readiness-output-schemas';
-import { MCP_ACTIVITY_SAMPLES_SCHEMA, MCP_ACTIVITY_SAMPLES_V2_SCHEMA } from './activity-samples.schema';
+import { MCP_ACTIVITY_SAMPLES_SCHEMA, MCP_ACTIVITY_SAMPLES_V2_SCHEMA, MCP_ACTIVITY_SAMPLES_V3_SCHEMA } from './activity-samples.schema';
 import {
   ChartDataCategoryTypes,
   ChartDataValueTypes,
@@ -34,6 +34,8 @@ import {
   MCP_ACTIVITY_CHART_MAX_POINTS,
   MCP_ACTIVITY_CHART_METRICS,
   MCP_ACTIVITY_STREAM_METRICS,
+  MCP_ACTIVITY_STREAM_METRICS_V3,
+  type ChartMetricDefinition,
 } from './activity-chart.service';
 import {
   MCP_DERIVED_PAYLOAD_SCHEMAS,
@@ -107,6 +109,9 @@ export const PUBLIC_MCP_TOOL_NAMES = [
   'list_activity_chart_metrics_v2',
   'get_activity_chart_data_v2',
   'get_activity_samples_v2',
+  'list_activity_chart_metrics_v3',
+  'get_activity_chart_data_v3',
+  'get_activity_samples_v3',
   'get_activity_samples',
   'get_activity_chart_data',
   'get_activity_metrics',
@@ -1271,22 +1276,15 @@ const swimLength = z.strictObject({
   energyKilocalories: nullableNonNegativeNumber,
 }).meta({ title: 'McpActivitySwimLength' });
 
-const chartCatalogMetricSchemas = MCP_ACTIVITY_CHART_METRICS.map(metric => (
-  z.strictObject({
+function chartCatalogMetricSchema(metrics: readonly ChartMetricDefinition[]) {
+  const variants = metrics.map(metric => z.strictObject({
     metric: z.literal(metric.id),
     label: z.literal(metric.label),
     canonicalUnit: z.literal(metric.unit),
-  }).meta({ title: `McpChartCatalog_${metric.id}` })
-)) as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]];
-const chartCatalogMetric = z.union(chartCatalogMetricSchemas);
-const chartCatalogMetricSchemasV2 = MCP_ACTIVITY_STREAM_METRICS.map(metric => (
-  z.strictObject({
-    metric: z.literal(metric.id),
-    label: z.literal(metric.label),
-    canonicalUnit: z.literal(metric.unit),
-  }).meta({ title: `McpChartCatalog_${metric.id}` })
-)) as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]];
-const chartCatalogMetricV2 = z.union(chartCatalogMetricSchemasV2);
+  }).meta({ title: `McpChartCatalog_${metric.id}` }));
+  return z.union(variants);
+}
+
 const activityOverviewChartMetric = z.enum(
   MCP_ACTIVITY_CHART_METRICS.map(metric => metric.id) as [
     typeof MCP_ACTIVITY_CHART_METRICS[number]['id'],
@@ -1319,17 +1317,22 @@ const chartSeriesSchemas = MCP_ACTIVITY_CHART_METRICS.map(metric => (
   }).meta({ title: `McpChartSeries_${metric.id}` })
 )) as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]];
 const chartSeries = z.union(chartSeriesSchemas);
-const chartSeriesV2 = activityStreamSeriesSchema({
-  xValues: z.array(number).max(MCP_ACTIVITY_CHART_MAX_POINTS),
-  values: z.array(number).max(MCP_ACTIVITY_CHART_MAX_POINTS),
-  sourceSampleCount: count,
-  returnedSampleCount: count,
-  missingSampleCount: count,
-}).superRefine((value, context) => {
-  if (value.xValues.length !== value.values.length || value.returnedSampleCount !== value.values.length) {
-    context.addIssue({ code: 'custom', message: 'Chart arrays and returnedSampleCount must align.' });
-  }
-});
+function extendedChartSeries(metrics: readonly ChartMetricDefinition[]) {
+  return activityStreamSeriesSchema({
+    xValues: z.array(number).max(MCP_ACTIVITY_CHART_MAX_POINTS),
+    values: z.array(number).max(MCP_ACTIVITY_CHART_MAX_POINTS),
+    sourceSampleCount: count,
+    returnedSampleCount: count,
+    missingSampleCount: count,
+  }, metrics).superRefine((value, context) => {
+    if (value.xValues.length !== value.values.length || value.returnedSampleCount !== value.values.length) {
+      context.addIssue({ code: 'custom', message: 'Chart arrays and returnedSampleCount must align.' });
+    }
+  });
+}
+const chartSeriesV2 = extendedChartSeries(MCP_ACTIVITY_STREAM_METRICS);
+const chartSeriesV3 = extendedChartSeries(MCP_ACTIVITY_STREAM_METRICS_V3);
+
 const chartLocation = z.strictObject({
   xValues: z.array(number).max(MCP_ACTIVITY_CHART_MAX_LOCATION_POINTS),
   latitudeDegrees: z.array(z.number().min(-90).max(90))
@@ -1355,7 +1358,6 @@ const chartDataBaseShape = {
   activityType: z.string().min(1).max(120),
   xAxis: z.enum(['elapsed_time', 'distance']),
   xAxisUnit: z.enum(['seconds', 'meters']),
-  series: z.array(chartSeries).min(1).max(4),
 };
 
 const activityMetricValue = z.strictObject({
@@ -1555,10 +1557,41 @@ function paginatedItems<T extends z.ZodType>(items: T) {
   });
 }
 
-function chartDataOutput(includeLocation: boolean, includeEndurance = false) {
+function chartCatalogOutput(metrics: readonly ChartMetricDefinition[]) {
+  return z.strictObject({
+    activityType: z.string().min(1).max(120).nullable(),
+    metrics: z.array(chartCatalogMetricSchema(metrics)),
+    xAxes: z.tuple([
+      z.strictObject({
+        xAxis: z.literal('elapsed_time'),
+        canonicalUnit: z.literal('seconds'),
+      }),
+      z.strictObject({
+        xAxis: z.literal('distance'),
+        canonicalUnit: z.literal('meters'),
+      }),
+    ]).meta({
+      minItems: 2,
+      maxItems: 2,
+      additionalItems: false,
+    }),
+    pointLimits: z.strictObject({
+      defaultPerMetric: z.literal(MCP_ACTIVITY_CHART_DEFAULT_POINTS),
+      maximumPerMetric: z.literal(MCP_ACTIVITY_CHART_MAX_POINTS),
+      defaultLocation: z.literal(MCP_ACTIVITY_CHART_DEFAULT_LOCATION_POINTS),
+      maximumLocation: z.literal(MCP_ACTIVITY_CHART_MAX_LOCATION_POINTS),
+    }),
+  });
+}
+
+const chartCatalog = chartCatalogOutput(MCP_ACTIVITY_CHART_METRICS);
+const chartCatalogV2 = chartCatalogOutput(MCP_ACTIVITY_STREAM_METRICS);
+const chartCatalogV3 = chartCatalogOutput(MCP_ACTIVITY_STREAM_METRICS_V3);
+
+function chartDataOutput(includeLocation: boolean, series: z.ZodType = chartSeries) {
   const schema = z.strictObject({
     ...chartDataBaseShape,
-    ...(includeEndurance ? { series: z.array(chartSeriesV2).min(1).max(4) } : {}),
+    series: z.array(series).min(1).max(4),
     ...(includeLocation ? {
       location: chartLocation.optional(),
     } : {}),
@@ -1817,57 +1850,14 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
       scope.activityLocation ? jumpWithLocation : jumpWithoutLocation,
     ),
     list_activity_swim_lengths: paginatedItems(swimLength),
-    list_activity_chart_metrics: z.strictObject({
-      activityType: z.string().min(1).max(120).nullable(),
-      metrics: z.array(chartCatalogMetric),
-      xAxes: z.tuple([
-        z.strictObject({
-          xAxis: z.literal('elapsed_time'),
-          canonicalUnit: z.literal('seconds'),
-        }),
-        z.strictObject({
-          xAxis: z.literal('distance'),
-          canonicalUnit: z.literal('meters'),
-        }),
-      ]).meta({
-        minItems: 2,
-        maxItems: 2,
-        additionalItems: false,
-      }),
-      pointLimits: z.strictObject({
-        defaultPerMetric: z.literal(MCP_ACTIVITY_CHART_DEFAULT_POINTS),
-        maximumPerMetric: z.literal(MCP_ACTIVITY_CHART_MAX_POINTS),
-        defaultLocation: z.literal(MCP_ACTIVITY_CHART_DEFAULT_LOCATION_POINTS),
-        maximumLocation: z.literal(MCP_ACTIVITY_CHART_MAX_LOCATION_POINTS),
-      }),
-    }),
-    list_activity_chart_metrics_v2: z.strictObject({
-      activityType: z.string().min(1).max(120).nullable(),
-      metrics: z.array(chartCatalogMetricV2),
-      xAxes: z.tuple([
-        z.strictObject({
-          xAxis: z.literal('elapsed_time'),
-          canonicalUnit: z.literal('seconds'),
-        }),
-        z.strictObject({
-          xAxis: z.literal('distance'),
-          canonicalUnit: z.literal('meters'),
-        }),
-      ]).meta({
-        minItems: 2,
-        maxItems: 2,
-        additionalItems: false,
-      }),
-      pointLimits: z.strictObject({
-        defaultPerMetric: z.literal(MCP_ACTIVITY_CHART_DEFAULT_POINTS),
-        maximumPerMetric: z.literal(MCP_ACTIVITY_CHART_MAX_POINTS),
-        defaultLocation: z.literal(MCP_ACTIVITY_CHART_DEFAULT_LOCATION_POINTS),
-        maximumLocation: z.literal(MCP_ACTIVITY_CHART_MAX_LOCATION_POINTS),
-      }),
-    }),
+    list_activity_chart_metrics: chartCatalog,
+    list_activity_chart_metrics_v2: chartCatalogV2,
+    list_activity_chart_metrics_v3: chartCatalogV3,
     get_activity_samples: MCP_ACTIVITY_SAMPLES_SCHEMA,
     get_activity_samples_v2: MCP_ACTIVITY_SAMPLES_V2_SCHEMA,
-    get_activity_chart_data_v2: chartDataOutput(scope.activityLocation, true),
+    get_activity_samples_v3: MCP_ACTIVITY_SAMPLES_V3_SCHEMA,
+    get_activity_chart_data_v2: chartDataOutput(scope.activityLocation, chartSeriesV2),
+    get_activity_chart_data_v3: chartDataOutput(scope.activityLocation, chartSeriesV3),
     get_activity_chart_data: chartDataOutput(scope.activityLocation),
     get_activity_metrics: z.strictObject({
       selectedMetricCount: count,

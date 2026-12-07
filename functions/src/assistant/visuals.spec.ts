@@ -555,6 +555,31 @@ describe('Assistant visual projection', () => {
     ]});
   });
 
+  it('projects v3 temperature, depth and native unitless series with their canonical data types', () => {
+    const output = createMcpOutputSchemaRegistry({activityLocation: false, routeLocation: false}).get_activity_chart_data_v3.parse({
+      activityType: 'Snorkeling', xAxis: 'elapsed_time', xAxisUnit: 'seconds',
+      series: [
+        {metric: 'temperature', canonicalUnit: 'celsius', values: [0, -1]},
+        {metric: 'depth', canonicalUnit: 'meters', values: [0, 6]},
+      ].map(series => ({...series, xValues: [0, 2], sourceSampleCount: 3, returnedSampleCount: 2, missingSampleCount: 1})),
+    });
+    const source = createAssistantVisualSource('get_activity_chart_data_v3', output, 'source_3');
+    const chart = resolveAssistantVisuals([source!], {
+      chart: {sourceId: 'source_3', chartType: 'line', seriesKeys: ['series_0', 'series_1']}, map: null,
+    });
+    expect(chart[0]).toMatchObject({series: [
+      {dataType: 'Temperature', label: 'Recorded temperature', unit: '°C', points: [{x: 0, y: 0}, {x: 2, y: -1}]},
+      {dataType: 'Depth', label: 'Depth', unit: 'm', points: [{x: 0, y: 0}, {x: 2, y: 6}]},
+    ]});
+
+    const grit = createAssistantVisualSource('get_activity_chart_data_v3', {
+      ...output, activityType: 'Mountain Biking', series: [{
+        metric: 'grit', canonicalUnit: 'unitless', xValues: [0], values: [8.25],
+      }],
+    }, 'source_4');
+    expect(grit?.chart?.series[0]).toMatchObject({dataType: 'Grit', unit: null, points: [{x: 0, y: 8.25}]});
+  });
+
   it('builds an activity chart and path from the existing chart-data tool', () => {
     const output = createMcpOutputSchemaRegistry({
       activityLocation: true,

@@ -57,8 +57,10 @@ export const ASSISTANT_BASE_MCP_TOOL_NAMES = [
   'get_activity_overview',
   'list_activity_chart_metrics',
   'list_activity_chart_metrics_v2',
+  'list_activity_chart_metrics_v3',
   'get_activity_chart_data',
   'get_activity_chart_data_v2',
+  'get_activity_chart_data_v3',
   'get_activity_metrics',
   'rank_activities_by_metric',
   'list_routes',
@@ -367,7 +369,7 @@ function projectAssistantInputSchema(
       };
     }
   }
-  if (activityLocationEnabled || !['get_activity_chart_data', 'get_activity_chart_data_v2'].includes(name)) {
+  if (activityLocationEnabled || !['get_activity_chart_data', 'get_activity_chart_data_v2', 'get_activity_chart_data_v3'].includes(name)) {
     return projectedSchema;
   }
   const properties = projectedSchema.properties;
