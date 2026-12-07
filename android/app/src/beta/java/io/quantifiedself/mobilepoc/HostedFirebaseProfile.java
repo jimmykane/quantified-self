@@ -12,7 +12,7 @@ final class HostedFirebaseProfile {
         return Files.newInputStream(context.getFilesDir().toPath().resolve("hosted-firebase.json"));
     }
 
-    static AppCheckProviderFactory appCheckProvider() {
+    static AppCheckProviderFactory appCheckProvider(String recaptchaSiteKey) {
         return DebugAppCheckProviderFactory.getInstance();
     }
 }

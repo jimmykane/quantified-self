@@ -137,7 +137,7 @@ additional notification categories.
 
 The `distribution` profile builds the hosted beta Angular bundle with the release application ID and a
 non-debuggable Android build. The native Firebase configuration ships in the APK, and the WebView waits for
-a Play Integrity App Check token before restoring Firebase Auth. Installation uses the same package and signing
+a reCAPTCHA Enterprise App Check token before restoring Firebase Auth. Installation uses the same package and signing
 certificate for every update. Give each update a higher version code.
 
 ### Signing and Firebase inputs
@@ -152,6 +152,7 @@ Protect the key and its backups before giving anyone a build they will need to u
 | `QS_RELEASE_VERSION_CODE` | Positive Android version code |
 | `QS_RELEASE_SIGNER_SHA256` | Public SHA-256 fingerprint of the app signing certificate |
 | `QS_RELEASE_FIREBASE_CONFIG` | Path to the Firebase Android `google-services.json` for the package in `quantified-self-io`, downloaded after registering the signing certificate's SHA-1 |
+| `QS_RELEASE_RECAPTCHA_SITE_KEY` | Public Android reCAPTCHA Enterprise site key registered for this Firebase app |
 | `QS_RELEASE_KEYSTORE` | Path to the app signing keystore |
 | `QS_RELEASE_KEY_ALIAS` | App signing key alias |
 | `QS_RELEASE_KEYSTORE_PASSWORD_FILE` | Path to a private, single-line keystore password file |
@@ -170,11 +171,21 @@ second build signed with the same key and verify that the signed-in session rest
 
 ### Enable and verify App Check
 
-Reserve the package in Play Console once the organization account is available. Link the Firebase project
-in Play Console's **App integrity** section and register the Android app and signer SHA-256 with Firebase App
-Check. For an outside-Play-only launch, Firebase documents device integrity with the app recognition and licensing
-requirements off. Review the settings for both distribution channels before the Play rollout, and verify
-App Check on a certified physical phone for each channel before distributing. [Firebase Play Integrity setup](https://firebase.google.com/docs/app-check/android/play-integrity-provider).
+Register the approved distribution package as an Android app in `quantified-self-io`, add the signing
+certificate fingerprints, and download the Firebase Android SDK configuration. Google sign-in requires the
+signer's SHA-1 in the Android OAuth client. Create one score-based Android reCAPTCHA key for that package
+with distribution outside Google Play enabled.
+
+```sh
+gcloud recaptcha keys create --project=quantified-self-io \
+  --display-name='Quantified Self Android' --android \
+  --package-names="$QS_RELEASE_PACKAGE_ID" --support-non-google-app-store-distribution
+```
+
+In Firebase **App Check**, register the distribution app with **reCAPTCHA Enterprise** and its Android site
+key. Use the default token lifetime and risk threshold for the first phone test. The native provider uses this
+key to obtain App Check tokens for the WebView through the existing Capacitor bridge. This flow uses Firebase
+and Google Cloud and can be tested while Play Console access is pending. [Firebase Android App Check setup](https://firebase.google.com/docs/app-check/android/recaptcha-enterprise-provider).
 
 For the first hosted build, verify Google sign-in, session restore, Dashboard, Activities, an activity chart,
 and a protected deployed Functions request. Email and provider callbacks need App Links associations for the

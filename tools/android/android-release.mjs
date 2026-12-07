@@ -40,6 +40,10 @@ export function readReleaseInputs() {
   if (!/^[a-f0-9]{64}$/.test(signerSha256 ?? '')) {
     throw new Error('Set QS_RELEASE_SIGNER_SHA256 to the expected public signing certificate fingerprint.');
   }
+  const recaptchaSiteKey = process.env.QS_RELEASE_RECAPTCHA_SITE_KEY;
+  if (!recaptchaSiteKey || /[^A-Za-z0-9_-]/.test(recaptchaSiteKey)) {
+    throw new Error('Set QS_RELEASE_RECAPTCHA_SITE_KEY to the Android site key registered with Firebase App Check.');
+  }
   const firebaseFile = externalFile('QS_RELEASE_FIREBASE_CONFIG');
   let sdk;
   try {
@@ -75,7 +79,7 @@ export function readReleaseInputs() {
   if (!alias?.trim()) throw new Error('Set QS_RELEASE_KEY_ALIAS to the app signing key alias.');
   return {
     packageName, versionCode, signerSha256, googleAndroidSigners, keystore, storePassword, keyPassword, alias,
-    firebase: { projectId, androidAppId, androidApiKey, googleServerClientId },
+    firebase: { projectId, androidAppId, androidApiKey, googleServerClientId, recaptchaSiteKey },
   };
 }
 

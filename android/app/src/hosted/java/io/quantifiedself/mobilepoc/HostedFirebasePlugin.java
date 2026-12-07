@@ -48,7 +48,7 @@ public final class HostedFirebasePlugin extends Plugin {
     private static final String AUTH_DOMAIN = "beta.quantified-self.io";
     private Provisioning provisioning;
 
-    record Provisioning(String appId, String apiKey, String clientId) {
+    record Provisioning(String appId, String apiKey, String clientId, String recaptchaSiteKey) {
         static Provisioning read(Context context) throws IOException, JSONException {
             StringBuilder contents = new StringBuilder();
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(
@@ -67,7 +67,7 @@ public final class HostedFirebasePlugin extends Plugin {
                 || !client.matches("242713487388-[0-9a-z]+\\.apps\\.googleusercontent\\.com")) {
                 throw new JSONException("Invalid Android Firebase setup.");
             }
-            return new Provisioning(app, key, client);
+            return new Provisioning(app, key, client, json.optString("recaptchaSiteKey"));
         }
 
         FirebaseOptions firebaseOptions() {
@@ -346,9 +346,9 @@ public final class HostedFirebasePlugin extends Plugin {
                 return app;
             }
         }
+        var appCheckProvider = HostedFirebaseProfile.appCheckProvider(provisioning.recaptchaSiteKey());
         FirebaseApp app = FirebaseApp.initializeApp(getContext(), provisioning.firebaseOptions(), APP_NAME);
-        FirebaseAppCheck appCheck = FirebaseAppCheck.getInstance(app);
-        appCheck.installAppCheckProviderFactory(HostedFirebaseProfile.appCheckProvider());
+        FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(appCheckProvider);
         return app;
     }
 }
