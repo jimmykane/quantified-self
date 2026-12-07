@@ -155,6 +155,9 @@ npm run firebase -- deploy --project quantified-self-io \
    from its own update cutoff. Confirm there are zero new temporary Garmin summary logs and that each new
    reconciliation summary contains the three baseline totals with the temporary fields absent. Allow for
    Logging latency and extend the window if either Function has too little traffic to check.
-3. Check all four Health & Sleep queue heartbeat series, ordinary worker and committed outcomes, dispatch and
-   processing failures, and new dead letters. Record the observed window and results in #759 and #825 before
-   closing #825. #759 has separate acceptance criteria.
+3. Check all four Health & Sleep heartbeat series for fresh observations. Confirm each lane also emits a
+   `queue_sample` with numerical `dueSample` and `ageLowerBoundMs` values during the window. An idle lane can
+   report zero for both. The heartbeat counts `queue_sample_unavailable` too, so check `probe_failures` for
+   unknown or unavailable observations and investigate a lane without a usable sample.
+4. Check ordinary worker and committed outcomes, dispatch and processing failures, and new dead letters.
+   Record the observed window and results in #759 and #825 before closing #825. #759 has separate acceptance criteria.

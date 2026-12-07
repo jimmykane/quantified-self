@@ -11,6 +11,7 @@ const {
     mockEnqueueGarminHealthBackfillTask,
     mockQueueCollection,
     mockQueueGet,
+    mockQueueSampleGet,
     mockQueueLimit,
     mockQueueOrderBy,
     mockQueueStartAfter,
@@ -35,6 +36,7 @@ const {
     const mockEnqueueGarminHealthBackfillTask = vi.fn();
     const mockQueueCollection = vi.fn();
     const mockQueueGet = vi.fn();
+    const mockQueueSampleGet = vi.fn();
     const mockQueueLimit = vi.fn();
     const mockQueueOrderBy = vi.fn();
     const mockQueueStartAfter = vi.fn();
@@ -68,6 +70,7 @@ const {
         mockEnqueueGarminHealthBackfillTask,
         mockQueueCollection,
         mockQueueGet,
+        mockQueueSampleGet,
         mockQueueLimit,
         mockQueueOrderBy,
         mockQueueStartAfter,
@@ -218,6 +221,7 @@ describe('sleep/dispatcher', () => {
             get: mockQueueGet,
             limit: mockQueueLimit,
             orderBy: mockQueueOrderBy,
+            select: () => ({ limit: () => ({ get: mockQueueSampleGet }) }),
             startAfter: mockQueueStartAfter,
             where: mockQueueWhere,
         };
@@ -230,6 +234,8 @@ describe('sleep/dispatcher', () => {
             empty: true,
             docs: [],
         });
+
+        mockQueueSampleGet.mockResolvedValue({ docs: [], size: 0 });
 
         const tokenQueryChain = {
             get: mockTokenGet,
@@ -319,9 +325,23 @@ describe('sleep/dispatcher', () => {
             .toEqual([['[SleepSyncDispatcher] Reconciliation completed', { inspected: 0, dispatched: 0, skippedRecent: 0 }]]);
         expect(mockEnqueueSleepSyncTask).not.toHaveBeenCalled();
         expect(mockEnqueueGarminHealthBackfillTask).not.toHaveBeenCalled();
-        // Queue observation runs separately after reconciliation, with a field-masked query.
         expect(mockQueueGet).toHaveBeenCalledTimes(expectedScans);
-        expect(mockLoggerInfo.mock.calls.filter(([, fields]) => fields?.event === 'queue_sample_unavailable')).toHaveLength(4);
+        expect(mockQueueWhere.mock.calls.filter(([field]) => field === 'type')).toEqual(
+            backfillDepth < MAX_PENDING_TASKS ? [['type', '==', 'garmin_health_backfill']] : [],
+        );
+        expect(mockQueueSampleGet).toHaveBeenCalledOnce();
+        const samples = mockLoggerInfo.mock.calls
+            .filter(([message, fields]) => message === '[HealthSleep]' && fields?.event === 'queue_sample')
+            .map(([, fields]) => [fields.provider, fields.workload, fields.dueSample, fields.ageLowerBoundMs]);
+        expect(samples).toEqual([
+            ['GarminAPI', 'sleep_sync', 0, 0],
+            ['SuuntoApp', 'sleep_sync', 0, 0],
+            ['COROSAPI', 'sleep_sync', 0, 0],
+            ['GarminAPI', 'garmin_health_backfill', 0, 0],
+        ]);
+        expect(mockLoggerInfo).not.toHaveBeenCalledWith(
+            '[HealthSleep]', expect.objectContaining({ event: 'queue_sample_unavailable' }),
+        );
     });
 
     it('counts inspected rows and stops dispatching at the remaining capacity', async () => {
@@ -365,14 +385,19 @@ describe('sleep/dispatcher', () => {
                 }),
             }],
         });
-        mockLoggerInfo.mockImplementation(() => { throw new Error('logger unavailable'); });
+        mockLoggerInfo.mockImplementation(message => {
+            if (message === '[SleepSyncDispatcher] Reconciliation completed') throw new Error('logger unavailable');
+        });
         const handler = dispatchSleepSyncQueue as unknown as () => Promise<void>;
         await expect(handler()).resolves.toBeUndefined();
         expect(mockEnqueueSleepSyncTask).toHaveBeenCalledOnce();
         expect(update).toHaveBeenCalledOnce();
         expect(mockLoggerInfo.mock.calls.filter(([message]) => message === '[SleepSyncDispatcher] Reconciliation completed'))
             .toEqual([['[SleepSyncDispatcher] Reconciliation completed', { inspected: 1, dispatched: 1, skippedRecent: 0 }]]);
-        expect(mockLoggerInfo.mock.calls.filter(([, fields]) => fields?.event === 'queue_sample_unavailable')).toHaveLength(4);
+        expect(mockLoggerInfo).toHaveBeenCalledWith(
+            '[HealthSleep]', expect.objectContaining({ event: 'dispatch_run', outcome: 'completed' }),
+        );
+        expect(mockLoggerInfo.mock.calls.filter(([, fields]) => fields?.event === 'queue_sample')).toHaveLength(4);
     });
 
     it('dispatches undispatched and stale queue items while skipping recently dispatched ones', async () => {
@@ -682,21 +707,50 @@ describe('sleep/dispatcher', () => {
         expect(updateUndispatched).toHaveBeenCalledExactlyOnceWith({ dispatchedToCloudTask: nextRunMs });
     });
 
-    it('shares the existing backfill depth observation without an additional Cloud Tasks read', async () => {
-        mockGetCloudTaskQueueDepthForQueue.mockImplementation(async (queue: string) => queue === 'processGarminHealthBackfillTask' ? 7 : 0);
-        const report = vi.fn();
-        await reconcileSleepSyncQueueDispatches(Date.now(), report);
-        expect(report).toHaveBeenCalledExactlyOnceWith(7);
+    it('uses the existing backfill task depth for the scheduled observation', async () => {
+        mockGetCloudTaskQueueDepthForQueue.mockImplementation(async (queue: string) =>
+            queue === 'processGarminHealthBackfillTask' ? 7 : 0);
+        mockQueueSampleGet.mockResolvedValue({
+            size: 1,
+            docs: [{
+                data: () => ({
+                    provider: 'GarminAPI',
+                    type: 'garmin_health_backfill',
+                    userID: 'uid',
+                    providerUserId: 'provider-user',
+                    dateCreated: Date.now() - 1000,
+                    retryCount: 0,
+                }),
+            }],
+        });
+
+        const handler = dispatchSleepSyncQueue as unknown as () => Promise<void>;
+        await expect(handler()).resolves.toBeUndefined();
+
         expect(mockGetCloudTaskQueueDepthForQueue).toHaveBeenCalledTimes(2);
+        expect(mockQueueSampleGet).toHaveBeenCalledOnce();
+        expect(mockLoggerInfo).toHaveBeenCalledWith('[HealthSleep]', expect.objectContaining({
+            provider: 'GarminAPI',
+            workload: 'garmin_health_backfill',
+            event: 'queue_sample',
+            sampled: 1,
+            excludedSample: 1,
+            unknownSample: 0,
+            dueSample: 0,
+            ageLowerBoundMs: 0,
+        }));
     });
 
     it('an unavailable observation preserves the original scheduled failure', async () => {
         const error = new Error('PRIVATE_API_ERROR');
         mockGetCloudTaskQueueDepthForQueue.mockRejectedValueOnce(error);
+        mockQueueSampleGet.mockRejectedValueOnce(new Error('Observation read unavailable'));
         const handler = dispatchSleepSyncQueue as unknown as () => Promise<void>;
         await expect(handler()).rejects.toBe(error);
+        expect(mockQueueSampleGet).toHaveBeenCalledOnce();
         expect(mockLoggerInfo).toHaveBeenCalledWith('[HealthSleep]', { telemetryVersion: 1, provider: 'unknown', workload: 'sleep_sync', event: 'dispatch_run', outcome: 'failed' });
         expect(mockLoggerInfo.mock.calls.filter(([, fields]) => fields?.event === 'queue_sample_unavailable')).toHaveLength(4);
+        expect(mockLoggerInfo).not.toHaveBeenCalledWith('[SleepSyncDispatcher] Reconciliation completed', expect.anything());
     });
 
     it('preserves the Suunto webhook delay when recovering an undispatched queue row', async () => {
