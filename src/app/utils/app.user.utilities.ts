@@ -114,14 +114,32 @@ import { normalizeDistanceUnits } from '@shared/unit-aware-display';
 import { normalizeDeviceDisplaySettings } from '../helpers/device-color-preferences.helper';
 import { normalizeEventDetailsSettings } from '../helpers/event-lap-table-columns.helper';
 import { buildDashboardActivityCalendarTile } from '../helpers/dashboard-activity-calendar.helper';
+import { roleWithComplimentaryPro } from '@shared/complimentary-pro';
+import { defer, of, startWith, switchMap, timer, type Observable } from 'rxjs';
+import type { AppUserInterface } from '../models/app-user.interface';
 
 /**
  * Utility class for AppUser related static methods and default settings.
- * This class handles non-reactive logic such as subscription status checks
- * and providing default application/user settings.
+ * This class handles signed-in membership state and default application/user settings.
  * Public access checks should import AppUserAccess directly; this class loads settings and chart catalogs.
  */
 export class AppUserUtilities extends AppUserAccess {
+
+    static observeComplimentaryMembership(user: AppUserInterface, expiry: number): Observable<AppUserInterface> {
+        const effectiveUser = (): AppUserInterface => ({
+            ...user,
+            toJSON: user.toJSON,
+            stripeRole: roleWithComplimentaryPro(user.stripeRole, user),
+        });
+        const atExpiry = (): Observable<AppUserInterface> => defer(() => {
+            const remaining = expiry - Date.now();
+            if (remaining <= 0) return of(effectiveUser());
+            // The browser's timer cannot represent a delay longer than 24.8 days.
+            return timer(Math.min(remaining, 2_147_483_647)).pipe(switchMap(atExpiry));
+        });
+        if (expiry <= Date.now()) return atExpiry();
+        return atExpiry().pipe(startWith(effectiveUser()));
+    }
 
     /**
      * Returns the default application theme.
