@@ -148,6 +148,7 @@ describe('AppShellComponent', () => {
         mockThemeService.themeChange$ = new Subject();
         mockAppAuthService.user$ = of(null);
         mockAppSideNavService.closeIfOpen.mockReset();
+        mockHapticsService.selection.mockClear();
         mockLocaleService.reconcileAccountPreference.mockReset();
 
         await TestBed.configureTestingModule({
@@ -313,6 +314,8 @@ describe('AppShellComponent', () => {
 
     it('shows startup recovery when the initial route fails after authentication resolves', () => {
         const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
+        const location = { href: new URL('/', window.location.href).href, replace: vi.fn(), reload: vi.fn() };
+        vi.spyOn(TestBed.inject(AppWindowService), 'windowRef', 'get').mockReturnValue({ location } as unknown as Window);
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
         try {
@@ -323,6 +326,9 @@ describe('AppShellComponent', () => {
             expect(report).toHaveBeenCalledWith('App startup stalled', expect.objectContaining({
                 tags: expect.objectContaining({ startup_failure: 'navigation-error', startup_stage: 'route-navigation' }),
             }));
+            pendingFixture.nativeElement.querySelector('.startup-recovery button').click();
+            expect(location.replace).toHaveBeenCalledExactlyOnceWith(window.location.href);
+            expect(location.reload).not.toHaveBeenCalled();
         } finally { pendingFixture.destroy(); }
     });
 
@@ -417,8 +423,10 @@ describe('AppShellComponent', () => {
         vi.useFakeTimers();
         vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => { throw new Error('telemetry blocked'); });
         const reload = vi.fn();
-        vi.spyOn(TestBed.inject(AppWindowService), 'windowRef', 'get').mockReturnValue({ location: { reload } } as unknown as Window);
         const { pendingFixture, pendingComponent } = createPendingStartup();
+        vi.spyOn(TestBed.inject(AppWindowService), 'windowRef', 'get').mockReturnValue({
+            location: { href: window.location.href, reload }
+        } as unknown as Window);
         try {
             await vi.advanceTimersByTimeAsync(15_000);
             pendingFixture.detectChanges();

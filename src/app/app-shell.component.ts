@@ -45,6 +45,7 @@ import { AppHapticsService } from './services/app.haptics.service';
 import { AppUserInterface } from './models/app-user.interface';
 import { AppUserAccess } from './helpers/user-access.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
+import { markErrorForExplicitRecovery } from './services/global-error-handler.service';
 import { isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
 import {
   hasAngularServerContext,
@@ -105,6 +106,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public readonly startupStalled = signal(false);
   public readonly startupReloading = signal(false);
   private startupStatusTimeout: ReturnType<typeof setTimeout> | null = null;
+  private startupUrl: string | null = null;
   private startupTimeout: ReturnType<typeof setTimeout> | null = null;
   private startupReloadTimeout: ReturnType<typeof setTimeout> | null = null;
   private readonly renderPublicShellWhileAuthPendingSignal = signal(false);
@@ -339,6 +341,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     }
 
     if (this.showInitialLoader) {
+      this.startupUrl = this.documentRef.defaultView?.location.href ?? null;
       const elapsedMs = this.documentRef.defaultView?.performance.now() ?? 0;
       if (elapsedMs >= APP_STARTUP_STATUS_DELAY_MS) {
         this.showStartupStatus.set(true);
@@ -350,8 +353,14 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
     this.initialNavigationResolved = !!this.router.lastSuccessfulNavigation;
     this.router.events
-      .pipe(filter(event => event instanceof NavigationError), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.showStartupRecovery('navigation-error'));
+      .pipe(
+        filter((event): event is NavigationError => event instanceof NavigationError && this.showInitialLoader),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(event => {
+        markErrorForExplicitRecovery(event.error);
+        this.showStartupRecovery('navigation-error');
+      });
 
     this.authService.user$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -735,7 +744,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.startupReloadTimeout = null;
       this.startupReloading.set(false);
     }, 5_000);
-    this.windowService.windowRef.location.reload();
+    const location = this.windowService.windowRef.location;
+    // The router can restore the previous URL after an initial navigation error.
+    if (this.startupUrl && this.startupUrl !== location.href) {
+      location.replace(this.startupUrl);
+    } else {
+      location.reload();
+    }
   }
 
   private clearStartupTimeouts(): void {
