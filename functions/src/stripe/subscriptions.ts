@@ -1,3 +1,4 @@
+import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
 /**
  * @fileoverview Stripe Subscription Firestore Triggers Module
  *
@@ -37,6 +38,7 @@
  * @module stripe/subscriptions
  */
 
+import { basicRetirementPath } from './complimentary-pro';
 import { invalidateInactivityWarning } from '../users/inactivity-cancellation';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import * as admin from 'firebase-admin';
@@ -70,7 +72,7 @@ const SUBSCRIPTION_ENFORCED_SERVICE_NAMES: ReadonlyArray<ServiceNames> = [
 
 const clearPendingServiceDisconnectsForRestoredEntitlement = async (
     uid: string,
-    reason: 'active_pro_subscription' | 'active_grace_period'
+    reason: 'active_pro_subscription' | 'active_grace_period' | 'complimentary_pro'
 ): Promise<void> => {
     await Promise.all(SUBSCRIPTION_ENFORCED_SERVICE_NAMES.map(async (serviceName) => {
         try {
@@ -225,6 +227,27 @@ export const onSubscriptionUpdated = onDocumentWritten({
         } else {
             logger.error(`[onSubscriptionUpdated] Initial reconcileClaims failed for ${uid}; retrying the subscription event.`, error);
             throw error;
+        }
+    }
+
+    // Claims still reconcile against Stripe. The migration cancellation and
+    // historical billing events cannot start a second grace period or email.
+    const changed = afterSubscription ?? beforeSubscription;
+    if (changed?.role === 'basic' || changed?.status === 'canceled') {
+        const status = (await systemStatusRef.get()).data();
+        if (typeof status?.complimentaryProUntil === 'number') {
+            const retirement = await firestore.doc(basicRetirementPath(uid)).get();
+            const canceledForMigration = changed.status === 'canceled'
+                && retirement.get('terms.subscriptionId') === event.params.subscriptionId;
+            const endedAt = getTimestampMillis(changed.ended_at ?? changed.canceled_at);
+            const historical = retirement.get('completed') === true
+                && (changed.role === 'basic' || endedAt !== null && endedAt <= retirement.get('startedAt'));
+            if (canceledForMigration || historical) {
+                if (hasComplimentaryPro(status)) {
+                    await clearPendingServiceDisconnectsForRestoredEntitlement(uid, 'complimentary_pro');
+                }
+                return;
+            }
         }
     }
 

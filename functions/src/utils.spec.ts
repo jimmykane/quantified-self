@@ -348,11 +348,12 @@ describe('utils', () => {
 
     describe('Role-Based Limits', () => {
         // Use vi.hoisted to create mocks that can be referenced in vi.mock
-        const { mockGetUser, mockCollection, mockCountGet } = vi.hoisted(() => {
+        const { mockGetUser, mockCollection, mockCountGet, mockComplimentaryStatus } = vi.hoisted(() => {
             return {
                 mockGetUser: vi.fn(),
                 mockCollection: vi.fn(),
-                mockCountGet: vi.fn()
+                mockCountGet: vi.fn(),
+                mockComplimentaryStatus: vi.fn()
             };
         });
 
@@ -362,7 +363,8 @@ describe('utils', () => {
                 getUser: mockGetUser
             }),
             firestore: () => ({
-                collection: mockCollection
+                collection: mockCollection,
+                doc: () => ({ get: async () => ({ data: mockComplimentaryStatus }) })
             })
         }));
 
@@ -373,6 +375,7 @@ describe('utils', () => {
 
             // Setup Firestore Chain
             mockCountGet.mockResolvedValue({ data: () => ({ count: 0 }) });
+            mockComplimentaryStatus.mockReturnValue(undefined);
             const mockCount = vi.fn().mockReturnValue({ get: mockCountGet });
             const mockEventCollection = { count: mockCount };
 
@@ -486,6 +489,17 @@ describe('utils', () => {
                 mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
                 const { hasProAccess } = await getUtils();
                 await expect(hasProAccess('user1')).resolves.toBe(true);
+            });
+
+            it('honors the server-owned complimentary expiry with or without a current Stripe claim', async () => {
+                mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'basic' } });
+                mockComplimentaryStatus.mockReturnValue({ complimentaryProUntil: Date.now() + 60_000 });
+                const { getUserRoleAndGracePeriod, hasProAccess } = await getUtils();
+                await expect(hasProAccess('user1')).resolves.toBe(true);
+                mockComplimentaryStatus.mockReturnValue({
+                    complimentaryProUntil: Date.now() - 1, basicRetirementCompleted: true,
+                });
+                await expect(getUserRoleAndGracePeriod('user1')).resolves.toEqual({ role: 'free', gracePeriodUntil: undefined });
             });
 
             it('should return true for users in active grace period', async () => {

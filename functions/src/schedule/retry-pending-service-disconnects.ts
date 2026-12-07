@@ -1,3 +1,4 @@
+import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
 import { FieldPath, Timestamp } from 'firebase-admin/firestore';
@@ -78,10 +79,10 @@ const PENDING_DISCONNECT_COLLECTIONS: ReadonlyArray<PendingDisconnectCollectionC
   },
 ];
 
-async function isGracePeriodActive(uid: string): Promise<boolean> {
+async function hasTemporaryServiceEntitlement(uid: string): Promise<boolean> {
   const systemDoc = await admin.firestore().doc(`users/${uid}/system/status`).get();
   const gracePeriodUntil = systemDoc.data()?.gracePeriodUntil as FirebaseFirestore.Timestamp | undefined;
-  return !!gracePeriodUntil && gracePeriodUntil.toMillis() > Timestamp.now().toMillis();
+  return hasComplimentaryPro(systemDoc.data()) || !!gracePeriodUntil && gracePeriodUntil.toMillis() > Timestamp.now().toMillis();
 }
 
 async function hasActiveProSubscription(uid: string): Promise<boolean> {
@@ -97,7 +98,7 @@ async function hasActiveProSubscription(uid: string): Promise<boolean> {
 async function shouldKeepConnectionForCurrentEntitlement(uid: string): Promise<boolean> {
   const [pro, gracePeriodActive] = await Promise.all([
     hasActiveProSubscription(uid),
-    isGracePeriodActive(uid),
+    hasTemporaryServiceEntitlement(uid),
   ]);
   return pro || gracePeriodActive;
 }
