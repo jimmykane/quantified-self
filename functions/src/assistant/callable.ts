@@ -136,7 +136,7 @@ function requireAuthenticatedUid(context: AssistantCallableContext | undefined):
 function shouldUseCallableTokenForQuotaRoleContext(): boolean {
   // Hosted calls always resolve roles from Firestore. Explicit Functions emulator
   // mode may use local Auth claims so local accounts can exercise each plan.
-  return process.env.FUNCTIONS_EMULATOR === 'true';
+  return process.env.FUNCTIONS_EMULATOR === 'true' && process.env.QS_BILLING_LOCAL !== 'true';
 }
 
 function parseGracePeriodUntilClaim(value: unknown): number | undefined {

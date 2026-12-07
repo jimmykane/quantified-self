@@ -1,3 +1,4 @@
+import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
 import { TrainingLoadSourceWrite, EventWriteSkippedForDeletedEventError } from '../training-load/training-load-source-write';
 import * as admin from 'firebase-admin';
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
@@ -751,6 +752,7 @@ export async function hasPaidOrGraceAccess(uid: string): Promise<boolean> {
     }
 
     const systemDoc = await admin.firestore().doc(`users/${uid}/system/status`).get();
+    if (hasComplimentaryPro(systemDoc.data())) return true;
     const gracePeriodUntil = systemDoc.data()?.gracePeriodUntil as { toMillis?: () => number } | undefined;
     if (gracePeriodUntil && typeof gracePeriodUntil.toMillis === 'function' && gracePeriodUntil.toMillis() > Date.now()) {
         return true;

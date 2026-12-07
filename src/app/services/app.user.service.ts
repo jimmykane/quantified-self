@@ -1,3 +1,4 @@
+import { roleWithComplimentaryPro } from '@shared/complimentary-pro';
 import { defaultDashboardTodaySettings } from '../helpers/dashboard-today-settings.helper';
 import { supportsHistoryNotification, isHistoryNotificationTarget, type HistoryNotificationTarget } from '@shared/history-import-notifications';
 import { loadUserSettingsUtilities } from '../helpers/user-settings.loader';
@@ -10,62 +11,11 @@ import { Observable, Subject, from, firstValueFrom, of, combineLatest, defer, di
 import { StripeRole } from '../models/stripe-role.model';
 import { User } from '@sports-alliance/sports-lib';
 import { catchError, filter, finalize, map, take, takeUntil, switchMap, shareReplay, retry, startWith, tap, timeout } from 'rxjs/operators';
-import {
-  AppThemes,
-  UserAppSettingsInterface
-} from '@sports-alliance/sports-lib';
-import {
-  ChartCursorBehaviours,
-  DataTypeSettings,
-  XAxisTypes
-} from '@sports-alliance/sports-lib';
-import { UserSettingsInterface } from '@sports-alliance/sports-lib';
-import {
-  DaysOfTheWeek,
-  GradeAdjustedPaceUnits,
-  GradeAdjustedSpeedUnits,
-  PaceUnits,
-  PaceUnitsToGradeAdjustedPaceUnits,
-  SpeedUnits,
-  SpeedUnitsToGradeAdjustedSpeedUnits,
-  SwimPaceUnits,
-  UserUnitSettingsInterface,
-  VerticalSpeedUnits
-} from '@sports-alliance/sports-lib';
 import { Auth, authState, user } from 'app/firebase/auth';
 import type { FirebaseUserType } from 'app/firebase/auth';
 import { HttpClient } from '@angular/common/http';
-import {
-  DateRanges,
-  TableSettings
-} from '@sports-alliance/sports-lib';
 import { AppUserInterface, AppUserServiceMetaInterface, AppUserSettingsInterface } from '../models/app-user.interface';
-import {
-  ChartDataCategoryTypes,
-  ChartDataValueTypes,
-  ChartTypes,
-  TileChartSettingsInterface,
-  TileMapSettingsInterface,
-  TileSettingsInterface,
-  TileTypes,
-  TimeIntervals,
-} from '@sports-alliance/sports-lib';
-import { DataDuration } from '@sports-alliance/sports-lib';
-import { DataDistance } from '@sports-alliance/sports-lib';
-import { DataAscent } from '@sports-alliance/sports-lib';
 import { AppUserAccess } from '../helpers/user-access.helper';
-import {
-  MapThemes,
-  MapTypes,
-  UserMapSettingsInterface
-} from '@sports-alliance/sports-lib';
-import { LapTypes } from '@sports-alliance/sports-lib';
-import { isNumber } from '@sports-alliance/sports-lib';
-import { UserExportToCsvSettingsInterface } from '@sports-alliance/sports-lib';
-import { DataAltitude } from '@sports-alliance/sports-lib';
-import { DataHeartRate } from '@sports-alliance/sports-lib';
-import { ActivityTypes } from '@sports-alliance/sports-lib';
-import { UserSummariesSettingsInterface } from '@sports-alliance/sports-lib';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { AppWindowService } from './app.window.service';
 import { LoggerService } from './logger.service';
@@ -75,19 +25,6 @@ import type { AppCheckOperationAttempt } from './app-check-diagnostics.service';
 import { AppCheckFailureDetails, appCheckFailureDetails } from '../helpers/app-check-error.helper';
 import { AccountStartupDiagnostics, AccountStartupStage, ProfileDocumentKind } from '../helpers/account-startup-diagnostics.helper';
 import { mergeUserProfileDocuments, UserProfileVerificationService } from './user-profile-verification.service';
-import { UserMyTracksSettingsInterface } from '@sports-alliance/sports-lib';
-import { DataDescription } from '@sports-alliance/sports-lib';
-import { DataActivityTypes } from '@sports-alliance/sports-lib';
-import { DataDescent } from '@sports-alliance/sports-lib';
-import { DataEnergy } from '@sports-alliance/sports-lib';
-import { DataHeartRateAvg } from '@sports-alliance/sports-lib';
-import { DataSpeedAvg } from '@sports-alliance/sports-lib';
-import { DataPowerAvg } from '@sports-alliance/sports-lib';
-import { DataVO2Max } from '@sports-alliance/sports-lib';
-import { DataDeviceNames } from '@sports-alliance/sports-lib';
-import { DataPeakEPOC } from '@sports-alliance/sports-lib';
-import { DataAerobicTrainingEffect } from '@sports-alliance/sports-lib';
-import { DataRecoveryTime } from '@sports-alliance/sports-lib';
 import { Firestore, doc, docData, setDoc, updateDoc, runTransaction } from 'app/firebase/firestore';
 import { AppFunctionsService } from './app.functions.service';
 import { FunctionName } from '@shared/functions-manifest';
@@ -446,9 +383,27 @@ export class AppUserService implements OnDestroy {
   );
 
   public readonly user$ = this.mergedAuthenticatedUser$.pipe(
-    map(({ user: mergedUser }) => mergedUser),
+    switchMap(({ user: mergedUser }) => this.observeComplimentaryMembership(mergedUser)),
     shareReplay(1)
   );
+
+  private observeComplimentaryMembership(user: AppUserInterface | null): Observable<AppUserInterface | null> {
+    if (!user || !user.complimentaryProUntil) return of(user);
+
+    const effectiveUser = (): AppUserInterface => ({
+      ...user,
+      toJSON: user.toJSON,
+      stripeRole: roleWithComplimentaryPro(user.stripeRole, user),
+    });
+    const expires = (): Observable<AppUserInterface> => defer(() => {
+      const remaining = user.complimentaryProUntil! - Date.now();
+      if (remaining <= 0) return of(effectiveUser());
+      // The browser's timer cannot represent a delay longer than 24.8 days.
+      return timer(Math.min(remaining, 2_147_483_647)).pipe(switchMap(expires));
+    });
+    if (user.complimentaryProUntil <= Date.now()) return expires();
+    return expires().pipe(startWith(effectiveUser()));
+  }
 
   /**
    * Merges Firebase Auth User claims (stripeRole, gracePeriodUntil) with Firestore database data.
@@ -1969,6 +1924,8 @@ export class AppUserService implements OnDestroy {
       'gracePeriodUntil',
       'lastDowngradedAt',
       'stripeRole',
+      'complimentaryProUntil',
+      'basicRetirementCompleted',
       'isPro',
       'lastSignInDate',
       'impersonatedBy',

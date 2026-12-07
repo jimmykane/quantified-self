@@ -3,46 +3,37 @@
 Investigation: [#759](https://github.com/jimmykane/quantified-self/issues/759).
 Removal: [#825](https://github.com/jimmykane/quantified-self/issues/825), a #759 subissue in cost epic #764.
 
-These diagnostics explain the shared queue-write trigger's invocation volume while checking scheduled recovery.
-They add no Firestore reads/writes, task requests, provider requests or persistent counters. They use the snapshots,
-queue scans and dispatch results already available. Built-in Monitoring and billing data remain the source for
-container starts, startup latency, memory, errors, billable instance time and actual costs.
+These diagnostics explained the shared queue-write trigger's invocation volume while checking scheduled recovery.
+They used existing snapshots, queue scans and dispatch results. The schema and queries below document the
+October 2026 investigation. Built-in Monitoring and billing data remain the source for container starts,
+startup latency, memory, errors, billable instance time and actual costs.
 
-This operational change has no app help, provider request/consent, Training or MCP contract impact. It preserves
-queue admission, task identity, markers, deletion guards, leases, acknowledgement and retry behavior. No new
-Function, secret, metric resource or configuration is introduced. Log failures do not retry successful work or
-acknowledge failed work.
+The instrumentation and its removal preserve queue admission, task identity, markers, deletion guards,
+leases, acknowledgement and retry behavior. Summary logging is best effort.
 
 ## Deployment scope
 
 The instrumentation was deployed with explicit approval on October 6, 2026 from reviewed source commit
-`3edb6527e54adff44495dbbe42ecf30122727f11`, using a fixed clean snapshot. Both updates are ACTIVE:
+`3edb6527e54adff44495dbbe42ecf30122727f11`, using a fixed clean snapshot. Both updates were active at rollout:
 
 | Function | Generation | Update time (UTC) | Deployed version |
 | --- | --- | --- | --- |
 | `dispatchGarminPingBatchOnWrite` | Gen 2 | 2026-10-06 16:07:59 | `dispatchgarminpingbatchonwrite-00042-roc` |
 | `dispatchSleepSyncQueue` | Gen 1 | 2026-10-06 16:08:31 | 119 |
 
-The Garmin revision is ready and serves 100% of traffic. Before/after checks preserved runtime, triggers, resources,
+The Garmin revision was ready and served 100% of traffic. Before/after checks preserved runtime, triggers, resources,
 retry policy, secret bindings and the enabled 30-minute reconciliation schedule. Both uploaded source archives matched
-the reviewed compiled owners and contained no forbidden local configuration files. Both measurement streams are visible;
-the first post-update scheduled reconciliation was observed on October 6 at 16:30:09 UTC with both task classes scanned.
+the reviewed compiled owners and contained no forbidden local configuration files. Both measurement streams were confirmed.
+The first post-update scheduled reconciliation was observed on October 6 at 16:30:09 UTC with both task classes scanned.
 
-The first complete collection day is October 7 UTC. Use 2–3 complete days for category attribution and at least a week
-of comparable complete days for cost conclusions, extending the window when starts are sparse or billing is incomplete.
-Deployment evidence is recorded in #759; removal remains tracked in #825.
+The first complete UTC collection day was October 7. The October 22–28 window yielded an estimated 193,093
+invocations. About 97.5% were ignored and 74.9% were other-provider or other-type writes after applying the
+5% sample weights. The latter category used 7,233 observations, with an approximate sampling-only 95%
+count margin of ±3,249. All 336 scheduled summaries covered both task classes. Their counters reconciled,
+with zero caught dispatch errors. Gross dispatcher cost was €0.5854 for October 21–27 Pacific billing dates.
+The current dispatch design is retained for the cleanup. [#759 attribution and cost evidence](https://github.com/jimmykane/quantified-self/issues/759#issuecomment-6488741174)
 
-For a later approved instrumentation rollout, deploy both owners from its verified commit:
-
-```sh
-firebase deploy --project quantified-self-io \
-  --only functions:dispatchGarminPingBatchOnWrite,functions:dispatchSleepSyncQueue
-```
-
-Record each rollout's deployment time and source commit in #759; begin daily comparisons with the next complete UTC
-day after both updates succeed. Deploying only the first function leaves the recovery breakdown unavailable.
-
-## Garmin Firestore dispatcher
+## Historical schema for the Garmin Firestore dispatcher
 
 Message: `[GarminPingBatchDispatcher] Invocation summary`, `telemetryVersion=1`, `dispatchSource=firestore`.
 The service is `dispatchgarminpingbatchonwrite`. Each recorded invocation contains only allowlisted `provider` and
@@ -80,7 +71,7 @@ with `sum(sampleWeight * durationMs)` and the mean with that sum divided by `sum
 and durations are estimates; report the observed sample count, rate and uncertainty. An empty sample does not prove
 that a category never occurred. Do not infer a precise avoidable percentage from worker-to-dispatcher ratios.
 
-## Scheduled recovery
+## Historical schema for scheduled recovery
 
 The existing `[SleepSyncDispatcher] Reconciliation completed` log keeps `inspected`, `dispatched` and `skippedRecent`.
 One aggregate per successful reconciliation adds `telemetryVersion=1`, `dispatchSource=scheduled`, `durationMs` and
@@ -112,7 +103,7 @@ For each workload, `markedUndispatched + markedStaleRecovery + markedLeaseRecove
 Across workloads, marker counts match the existing `dispatched` total. A confirmation followed by an error need not
 produce a marker. These are observations/attempts, not unique jobs; the same pending revision can appear in several runs.
 
-## Collection and interpretation
+## Historical collection and interpretation
 
 Use Cloud Logging with explicit UTC start/end bounds and these filters:
 
@@ -143,10 +134,33 @@ billing-export availability. Extend the window when starts are sparse. Service b
 durations, and worker executions are not unique dispatched revisions. Confirm data processing/recovery remains complete.
 A create-only trigger would miss replacement revisions written onto existing documents.
 
-## Removal
+## Cleanup rollout and verification
 
-Once #759 records an adequately sampled cause, a comparable cost conclusion and the recovery guardrails, execute
-#825. Remove the temporary invocation summaries, sampling, extra reconciliation fields and temporary-only helpers/tests.
-Keep baseline reconciliation totals, worker/webhook summaries, Monitoring and regression tests for durable delivery.
-Update this runbook and #759 with the cleanup commit and separately approved deployment, then verify temporary logs
-stop appearing before closing #825. The investigation's acceptance criteria determine when #759 can close.
+#825 removes the Garmin dispatcher's temporary invocation summary and the extra reconciliation fields.
+The scheduled summary still logs `inspected`, `dispatched` and `skippedRecent`. Worker and webhook summaries,
+the queue observation heartbeat and its alerts, and native Monitoring metrics continue to provide operational
+coverage. See [Sleep sync operations](sleep-sync-operations.md#cloud-monitoring-830).
+
+After explicit production approval, use the repository-pinned Firebase CLI from a verified clean commit and
+deploy only these two Functions. Follow the [Firebase tooling guide](firebase-tooling.md).
+
+```sh
+npm run firebase -- deploy --project quantified-self-io \
+  --only functions:dispatchGarminPingBatchOnWrite,functions:dispatchSleepSyncQueue
+```
+
+1. Record both update times, the verified source commit, the active Garmin revision and the scheduled Function version.
+   Confirm the effective trigger, retry and scheduler configuration. Verify that the ready Garmin revision serves all
+   traffic and has received requests during the check window.
+2. Observe two natural 30-minute scheduler runs and a window with ordinary Garmin traffic. For each Function, query
+   from its own UTC update cutoff using the resource and message selectors above. Omit the historical
+   `telemetryVersion` predicate so the query can see the retained summary and detect a temporary summary even if its
+   version field changes. Check the Garmin service across revisions for zero new invocation summaries. Match the two
+   scheduler runs to `[SleepSyncDispatcher] Reconciliation completed` and confirm each summary contains exactly the
+   three baseline totals. Extend the window if traffic is sparse or logs are still arriving.
+3. Check all four Health & Sleep heartbeat series for fresh observations. Confirm each lane also emits a
+   `queue_sample` with numerical `dueSample` and `ageLowerBoundMs` values during the window. An idle lane can
+   report zero for both. The heartbeat counts `queue_sample_unavailable` too, so check `probe_failures` for
+   unknown or unavailable observations and investigate a lane without a usable sample.
+4. Check ordinary worker and committed outcomes, dispatch and processing failures, and new dead letters.
+   Record the observed window and results in #759 and #825 before closing #825. #759 has separate acceptance criteria.

@@ -38,13 +38,14 @@ service cloud.firestore {
 
       allow read: if isOwner();
       allow create: if mayWriteAccount(userID)
+        && !request.resource.data.keys().hasAny(['complimentaryProUntil', 'basicRetirementCompleted'])
         && (
           !('creationDate' in request.resource.data)
           || request.resource.data.creationDate is timestamp
         );
       allow update: if mayWriteAccount(userID)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'creationDate'
+          'creationDate', 'complimentaryProUntil', 'basicRetirementCompleted'
         ]);
       allow delete: if false;
       
@@ -281,6 +282,11 @@ service cloud.firestore {
       // Inactivity warnings and deletion authorization are exclusively server-owned.
       match /inactivityRetention/{document=**} { allow read, write: if false; }
       match /inactivityDryRunMatches/{document=**} { allow read, write: if false; }
+
+      // Private operation journal; only the expiry is exposed in system/status.
+      match /billingMigrations/{operationID} {
+         allow read, write: if false;
+      }
 
       // System Status (Admin Only)
       match /system/status {

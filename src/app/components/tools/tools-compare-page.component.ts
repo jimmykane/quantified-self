@@ -356,7 +356,6 @@ export class ToolsComparePageComponent implements OnInit {
   private loadedComparisonPages = new Map<number, AppEventInterface[]>();
   private comparisonPageCursors = new Map<number, EventQueryCursor | null>([[0, null]]);
   private comparisonLoadGeneration = 0;
-  private lastLoggedFilterActive = false;
   readonly authResolved = signal<boolean>(this.resolvedAuthState?.authResolved ?? true);
   readonly firebaseSignedIn = signal(this.resolvedAuthState?.signedIn === true);
   readonly isAuthResolving = computed(() => !this.authResolved());
@@ -663,7 +662,6 @@ export class ToolsComparePageComponent implements OnInit {
         filterActive: this.isComparisonFilterActive(),
         resultCount: this.filteredComparisonCount(),
       });
-      this.lastLoggedFilterActive = this.isComparisonFilterActive();
     }
   }
 
@@ -1639,7 +1637,6 @@ export class ToolsComparePageComponent implements OnInit {
       filterActive: this.isComparisonFilterActive(),
       resultCount: this.filteredComparisonCount(),
     });
-    this.lastLoggedFilterActive = this.isComparisonFilterActive();
   }
 
   private async loadInitialComparisonPage(user: User): Promise<void> {
@@ -1858,7 +1855,6 @@ export class ToolsComparePageComponent implements OnInit {
     this.comparisonActivityTypeFilter.set('');
     this.comparisonTagFilter.set('');
     this.clearComparisonSelectionWithoutHaptic();
-    this.lastLoggedFilterActive = false;
     this.hydratingActivitySummaryEventIDs.clear();
     this.hydratedActivitySummaryEventIDs.clear();
     this.isLoadingComparisons.set(false);

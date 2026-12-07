@@ -1368,11 +1368,6 @@ export class AppEventService implements OnDestroy {
     });
   }
 
-  private async decompressIfNeeded(buffer: ArrayBuffer, path: string): Promise<ArrayBuffer> {
-    // Deprecated in favor of fileService.decompressIfNeeded, but kept for internal service stability if any call remains
-    return this.fileService.decompressIfNeeded(buffer, path);
-  }
-
   private async fetchAndParseOneFile(fileMeta: { path: string, bucket?: string }, skipEnrichment: boolean = false): Promise<EventInterface> {
     try {
       const arrayBuffer = await this.downloadFile(fileMeta.path);

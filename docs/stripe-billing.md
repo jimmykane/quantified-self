@@ -218,6 +218,56 @@ A worker rejection of a retired offer uses the existing safe invalid-request res
 Review actionable backlog and unexpected churn in these counters around cutoff. Source monitoring and production
 activation evidence are tracked separately in [#921](https://github.com/jimmykane/quantified-self/issues/921).
 
+## Complimentary Pro migration
+
+[#1095](https://github.com/jimmykane/quantified-self/issues/1095) moves verified active and trialing Basic members
+to complimentary Pro after the Stripe sales cutoff. Include supported gifts and scheduled cancellations.
+Review past-due accounts after their existing payment retries. Exclude canceled or expired Basic history.
+Existing paid Pro subscriptions keep their terms.
+
+The owner-readable expiry is stored in `users/{uid}/system/status` as `complimentaryProUntil` (UTC milliseconds).
+The private operation journal under `users/{uid}/billingMigrations/basicToPro` records the original subscription,
+grant deadline and cancellation progress. It contains no card or invoice payloads. Normal access checks evaluate
+the expiry at read time. The old Basic cancellation skips ordinary cancellation mail and grace. A later paid Pro
+subscription uses normal billing and renewal behavior. While complimentary Pro is active, Assistant provides the
+normal Pro allowance in a UTC calendar-month window ending no later than the grant.
+
+Before the pilot, verify the deployed Functions and Hosting support the grant, including claims reconciliation,
+Assistant allowances, connected services and expiry. Build Functions from the reviewed checkout. Use a private
+JSON array of reviewed Firebase UIDs outside the repository. Each output row corresponds to its position in that
+array. Dry-run is the default.
+
+```sh
+node tools/stripe-billing/retire-basic.mjs --project=quantified-self-io --stripe-account=acct_APPROVED --accounts=/absolute/private/accounts.json
+```
+
+Set `STRIPE_BILLING_KEY` explicitly using the operator credential for the intended Stripe account. It needs the
+read permissions for the migration preflight and Subscription write permission only for execution. For the
+isolated sandbox use `--local --project=demo-stripe-billing` with the documented external test profile. The
+repeatable synthetic rehearsal runs with the existing billing emulator launcher.
+
+```sh
+npm run billing:local -- exec 'node tools/stripe-billing/test-basic-retirement.mjs'
+```
+
+After separate production pilot approval, add `--execute --confirm-project=quantified-self-io` to the reviewed
+command and scope it to the approved account list. The operation reads back the committed grant before ending
+Basic with proration and final invoicing disabled. It stops on the first unexpected account or ambiguous
+billing outcome. Review Stripe and the private journal before rerunning the same list. A retry uses the original
+expiry and subscription, and an already verified cancellation is a no-op. Confirm the final cohort, grant
+expiries, Stripe cancellations, zero new invoices or charges, and projected roles before expanding the pilot.
+
+### Migration email draft
+
+**Subject** · Your complimentary Pro access
+
+Your Basic membership has moved to Pro. You have full Pro access until **[date and time UTC]**, including your
+remaining Basic time plus three complimentary calendar months. We ended Basic billing. There is no charge for the
+move, and complimentary Pro does not renew automatically. When it ends, your account returns to free Starter.
+You can choose to buy Pro in Membership.
+
+Review the notice and member-specific dates before approving delivery.
+
 ## Existing subscription policy
 
 Only active/trialing subscriptions provide a paid claim. `past_due` enters the existing 30-day grace path, so payment recovery does not masquerade as an active subscription. A recovered active subscription clears grace; terminal cancellation retains the existing cleanup/notification behavior. Stripe's live retry schedule remains an independently verified account setting.

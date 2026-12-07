@@ -94,7 +94,7 @@ function persistedIdentity(
 describe('MCP on-demand activity charts', () => {
   it('keeps the frozen catalog unchanged and resolves dimension-specific endurance aliases', () => {
     expect(listActivityChartMetrics().metrics.some(metric => metric.metric === 'stamina')).toBe(false);
-    expect(listActivityChartMetrics(undefined, true).metrics.map(metric => metric.metric)).toEqual(expect.arrayContaining(['stamina', 'potential_stamina', 'estimated_sustainable_distance']));
+    expect(listActivityChartMetrics(undefined, 2).metrics.map(metric => metric.metric)).toEqual(expect.arrayContaining(['stamina', 'potential_stamina', 'estimated_sustainable_distance']));
     expect(resolveMetric('EnergySense')).toBeNull();
     expect(resolveMetric('distance remaining to target')).toBeNull();
     expect(resolveMetric('EnergySense endurance')).toMatchObject({id: 'stamina', unit: 'percent', streamType: 'Stamina', parserDependencyStreamTypes: []});

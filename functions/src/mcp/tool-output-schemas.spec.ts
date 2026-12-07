@@ -15,18 +15,12 @@ import {
 } from '@sports-alliance/sports-lib';
 import Ajv, { AnySchema } from 'ajv';
 import addFormats from 'ajv-formats';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   DERIVED_METRIC_KINDS,
   DerivedMetricKind,
 } from '../../../shared/derived-metrics';
-import {
-  MCP_ACTIVITY_CHART_DEFAULT_LOCATION_POINTS,
-  MCP_ACTIVITY_CHART_DEFAULT_POINTS,
-  MCP_ACTIVITY_CHART_MAX_LOCATION_POINTS,
-  MCP_ACTIVITY_CHART_MAX_POINTS,
-  MCP_ACTIVITY_CHART_METRICS,
-} from './activity-chart.service';
+import { listActivityChartMetrics, MCP_ACTIVITY_CHART_METRICS } from './activity-chart.service';
 import { McpDataError } from './data.service';
 import { getMcpHealthCatalog } from './health.service';
 import {
@@ -1232,24 +1226,7 @@ const service = {
       items: [],
       nextCursor: null,
     }),
-    listActivityChartMetrics: vi.fn().mockReturnValue({
-      activityType: null,
-      metrics: MCP_ACTIVITY_CHART_METRICS.map(metric => ({
-        metric: metric.id,
-        label: metric.label,
-        canonicalUnit: metric.unit,
-      })),
-      xAxes: [
-        { xAxis: 'elapsed_time', canonicalUnit: 'seconds' },
-        { xAxis: 'distance', canonicalUnit: 'meters' },
-      ],
-      pointLimits: {
-        defaultPerMetric: MCP_ACTIVITY_CHART_DEFAULT_POINTS,
-        maximumPerMetric: MCP_ACTIVITY_CHART_MAX_POINTS,
-        defaultLocation: MCP_ACTIVITY_CHART_DEFAULT_LOCATION_POINTS,
-        maximumLocation: MCP_ACTIVITY_CHART_MAX_LOCATION_POINTS,
-      },
-    }),
+    listActivityChartMetrics: vi.fn(listActivityChartMetrics),
     getActivitySamples: vi.fn().mockResolvedValue({
       activityType: 'Running', sampling: 'all_available', timeUnit: 'seconds', sampleIntervalSeconds: 1,
       range: {startOffsetSeconds: 0, endOffsetSeconds: 3, totalSampleCount: 3},
@@ -1670,6 +1647,9 @@ const successfulToolArguments: Record<
   },
   list_activity_chart_metrics: {},
   list_activity_chart_metrics_v2: {},
+  list_activity_chart_metrics_v3: {},
+  get_activity_samples_v3: {activityRef: ACTIVITY_REF, metrics: ['heart_rate']},
+  get_activity_chart_data_v3: {activityRef: ACTIVITY_REF, metrics: ['heart_rate'], xAxis: 'elapsed_time', includeLocation: true},
   get_activity_samples_v2: {activityRef: ACTIVITY_REF, metrics: ['heart_rate']},
   get_activity_chart_data_v2: {activityRef: ACTIVITY_REF, metrics: ['heart_rate'], xAxis: 'elapsed_time', includeLocation: true},
   get_activity_samples: {activityRef: ACTIVITY_REF, metrics: ['heart_rate']},
@@ -1745,6 +1725,16 @@ async function connectFixtureServerForTransport(
   return { client, server };
 }
 
+type FixtureConnection = Awaited<ReturnType<typeof connectFixtureServerForTransport>>;
+
+async function closeFixtureConnection({ client, server }: FixtureConnection) {
+  try {
+    await client.close();
+  } finally {
+    await server.close();
+  }
+}
+
 function createAjv() {
   const ajv = new Ajv({
     allErrors: true,
@@ -1795,18 +1785,56 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     dataService: InjectedDataService,
     scopes = Object.values(MCP_OAUTH_SCOPES),
   ) => connectFixtureServerForTransport(dataService, scopes, mode);
-  const connections: Array<{
-    client: Client;
-    server: { close(): Promise<void> };
-  }> = [];
+  const connections: FixtureConnection[] = [];
+  let successfulOutputFixture: {
+    connection: FixtureConnection;
+    dataService: InjectedDataService;
+    schemas: Promise<Map<string, AnySchema | undefined>>;
+    ajv: Ajv;
+  } | undefined;
+
+  async function getSuccessfulOutputFixture(toolName: PublicMcpToolName) {
+    // These cases use the same grants and default service responses. Discover
+    // the schemas from this transport once and keep each tool call independent.
+    if (!successfulOutputFixture) {
+      const dataService = createFixtureDataService();
+      const connection = await connectFixtureServer(dataService);
+      successfulOutputFixture = {
+        connection,
+        dataService,
+        schemas: connection.client.listTools().then(({ tools }) => new Map(
+          tools.map(({ name, outputSchema }) => [name, outputSchema]),
+        )),
+        ajv: createAjv(),
+      };
+    }
+
+    const { connection, dataService, schemas, ajv } = successfulOutputFixture;
+    onTestFinished(() => {
+      for (const mock of Object.values(dataService)) {
+        if (vi.isMockFunction(mock)) mock.mockClear();
+      }
+    });
+    const schema = (await schemas).get(toolName);
+    if (schema === undefined) {
+      throw new Error(`Missing advertised output schema for ${toolName}`);
+    }
+
+    // Ajv caches the compiled validator by schema object, including the Training
+    // metric schema shared by every derived payload case.
+    return { client: connection.client, dataService, validator: ajv.compile(schema) };
+  }
 
   afterEach(async () => {
-    await Promise.all(connections.splice(0).map(async ({ client, server }) => {
-      await client.close();
-      await server.close();
-    }));
+    await Promise.all(connections.splice(0).map(closeFixtureConnection));
     // Schema-heavy in-memory cases can otherwise starve worker result messages.
     await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  afterAll(async () => {
+    if (successfulOutputFixture) {
+      await closeFixtureConnection(successfulOutputFixture.connection);
+    }
   });
 
   it('keeps public tools and derived payload schemas mechanically exhaustive', () => {
@@ -2215,6 +2243,10 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     });
     const enduranceTools = tools.filter(tool => ['list_activity_chart_metrics_v2', 'get_activity_chart_data_v2', 'get_activity_samples_v2'].includes(tool.name));
     expect(Buffer.byteLength(JSON.stringify(enduranceTools), 'utf8')).toBeLessThan(24 * 1024);
+    const v3StreamTools = tools.filter(tool => [
+      'list_activity_chart_metrics_v3', 'get_activity_chart_data_v3', 'get_activity_samples_v3',
+    ].includes(tool.name));
+    expect(Buffer.byteLength(JSON.stringify(v3StreamTools), 'utf8')).toBeLessThan(24 * 1024);
     const sampleTools = tools.filter(tool => tool.name === 'get_activity_samples');
     const trainingImpactTools = tools.filter(tool => tool.name === 'get_training_impact');
     const readinessTools = tools.filter(tool => ['get_current_readiness', 'get_readiness_history', 'get_daily_report'].includes(tool.name));
@@ -2233,7 +2265,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(Buffer.byteLength(JSON.stringify(tools.filter(tool => !planTools.includes(tool) && !planWriteTools.includes(tool)
       && !healthTools.includes(tool) && !noteTools.includes(tool) && !sampleTools.includes(tool)
       && !contentWriteTools.includes(tool) && !reflectionTools.includes(tool) && !readinessTools.includes(tool)
-      && !trainingImpactTools.includes(tool) && !manualTools.includes(tool) && !thresholdTools.includes(tool) && !enduranceTools.includes(tool) && !goalTools.includes(tool) && !templateTools.includes(tool))), 'utf8'))
+      && !trainingImpactTools.includes(tool) && !manualTools.includes(tool) && !thresholdTools.includes(tool) && !enduranceTools.includes(tool) && !v3StreamTools.includes(tool) && !goalTools.includes(tool) && !templateTools.includes(tool))), 'utf8'))
       .toBeLessThan(256 * 1024);
     collectObjectSchemas(tools.map(tool => tool.outputSchema))
       .forEach(schema => expect(schema.additionalProperties).toBe(false));
@@ -2267,11 +2299,8 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
   });
 
   it.each(PUBLIC_MCP_TOOL_NAMES)('validates successful %s output and JSON-text equivalence', async toolName => {
-    const dataService = createFixtureDataService();
-    const connection = await connectFixtureServer(dataService); connections.push(connection);
-    const tool = (await connection.client.listTools()).tools.find(tool => tool.name === toolName)!;
-    const validator = createAjv().compile(tool.outputSchema as AnySchema);
-    const result = await connection.client.callTool({ name: toolName, arguments: successfulToolArguments[toolName] });
+    const { client, dataService, validator } = await getSuccessfulOutputFixture(toolName);
+    const result = await client.callTool({ name: toolName, arguments: successfulToolArguments[toolName] });
     expect(result.isError, toolName).not.toBe(true);
     expect(result.structuredContent, toolName).toBeDefined();
     expect(validator(result.structuredContent), `${toolName}: ${JSON.stringify(validator.errors)}`).toBe(true);
@@ -2291,7 +2320,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     if (toolName === 'list_activities') {
       expect(dataService.listActivities).toHaveBeenCalledWith(expect.objectContaining({
         startTimeMs: undefined, endTimeMs: undefined, activityTypes: ['Running'], limit: 1 }));
-      await connection.client.callTool({ name: toolName,
+      await client.callTool({ name: toolName,
         arguments: { relativePeriod: 'today', timeZone: 'Europe/Helsinki', limit: 1 } });
       expect(dataService.listActivities).toHaveBeenLastCalledWith(expect.objectContaining({
         startTimeMs: undefined, endTimeMs: undefined, relativePeriod: 'today', timeZone: 'Europe/Helsinki', limit: 1 }));
@@ -2303,17 +2332,15 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect.objectContaining({ activityTypes: ['Running'], search: 'ridge' }),
       undefined); // External calls never receive an internal Assistant family.
     if (toolName === 'get_activity_chart_data') {
-      const distance = await connection.client.callTool({ name: toolName,
+      const distance = await client.callTool({ name: toolName,
         arguments: { activityRef: ACTIVITY_REF, metrics: ['heart_rate'], xAxis: 'distance', includeLocation: false } });
       expect(distance.structuredContent).toMatchObject({ xAxis: 'distance', xAxisUnit: 'meters' });
     }
   });
 
   it.each(Object.values(DERIVED_METRIC_KINDS))('validates the complete %s derived payload', async metricKind => {
-    const connection = await connectFixtureServer(createFixtureDataService()); connections.push(connection);
-    const tool = (await connection.client.listTools()).tools.find(tool => tool.name === 'get_training_metric')!;
-    const validator = createAjv().compile(tool.outputSchema as AnySchema);
-    const result = await connection.client.callTool({ name: 'get_training_metric', arguments: { metricKind } });
+    const { client, validator } = await getSuccessfulOutputFixture('get_training_metric');
+    const result = await client.callTool({ name: 'get_training_metric', arguments: { metricKind } });
     expect(result.isError, metricKind).not.toBe(true);
     expect(validator(result.structuredContent), `${metricKind}: ${JSON.stringify(validator.errors)}`).toBe(true);
   });
@@ -2486,6 +2513,94 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(names).not.toContain('get_activity_samples_v2');
     const location = await connection.client.callTool({name: 'get_activity_chart_data_v2', arguments: {activityRef: ACTIVITY_REF, metrics: ['stamina'], includeLocation: true}});
     expect(location.isError).toBe(true);
+  });
+
+  it('discovers v3 streams without parsing a recording', async () => {
+    const service = createFixtureDataService();
+    const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]);
+    connections.push(connection);
+    const result = await connection.client.callTool({
+      name: 'list_activity_chart_metrics_v3', arguments: {activityType: 'Open Water Swimming'},
+    });
+    expect(result.structuredContent).toMatchObject({
+      metrics: expect.arrayContaining([
+        {metric: 'temperature', label: 'Recorded temperature', canonicalUnit: 'celsius'},
+        {metric: 'stroke_rate', label: 'Stroke rate', canonicalUnit: 'strokes_per_minute'},
+      ]),
+    });
+    expect(result.structuredContent?.metrics).not.toContainEqual(expect.objectContaining({metric: 'cadence'}));
+    expect(service.getActivityChartData).not.toHaveBeenCalled();
+    expect(service.getActivitySamples).not.toHaveBeenCalled();
+  });
+
+  it('returns a v3 temperature chart with the exact unit and rejects breadcrumbs without their grant', async () => {
+    const service = createFixtureDataService();
+    const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]);
+    connections.push(connection);
+    const args = {activityRef: ACTIVITY_REF, metrics: ['temperature']};
+    const chart = {
+      activityType: 'Snorkelling', xAxis: 'elapsed_time' as const, xAxisUnit: 'seconds' as const,
+      series: [{
+        metric: 'temperature', canonicalUnit: 'celsius', xValues: [0, 3], values: [-1, 0],
+        sourceSampleCount: 4, returnedSampleCount: 2, missingSampleCount: 2,
+      }],
+    };
+    const denied = await connection.client.callTool({name: 'get_activity_chart_data_v3', arguments: {...args, includeLocation: true}});
+    expect(denied.isError).toBe(true);
+    expect(service.getActivityChartData).not.toHaveBeenCalled();
+
+    service.getActivityChartData.mockResolvedValueOnce(chart);
+    const result = await connection.client.callTool({name: 'get_activity_chart_data_v3', arguments: args});
+    expect(result.structuredContent).toEqual(chart);
+    expect(result.structuredContent).not.toHaveProperty('location');
+
+    const schema = createMcpOutputSchemaRegistry({activityLocation: false, routeLocation: false}).get_activity_chart_data_v3;
+    expect(schema.safeParse({...chart, series: [{...chart.series[0], canonicalUnit: 'meters'}]}).success).toBe(false);
+    expect(schema.safeParse({...chart, series: [{...chart.series[0], sourcePath: 'private.fit'}]}).success).toBe(false);
+  });
+
+  it('returns v3 sample gaps and excludes private or mismatched series data', async () => {
+    const service = createFixtureDataService();
+    const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]);
+    connections.push(connection);
+    const args = {activityRef: ACTIVITY_REF, metrics: ['temperature'], limit: 2};
+    const common = {
+      activityType: 'Running', sampling: 'all_available' as const, timeUnit: 'seconds' as const, sampleIntervalSeconds: 1 as const,
+      range: {startOffsetSeconds: 0, endOffsetSeconds: 3, totalSampleCount: 3},
+    };
+    const series = {metric: 'temperature', canonicalUnit: 'celsius', sourceSampleCount: 3};
+    const first = {
+      ...common, page: {startOffsetSeconds: 0, endOffsetSeconds: 2, returnedSampleCount: 2}, elapsedTimeSeconds: [0, 1],
+      series: [{...series, missingSampleCount: 1, values: [-2, null]}], nextCursor: 'sample_cursor',
+    };
+    const second = {
+      ...common, page: {startOffsetSeconds: 2, endOffsetSeconds: 3, returnedSampleCount: 1}, elapsedTimeSeconds: [2],
+      series: [{...series, missingSampleCount: 0, values: [0]}], nextCursor: null,
+    };
+    service.getActivitySamples.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    expect((await connection.client.callTool({name: 'get_activity_samples_v3', arguments: args})).structuredContent).toEqual(first);
+    expect((await connection.client.callTool({
+      name: 'get_activity_samples_v3', arguments: {...args, cursor: first.nextCursor},
+    })).structuredContent).toEqual(second);
+    expect(service.getActivitySamples).toHaveBeenLastCalledWith(expect.objectContaining({cursor: first.nextCursor, limit: 2}));
+
+    const schema = createMcpOutputSchemaRegistry({activityLocation: true, routeLocation: false}).get_activity_samples_v3;
+    expect(schema.safeParse({...first, series: [{...first.series[0], canonicalUnit: 'percent'}]}).success).toBe(false);
+    expect(schema.safeParse({...first, series: [{...first.series[0], latitudeDegrees: [1, 2]}]}).success).toBe(false);
+  });
+
+  it.each([
+    ['get_activity_chart_data', 'getActivityChartData'],
+    ['get_activity_chart_data_v2', 'getActivityChartData'],
+    ['get_activity_samples', 'getActivitySamples'],
+    ['get_activity_samples_v2', 'getActivitySamples'],
+  ] as const)('%s denies v3-only metrics before data-service access', async (name, method) => {
+    const service = createFixtureDataService();
+    const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]);
+    connections.push(connection);
+    const result = await connection.client.callTool({name, arguments: {activityRef: ACTIVITY_REF, metrics: ['Temperature']}});
+    expect(result.isError).toBe(true);
+    expect(service[method]).not.toHaveBeenCalled();
   });
 
   it('bounds both serialized copies of tagged activity results', async () => {

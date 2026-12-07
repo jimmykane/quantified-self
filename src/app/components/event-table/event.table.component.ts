@@ -237,7 +237,6 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   private sortSubscription!: Subscription;
   private breakpointSubscription!: Subscription;
   private isHandset = false;
-  private readonly defaultSelectedColumns = AppUserUtilities.getDefaultSelectedTableColumns();
   private readonly nonSearchableRowKeys = new Set([
     'Color',
     'Gradient',

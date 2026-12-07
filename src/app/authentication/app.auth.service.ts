@@ -1,12 +1,12 @@
 import { AuthSessionCleanupService } from '../services/auth-session-cleanup.service';
 import { inject, Injectable } from '@angular/core';
-import { combineLatest, firstValueFrom, Observable, of } from 'rxjs';
-import { filter, map, shareReplay, startWith, switchMap, take } from 'rxjs/operators';
+import { combineLatest, firstValueFrom, Observable } from 'rxjs';
+import { filter, shareReplay, startWith, take } from 'rxjs/operators';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Auth, authState, user, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, sendPasswordResetEmail, GoogleAuthProvider, GithubAuthProvider, FacebookAuthProvider, TwitterAuthProvider, OAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, fetchSignInMethodsForEmail, linkWithCredential, linkWithPopup, signInWithCustomToken } from 'app/firebase/auth';
+import { Auth, authState, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, sendPasswordResetEmail, GoogleAuthProvider, GithubAuthProvider, FacebookAuthProvider, TwitterAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, fetchSignInMethodsForEmail, linkWithCredential, linkWithPopup, signInWithCustomToken } from 'app/firebase/auth';
 import type { AuthCredential, AuthProvider, FirebaseUserType } from 'app/firebase/auth';
 import { Firestore, clearIndexedDbPersistence, terminate } from 'app/firebase/firestore';
-import { Privacy, User } from '@sports-alliance/sports-lib';
+import { User } from '@sports-alliance/sports-lib';
 import { AppUserService, isActionableProfileReadState } from '../services/app.user.service';
 import { LocalStorageService } from '../services/storage/app.local.storage.service';
 import { APP_STORAGE } from '../services/storage/app.storage.token';
@@ -115,12 +115,6 @@ export class AppAuthService {
     }
 
     return appUser;
-  }
-
-  // Get the underlying Firebase Auth instance for modular functions
-  // In modular, this.auth IS the instance. Keeping wrapper for compatibility if needed.
-  private async getAuthInstance() {
-    return this.auth;
   }
 
   /**

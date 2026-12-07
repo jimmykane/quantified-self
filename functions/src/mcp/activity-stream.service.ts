@@ -6,17 +6,27 @@ import {
   DataAltitudeSmooth,
   DataCadence,
   DataDistance,
+  DataDepth,
+  DataFlow,
   DataGrade,
   DataGradeAdjustedPace,
   DataGradeAdjustedSpeed,
   DataGradeSmooth,
+  DataGrit,
+  DataGroundContactTime,
   DataHeartRate,
   DataLatitudeDegrees,
   DataLongitudeDegrees,
   DataPace,
   DataPower,
+  DataPowerBalanceLeft,
+  DataPowerBalanceRight,
   DataSpeed,
+  DataStrokeRate,
   DataSwimPace,
+  DataTemperature,
+  DataVerticalOscillation,
+  DataVerticalSpeed,
   EventInterface,
   EventUtilities,
 } from '@sports-alliance/sports-lib';
@@ -48,7 +58,7 @@ export interface ChartMetricDefinition {
   streamType: string;
   unit: string;
   aliases: readonly string[];
-  availability: 'always' | 'outdoor' | 'speed-derived';
+  availability: 'always' | 'outdoor' | 'speed-derived' | 'stroke-rate';
   parserDependencyStreamTypes: readonly string[];
 }
 
@@ -201,13 +211,69 @@ export const MCP_ACTIVITY_STREAM_METRICS = [
     availability: 'always', parserDependencyStreamTypes: [] },
 ] as const satisfies readonly ChartMetricDefinition[];
 
+export const MCP_ACTIVITY_STREAM_METRICS_V3 = [
+  ...MCP_ACTIVITY_STREAM_METRICS,
+  {
+    id: 'temperature', label: 'Recorded temperature', streamType: DataTemperature.type,
+    unit: 'celsius', aliases: [DataTemperature.type], availability: 'always', parserDependencyStreamTypes: [],
+  },
+  {
+    id: 'stroke_rate', label: 'Stroke rate', streamType: DataStrokeRate.type,
+    unit: 'strokes_per_minute', aliases: [DataStrokeRate.type], availability: 'stroke-rate',
+    parserDependencyStreamTypes: [DataCadence.type],
+  },
+  {
+    id: 'depth', label: 'Depth', streamType: DataDepth.type,
+    unit: 'meters', aliases: [DataDepth.type], availability: 'always', parserDependencyStreamTypes: [],
+  },
+  {
+    id: 'vertical_speed', label: 'Vertical speed', streamType: DataVerticalSpeed.type,
+    unit: 'meters_per_second', aliases: [DataVerticalSpeed.type], availability: 'always', parserDependencyStreamTypes: [],
+  },
+  {
+    id: 'ground_contact_time', label: 'Ground contact time', streamType: DataGroundContactTime.type,
+    unit: 'milliseconds', aliases: [DataGroundContactTime.type], availability: 'always', parserDependencyStreamTypes: [],
+  },
+  {
+    id: 'vertical_oscillation', label: 'Vertical oscillation', streamType: DataVerticalOscillation.type,
+    unit: 'millimeters', aliases: [DataVerticalOscillation.type], availability: 'always', parserDependencyStreamTypes: [],
+  },
+  {
+    id: 'power_balance_left', label: 'Left power balance', streamType: DataPowerBalanceLeft.type,
+    unit: 'percent', aliases: ['left power balance', 'left balance'], availability: 'always', parserDependencyStreamTypes: [],
+  },
+  {
+    id: 'power_balance_right', label: 'Right power balance', streamType: DataPowerBalanceRight.type,
+    unit: 'percent', aliases: ['right power balance', 'right balance'], availability: 'always', parserDependencyStreamTypes: [],
+  },
+  {
+    id: 'grit', label: 'MTB Grit', streamType: DataGrit.type,
+    unit: 'unitless', aliases: ['mtb grit'], availability: 'always', parserDependencyStreamTypes: [],
+  },
+  {
+    id: 'flow', label: 'MTB Flow', streamType: DataFlow.type,
+    unit: 'unitless', aliases: ['mtb flow'], availability: 'always', parserDependencyStreamTypes: [],
+  },
+] as const satisfies readonly ChartMetricDefinition[];
+
+const ACTIVITY_STREAM_CATALOGS = {
+  1: MCP_ACTIVITY_CHART_METRICS,
+  2: MCP_ACTIVITY_STREAM_METRICS,
+  3: MCP_ACTIVITY_STREAM_METRICS_V3,
+} as const;
+
+export type ActivityStreamCatalogVersion = keyof typeof ACTIVITY_STREAM_CATALOGS;
+
 function normalizeMetricName(value: string): string {
   return value.trim().toLowerCase().replace(/[-_\s]+/g, ' ');
 }
 
-export function resolveMetric(value: string): ChartMetricDefinition | null {
+export function resolveMetric(
+  value: string,
+  version: ActivityStreamCatalogVersion = 3,
+): ChartMetricDefinition | null {
   const normalized = normalizeMetricName(value);
-  return MCP_ACTIVITY_STREAM_METRICS.find(metric => (
+  return ACTIVITY_STREAM_CATALOGS[version].find(metric => (
     normalizeMetricName(metric.id) === normalized
     || metric.aliases.some(alias => normalizeMetricName(alias) === normalized)
   )) || null;
@@ -219,6 +285,9 @@ function isChartMetricSupportedForActivityType(
 ): boolean {
   if (metric.streamType === DataCadence.type && ActivityTypesHelper.usesStrokeRate(activityType)) {
     return false;
+  }
+  if (metric.availability === 'stroke-rate') {
+    return ActivityTypesHelper.usesStrokeRate(activityType);
   }
   if (metric.availability === 'always') {
     return true;
@@ -257,13 +326,13 @@ export function getUnsupportedActivityChartMetrics(
   });
 }
 
-export function listActivityChartMetrics(activityType?: string, includeEndurance = false) {
+export function listActivityChartMetrics(activityType?: string, version: ActivityStreamCatalogVersion = 1) {
   const resolvedType = activityType
     ? ActivityTypesHelper.resolveActivityType(activityType)
     : null;
   return {
     activityType: resolvedType ? String(resolvedType) : null,
-    metrics: (includeEndurance ? MCP_ACTIVITY_STREAM_METRICS : MCP_ACTIVITY_CHART_METRICS)
+    metrics: ACTIVITY_STREAM_CATALOGS[version]
       .filter(metric => (
         !resolvedType
         || isChartMetricSupportedForActivityType(metric, resolvedType)

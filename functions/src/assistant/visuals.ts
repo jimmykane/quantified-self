@@ -28,7 +28,7 @@ import {
   TRAINING_LOAD_DAY_MS,
   buildTrainingLoadPoints,
 } from '../../../shared/training-load';
-import { MCP_ACTIVITY_STREAM_METRICS } from '../mcp/activity-chart.service';
+import { MCP_ACTIVITY_STREAM_METRICS_V3 } from '../mcp/activity-chart.service';
 import { MCP_SLEEP_VITAL_DESCRIPTORS } from '../mcp/sleep-vitals';
 import { getMcpTrainingMetricDescriptors } from '../mcp/training-metric-catalog';
 import type { AssistantMcpToolName } from './mcp-session';
@@ -54,9 +54,9 @@ const JUMP_RANKING_FIELD_BY_METRIC = new Map<string, AssistantJumpMetricField>([
 ]);
 const ACTIVITY_CHART_METRIC_BY_ID: ReadonlyMap<
   string,
-  typeof MCP_ACTIVITY_STREAM_METRICS[number]
+  typeof MCP_ACTIVITY_STREAM_METRICS_V3[number]
 > = new Map(
-  MCP_ACTIVITY_STREAM_METRICS.map(metric => [metric.id, metric]),
+  MCP_ACTIVITY_STREAM_METRICS_V3.map(metric => [metric.id, metric]),
 );
 const SLEEP_VITAL_BY_TYPE = new Map(
   MCP_SLEEP_VITAL_DESCRIPTORS.map(descriptor => [descriptor.type, descriptor]),
@@ -192,14 +192,18 @@ function normalizeUnit(value: unknown): string | null {
   const aliases: Record<string, string> = {
     beats_per_minute: 'bpm',
     breaths_per_minute: 'brpm',
+    celsius: '°C',
     kilograms: 'kg',
     meters: 'm',
     milliseconds: 'ms',
+    millimeters: 'mm',
+    meters_per_second: 'm/s',
     percent: '%',
     seconds: 's',
+    strokes_per_minute: 'spm',
     watts: 'W',
   };
-  return aliases[normalized] ?? normalized;
+  return normalized === 'unitless' ? null : aliases[normalized] ?? normalized;
 }
 
 function normalizeDataType(value: unknown): string | null {
@@ -987,6 +991,7 @@ function buildCandidates(
       return { chart: buildRankingChart(output, timeZone), map: null };
     case 'get_activity_chart_data':
     case 'get_activity_chart_data_v2':
+    case 'get_activity_chart_data_v3':
       return { chart: buildActivityChart(output), map: buildChartLocationMap(output) };
     case 'list_activity_jumps':
       return { chart: buildJumpChart(output), map: buildJumpMap(output, toolInput) };

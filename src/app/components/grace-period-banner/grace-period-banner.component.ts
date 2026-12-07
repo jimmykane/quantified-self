@@ -1,5 +1,5 @@
 import { Component, OnInit, Output, EventEmitter, ViewChild, ElementRef, AfterViewInit, OnDestroy, effect, inject } from '@angular/core';
-import { Observable, Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { USAGE_LIMITS } from '@shared/limits';
 import { AppUserService } from '../../services/app.user.service';
 import { LoggerService } from '../../services/logger.service';

@@ -33,7 +33,6 @@ export class ServiceSourceIconComponent implements OnChanges, OnDestroy {
     serviceLogo: string | null = null;
     serviceDisplayName = '';
     serviceTooltipText = '';
-    private servicePresentation: ProviderPresentation | null = null;
     private metadataKeysSubscription?: Subscription;
 
     constructor(private eventService: AppEventService, private cd: ChangeDetectorRef) { }
@@ -119,7 +118,6 @@ export class ServiceSourceIconComponent implements OnChanges, OnDestroy {
     }
 
     private applyPresentation(presentation: ProviderPresentation | null): void {
-        this.servicePresentation = presentation;
         this.serviceName = presentation?.serviceName ?? null;
         this.serviceLogo = presentation?.iconKey ?? null;
         this.serviceDisplayName = presentation?.displayLabel ?? '';
