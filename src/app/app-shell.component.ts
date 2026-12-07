@@ -23,6 +23,10 @@ import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
 import { AppRemoteConfigService } from './services/app.remote-config.service';
+import { AndroidNotificationService } from './services/android-notification.service';
+import { isAndroidBeta } from '../environments/android-beta-profile';
+import { AndroidEmailLinkService } from './authentication/android-email-link.service';
+import { AndroidProviderReturnService } from './authentication/android-provider-return.service';
 import { slideInAnimation } from './animations/animations';
 import { LoggerService } from './services/logger.service';
 import { AppAnalyticsService } from './services/app.analytics.service';
@@ -266,6 +270,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   constructor() {
+    if (isAndroidBeta && this.isBrowser) inject(AndroidNotificationService);
+    const androidEmailLinks = isAndroidBeta && this.isBrowser ? inject(AndroidEmailLinkService) : undefined;
+    const androidProviderReturns = isAndroidBeta && this.isBrowser ? inject(AndroidProviderReturnService) : undefined;
     // this.afa.setAnalyticsCollectionEnabled(true)
     this.iconService.registerIcons();
 
@@ -287,6 +294,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
     // Mark app as hydrated after Angular takes over (reveals SVG icons)
     afterNextRender(() => {
       document.body.classList.add('app-hydrated');
+      void androidEmailLinks?.start().catch(() => undefined);
+      void androidProviderReturns?.start().catch(() => undefined);
     });
   }
 

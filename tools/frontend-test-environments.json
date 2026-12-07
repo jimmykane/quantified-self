@@ -5,6 +5,7 @@
     "src/app/components/shared/compact-row/compact-row.styles.spec.ts",
     "src/app/components/shared/reviewer-benchmark-preview/reviewer-benchmark-rr-preview.data.spec.ts",
     "src/app/components/shared/terrain/terrain.geometry.spec.ts",
+    "src/app/firebase/android-beta.spec.ts",
     "src/app/helpers/account-startup-diagnostics.helper.spec.ts",
     "src/app/helpers/activity-ascent.helper.spec.ts",
     "src/app/helpers/activity-calendar-period-totals.helper.spec.ts",
@@ -247,6 +248,7 @@
     "src/app/utils/app.user.utilities.spec.ts"
   ],
   "dom": [
+    "src/app/authentication/android-provider-browser-return.spec.ts",
     "src/app/components/shared/terrain/terrain.renderer.spec.ts",
     "src/app/firebase/firestore-http-response-guard.spec.ts",
     "src/app/helpers/assistant-message-format.helper.spec.ts",
@@ -260,6 +262,7 @@
     "src/app/helpers/reveal-calendar-day-context.helper.spec.ts",
     "src/app/helpers/table-row-activation.helper.spec.ts",
     "src/app/helpers/timeline-notes-chart.helper.spec.ts",
+    "src/app/services/app.window.service.spec.ts",
     "src/main.spec.ts"
   ]
 }

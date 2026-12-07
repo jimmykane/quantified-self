@@ -6,12 +6,14 @@ import { PRO_REQUIRED_MESSAGE } from '../../utils';
 import {
   disconnectServiceForUser,
   getAndSetServiceOAuth2AccessTokenForUser,
+  finishAndroidProviderReturn,
   getServiceOAuth2CodeRedirectAndSaveStateToUser,
   isOAuthFlowContextMismatchError,
   isServiceDisconnectInProgressError,
   validateOAuth2State,
 } from '../../OAuth2';
 import { SERVICE_NAME } from '../constants';
+import { isAndroidProviderTicket } from '../../../../shared/android-provider-return';
 import { FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
 import { hasServiceOAuthConnectAccess } from '../../service-oauth-access';
 import { FUNCTION_SECRET_BINDINGS } from '../../secrets';
@@ -20,6 +22,7 @@ import type { ConnectionHistoryRangePreset } from '../../../../shared/connection
 
 
 interface GetAuthRedirectURIRequest {
+  androidReturn?: boolean;
   importRecentHistory?: boolean;
   importHistoryRange?: ConnectionHistoryRangePreset;
   redirectUri: string;
@@ -67,6 +70,7 @@ export const getCOROSAPIAuthRequestTokenRedirectURI = functions
           redirectURI,
           data.importRecentHistory,
           data.importHistoryRange,
+          ...(data.androidReturn === true ? [false, true] as const : [] as const),
         ),
       };
     } catch (error) {
@@ -83,6 +87,7 @@ export const getCOROSAPIAuthRequestTokenRedirectURI = functions
 
 
 interface SetAccessTokenRequest {
+  handoffId?: string;
   state: string;
   code: string;
   redirectUri: string;
@@ -113,19 +118,24 @@ export const requestAndSetCOROSAPIAccessToken = functions
       throw new functions.https.HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
     }
 
-    const { state, code, redirectUri } = data;
+    const { state, code, redirectUri, handoffId } = data;
+    if (handoffId !== undefined && !isAndroidProviderTicket(handoffId)) {
+      throw new functions.https.HttpsError('invalid-argument', 'Invalid Android handoff.');
+    }
 
-    if (!state || !code || !redirectUri) {
+    if (!handoffId && (!state || !code || !redirectUri)) {
       logger.error('Missing state or code or redirectUri');
       throw new functions.https.HttpsError('invalid-argument', 'Missing state, code, or redirectUri');
     }
 
-    if (!await validateOAuth2State(userID, SERVICE_NAME, state)) {
+    if (!handoffId && !await validateOAuth2State(userID, SERVICE_NAME, state)) {
       throw new functions.https.HttpsError('permission-denied', 'Invalid OAuth state');
     }
 
     try {
-      return await getAndSetServiceOAuth2AccessTokenForUser(userID, SERVICE_NAME, redirectUri, code, state);
+      return handoffId
+        ? await finishAndroidProviderReturn(userID, SERVICE_NAME, handoffId)
+        : await getAndSetServiceOAuth2AccessTokenForUser(userID, SERVICE_NAME, redirectUri, code, state);
     } catch (e: any) {
       const status = e.statusCode || (e.output && e.output.statusCode) || 500;
       logger.error('COROS authorization code flow failed.', {

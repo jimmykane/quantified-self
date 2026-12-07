@@ -75,7 +75,7 @@ test('both Hosting builds prepare JavaScript groups before verifying the release
   const configurations = readConfig('angular.json').projects['track-tools'].architect.build.configurations;
   for (const name of ['production', 'beta']) {
     assert.equal(configurations[name].statsJson, true);
-    const steps = scripts['build-' + name].split(' && ');
+    const steps = scripts[`build-${name}:output`].split(' && ');
     const build = steps.findIndex(step => step.includes('tools/angular-build.mjs'));
     const prepare = steps.indexOf('node tools/prepare-service-worker-javascript.mjs');
     const verify = steps.indexOf('npm run verify:service-worker-output');

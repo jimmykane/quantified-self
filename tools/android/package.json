@@ -1,0 +1,21 @@
+{
+  "name": "quantified-self-android-tooling",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "android": "node android.mjs",
+    "android:provision": "node android-provision.mjs",
+    "android:verify-apk": "node verify-release-apk.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/push-notifications": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0"
+  }
+}

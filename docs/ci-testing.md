@@ -210,6 +210,11 @@ The caller's job condition runs suites only for pushes or PRs whose head reposit
 Skipped internal PR callers use the distinct name `Internal PR - covered by push`, so a skipped duplicate cannot
 publish the protected push check's name. They may appear as a skipped entry, but perform no test/dependency setup.
 
+For PRs to `develop` that touch web build inputs, the separate Hosting build check compiles beta and production
+from the PR merge commit. It uses synthetic pricing and release snapshots, the same bundle budgets and output
+checks as the deploy workflows, and read-only repository permissions. The deploy entry points generate live
+public snapshots using their protected credentials before invoking those same build steps.
+
 `npm run test:workflows` parses the real YAML and tests fork/internal event routing, check names, permissions,
 deployment dependencies and the actual gate script's rejection of every job's failed, cancelled, skipped, missing
 or unknown result. It also protects job independence and the placement of the existing checks. `js-yaml` is an
