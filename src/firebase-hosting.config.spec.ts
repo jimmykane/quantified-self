@@ -735,6 +735,7 @@ describe('Firebase Hosting configuration', () => {
     ));
 
     expect(indexHtml).toContain('<script src="assets/theme-init.js"></script>');
+    expect(indexHtml).toMatch(/<body>\s*<script src="assets\/theme-init\.js"><\/script>\s*<app-root>/);
     expect(indexHtml).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
     expect(filesWithInlineHandlers).toEqual([]);
 

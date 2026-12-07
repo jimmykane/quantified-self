@@ -3,6 +3,8 @@ package io.quantifiedself.mobilepoc;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.view.View;
+import android.view.Window;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -36,8 +38,16 @@ public class WindowAppearancePlugin extends Plugin {
     }
 
     private void applyBackground() {
-        if (backgroundColor != null) {
-            getActivity().getWindow().setBackgroundDrawable(new ColorDrawable(backgroundColor));
-        }
+        if (backgroundColor == null) return;
+
+        Window window = getActivity().getWindow();
+        View decor = window.getDecorView();
+        int left = decor.getPaddingLeft();
+        int top = decor.getPaddingTop();
+        int right = decor.getPaddingRight();
+        int bottom = decor.getPaddingBottom();
+        window.setBackgroundDrawable(new ColorDrawable(backgroundColor));
+        // Replacing the window drawable resets the native padding applied by SystemBars.
+        decor.setPadding(left, top, right, bottom);
     }
 }
