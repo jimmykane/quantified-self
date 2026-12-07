@@ -1,3 +1,4 @@
+import { hasComplimentaryPro } from '@shared/complimentary-pro';
 import { SyncCompatibilityComponent } from '../shared/sync-compatibility/sync-compatibility.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { safeOnboardingResumeUrl } from '../../helpers/onboarding-navigation.helper';
@@ -87,7 +88,8 @@ export class PricingComponent implements OnInit, OnDestroy {
     products$: Observable<StripeProduct[]> | null = null;
     readonly selectedPriceId = signal<string | null>(null);
     readonly selectionUnavailable = signal(false);
-    currentRole: StripeRole | null = null;
+    private loadedRole: StripeRole | null = null;
+    private readonly hasPaidPro = signal(false);
     isLoading = false;
     loadingPriceId: string | null = null;
     readonly checkoutProgress = signal('Preparing your checkout…');
@@ -105,6 +107,24 @@ export class PricingComponent implements OnInit, OnDestroy {
     private authService = inject(AppAuthService);
     private auth = inject(Auth);
     private userService = inject(AppUserService);
+    get currentRole(): StripeRole | null {
+        const profile = this.userService.user?.();
+        return profile?.complimentaryProUntil ? profile.stripeRole ?? null : this.loadedRole;
+    }
+
+    set currentRole(role: StripeRole | null) {
+        this.loadedRole = role;
+    }
+
+    get complimentaryProUntil(): number | null {
+        const profile = this.userService.user?.();
+        return !this.hasPaidPro() && hasComplimentaryPro(profile) ? profile?.complimentaryProUntil ?? null : null;
+    }
+
+    get basicRetirementCompleted(): boolean {
+        return this.userService.user?.()?.basicRetirementCompleted === true;
+    }
+
     private analyticsService = inject(AppAnalyticsService);
     private readonly haptics = inject(AppHapticsService);
     private logger = inject(LoggerService);
@@ -136,6 +156,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         this.subscriptionsListener?.unsubscribe();
         this.subscriptionsListener = null;
         this.activeSubscriptions$ = null;
+        this.hasPaidPro.set(false);
         this.subscriptionSummarySubject.next(null);
         this.isLoadingRole = true;
 
@@ -219,6 +240,7 @@ export class PricingComponent implements OnInit, OnDestroy {
                 if (!this.isCurrentInitialization(initializationId)) {
                     return;
                 }
+                this.hasPaidPro.set(subs.some(sub => sub.role === 'pro' && (sub.status === 'active' || sub.status === 'trialing')));
                 void this.refreshSubscriptionSummary(subs);
             },
             error: (error) => {
@@ -563,7 +585,9 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     async manageSubscription() {
         if (this.onboardingBusy || this.isLoading || this.destroyed) return;
-        if (this.currentRole === 'pro' || this.currentRole === 'basic') {
+        if (this.complimentaryProUntil) {
+            this.haptics.selection();
+        } else if (this.currentRole === 'pro' || this.currentRole === 'basic') {
             const isPro = this.currentRole === 'pro';
             const htmlMessage = `You will be redirected to our secure billing portal where you can manage your plan and payment methods.<br><br>` +
                 `<strong>Important:</strong> If you cancel, you will keep your features through the current billing period and for a 30-day grace period after it ends. ` +

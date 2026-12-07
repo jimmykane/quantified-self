@@ -1,3 +1,4 @@
+import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
 import { randomUUID } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
@@ -63,6 +64,7 @@ export interface AssistantQuotaReservation {
 export interface AssistantUserRoleContext {
   role: string;
   gracePeriodUntil?: number;
+  complimentaryProUntil?: number;
 }
 
 export interface AssistantQuotaDependencies {
@@ -385,12 +387,31 @@ async function resolveAssistantQuotaWindow(
   dependencies: AssistantQuotaDependencies,
   userRoleContext?: AssistantUserRoleContext,
 ): Promise<ResolvedAssistantQuotaWindow> {
-  const { role, gracePeriodUntil } = userRoleContext
+  const { role, gracePeriodUntil, complimentaryProUntil } = userRoleContext
     ?? await dependencies.getUserRoleAndGracePeriod(userID);
   const hasGrace = dependencies.isGracePeriodActive(gracePeriodUntil);
   const currentPaidRole = resolvePaidSubscriptionRole(role);
 
   const activePeriod = await dependencies.getActiveSubscriptionPeriod(userID);
+  // Real paid Pro keeps its Stripe billing window. A complimentary grant
+  // has its own calendar allowance even while the old Basic cancellation is pending.
+  const now = dependencies.now();
+  if (activePeriod?.role !== 'pro' && hasComplimentaryPro({ complimentaryProUntil }, now.getTime())) {
+    const month = buildCalendarMonthPeriod(now);
+    const end = new Date(Math.min(Date.parse(month.endDate), complimentaryProUntil!)).toISOString();
+    return {
+      status: {
+        role: 'pro',
+        limit: getAssistantRequestLimitForRole('pro'),
+        periodStart: month.startDate,
+        periodEnd: end,
+        periodKind: 'calendar_month',
+        resetMode: 'date',
+        isEligible: true,
+      },
+      periodDocId: `complimentary_${buildUsageDocId(month.startDate, end)}`,
+    };
+  }
   if (activePeriod) {
     return {
       status: {
@@ -430,7 +451,7 @@ async function resolveAssistantQuotaWindow(
   }
 
   if (!currentPaidRole) {
-    const freePeriod = buildCalendarMonthPeriod(dependencies.now());
+    const freePeriod = buildCalendarMonthPeriod(now);
     return {
       status: {
         role: 'free',

@@ -1,3 +1,4 @@
+import { roleWithComplimentaryPro } from '../../../shared/complimentary-pro';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
 import { FieldPath, FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -130,6 +131,7 @@ async function getConnectedUserIds(): Promise<Set<string>> {
 async function getUserEntitlementState(uid: string): Promise<{
     activeRole: string;
     hasActiveSubscription: boolean;
+    retiredBasic: boolean;
     gracePeriodUntil?: FirebaseFirestore.Timestamp;
 }> {
     const [systemDoc, activeSubSnapshot] = await Promise.all([
@@ -146,8 +148,9 @@ async function getUserEntitlementState(uid: string): Promise<{
     const subscription = activeSubSnapshot.empty ? null : activeSubSnapshot.docs[0].data();
 
     return {
-        activeRole: subscription?.role ?? 'free',
+        activeRole: roleWithComplimentaryPro(subscription?.role ?? 'free', systemData),
         hasActiveSubscription: !activeSubSnapshot.empty,
+        retiredBasic: systemData?.basicRetirementCompleted === true,
         gracePeriodUntil
     };
 }
@@ -275,7 +278,7 @@ async function ensureAuthUserExistsForFailSafe(uid: string, hasConnectedServices
 }
 
 async function processUser(uid: string, hasConnectedServices: boolean, hasPaidHistory: boolean, userExists: boolean) {
-    const { activeRole, hasActiveSubscription, gracePeriodUntil } = await getUserEntitlementState(uid);
+    const { activeRole, hasActiveSubscription, retiredBasic, gracePeriodUntil } = await getUserEntitlementState(uid);
     const isPro = activeRole === 'pro';
 
     // 3. Handle Grace Period & Fail-safe (Only if NOT Pro)
@@ -288,7 +291,7 @@ async function processUser(uid: string, hasConnectedServices: boolean, hasPaidHi
             return;
         }
 
-        if (userExists && !gracePeriodUntil && (hasConnectedServices || (!hasActiveSubscription && hasPaidHistory))) {
+        if (userExists && !retiredBasic && !gracePeriodUntil && (hasConnectedServices || (!hasActiveSubscription && hasPaidHistory))) {
             const authUserExists = await ensureAuthUserExistsForFailSafe(uid, hasConnectedServices);
             if (!authUserExists) {
                 return;

@@ -26,7 +26,28 @@
   @if (currentRole !== 'pro') {
     <app-sync-compatibility [expanded]="syncSetup()" />
   }
-  @if (currentRole === 'pro' || currentRole === 'basic') {
+  @if (complimentaryProUntil; as accessEnd) {
+  <div class="manage-subscription-container">
+    <mat-card class="product-card subscription-card qs-glass-card-panel pro-card">
+      <div class="manage-header">
+        <div class="manage-heading">
+          <div class="manage-kicker">Membership overview</div>
+          <div class="manage-title">Complimentary Pro</div>
+        </div>
+      </div>
+      <mat-card-content class="manage-content">
+        <p>Full Pro access until {{ accessEnd | date:'medium':'UTC' }} UTC.</p>
+        <p>Complimentary Pro has no automatic charge or renewal. At expiry, you can choose to buy Pro.</p>
+        @if (basicRetirementCompleted) {
+          <p>Your account returns to free Starter when access ends.</p>
+        } @else {
+          <p>Your Basic billing change is being confirmed.</p>
+        }
+        <button mat-stroked-button (click)="manageSubscription()" [disabled]="isLoading || onboardingBusy">View billing history</button>
+      </mat-card-content>
+    </mat-card>
+  </div>
+  } @else if (currentRole === 'pro' || currentRole === 'basic') {
   <div class="manage-subscription-container">
     <mat-card class="product-card subscription-card qs-glass-card-panel" [class.pro-card]="currentRole === 'pro'" [class.basic-card]="currentRole === 'basic'">
       <div class="manage-header">

@@ -1,3 +1,4 @@
+import { complimentaryProExpiry } from '@shared/complimentary-pro';
 import { loadUserSettingsUtilities } from '../helpers/user-settings.loader';
 import { Injectable, inject } from '@angular/core';
 import { Auth, FirebaseUserType } from 'app/firebase/auth';
@@ -32,6 +33,11 @@ export async function mergeUserProfileDocuments(userID: string, documents: UserP
   // Preserve the existing legacy profile -> legal -> system precedence.
   const profile = { ...user, ...legal, ...system } as AppUserInterface;
   profile.uid = userID;
+  const expiry = complimentaryProExpiry(system?.['complimentaryProUntil']);
+  if (expiry !== undefined) profile.complimentaryProUntil = expiry;
+  else delete profile.complimentaryProUntil;
+  if (system?.['basicRetirementCompleted'] === true) profile.basicRetirementCompleted = true;
+  else delete profile.basicRetirementCompleted;
   if (hasData(settings)) {
     profile.settings = settings as unknown as AppUserInterface['settings'];
   }

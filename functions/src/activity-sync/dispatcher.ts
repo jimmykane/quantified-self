@@ -1,3 +1,5 @@
+import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
+import { readComplimentaryProStatus } from '../stripe/complimentary-pro';
 import { observeActivityDeliveryReview } from './review-probe';
 import * as functions from 'firebase-functions/v1';
 import * as admin from 'firebase-admin';
@@ -309,7 +311,8 @@ export const dispatchActivitySyncQueue = functions.region('europe-west2').runWit
             await Promise.all([observeActivityDeliveryReview(admin.firestore()), observeActivityDeliveryQueue(admin.firestore(), async uid => {
                 try {
                     const claims = (await admin.auth().getUser(uid)).customClaims;
-                    return claims?.stripeRole === 'pro' || typeof claims?.gracePeriodUntil === 'number' && claims.gracePeriodUntil > Date.now();
+                    return claims?.stripeRole === 'pro' || typeof claims?.gracePeriodUntil === 'number' && claims.gracePeriodUntil > Date.now()
+                        || hasComplimentaryPro(await readComplimentaryProStatus(admin.firestore(), uid));
                 } catch (error) {
                     if ((error as { code?: string }).code === 'auth/user-not-found') return false;
                     throw error;
