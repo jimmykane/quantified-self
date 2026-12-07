@@ -3,19 +3,35 @@
   <div class="startup-recovery-content">
     <mat-icon aria-hidden="true">cloud_off</mat-icon>
     <h1 id="startup-recovery-title">Loading is taking longer than expected</h1>
-    <p>Check your connection, then reload the page to try again.</p>
+    <p>Check your connection and try again.</p>
     <p>Your saved activities and account data stay unchanged.</p>
     <button mat-flat-button class="qs-mat-primary" type="button" (click)="reloadStartup()"
       [disabled]="startupReloading()" [attr.aria-busy]="startupReloading()">
-      {{ startupReloading() ? 'Reloading…' : 'Reload page' }}
+      {{ startupReloading() ? 'Reloading…' : 'Try again' }}
     </button>
   </div>
 </section>
 } @else {
 @if (showInitialLoader) {
-<div class="qs-app-boot-screen qs-loader-overlay">
-  <span class="qs-app-boot-brand">Quantified Self</span>
-  <div class="qs-app-boot-status" role="status">@if (showStartupStatus()) { Restoring your session… }</div>
+<div class="qs-loader-overlay" role="status">
+  <span class="cdk-visually-hidden">Loading Quantified Self</span>
+  @if (showDashboardStartupPlaceholder()) {
+  <div class="dashboard-startup-placeholder" aria-hidden="true">
+    <div class="dashboard-startup-placeholder__header"></div>
+    <div class="qs-workspace-page">
+      <div class="dashboard-startup-placeholder__title"></div>
+      <div class="dashboard-startup-placeholder__today">
+        <div class="dashboard-startup-placeholder__card"></div>
+        <div class="dashboard-startup-placeholder__card"></div>
+      </div>
+      <div class="dashboard-startup-placeholder__chart"></div>
+    </div>
+  </div>
+  } @else {
+  <div class="qs-app-boot-screen">
+    <span class="qs-app-boot-brand" aria-hidden="true">Quantified Self</span>
+  </div>
+  }
 </div>
 }
 @if (authState !== null || renderPublicShellWhileAuthPending) {

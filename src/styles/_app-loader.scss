@@ -17,19 +17,3 @@
 .qs-app-boot-brand {
   font: var(--mat-sys-headline-small);
 }
-
-.qs-app-boot-status {
-  min-height: 1.5rem;
-  margin-top: 8px;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-medium);
-}
-
-.qs-app-boot-status--deferred {
-  visibility: hidden;
-  animation: qs-show-startup-status 0s 300ms forwards;
-}
-
-@keyframes qs-show-startup-status {
-  to { visibility: visible; }
-}

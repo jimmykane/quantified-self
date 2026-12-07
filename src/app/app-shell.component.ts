@@ -19,7 +19,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenav, MatSidenavContainer } from '@angular/material/sidenav';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Observable, Subscription } from 'rxjs';
-import { filter, map } from 'rxjs/operators';
+import { filter, map, take } from 'rxjs/operators';
 import { NavigationError, Router } from '@angular/router';
 import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
@@ -58,7 +58,7 @@ export const APP_SHELL_HEADER_HEIGHT_PX = 64;
 const APP_SHELL_BANNER_HEIGHT_WOBBLE_TOLERANCE_PX = 2;
 const APP_SHELL_HEADER_VISIBILITY_TOGGLE_DELTA_PX = 24;
 const APP_STARTUP_TIMEOUT_MS = 15_000;
-const APP_STARTUP_STATUS_DELAY_MS = 300;
+const DASHBOARD_STARTUP_PLACEHOLDER_DELAY_MS = 300;
 const ANDROID_BACK_OVERLAY = '.cdk-overlay-pane :is(mat-dialog-container, mat-bottom-sheet-container, [role="menu"], [role="listbox"], [role="dialog"])';
 
 @Component({
@@ -102,10 +102,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly hasBannerSignal = signal(false);
   public authState: boolean | null = null;
   private readonly showInitialLoaderSignal = signal(true);
-  public readonly showStartupStatus = signal(false);
+  public readonly showDashboardStartupPlaceholder = signal(false);
   public readonly startupStalled = signal(false);
   public readonly startupReloading = signal(false);
-  private startupStatusTimeout: ReturnType<typeof setTimeout> | null = null;
+  private startupPlaceholderTimeout: ReturnType<typeof setTimeout> | null = null;
   private startupUrl: string | null = null;
   private startupTimeout: ReturnType<typeof setTimeout> | null = null;
   private startupReloadTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -342,13 +342,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
     if (this.showInitialLoader) {
       this.startupUrl = this.documentRef.defaultView?.location.href ?? null;
-      const elapsedMs = this.documentRef.defaultView?.performance.now() ?? 0;
-      if (elapsedMs >= APP_STARTUP_STATUS_DELAY_MS) {
-        this.showStartupStatus.set(true);
-      } else {
-        this.startupStatusTimeout = setTimeout(() => this.showStartupStatus.set(true), APP_STARTUP_STATUS_DELAY_MS - elapsedMs);
-      }
       this.startupTimeout = setTimeout(() => this.showStartupRecovery('timeout'), APP_STARTUP_TIMEOUT_MS);
+      this.prepareDashboardStartupPlaceholder();
     }
 
     this.initialNavigationResolved = !!this.router.lastSuccessfulNavigation;
@@ -718,6 +713,28 @@ export class AppShellComponent implements OnInit, OnDestroy {
     this.documentRef.defaultView?.performance.mark?.('qs-startup:ready');
   }
 
+  private prepareDashboardStartupPlaceholder(): void {
+    const window = this.documentRef.defaultView;
+    if (window?.location.pathname !== '/dashboard' && window?.location.pathname !== '/dashboard/') return;
+
+    // A restored Firebase user enables the placeholder only. Guards still decide the destination.
+    this.authService.authState$
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: user => {
+          if (!user || !this.showInitialLoader || this.startupStalled()) return;
+
+          const delay = DASHBOARD_STARTUP_PLACEHOLDER_DELAY_MS - window.performance.now();
+          if (delay <= 0) {
+            this.showDashboardStartupPlaceholder.set(true);
+          } else {
+            this.startupPlaceholderTimeout = setTimeout(() => this.showDashboardStartupPlaceholder.set(true), delay);
+          }
+        },
+        error: () => { /* Keep the branded screen until the account stream resolves or recovery is offered. */ },
+      });
+  }
+
   private showStartupRecovery(reason: 'timeout' | 'user-stream-error' | 'user-stream-completed' | 'navigation-error'): void {
     if (this.destroyRef.destroyed || !this.showInitialLoader || this.startupStalled()) return;
     if (this.initialAuthResolved && (reason === 'user-stream-error' || reason === 'user-stream-completed')) return;
@@ -754,10 +771,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   private clearStartupTimeouts(): void {
-    if (this.startupStatusTimeout !== null) clearTimeout(this.startupStatusTimeout);
+    if (this.startupPlaceholderTimeout !== null) clearTimeout(this.startupPlaceholderTimeout);
     if (this.startupTimeout !== null) clearTimeout(this.startupTimeout);
     if (this.startupReloadTimeout !== null) clearTimeout(this.startupReloadTimeout);
-    this.startupStatusTimeout = null;
+    this.startupPlaceholderTimeout = null;
     this.startupTimeout = null;
     this.startupReloadTimeout = null;
   }
