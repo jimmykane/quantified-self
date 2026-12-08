@@ -2,8 +2,43 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { cleanupChrome } from './angular-browser-test.mjs';
+import { cleanupChrome, waitForChromePort } from './angular-browser-test.mjs';
+
+test('reads the published DevTools port and stops collecting startup diagnostics once ready', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'qs-browser-startup-test-'));
+  t.after(() => rm(profile, { recursive: true, force: true }));
+  const stderr = new PassThrough();
+  t.after(() => stderr.destroy());
+  await writeFile(join(profile, 'DevToolsActivePort'), '39281\n/devtools/browser/synthetic\n');
+
+  assert.equal(await waitForChromePort({ stderr }, new Promise(() => {}), profile), '39281');
+  assert.equal(stderr.listenerCount('data'), 0);
+  assert.equal(stderr.readableFlowing, true);
+});
+
+test('reports the process signal and a bounded tail of Chrome stderr on startup failure', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'qs-browser-startup-test-'));
+  t.after(() => rm(profile, { recursive: true, force: true }));
+  const stderr = new PassThrough();
+  t.after(() => stderr.destroy());
+  const browser = { stderr };
+  const { promise: stopped, resolve: stop } = Promise.withResolvers();
+  const port = waitForChromePort(browser, stopped, profile);
+  stderr.write('older startup output\n' + '.'.repeat(5000));
+  stderr.write('\nlatest Chrome launch diagnostic\n');
+  stop([null, 'SIGTERM']);
+
+  await assert.rejects(port, error => {
+    assert.match(error.message, /^Chrome exited during startup \(SIGTERM\)/);
+    assert.match(error.message, /Chrome stderr \(tail\):/);
+    assert.match(error.message, /latest Chrome launch diagnostic$/);
+    assert.doesNotMatch(error.message, /older startup output/);
+    assert.ok(error.message.split('Chrome stderr (tail):\n')[1].length <= 4096);
+    return true;
+  });
+});
 
 function chromeFixture() {
   const events = [];
