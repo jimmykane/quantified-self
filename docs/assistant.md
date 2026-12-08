@@ -601,7 +601,7 @@ needed to establish provider delivery.
 Assistant answer bodies render simple Markdown through an Assistant-specific renderer and Angular's normal HTML
 sanitization. Raw HTML is escaped, external images never load, and only HTTP(S) Markdown links are interactive. User
 messages remain plain text. Headings, lists, tables and code use app typography and surfaces; wide tables and code
-have their own shared QS scrollbars. Standalone ISO calendar dates in prose display using the app's regional formatting
+have their own native scrollbars. Standalone ISO calendar dates in prose display using the app's regional formatting
 preference with an explicit UTC formatter, preserving the calendar day. Timestamps, code, IDs, filenames and link
 destinations are left intact; stored messages and proposal arguments remain unchanged. Note-review dates use the same
 calendar formatter.

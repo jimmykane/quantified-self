@@ -1,0 +1,123 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import {
+  androidArtifactDirectory, getAndroidDevice, inspectApk, mainActivity, normalizeCertificateFingerprint,
+  packageIds, resolveAndroidInputPath,
+} from './android-device.mjs';
+import {
+  hostedFirebaseProjectId as projectId, hostedFirebaseProjectNumber as projectNumber,
+  isHostedAndroidAppId, parseHostedAndroidSdkConfig,
+} from './android-firebase-config.mjs';
+import { readAppCheckDebugSecret, verifyDeviceAppCheck } from './android-app-check.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const betaPackage = packageIds.beta;
+const { values } = parseArgs({ options: {
+  apk: { type: 'string' },
+  device: { type: 'string' },
+  install: { type: 'boolean' },
+  'register-app-check': { type: 'boolean' },
+  'verify-only': { type: 'boolean' },
+} });
+if (Number(process.versions.node.split('.')[0]) !== 22) {
+  throw new Error('Use Node 22 for the pinned Firebase CLI and Android provisioning.');
+}
+if (process.env.CI) throw new Error('Provisioning is for local beta devices.');
+if (values['verify-only'] && (values.install || values['register-app-check'])) {
+  throw new Error('Use --verify-only on its own for the Firebase configuration check.');
+}
+
+function firebase(...args) {
+  const output = execFileSync('npm', ['run', '--silent', 'firebase', '--', ...args, '--project', projectId, '--json'], {
+    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const result = JSON.parse(output);
+  if (result.status !== 'success') throw new Error('Firebase could not verify the beta Android configuration.');
+  return result.result;
+}
+
+function provisionDevice(adb, config, signer, temp) {
+  const remoteApk = adb(['shell', 'pm', 'path', betaPackage], { encoding: 'utf8' })
+    .split(/\r?\n/).find(line => line.startsWith('package:'));
+  if (!remoteApk) throw new Error('Install Quantified Self Beta on the selected device first.');
+  const installed = join(temp, 'installed.apk');
+  adb(['pull', remoteApk.slice('package:'.length), installed], { timeout: 60_000 });
+  const actual = inspectApk(installed);
+  if (actual.packageName !== betaPackage || actual.sha1 !== signer.sha1) {
+    throw new Error('The installed APK signer differs from the verified beta APK.');
+  }
+  const file = 'files/hosted-firebase.json';
+  const pending = file + '.' + process.pid + '.tmp';
+  adb(['shell', 'run-as', betaPackage, 'mkdir', '-p', 'files']);
+  adb(['shell', '-T', `run-as ${betaPackage} sh -c 'umask 077; cat > ${pending} && mv ${pending} ${file}'`], {
+    input: JSON.stringify(config),
+  });
+}
+
+function reopenBeta(adb) {
+  adb(['shell', 'am', 'force-stop', betaPackage]);
+  adb(['shell', 'am', 'start', '-n', betaPackage + '/' + mainActivity]);
+}
+
+const temp = mkdtempSync(join(tmpdir(), 'qs-android-beta-'));
+try {
+  const apk = values.apk === undefined
+    ? join(root, androidArtifactDirectory, 'beta/quantified-self-beta.apk')
+    : resolveAndroidInputPath(values.apk);
+  const signer = inspectApk(apk);
+  if (signer.packageName !== betaPackage) throw new Error('Select the beta APK.');
+  const apps = firebase('apps:list', 'ANDROID');
+  const app = apps.find(entry => entry.namespace === betaPackage || entry.packageName === betaPackage);
+  if (!app || !isHostedAndroidAppId(app.appId)) {
+    throw new Error('The beta package needs an approved Firebase Android app registration.');
+  }
+  const aliases = firebase('apps:android:sha:list', app.appId);
+  if (!aliases.some(entry => normalizeCertificateFingerprint(entry.shaHash) === signer.sha1)) {
+    throw new Error('The beta APK signer SHA-1 needs approval in Firebase. Fingerprint: ' + signer.sha1);
+  }
+  const sdkPath = join(temp, 'google-services.json');
+  firebase('apps:sdkconfig', 'ANDROID', app.appId, '--out', sdkPath);
+  const sdk = JSON.parse(readFileSync(sdkPath, 'utf8'));
+  const { firebase: config, googleAndroidSigners } = parseHostedAndroidSdkConfig(sdk, betaPackage, app.appId);
+  if (!googleAndroidSigners.includes(signer.sha1)) {
+    throw new Error('Firebase SDK configuration is missing the beta APK signer’s Google OAuth client.');
+  }
+  console.log('Verified the beta APK package, signer registration, and Google OAuth configuration.');
+  if (!values['verify-only']) {
+    const device = getAndroidDevice(values.device);
+    const adb = (args, options = {}) => execFileSync(device.adb, [...device.args, ...args], {
+      encoding: 'utf8', timeout: 20_000, ...options,
+    });
+    const accessToken = values['register-app-check']
+      ? execFileSync('gcloud', ['auth', 'print-access-token', '--quiet'], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000,
+      }).trim()
+      : undefined;
+    if (values.install) {
+      adb(['install', '-r', apk], { timeout: 120_000 });
+      console.log('Installed the beta APK on the selected device.');
+    }
+    provisionDevice(adb, config, signer, temp);
+    reopenBeta(adb);
+    const secret = await readAppCheckDebugSecret(adb, betaPackage);
+    const status = await verifyDeviceAppCheck({
+      projectId, projectNumber, appId: app.appId, apiKey: config.androidApiKey,
+      secret, register: values['register-app-check'], accessToken,
+    });
+    if (status === 'registration-required') {
+      throw new Error('App Check approval is required for this device. Rerun with --register-app-check to approve its private debug token.');
+    }
+    if (status === 'registered') reopenBeta(adb);
+    console.log('App Check verified. Open the APK and sign in on the selected device.');
+  }
+} catch (error) {
+  // Child processes can include data or tokens in their stderr. Print only our explicit diagnostics.
+  console.error(error?.code || error?.stderr ? 'An Android provisioning command failed. Check Firebase CLI, gcloud and adb access.' : error.message);
+  process.exitCode = 1;
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}

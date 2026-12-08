@@ -1011,9 +1011,8 @@ changing a value requires a new generation. Context evidence uses the shared fla
 context and current-readiness limits visible while collapsed. Strength prescriptions reuse shared compact rows;
 all sets and interval steps remain visible. New reviews and generation/save errors receive programmatic focus
 and scroll into view after rendering, following the Training workspace pattern; unrelated option/quota updates do
-not steal focus. The global dialog surface, Material controls and QS scrollbar skin
-apply without per-dialog skins. The footer has Cancel and one primary action; Edit and Generate again sit with
-the prescription. Paused plans are labelled. **Edit workout** passes the full unsaved draft and save identity through owner-bound memory to the
+not steal focus. The dialog uses the global surface, Material controls and native scrolling. The footer has Cancel and
+one primary action. Edit and Generate again sit with the prescription. Paused plans are labelled. **Edit workout** passes the full unsaved draft and save identity through owner-bound memory to the
 existing editor; auth changes clear it. **Add workout** uses the existing revision-bound `create-workout`
 mutation. Extending plan dates requires confirmation. A lost save reply retains the exact request and workout
 identity; the dialog locks changes until **Retry Add** resolves it. Definitive revision conflicts retain the draft
@@ -1473,7 +1472,7 @@ Plans shows the selected plan's phases for active, paused and archived views. Th
 show only the active plan's phases, with names, boundary text, inclusive ranges and accessible labels. A phase-only
 day remains visible without creating a planned session, recorded activity or completed total. Private planning access,
 owner identity and ready schedule state gate overlays; changing owners removes the context. Calendar grids remain
-bounded and touch-scrollable, while the dialog wraps at phone widths with the shared scrollbar skin. Overlay expansion
+bounded and touch-scrollable, and the dialog wraps at phone widths with native scrolling. Overlay expansion
 stops at the inclusive end date without advancing beyond the supported date range.
 
 Public discovery covers phases in the homepage Training Plans copy and synthetic calendar preview, the Features hub,
@@ -2245,7 +2244,7 @@ rounding collisions, including target reference snapshots and pool length. Exact
 when another field, note or prescription changes visibly. Review snapshots must already be canonical; sport aliases
 and recipes that need normalization are rejected at the app response boundary.
 The proposed profile reuses `WorkoutProfileComponent` with canonical changed IDs and selection. Large change lists
-have a labelled Material disclosure and bounded shared-scrollbar region; no definition is omitted. Batches with more
+have a labelled Material disclosure and bounded scroll region; no definition is omitted. Batches with more
 than three workout reviews initially collapse each change list. Provider states remain visible while mapping limitations
 have their own disclosure.
 Changing owner unit preferences refreshes displayed values without resetting the open disclosures or selected step.
@@ -3447,9 +3446,9 @@ Completed activity totals are unchanged.
 Focused provider headings in Plan sync, Workout sync and sync history pair the visible name with the existing
 `app-service-source-icon` destination logo in a compact 64 × 20px box. Multi-provider overviews use the same decorative
 destination logos in compact rows and keep the provider's enabled/off state separate from individual workout results.
-Logos have no tooltip or action and never trigger activity metadata lookups. The shared thin scrollbar and footer controls
-remain unchanged. MCP impact: presentation only, with no change to reads, counts, safe projections, consent, provider calls
-or wire schemas.
+Logos have no tooltip or action and never trigger activity metadata lookups. The dialog uses native scrolling
+and its existing footer controls. This presentation change preserves MCP reads, counts, safe projections, consent,
+provider calls and wire schemas.
 The sync dialog's **How sync works** guidance explains stopping updates and requesting removal of upcoming synced
 workouts in plain language. It explicitly preserves the QS plan/workout and provider connection, distinguishes plan
 pause from Pro expiry, and protects past/completed workouts. Do not suggest disconnecting or introduce account-deletion

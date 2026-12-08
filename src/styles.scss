@@ -10,7 +10,6 @@
 @use 'styles/panels';
 @use 'styles/icons';
 @use 'styles/app-loader';
-@use 'styles/scrollbars';
 @use 'styles/dashboard-charts';
 
 /* Bundle app fonts locally to avoid runtime dependency on external font CDNs. */
@@ -285,7 +284,7 @@ section.component-container {
   --mat-sys-outline-variant: rgba(255, 255, 255, 0.10);
   --mat-sys-primary: var(--qs-theme-primary);
   --mat-sidenav-content-background-color: var(--mat-sys-background);
-  --mat-sidenav-container-background-color: var(--mat-sys-surface-container-lowest);
+  --mat-sidenav-container-background-color: var(--mat-sys-surface);
   --qs-overlay-surface: color-mix(in srgb, var(--mat-sys-surface) 88%, var(--mat-sys-on-surface) 12%);
   --qs-overlay-surface-border: var(--mat-sys-outline-variant);
 }
@@ -583,9 +582,6 @@ mat-table {
   -webkit-text-fill-color: transparent;
   display: inline-block;
 }
-
-/* Shared thin scrollbars apply to every surface, not just opted-in panels. */
-@include scrollbars.global(mat.get-theme-color($app-dark-theme, on-surface));
 
 /* Bottom Sheet Overrides
    Style the sheet once via the Material host class to avoid double-stacking when a panelClass is also present.
@@ -1103,7 +1099,6 @@ tr.mat-row:focus,
   max-width: min(320px, calc(100vw - 24px)) !important;
 }
 
-/* Select/autocomplete surfaces share the global scrollbar skin automatically. */
 .mat-mdc-select-panel {
   --mat-select-panel-background-color: var(--qs-overlay-surface);
   background: var(--qs-overlay-surface) !important;
@@ -1205,4 +1200,15 @@ tr.mat-row:focus,
   .help-page .section-copy li + li {
     margin-top: 1rem;
   }
+}
+.android-provider-return {
+  max-width: 32rem;
+  margin: 4rem auto;
+  padding: 1.5rem;
+}
+
+.android-provider-return a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
 }

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { FirebaseApp } from 'app/firebase/app';
 import { Auth } from 'app/firebase/auth';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'app/firebase/functions';
+import { isolatedEmulatorsFor } from 'app/firebase/local-emulator-profile';
 import type { Functions as FirebaseFunctions } from 'firebase/functions';
 import { environment } from '../../environments/environment';
 import { FunctionName, FUNCTIONS_MANIFEST } from '@shared/functions-manifest';
@@ -219,7 +220,7 @@ export class AppFunctionsService {
             connectFunctionsEmulator(
                 functions,
                 AppFunctionsService.LOCAL_FUNCTIONS_EMULATOR_HOST,
-                environment.firebase?.projectId === 'demo-stripe-billing' ? 5101 : AppFunctionsService.LOCAL_FUNCTIONS_EMULATOR_PORT,
+                    isolatedEmulatorsFor(environment.firebase?.projectId)?.functions ?? AppFunctionsService.LOCAL_FUNCTIONS_EMULATOR_PORT,
             );
         }
 

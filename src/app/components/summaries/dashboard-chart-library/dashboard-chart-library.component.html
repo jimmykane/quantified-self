@@ -10,9 +10,9 @@
     <h2>{{ pickerHeading() }}</h2>
     <button mat-icon-button aria-label="Close library" [disabled]="state.busy()" (click)="close()"><mat-icon>close</mat-icon></button>
   </div>
-  <div #scrollContent class="chart-library-layout qs-scrollbar" [class.pin-preview]="state.pinnedFromHealth()" [class.has-selection]="state.draft() && !state.configuring()" [class.is-configuring]="state.configuring()">
+  <div #scrollContent class="chart-library-layout" [class.pin-preview]="state.pinnedFromHealth()" [class.has-selection]="state.draft() && !state.configuring()" [class.is-configuring]="state.configuring()">
     @if (!state.configuring() && !state.pinnedFromHealth()) {
-    <div #browser class="chart-library-browser qs-scrollbar" tabindex="-1">
+    <div #browser class="chart-library-browser" tabindex="-1">
       @if (allSections()) {
       <button mat-button type="button" [disabled]="state.busy()" (click)="customizeToday()"><mat-icon>tune</mat-icon>Customize Today</button>
         <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Dashboard section</mat-label>
@@ -36,7 +36,7 @@
         </mat-chip-listbox></div>
       }
       <p class="chart-library-count" aria-live="polite">{{ availableCountLabel() }}</p>
-      <mat-action-list class="chart-library-list qs-scrollbar" [attr.aria-label]="'Available ' + sectionPresentation().plural">
+      <mat-action-list class="chart-library-list" [attr.aria-label]="'Available ' + sectionPresentation().plural">
         @for (entry of rowPreviews(); track entry.definition.id; let index = $index) {
           @if (index === 0 && suggested().length) { <h3 matSubheader>Suggested for you</h3> }
           @if (index === suggested().length && suggested().length && rowPreviews().length > suggested().length) { <h3 matSubheader>More {{ sectionPresentation().plural }}</h3> }
@@ -58,21 +58,21 @@
     </div>
     }
     @if (state.draft(); as draft) {
-    <div #detail class="chart-library-detail qs-scrollbar" [class.is-configuring]="state.configuring()" tabindex="-1">
+    <div #detail class="chart-library-detail" [class.is-configuring]="state.configuring()" tabindex="-1">
       <div class="chart-library-detail-heading" [class.chart-library-preview-heading]="!state.configuring()">
         <button class="chart-library-back" mat-button [disabled]="state.busy()" (click)="back()"><mat-icon>arrow_back</mat-icon>{{ backLabel() }}</button>
         @if (!state.configuring() && state.canConfigure() && !state.healthSettings() && !state.performanceSettings()) {
           <button class="chart-library-settings" mat-stroked-button (click)="configure()" [disabled]="state.busy()"><mat-icon>tune</mat-icon>{{ draftPresentation().settings }}</button>
         }
       </div>
-      <div [class.chart-library-editor-layout]="state.configuring()" class="qs-scrollbar">
+      <div [class.chart-library-editor-layout]="state.configuring()">
         @if (state.configuring()) {
-        <section class="chart-library-properties qs-scrollbar" [attr.aria-label]="draftPresentation().properties">
+        <section class="chart-library-properties" [attr.aria-label]="draftPresentation().properties">
           <h3>{{ draftPresentation().properties }}</h3>
           <app-dashboard-tile-editor [disabled]="state.busy()" [attr.inert]="state.busy() ? '' : null" [configuration]="state.editor()!" [showCategorySelector]="!creatingCustom()" (changed)="state.refreshDraft()"></app-dashboard-tile-editor>
         </section>
         }
-        <section class="chart-library-preview qs-scrollbar" [attr.aria-label]="draftPresentation().preview">
+        <section class="chart-library-preview" [attr.aria-label]="draftPresentation().preview">
           <h3>{{ state.configuring() ? 'Live preview' : previewTitle() }}</h3>
           @if (state.healthSettings(); as settings) {
             @if (state.pinnedFromHealth()) { <p class="chart-library-destination">Uses the {{ settings.range === 'today' ? '1d' : settings.range }} range, starting with the latest period.</p> }

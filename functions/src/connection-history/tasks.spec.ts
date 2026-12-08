@@ -51,7 +51,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import * as logger from 'firebase-functions/logger';
 import { CONNECTION_HISTORY_COLLECTION, MAX_ISOLATED_HISTORY_FAILURES, createHistoryRun, historyOperationKey, historyProjection, type ConnectionHistoryRun } from './model';
 import { processConnectionHistoryRun, observeHistoryChildren, dispatchConnectionHistoryRun, retryConnectionHistoryImport, classifyHistoryFailure, processConnectionHistoryTask, recoverConnectionHistoryImports, onConnectionHistoryImportWritten } from './tasks';
-import { historyExecution, HistoryLifecycleChangedError, withHistoryQueueExecution } from './execution';
+import { historyExecution, HistoryLifecycleChangedError, HistoryUnavailableError, withHistoryQueueExecution } from './execution';
 import type { QueueItemInterface } from '../queue/queue-item.interface';
 import type { QueueResult } from '../queue-utils';
 import { currentHistoryExecution, withHistoryExecution } from './context';
@@ -147,6 +147,30 @@ describe('durable history coordinator', () => {
     const meta = mocks.rows.get(`users/owner/meta/${run.serviceName}`);
     expect(meta.connectionHistoryImport.steps[0].status).toBe('processed'); expect(JSON.stringify(meta)).not.toContain('credential');
     expect(mocks.execute).toHaveBeenCalledTimes(1);
+  });
+  it('projects Garmin’s specific missing-permission guidance without scheduling a retry', async () => {
+    const rootPath = 'garminAPITokens/owner';
+    const tokenPath = `${rootPath}/tokens/account`;
+    run = createHistoryRun('owner', ServiceNames.GarminAPI, { requested: true, rangePreset: '30_days', runId,
+      rootPath, tokenPath, providerUserId: 'account', credentialGeneration: 'credential' }, 'connection', now);
+    run.steps = run.steps.filter(step => step.id === 'activities');
+    const metaPath = `users/owner/meta/${run.serviceName}`;
+    mocks.rows.set(path(), run);
+    mocks.rows.set(rootPath, { activeOAuthCredentialGeneration: 'credential' });
+    mocks.rows.set(tokenPath, { tokenCredentialGeneration: 'credential' });
+    mocks.rows.set(metaPath, { connectionState: 'connected', connectionStateGeneration: 'connection' });
+    const message = 'In Garmin Connect, open Connected Apps → Quantified Self and enable Historical Data Export.';
+    mocks.execute.mockRejectedValueOnce(new HistoryUnavailableError(message));
+
+    await processConnectionHistoryRun(run.id, '0');
+
+    expect(saved()).toMatchObject({ processed: true, failed: false, steps: [{ status: 'skipped', retryCount: 0 }] });
+    expect(mocks.rows.get(metaPath).connectionHistoryImport).toMatchObject({ active: false, canRetry: false,
+      steps: [{ status: 'skipped', message }] });
+  });
+  it.each([401, 403])('keeps reconnect guidance when provider authorization returns %i', statusCode => {
+    expect(classifyHistoryFailure({ statusCode })).toEqual({ kind: 'skip',
+      message: 'Permission is missing or authorization expired. Reconnect to enable this history.' });
   });
   it('preserves child cutoff evidence committed after the coordinator loaded its snapshot without projecting it', async () => {
     const cutoffs = { dailies: { minimumStartMs: now - 1000, observedAtMs: now } };

@@ -62,6 +62,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   'processStripeBillingTask': () => module.require('./stripe/billing/handlers') as FunctionModule,
   'deleteStripeCustomerOnDocumentDeleted': () => module.require('./stripe/billing/handlers') as FunctionModule,
   mcpApi: () => module.require('./mcp/server') as FunctionModule,
+  stageAndroidProviderReturn: () => module.require('./android-provider-return-handler') as FunctionModule,
   getSuuntoAPIAuthRequestTokenRedirectURI:
     () => module.require('./suunto/auth/wrapper') as FunctionModule,
   requestAndSetSuuntoAPIAccessToken:

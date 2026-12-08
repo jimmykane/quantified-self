@@ -201,8 +201,8 @@ describe('RoutesPageComponent', () => {
             'utf8',
         );
 
-        expect(template).toContain('class="route-table-shell qs-scrollbar"');
-        expect(template).not.toContain('class="route-table-scroll qs-scrollbar"');
+        expect(template).toContain('class="route-table-shell"');
+        expect(template).not.toContain('class="route-table-scroll"');
         expect(styles).toContain('.route-table-shell');
         expect(styles).toContain('--route-table-min-width: 114rem;');
         expect(styles).toContain('max-height: min(72vh, 48rem);');

@@ -1,6 +1,6 @@
 <h2 mat-dialog-title>Set {{ disciplineLabel }} benchmark</h2>
 
-<mat-dialog-content class="benchmark-dialog-content qs-scrollbar">
+<mat-dialog-content class="benchmark-dialog-content">
   <p class="dialog-intro">Compare matching historical and current builds. Event day is excluded.</p>
 
   <div class="dialog-controls">
@@ -40,7 +40,7 @@
             </div>
             <mat-selection-list
               id="benchmark-races-list"
-              class="event-option-list event-option-list-tagged qs-scrollbar"
+              class="event-option-list event-option-list-tagged"
               [attr.aria-label]="'Tagged ' + data.discipline + ' races'"
               [multiple]="false"
               [hideSingleSelectionIndicator]="true"
@@ -114,7 +114,7 @@
             </div>
           }
           <mat-selection-list
-            class="event-option-list event-option-list-scroll qs-scrollbar"
+            class="event-option-list event-option-list-scroll"
             [attr.aria-label]="'Eligible ' + data.discipline + ' events'"
             [multiple]="false"
             [hideSingleSelectionIndicator]="true"

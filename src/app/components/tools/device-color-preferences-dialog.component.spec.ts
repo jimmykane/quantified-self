@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -91,14 +93,18 @@ describe('DeviceColorPreferencesDialogComponent', () => {
     expect(component.selectedPaletteID()).toBe('standard');
   });
 
-  it('uses the shared scrollbar for the nested device list', () => {
+  it('keeps device selection in a bounded scroll area inside the dialog', () => {
     createComponent();
     const element = fixture.nativeElement as HTMLElement;
     const dialogContent = element.querySelector('mat-dialog-content');
-    const deviceList = element.querySelector('mat-selection-list.device-color-list');
+    const deviceList = dialogContent?.querySelector('mat-selection-list.device-color-list');
+    const styles = readFileSync(resolve(process.cwd(),
+      'src/app/components/tools/device-color-preferences-dialog.component.scss'), 'utf8');
+    const listStyles = styles.match(/\.device-color-list\s*\{([^}]+)/)?.[1];
 
-    expect(dialogContent?.classList.contains('qs-scrollbar')).toBe(false);
-    expect(deviceList?.classList.contains('qs-scrollbar')).toBe(true);
+    expect(deviceList).toBeTruthy();
+    expect(listStyles).toContain('overflow-y: auto');
+    expect(listStyles).toContain('max-height: 22rem');
   });
 
   it('updates the focused device from the Material selection list change event', () => {

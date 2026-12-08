@@ -19,6 +19,7 @@ import { provideFirestore, initializeFirestore, persistentLocalCache, persistent
 import { getApp } from 'app/firebase/app';
 import { provideFunctions, getFunctions } from 'app/firebase/functions';
 import { provideAppCheck, initializeAppCheck, ReCaptchaV3Provider } from 'app/firebase/app-check';
+import { getAndroidBetaAppCheck, isAndroidBeta } from 'app/firebase/android-beta';
 import { providePerformance, getPerformance } from 'app/firebase/performance';
 import { provideAnalytics, initializeAnalytics } from 'app/firebase/analytics';
 import { provideRemoteConfig, getRemoteConfig } from 'app/firebase/remote-config';
@@ -32,6 +33,7 @@ import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { MAT_MENU_DEFAULT_OPTIONS, MatMenuDefaultOptions } from '@angular/material/menu';
 import { ServiceWorkerModule } from '@angular/service-worker';
 import { maybeConnectAuthEmulator } from './authentication/auth-emulator.config';
+import { isolatedEmulatorsFor } from './firebase/local-emulator-profile';
 
 import { AppUpdateService } from './services/app.update.service';
 import { AppCheckDiagnosticsService } from './services/app-check-diagnostics.service';
@@ -62,8 +64,8 @@ export const QS_MENU_DEFAULT_OPTIONS: MatMenuDefaultOptions = {
   backdropClass: 'cdk-overlay-transparent-backdrop'
 };
 
-const billingTest = environment.firebase.projectId === 'demo-stripe-billing';
-const enableAppCheck = !billingTest && (environment.production || environment.beta || environment.localhost);
+const isolatedEmulators = isolatedEmulatorsFor(environment.firebase.projectId);
+const enableAppCheck = !isolatedEmulators && (environment.production || environment.beta || environment.localhost);
 // `useFetchStreams` is an internal/unsupported Firestore Web SDK option.
 // We scope it behind this local type instead of `@ts-ignore` so usage is explicit and searchable.
 // If Firebase drops or changes this flag in a future release, remove it and re-validate Firestore-heavy flows.
@@ -96,7 +98,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     AppRoutingModule,
     ClipboardModule,
     AppShellModule,
-    ServiceWorkerModule.register('ngsw-worker.js', { enabled: environment.production || environment.beta }),
+    ServiceWorkerModule.register('ngsw-worker.js', { enabled: !isAndroidBeta && (environment.production || environment.beta) }),
     MaintenanceComponent,
     ImpersonationBannerComponent
   ],
@@ -110,24 +112,26 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     provideHttpClient(withInterceptorsFromDi()),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
     provideAppInitializer(() => {
-      if (!billingTest) return;
+      if (!isolatedEmulators) return;
       const app = getApp();
       // Profile verification and payment recovery share a separate Lite client.
       // Connect it before authenticated services start reading during bootstrap.
       return import('firebase/firestore/lite').then(({ getFirestore, connectFirestoreEmulator }) => {
-        connectFirestoreEmulator(getFirestore(app), '127.0.0.1', 8181);
+        connectFirestoreEmulator(getFirestore(app), '127.0.0.1', isolatedEmulators.firestore);
       });
     }),
     ...(enableAppCheck ? [provideAppCheck(() => {
-      if (billingTest || !isPlatformBrowser(inject(PLATFORM_ID))) {
+      if (!isPlatformBrowser(inject(PLATFORM_ID))) {
         return null as unknown as ReturnType<typeof initializeAppCheck>;
       }
 
-      const provider = new ReCaptchaV3Provider(environment.firebase.recaptchaSiteKey);
-      (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = !environment.production && !environment.beta;
+      if (!isAndroidBeta) (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = !environment.production && !environment.beta;
       const diagnostics = inject(AppCheckDiagnosticsService);
       diagnostics.observeInitialRejections();
-      const appCheck = initializeAppCheck(getApp(), { provider, isTokenAutoRefreshEnabled: true });
+      const appCheck = isAndroidBeta ? getAndroidBetaAppCheck() : initializeAppCheck(getApp(), {
+        provider: new ReCaptchaV3Provider(environment.firebase.recaptchaSiteKey),
+        isTokenAutoRefreshEnabled: true,
+      });
       diagnostics.monitor(appCheck);
       return appCheck;
     })] : []),
@@ -142,7 +146,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       const firestoreSettings: FirestoreInitSettings = {
         ignoreUndefinedProperties: true,
         // WebKit buffers the local emulator’s streaming responses. Polling lets demo listeners deliver snapshots.
-        ...(billingTest ? { experimentalForceLongPolling: true } : { useFetchStreams: true }),
+        ...(isolatedEmulators ? { experimentalForceLongPolling: true } : { useFetchStreams: true }),
       };
 
       if (isPlatformBrowser(inject(PLATFORM_ID))) {
@@ -153,12 +157,12 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       }
 
       const firestore = initializeFirestore(getApp(), firestoreSettings);
-      if (billingTest) connectFirestoreEmulator(firestore, '127.0.0.1', 8181);
+      if (isolatedEmulators) connectFirestoreEmulator(firestore, '127.0.0.1', isolatedEmulators.firestore);
       return firestore;
     }),
     provideStorage(() => {
       const storage = getStorage();
-      if (billingTest) connectStorageEmulator(storage, '127.0.0.1', 9291);
+      if (isolatedEmulators) connectStorageEmulator(storage, '127.0.0.1', isolatedEmulators.storage);
       return storage;
     }),
     provideFunctions(() => {
@@ -169,7 +173,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       return functions;
     }),
     providePerformance(() => {
-      if (billingTest || !isPlatformBrowser(inject(PLATFORM_ID))) {
+      if (isolatedEmulators || isAndroidBeta || !isPlatformBrowser(inject(PLATFORM_ID))) {
         return null as unknown as ReturnType<typeof getPerformance>;
       }
 
@@ -179,13 +183,13 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       const browser = isPlatformBrowser(inject(PLATFORM_ID));
       const document = inject(DOCUMENT);
       return initializeProductionAnalytics(environment, {
-        isBrowser: browser && !billingTest,
+        isBrowser: browser && !isolatedEmulators && !isAndroidBeta,
         href: browser ? document.location?.href ?? '' : '',
         referrer: browser ? document.referrer : '',
       }, settings => initializeAnalytics(getApp(), settings)) as ReturnType<typeof initializeAnalytics>;
     }),
     provideRemoteConfig(() => {
-      if (billingTest || !isPlatformBrowser(inject(PLATFORM_ID))) {
+      if (isolatedEmulators || !isPlatformBrowser(inject(PLATFORM_ID))) {
         return null as unknown as ReturnType<typeof getRemoteConfig>;
       }
 
@@ -211,7 +215,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       }
     },
     provideAppInitializer(() => {
-      if (billingTest || !isPlatformBrowser(inject(PLATFORM_ID))) {
+      if (isolatedEmulators || isAndroidBeta || !isPlatformBrowser(inject(PLATFORM_ID))) {
         return;
       }
 

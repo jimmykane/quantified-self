@@ -6,12 +6,14 @@ import {
 import {
   getServiceOAuth2CodeRedirectAndSaveStateToUser,
   getAndSetServiceOAuth2AccessTokenForUser,
+  finishAndroidProviderReturn,
   disconnectServiceForUser,
   isOAuthFlowContextMismatchError,
   isServiceDisconnectInProgressError,
   validateOAuth2State,
 } from '../../OAuth2';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { isAndroidProviderTicket } from '../../../../shared/android-provider-return';
 import { FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import {
@@ -28,12 +30,14 @@ const SERVICE_NAME = ServiceNames.GarminAPI;
 
 // Define Interfaces for Type Safety
 interface GetAuthRedirectURIRequest {
+  androidReturn?: boolean;
   importRecentHistory?: boolean;
   importHistoryRange?: ConnectionHistoryRangePreset;
   redirectUri: string;
 }
 
 interface SetAccessTokenRequest {
+  handoffId?: string;
   code: string;
   state: string;
   redirectUri: string;
@@ -82,6 +86,7 @@ export const getGarminAPIAuthRequestTokenRedirectURI = functions
       redirectURI,
       data.importRecentHistory,
       data.importHistoryRange,
+      ...(data.androidReturn === true ? [false, true] as const : [] as const),
     );
     return {
       redirect_uri: url,
@@ -131,14 +136,17 @@ export const requestAndSetGarminAPIAccessToken = functions
     throw new functions.https.HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
   }
 
-  const { code, state, redirectUri } = data;
+  const { state, code, redirectUri, handoffId } = data;
+  if (handoffId !== undefined && !isAndroidProviderTicket(handoffId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Invalid Android handoff.');
+  }
 
-  if (!code || !state || !redirectUri) {
+  if (!handoffId && (!code || !state || !redirectUri)) {
     logger.error('Missing code, state, or redirectUri');
     throw new functions.https.HttpsError('invalid-argument', 'Missing code, state, or redirectUri');
   }
 
-  if (!await validateOAuth2State(userID, SERVICE_NAME, state)) {
+  if (!handoffId && !await validateOAuth2State(userID, SERVICE_NAME, state)) {
     logger.warn('Rejected Garmin OAuth callback because state validation failed.', {
       serviceName: SERVICE_NAME,
     });
@@ -146,7 +154,9 @@ export const requestAndSetGarminAPIAccessToken = functions
   }
 
   try {
-    return await getAndSetServiceOAuth2AccessTokenForUser(userID, SERVICE_NAME, redirectUri, code, state);
+    return handoffId
+      ? await finishAndroidProviderReturn(userID, SERVICE_NAME, handoffId)
+      : await getAndSetServiceOAuth2AccessTokenForUser(userID, SERVICE_NAME, redirectUri, code, state);
   } catch (e: any) {
     const status = e.statusCode || 500;
     logger.error('Garmin authorization code flow failed.', {

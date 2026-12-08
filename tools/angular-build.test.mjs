@@ -57,7 +57,7 @@ test('the installed Angular CLI accepts all definitions without mistaking them f
 
 test('all npm Hosting builds use the same metadata entry point and keep release/source-map identity', () => {
   const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  for (const name of ['build', 'build-beta', 'build-production']) {
+  for (const name of ['build', 'build-beta:output', 'build-production:output']) {
     assert.match(scripts[name], /node tools\/angular-build\.mjs/);
     assert.doesNotMatch(scripts[name], /\bng build\b/);
   }

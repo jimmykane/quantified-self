@@ -1,5 +1,5 @@
 import { assertHistoryWrite, currentHistoryExecution } from '../connection-history/context';
-import { type HistoryExecution, assertHistoryReservation } from '../connection-history/execution';
+import { type HistoryExecution, assertHistoryReservation, HistoryUnavailableError } from '../connection-history/execution';
 import * as functions from 'firebase-functions/v1';
 import * as logger from 'firebase-functions/logger';
 import * as crypto from 'crypto';
@@ -476,11 +476,20 @@ async function requestGarminBackfill(userID: string, startDate: Date, endDate: D
     throw new Error('Token refresh failed');
   }
 
-  // Check for required permissions
-  if (!garminToken.permissions ||
-    !garminToken.permissions.includes('HISTORICAL_DATA_EXPORT') ||
-    !garminToken.permissions.includes('ACTIVITY_EXPORT')) {
-    logger.error(`User ${userID} missing required permissions for backfill`, { permissions: garminToken.permissions });
+  const permissions = garminToken.permissions;
+  const missingPermissions = Object.entries({
+    HISTORICAL_DATA_EXPORT: 'Historical Data Export',
+    ACTIVITY_EXPORT: 'Activity Export',
+  }).filter(([permission]) => !permissions?.includes(permission)).map(([, label]) => label);
+  if (missingPermissions.length) {
+    logger.error(`User ${userID} missing required permissions for backfill`, { permissions });
+    // The permission lookup also returns an empty list when Garmin is unavailable.
+    if (execution && Array.isArray(permissions) && permissions.length > 0
+      && permissions.every(permission => typeof permission === 'string' && permission.trim().length > 0)) {
+      throw new HistoryUnavailableError(
+        `Garmin activity history import was skipped. In Garmin Connect, open Connected Apps → Quantified Self and enable ${missingPermissions.join(' and ')}. Once QS shows the access as granted, try the import again.`,
+      );
+    }
     throw new Error('Missing required Garmin permissions (Historical Data Export, Activity Export). Please reconnect your Garmin account and ensure all permissions are granted.');
   }
 

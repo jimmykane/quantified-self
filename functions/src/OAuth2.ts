@@ -1,4 +1,6 @@
 import { isConnectionHistoryAdmissionEnabled } from './connection-history/admission';
+import { androidProviderCallbackUri, androidProviderStatePrefix, parseAndroidProviderState } from '../../shared/android-provider-return';
+import { ANDROID_PROVIDER_HANDOFF_FIELD, readAndroidProviderCallback } from './android-provider-return';
 import { parseImportHistoryRange, parseImportRecentHistory, parseImportRouteHistory, type ConnectionHistoryRangePreset } from '../../shared/connection-history';
 import { OAUTH_HISTORY_FIELD, OAUTH_HISTORY_RANGE_FIELD, OAUTH_ROUTE_HISTORY_FIELD, type HistoryConnectionContext } from './connection-history/model';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -81,9 +83,13 @@ interface PersistedOAuthCredentialGuard {
 
 export { OAUTH_FLOW_GENERATION_FIELD } from './service-token-store';
 
+type WebProviderCallback = { state: string; code: string; redirectUri: string };
+type ProviderCallback = WebProviderCallback | { handoffId: string };
+
 interface ClaimedOAuthFlowContext {
   data: Record<string, unknown>;
   generation: string;
+  callback: WebProviderCallback;
 }
 
 interface ExplicitDisconnectOperation {
@@ -258,6 +264,7 @@ async function beginOAuthFlowIfUserActive(
     // only publish state for the lifecycle episode it actually claimed.
     transaction.set(tokenRootRef, {
       state,
+      [ANDROID_PROVIDER_HANDOFF_FIELD]: FieldValue.delete(),
       [OAUTH_HISTORY_FIELD]: importRecentHistory,
       [OAUTH_HISTORY_RANGE_FIELD]: importHistoryRange,
       [OAUTH_ROUTE_HISTORY_FIELD]: importRecentHistory && importRouteHistory,
@@ -347,6 +354,7 @@ async function finishRejectedOAuthFlowIfCurrent(
 
     const cleanupUpdate: Record<string, FieldValue> = {
       state: FieldValue.delete(),
+      [ANDROID_PROVIDER_HANDOFF_FIELD]: FieldValue.delete(),
       [OAUTH_HISTORY_FIELD]: FieldValue.delete(),
       [OAUTH_HISTORY_RANGE_FIELD]: FieldValue.delete(),
       [OAUTH_ROUTE_HISTORY_FIELD]: FieldValue.delete(),
@@ -374,7 +382,7 @@ async function claimOAuthFlowContext(
   userID: string,
   serviceName: ServiceNames,
   tokenCollectionName: string,
-  expectedState: string,
+  completion: ProviderCallback,
 ): Promise<ClaimedOAuthFlowContext> {
   const db = admin.firestore();
   const tokenRootRef = db.collection(tokenCollectionName).doc(userID);
@@ -399,25 +407,32 @@ async function claimOAuthFlowContext(
       ? data[OAUTH_FLOW_GENERATION_FIELD].trim()
       : '';
     const expiresAt = data?.[OAUTH_FLOW_EXPIRES_AT_FIELD];
+    const now = Date.now();
+    const callback = 'handoffId' in completion
+      ? readAndroidProviderCallback(data, serviceName, completion.handoffId, now)
+      : parseAndroidProviderState(completion.state) ? null : completion;
     if (
       !snapshot.exists
-      || data?.state !== expectedState
+      || !callback
+      || !data
+      || data.state !== callback.state
       || !generation
       || typeof expiresAt !== 'number'
       || !Number.isFinite(expiresAt)
-      || expiresAt <= Date.now()
+      || expiresAt <= now
     ) {
       throw new OAuthFlowContextMismatchError(serviceName);
     }
 
     transaction.update(tokenRootRef, {
       state: FieldValue.delete(),
+      [ANDROID_PROVIDER_HANDOFF_FIELD]: FieldValue.delete(),
       [OAUTH_HISTORY_FIELD]: FieldValue.delete(),
       [OAUTH_HISTORY_RANGE_FIELD]: FieldValue.delete(),
       [OAUTH_ROUTE_HISTORY_FIELD]: FieldValue.delete(),
       codeVerifier: FieldValue.delete(),
     });
-    return { data, generation };
+    return { data, generation, callback };
   });
 }
 
@@ -500,6 +515,7 @@ async function beginExplicitDisconnectOperation(
       [SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD]: disconnectOperationGeneration,
       [SERVICE_DISCONNECT_OPERATION_LEASE_EXPIRES_AT_FIELD]: nowMs + EXPLICIT_DISCONNECT_OPERATION_LEASE_MS,
       state: FieldValue.delete(),
+      [ANDROID_PROVIDER_HANDOFF_FIELD]: FieldValue.delete(),
       [OAUTH_HISTORY_FIELD]: FieldValue.delete(),
       [OAUTH_HISTORY_RANGE_FIELD]: FieldValue.delete(),
       [OAUTH_ROUTE_HISTORY_FIELD]: FieldValue.delete(),
@@ -823,9 +839,13 @@ export async function getServiceOAuth2CodeRedirectAndSaveStateToUser(
   importRecentHistory?: boolean,
   importHistoryRange?: ConnectionHistoryRangePreset,
   importRouteHistory?: boolean,
+  androidReturn = false,
 ): Promise<string> {
   const adapter = getServiceAdapter(serviceName);
-  const state = crypto.randomBytes(20).toString('hex');
+  if (androidReturn && redirectUri !== androidProviderCallbackUri(serviceName)) {
+    throw new Error('Invalid Android OAuth callback URL.');
+  }
+  const state = (androidReturn ? androidProviderStatePrefix(serviceName) : '') + crypto.randomBytes(20).toString('hex');
   await assertOAuthUserCanWriteServiceState(userID, serviceName, `oauth_state_prepare:${serviceName}`);
   const shouldImportHistory = parseImportRecentHistory(importRecentHistory);
   const rangePreset = parseImportHistoryRange(importHistoryRange, serviceName);
@@ -896,6 +916,22 @@ export async function getAndSetServiceOAuth2AccessTokenForUser(
   code: string,
   callbackState: string,
 ): Promise<ServiceOAuthCompletionResult> {
+  return completeServiceOAuth(userID, serviceName, { redirectUri, code, state: callbackState });
+}
+
+export async function finishAndroidProviderReturn(
+  userID: string,
+  serviceName: ServiceNames,
+  handoffId: string,
+): Promise<ServiceOAuthCompletionResult> {
+  return completeServiceOAuth(userID, serviceName, { handoffId });
+}
+
+async function completeServiceOAuth(
+  userID: string,
+  serviceName: ServiceNames,
+  callback: ProviderCallback,
+): Promise<ServiceOAuthCompletionResult> {
   const adapter = getServiceAdapter(serviceName);
   let tokenPersisted = false;
   let persistedOAuthCredentialGuard: PersistedOAuthCredentialGuard | null = null;
@@ -906,12 +942,12 @@ export async function getAndSetServiceOAuth2AccessTokenForUser(
     userID,
     serviceName,
     adapter.tokenCollectionName,
-    callbackState,
+    callback,
   );
 
   const tokenConfig = adapter.getTokenRequestConfig(
-    redirectUri,
-    code,
+    claimedOAuthFlowContext.callback.redirectUri,
+    claimedOAuthFlowContext.callback.code,
     claimedOAuthFlowContext.data,
   );
 

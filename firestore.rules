@@ -79,6 +79,29 @@ service cloud.firestore {
         allow delete: if isOwner() && !('impersonatedBy' in request.auth.token);
         match /{descendants=**} { allow read, write: if false; }
       }
+      match /androidPushRegistrations/{installationID} {
+        function validId(value) { return value is string && value.matches('^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'); }
+        function mayManageAndroidDevice() {
+          return isOwner() && !('impersonatedBy' in request.auth.token);
+        }
+        function validAndroidDevice() {
+          let d = request.resource.data;
+          return mayManageAndroidDevice() && mayWriteAccount(userID)
+            && exists(/databases/$(database)/documents/users/$(userID))
+            && validId(installationID) && validId(d.generation)
+            && d.keys().hasOnly(['schemaVersion', 'generation', 'token', 'updatedAt'])
+            && d.schemaVersion == 1
+            && d.token is string && d.token.size() >= 32 && d.token.size() <= 4096
+            && d.token.matches('^[A-Za-z0-9:_-]+$')
+            && d.updatedAt == request.time;
+        }
+        allow get, delete: if mayManageAndroidDevice();
+        allow list: if mayManageAndroidDevice() && request.query.limit != null && request.query.limit <= 26;
+        allow create: if validAndroidDevice();
+        allow update: if validAndroidDevice() && request.resource.data.generation != resource.data.generation
+          && request.resource.data.token != resource.data.token;
+        match /{descendants=**} { allow read, write: if false; }
+      }
       match /pushState/{document=**} { allow read, write: if false; }
 
       // Account-wide category preferences. Revisions cancel consent from before a toggle.
