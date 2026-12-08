@@ -97,15 +97,15 @@ A session that has been cleared or revoked requires sign-in again.
 
 Use the method already linked to your Quantified Self account. Google opens the Android account picker. GitHub opens Firebase's OAuth flow in a browser tab with the beta auth domain `beta.quantified-self.io`. Android exchanges the resulting provider credential with Firebase Auth in the WebView, which stores the app session across relaunches and same-signer updates.
 
-For email sign-in, request a magic link in the APK and tap it on the Android device. Firebase generates the link on `quantified-self-io.firebaseapp.com` under `/__/auth/links`. Android verifies this association using the app package `io.quantifiedself.mobilepoc.live` and the APK signer's SHA-256. Register the signer in Firebase and verify the Hosting domain's `/.well-known/assetlinks.json` before testing delivery. On a device that did not request the link, enter the email address that received it. Sign out before using a link to switch accounts.
+For email sign-in, request a magic link in the APK and tap it on the Android device. The APK requests links on `beta.quantified-self.io` under `/__/auth/links` for its installed package. Register the signer in Firebase and verify that the beta Hosting domain's `/.well-known/assetlinks.json` lists the package and its SHA-256. On a device that did not request the link, enter the email address that received it. Sign out before using a link to switch accounts.
 
-Check Android's domain verification state with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`. Verify GitHub cancellation and return to the APK, a magic link with the app closed and open, an expired link, and session restoration after a same-signer update. Keep test messages and OAuth credentials out of build and device logs.
+Check Android's domain verification state with `adb shell pm get-app-links io.quantifiedself.app` for the signed distribution or `adb shell pm get-app-links io.quantifiedself.mobilepoc.live` for the debug beta. Verify GitHub cancellation and return to the APK, a magic link with the app closed and open, an expired link, and session restoration after a same-signer update. Keep test messages and OAuth credentials out of build and device logs.
 
 ### Connecting providers
 
 Start a connection in the APK and authorize Suunto, Garmin, COROS, or Wahoo in the browser. The provider sends the browser to the existing beta `/services` callback with its existing redirect URI. Tap **Return to Quantified Self** there. The app uses its signed-in account to finish the connection and opens Connections. Chrome can be signed out of Quantified Self during this flow.
 
-Beta Hosting serves the App Link at `https://quantified-self-io-beta.web.app/android/provider-return` and the matching association at `/.well-known/assetlinks.json`. The association lists the beta package and the local debug signer. If the signer changes, update the beta association and rebuild and reinstall with the new signer. Confirm the domain is verified with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`.
+Beta Hosting serves the App Link at `https://quantified-self-io-beta.web.app/android/provider-return` and the matching association at `/.well-known/assetlinks.json`. The association lists the debug beta and signed distribution packages with their respective certificates. If a signer changes, update the beta association and verify the domain again with `adb shell pm get-app-links <package>`.
 
 Roll out after approval. Deploy `stageAndroidProviderReturn`, the four provider authorization-start Functions, their four token-exchange Functions, and `retryPendingServiceDisconnects`. Then publish beta Hosting and distribute the APK. Check the deployed Suunto and Wahoo start and completion endpoints for the `https://localhost` CORS response. Verify that a real Suunto approval and cancellation return to the APK with Chrome signed out of Quantified Self. Exercise a closed app, a repeated ticket, a different QS account, and a web-started connection before expanding device verification to the other providers.
 
@@ -129,7 +129,7 @@ the record and bound device-list reads. Impersonated sessions cannot access the 
 account deletion removes it. Device tokens must stay out of logs, analytics, screenshots and UI.
 
 The APK calls `sendTestPushNotification` with its installation ID and the Android transport selector. The callable
-requires the Android beta App Check identity and `https://localhost`, loads the signed-in owner's active token,
+requires an approved Android beta or distribution App Check identity and `https://localhost`, loads the signed-in owner's active token,
 and uses the shared one-per-minute and ten-per-UTC-day test limit. It rechecks the registration before sending
 and removes only the attempted generation when FCM confirms that token has expired. The test is fixed text, has a
 60-second lifetime, and uses the existing `web_push_enabled` configuration. FCM acceptance and phone display are

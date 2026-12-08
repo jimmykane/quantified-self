@@ -381,9 +381,7 @@ export class AppAuthService {
     if (handleCodeInApp) {
       actionCodeSettings.handleCodeInApp = true;
       if (androidPackageName) {
-        // Firebase generates the Android link on the project's default Hosting domain.
         actionCodeSettings.android = { packageName: androidPackageName, installApp: false };
-        return actionCodeSettings;
       }
     }
 

@@ -8,8 +8,11 @@ import { buildPushTestPayload, isPushId, isPushOrigin, isPushRegistration, type 
 import { ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, isAndroidPushRegistration,
   type AndroidPushRegistration } from '../../../shared/android-push';
 
-// The APK origin is shared by other WebViews. Check the verified Firebase App ID too.
-const ANDROID_BETA_APP_ID = '1:242713487388:android:3d0cce3aec93d3cd9917d9';
+// The APK origin is shared by other WebViews. Require an approved Firebase App Check identity.
+const ANDROID_PUSH_APP_IDS: ReadonlySet<string> = new Set([
+  '1:242713487388:android:3d0cce3aec93d3cd9917d9', // Debug beta
+  '1:242713487388:android:dcc9364afa0be12c9917d9', // Signed distribution
+]);
 
 export interface PushServiceDependencies {
   db: Firestore;
@@ -36,7 +39,7 @@ export async function sendPushTest(
     throw new HttpsError('invalid-argument', 'Choose a registered installation.');
   }
   const { installationId } = data;
-  if (android ? input.origin !== ANDROID_PUSH_ORIGIN || input.appId !== ANDROID_BETA_APP_ID
+  if (android ? input.origin !== ANDROID_PUSH_ORIGIN || !ANDROID_PUSH_APP_IDS.has(input.appId ?? '')
     : !isPushOrigin(input.origin, deps.emulator)) {
     throw new HttpsError('permission-denied', 'Unsupported notification app or origin.');
   }

@@ -7,7 +7,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="quantified-self-io.firebaseapp.com"
+                <data android:scheme="https" android:host="beta.quantified-self.io"
                     android:path="/__/auth/links" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
