@@ -72,7 +72,9 @@ export async function prepareAndroidBeta(): Promise<void> {
     isTokenAutoRefreshEnabled: true,
   });
   try {
+    performance.mark?.('qs-startup:device-check-start');
     await getToken(appCheck, true);
+    performance.mark?.('qs-startup:device-check-ready');
   } catch {
     throw Object.assign(new Error('Android Firebase App Check setup required.'), { code: 'android-beta/app-check' });
   }
@@ -80,6 +82,7 @@ export async function prepareAndroidBeta(): Promise<void> {
 
   // Auth revalidates the stored session at startup. Its requests need App Check immediately.
   await getAuth(app).authStateReady();
+  performance.mark?.('qs-startup:session-ready');
 }
 
 export async function getAndroidGoogleCredential() {

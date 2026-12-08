@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, Inject, OnDestroy } from '@angular/core';
+import { Component, Inject, Input, OnDestroy } from '@angular/core';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
@@ -15,6 +15,7 @@ import {
     standalone: false
 })
 export class RouteLoaderComponent implements OnDestroy {
+    @Input() suppressed = false;
     public isLoading = false;
     private routerSubscription: Subscription;
     private suppressInitialSameDocumentNavigation: boolean;

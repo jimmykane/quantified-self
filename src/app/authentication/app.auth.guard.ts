@@ -1,9 +1,12 @@
 import { inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { Router, CanMatchFn } from '@angular/router';
 import { combineLatest } from 'rxjs';
-import { filter, map, startWith, take } from 'rxjs/operators';
+import { filter, map, startWith, take, tap } from 'rxjs/operators';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AppAuthService } from './app.auth.service';
+import { isAndroidWebView } from '../helpers/android-webview.helper';
+import { loadDashboard } from '../modules/load-dashboard';
 import { AppUserService, isActionableProfileReadState } from '../services/app.user.service';
 
 /**
@@ -15,17 +18,29 @@ export const authGuard: CanMatchFn = (route, segments) => {
   const userService = inject(AppUserService);
   const router = inject(Router);
   const snackBar = inject(MatSnackBar);
+  const document = inject(DOCUMENT);
   const segmentUrl = '/' + segments.map(s => s.path).join('/');
   const navigationUrl = router.getCurrentNavigation()?.extractedUrl?.toString();
   const url = navigationUrl?.startsWith('/') && !navigationUrl.startsWith('//')
     ? navigationUrl
     : segmentUrl;
+  const initialDashboard = route.path === 'dashboard' && router.lastSuccessfulNavigation === null;
+  const androidLaunch = initialDashboard && url === '/dashboard' && isAndroidWebView(document.defaultView);
+  let loadingDashboard = false;
 
   return combineLatest([
     authService.authState$,
     authService.user$.pipe(startWith(null)),
     userService.profileReadState$,
   ]).pipe(
+    tap(([firebaseUser]) => {
+      if (initialDashboard && firebaseUser && !loadingDashboard) {
+        loadingDashboard = true;
+        // Fetch the destination code while the profile gate is still running.
+        // The router owns activation and recovery if a chunk fails.
+        void loadDashboard().catch(() => undefined);
+      }
+    }),
     filter(([firebaseUser, appUser, profileReadState]) => {
       if (!firebaseUser) {
         return true;
@@ -58,9 +73,9 @@ export const authGuard: CanMatchFn = (route, segments) => {
 
       if (!firebaseUser || !user) {
         authService.redirectUrl = url;
-        snackBar.open('You must login first', undefined, {
-          duration: 2000,
-        });
+        if (!androidLaunch) {
+          snackBar.open('You must login first', undefined, { duration: 2000 });
+        }
         return router.createUrlTree(['/login'], {
           queryParams: { returnUrl: url },
         });

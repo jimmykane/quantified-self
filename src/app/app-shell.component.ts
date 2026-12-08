@@ -9,16 +9,18 @@ import {
   PLATFORM_ID,
   ViewChild,
   afterNextRender,
+  effect,
   inject,
   signal,
 } from '@angular/core';
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, Location, isPlatformBrowser } from '@angular/common';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenav, MatSidenavContainer } from '@angular/material/sidenav';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Observable, Subscription } from 'rxjs';
-import { map } from 'rxjs/operators';
-import { Router } from '@angular/router';
+import { filter, map } from 'rxjs/operators';
+import { NavigationError, Router } from '@angular/router';
 import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
@@ -27,7 +29,6 @@ import { AndroidNotificationService } from './services/android-notification.serv
 import { isAndroidBeta } from '../environments/android-beta-profile';
 import { AndroidEmailLinkService } from './authentication/android-email-link.service';
 import { AndroidProviderReturnService } from './authentication/android-provider-return.service';
-import { slideInAnimation } from './animations/animations';
 import { LoggerService } from './services/logger.service';
 import { AppAnalyticsService } from './services/app.analytics.service';
 import { SeoService } from './services/seo.service';
@@ -43,6 +44,8 @@ import { AppHapticsService } from './services/app.haptics.service';
 import { AppUserInterface } from './models/app-user.interface';
 import { AppUserAccess } from './helpers/user-access.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
+import { markErrorForExplicitRecovery } from './services/global-error-handler.service';
+import { isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
 import {
   hasAngularServerContext,
   isAuthSensitivePublicStartupDocument,
@@ -54,12 +57,13 @@ export const APP_SHELL_HEADER_HEIGHT_PX = 64;
 const APP_SHELL_BANNER_HEIGHT_WOBBLE_TOLERANCE_PX = 2;
 const APP_SHELL_HEADER_VISIBILITY_TOGGLE_DELTA_PX = 24;
 const APP_STARTUP_TIMEOUT_MS = 15_000;
+const ANDROID_BACK_OVERLAY = '.cdk-overlay-pane :is(mat-dialog-container, mat-bottom-sheet-container, [role="menu"], [role="listbox"], [role="dialog"])';
 
 @Component({
   selector: 'app-shell',
   templateUrl: './app-shell.component.html',
   styleUrls: ['./app-shell.component.scss'],
-  animations: [slideInAnimation],
+  host: { '(window:qs-android-back)': 'onAndroidBack($event)' },
   standalone: false
 })
 
@@ -85,18 +89,19 @@ export class AppShellComponent implements OnInit, OnDestroy {
     this.bindShellScrollTracking(container);
   }
 
-  @ViewChild('sidenav') set sidenav(sidenav: MatSidenav) {
-    if (sidenav) {
-      this.sideNavService.setSidenav(sidenav);
-    }
+  @ViewChild('sidenav') set sidenav(sidenav: MatSidenav | undefined) {
+    this.sideNavService.setSidenav(sidenav);
+    if (!sidenav) this.sidenavOpen.set(false);
   }
   private readonly bannerHeightSignal = signal(0);
+  readonly sidenavOpen = signal(false);
   private readonly headerHeightSignal = signal(APP_SHELL_HEADER_HEIGHT_PX);
   private readonly hasBannerSignal = signal(false);
   public authState: boolean | null = null;
   private readonly showInitialLoaderSignal = signal(true);
   public readonly startupStalled = signal(false);
   public readonly startupReloading = signal(false);
+  private startupUrl: string | null = null;
   private startupTimeout: ReturnType<typeof setTimeout> | null = null;
   private startupReloadTimeout: ReturnType<typeof setTimeout> | null = null;
   private readonly renderPublicShellWhileAuthPendingSignal = signal(false);
@@ -111,7 +116,6 @@ export class AppShellComponent implements OnInit, OnDestroy {
   });
   private destroyRef = inject(DestroyRef);
   private shellNavigationEffectsService = inject(ShellNavigationEffectsService);
-  public routeAnimationState = this.shellNavigationEffectsService.animationState;
   private readonly onboardingCompletedSignal = signal(true); // Default to true to avoid hiding chrome of non-authenticated users prematurely
   private readonly currentUserSignal = signal<AppUserInterface | null>(null);
   public readonly showNavigation = computed(() => {
@@ -161,6 +165,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private themeOverlayApplyTimeout: ReturnType<typeof setTimeout> | null = null;
   private themeOverlayResetTimeout: ReturnType<typeof setTimeout> | null = null;
   private initialAuthResolved = false;
+  private initialNavigationResolved = false;
 
   private breakpointObserver = inject(BreakpointObserver);
   public isHandset = toSignal(this.breakpointObserver.observe([Breakpoints.XSmall, Breakpoints.Small]).pipe(map(result => result.matches)), { initialValue: false });
@@ -297,6 +302,27 @@ export class AppShellComponent implements OnInit, OnDestroy {
       void androidEmailLinks?.start().catch(() => undefined);
       void androidProviderReturns?.start().catch(() => undefined);
     });
+
+    const window = this.documentRef.defaultView;
+    if (isAndroidWebView(window)) {
+      const location = inject(Location);
+      const overlays = inject(OverlayContainer);
+      let lastOverlayOpen: boolean | undefined;
+      const update = (refreshHistory = false) => {
+        const overlayOpen = this.sidenavOpen() || !!this.documentRef.querySelector(ANDROID_BACK_OVERLAY);
+        if (overlayOpen === lastOverlayOpen && !refreshHistory) return;
+        lastOverlayOpen = overlayOpen;
+        updateAndroidWebBack(window, overlayOpen);
+      };
+      effect(() => update());
+      const offUrlChange = location.onUrlChange(() => update(true));
+      const observer = new MutationObserver(() => update());
+      observer.observe(overlays.getContainerElement(), { childList: true, subtree: true });
+      this.destroyRef.onDestroy(() => {
+        offUrlChange();
+        observer.disconnect();
+      });
+    }
   }
 
   async ngOnInit() {
@@ -309,8 +335,20 @@ export class AppShellComponent implements OnInit, OnDestroy {
     }
 
     if (this.showInitialLoader) {
+      this.startupUrl = this.documentRef.defaultView?.location.href ?? null;
       this.startupTimeout = setTimeout(() => this.showStartupRecovery('timeout'), APP_STARTUP_TIMEOUT_MS);
     }
+
+    this.initialNavigationResolved = !!this.router.lastSuccessfulNavigation;
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationError => event instanceof NavigationError && this.showInitialLoader),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(event => {
+        markErrorForExplicitRecovery(event.error);
+        this.showStartupRecovery('navigation-error');
+      });
 
     this.authService.user$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -325,7 +363,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
           this.updateOnboardingState();
           if (!this.initialAuthResolved) {
             this.initialAuthResolved = true;
-            this.hideInitialLoader();
+            if (this.showInitialLoader) {
+              this.documentRef.defaultView?.performance.mark?.('qs-startup:account-ready');
+              this.finishStartupIfReady();
+            }
           }
           // Check admin status when user is authenticated
           if (user) {
@@ -349,6 +390,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
     this.shellNavigationEffectsService.navigationEnd$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        this.initialNavigationResolved = true;
+        this.finishStartupIfReady();
         this.updateOnboardingState();
         if (this.shouldForceVisibleHeader()) {
           this.resetHeaderVisibilityTracking(0);
@@ -458,6 +501,21 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public toggleSidenav() {
     this.hapticsService.selection();
     this.sideNavService.toggle();
+  }
+
+  onAndroidBack(event: Event): void {
+    if (!isAndroidWebView(this.documentRef.defaultView)) return;
+
+    // Let CDK deliver Escape to the top overlay, including overlays with an explicit close guard.
+    if (this.documentRef.querySelector(ANDROID_BACK_OVERLAY)) {
+      event.preventDefault();
+      this.documentRef.body.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true,
+      }));
+      return;
+    }
+
+    if (this.sideNavService.closeIfOpen()) event.preventDefault();
   }
 
   public navigateToDashboard() {
@@ -639,19 +697,19 @@ export class AppShellComponent implements OnInit, OnDestroy {
     }
   }
 
-  private hideInitialLoader(): void {
+  private finishStartupIfReady(): void {
+    if (!this.showInitialLoader || !this.initialAuthResolved || !this.initialNavigationResolved) return;
     this.clearStartupTimeouts();
     this.startupStalled.set(false);
     this.startupReloading.set(false);
-    if (!this.showInitialLoader) {
-      return;
-    }
-
     this.showInitialLoader = false;
+    this.documentRef.defaultView?.performance.mark?.('qs-startup:ready');
   }
 
-  private showStartupRecovery(reason: 'timeout' | 'user-stream-error' | 'user-stream-completed'): void {
-    if (this.destroyRef.destroyed || this.initialAuthResolved || !this.showInitialLoader || this.startupStalled()) return;
+  private showStartupRecovery(reason: 'timeout' | 'user-stream-error' | 'user-stream-completed' | 'navigation-error'): void {
+    if (this.destroyRef.destroyed || !this.showInitialLoader || this.startupStalled()) return;
+    if (this.initialAuthResolved && (reason === 'user-stream-error' || reason === 'user-stream-completed')) return;
+    const navigationPending = reason === 'navigation-error' || this.initialAuthResolved;
     this.clearStartupTimeouts();
     this.startupStalled.set(true);
     try {
@@ -659,7 +717,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.logger.captureMessage('App startup stalled', {
         level: 'warning',
         tags: { startup_failure: reason, profile_state: this.userService.profileReadState().status,
-          startup_stage: diagnostic.activeStages[0] ?? diagnostic.lastFailedStage ?? 'auth-state' },
+          startup_stage: navigationPending ? 'route-navigation' : diagnostic.activeStages[0] ?? diagnostic.lastFailedStage ?? 'auth-state' },
         contexts: { accountStartup: diagnostic },
       });
     } catch { /* Reporting must never block the recovery controls. */ }
@@ -674,7 +732,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.startupReloadTimeout = null;
       this.startupReloading.set(false);
     }, 5_000);
-    this.windowService.windowRef.location.reload();
+    const location = this.windowService.windowRef.location;
+    // The router can restore the previous URL after an initial navigation error.
+    if (this.startupUrl && this.startupUrl !== location.href) {
+      location.replace(this.startupUrl);
+    } else {
+      location.reload();
+    }
   }
 
   private clearStartupTimeouts(): void {

@@ -2,6 +2,7 @@
 // For more information: https://material.angular.io/guide/theming
 @use '@angular/material' as mat;
 @use 'sass:map';
+@use 'styles/breakpoints' as bp;
 @use 'styles/theme-colors-dark' as app-dark-colors;
 @use 'styles/theme-colors-light' as app-light-colors;
 @use 'styles/forms';
@@ -106,10 +107,16 @@ $app-dark-theme: mat.define-theme((color: (theme-type: dark,
   padding: 24px var(--qs-workspace-inline-padding) 48px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-width: bp.$bp-small-max) and (max-height: 480px) and (orientation: landscape) {
   .qs-workspace-page {
-    padding-top: 16px;
+    padding-top: 12px;
+    padding-inline: 12px;
   }
+}
+
+// A fast route can render while the Material navigation drawer is still closing.
+.app-sidenav-container.mat-drawer-transition > .mat-drawer-backdrop:not(.mat-drawer-shown) {
+  transition: none;
 }
 
 // Include theme styles for core and each component used in your app.
@@ -186,7 +193,8 @@ body.app-hydrated mat-icon {
 }
 
 body.dark-theme {
-  background-color: var(--mat-sys-background);
+  // An opaque page canvas keeps the backing color from showing during a viewport resize.
+  background-color: var(--mat-sys-surface);
 }
 
 .cdk-overlay-container.dark-theme {
@@ -252,6 +260,7 @@ section.component-container {
   --mat-sys-on-surface: rgba(0, 0, 0, 0.87);
   --mat-sys-on-surface-variant: rgba(0, 0, 0, 0.60);
   --mat-sys-surface-container-lowest: #ffffff;
+  --qs-android-window-background: var(--mat-sys-surface-container-lowest);
   --mat-sys-surface-container-low: rgba(0, 0, 0, 0.03);
   --mat-sys-surface-container: rgba(0, 0, 0, 0.05);
   --mat-sys-surface-container-high: rgba(0, 0, 0, 0.08);
@@ -274,6 +283,7 @@ section.component-container {
   --qs-theme-on-accent: rgba(0, 0, 0, 0.87);
   --mat-sys-background: rgba(30, 30, 30, 0.80);
   --mat-sys-surface: #121212;
+  --qs-android-window-background: var(--mat-sys-surface);
   --mat-sys-on-surface: rgba(255, 255, 255, 0.87);
   --mat-sys-on-surface-variant: rgba(255, 255, 255, 0.60);
   --mat-sys-surface-container-lowest: rgba(18, 18, 18, 0.96);

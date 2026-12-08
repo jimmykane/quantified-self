@@ -44,21 +44,32 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#03a9f4">
 
+  <style>
+    body.dark-theme:not(.app-hydrated) {
+      background-color: #121212;
+      color-scheme: dark;
+    }
 
-
+    body.dark-theme:not(.app-hydrated) .qs-app-boot-screen {
+      background: #121212;
+      color: #e3e3e3;
+    }
+  </style>
   <!-- Fonts are bundled locally via @fontsource imports in styles.scss -->
 </head>
 
 <body>
+  <script src="assets/theme-init.js"></script>
   <app-root>
     <!--
     This whole content will be replaced thus no need to worry about polluting or misplacing DOM elements
   -->
-    <div class="qs-app-boot-screen" aria-hidden="true"></div>
+    <div class="qs-app-boot-screen">
+      <span class="qs-app-boot-brand">Quantified Self</span>
+    </div>
     <!-- Up to here -->
   </app-root>
   <noscript>Please enable JavaScript</noscript>
-  <script src="assets/theme-init.js"></script>
 </body>
 
 </html>

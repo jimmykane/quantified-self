@@ -373,12 +373,13 @@ describe('help.content', () => {
   });
   it('explains stalled startup recovery without recommending clearing browser storage', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
-    for (const phrase of ['after 15 seconds', '**Loading is taking longer than expected**', '**Reload page**',
-      'does not clear storage', 'the app continues automatically', 'use **Retry** there']) {
-      expect(copy).toContain(phrase);
+    const startupHelp = copy.split('### App stays on the loading screen')[1].split('###')[0];
+    for (const phrase of ['**Try again**', 'keeps your session and saved account data',
+      'the app continues automatically', 'use **Retry** there']) {
+      expect(startupHelp).toContain(phrase);
     }
-    expect(copy).toContain('attempts an independent server check automatically');
-    expect(copy).toContain('A browser-verification timeout instead offers **Reload page**');
+    expect(startupHelp).toContain('attempts an independent server check automatically');
+    expect(startupHelp).toContain('A browser-verification timeout instead offers **Reload page**');
   });
 
   it('explains browser verification cooldowns and recovery without resetting account data', () => {

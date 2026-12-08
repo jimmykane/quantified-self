@@ -19,6 +19,7 @@ import { AppWindowService } from '../../services/app.window.service';
 import { appCheckFailureDetails, isAppCheckVerificationFailure } from '../../helpers/app-check-error.helper';
 import { EMAIL_LINK_RETURN_URL_STORAGE_KEY, sanitizeLocalAuthRedirectUrl } from '../../authentication/auth-redirect-url';
 import { AndroidEmailLinkService } from '../../authentication/android-email-link.service';
+import { isAndroidWebView, resetAndroidWebBackHistory } from '../../helpers/android-webview.helper';
 
 
 @Component({
@@ -571,7 +572,13 @@ export class LoginComponent implements OnInit, OnDestroy {
     this.postLoginNavigationInFlight = true;
     try {
       const targetUrl = this.getPostLoginRedirectUrl();
-      const didNavigate = await this.router.navigateByUrl(targetUrl);
+      const window = this.windowService.windowRef;
+      const android = isAndroidWebView(window);
+      // Start the authenticated WebView history at the destination of sign-in.
+      if (android) await resetAndroidWebBackHistory(window);
+      const didNavigate = await (android
+        ? this.router.navigateByUrl(targetUrl, { replaceUrl: true })
+        : this.router.navigateByUrl(targetUrl));
       this.hasCompletedPostLoginNavigation = didNavigate === true;
       if (didNavigate === true) {
         this.authService.redirectUrl = null;

@@ -25,6 +25,12 @@ describe('workspace layout', () => {
     expect(styles).toContain('--qs-workspace-inline-padding: clamp(16px, 3vw, 40px);');
   });
 
+  it('uses compact workspace spacing at narrow widths and in short landscape viewports', () => {
+    const styles = readFileSync(resolve(root, 'src/styles.scss'), 'utf8');
+
+    expect(styles).toMatch(/@media \(max-width: 720px\), \(max-width: bp\.\$bp-small-max\) and \(max-height: 480px\) and \(orientation: landscape\)\s*\{\s*\.qs-workspace-page\s*\{\s*padding-top: 12px;\s*padding-inline: 12px;/);
+  });
+
   it.each(workspaceRoots)('uses the shared shell for %s', (_name, file, className) => {
     const template = readFileSync(resolve(root, file), 'utf8');
 

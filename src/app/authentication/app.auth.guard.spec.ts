@@ -4,9 +4,13 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { authGuard } from './app.auth.guard';
 import { AppAuthService } from './app.auth.service';
 import { AppUserService } from '../services/app.user.service';
+import * as androidWebView from '../helpers/android-webview.helper';
+import { loadDashboard } from '../modules/load-dashboard';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { BehaviorSubject, of, Observable } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
+
+vi.mock('../modules/load-dashboard', () => ({ loadDashboard: vi.fn().mockResolvedValue(null) }));
 
 describe('authGuard', () => {
     let router: Router;
@@ -33,6 +37,7 @@ describe('authGuard', () => {
                 toString: () => commands.join('/')
             })),
             getCurrentNavigation: vi.fn().mockReturnValue(null),
+            lastSuccessfulNavigation: null,
             navigate: vi.fn()
         };
 
@@ -50,6 +55,7 @@ describe('authGuard', () => {
         });
 
         router = TestBed.inject(Router);
+        vi.mocked(loadDashboard).mockClear();
     });
 
     const runGuard = async (user: any, path = 'test') => {
@@ -81,6 +87,42 @@ describe('authGuard', () => {
         expect(router.createUrlTree).toHaveBeenCalledWith(['/login'], {
             queryParams: { returnUrl: '/test' },
         });
+    });
+
+    it('opens Login quietly from a signed-out Android launcher without warming Dashboard', async () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        try {
+            const result = TestBed.runInInjectionContext(() => authGuard(
+                { path: 'dashboard' }, [{ path: 'dashboard' }] as any
+            )) as Observable<unknown>;
+            await firstValueFrom(result);
+
+            expect(router.createUrlTree).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/dashboard' } });
+            expect(snackBarSpy.open).not.toHaveBeenCalled();
+            expect(loadDashboard).not.toHaveBeenCalled();
+        } finally { platform.mockRestore(); }
+    });
+
+    it('warms Dashboard code once while the signed-in profile check is pending', () => {
+        const appUsers = new BehaviorSubject<any>(null);
+        authServiceStub.authState$ = of({ uid: 'current-user' });
+        authServiceStub.user$ = appUsers;
+        userServiceStub.hasIncompleteProfileReads.mockReturnValue(true);
+        profileReadStateSubject.next({ status: 'loading', uid: 'current-user' });
+        const result = TestBed.runInInjectionContext(() => authGuard(
+            { path: 'dashboard' }, [{ path: 'dashboard' }] as any
+        )) as Observable<unknown>;
+        const resolved: unknown[] = [];
+        const subscription = result.subscribe(value => resolved.push(value));
+
+        expect(loadDashboard).toHaveBeenCalledOnce();
+        expect(resolved).toEqual([]);
+        profileReadStateSubject.next({ status: 'ready', uid: 'current-user', profileExists: true });
+        userServiceStub.hasIncompleteProfileReads.mockReturnValue(false);
+        appUsers.next({ uid: 'current-user' });
+        expect(resolved).toEqual([true]);
+        expect(loadDashboard).toHaveBeenCalledOnce();
+        subscription.unsubscribe();
     });
 
     it.each([

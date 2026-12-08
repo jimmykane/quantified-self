@@ -558,8 +558,10 @@ existing Today status line, metrics, source/error distinctions and refresh behav
 score, persistence, AI request or MCP/Assistant contract.
 
 Authenticated product workspaces, except Settings, use the shared `qs-workspace-page` shell from `src/styles.scss`. It
-owns the 1440 px maximum page width, border-box sizing, and common responsive inline gutters. Apply it on the route root
-alongside the route-specific class; do not add another outer width, margin, or padding rule in the component stylesheet.
+owns the 1440 px maximum page width, border-box sizing, and common responsive inline gutters. The browser and Android
+app use 12 px of top and inline padding at widths up to 720 px and in landscape viewports under 960 px wide and up to
+480 px tall. Android applies its system-bar and cutout insets around the WebView. Apply the shell on the route root
+alongside the route-specific class and keep outer spacing in the shared stylesheet.
 Settings uses a centered 800 px overview, with **Preferences** followed by **Privacy & account** in one column
 on desktop and phones. Theme is directly editable above eight sections: Units & formatting, Dashboard, Training load,
 Charts, Maps, Privacy & emails, Account, and Data management. Each section uses a surface-free Material button disclosure with
@@ -1510,6 +1512,13 @@ A shell startup warning with `profile_state=initializing`, no active profile sta
 means Auth has not finished restoring; it does not prove that App Check caused the stall. A 403 attestation
 rejection and a script-level reCAPTCHA error are different diagnoses. Check the existing build tags, Auth/profile
 stage and token/operation outcomes before attributing a login failure or changing provider configuration.
+
+Private startup uses the same branded screen before and after Angular bootstraps. The shell reveals the destination
+after the first account result and successful navigation. New routes appear in normal layout flow at their final
+position. During in-app navigation, the route spinner appears after 250 ms and the current page stays visible.
+Startup route failures report the `route-navigation` stage and offer **Try again**, which retries the original destination.
+The browser's performance timeline records local `qs-startup:account-ready` and `qs-startup:ready` marks.
+The Android beta adds device-check and session-ready marks to distinguish native verification from account and route work.
 
 An inline-page `Dk`/`Fk` stack-overflow pattern can originate in Chrome's injected Google translation library.
 The `TE_20261118` library served through Google's [Translate Element loader](https://translate.googleapis.com/translate_a/element.js)

@@ -49,6 +49,7 @@ export class AppShellHeaderComponent {
     }
   }
   @Input() isAdminUser = false;
+  readonly sidenavOpen = input(false);
   readonly unreadWhatsNewCount = input(0);
   readonly isUpdateAvailable = input(false);
   readonly notificationsLabel = computed(() => [

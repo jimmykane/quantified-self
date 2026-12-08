@@ -1,6 +1,7 @@
 <nav #header class="custom-header mat-typography" [style.top.px]="bannerHeight">
-  <button mat-icon-button (click)="toggleSidenav.emit()" class="hamburger-link">
-    <mat-icon class="larger_icon">menu</mat-icon>
+  <button mat-icon-button (click)="toggleSidenav.emit()" class="hamburger-link"
+    aria-label="Main navigation" aria-controls="app-navigation" [attr.aria-expanded]="sidenavOpen()">
+    <mat-icon class="larger_icon" aria-hidden="true">menu</mat-icon>
   </button>
 
   <mat-icon class="app-icon header-logo" svgIcon="logo" (click)="logoClick.emit()"></mat-icon>

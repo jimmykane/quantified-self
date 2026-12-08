@@ -3,6 +3,7 @@ import { Router, RouterModule } from '@angular/router';
 import type { Data, ResolveData, Route, Routes } from '@angular/router';
 import { NetworkAwarePreloadingStrategy } from './resolvers/network-aware-preloading.strategy';
 import { authGuard } from './authentication/app.auth.guard';
+import { loadDashboard } from './modules/load-dashboard';
 import { assistantGuard } from './authentication/assistant.guard';
 import { onboardingGuard } from './authentication/onboarding.guard';
 import { adminGuard } from './authentication/admin.guard';
@@ -86,8 +87,6 @@ function publicSeoRouteData(page: PublicSeoPageKey): ResolveData {
 
 const TRAINING_PLANS_ROUTE_DATA: Data = {
   title: 'Plans',
-  animation: 'Plans',
-  disableRouteAnimation: true,
   description: 'Create standalone workouts and organize date-based running and cycling training plans.',
   robots: 'noindex, follow',
 };
@@ -154,7 +153,6 @@ const topLevelRoutes: Routes = [
     loadChildren: () => import('./modules/login.module').then(module => module.LoginModule),
     data: {
       title: 'Login',
-      animation: 'Login',
       description: 'Login to your Quantified Self account to access your dashboard and activity data.',
       robots: 'noindex, nofollow',
     },
@@ -169,7 +167,7 @@ const topLevelRoutes: Routes = [
     path: 'admin',
     loadChildren: () => import('./modules/admin.module').then(m => m.AdminModule),
     canMatch: [authGuard, adminGuard],
-    data: { title: 'Admin Dashboard', animation: 'Admin' }
+    data: { title: 'Admin Dashboard' }
   },
   {
     path: 'pricing',
@@ -206,7 +204,6 @@ const topLevelRoutes: Routes = [
     data: {
       title: 'Help & Support',
       preload: true,
-      animation: 'Help',
       description: 'Get help with Training analysis, provider imports and sync, Wahoo activity and route delivery, MCP client setup, uploads, billing, privacy, and troubleshooting.',
       jsonLd: {
         "@context": "https://schema.org",
@@ -250,7 +247,6 @@ const topLevelRoutes: Routes = [
     resolve: integrationHubRouteData(),
     data: {
       preload: true,
-      animation: 'Integrations',
     },
   },
   {
@@ -259,7 +255,6 @@ const topLevelRoutes: Routes = [
     resolve: providerIntegrationRouteData('garmin'),
     data: {
       preload: true,
-      animation: 'Integrations',
       integrationProvider: 'garmin',
     },
   },
@@ -269,7 +264,6 @@ const topLevelRoutes: Routes = [
     resolve: providerIntegrationRouteData('suunto'),
     data: {
       preload: true,
-      animation: 'Integrations',
       integrationProvider: 'suunto',
     },
   },
@@ -279,7 +273,6 @@ const topLevelRoutes: Routes = [
     resolve: providerIntegrationRouteData('coros'),
     data: {
       preload: true,
-      animation: 'Integrations',
       integrationProvider: 'coros',
     },
   },
@@ -289,7 +282,6 @@ const topLevelRoutes: Routes = [
     resolve: providerIntegrationRouteData('wahoo'),
     data: {
       preload: true,
-      animation: 'Integrations',
       integrationProvider: 'wahoo',
     },
   },
@@ -299,7 +291,6 @@ const topLevelRoutes: Routes = [
     data: {
       title: 'Workout Data Tools',
       preload: true,
-      animation: 'Tools',
       description: 'Use Quantified Self tools to compare FIT, GPX, TCX, JSON, and SML files, create saved benchmark reports, and review device test results in one training dashboard.',
       jsonLd: {
         '@context': 'https://schema.org',
@@ -320,7 +311,6 @@ const topLevelRoutes: Routes = [
     data: {
       title: 'Compare GPX Files Online | FIT & TCX',
       preload: true,
-      animation: 'ToolsCompare',
       description: 'Compare two GPX tracks on one map and review distance and elevation. FIT and TCX work too. Sign in with a free account to compare your files.',
       jsonLd: {
         '@context': 'https://schema.org',
@@ -354,7 +344,6 @@ const topLevelRoutes: Routes = [
     data: {
       title: 'Saved File Comparisons',
       preload: true,
-      animation: 'ToolsCompare',
       defaultTab: 'saved',
       description: 'Open saved benchmark comparisons created from FIT, GPX, TCX, JSON, and SML files.',
       robots: 'noindex, follow',
@@ -366,7 +355,6 @@ const topLevelRoutes: Routes = [
     resolve: workoutDataComparisonRouteData(),
     data: {
       preload: true,
-      animation: 'Features',
     },
   },
   {
@@ -375,7 +363,6 @@ const topLevelRoutes: Routes = [
     resolve: supportedActivitiesRouteData(),
     data: {
       preload: true,
-      animation: 'Features',
     },
   },
   {
@@ -384,7 +371,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('featuresHub'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
     pathMatch: 'full'
   },
@@ -394,7 +380,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('activityCalendar'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -403,7 +388,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('trainingAnalysis'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -412,7 +396,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('trainingPlans'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -421,14 +404,13 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('trainingDashboard'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
     path: PUBLIC_FEATURE_PATHS.health,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('health'),
-    data: { preload: true, animation: 'PublicSeo' },
+    data: { preload: true },
   },
   {
     path: PUBLIC_FEATURE_PATHS.activityMap,
@@ -436,7 +418,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('activityMap'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -445,7 +426,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('mcpServer'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -454,7 +434,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('assistant'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -463,7 +442,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('fitGpxTcxFileAnalyzer'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -472,7 +450,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('routeFiles'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -481,7 +458,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('guidesHub'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
     pathMatch: 'full'
   },
@@ -489,25 +465,25 @@ const topLevelRoutes: Routes = [
     path: PUBLIC_GUIDE_PATHS.importStravaToSuunto,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importStravaToSuunto'),
-    data: { preload: true, animation: 'PublicSeo' },
+    data: { preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.importStravaToGarmin,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importStravaToGarmin'),
-    data: { preload: true, animation: 'PublicSeo' },
+    data: { preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.importStravaToWahoo,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importStravaToWahoo'),
-    data: { preload: true, animation: 'PublicSeo' },
+    data: { preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.importStravaToCoros,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importStravaToCoros'),
-    data: { preload: true, animation: 'PublicSeo' },
+    data: { preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.syncGarminToSuunto,
@@ -515,7 +491,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('syncGarminToSuunto'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -524,7 +499,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('syncGarminToWahoo'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -533,7 +507,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('syncCorosToSuunto'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -542,7 +515,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('syncWahooToSuunto'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -551,7 +523,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('wahooGarminTrainingData'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -560,7 +531,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('garminChatgpt'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -569,7 +539,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('importActivitiesToSuunto'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -578,7 +547,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('importActivitiesToWahoo'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -587,7 +555,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('syncSuuntoRoutesToGarmin'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -596,7 +563,6 @@ const topLevelRoutes: Routes = [
     resolve: publicSeoRouteData('centralizeWorkoutData'),
     data: {
       preload: true,
-      animation: 'PublicSeo',
     },
   },
   {
@@ -606,8 +572,6 @@ const topLevelRoutes: Routes = [
     data: {
       title: 'Assistant',
       preload: true,
-      animation: 'Assistant',
-      disableRouteAnimation: true,
       description: 'Chat with the built-in Assistant grounded in read-only Quantified Self tools for sleep, readiness, Training, measurements, and activities.',
     }
   },
@@ -618,7 +582,6 @@ const topLevelRoutes: Routes = [
     data: {
       title: 'Release Notes',
       preload: true,
-      animation: 'Releases',
       description: 'Stay up to date with the latest features, improvements, and bug fixes in Quantified Self.',
       jsonLd: {
         '@context': 'https://schema.org',
@@ -650,13 +613,13 @@ const topLevelRoutes: Routes = [
   {
     path: 'services',
     loadChildren: () => import('./modules/services.module').then(module => module.ServicesModule),
-    data: { title: 'Services', animation: 'Services', preload: true },
+    data: { title: 'Services', preload: true },
     canMatch: [authGuard, onboardingGuard]
   },
   {
     path: 'dashboard',
-    loadChildren: () => import('./modules/dashboard.module').then(module => module.DashboardModule),
-    data: { title: 'Dashboard', animation: 'Dashboard', preload: true },
+    loadChildren: loadDashboard,
+    data: { title: 'Dashboard', preload: true },
     canMatch: [authGuard, onboardingGuard]
   },
   {
@@ -664,14 +627,14 @@ const topLevelRoutes: Routes = [
     pathMatch: 'full',
     loadComponent: () => import('./components/timeline-notes/timeline-note-comparisons-page.component')
       .then(module => module.TimelineNoteComparisonsPageComponent),
-    data: { title: 'Note comparisons', animation: 'Health', robots: 'noindex, nofollow' },
+    data: { title: 'Note comparisons', robots: 'noindex, nofollow' },
     canMatch: [authGuard, onboardingGuard]
   },
   {
     path: 'health/compare/:noteId',
     loadComponent: () => import('./components/timeline-notes/timeline-note-comparison-page.component')
       .then(module => module.TimelineNoteComparisonPageComponent),
-    data: { title: 'Note comparison', animation: 'Health', robots: 'noindex, nofollow' },
+    data: { title: 'Note comparison', robots: 'noindex, nofollow' },
     canMatch: [authGuard, onboardingGuard]
   },
   {
@@ -680,7 +643,6 @@ const topLevelRoutes: Routes = [
       .then(module => module.HealthWorkspaceComponent),
     data: {
       title: 'Health',
-      animation: 'Health',
       preload: true,
       description: 'Cross-service Sleep, heart rate, HRV, and health metric history with source-separated comparisons.',
       robots: 'noindex, follow',
@@ -691,7 +653,7 @@ const topLevelRoutes: Routes = [
     path: 'activities',
     loadComponent: () => import('./components/activities/activities-page.component').then(module => module.ActivitiesPageComponent),
     data: {
-      title: 'Activities', animation: 'Activities', preload: true,
+      title: 'Activities', preload: true,
       description: 'Explore your activity history with search, tags, date range and sport filters.',
       robots: 'noindex, follow',
     },
@@ -704,7 +666,6 @@ const topLevelRoutes: Routes = [
       .then(module => module.CalendarPageComponent),
     data: {
       title: 'Calendar day',
-      animation: 'Calendar',
       calendarMode: 'day',
       description: 'Activities, health, Timeline notes, and planned workouts for a selected day.',
       robots: 'noindex, follow',
@@ -717,7 +678,6 @@ const topLevelRoutes: Routes = [
       .then(module => module.CalendarPageComponent),
     data: {
       title: 'Calendar',
-      animation: 'Calendar',
       preload: true,
       description: 'Week, Month, and Year activity calendar with duration-scaled activity groups and period totals.',
       robots: 'noindex, follow',
@@ -741,8 +701,6 @@ const topLevelRoutes: Routes = [
     loadChildren: () => import('./modules/training.module').then(module => module.TrainingModule),
     data: {
       title: 'Training',
-      animation: 'Training',
-      disableRouteAnimation: true,
       preload: true,
       description: 'Training analysis for readiness, load trends, intensity, durability, sleep context, and historical build comparisons.',
       robots: 'noindex, follow',
@@ -756,20 +714,20 @@ const topLevelRoutes: Routes = [
       title: 'My Tracks',
       description: 'Explore your recorded GPS activities, detected trips and destinations on your activity map.',
       robots: 'noindex, nofollow',
-      animation: 'MyTracks', disableRouteAnimation: true, preload: true,
+      preload: true,
     },
     canMatch: [authGuard, onboardingGuard]
   },
   {
     path: 'routes',
     loadComponent: () => import('./components/routes/routes-page.component').then(module => module.RoutesPageComponent),
-    data: { title: 'Routes', animation: 'Routes', preload: true, robots: 'noindex, follow' },
+    data: { title: 'Routes', preload: true, robots: 'noindex, follow' },
     canMatch: [authGuard, onboardingGuard]
   },
   {
     path: 'settings',
     loadChildren: () => import('./modules/user.module').then(module => module.UserModule),
-    data: { title: 'Settings', animation: 'User', preload: true },
+    data: { title: 'Settings', preload: true },
     canMatch: [authGuard, onboardingGuard],
   },
   {
@@ -787,7 +745,6 @@ const topLevelRoutes: Routes = [
     loadChildren: () => import('./modules/event.module').then(module => module.EventModule),
     data: {
       title: 'Shared Event',
-      animation: 'Event',
       publicShare: true,
       shareKind: 'event',
       robots: 'noindex, nofollow',
@@ -798,7 +755,6 @@ const topLevelRoutes: Routes = [
     loadChildren: () => import('./modules/event.module').then(module => module.EventModule),
     data: {
       title: 'Shared Comparison',
-      animation: 'Event',
       publicShare: true,
       shareKind: 'comparison',
       openBenchmarkOnLoad: true,
@@ -808,14 +764,14 @@ const topLevelRoutes: Routes = [
   {
     path: 'user/:userID/event/:eventID',
     loadChildren: () => import('./modules/event.module').then(module => module.EventModule),
-    data: { title: 'Event Details', animation: 'Event' },
+    data: { title: 'Event Details' },
     canMatch: [authGuard, onboardingGuard]
   },
   {
     path: 'user/:userID/route/:routeID',
     loadComponent: () => import('./components/routes/route-detail/route-detail.component').then(module => module.RouteDetailComponent),
     resolve: { route: lazyRouteResolver },
-    data: { title: 'Route Details', animation: 'Route' },
+    data: { title: 'Route Details' },
     canMatch: [authGuard, onboardingGuard]
   },
   {
@@ -823,7 +779,6 @@ const topLevelRoutes: Routes = [
     loadChildren: () => import('./modules/policies.module').then(module => module.PoliciesModule),
     data: {
       title: 'Privacy Policy',
-      animation: 'Policies',
       preload: true,
       policyPage: 'privacy',
       description: 'Read how Quantified Self handles personal data, connected services, processors, security, retention, and privacy rights.',
@@ -841,7 +796,6 @@ const topLevelRoutes: Routes = [
     loadChildren: () => import('./modules/policies.module').then(module => module.PoliciesModule),
     data: {
       title: 'Terms of Service',
-      animation: 'Policies',
       preload: true,
       policyPage: 'terms',
       description: 'Read the subscription, renewal, cancellation, refund, pricing, and plan terms for Quantified Self.',
@@ -859,7 +813,6 @@ const topLevelRoutes: Routes = [
     loadChildren: () => import('./modules/policies.module').then(module => module.PoliciesModule),
     data: {
       title: 'Privacy Policy & Terms',
-      animation: 'Policies',
       preload: true,
       policyPage: 'all',
       description: 'Read our Privacy Policy, Terms of Service, and Data Protection information.',
@@ -877,7 +830,6 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/home/home.component').then(component => component.HomeComponent),
     data: {
       title: 'Training Analysis & Workout Planning',
-      animation: 'Home',
       description: HOME_SEO_DESCRIPTION,
       jsonLd: HOME_SEO_JSON_LD,
     },
@@ -908,7 +860,6 @@ export const routes: Routes = [
   {
     path: '',
     component: PublicLayoutComponent,
-    data: { disableRouteAnimation: true },
     children: publicLayoutRoutes,
   },
 ];

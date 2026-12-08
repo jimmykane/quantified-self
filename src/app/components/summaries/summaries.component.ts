@@ -3147,8 +3147,8 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   // @todo refactor
   private getRowHeight() {
-    const angle = (window.screen && window.screen.orientation && window.screen.orientation.angle) || window.orientation || 0;
-    return (angle === 90 || angle === -90) ? '40vw' : '40vh';
+    const angle = window.screen?.orientation?.angle ?? window.orientation ?? 0;
+    return Math.abs(angle) % 180 === 90 ? '40vw' : '40vh';
   }
 
   private getNumberOfColumns() {

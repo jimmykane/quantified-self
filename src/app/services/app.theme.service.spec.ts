@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { AppThemes } from '@sports-alliance/sports-lib';
 import { SYSTEM_THEME_PREFERENCE } from '../models/app-theme-preference.type';
+import * as androidWebView from '../helpers/android-webview.helper';
 
 describe('AppThemeService', () => {
     let service: AppThemeService;
@@ -79,6 +80,34 @@ describe('AppThemeService', () => {
 
     it('should be created', () => {
         expect(service).toBeTruthy();
+    });
+
+    it('updates Android system icons before setting the matching window background', async () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const nativePromise = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal('Capacitor', { nativePromise });
+        try {
+            document.body.style.setProperty('--qs-android-window-background', '#121212');
+            service.setAppTheme(AppThemes.Dark, false);
+            await Promise.resolve();
+            expect(nativePromise.mock.calls).toEqual([
+                ['SystemBars', 'setStyle', { style: 'DARK' }],
+                ['WindowAppearance', 'setBackground', { color: '#121212' }],
+            ]);
+
+            nativePromise.mockClear();
+            document.body.style.setProperty('--qs-android-window-background', '#fff');
+            service.setAppTheme(AppThemes.Normal, false);
+            await Promise.resolve();
+            expect(nativePromise.mock.calls).toEqual([
+                ['SystemBars', 'setStyle', { style: 'LIGHT' }],
+                ['WindowAppearance', 'setBackground', { color: '#ffffff' }],
+            ]);
+        } finally {
+            document.body.style.removeProperty('--qs-android-window-background');
+            vi.unstubAllGlobals();
+            platform.mockRestore();
+        }
     });
 
     describe('system theme detection', () => {

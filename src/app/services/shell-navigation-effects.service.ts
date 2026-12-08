@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   NavigationCancel,
@@ -14,21 +14,14 @@ import { AppHapticsService } from './app.haptics.service';
 
 @Injectable({ providedIn: 'root' })
 export class ShellNavigationEffectsService {
-  private static readonly ROUTE_ANIMATION_DISABLED_STATE = 'RouteAnimationDisabled';
-
   private readonly destroyRef = inject(DestroyRef);
   private readonly documentRef = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly hapticsService = inject(AppHapticsService);
 
-  private readonly animationStateSignal = signal<string | null>(null);
-  readonly animationState = this.animationStateSignal.asReadonly();
-
   private readonly navigationEndSubject = new Subject<void>();
   readonly navigationEnd$ = this.navigationEndSubject.asObservable();
 
-  private hasSeenInitialNavigationEnd = false;
-  private hasCompletedInitialNavigation = false;
   private shouldTriggerNavigationHaptics = false;
   private shellScroller: HTMLElement | null = null;
   private lastNavigationPath: string | null = null;
@@ -50,10 +43,9 @@ export class ShellNavigationEffectsService {
       )
       .subscribe((event) => {
         if (event instanceof NavigationStart) {
-          this.shouldTriggerNavigationHaptics =
-            this.hasCompletedInitialNavigation && event.navigationTrigger === 'imperative'
-            && this.hasNavigationPathChanged(event.url);
-          if (this.hasCompletedInitialNavigation && this.hasNavigationPathChanged(event.url)) {
+          const pathChanged = this.hasNavigationPathChanged(event.url);
+          this.shouldTriggerNavigationHaptics = pathChanged && event.navigationTrigger === 'imperative';
+          if (pathChanged) {
             this.scrollToTop();
           }
           return;
@@ -69,58 +61,13 @@ export class ShellNavigationEffectsService {
         }
 
         this.shouldTriggerNavigationHaptics = false;
-        this.hasCompletedInitialNavigation = true;
         const hasNavigationPathChanged = this.hasNavigationPathChanged(event.urlAfterRedirects);
         this.lastNavigationPath = this.readNavigationPath(event.urlAfterRedirects);
-        const isInitialNavigationEnd = this.updateAnimationState(hasNavigationPathChanged);
-        if (!isInitialNavigationEnd && hasNavigationPathChanged) {
+        if (hasNavigationPathChanged) {
           this.scrollToTop();
         }
         this.navigationEndSubject.next();
       });
-  }
-
-  private updateAnimationState(hasNavigationPathChanged: boolean): boolean {
-    if (!this.hasSeenInitialNavigationEnd) {
-      this.hasSeenInitialNavigationEnd = true;
-      // Suppress the initial route transition animation.
-      this.animationStateSignal.set(null);
-      return true;
-    }
-
-    // Query-only state changes are handled inside the active page. Keeping the
-    // route animation state unchanged avoids replaying the full-page transition.
-    if (!hasNavigationPathChanged) {
-      return false;
-    }
-
-    this.animationStateSignal.set(this.readCurrentAnimationFromSnapshot());
-    return false;
-  }
-
-  private readCurrentAnimationFromSnapshot(): string | null {
-    const rootRoute = this.router.routerState?.snapshot?.root;
-    if (!rootRoute) {
-      return null;
-    }
-
-    let currentRoute: typeof rootRoute | null = rootRoute;
-    let animationState: string | null = null;
-    let disableRouteAnimation = false;
-
-    while (currentRoute) {
-      if (currentRoute.data?.['disableRouteAnimation'] === true) {
-        disableRouteAnimation = true;
-      }
-      if (typeof currentRoute.data?.['animation'] === 'string') {
-        animationState = currentRoute.data['animation'];
-      }
-      currentRoute = currentRoute.firstChild;
-    }
-
-    return disableRouteAnimation
-      ? ShellNavigationEffectsService.ROUTE_ANIMATION_DISABLED_STATE
-      : animationState;
   }
 
   /** Reset the active page, including wizard steps that do not change routes. */
