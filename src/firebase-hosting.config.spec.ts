@@ -205,6 +205,28 @@ function findHtmlFiles(directory: string): string[] {
 
 // Help places Hide beside chart tabs or the single-chart title, with a Show row only while collapsed (2026-11-11).
 describe('Firebase Hosting configuration', () => {
+  it('associates the hosted Android beta and distribution signers with beta App Links', () => {
+    const association = JSON.parse(readFileSync(resolve(__dirname, '../tools/android/beta-hosting/assetlinks.json'), 'utf8'));
+    expect(association).toEqual([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'io.quantifiedself.mobilepoc.live',
+          sha256_cert_fingerprints: ['B1:E4:EF:65:BD:78:1C:5D:0D:ED:E3:C3:40:2A:AF:47:04:08:79:18:48:FA:44:1B:B4:C3:D8:2C:0E:D1:2C:5C'],
+        },
+      },
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'io.quantifiedself.app',
+          sha256_cert_fingerprints: ['A4:7E:8D:55:E3:14:3A:A5:49:20:C5:50:80:D1:EB:66:04:9B:5A:65:66:03:03:A0:1F:64:91:40:21:76:C7:B8'],
+        },
+      },
+    ]);
+  });
+
   it.each(['production', 'beta'])('caches only fingerprinted media immutably on %s', configuration => {
     const target = firebaseConfig.hosting.find(hosting => hosting.target === configuration);
     const immutableHeaders = target.headers.filter(entry => entry.headers.some(header =>

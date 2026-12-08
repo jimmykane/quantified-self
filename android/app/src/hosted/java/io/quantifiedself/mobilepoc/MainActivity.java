@@ -17,7 +17,7 @@ public class MainActivity extends WebBackActivity {
     }
 
     static boolean isEmailSignInLink(Intent intent) {
-        return isAppLink(intent, "quantified-self-io.firebaseapp.com", "/__/auth/links");
+        return isAppLink(intent, "beta.quantified-self.io", "/__/auth/links");
     }
 
     static boolean isProviderReturnLink(Intent intent) {

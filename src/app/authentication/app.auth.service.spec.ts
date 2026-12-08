@@ -1,5 +1,7 @@
 import { vi, describe, it, expect, beforeEach, afterEach, Mock } from 'vitest';
 
+const androidAuth = vi.hoisted(() => ({ active: false, getPackageName: vi.fn() }));
+
 const {
     mockUserFunction,
     getMockEnvironmentLocalhost,
@@ -45,6 +47,15 @@ vi.mock('app/firebase/auth', async () => {
         signInWithEmailAndPassword: vi.fn(),
         sendPasswordResetEmail: vi.fn(),
         signOut: vi.fn(),
+    };
+});
+
+vi.mock('app/firebase/android-beta', async importOriginal => {
+    const actual = await importOriginal<typeof import('app/firebase/android-beta')>();
+    return {
+        ...actual,
+        get isAndroidBeta() { return androidAuth.active; },
+        getAndroidPackageName: androidAuth.getPackageName,
     };
 });
 
@@ -622,6 +633,33 @@ describe('AppAuthService', () => {
                 { duration: 2000 }
             );
         });
+
+        it.each(['io.quantifiedself.mobilepoc.live', 'io.quantifiedself.app'])(
+            'sends Android email links for %s through the beta Hosting domain',
+            async packageName => {
+                const { sendSignInLinkToEmail } = await import('app/firebase/auth');
+                const previousDomain = environment.firebase.authDomain;
+                androidAuth.active = true;
+                androidAuth.getPackageName.mockResolvedValue(packageName);
+                setMockEnvironmentLocalhost(false);
+                environment.firebase.authDomain = 'beta.quantified-self.io';
+                try {
+                    await expect(service.sendEmailLink('synthetic@example.invalid')).resolves.toBe(true);
+                    expect(sendSignInLinkToEmail).toHaveBeenCalledExactlyOnceWith(
+                        mockAuth,
+                        'synthetic@example.invalid',
+                        expect.objectContaining({
+                            handleCodeInApp: true,
+                            android: { packageName, installApp: false },
+                            linkDomain: 'beta.quantified-self.io',
+                        }),
+                    );
+                } finally {
+                    androidAuth.active = false;
+                    environment.firebase.authDomain = previousDomain;
+                }
+            },
+        );
 
         it('sendEmailLink should include linkDomain outside localhost', async () => {
             const { sendSignInLinkToEmail } = await import('app/firebase/auth');
