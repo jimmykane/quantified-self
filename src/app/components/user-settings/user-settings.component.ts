@@ -3,7 +3,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AppWindowService } from '../../services/app.window.service';
-import { AppAppSettingsInterface, AppChartSettingsInterface, AppUserInterface, AppUserSettingsInterface } from '../../models/app-user.interface';
+import { AppChartSettingsInterface, AppUserInterface, AppUserSettingsInterface } from '../../models/app-user.interface';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppUserService } from '../../services/app.user.service';
 import { AppUserUtilities } from '../../utils/app.user.utilities';
@@ -21,7 +21,7 @@ import { DeleteAccountDialogComponent } from '../delete-account-dialog/delete-ac
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AbstractControl, UntypedFormControl, UntypedFormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { LoggerService } from '../../services/logger.service';
-import { User, UserSettingsInterface } from '@sports-alliance/sports-lib';
+import { User } from '@sports-alliance/sports-lib';
 import {
   ChartCursorBehaviours,
   XAxisTypes,
@@ -32,22 +32,17 @@ import {
   PaceUnits,
   SpeedUnits,
   SwimPaceUnits,
-  UserUnitSettingsInterface,
   VerticalSpeedUnits,
   WeightUnits,
   ElevationUnits,
 } from '@sports-alliance/sports-lib';
 import { ACTIVITIES_EXCLUDED_FROM_ASCENT, ACTIVITIES_EXCLUDED_FROM_DESCENT } from '@sports-alliance/sports-lib';
-import { AppDashboardSettingsInterface } from '../../models/app-user.interface';
 import { LapTypesHelper } from '@sports-alliance/sports-lib';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import type { ActivityTypes } from '@sports-alliance/sports-lib';
 import { isSameActivityTypeSelection, normalizeActivityTypeSelection } from '../../helpers/activity-type-family-filter.helper';
-import {
-  MapTypes,
-  UserMapSettingsInterface
-} from '@sports-alliance/sports-lib';
+import { MapTypes } from '@sports-alliance/sports-lib';
 import { AppThemePreference, isAppThemePreference, SYSTEM_THEME_PREFERENCE } from '../../models/app-theme-preference.type';
 import {
   buildUnitSettingsForUnitSetupPreset,
@@ -327,44 +322,10 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         });
     }
 
-    const shouldPreserveDirtyFormState = !!this.userSettingsFormGroup
-      && this.initializedUserUID === this.user.uid
-      && this.userSettingsFormGroup.dirty;
-    if (shouldPreserveDirtyFormState) {
-      // Consent may change in another tab or through an email unsubscribe link.
-      // Refresh untouched switches without discarding an explicit local choice.
-      for (const field of ['acceptedTrackingPolicy', 'acceptedMarketingPolicy'] as const) {
-        const control = this.userSettingsFormGroup.get(field);
-        if (control.pristine) control.setValue(this.user[field] === true, { emitEvent: false });
-      }
-      const linePatternsControl = this.userSettingsFormGroup.get('useDistinctComparisonLinePatterns');
-      if (linePatternsControl.pristine) {
-        const savedChartSettings = this.user.settings?.chartSettings as AppChartSettingsInterface | undefined;
-        const savedValue = savedChartSettings?.useDistinctComparisonLinePatterns === true;
-        linePatternsControl.setValue(savedValue, { emitEvent: false });
-        this.lastDistinctLinePatternsValue = savedValue;
-      }
-      const continuityMode = this.userSettingsFormGroup.get('eventLineContinuityMode');
-      const continuityLimit = this.userSettingsFormGroup.get('eventLineGapSeconds');
-      if (continuityMode.pristine && continuityLimit.pristine) {
-        const saved = resolveEventLineContinuity(
-          (this.user.settings?.chartSettings as AppChartSettingsInterface | undefined)?.eventLineContinuity,
-        );
-        this.userSettingsFormGroup.patchValue({
-          eventLineContinuityMode: saved.mode,
-          eventLineGapSeconds: saved.maxGapSeconds,
-        }, { emitEvent: false });
-        this.lastLineContinuity = saved;
-      }
-      this.syncBrandTextControlState();
-      this.refreshSectionSummaries();
-      return;
-    }
-
     const settings = AppUserUtilities.fillMissingAppSettings(this.user as unknown as User);
     const chartSettings = settings.chartSettings as unknown as AppChartSettingsInterface;
-    this.lastDistinctLinePatternsValue = chartSettings.useDistinctComparisonLinePatterns === true;
-    this.lastLineContinuity = resolveEventLineContinuity(chartSettings.eventLineContinuity);
+    const savedLinePatterns = chartSettings.useDistinctComparisonLinePatterns === true;
+    const savedLineContinuity = resolveEventLineContinuity(chartSettings.eventLineContinuity);
 
     // Initialize the user settings and get the enabled ones
     const dataTypesToUse = Object.keys(settings.chartSettings.dataTypeSettings).filter((dataTypeSettingKey) =>
@@ -375,8 +336,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       ? settings.appSettings.themePreference
       : (isAppThemePreference(settings.appSettings.theme) ? settings.appSettings.theme : AppThemes.Normal);
 
-    this.formSubscription?.unsubscribe();
-    this.userSettingsFormGroup = new UntypedFormGroup({
+    const savedForm = new UntypedFormGroup({
       displayName: new UntypedFormControl(this.user.displayName, []),
       dataTypesToUse: new UntypedFormControl(dataTypesToUse, [
         Validators.required,
@@ -422,11 +382,11 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         Validators.required,
       ]),
       useAnimations: new UntypedFormControl(settings.chartSettings.useAnimations, []),
-      useDistinctComparisonLinePatterns: new UntypedFormControl(this.lastDistinctLinePatternsValue, []),
-      eventLineContinuityMode: new UntypedFormControl(this.lastLineContinuity.mode, [
+      useDistinctComparisonLinePatterns: new UntypedFormControl(savedLinePatterns, []),
+      eventLineContinuityMode: new UntypedFormControl(savedLineContinuity.mode, [
         control => EVENT_LINE_CONTINUITY_OPTIONS.some(option => option.value === control.value) ? null : { mode: true },
       ]),
-      eventLineGapSeconds: new UntypedFormControl(this.lastLineContinuity.maxGapSeconds, [
+      eventLineGapSeconds: new UntypedFormControl(savedLineContinuity.maxGapSeconds, [
         control => control.parent?.get('eventLineContinuityMode')?.value !== 'custom'
           || isValidEventLineGapSeconds(control.value) ? null : { gapSeconds: true },
       ]),
@@ -468,14 +428,37 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       ]),
     });
 
-    this.initializedUserUID = this.user.uid;
+    const draft = this.userSettingsFormGroup;
+    if (draft?.dirty && this.initializedUserUID === this.user.uid) {
+      // Refresh untouched fields from the account while keeping explicit local edits.
+      const savedValues = savedForm.getRawValue();
+      const continuityEdited = draft.get('eventLineContinuityMode').dirty || draft.get('eventLineGapSeconds').dirty;
+      if (continuityEdited) {
+        delete savedValues.eventLineContinuityMode;
+        delete savedValues.eventLineGapSeconds;
+      }
+      draft.patchValue(Object.fromEntries(Object.entries(savedValues)
+        .filter(([name]) => draft.get(name).pristine)), { emitEvent: false });
+      draft.get('eventLineGapSeconds').updateValueAndValidity({ emitEvent: false });
+    } else {
+      this.formSubscription?.unsubscribe();
+      this.userSettingsFormGroup = savedForm;
+      this.initializedUserUID = this.user.uid;
+      this.formSubscription = savedForm.valueChanges.subscribe(() => {
+        savedForm.get('eventLineGapSeconds').updateValueAndValidity({ emitEvent: false });
+        if (!this.isSaving) this.errorSaving = null;
+        this.refreshSectionSummaries();
+      });
+    }
+
+    const form = this.userSettingsFormGroup;
+    this.lastDistinctLinePatternsValue = form.get('useDistinctComparisonLinePatterns').value === true;
+    this.lastLineContinuity = resolveEventLineContinuity({
+      mode: form.get('eventLineContinuityMode').value,
+      maxGapSeconds: form.get('eventLineGapSeconds').value,
+    });
     this.syncBrandTextControlState();
     this.refreshSectionSummaries();
-    this.formSubscription = this.userSettingsFormGroup.valueChanges.subscribe(() => {
-      this.userSettingsFormGroup.get('eventLineGapSeconds').updateValueAndValidity({ emitEvent: false });
-      if (!this.isSaving) this.errorSaving = null;
-      this.refreshSectionSummaries();
-    });
   }
 
   hasError(field?: string) {
@@ -548,15 +531,16 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     this.selectedUnitPreset = preset;
     const presetSettings = buildUnitSettingsForUnitSetupPreset(preset);
 
-    this.userSettingsFormGroup.patchValue({
+    const presetValues = {
       distanceUnitsToUse: presetSettings.distanceUnits,
       elevationUnitsToUse: presetSettings.elevationUnits,
       speedUnitsToUse: presetSettings.speedUnits,
       paceUnitsToUse: presetSettings.paceUnits,
       swimPaceUnitsToUse: presetSettings.swimPaceUnits,
       verticalSpeedUnitsToUse: presetSettings.verticalSpeedUnits,
-    });
-    this.userSettingsFormGroup.markAsDirty();
+    };
+    for (const name of Object.keys(presetValues)) this.userSettingsFormGroup.get(name).markAsDirty();
+    this.userSettingsFormGroup.patchValue(presetValues);
     this.hapticsService.selection();
   }
 
@@ -633,146 +617,135 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
     this.isSaving = true;
     this.errorSaving = null;
-    const linePatternsControl = this.userSettingsFormGroup.get('useDistinctComparisonLinePatterns');
-    const continuityMode = this.userSettingsFormGroup.get('eventLineContinuityMode');
-    const continuityLimit = this.userSettingsFormGroup.get('eventLineGapSeconds');
-    const lockedControls = [linePatternsControl,
-      continuityMode, continuityLimit,
-      this.userSettingsFormGroup.get('acceptedTrackingPolicy'),
-      this.userSettingsFormGroup.get('acceptedMarketingPolicy')];
+    const form = this.userSettingsFormGroup;
+    const continuityMode = form.get('eventLineContinuityMode');
+    const continuityLimit = form.get('eventLineGapSeconds');
+    const tracking = form.get('acceptedTrackingPolicy');
+    const marketing = form.get('acceptedMarketingPolicy');
+    const lockedControls = [form.get('useDistinctComparisonLinePatterns'), continuityMode, continuityLimit, tracking, marketing];
     lockedControls.forEach(control => control.disable({ emitEvent: false }));
     try {
-      const dataTypesToUseValue = this.userSettingsFormGroup.get('dataTypesToUse').value as string[];
-
-      // Get all available data types from both groups
-      const allDataTypes = getAppCanonicalChartDataTypes();
-      // Create a Set for O(1) lookup of selected types
-      const selectedTypesSet = new Set(dataTypesToUseValue);
-
-      // Build dataTypeSettings with enabled: true for selected, enabled: false for unselected
-      const dataTypeSettings: { [key: string]: { enabled: boolean } } = {};
-      for (const dataType of allDataTypes) {
-        dataTypeSettings[dataType] = { enabled: selectedTypesSet.has(dataType) };
-      }
-
-      const currentChartSettings = (this.user?.settings?.chartSettings || {}) as unknown as AppChartSettingsInterface;
-      const userChartSettings: AppChartSettingsInterface = {
-        dataTypeSettings: dataTypeSettings,
-        useAnimations: this.userSettingsFormGroup.get('useAnimations').value,
-        ...(linePatternsControl.dirty
-          ? { useDistinctComparisonLinePatterns: linePatternsControl.value === true }
-          : {}),
-        ...(continuityMode.dirty || continuityLimit.dirty
-          ? { eventLineContinuity: resolveEventLineContinuity({
-            mode: continuityMode.value, maxGapSeconds: continuityLimit.value,
-          }) }
-          : {}),
-        xAxisType: this.userSettingsFormGroup.get('xAxisType').value,
-        showAllData: this.userSettingsFormGroup.get('showAllData').value,
-        colorAltitudeByGrade: currentChartSettings.colorAltitudeByGrade !== false,
-        chartCursorBehaviour: this.userSettingsFormGroup.get('chartCursorBehaviour').value ? ChartCursorBehaviours.SelectX : ChartCursorBehaviours.ZoomX,
-        strokeWidth: this.userSettingsFormGroup.get('chartStrokeWidth').value,
-        strokeOpacity: this.userSettingsFormGroup.get('chartStrokeOpacity').value,
-        fillOpacity: this.userSettingsFormGroup.get('chartFillOpacity').value,
-        fillOpacityVersion: 1,
-        lapTypes: this.userSettingsFormGroup.get('chartLapTypes').value,
-        showLaps: this.userSettingsFormGroup.get('showChartLaps').value,
-        showSwimLengths: this.userSettingsFormGroup.get('showChartSwimLengths').value,
-        showGrid: this.userSettingsFormGroup.get('showChartGrid').value,
-        stackYAxes: false,
-        disableGrouping: this.userSettingsFormGroup.get('chartDisableGrouping').value,
-        hideAllSeriesOnInit: this.userSettingsFormGroup.get('chartHideAllSeriesOnInit').value,
-        gainAndLossThreshold: this.userSettingsFormGroup.get('chartGainAndLossThreshold').value,
-        downSamplingLevel: this.userSettingsFormGroup.get('chartDownSamplingLevel').value,
+      const editedValues = (fields: Record<string, string>): Record<string, unknown> => {
+        const entries = Object.entries(fields).filter(([, control]) => form.get(control).dirty);
+        return Object.fromEntries(entries.map(([field, control]) => [field, form.get(control).value]));
       };
 
-      const selectedThemeControlValue = this.userSettingsFormGroup.get('appTheme').value;
-      const selectedThemePreference = isAppThemePreference(selectedThemeControlValue)
-        ? selectedThemeControlValue
-        : AppThemes.Normal;
-      const resolvedTheme = selectedThemePreference === SYSTEM_THEME_PREFERENCE
-        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? AppThemes.Dark : AppThemes.Normal)
-        : selectedThemePreference;
-      const settings = AppUserUtilities.fillMissingAppSettings(this.user as unknown as User);
-      const savedFormatLocale = normalizeAppFormatLocalePreference(settings.appSettings.formatLocale);
-      const selectedFormatLocale = normalizeAppFormatLocalePreference(
-        this.userSettingsFormGroup.get('formatLocale').value,
-      );
-      const formatLocaleChanged = selectedFormatLocale !== savedFormatLocale;
-      const shouldCompleteUnitSetup = this.shouldCompleteUnitSetupFromForm(settings);
-      const appSettingsToSave: AppAppSettingsInterface = {
-        theme: resolvedTheme,
-        themePreference: selectedThemePreference,
-        formatLocale: selectedFormatLocale,
-      };
-      if (shouldCompleteUnitSetup) {
-        appSettingsToSave.unitSetupCompleted = true;
+      const chartSettings = editedValues({
+        useAnimations: 'useAnimations',
+        useDistinctComparisonLinePatterns: 'useDistinctComparisonLinePatterns',
+        xAxisType: 'xAxisType',
+        showAllData: 'showAllData',
+        strokeWidth: 'chartStrokeWidth',
+        strokeOpacity: 'chartStrokeOpacity',
+        fillOpacity: 'chartFillOpacity',
+        lapTypes: 'chartLapTypes',
+        showLaps: 'showChartLaps',
+        showSwimLengths: 'showChartSwimLengths',
+        showGrid: 'showChartGrid',
+        disableGrouping: 'chartDisableGrouping',
+        hideAllSeriesOnInit: 'chartHideAllSeriesOnInit',
+        gainAndLossThreshold: 'chartGainAndLossThreshold',
+        downSamplingLevel: 'chartDownSamplingLevel',
+      });
+      const chartMetrics = form.get('dataTypesToUse');
+      if (chartMetrics.dirty) {
+        const selected = new Set<string>(chartMetrics.value);
+        chartSettings['dataTypeSettings'] = Object.fromEntries(getAppCanonicalChartDataTypes()
+          .map(type => [type, { enabled: selected.has(type) }]));
+      }
+      if (continuityMode.dirty || continuityLimit.dirty) {
+        chartSettings['eventLineContinuity'] = resolveEventLineContinuity({
+          mode: continuityMode.value, maxGapSeconds: continuityLimit.value,
+        });
+      }
+      const cursor = form.get('chartCursorBehaviour');
+      if (cursor.dirty) {
+        chartSettings['chartCursorBehaviour'] = cursor.value ? ChartCursorBehaviours.SelectX : ChartCursorBehaviours.ZoomX;
+      }
+      if ('fillOpacity' in chartSettings) chartSettings['fillOpacityVersion'] = 1;
+
+      const unitSettings = editedValues({
+        speedUnits: 'speedUnitsToUse',
+        paceUnits: 'paceUnitsToUse',
+        swimPaceUnits: 'swimPaceUnitsToUse',
+        verticalSpeedUnits: 'verticalSpeedUnitsToUse',
+        distanceUnits: 'distanceUnitsToUse',
+        weightUnits: 'weightUnitsToUse',
+        elevationUnits: 'elevationUnitsToUse',
+        startOfTheWeek: 'startOfTheWeek',
+      });
+      if ('speedUnits' in unitSettings) {
+        unitSettings['gradeAdjustedSpeedUnits'] = AppUserUtilities.getGradeAdjustedSpeedUnitsFromSpeedUnits(form.get('speedUnitsToUse').value);
+      }
+      if ('paceUnits' in unitSettings) {
+        unitSettings['gradeAdjustedPaceUnits'] = AppUserUtilities.getGradeAdjustedPaceUnitsFromPaceUnits(form.get('paceUnitsToUse').value);
       }
 
-      const propertiesToUpdate: any = {
-        displayName: this.userSettingsFormGroup.get('displayName').value,
-        settings: <UserSettingsInterface>{
-          chartSettings: userChartSettings as unknown as UserSettingsInterface['chartSettings'],
-          appSettings: appSettingsToSave,
-          mapSettings: <UserMapSettingsInterface>{
-            showLaps: this.userSettingsFormGroup.get('showMapLaps').value,
-
-            showArrows: this.userSettingsFormGroup.get('showMapArrows').value,
-            lapTypes: this.userSettingsFormGroup.get('mapLapTypes').value,
-            mapType: this.userSettingsFormGroup.get('mapType').value,
-            strokeWidth: this.userSettingsFormGroup.get('mapStrokeWidth').value
-          },
-          unitSettings: <UserUnitSettingsInterface>{
-            speedUnits: this.userSettingsFormGroup.get('speedUnitsToUse').value,
-            gradeAdjustedSpeedUnits: AppUserUtilities.getGradeAdjustedSpeedUnitsFromSpeedUnits(this.userSettingsFormGroup.get('speedUnitsToUse').value),
-            paceUnits: this.userSettingsFormGroup.get('paceUnitsToUse').value,
-            gradeAdjustedPaceUnits: AppUserUtilities.getGradeAdjustedPaceUnitsFromPaceUnits(this.userSettingsFormGroup.get('paceUnitsToUse').value),
-            swimPaceUnits: this.userSettingsFormGroup.get('swimPaceUnitsToUse').value,
-            verticalSpeedUnits: this.userSettingsFormGroup.get('verticalSpeedUnitsToUse').value,
-            distanceUnits: this.userSettingsFormGroup.get('distanceUnitsToUse').value,
-            weightUnits: this.userSettingsFormGroup.get('weightUnitsToUse').value,
-            elevationUnits: this.userSettingsFormGroup.get('elevationUnitsToUse').value,
-            startOfTheWeek: this.userSettingsFormGroup.get('startOfTheWeek').value,
-          },
-          dashboardSettings: <AppDashboardSettingsInterface>{
-            tableSettings: {
-              eventsPerPage: this.userSettingsFormGroup.get('eventsPerPage').value
-            }
-          },
-          summariesSettings: {
-            removeAscentForEventTypes: this.userSettingsFormGroup.get('removeAscentForActivitiesSummaries').value,
-            removeDescentForEventTypes: this.userSettingsFormGroup.get('removeDescentForActivitiesSummaries').value
-          },
-          exportToCSVSettings: settings.exportToCSVSettings
-        }
-      };
-
-      const acceptedTrackingPolicyControl = this.userSettingsFormGroup.get('acceptedTrackingPolicy');
-      const acceptedMarketingPolicyControl = this.userSettingsFormGroup.get('acceptedMarketingPolicy');
-      if (acceptedTrackingPolicyControl?.dirty) {
-        propertiesToUpdate.acceptedTrackingPolicy = acceptedTrackingPolicyControl.value === true;
+      const appSettings: Record<string, unknown> = {};
+      const theme = form.get('appTheme');
+      if (theme.dirty) {
+        const preference = isAppThemePreference(theme.value) ? theme.value : AppThemes.Normal;
+        appSettings['themePreference'] = preference;
+        appSettings['theme'] = preference === SYSTEM_THEME_PREFERENCE
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? AppThemes.Dark : AppThemes.Normal)
+          : preference;
       }
-      if (acceptedMarketingPolicyControl?.dirty) {
-        propertiesToUpdate.acceptedMarketingPolicy = acceptedMarketingPolicyControl.value === true;
+      const locale = form.get('formatLocale');
+      const selectedFormatLocale = normalizeAppFormatLocalePreference(locale.value);
+      const currentSettings = AppUserUtilities.fillMissingAppSettings(this.user as unknown as User);
+      const formatLocaleChanged = locale.dirty
+        && selectedFormatLocale !== normalizeAppFormatLocalePreference(currentSettings.appSettings.formatLocale);
+      if (locale.dirty) appSettings['formatLocale'] = selectedFormatLocale;
+      if (Object.keys(unitSettings).length && this.shouldCompleteUnitSetupFromForm(currentSettings)) {
+        appSettings['unitSetupCompleted'] = true;
       }
 
-      if (this.canEditBrandText) {
-        const rawBrandText = this.userSettingsFormGroup.get('brandText')?.value ?? '';
-        const trimmedBrandText = typeof rawBrandText === 'string' ? rawBrandText.trim() : '';
-        propertiesToUpdate.brandText = trimmedBrandText.length > 0 ? trimmedBrandText : null;
+      const tableSettings = editedValues({ eventsPerPage: 'eventsPerPage' });
+      const settings = Object.fromEntries(Object.entries({
+        appSettings,
+        chartSettings,
+        dashboardSettings: Object.keys(tableSettings).length ? { tableSettings } : {},
+        mapSettings: editedValues({
+          showLaps: 'showMapLaps',
+          showArrows: 'showMapArrows',
+          lapTypes: 'mapLapTypes',
+          mapType: 'mapType',
+          strokeWidth: 'mapStrokeWidth',
+        }),
+        unitSettings,
+        summariesSettings: editedValues({
+          removeAscentForEventTypes: 'removeAscentForActivitiesSummaries',
+          removeDescentForEventTypes: 'removeDescentForActivitiesSummaries',
+        }),
+      }).filter(([, section]) => Object.keys(section).length));
+
+      const propertiesToUpdate = editedValues({ displayName: 'displayName' });
+      if (Object.keys(settings).length) propertiesToUpdate['settings'] = settings;
+      if (tracking.dirty) propertiesToUpdate['acceptedTrackingPolicy'] = tracking.value === true;
+      if (marketing.dirty) propertiesToUpdate['acceptedMarketingPolicy'] = marketing.value === true;
+      const brandText = form.get('brandText');
+      if (brandText.dirty && this.canEditBrandText) {
+        const text = typeof brandText.value === 'string' ? brandText.value.trim() : '';
+        propertiesToUpdate['brandText'] = text || null;
       }
 
+      // Firestore merges the supplied leaves. Omit empty sections so they cannot replace saved maps.
+      if (!Object.keys(propertiesToUpdate).length) {
+        form.markAsPristine();
+        return;
+      }
       await this.userService.updateUserProperties(this.user, propertiesToUpdate);
       const localeSyncResult = formatLocaleChanged
         ? this.localeService.cachePreference(selectedFormatLocale)
         : 'unchanged';
-      this.userSettingsFormGroup.markAsPristine();
-      this.userSettingsFormGroup.markAsUntouched();
+      form.markAsPristine();
+      form.markAsUntouched();
       this.analyticsService.logEvent('user_settings_update');
 
       if (localeSyncResult === 'storage-unavailable') {
         this.snackBar.open('Settings saved, but this browser could not apply the regional format.', undefined, {
           duration: 5000,
+          verticalPosition: 'top',
         });
         this.hapticsService.warning();
         return;
@@ -781,7 +754,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       this.snackBar.open(
         localeSyncResult === 'updated' ? 'Settings saved. Applying regional format…' : 'Settings saved.',
         undefined,
-        { duration: 2000 },
+        { duration: 2000, verticalPosition: 'top' },
       );
       this.hapticsService.success();
       if (localeSyncResult === 'updated') this.localeService.reload();
@@ -790,6 +763,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       this.logger.error('[UserSettingsComponent] onSubmit FAILED. Error details:', e);
       this.snackBar.open('Could not update user', undefined, {
         duration: 2000,
+        verticalPosition: 'top',
       });
       this.hapticsService.error();
     } finally {
