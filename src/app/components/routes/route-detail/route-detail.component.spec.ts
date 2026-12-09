@@ -1117,6 +1117,72 @@ describe('RouteDetailComponent', () => {
     expect(snackBarMock.open).toHaveBeenCalledWith('Route reprocessed from source file.', undefined, { duration: 2500 });
   });
 
+  it('waits for the initial source load before allowing reprocess', async () => {
+    const source$ = new Subject<HydratedRouteFile>();
+    const hydration = TestBed.inject(AppRouteHydrationService);
+    vi.mocked(hydration.hydrateRouteFile).mockReturnValueOnce(source$ as never);
+    resolvedRouteData$.next({ route: {
+      ...resolvedRouteData$.value.route,
+      routeDocument: { ...routeDocument, id: 'route-2' },
+    } });
+
+    expect(component.loadState()).toBe('source');
+    expect(component.canReprocessRoute()).toBe(false);
+    await component.reprocessRouteFromOriginalFile();
+    expect(dialogMock.open).not.toHaveBeenCalled();
+
+    source$.next(resolvedRouteData$.value.route);
+    source$.complete();
+    expect(component.canReprocessRoute()).toBe(true);
+  });
+
+  it('shows the rebuilt route when reprocessing recovers from a source-load failure', async () => {
+    const source$ = new Subject<HydratedRouteFile>();
+    const hydration = TestBed.inject(AppRouteHydrationService);
+    vi.mocked(hydration.hydrateRouteFile).mockReturnValueOnce(source$ as never);
+    resolvedRouteData$.next({ route: {
+      ...resolvedRouteData$.value.route,
+      routeDocument: { ...routeDocument, id: 'route-2' },
+    } });
+    source$.error(new Error('Unavailable file'));
+    expect(component.loadState()).toBe('source-error');
+    const confirmation = new Subject<boolean>();
+    dialogMock.open.mockReturnValueOnce({ afterClosed: () => confirmation });
+    const result = await routeReprocessServiceMock.reprocessRouteFromOriginalFile.getMockImplementation()();
+    routeReprocessServiceMock.reprocessRouteFromOriginalFile.mockResolvedValueOnce({
+      ...result,
+      routeDocument: { ...result.routeDocument, id: 'route-2' },
+    });
+
+    const reprocess = component.reprocessRouteFromOriginalFile();
+    component.retryRouteDetails();
+    expect(hydration.hydrateRouteFile).toHaveBeenCalledTimes(2);
+    confirmation.next(true);
+    await reprocess;
+
+    expect(component.loadState()).toBe('ready');
+    expect(component.routeName()).toBe('Reprocessed Route');
+  });
+
+  it('keeps the new route visible when reprocessing finishes after navigation', async () => {
+    const result = await routeReprocessServiceMock.reprocessRouteFromOriginalFile.getMockImplementation()();
+    let finish!: (value: typeof result) => void;
+    routeReprocessServiceMock.reprocessRouteFromOriginalFile.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+
+    const reprocess = component.reprocessRouteFromOriginalFile();
+    await Promise.resolve();
+    expect(processingServiceMock.addJob).toHaveBeenCalled();
+    resolvedRouteData$.next({ route: {
+      ...resolvedRouteData$.value.route,
+      routeDocument: { ...routeDocument, id: 'route-2', name: 'Another Route' },
+    } });
+    finish(result);
+    await reprocess;
+
+    expect(processingServiceMock.completeJob).toHaveBeenCalled();
+    expect(component.routeName()).toBe('Another Route');
+  });
+
   it('does not reprocess when the route has no original source file', async () => {
     component.routeDocument.set({
       ...routeDocument,

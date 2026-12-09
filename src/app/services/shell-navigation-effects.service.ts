@@ -140,12 +140,13 @@ export class ShellNavigationEffectsService {
     const scroller = this.shellScroller;
     const id = this.activeID;
     if (!this.accountID || !scroller || id === null) return;
-    const views = Object.assign({}, ...Array.from(this.captureState, read => read()));
-    const hadPendingRestore = this.scrollRestore && this.restoredEntry?.id === id;
-    const position = hadPendingRestore ? this.restoredEntry?.entry : undefined;
+    const pending = this.scrollRestore && this.restoredEntry?.id === id ? this.restoredEntry.entry : undefined;
+    // Leaving an unfinished restoration should not save the loading list's default controls.
+    const views = pending && !this.listReady ? pending.views
+      : Object.assign({}, ...Array.from(this.captureState, read => read()));
     this.history.set(id, {
-      top: position?.top ?? scroller.scrollTop,
-      left: position?.left ?? scroller.scrollLeft,
+      top: pending?.top ?? scroller.scrollTop,
+      left: pending?.left ?? scroller.scrollLeft,
       views,
       returnPath: this.readNavigationPath(nextUrl),
     });

@@ -62,7 +62,7 @@ import {
   RouteSegmentDetailView,
 } from '../../../helpers/route-detail.helper';
 
-interface RouteSendViewContext {
+interface RouteViewContext {
   routeID: string;
   userID: string;
   revision: number;
@@ -266,6 +266,7 @@ export class RouteDetailComponent {
   readonly canReprocessRoute = computed(() => {
     const routeDocument = this.routeDocument();
     return !!routeDocument
+      && this.loadState() !== 'source'
       && this.canManageRoute()
       && this.routeService.getOriginalRouteFiles(routeDocument).length > 0;
   });
@@ -625,7 +626,7 @@ export class RouteDetailComponent {
       return;
     }
 
-    const context: RouteSendViewContext = {
+    const context: RouteViewContext = {
       routeID,
       userID: routeDocument.userID,
       revision: this.routeViewRevision,
@@ -644,7 +645,7 @@ export class RouteDetailComponent {
       }
       // Connection, entitlement, ownership or the viewed route may change while
       // confirmation is open. The server independently enforces these guards.
-      if (!this.isRouteSendContextCurrent(context)
+      if (!this.isRouteViewContextCurrent(context)
         || !this.routeSendActions().some(action => action.serviceName === destinationServiceName)) {
         this.setRouteSendStatus(context, '');
         return;
@@ -664,7 +665,7 @@ export class RouteDetailComponent {
         source: 'route_detail',
         destinationService: destinationServiceName,
       });
-      if (!this.isRouteSendContextCurrent(context)) {
+      if (!this.isRouteViewContextCurrent(context)) {
         return;
       }
       const message = result.successCount > 0
@@ -698,7 +699,7 @@ export class RouteDetailComponent {
         routeID,
         destinationServiceName,
       }, error);
-      if (!this.isRouteSendContextCurrent(context)) {
+      if (!this.isRouteViewContextCurrent(context)) {
         return;
       }
       const message = getRouteSendErrorMessage(error, destinationServiceName);
@@ -717,6 +718,7 @@ export class RouteDetailComponent {
       !routeDocument
       || !routeID
       || !user
+      || this.loadState() === 'source'
       || this.reprocessing()
       || this.renaming()
       || this.downloading()
@@ -739,54 +741,56 @@ export class RouteDetailComponent {
       return;
     }
 
-    const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
-      data: {
-        title: 'Reprocess route from original file?',
-        message: 'This will reparse the saved route source file and rebuild route statistics, segments, map bounds, and waypoint counts.',
-        confirmLabel: 'Reprocess',
-        confirmColor: 'primary',
-      } as ConfirmationDialogData,
-    });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    if (!confirmed) {
-      return;
-    }
-
+    const context: RouteViewContext = { routeID, userID: user.uid, revision: this.routeViewRevision };
     this.reprocessing.set(true);
-    this.snackBar.open('Reprocessing route from source file...', undefined, { duration: 2000 });
-    const jobId = this.processingService.addJob('process', 'Reprocessing route from source file...');
-    this.processingService.updateJob(jobId, { status: 'processing', progress: 5 });
-
     try {
-      const reprocessedRoute = await this.routeReprocessService.reprocessRouteFromOriginalFile(user, routeDocument, {
-        onProgress: (progress) => this.updateReprocessJob(jobId, progress),
+      const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
+        data: {
+          title: 'Reprocess route from original file?',
+          message: 'This will reparse the saved route source file and rebuild route statistics, segments, map bounds, and waypoint counts.',
+          confirmLabel: 'Reprocess',
+          confirmColor: 'primary',
+        } as ConfirmationDialogData,
       });
-      this.routeDocument.set(reprocessedRoute.routeDocument);
-      this.routeFile.set(reprocessedRoute.routeFile);
-      this.sourceFile.set(reprocessedRoute.sourceFile);
-      this.selectedSegmentIDs.set(buildRouteSegmentDetailViews(
-        reprocessedRoute.routeDocument,
-        reprocessedRoute.routeFile,
-        this.unitSettings(),
-      ).map(segment => segment.id));
-      this.processingService.completeJob(jobId, 'Route reprocess completed');
-      this.analyticsService.logSavedRouteAction('reprocess', {
-        status: 'success',
-        fileCount: reprocessedRoute.sourceFilesCount,
-        routeCount: reprocessedRoute.routeCount,
-        fileType: this.getPrimaryRouteFileType(reprocessedRoute.routeDocument),
-      });
-      this.snackBar.open('Route reprocessed from source file.', undefined, { duration: 2500 });
-    } catch (error) {
-      this.processingService.failJob(jobId, 'Route reprocess failed');
-      this.analyticsService.logSavedRouteAction('reprocess', {
-        status: 'failure',
-        fileCount: originalFiles.length,
-        fileType: this.getPrimaryRouteFileType(routeDocument),
-      });
-      this.logger.error('[RouteDetailComponent] Failed to reprocess route', { routeID }, error);
-      this.snackBar.open(getRouteReprocessErrorMessage(error), undefined, { duration: 4000 });
+      if (!(await firstValueFrom(dialogRef.afterClosed())) || !this.isRouteViewContextCurrent(context)) {
+        return;
+      }
+
+      this.snackBar.open('Reprocessing route from source file...', undefined, { duration: 2000 });
+      const jobId = this.processingService.addJob('process', 'Reprocessing route from source file...');
+      this.processingService.updateJob(jobId, { status: 'processing', progress: 5 });
+
+      try {
+        const result = await this.routeReprocessService.reprocessRouteFromOriginalFile(user, routeDocument, {
+          onProgress: (progress) => this.updateReprocessJob(jobId, progress),
+        });
+        this.processingService.completeJob(jobId, 'Route reprocess completed');
+        this.analyticsService.logSavedRouteAction('reprocess', {
+          status: 'success',
+          fileCount: result.sourceFilesCount,
+          routeCount: result.routeCount,
+          fileType: this.getPrimaryRouteFileType(result.routeDocument),
+        });
+        if (this.isRouteViewContextCurrent(context)) {
+          this.routeDocument.set(result.routeDocument);
+          this.routeFile.set(result.routeFile);
+          this.sourceFile.set(result.sourceFile);
+          this.selectedSegmentIDs.set(this.segments().map(segment => segment.id));
+          this.loadState.set('ready');
+          this.snackBar.open('Route reprocessed from source file.', undefined, { duration: 2500 });
+        }
+      } catch (error) {
+        this.processingService.failJob(jobId, 'Route reprocess failed');
+        this.analyticsService.logSavedRouteAction('reprocess', {
+          status: 'failure',
+          fileCount: originalFiles.length,
+          fileType: this.getPrimaryRouteFileType(routeDocument),
+        });
+        this.logger.error('[RouteDetailComponent] Failed to reprocess route', { routeID }, error);
+        if (this.isRouteViewContextCurrent(context)) {
+          this.snackBar.open(getRouteReprocessErrorMessage(error), undefined, { duration: 4000 });
+        }
+      }
     } finally {
       this.reprocessing.set(false);
     }
@@ -847,12 +851,14 @@ export class RouteDetailComponent {
   }
 
   retryRouteDetails(): void {
-    if (this.loadState() !== 'source-error' && this.loadState() !== 'document-error') return;
-    this.haptics.selection();
-    this.retryLoad$.next();
+    const state = this.loadState();
+    if (state === 'document-error' || (state === 'source-error' && !this.reprocessing())) {
+      this.haptics.selection();
+      this.retryLoad$.next();
+    }
   }
 
-  private isRouteSendContextCurrent(context: RouteSendViewContext): boolean {
+  private isRouteViewContextCurrent(context: RouteViewContext): boolean {
     return !this.destroyRef.destroyed
       && this.routeViewRevision === context.revision
       && this.routeDocument()?.id === context.routeID
@@ -860,8 +866,8 @@ export class RouteDetailComponent {
       && this.user()?.uid === context.userID;
   }
 
-  private setRouteSendStatus(context: RouteSendViewContext, message: string): void {
-    if (this.isRouteSendContextCurrent(context)) {
+  private setRouteSendStatus(context: RouteViewContext, message: string): void {
+    if (this.isRouteViewContextCurrent(context)) {
       this.routeSendStatus.set(message);
     }
   }

@@ -169,4 +169,31 @@ describe('ShellNavigationEffectsService', () => {
     expect(drawerContent.scrollTop).toBe(120);
     expect(scrollSpy).not.toHaveBeenCalled();
   });
+
+  it('keeps saved controls when Back and Forward interrupt a returning list before its rows arrive', () => {
+    const scroller = document.createElement('div');
+    service.setShellScroller(scroller);
+    service.setHistoryAccount('first');
+    const saved = { search: 'Park', page: 2, tags: ['easy'], untagged: false };
+    const detach = service.registerHistoryState(() => ({ eventTable: saved }));
+    events$.next(new NavigationEnd(1, '/activities', '/activities'));
+    events$.next(new NavigationStart(2, '/detail', 'imperative'));
+    detach();
+    events$.next(new NavigationEnd(2, '/detail', '/detail'));
+
+    events$.next(new NavigationStart(3, '/activities', 'popstate', { navigationId: 1 }));
+    const detachLoading = service.registerHistoryState(() => ({
+      eventTable: { search: '', page: 0, tags: [], untagged: false },
+    }));
+    events$.next(new NavigationEnd(3, '/activities', '/activities'));
+    expect(service.getRestoredListState('eventTable')).toEqual(saved);
+
+    events$.next(new NavigationStart(4, '/detail', 'popstate', { navigationId: 2 }));
+    detachLoading();
+    events$.next(new NavigationEnd(4, '/detail', '/detail'));
+    events$.next(new NavigationStart(5, '/activities', 'popstate', { navigationId: 3 }));
+    events$.next(new NavigationEnd(5, '/activities', '/activities'));
+
+    expect(service.getRestoredListState('eventTable')).toEqual(saved);
+  });
 });

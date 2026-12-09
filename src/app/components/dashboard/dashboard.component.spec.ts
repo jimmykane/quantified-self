@@ -1282,6 +1282,27 @@ describe('DashboardComponent', () => {
         expect((component.events[1] as any).id).toBe('event2');
     });
 
+    it('shows the loading state while the profile refresh changes the activity query', () => {
+        const profile$ = new BehaviorSubject(mockUser);
+        const nextQuery = new Subject<any[]>();
+        mockAuthService.user$ = profile$;
+        mockEventService.getEventSummariesBy.mockReturnValueOnce(of([{ id: 'old-event' }]))
+            .mockReturnValueOnce(nextQuery);
+        fixture.detectChanges();
+        expect(component.isLoading).toBe(false);
+
+        profile$.next({
+            ...mockUser,
+            settings: { ...mockUser.settings, unitSettings: { ...mockUser.settings.unitSettings, startOfTheWeek: 0 } },
+        } as AppUserInterface);
+        expect(mockEventService.getEventSummariesBy).toHaveBeenCalledTimes(2);
+        expect(component.isLoading).toBe(true);
+
+        nextQuery.next([{ id: 'new-event' }]);
+        expect(component.isLoading).toBe(false);
+        expect(component.events).toEqual([{ id: 'new-event' }]);
+    });
+
     it('should measure events listener emit timing from emission handling, not listener setup', () => {
         const performanceNowSpy = vi.spyOn(performance, 'now')
             .mockReturnValueOnce(100)
@@ -1509,7 +1530,6 @@ describe('DashboardComponent', () => {
         });
 
         expect(component.isLoading).toBe(false);
-        expect((component as any).shouldSearch).toBe(false);
         expect(component.searchTerm).toBe('previous term');
         expect(component.searchStartDate).toEqual(previousStartDate);
         expect(component.searchEndDate).toEqual(previousEndDate);

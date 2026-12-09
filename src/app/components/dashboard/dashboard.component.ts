@@ -113,7 +113,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     { serviceName: ServiceNames.WahooAPI, label: 'Wahoo' },
   ];
 
-  private shouldSearch: boolean;
   private manualSearchTrigger$ = new Subject<{ user: AppUserInterface | null; refreshToken: number }>();
   private manualSearchRefreshToken = 0;
   private tableFilterSaveVersion = 0;
@@ -163,7 +162,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!this.user || !this.isInitialized || this.isLoading) return;
     const range = resolveDashboardEventTableRange(this.eventTableFilters, new Date(), this.user.settings.unitSettings?.startOfTheWeek);
     if (!range || (+range.start === +this.searchStartDate && +range.end - 1 === +this.searchEndDate)) return;
-    this.shouldSearch = true;
     this.manualSearchRefreshToken += 1;
     this.manualSearchTrigger$.next({ user: this.user, refreshToken: this.manualSearchRefreshToken });
   }
@@ -171,14 +169,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
   retryActivities(): void {
     if (!this.user || this.isLoading || !this.activityLoadError) return;
     this.hapticsService.selection();
-    this.shouldSearch = true;
     this.manualSearchTrigger$.next({ user: this.user, refreshToken: ++this.manualSearchRefreshToken });
   }
 
   async ngOnInit() {
     const initStart = performance.now();
-
-    this.shouldSearch = false;
 
     // @todo make this an obsrvbl
     const userID = this.route.snapshot.paramMap.get('userID');
@@ -221,9 +216,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       )),
       map(({ user }) => user),
       switchMap((user: AppUserInterface | null) => {
-      if (this.shouldSearch || !this.isInitialized) {
-        this.isLoading = true;
-      }
+      this.isLoading = true;
 
       // Get the user
       if (!user) {
@@ -233,19 +226,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
           });
         return of({ user: null, events: null, failed: false });
       }
-
-
-      if (this.user && (
-        JSON.stringify(this.getEventTableFilters(this.user)) !== JSON.stringify(this.getEventTableFilters(user))
-        || this.user.settings.unitSettings.startOfTheWeek !== user.settings.unitSettings.startOfTheWeek
-      )) {
-        this.shouldSearch = true;
-      }
-
       if (this.user?.uid !== user.uid) {
         this.events = [];
         this.hasMergedEvents = false;
-        this.isLoading = true;
       }
       this.user = user;
       this.isInitialized = true;
@@ -327,7 +310,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((eventsAndUser) => {
 
-      this.shouldSearch = false;
       this.events = eventsAndUser.events || [];
       this.activityLoadError = eventsAndUser.failed;
       if (eventsAndUser.failed) this.hasMergedEvents = false;
@@ -370,7 +352,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     };
 
     this.isLoading = true;
-    this.shouldSearch = true;
     this.searchTerm = search.searchTerm;
     this.searchStartDate = search.startDate;
     this.searchEndDate = search.endDate;
@@ -402,13 +383,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.searchStartDate = previousSearchState.searchStartDate;
       this.searchEndDate = previousSearchState.searchEndDate;
       this.user.settings.dashboardSettings.eventTableFilters = previousDashboardSettings.eventTableFilters;
-      this.shouldSearch = false;
       this.isLoading = false;
       // The optimistic request already changed the live listener. Restore its
       // query as well as the visible controls when a preference save fails.
       if (this.isInitialized) {
-        this.shouldSearch = true;
-        this.isLoading = true;
         this.manualSearchRefreshToken += 1;
         this.manualSearchTrigger$.next({ user: this.user, refreshToken: this.manualSearchRefreshToken });
       }

@@ -122,7 +122,7 @@
   <mat-progress-bar mode="indeterminate" aria-label="Loading route map and charts"></mat-progress-bar>
   } @else if (loadState() === 'source-error') {
   <p role="alert">Could not load the route map and charts.</p>
-  <button mat-stroked-button type="button" (click)="retryRouteDetails()">Try again</button>
+  <button mat-stroked-button type="button" [disabled]="reprocessing()" (click)="retryRouteDetails()">Try again</button>
   } @else if (routeFile()) {
   <section class="route-detail-section" aria-label="Route map">
     <app-route-map
