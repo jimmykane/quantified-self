@@ -9,7 +9,7 @@ import { EventImporterJSON } from '@sports-alliance/sports-lib';
 import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscentCorrection, carryActivityAscentCorrection, type AscentCorrectedActivity } from '@shared/activity-ascent';
 import { combineLatest, defer, from, Observable, of, throwError, zip } from 'rxjs';
 import { Firestore, collection, query, orderBy, where, limit, startAfter, endBefore, collectionData, onSnapshot, doc, docData, getDoc, getDocFromServer, getDocs, getDocsFromServer, getDocsFromCache, updateDoc, deleteDoc, writeBatch, DocumentSnapshot, QueryDocumentSnapshot, Query, QuerySnapshot, DocumentData, getCountFromServer, FieldPath, runTransaction } from 'app/firebase/firestore';
-import { catchError, map, switchMap, take, distinctUntilChanged, tap } from 'rxjs/operators';
+import { catchError, filter, map, switchMap, take, distinctUntilChanged, tap } from 'rxjs/operators';
 import { EventJSONInterface } from '@sports-alliance/sports-lib';
 import { ActivityJSONInterface } from '@sports-alliance/sports-lib';
 import { ActivityInterface } from '@sports-alliance/sports-lib';
@@ -527,11 +527,11 @@ export class AppEventService implements OnDestroy {
     }, []);
   }
 
-  private getActivitiesForEventDetailsLive(user: User, eventID: string): Observable<ActivityInterface[]> {
+  private getActivitiesForEventDetailsLive(user: User, eventID: string, waitForServer = false): Observable<ActivityInterface[]> {
     this.logger.log('[AppEventService] getActivitiesForEventDetailsLive subscribed', { userID: user.uid, eventID });
     const activitiesCollection = collection(this.firestore, 'users', user.uid, 'activities');
     const q = query(activitiesCollection, where('eventID', '==', eventID));
-    return (collectionData(q, { idField: 'id' }) as Observable<any[]>).pipe(
+    return (collectionData(q, waitForServer ? { idField: 'id', waitForServer } : { idField: 'id' }) as Observable<any[]>).pipe(
       distinctUntilChanged((previousSnapshots, currentSnapshots) =>
         this.buildSnapshotFingerprint(previousSnapshots) === this.buildSnapshotFingerprint(currentSnapshots)
       ),
@@ -633,11 +633,21 @@ export class AppEventService implements OnDestroy {
    * Event details specific live stream. Keeps dashboard/event-list listeners untouched.
    * Emits on event metadata changes and activity metadata changes.
    */
-  public getEventDetailsLive(user: User, eventID: string): Observable<AppEventInterface | null> {
+  public getEventDetailsLive(
+    user: User,
+    eventID: string,
+    progressive?: { viewerID: string; onEvent: (event: AppEventInterface | null) => void },
+  ): Observable<AppEventInterface | null> {
     this.logger.log('[AppEventService] getEventDetailsLive subscribed', { userID: user.uid, eventID });
     const eventDoc = doc(this.firestore, 'users', user.uid, 'events', eventID);
-    return combineLatest([
-      docData(eventDoc).pipe(
+    const waitForServer = !!progressive && progressive.viewerID !== user.uid;
+    let fromCache = false;
+    const event$ = progressive ? docData(eventDoc, {
+      waitForServer,
+      onSnapshotMetadata: metadata => { fromCache = metadata.fromCache; },
+    }).pipe(filter(snapshot => !!snapshot || !fromCache)) : docData(eventDoc);
+    const updates$ = combineLatest([
+      event$.pipe(
         distinctUntilChanged((previousSnapshot, currentSnapshot) =>
           this.buildSnapshotFingerprint(previousSnapshot) === this.buildSnapshotFingerprint(currentSnapshot)
         ),
@@ -647,9 +657,10 @@ export class AppEventService implements OnDestroy {
             hasEventSnapshot: !!eventSnapshot,
           });
           return this.buildEventFromSnapshot(eventSnapshot, eventID);
-        })
+        }),
+        tap(event => progressive?.onEvent(event)),
       ),
-      this.getActivitiesForEventDetailsLive(user, eventID),
+      this.getActivitiesForEventDetailsLive(user, eventID, waitForServer),
     ]).pipe(
       map(([event, activities]: [AppEventInterface, ActivityInterface[]]) => {
         if (!event) {
@@ -667,7 +678,8 @@ export class AppEventService implements OnDestroy {
       distinctUntilChanged((previousEvent, currentEvent) =>
         this.buildEventDetailsFingerprint(previousEvent) === this.buildEventDetailsFingerprint(currentEvent)
       ),
-      catchError((error) => {
+    );
+    return progressive ? updates$ : updates$.pipe(catchError((error) => {
         if (error?.code === 'permission-denied') {
           return of(null);
         }
@@ -1134,12 +1146,11 @@ export class AppEventService implements OnDestroy {
       ...(streamTypes && streamTypes.length > 0 ? { streamTypes } : {}),
     };
 
-    const parseOptionsWithDownload = downloadFileOptions?.metadataCacheTtlMs === undefined
-      ? parseOptions
-      : {
-        ...parseOptions,
-        metadataCacheTtlMs: downloadFileOptions.metadataCacheTtlMs,
-      };
+    const parseOptionsWithDownload = {
+      ...parseOptions,
+      ...(downloadFileOptions?.metadataCacheTtlMs === undefined ? {} : { metadataCacheTtlMs: downloadFileOptions.metadataCacheTtlMs }),
+      ...(downloadFileOptions?.bypassCachedBytes ? { bypassCachedBytes: true } : {}),
+    };
 
     return from(this.originalFileHydrationService.parseEventFromOriginalFiles(event, parseOptionsWithDownload)).pipe(
       map((parseResult) => {

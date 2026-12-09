@@ -21,6 +21,10 @@
     max-width: 100%;
 }
 
+.metric-item--missing {
+    visibility: hidden;
+}
+
 .metric-item .value {
     display: flex;
     align-items: baseline;

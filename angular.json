@@ -188,6 +188,8 @@
               ]
             },
             "android-beta": {
+              "browser": "src/main.android.ts",
+              "tsConfig": "src/tsconfig.android-app.json",
               "optimization": true,
               "sourceMap": false,
               "fileReplacements": [

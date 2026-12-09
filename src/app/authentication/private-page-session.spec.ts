@@ -11,7 +11,7 @@ import { publicLayoutRoutes, routes } from '../app.routing.module';
 import { DashboardComponent } from '../components/dashboard/dashboard.component';
 import { UserComponent } from '../components/user/user.component';
 import type { AppUserInterface } from '../models/app-user.interface';
-import { eventResolver } from '../resolvers/event.resolver';
+import { eventResolver, type EventResolverData } from '../resolvers/event.resolver';
 import { REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES } from '../shared/policy-consent-fields';
 import { AppAnalyticsService } from '../services/app.analytics.service';
 import { AppEventService } from '../services/app.event.service';
@@ -52,7 +52,8 @@ function setup(signedIn = true) {
   const eventRead = vi.fn(() => of(event));
   const snackBar = { open: vi.fn() };
   const privateEventRoute = routes.find(route => route.path === 'user/:userID/event/:eventID')!;
-  const privateEventChildren = [{ path: '', component: SharePageStub, resolve: { event: eventResolver } }];
+  const resolvePrivateEvent = vi.fn(eventResolver);
+  const privateEventChildren = [{ path: '', component: SharePageStub, resolve: { event: resolvePrivateEvent } }];
   const loadPrivateEvent = vi.fn(() => of(privateEventChildren));
   const publicShares = publicLayoutRoutes.filter(route => route.path?.startsWith('share/'))
     .map(route => ({
@@ -100,7 +101,8 @@ function setup(signedIn = true) {
   TestBed.overrideTemplate(UserComponent, 'Settings');
 
   return {
-    authState$, event, eventRead, loadPrivateEvent, privateEventChildren, profileReadState$, snackBar, viewer, user$,
+    authState$, event, eventRead, loadPrivateEvent, privateEventChildren, profileReadState$, resolvePrivateEvent,
+    snackBar, viewer, user$,
     failProfile() {
       profileReadState$.next({ status: 'error', uid: viewer.uid, code: 'unavailable' });
       user$.next(null);
@@ -174,11 +176,13 @@ describe('Session changes during navigation', () => {
     expect(router.parseUrl(router.url).queryParams.returnUrl).toBe(dashboardUrl);
   });
 
-  it('cancels a protected activity that was still loading when the Firebase session expired', async () => {
-    const { authState$, event, eventRead } = setup();
-    const pending = new Subject<typeof event>();
+  it('cancels a guarded navigation with a pending resolver when the Firebase session expires', async () => {
+    const { authState$, resolvePrivateEvent } = setup();
+    const pending = new Subject<EventResolverData>();
     const requested = new Subject<void>();
-    eventRead.mockImplementationOnce(() => {
+    // Activity Details now loads its data after activation. Hold the resolver
+    // itself to exercise session expiry during a guarded navigation.
+    resolvePrivateEvent.mockImplementationOnce(() => {
       requested.next();
       return pending;
     });
@@ -191,7 +195,7 @@ describe('Session changes during navigation', () => {
 
     const login = waitForLogin(router);
     authState$.next(null);
-    pending.next(event);
+    pending.next({ event: null, user: null });
     expect(await opening).toBe(false);
     await login;
 
@@ -199,7 +203,7 @@ describe('Session changes during navigation', () => {
   });
 
   it('handles session expiry between the route guard and lazy private activity recognition', async () => {
-    const { authState$, eventRead, loadPrivateEvent, privateEventChildren } = setup();
+    const { authState$, loadPrivateEvent, privateEventChildren, resolvePrivateEvent } = setup();
     const pending = new Subject<typeof privateEventChildren>();
     const requested = new Subject<void>();
     loadPrivateEvent.mockImplementationOnce(() => {
@@ -221,7 +225,7 @@ describe('Session changes during navigation', () => {
     await login;
 
     expect(router.parseUrl(router.url).queryParams.returnUrl).toBe(privateUrl);
-    expect(eventRead).not.toHaveBeenCalled();
+    expect(resolvePrivateEvent).not.toHaveBeenCalled();
   });
 
   it('lets a pending public comparison finish when the Firebase session expires', async () => {

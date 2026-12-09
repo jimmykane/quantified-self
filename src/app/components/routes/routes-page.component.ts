@@ -83,6 +83,7 @@ import {
     getRouteSendErrorMessage,
     getRouteSendResponseMessage,
 } from '../../services/app.route-send.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { AppRouteService } from '../../services/app.route.service';
 import { AppUserService, GarminRouteSendContext } from '../../services/app.user.service';
 import { LoggerService } from '../../services/logger.service';
@@ -216,6 +217,7 @@ export class RoutesPageComponent implements OnInit {
     private routeSendService = inject(AppRouteSendService);
     private logger = inject(LoggerService);
     private router = inject(Router);
+    private navigationHistory = inject(ShellNavigationEffectsService);
     private windowService = inject(AppWindowService);
     private readonly routeSortSubject = new BehaviorSubject<RouteSortState>({
         active: 'date',
@@ -520,6 +522,26 @@ export class RoutesPageComponent implements OnInit {
         const user = await this.authService.getUser() as AppUserInterface | null;
         this.user.set(user);
         if (user) {
+            const saved = this.navigationHistory.getRestoredListState('routes', user.uid);
+            if (saved && this.isRouteSortColumn(saved.sort)) {
+                this.routeFilter.set(saved.text);
+                this.routeFileTypeFilter.set(saved.fileType);
+                this.routeActivityTypeFilter.set(saved.activityType);
+                this.routeSortActive.set(saved.sort);
+                this.routeSortDirection.set(saved.direction);
+                this.emitRouteFilterState();
+                this.routeSortSubject.next({ active: saved.sort, direction: saved.direction });
+            }
+            const detachHistory = this.navigationHistory.registerHistoryState(() => ({
+                routes: {
+                    text: this.routeFilter(),
+                    fileType: this.routeFileTypeFilter(),
+                    activityType: this.routeActivityTypeFilter(),
+                    sort: this.routeSortActive(),
+                    direction: this.routeSortDirection() === 'asc' ? 'asc' : 'desc',
+                },
+            }));
+            this.destroyRef.onDestroy(detachHistory);
             this.userService.watchSuuntoRouteCatchUpPromptContext(user).pipe(
                 takeUntilDestroyed(this.destroyRef),
             ).subscribe(context => {
@@ -572,6 +594,7 @@ export class RoutesPageComponent implements OnInit {
                     this.reconcileSelectionWithVisibleRoutes(filteredRouteViewModels);
                     const sortedRouteViewModels = this.sortRouteViewModels(filteredRouteViewModels, routeSort);
                     this.visibleRouteViewModels.set(sortedRouteViewModels);
+                    this.navigationHistory.markListReady();
                     return sortedRouteViewModels;
                 }),
             );
@@ -980,6 +1003,13 @@ export class RoutesPageComponent implements OnInit {
         } finally {
             this.isDismissingRouteDeliveryAutoSyncPrompt.set(false);
         }
+    }
+
+    routeHistoryPath(item: RoutePageRouteViewModel): string | null {
+        const owner = item.route.userID || this.user()?.uid;
+        return owner && item.route.id
+            ? '/user/' + encodeURIComponent(owner) + '/route/' + encodeURIComponent(item.route.id)
+            : null;
     }
 
     openRouteDetails(item: RoutePageRouteViewModel): void {

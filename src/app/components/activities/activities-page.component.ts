@@ -26,6 +26,7 @@ import { EventTableModule } from '../../modules/event-table.module';
 import { SharedModule } from '../../modules/shared.module';
 import { AppEventService } from '../../services/app.event.service';
 import { EventTagCatalogService } from '../../services/event-tag-catalog.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { LoggerService } from '../../services/logger.service';
 import { activityDateRangeAnchor, activityRangeDates, currentActivityDateRange, sameActivityDateRange, shiftActivityDateRange } from '../../helpers/activity-date-range.helper';
@@ -43,6 +44,7 @@ export class ActivitiesPageComponent implements OnInit {
   private readonly auth = inject(AppAuthService);
   private readonly eventService = inject(AppEventService);
   private readonly catalog = inject(EventTagCatalogService);
+  private readonly navigationHistory = inject(ShellNavigationEffectsService);
   private readonly haptics = inject(AppHapticsService);
   private readonly logger = inject(LoggerService);
   private readonly route = inject(ActivatedRoute);
@@ -159,6 +161,10 @@ export class ActivitiesPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const detachHistory = this.navigationHistory.registerHistoryState(() => ({
+      allActivityDates: this.period() === 'all' && !!this.user(),
+    }));
+    this.destroyRef.onDestroy(detachHistory);
     this.destroyRef.onDestroy(() => {
       this.generation += 1;
       this.catalogVersion += 1;
@@ -177,7 +183,10 @@ export class ActivitiesPageComponent implements OnInit {
       const customDates = requestedPeriod === 'custom' ? normalizeActivityExplorerCustomDates(params.get('start'), params.get('end')) : null;
       const period = requestedPeriod === 'custom' && !customDates ? this.defaultPeriod : requestedPeriod;
       this.urlPeriod = period;
-      if (period === 'all' && this.period() !== 'all') { this.confirmAllDates(); return; }
+      if (period === 'all' && this.period() !== 'all' && !this.canRestoreAllDates()) {
+        this.confirmAllDates();
+        return;
+      }
       this.closeAllDatesWarning();
       const anchor = params.get('anchor') || (period === 'calendar-week' ? params.get('week') : null);
       this.rangeAnchor.set(period !== 'custom' && period !== 'all' ? normalizeActivityExplorerCustomDates(anchor, anchor)?.startDate || null : null);
@@ -219,8 +228,12 @@ export class ActivitiesPageComponent implements OnInit {
         this.historyError.set(false);
         if (nextUser) {
           void this.loadCatalog();
-          if (this.urlPeriod === 'all') this.confirmAllDates();
-          else this.loadHistory();
+          if (this.urlPeriod === 'all' && !this.canRestoreAllDates()) {
+            this.confirmAllDates();
+          } else {
+            if (this.urlPeriod === 'all') this.period.set('all');
+            this.loadHistory();
+          }
         }
       });
   }
@@ -388,6 +401,11 @@ export class ActivitiesPageComponent implements OnInit {
     this.refreshLocalDay();
     this.haptics.selection();
     this.updateUrl();
+  }
+
+  private canRestoreAllDates(): boolean {
+    const uid = this.auth.currentUser?.uid;
+    return !!uid && this.navigationHistory.getRestoredListState('allActivityDates', uid) === true;
   }
 
   private confirmAllDates(feedback = false): void {

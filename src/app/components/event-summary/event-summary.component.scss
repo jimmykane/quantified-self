@@ -82,6 +82,19 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   flex: 0 0 auto;
 }
 
+// Two rows of 36px actions fit the owner slot even before its controls are available.
+@include bp.min-768 {
+  .event-summary-actions {
+    min-inline-size: 74px;
+    min-block-size: 36px;
+  }
+
+  .event-summary-actions--owner {
+    min-inline-size: 150px;
+    min-block-size: 73px;
+  }
+}
+
 .event-summary-actions-primary,
 .event-summary-actions-secondary {
   display: flex;

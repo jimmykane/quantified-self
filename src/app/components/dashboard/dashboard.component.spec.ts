@@ -143,11 +143,7 @@ describe('DashboardComponent', () => {
                 paramMap: {
                     get: (_key: string) => null
                 },
-                data: {
-                    dashboardData: {
-                        events: [{ id: 'event1' }]
-                    }
-                }
+                data: {}
             }
         };
 
@@ -189,7 +185,6 @@ describe('DashboardComponent', () => {
     });
 
     it('keeps the initial date context stable through the full application render cycle', () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
         const app = TestBed.inject(ApplicationRef);
         const expectedContext = `${new Date().setHours(0, 0, 0, 0)}:${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
 
@@ -205,7 +200,6 @@ describe('DashboardComponent', () => {
     });
 
     it('mounts shared import progress only on the signed-in owner dashboard', () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('app-history-import-cards')).not.toBeNull();
         expect(fixture.nativeElement.querySelector('app-history-import-cards').getAttribute('placement')).toBe('dashboard');
@@ -215,7 +209,6 @@ describe('DashboardComponent', () => {
     });
 
     it('offers notifications on an established owner dashboard after other prompts are cleared', () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
         fixture.detectChanges();
         component.hasActivityServiceConnection = true;
         component.showNoActivityDashboardState = false;
@@ -241,7 +234,6 @@ describe('DashboardComponent', () => {
     });
 
     it('should place event search filters inside the event table toolbar slot', () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
 
         fixture.detectChanges();
 
@@ -260,8 +252,6 @@ describe('DashboardComponent', () => {
         { range: DateRanges.all, sports: [], message: 'No activities to show', hint: '' },
         { range: DateRanges.all, sports: [ActivityTypes.Cycling], message: 'No activities match your filters', hint: 'Change your dates or clear a filter.' },
     ])('uses contextual table copy for $range with sports $sports', async ({ range, sports, message, hint }) => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = [];
         mockEventService.getEventSummariesBy.mockReturnValue(of([]));
         mockUser.settings.dashboardSettings.eventTableFilters = {
             dateRange: range, activityTypes: sports, searchTerm: null, startDate: null, endDate: null, includeMergedEvents: true,
@@ -275,7 +265,6 @@ describe('DashboardComponent', () => {
     });
 
     it('renders dashboard summaries eagerly before the event table to avoid layout shifts', () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
 
         fixture.detectChanges();
 
@@ -292,7 +281,6 @@ describe('DashboardComponent', () => {
     it('passes the Readiness focus to Today only while the notification destination is active', () => {
         const queryParamMap = new BehaviorSubject(convertToParamMap({ focus: 'readiness' }));
         mockActivatedRoute.queryParamMap = queryParamMap;
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
 
         fixture.detectChanges();
         const summaries = fixture.nativeElement.querySelector('app-summaries');
@@ -429,7 +417,6 @@ describe('DashboardComponent', () => {
     });
 
     it.each(['free', 'pro'] as const)('shows first activity actions before unit setup for %s owner dashboards without activities', async (role) => {
-        mockActivatedRoute.snapshot.data.dashboardData.events = [];
         mockEventService.getEventSummariesBy.mockReturnValue(of([]));
         mockEventService.hasAnyActivity.mockResolvedValue(false);
         mockUser.stripeRole = role;
@@ -464,7 +451,6 @@ describe('DashboardComponent', () => {
 
     it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])(
         'does not offer connection setup on an empty dashboard with %s connected', async (serviceName) => {
-            mockActivatedRoute.snapshot.data.dashboardData.events = [];
             mockEventService.getEventSummariesBy.mockReturnValue(of([]));
             mockEventService.hasAnyActivity.mockResolvedValue(false);
             mockUser.stripeRole = 'pro';
@@ -484,7 +470,6 @@ describe('DashboardComponent', () => {
     );
 
     it.each(['free', 'dismissed'])('checks connections for empty dashboards even when setup prompts are %s', async (state) => {
-        mockActivatedRoute.snapshot.data.dashboardData.events = [];
         mockEventService.getEventSummariesBy.mockReturnValue(of([]));
         mockEventService.hasAnyActivity.mockResolvedValue(false);
         mockUser.stripeRole = state === 'free' ? 'free' : 'pro';
@@ -506,7 +491,6 @@ describe('DashboardComponent', () => {
     });
 
     it('waits for connection state before offering setup and reacts to a connection', async () => {
-        mockActivatedRoute.snapshot.data.dashboardData.events = [];
         mockEventService.getEventSummariesBy.mockReturnValue(of([]));
         mockEventService.hasAnyActivity.mockResolvedValue(false);
         mockUser.stripeRole = 'pro';
@@ -528,8 +512,7 @@ describe('DashboardComponent', () => {
     });
 
     it('does not show the no-activity dashboard state on another user dashboard', async () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.targetUser = { uid: 'other-user' };
+        component.targetUser = new User('other-user') as AppUserInterface;
         mockEventService.hasAnyActivity.mockResolvedValue(false);
 
         fixture.detectChanges();
@@ -615,8 +598,7 @@ describe('DashboardComponent', () => {
 
     it('does not show service connection prompt on another user dashboard', async () => {
         mockUser.stripeRole = 'pro';
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.targetUser = { uid: 'other-user' };
+        component.targetUser = new User('other-user') as AppUserInterface;
 
         fixture.detectChanges();
         await fixture.whenStable();
@@ -781,8 +763,7 @@ describe('DashboardComponent', () => {
 
     it('does not show activity auto-sync prompt on another user dashboard', async () => {
         mockUser.stripeRole = 'pro';
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.targetUser = { uid: 'other-user' };
+        component.targetUser = new User('other-user') as AppUserInterface;
         mockUser.settings.appSettings = {};
         mockUser.settings.serviceSyncSettings = {
             activitySyncRoutes: {
@@ -1128,8 +1109,6 @@ describe('DashboardComponent', () => {
     it('does not restore the no-activity dashboard state when auth refreshes after upload', async () => {
         const authUserSubject = new BehaviorSubject<AppUserInterface | null>(mockUser);
         mockAuthService.user$ = authUserSubject.asObservable();
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = [];
         mockEventService.getEventSummariesBy.mockReturnValue(of([]));
         mockEventService.hasAnyActivity.mockResolvedValue(false);
         mockUser.stripeRole = 'pro';
@@ -1262,79 +1241,26 @@ describe('DashboardComponent', () => {
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/services'], { queryParams: { serviceName: ServiceNames.SuuntoApp, reconnect: '1' } });
     });
 
-    it('should attach initial live query when resolver already returned user data', async () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = [{ id: 'event1' }];
+    it('renders Dashboard before the first live summary arrives and retries a failed query', () => {
+        const firstQuery = new Subject<any[]>();
+        mockEventService.getEventSummariesBy.mockReturnValueOnce(firstQuery);
 
         fixture.detectChanges();
-        await fixture.whenStable();
-
-        expect(mockEventService.getEventSummariesBy).toHaveBeenCalled();
-        expect(component.events.length).toBe(1);
-    });
-
-    it('should keep loading until live events arrive when resolver skipped event prefetch', async () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = [];
-        mockActivatedRoute.snapshot.data.dashboardData.eventsPrefetchSkipped = true;
-
-        const eventsSubject = new Subject<any[]>();
-        mockEventService.getEventSummariesBy.mockReturnValue(eventsSubject.asObservable());
-
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        expect(component.isInitialized).toBe(true);
+        expect(fixture.nativeElement.querySelector('app-event-table')).not.toBeNull();
         expect(component.isLoading).toBe(true);
         expect(component.events).toEqual([]);
 
-        eventsSubject.next([{ id: 'event1' }]);
+        firstQuery.error(new Error('Offline'));
         fixture.detectChanges();
-        await fixture.whenStable();
+        expect(component.activityLoadError).toBe(true);
+        fixture.nativeElement.querySelector('[role="alert"] button').click();
+        fixture.detectChanges();
 
+        expect(mockEventService.getEventSummariesBy).toHaveBeenCalledTimes(2);
+        expect(component.activityLoadError).toBe(false);
         expect(component.isLoading).toBe(false);
-        expect(component.events.length).toBe(1);
-    });
-
-    it('should skip only the first identical live emission and then update on subsequent changes', async () => {
-        const resolvedEvents = [{ id: 'event1' }] as any;
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = resolvedEvents;
-
-        const eventsSubject = new BehaviorSubject([{ id: 'event1' }] as any);
-        mockEventService.getEventSummariesBy.mockReturnValue(eventsSubject.asObservable());
-
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        expect(component.events).toBe(resolvedEvents);
-
-        const updatedEvents = [{ id: 'event1' }, { id: 'event2' }] as any;
-        eventsSubject.next(updatedEvents);
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        expect(component.events).toEqual(updatedEvents);
-        expect(component.events).not.toBe(resolvedEvents);
-    });
-
-    it('should stay live-reactive after cache-backed resolver data', async () => {
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = [{ id: 'event1' }];
-        mockActivatedRoute.snapshot.data.dashboardData.eventsSource = 'cache';
-
-        const eventsSubject = new BehaviorSubject([{ id: 'event1' }] as any);
-        mockEventService.getEventSummariesBy.mockReturnValue(eventsSubject.asObservable());
-
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        eventsSubject.next([{ id: 'event1' }, { id: 'event2' }] as any);
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        expect(component.events.length).toBe(2);
-        expect((component.events[1] as any).id).toBe('event2');
+        expect(component.events).toHaveLength(1);
+        expect(mockHaptics.selection).toHaveBeenCalledTimes(1);
     });
 
     it('should update events when service emits new data', async () => {
@@ -1356,6 +1282,34 @@ describe('DashboardComponent', () => {
         // Should update
         expect(component.events.length).toBe(2);
         expect((component.events[1] as any).id).toBe('event2');
+    });
+
+    it('keeps the Dashboard filters and rows mounted while the profile refresh changes the activity query', () => {
+        const profile$ = new BehaviorSubject(mockUser);
+        const nextQuery = new Subject<any[]>();
+        mockAuthService.user$ = profile$;
+        mockEventService.getEventSummariesBy.mockReturnValueOnce(of([{ id: 'old-event' }]))
+            .mockReturnValueOnce(nextQuery);
+        fixture.detectChanges();
+        expect(component.isLoading).toBe(false);
+        const table = fixture.nativeElement.querySelector('app-event-table');
+        const filters = fixture.nativeElement.querySelector('app-event-search');
+        const previousRows = component.events;
+
+        profile$.next({
+            ...mockUser,
+            settings: { ...mockUser.settings, unitSettings: { ...mockUser.settings.unitSettings, startOfTheWeek: 0 } },
+        } as AppUserInterface);
+        expect(mockEventService.getEventSummariesBy).toHaveBeenCalledTimes(2);
+        expect(component.isLoading).toBe(true);
+        fixture.detectChanges();
+        expect(component.events).toBe(previousRows);
+        expect(fixture.nativeElement.querySelector('app-event-table')).toBe(table);
+        expect(fixture.nativeElement.querySelector('app-event-search')).toBe(filters);
+
+        nextQuery.next([{ id: 'new-event' }]);
+        expect(component.isLoading).toBe(false);
+        expect(component.events).toEqual([{ id: 'new-event' }]);
     });
 
     it('should measure events listener emit timing from emission handling, not listener setup', () => {
@@ -1514,9 +1468,7 @@ describe('DashboardComponent', () => {
             stats: { Distance: 1000, 'Activity Types': ['Running'] } } as any;
         const original = new AppEventSummary(json);
         const resolved = [original];
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = resolved;
-        const live = new BehaviorSubject([original]);
+        const live = new BehaviorSubject(resolved);
         mockEventService.getEventSummariesBy.mockReturnValue(live);
         fixture.detectChanges();
         await fixture.whenStable();
@@ -1549,37 +1501,6 @@ describe('DashboardComponent', () => {
         const afterTags = component.events;
         live.next([changed]);
         expect(component.events).toBe(afterTags);
-    });
-
-    it('captures resolver state before the same summary is edited by the first live emission', async () => {
-        const event = new AppEventSummary({ id: 'event-1', name: 'Run', startDate: 1000, endDate: 2000,
-            stats: { Distance: 1000, 'Activity Types': ['Running'] } } as any);
-        const resolved = [event];
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = resolved;
-        const live = new Subject<AppEventSummary[]>();
-        mockEventService.getEventSummariesBy.mockReturnValue(live);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(component.events).toBe(resolved);
-
-        event.getDistance()!.setValue(2000);
-        live.next([event]);
-        expect(component.events).not.toBe(resolved);
-        expect(component.events[0].getDistance()?.getValue()).toBe(2000);
-    });
-
-    it('reconciles resolver data when the first live snapshot changes only metrics', async () => {
-        const json = { id: 'event-1', name: 'Run', startDate: 1000, endDate: 2000,
-            stats: { Distance: 1000, 'Activity Types': ['Running'] } } as any;
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = [new AppEventSummary(json)];
-        const current = new AppEventSummary({ ...json, stats: { ...json.stats, Distance: 2000 } });
-        mockEventService.getEventSummariesBy.mockReturnValue(of([current]));
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(component.events[0]).toBe(current);
-        expect(component.events[0].getDistance()?.getValue()).toBe(2000);
     });
 
     it('should restore previous state when persisting dashboard search fails', async () => {
@@ -1618,7 +1539,6 @@ describe('DashboardComponent', () => {
         });
 
         expect(component.isLoading).toBe(false);
-        expect((component as any).shouldSearch).toBe(false);
         expect(component.searchTerm).toBe('previous term');
         expect(component.searchStartDate).toEqual(previousStartDate);
         expect(component.searchEndDate).toEqual(previousEndDate);
@@ -1684,8 +1604,6 @@ describe('DashboardComponent', () => {
 
     it('should re-run manual search when submitting identical filters twice', async () => {
         const eventsSubject = new BehaviorSubject([{ id: 'event1' }] as any);
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
-        mockActivatedRoute.snapshot.data.dashboardData.events = [{ id: 'event1' }];
         mockEventService.getEventSummariesBy.mockReturnValue(eventsSubject.asObservable());
 
         fixture.detectChanges();
@@ -1760,7 +1678,6 @@ describe('DashboardComponent', () => {
         mockUser.settings.dashboardSettings.eventTableFilters = { searchTerm: null, dateRange: DateRanges.custom,
             rangeNavigation: { preset: 'month', anchor: '2026-10-11' }, startDate: +new Date(2026, 8, 12),
             endDate: +new Date(2026, 9, 11, 23, 59, 59, 999), activityTypes: [], includeMergedEvents: true };
-        mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
         fixture.detectChanges(); await fixture.whenStable();
         mockUserService.updateUserProperties.mockRejectedValueOnce(new Error('save failed'));
         await component.search({ dateRange: DateRanges.custom, rangeNavigation: { preset: 'month', anchor: '2026-09-11' },
@@ -1797,7 +1714,6 @@ describe('DashboardComponent', () => {
         try {
             mockUser.settings.dashboardSettings.eventTableFilters = { searchTerm: null, dateRange: DateRanges.lastThirtyDays,
                 startDate: null, endDate: null, activityTypes: [], includeMergedEvents: true };
-            mockActivatedRoute.snapshot.data.dashboardData.user = mockUser;
             fixture.detectChanges(); await fixture.whenStable();
             const before = mockEventService.getEventSummariesBy.mock.calls.length;
             mockUserService.updateUserProperties.mockClear(); mockHaptics.selection.mockClear();

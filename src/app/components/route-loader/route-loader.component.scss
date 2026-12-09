@@ -1,17 +1,16 @@
-.route-loading-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    display: grid;
-    place-items: center;
+@use '@angular/material' as mat;
 
-    mat-spinner {
-        visibility: hidden;
-        animation: show-route-spinner 0s 250ms forwards;
-    }
+.route-loading-bar {
+    @include mat.progress-bar-overrides((track-height: 3px, active-indicator-height: 3px));
+    position: fixed;
+    inset: var(--qs-visible-top-offset, 0px) 0 auto;
+    z-index: 1002;
+    pointer-events: none;
+    visibility: hidden;
+    animation: show-route-progress 0s 200ms forwards;
 }
 
-@keyframes show-route-spinner {
+@keyframes show-route-progress {
     to {
         visibility: visible;
     }

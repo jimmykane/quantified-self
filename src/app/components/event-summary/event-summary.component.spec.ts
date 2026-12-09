@@ -25,6 +25,7 @@ import {
     DynamicDataLoader,
     EventInterface,
     Feelings,
+    FileType,
     Privacy,
     SwimPaceUnits,
     User
@@ -42,6 +43,7 @@ import { SummaryPrimaryInfoComponent } from '../shared/summary-primary-info/summ
 import { HeroMetricsComponent } from '../shared/hero-metrics/hero-metrics.component';
 import { ActivityTypeIconComponent } from '../activity-type-icon/activity-type-icon.component';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
+import { AppEventSummary } from '@shared/event-summary';
 
 @Component({
     standalone: false,
@@ -75,6 +77,37 @@ describe('EventSummaryComponent', () => {
         getStat: (_type: string) => null,
         startDate: new Date(),
     } as unknown as EventInterface;
+
+    it('keeps the known metric slots and user units in the same header when the event arrives', () => {
+        const preview = new AppEventSummary({
+            id: 'test-event-id', name: 'Demo run', description: null, startDate: mockEvent.startDate.getTime(),
+            endDate: mockEvent.startDate.getTime() + 600_000, privacy: Privacy.Private, isMerge: false, srcFileType: FileType.FIT,
+            stats: { 'Activity Types': [ActivityTypes.Running], Duration: 600, Distance: 1609.344 },
+        });
+        fixture.componentRef.setInput('event', null);
+        fixture.componentRef.setInput('preview', preview);
+        fixture.componentRef.setInput('unitSettings', { distanceUnits: DistanceUnits.Miles });
+        fixture.componentRef.setInput('detailsPending', true);
+        fixture.detectChanges();
+
+        const hero = fixture.nativeElement.querySelector('app-summary-primary-info');
+        const knownSlots = [...hero.querySelectorAll('.metric-item:not(.metric-item--missing)')];
+        expect(knownSlots).toHaveLength(2);
+        expect(knownSlots[1].textContent).toContain('mi');
+        expect(hero.querySelectorAll('.metric-item--missing')).toHaveLength(1);
+        expect(hero.querySelector('.metric-item--skeleton')).toBeNull();
+        expect(hero.textContent).toContain(ActivityTypes.Running);
+
+        fixture.componentRef.setInput('event', {
+            ...mockEvent,
+            getStat: (type: string) => type === DataSpeedAvg.type ? new DataSpeedAvg(2.7) : preview.getStat(type),
+        });
+        fixture.componentRef.setInput('detailsPending', false);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('app-summary-primary-info')).toBe(hero);
+        expect(hero.querySelector('.metric-item')).toBe(knownSlots[0]);
+        expect(hero.querySelector('.metric-item--missing')).toBeNull();
+    });
 
     beforeEach(async () => {
         mockBottomSheet = {

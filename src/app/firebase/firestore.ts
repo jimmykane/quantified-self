@@ -275,7 +275,7 @@ export function docData<T = DocumentData>(
       runInAngularZone(zone, () => subscriber.next(value));
     };
     const error = (snapshotError: Error) => runInAngularZone(zone, () => subscriber.error(snapshotError));
-    return listenOutsideAngular(zone, () => options?.waitForServer
+    return listenOutsideAngular(zone, () => options?.waitForServer || options?.onSnapshotMetadata
       ? firebaseOnSnapshot(reference, { includeMetadataChanges: true }, next, error)
       : firebaseOnSnapshot(reference, next, error));
   });

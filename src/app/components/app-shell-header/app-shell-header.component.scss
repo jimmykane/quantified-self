@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../styles/breakpoints' as bp;
 
 :host {
   display: block;
@@ -209,11 +210,27 @@ nav button.hamburger-link {
   }
 }
 
-@media (max-width: 480px) {
+@include bp.xsmall {
+  nav button.hamburger-link mat-icon {
+    font-size: 30px;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+  }
+
+  mat-icon.header-logo {
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
+    flex-shrink: 0;
+  }
+}
+
+@include bp.max-480 {
   .custom-header { padding-inline: 8px; }
   .right { margin-left: 4px; }
   nav button.hamburger-link { margin-right: 4px; }
-  mat-icon.header-logo { margin-left: 4px; width: 28px; height: 28px; flex-shrink: 0; }
+  mat-icon.header-logo { margin-left: 4px; }
 }
 
 /* Dark Theme Overrides */

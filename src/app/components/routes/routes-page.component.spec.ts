@@ -479,6 +479,7 @@ describe('RoutesPageComponent', () => {
             error: vi.fn(),
         };
         routerMock = {
+            events: of(),
             navigate: vi.fn().mockResolvedValue(true),
         };
         windowServiceMock = {

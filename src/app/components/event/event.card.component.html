@@ -2,7 +2,13 @@
 
 
 
-  @if (!event() && isPublicShare()) {
+  @if (progressiveDetails && privateLoadState() === 'unavailable') {
+  <p role="status">This activity is unavailable.</p>
+  <a mat-button routerLink="/activities">Activities</a>
+  } @else if (progressiveDetails && !summaryPreview() && privateLoadState() === 'record-error') {
+  <app-detail-load-status heading="Activity summary" icon="directions_run" [compact]="true" [failed]="true"
+    message="Could not load the activity." (retry)="retryPrivateDetails()" />
+  } @else if (!event() && isPublicShare()) {
   <mat-card class="shared-event-state">
     <mat-card-content>
       <mat-icon>link_off</mat-icon>
@@ -12,11 +18,12 @@
       </div>
     </mat-card-content>
   </mat-card>
-  } @else if (event(); as activeEvent) {
-  <!-- Standard Event Dashboard -->
-  <app-event-summary [event]="activeEvent" [user]='displayUser()' [isOwner]="isOwner()"
-    [comparisonOwnerUid]="isOwner() && !isPublicShare() && activeEvent.toolSource === 'tools/compare' ? targetUserID() : undefined"
-    [selectedActivities]="selectedActivitiesInstant()" [unitSettings]="userUnitSettings()"
+  } @else if (summaryEvent() || summaryPreview()) {
+  @let activeEvent = event();
+  <app-event-summary [event]="summaryEvent()" [preview]="summaryPreview()" [user]="displayUser()" [isOwner]="isOwner()"
+    [detailsPending]="!activeEvent"
+    [comparisonOwnerUid]="isOwner() && !isPublicShare() && activeEvent?.toolSource === 'tools/compare' ? targetUserID() : undefined"
+    [selectedActivities]="summaryActivities()" [unitSettings]="userUnitSettings()"
     [statsToShow]="basicStatsTypes">
 
     @if (trainingImpact(); as impact) {
@@ -24,7 +31,7 @@
     }
 
     <!-- Keep performance charts and the pinned dive profile before R–R and ordinary charts. -->
-    @if (hasDiveProfileFlag() || hasPerformanceChartsFlag()) {
+    @if (activeEvent && (hasDiveProfileFlag() || hasPerformanceChartsFlag())) {
     <div after-stats class="event-charts-summary-wrapper">
       <mat-divider></mat-divider>
       @if (hasPerformanceChartsFlag()) {
@@ -46,7 +53,7 @@
     </div>
     }
 
-    @if (hasRRDataFlag()) {
+    @if (activeEvent && hasRRDataFlag()) {
     <app-benchmark-rr after-stats [event]="activeEvent" [activities]="selectedActivitiesInstant()"
       [unitSettings]="userUnitSettings()" [darkTheme]="darkTheme()"></app-benchmark-rr>
     }
@@ -54,6 +61,7 @@
     <!-- Secondary Details Section -->
     <div summary-bottom class="secondary-details-container">
       <div class="responsive-grid">
+        @if (activeEvent) {
         @if (displayUser(); as activeUser) {
 
         <!-- Map Section -->
@@ -113,6 +121,12 @@
         </app-event-card-jumps>
         }
 
+        } @else if (privateSummary()) {
+        @let state = privateLoadState();
+        <app-detail-load-status heading="Map and charts" [failed]="state === 'source-error' || state === 'record-error'"
+          [message]="state === 'source-error' || state === 'record-error' ? 'Could not load the activity map and charts.' : 'Loading map and charts…'"
+          (retry)="retryPrivateDetails()" />
+        }
       </div>
     </div>
   </app-event-summary>

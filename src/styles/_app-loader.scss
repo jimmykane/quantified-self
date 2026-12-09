@@ -17,3 +17,26 @@
 .qs-app-boot-brand {
   font: var(--mat-sys-headline-small);
 }
+
+.qs-device-startup {
+  grid-template-columns: minmax(0, 25rem);
+  justify-items: center;
+  row-gap: 24px;
+
+  .qs-app-boot-brand { color: var(--mat-sys-primary); }
+}
+
+.qs-device-startup-status {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  min-block-size: 124px;
+
+  p { margin: 0; }
+}
+
+.qs-device-startup-title {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+}

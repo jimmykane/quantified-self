@@ -5,14 +5,15 @@ import { By } from '@angular/platform-browser';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { DataDistance, RouteFileInterface, RouteInterface, User, AppThemes, ServiceNames } from '@sports-alliance/sports-lib';
-import { BehaviorSubject, of, Subject } from 'rxjs';
+import { map,  BehaviorSubject, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FirestoreRouteJSON } from '@shared/app-route.interface';
-import { RouteResolverData } from '../../../resolvers/route.resolver';
+import { AppAuthService } from '../../../authentication/app.auth.service';
+import { AppRouteHydrationService, HydratedRouteFile } from '../../../services/app.route-hydration.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppAnalyticsService } from '../../../services/app.analytics.service';
 import { AppFileService } from '../../../services/app.file.service';
@@ -38,7 +39,7 @@ vi.mock('@shared/coros-rollout', () => ({
 describe('RouteDetailComponent', () => {
   let component: RouteDetailComponent;
   let fixture: ComponentFixture<RouteDetailComponent>;
-  let resolvedRouteData$: BehaviorSubject<{ route: RouteResolverData }>;
+  let resolvedRouteData$: BehaviorSubject<{ route: HydratedRouteFile & { user: User } }>;
   let hapticsMock: { selection: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let routeServiceMock: any;
   let routeReprocessServiceMock: any;
@@ -116,7 +117,7 @@ describe('RouteDetailComponent', () => {
       getRoutes: vi.fn(() => [parsedRoute]),
       getWaypoints: vi.fn(() => []),
     } as unknown as RouteFileInterface;
-    const resolvedData: RouteResolverData = {
+    const resolvedData: HydratedRouteFile & { user: User } = {
       routeDocument,
       routeFile,
       sourceFile: routeDocument.originalFiles![0],
@@ -124,6 +125,7 @@ describe('RouteDetailComponent', () => {
     };
     resolvedRouteData$ = new BehaviorSubject({ route: resolvedData });
     routeServiceMock = {
+      getRoute: vi.fn(() => of(resolvedRouteData$.value.route.routeDocument)),
       getOriginalRouteFiles: vi.fn((route: FirestoreRouteJSON) => route.originalFiles || []),
       downloadFile: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]).buffer),
       downloadOriginalFile: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]).buffer),
@@ -230,7 +232,13 @@ describe('RouteDetailComponent', () => {
     TestBed.configureTestingModule({
       imports: [RouteDetailComponent, NoopAnimationsModule],
       providers: [
-        { provide: ActivatedRoute, useValue: { data: resolvedRouteData$ } },
+        { provide: ActivatedRoute, useValue: { paramMap: resolvedRouteData$.pipe(map(({ route }) =>
+          convertToParamMap({ userID: route.routeDocument.userID, routeID: route.routeDocument.id }))) } },
+        { provide: AppAuthService, useValue: {
+          authState$: resolvedRouteData$.pipe(map(({ route }) => route.user)),
+          user$: resolvedRouteData$.pipe(map(({ route }) => route.user)),
+        } },
+        { provide: AppRouteHydrationService, useValue: { hydrateRouteFile: vi.fn(() => of(resolvedRouteData$.value.route)) } },
         { provide: AppHapticsService, useValue: hapticsMock },
         { provide: AppRouteService, useValue: routeServiceMock },
         { provide: AppRouteReprocessService, useValue: routeReprocessServiceMock },
@@ -261,7 +269,29 @@ describe('RouteDetailComponent', () => {
     (component as any).router = routerMock;
   });
 
-  it('initializes from resolved route data with all segments selected by default', () => {
+  it('keeps the stored route visible if the source fails and retries the source in place', () => {
+    const source$ = new Subject<HydratedRouteFile>();
+    const hydration = TestBed.inject(AppRouteHydrationService);
+    vi.mocked(hydration.hydrateRouteFile).mockReturnValueOnce(source$ as never);
+    resolvedRouteData$.next({ route: {
+      ...resolvedRouteData$.value.route,
+      routeDocument: { ...routeDocument, id: 'route-2' },
+    } });
+
+    expect(component.routeName()).toBe('Detail Route');
+    expect(component.loadState()).toBe('source');
+    expect(component.routeFile()).toBeNull();
+    source$.error(new Error('Unavailable file'));
+    expect(component.loadState()).toBe('source-error');
+    expect(component.routeDocument()?.id).toBe('route-2');
+
+    component.retryRouteDetails();
+    expect(component.loadState()).toBe('ready');
+    expect(routeServiceMock.getRoute).toHaveBeenCalledTimes(2);
+    expect(hapticsMock.selection).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads stored route data with all segments selected by default', () => {
     expect(component.routeName()).toBe('Detail Route');
     expect(component.segments()).toHaveLength(1);
     expect(component.segments()[0].id).toBe('segment-1');
@@ -1087,6 +1117,72 @@ describe('RouteDetailComponent', () => {
     expect(snackBarMock.open).toHaveBeenCalledWith('Route reprocessed from source file.', undefined, { duration: 2500 });
   });
 
+  it('waits for the initial source load before allowing reprocess', async () => {
+    const source$ = new Subject<HydratedRouteFile>();
+    const hydration = TestBed.inject(AppRouteHydrationService);
+    vi.mocked(hydration.hydrateRouteFile).mockReturnValueOnce(source$ as never);
+    resolvedRouteData$.next({ route: {
+      ...resolvedRouteData$.value.route,
+      routeDocument: { ...routeDocument, id: 'route-2' },
+    } });
+
+    expect(component.loadState()).toBe('source');
+    expect(component.canReprocessRoute()).toBe(false);
+    await component.reprocessRouteFromOriginalFile();
+    expect(dialogMock.open).not.toHaveBeenCalled();
+
+    source$.next(resolvedRouteData$.value.route);
+    source$.complete();
+    expect(component.canReprocessRoute()).toBe(true);
+  });
+
+  it('shows the rebuilt route when reprocessing recovers from a source-load failure', async () => {
+    const source$ = new Subject<HydratedRouteFile>();
+    const hydration = TestBed.inject(AppRouteHydrationService);
+    vi.mocked(hydration.hydrateRouteFile).mockReturnValueOnce(source$ as never);
+    resolvedRouteData$.next({ route: {
+      ...resolvedRouteData$.value.route,
+      routeDocument: { ...routeDocument, id: 'route-2' },
+    } });
+    source$.error(new Error('Unavailable file'));
+    expect(component.loadState()).toBe('source-error');
+    const confirmation = new Subject<boolean>();
+    dialogMock.open.mockReturnValueOnce({ afterClosed: () => confirmation });
+    const result = await routeReprocessServiceMock.reprocessRouteFromOriginalFile.getMockImplementation()();
+    routeReprocessServiceMock.reprocessRouteFromOriginalFile.mockResolvedValueOnce({
+      ...result,
+      routeDocument: { ...result.routeDocument, id: 'route-2' },
+    });
+
+    const reprocess = component.reprocessRouteFromOriginalFile();
+    component.retryRouteDetails();
+    expect(hydration.hydrateRouteFile).toHaveBeenCalledTimes(2);
+    confirmation.next(true);
+    await reprocess;
+
+    expect(component.loadState()).toBe('ready');
+    expect(component.routeName()).toBe('Reprocessed Route');
+  });
+
+  it('keeps the new route visible when reprocessing finishes after navigation', async () => {
+    const result = await routeReprocessServiceMock.reprocessRouteFromOriginalFile.getMockImplementation()();
+    let finish!: (value: typeof result) => void;
+    routeReprocessServiceMock.reprocessRouteFromOriginalFile.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+
+    const reprocess = component.reprocessRouteFromOriginalFile();
+    await Promise.resolve();
+    expect(processingServiceMock.addJob).toHaveBeenCalled();
+    resolvedRouteData$.next({ route: {
+      ...resolvedRouteData$.value.route,
+      routeDocument: { ...routeDocument, id: 'route-2', name: 'Another Route' },
+    } });
+    finish(result);
+    await reprocess;
+
+    expect(processingServiceMock.completeJob).toHaveBeenCalled();
+    expect(component.routeName()).toBe('Another Route');
+  });
+
   it('does not reprocess when the route has no original source file', async () => {
     component.routeDocument.set({
       ...routeDocument,
@@ -1190,6 +1286,10 @@ describe('RouteDetailComponent', () => {
     expect(template).not.toContain('class="segment-visible-header"');
     expect(template).not.toContain('id="route-map-heading"');
     expect(template).not.toContain('id="route-charts-heading"');
+    const sourceStatusIndex = template.indexOf('<app-detail-load-status heading="Map and charts"');
+    expect(sourceStatusIndex).toBeGreaterThan(template.indexOf('</app-summary-primary-info>'));
+    expect(sourceStatusIndex).toBeLessThan(mapIndex);
+    expect(template).toContain('[retryDisabled]="reprocessing()" (retry)="retryRouteDetails()"');
   });
 
   it('keeps route child components out of parent card wrappers', () => {

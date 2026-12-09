@@ -2,7 +2,7 @@
 
 The native project lives in `android/` and uses the root `capacitor.config.json`. Build, provisioning, and synthetic demo scripts live in `tools/android/` with their own Node dependencies.
 
-The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK runs the full Angular app against the hosted `quantified-self-io` Firebase project. The two apps install side by side. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
+The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK runs the full Angular app against the hosted `quantified-self-io` Firebase project. The demo and debug beta apps install side by side. The signed distribution build can update an existing release installation on a connected phone. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
 
 ## Start the demo backend
 
@@ -53,11 +53,17 @@ The WebView sends requests from `https://localhost`. A Mapbox token must be allo
 
 ### Android Back
 
-The launcher opens the guarded Dashboard route. A restored session goes straight to the Dashboard. A signed-out
-session opens Login. Account recovery and onboarding use their existing routes. Android and web use the same
+The launcher opens the guarded Dashboard route. A restored session goes straight to the Dashboard. If the
+WebView is on Login while a session is resolving or returning to Dashboard, it keeps the branded loading screen
+visible until navigation finishes. A confirmed signed-out session opens the sign-in form. Account recovery and
+onboarding use their existing routes. Android and web use the same
 branded startup screen while the account and route load. Resuming a running app keeps the current screen.
 
 Both APK profiles use the same AndroidX Back callback. Android handles the visible keyboard first. A committed Back then uses Material's Escape handling for an open overlay, closes the navigation drawer, or moves one entry back in the packaged WebView history. A cancelled gesture leaves the app state alone. Completing sign-in starts a new WebView history at the first signed-in screen. With no overlay or previous in-app entry, Android handles the Back gesture and its preview.
+
+The Android WebView and mobile web share progressive loading and history restoration. With a saved activity open,
+its summary can finish ahead of the map and charts. Back restores the list filters, page and scroll position after
+the rows load. Test this with a filtered Activities list and with a saved route.
 
 Use the demo account to check both screen edges and the on-screen three-button Back control. Try Back with a focused input in a bottom sheet, an open drawer, on Activity Details after opening it from Activities, and at the first screen after launch. ADB Back key injection can check dispatch. Touch input starting at the system edge also exercises gesture recognition and cancellation. [Android predictive Back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture)
 
@@ -146,6 +152,20 @@ npm run firebase -- deploy --only firestore:rules,functions:sendTestPushNotifica
 With a separately approved live test, verify a single backgrounded Android alert and tap through to Notifications.
 Also verify permission denial, web disable, sign-out and switch behavior before using the Android transport for
 additional notification categories.
+
+## Update the signed APK on a connected phone
+
+With Node 24, the Android SDK, and an authorized ADB connection, run from the worktree you want to test:
+
+```sh
+npm --prefix tools/android run android:update
+```
+
+This command uses `~/.config/quantified-self/android-release/release.env` for the [existing signing and Firebase inputs](#signing-and-firebase-inputs). On macOS, when the profile has no password file, the command uses the **Quantified Self Android release signing** Keychain item (service `io.quantifiedself.app.android-release-signing`). macOS may ask you to allow access to that item. The password goes directly to the signer in memory. Keep the profile and keys outside Git checkouts.
+
+The command uses the phone's installed version code to choose a higher one, with `QS_RELEASE_VERSION_CODE` as a minimum. It verifies the APK locally, updates the existing installation in place, verifies the installed version, and opens it. If more than one device is connected, add `-- --device <serial>`. Use the separate distribution build for a first install or an APK intended for testers.
+
+The existing Firebase app registration and signing certificate are reused on each update. The branded startup screen shows device verification in progress. If verification fails or startup stalls, the same surface shows **Retry**. The app attempts verification again and resumes a valid saved sign-in session when verification succeeds.
 
 ## Build a signed distribution APK
 

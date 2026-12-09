@@ -76,15 +76,6 @@ mat-sidenav {
   }
 }
 
-mat-progress-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  z-index: 10003;
-  /* Highest priority */
-}
-
 /* Dark Theme Overrides */
 :host-context(.dark-theme) {
   mat-sidenav {

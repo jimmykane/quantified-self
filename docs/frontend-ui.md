@@ -666,9 +666,10 @@ before loading history. The control owns menu-opening feedback; the owner owns c
 filter changes. Closing or clearing returns focus to the visible date button. Dashboard projects its merged toggle
 after Tags so visual and native keyboard order both remain Date, Sports, Tags, Merged activities.
 
-The shared events table uses skeleton cells beneath its existing column headings on the first load. Refreshes retain
-the same rows, selection and paginator until the owner completes its existing request, with one thin Material progress
-bar and a status outside the busy table region. Row actions and paging are disabled while those results are stale.
+The shared events table uses static skeleton cells beneath its existing column headings on the first load. Refreshes retain
+the same rows, selection, filter toolbar and paginator until the owner completes its existing request, with one thin Material
+progress bar and a status outside the busy table region. Dashboard places activity query errors below the filter toolbar so
+retrying keeps the filter controls in the same part of the page. Row actions and paging are disabled while those results are stale.
 The table defers input-driven row rebuilds and filter-context resets during that request; it does not retain a second
 event collection or start a query. Changing the viewer or target owner clears the retained rows immediately and waits
 for the new owner's event input before displaying data. Activities keeps the merged-control position during loading
@@ -680,6 +681,17 @@ after loading instead of changing the retained results, and deferred filter-cont
 Initial skeleton mounting defers the table's automatic tag-catalog lookup until ready input, so Calendar's empty/error
 branches do not add a catalog read. Owner changes clear old catalog choices immediately. Retained row action components
 close their open Material menus and disable their controls while the table is busy, without cancelling in-flight work.
+
+The app shell shows one progress bar under the toolbar when navigation takes 200 ms or longer. Router completion,
+cancellation or error clears the navigation wait. Activity and saved route details keep the bar active until their first
+record arrives or the initial read settles with an error. On private activity links from Dashboard, Activities or Calendar,
+an owner-matched row can supply known metrics to the same summary header while the record loads. This preview uses transient
+router navigation information and clears when the record arrives, access fails, or the activity changes.
+
+Activity and route details show stored stats as their records become available. The Activity header reserves space for its
+actions on wider screens so those actions can appear without moving the metrics. An inline status marks the separate map
+and chart load and offers Retry if the original file fails to load. Activity's source retry fetches fresh bytes before
+replacing the local file cache. Activity sharing uses its public resolver.
 
 Use `ActivityTypesMultiSelectComponent` for canonical sport catalogs with family shortcuts, selected aliases and
 locked choices; use `ActivityTypesFilterMenuComponent` for the equivalent compact toolbar trigger. Both delegate
@@ -1515,7 +1527,16 @@ stage and token/operation outcomes before attributing a login failure or changin
 
 Private startup uses the same branded screen before and after Angular bootstraps. The shell reveals the destination
 after the first account result and successful navigation. New routes appear in normal layout flow at their final
-position. During in-app navigation, the route spinner appears after 250 ms and the current page stays visible.
+position. During in-app navigation, an indeterminate bar appears after 250 ms while the outgoing page stays visible
+and interactive. The bar is suppressed during the branded startup screen. Dashboard loads its live activity summaries
+after activation. Signed-in activity and route detail pages show the available Firestore summary before hydrating
+the source file for the map and charts. Retry source failures inside the detail page. Public activity and comparison
+links use their existing resolver and error handling.
+
+The Material drawer content is the workspace scroll owner. Capture its offset before navigation and restore it by
+browser history entry on Back and Forward. Activities, Dashboard and Routes restore their transient list controls
+before applying the saved offset. These snapshots are memory-only and cleared on account change. Angular continues
+to manage window scroll. Calendar day-sheet history uses its existing dedicated restoration.
 Startup route failures report the `route-navigation` stage and offer **Try again**, which retries the original destination.
 The browser's performance timeline records local `qs-startup:account-ready` and `qs-startup:ready` marks.
 The Android beta adds device-check and session-ready marks to distinguish native verification from account and route work.
