@@ -3,7 +3,6 @@
 
 import { enableProdMode } from '@angular/core';
 import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
-import { bootstrapApplication } from '@angular/platform-browser';
 import { environment } from './environments/environment';
 import { AppThemes } from '@sports-alliance/sports-lib';
 import * as Sentry from '@sentry/angular';
@@ -68,26 +67,17 @@ if (!handleAndroidProviderBrowserReturn() && !redirectFromFirebaseHostingAlias(e
     : undefined;
   Promise.all([registerAppLocale(), import('./app/app.module'), prepareNativeFirebase])
     .then(([, appModule]) => platformBrowserDynamic().bootstrapModule(appModule.AppModule))
-    .catch(async (error: unknown) => {
+    .catch(error => {
       if (!isAndroidBeta) {
         console.error(error);
         return;
       }
-      const appCheck = typeof error === 'object' && error !== null && 'code' in error
-        && error.code === 'android-beta/app-check';
-      if (appCheck) {
-        try {
-          const { AndroidAppCheckErrorComponent } = await import('./app/components/loading/android-app-check-error.component');
-          await bootstrapApplication(AndroidAppCheckErrorComponent);
-          return;
-        } catch (renderError) {
-          console.error(renderError);
-        }
-      }
       const message = document.createElement('p');
       message.setAttribute('role', 'alert');
+      const appCheck = typeof error === 'object' && error !== null && 'code' in error
+        && error.code === 'android-beta/app-check';
       message.textContent = appCheck
-        ? 'Device verification failed. Check your connection, then reopen the app.'
+        ? 'Android App Check setup required. Verify this device, then reopen the app.'
         : 'Android Firebase setup required. Provision this device, then reopen the app.';
       document.querySelector('app-root')?.replaceChildren(message);
     });
