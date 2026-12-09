@@ -5,11 +5,12 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { NavigationEnd, provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { User } from '@sports-alliance/sports-lib';
-import { BehaviorSubject, filter, firstValueFrom, of, Subject } from 'rxjs';
+import { BehaviorSubject, filter, firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { publicLayoutRoutes, routes } from '../app.routing.module';
 import { DashboardComponent } from '../components/dashboard/dashboard.component';
 import { UserComponent } from '../components/user/user.component';
+import { eventRoutes } from '../event.routing.module';
 import type { AppUserInterface } from '../models/app-user.interface';
 import { eventResolver, type EventResolverData } from '../resolvers/event.resolver';
 import { REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES } from '../shared/policy-consent-fields';
@@ -58,7 +59,7 @@ function setup(signedIn = true) {
   const publicShares = publicLayoutRoutes.filter(route => route.path?.startsWith('share/'))
     .map(route => ({
       ...route,
-      loadChildren: () => [{ path: '', component: SharePageStub, resolve: { event: eventResolver } }],
+      loadChildren: () => [{ ...eventRoutes[0], component: SharePageStub }],
     }));
 
   TestBed.configureTestingModule({
@@ -161,6 +162,28 @@ describe('Session changes during navigation', () => {
 
     expect(router.parseUrl(router.url).queryParams.returnUrl).toBe(privateUrl);
     expect(eventRead).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('rechecks a revoked Activity when its link is reopened in place (signed in: %s)', async signedIn => {
+    const { eventRead } = setup(signedIn);
+    const shareUrl = '/share/event/owner/public-event';
+    await RouterTestingHarness.create(shareUrl);
+    const router = TestBed.inject(Router);
+    eventRead.mockImplementationOnce(() => throwError(() => ({ code: 'permission-denied' })));
+    expect(await router.navigateByUrl(shareUrl, { onSameUrlNavigation: 'reload' })).toBe(true);
+    expect(router.url).toBe(shareUrl);
+    expect(eventRead).toHaveBeenCalledTimes(2);
+    expect(router.routerState.snapshot.root.firstChild?.firstChild?.firstChild?.data.event)
+      .toMatchObject({ event: null, publicShare: true, shareKind: 'event', loadError: 'unavailable' });
+  });
+
+  it('does not rehydrate a public Activity when only its query or fragment changes', async () => {
+    const { eventRead } = setup(false);
+    const shareUrl = '/share/event/owner/public-event';
+    await RouterTestingHarness.create(shareUrl);
+    const router = TestBed.inject(Router);
+    expect(await router.navigateByUrl(shareUrl + '?view=summary#details')).toBe(true);
+    expect(eventRead).toHaveBeenCalledOnce();
   });
 
   it('sends an expired Firebase session on Dashboard to login even if its profile is still cached', async () => {

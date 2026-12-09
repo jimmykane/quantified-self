@@ -20,6 +20,7 @@ import { getApp } from 'app/firebase/app';
 import { provideFunctions, getFunctions } from 'app/firebase/functions';
 import { provideAppCheck, initializeAppCheck, ReCaptchaV3Provider } from 'app/firebase/app-check';
 import { getAndroidBetaAppCheck, isAndroidBeta } from 'app/firebase/android-beta';
+import { AndroidActivityShareService } from './services/android-activity-share.service';
 import { providePerformance, getPerformance } from 'app/firebase/performance';
 import { provideAnalytics, initializeAnalytics } from 'app/firebase/analytics';
 import { provideRemoteConfig, getRemoteConfig } from 'app/firebase/remote-config';
@@ -109,6 +110,12 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     },
     provideHttpClient(withInterceptorsFromDi()),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
+    provideAppInitializer(() => {
+      if (isAndroidBeta && isPlatformBrowser(inject(PLATFORM_ID))) {
+        // Hosted Android bootstrap has already verified App Check and restored Auth.
+        return inject(AndroidActivityShareService).prepareInitialUrl().catch(() => undefined);
+      }
+    }),
     provideAppInitializer(() => {
       if (!isolatedEmulators) return;
       const app = getApp();

@@ -636,13 +636,15 @@ export class AppEventService implements OnDestroy {
   public getEventDetailsLive(
     user: User,
     eventID: string,
-    progressive?: { viewerID: string; onEvent: (event: AppEventInterface | null) => void },
+    options?: { viewerID: string; onEvent: (event: AppEventInterface | null) => void } | { requirePublic: true },
   ): Observable<AppEventInterface | null> {
     this.logger.log('[AppEventService] getEventDetailsLive subscribed', { userID: user.uid, eventID });
     const eventDoc = doc(this.firestore, 'users', user.uid, 'events', eventID);
-    const waitForServer = !!progressive && progressive.viewerID !== user.uid;
+    const progressive = options && 'viewerID' in options ? options : undefined;
+    const requirePublic = options && 'requirePublic' in options;
+    const waitForServer = !!requirePublic || (!!progressive && progressive.viewerID !== user.uid);
     let fromCache = false;
-    const event$ = progressive ? docData(eventDoc, {
+    const event$ = options ? docData(eventDoc, {
       waitForServer,
       onSnapshotMetadata: metadata => { fromCache = metadata.fromCache; },
     }).pipe(filter(snapshot => !!snapshot || !fromCache)) : docData(eventDoc);
@@ -652,6 +654,7 @@ export class AppEventService implements OnDestroy {
           this.buildSnapshotFingerprint(previousSnapshot) === this.buildSnapshotFingerprint(currentSnapshot)
         ),
         map((eventSnapshot) => {
+          if (requirePublic && eventSnapshot?.['privacy'] !== 'public') return null;
           this.logger.log('[AppEventService] getEventDetailsLive event doc emission', {
             eventID,
             hasEventSnapshot: !!eventSnapshot,
@@ -846,12 +849,19 @@ export class AppEventService implements OnDestroy {
    * @param eventID
    * @param streamTypes
    */
-  public getEventActivitiesAndSomeStreams(user: User, eventID: string, streamTypes: string[]) {
+  public getEventActivitiesAndSomeStreams(user: User, eventID: string, streamTypes: string[], options?: { requirePublic: boolean }) {
     this.logger.log('[AppEventService] getEventActivitiesAndSomeStreams called', {
       userID: user.uid,
       eventID,
       streamTypes,
     });
+    if (options?.requirePublic) {
+      // Reconfirm sharing before hydration. Keep watching while source files load so revocation
+      // cancels delivery of an earlier hydration result, even if the viewer owns the recording.
+      return this.getEventDetailsLive(user, eventID, { requirePublic: true }).pipe(
+        switchMap(event => event ? this.attachStreamsToEventWithActivities(user, event, streamTypes) : of(null)),
+      );
+    }
     return this._getEventActivitiesAndAllOrSomeStreams(user, eventID, streamTypes);
   }
 

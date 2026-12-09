@@ -16,6 +16,8 @@ import { getMetadata } from 'app/firebase/storage';
 import { webcrypto } from 'node:crypto';
 import { POWER_CURVE_STAT_TYPE } from '@shared/power-curve';
 import { ActivityTypes, DataActivityTypes } from '@sports-alliance/sports-lib';
+import type { EventInterface, User } from '@sports-alliance/sports-lib';
+import type { AppEventInterface } from '@shared/app-event.interface';
 import { sanitizeActivityFirestoreWritePayload } from '@shared/firestore-write-sanitizer';
 import { PerformanceCurveDataService } from './performance-curve-data.service';
 
@@ -448,7 +450,7 @@ describe('AppEventService', () => {
     });
 
     it('should preserve saved tool comparison metadata when cloning event details with activities', () => {
-        const event = createMockEvent({ name: 'Imported Event' }) as AppEventInterface;
+        const event = createMockEvent({ name: 'Imported Event' }) as unknown as AppEventInterface;
         event.mergeType = 'benchmark';
         event.toolSource = 'tools/compare';
         event.comparisonTitle = 'Device comparison';
@@ -478,9 +480,9 @@ describe('AppEventService', () => {
     });
 
     it('includes shared tags in the event-details live fingerprint', () => {
-        const previous = createMockEvent({ name: 'Run' }) as AppEventInterface;
+        const previous = createMockEvent({ name: 'Run' }) as unknown as AppEventInterface;
         previous.tags = ['Race'];
-        const current = createMockEvent({ name: 'Run' }) as AppEventInterface;
+        const current = createMockEvent({ name: 'Run' }) as unknown as AppEventInterface;
         current.tags = ['Recovery'];
 
         expect((service as any).buildEventDetailsFingerprint(previous))
@@ -809,6 +811,60 @@ describe('AppEventService', () => {
         (getDocFromServer as Mock).mockResolvedValue({ data: () => undefined });
         (getDocsFromServer as Mock).mockResolvedValue({ docs: [] });
         expect(await firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' } as any, 'deleted'))).toBeNull();
+    });
+
+    it('does not emit a non-public Activity from a live share read, even for an authorized owner', async () => {
+        const eventRef = { kind: 'event' };
+        (doc as Mock).mockReturnValueOnce(eventRef);
+        (docData as Mock).mockReturnValue(of({ name: 'Revoked Activity', privacy: 'private' }));
+        (collectionData as Mock).mockReturnValue(of([]));
+        const event = await firstValueFrom(service.getEventDetailsLive({ uid: 'owner' } as User, 'share', { requirePublic: true }));
+        expect(event).toBeNull();
+        expect(docData).toHaveBeenCalledExactlyOnceWith(eventRef, expect.objectContaining({ waitForServer: true }));
+        expect(mocks.getEventFromJSON).not.toHaveBeenCalled();
+    });
+
+    it('does not hydrate a cached public Activity while the server is deciding access', async () => {
+        const server = new Subject<unknown>();
+        (docData as Mock).mockImplementation((_ref, options) => options?.waitForServer
+            ? server : of({ name: 'Cached share', privacy: 'public' }));
+        (collectionData as Mock).mockReturnValue(of([]));
+        const hydrate = vi.spyOn(service, 'attachStreamsToEventWithActivities').mockReturnValue(throwError(() => new Error('Unexpected hydration')));
+        const owner = { uid: 'owner' } as User;
+        const result = firstValueFrom(service.getEventActivitiesAndSomeStreams(owner, 'public-event', [], { requirePublic: true }));
+
+        expect(docData).toHaveBeenCalledOnce();
+        expect(hydrate).not.toHaveBeenCalled();
+        server.error({ code: 'permission-denied' });
+        await expect(result).resolves.toBeNull();
+        expect(hydrate).not.toHaveBeenCalled();
+    });
+
+    it('does not deliver source data if the active server watch sees revocation during hydration', async () => {
+        const shared = { name: 'Public Activity', privacy: 'public' };
+        const snapshots = new Subject<unknown>();
+        (docData as Mock).mockReturnValue(snapshots);
+        (collectionData as Mock).mockReturnValue(of([]));
+
+        const source = new Subject<EventInterface>();
+        const hydrate = vi.spyOn(service, 'attachStreamsToEventWithActivities').mockReturnValue(source);
+        const result = firstValueFrom(service.getEventActivitiesAndSomeStreams({ uid: 'owner' } as User, 'share', [], { requirePublic: true }));
+        snapshots.next(shared);
+        await vi.waitFor(() => expect(hydrate).toHaveBeenCalledOnce());
+        snapshots.next({ ...shared, privacy: 'private' });
+        source.next(createMockEvent(shared) as unknown as EventInterface);
+        expect(await result).toBeNull();
+    });
+
+    it.each(['public', 'private', undefined])('hydrates a share only if the server still marks it public (%s)', async privacy => {
+        const data = { name: 'Event', startDate: new Date(1000), privacy };
+        (docData as Mock).mockReturnValue(of(data));
+        (collectionData as Mock).mockReturnValue(of([]));
+        const event = createMockEvent(data) as unknown as EventInterface;
+        const hydrate = vi.spyOn(service, 'attachStreamsToEventWithActivities').mockReturnValue(of(event));
+        const result = await firstValueFrom(service.getEventActivitiesAndSomeStreams({ uid: 'owner' } as User, 'share', [], { requirePublic: true }));
+        expect(result).toBe(privacy === 'public' ? event : null);
+        expect(hydrate).toHaveBeenCalledTimes(privacy === 'public' ? 1 : 0);
     });
 
     it('should get event and activities correctly', async () => {

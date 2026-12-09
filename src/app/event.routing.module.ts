@@ -8,6 +8,14 @@ export const eventRoutes: Routes = [
   {
     path: '',
     component: EventCardComponent,
+    runGuardsAndResolvers: (previous, next) => {
+      // An explicit App Link can reopen the same Activity; check access again instead of reusing its data.
+      const path = (route: typeof next) => route.pathFromRoot.flatMap(node => node.url.map(segment => segment.toString())).join('/');
+      if (path(previous) !== path(next)) return true;
+      return next.parent?.data['shareKind'] === 'event'
+        && previous.fragment === next.fragment
+        && JSON.stringify(previous.queryParams) === JSON.stringify(next.queryParams);
+    },
     resolve: {
       event: eventResolver
     }

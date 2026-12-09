@@ -107,6 +107,12 @@ For email sign-in, request a magic link in the APK and tap it on the Android dev
 
 Check Android's domain verification state with `adb shell pm get-app-links io.quantifiedself.app` for the signed distribution or `adb shell pm get-app-links io.quantifiedself.mobilepoc.live` for the debug beta. Verify GitHub cancellation and return to the APK, a magic link with the app closed and open, an expired link, and session restoration after a same-signer update. Keep test messages and OAuth credentials out of build and device logs.
 
+### Public Activity links
+
+The signed `io.quantifiedself.app` distribution accepts `https://beta.quantified-self.io/share/event/<owner>/<activity>` from Android. The same link works on the web without the APK or when Android's **Open supported links** setting is off. Comparison shares, private paths, and production links are not included. Incoming links use the existing public resolver and App Check. Neither the launcher intent nor a saved workspace stores the link; on a cold launch, the public route is set before Angular's first navigation. Later deliveries use the same route through the live router.
+
+On a physical Android device, use the [release APK verification](#pr-apks-and-play-release) to check the package and signer against beta's `/.well-known/assetlinks.json`. After installing that verified APK, check `adb shell pm get-app-links io.quantifiedself.app` for the beta host. Tap an approved synthetic share from a messaging app, both from a cold start and an open app, while signed out and as a signed-in non-owner. Test the same URL with supported links disabled, after revoking the share, and on a launcher return after consuming the link. Retest email sign-in and provider return independently.
+
 ### Connecting providers
 
 Start a connection in the APK and authorize Suunto, Garmin, COROS, or Wahoo in the browser. The provider sends the browser to the existing beta `/services` callback with its existing redirect URI. Tap **Return to Quantified Self** there. The app uses its signed-in account to finish the connection and opens Connections. Chrome can be signed out of Quantified Self during this flow.

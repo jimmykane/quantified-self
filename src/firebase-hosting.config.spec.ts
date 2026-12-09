@@ -408,6 +408,7 @@ describe('Firebase Hosting configuration', () => {
     // Activity Help locates the Tracks menu beside Layers above the map (2026-11-19).
     // Activity Help explains automatic display of the sole recorded intensity metric (2026-11-22).
     // Help describes progressive detail loading and restoring lists on Back.
+    // Sharing Help explains signed Android beta Activity links and the browser fallback.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
   });
 
@@ -559,6 +560,7 @@ describe('Firebase Hosting configuration', () => {
     // Shared preferences help replaces the Dashboard-only unit setup prompt (2026-11-15).
     // Final inactivity reminder retains the original deletion deadline (2026-11-18).
     // Help describes progressive detail loading and restoring lists on Back.
+    // Sharing Help explains signed Android beta Activity links and the browser fallback.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
@@ -656,6 +658,7 @@ describe('Firebase Hosting configuration', () => {
     // Final inactivity reminder retains the original deletion deadline (2026-11-18).
     // Help describes progressive detail loading and restoring lists on Back.
     // Settings help covers immediate theme saves and editing while the shared progress bar runs.
+    // Sharing Help explains signed Android beta Activity links and the browser fallback.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');

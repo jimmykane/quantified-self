@@ -12,7 +12,7 @@ let androidAppCheck: AppCheck | undefined;
 
 type NativeResult = Record<string, unknown>;
 type ListenerHandle = { remove(): Promise<void> };
-type AppLinkEvent = 'emailSignInLinkAvailable' | 'providerReturnLinkAvailable';
+type AppLinkEvent = 'emailSignInLinkAvailable' | 'providerReturnLinkAvailable' | 'activityShareLinkAvailable';
 type NativeBridge = {
   getPlatform?: () => string;
   nativePromise?: (plugin: string, method: string, options: object) => Promise<NativeResult | undefined>;
@@ -115,7 +115,7 @@ export async function listenForAndroidAppLink(event: AppLinkEvent, listener: () 
   return plugin.addListener(event, listener);
 }
 
-export async function takeAndroidAppLink(method: 'takeEmailSignInLink' | 'takeProviderReturnLink'): Promise<string | null> {
+export async function takeAndroidAppLink(method: 'takeEmailSignInLink' | 'takeProviderReturnLink' | 'takeActivityShareLink'): Promise<string | null> {
   const { link } = await callNative(method);
   return typeof link === 'string' && link ? link : null;
 }
