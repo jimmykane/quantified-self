@@ -53,8 +53,10 @@ The WebView sends requests from `https://localhost`. A Mapbox token must be allo
 
 ### Android Back
 
-The launcher opens the guarded Dashboard route. A restored session goes straight to the Dashboard. A signed-out
-session opens Login. Account recovery and onboarding use their existing routes. Android and web use the same
+The launcher opens the guarded Dashboard route. A restored session goes straight to the Dashboard. If the
+WebView is on Login while a session is resolving or returning to Dashboard, it keeps the branded loading screen
+visible until navigation finishes. A confirmed signed-out session opens the sign-in form. Account recovery and
+onboarding use their existing routes. Android and web use the same
 branded startup screen while the account and route load. Resuming a running app keeps the current screen.
 
 Both APK profiles use the same AndroidX Back callback. Android handles the visible keyboard first. A committed Back then uses Material's Escape handling for an open overlay, closes the navigation drawer, or moves one entry back in the packaged WebView history. A cancelled gesture leaves the app state alone. Completing sign-in starts a new WebView history at the first signed-in screen. With no overlay or previous in-app entry, Android handles the Back gesture and its preview.

@@ -1,3 +1,8 @@
+@if (showAndroidSignInStartup()) {
+<div class="qs-app-boot-screen android-sign-in-startup" role="status" aria-label="Loading Quantified Self">
+  <span class="qs-app-boot-brand" aria-hidden="true">Quantified Self</span>
+</div>
+} @else {
 <div class="login-container">
   <mat-card class="login-card">
     <app-loading-overlay
@@ -106,3 +111,4 @@
     </app-loading-overlay>
   </mat-card>
 </div>
+}

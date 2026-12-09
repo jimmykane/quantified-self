@@ -1,4 +1,5 @@
 import { Component, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -49,6 +50,13 @@ export class LoginComponent implements OnInit, OnDestroy {
   private isSendingEmailLink = false;
   private readonly haptics = inject(AppHapticsService);
   private readonly windowService = inject(AppWindowService);
+  readonly authService = inject(AppAuthService);
+  private readonly firebaseSession = toSignal(this.authService.authState$);
+  private readonly androidSignInResumePending = signal(this.androidBeta);
+  readonly showAndroidSignInStartup = computed(() => isAndroidWebView(this.windowService.windowRef)
+    && (this.firebaseSession() !== null || this.androidSignInResumePending())
+    && !this.userService.hasActionableProfileReadFailure()
+    && !this.emailLinkVerificationFailed());
 
   async signInToMobilePoc(): Promise<void> {
     if (!this.mobilePoc || this.isLoading) return;
@@ -106,7 +114,6 @@ export class LoginComponent implements OnInit, OnDestroy {
 
 
   constructor(
-    public authService: AppAuthService,
     private router: Router,
     private route: ActivatedRoute,
     private dialog: MatDialog,
@@ -167,6 +174,7 @@ export class LoginComponent implements OnInit, OnDestroy {
         this.showErrorDialog('Login Failed', error);
       })
       .finally(() => {
+        this.androidSignInResumePending.set(false);
         if (this.androidBeta && !this.isCompletingEmailLinkSignIn) this.isLoading = false;
       });
 
