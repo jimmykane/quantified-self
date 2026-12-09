@@ -1,7 +1,8 @@
-import { Component, Input, OnChanges, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Input, OnChanges, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
+import equal from 'fast-deep-equal';
 import { AppWindowService } from '../../services/app.window.service';
 import { AppChartSettingsInterface, AppUserInterface, AppUserSettingsInterface } from '../../models/app-user.interface';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -57,6 +58,8 @@ import {
   getAppCanonicalChartDataTypes,
 } from '../../helpers/app-chart-data-types.helper';
 import { AppLocaleService } from '../../services/app.locale.service';
+import { AppThemeService } from '../../services/app.theme.service';
+import { RouteProgressService } from '../../services/route-progress.service';
 import {
   APP_FORMAT_LOCALE_OPTIONS,
   buildAppFormatLocalePreview,
@@ -85,12 +88,15 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   public mandatoryDescentExclusions = ACTIVITIES_EXCLUDED_FROM_DESCENT;
 
   @Input() user: AppUserInterface;
-  public isSaving: boolean;
+  public isSaving = false;
+  public isSavingTheme = false;
+  public themeSaved = false;
+  public themeSaveError = false;
   private lastDistinctLinePatternsValue = false;
   private lastLineContinuity = resolveEventLineContinuity(undefined);
   public readonly lineContinuityOptions = EVENT_LINE_CONTINUITY_OPTIONS;
   public readonly maxLineGapSeconds = MAX_EVENT_LINE_GAP_SECONDS;
-  public isDeleting: boolean;
+  public isDeleting = false;
   public consentToDelete: boolean;
   public errorDeleting;
   public errorSaving: string | null = null;
@@ -220,7 +226,13 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   private analyticsService = inject(AppAnalyticsService);
   private clipboard = inject(Clipboard);
   private hapticsService = inject(AppHapticsService);
-  private localeService = inject(AppLocaleService);
+  private readonly localeService = inject(AppLocaleService);
+  private readonly themeService = inject(AppThemeService);
+  private readonly routeProgress = inject(RouteProgressService);
+  private readonly destroyRef = inject(DestroyRef);
+  public readonly themePreference = this.themeService.themePreference;
+  private themeSaveId = 0;
+  private localeReloadPending = false;
 
   public get selectedFormatLocaleLabel(): string {
     const selected = normalizeAppFormatLocalePreference(
@@ -238,7 +250,6 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   private formSubscription?: Subscription;
   private readonly controlLabels: Record<string, string> = {
     displayName: 'Name',
-    appTheme: 'Interface Theme',
     formatLocale: 'Regional formatting',
     dataTypesToUse: 'Default chart metrics',
     xAxisType: 'Data Scaling (X-Axis)',
@@ -332,20 +343,11 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       settings.chartSettings.dataTypeSettings[dataTypeSettingKey].enabled === true
     );
 
-    const initialThemePreference = isAppThemePreference(settings.appSettings.themePreference)
-      ? settings.appSettings.themePreference
-      : (isAppThemePreference(settings.appSettings.theme) ? settings.appSettings.theme : AppThemes.Normal);
-
     const savedForm = new UntypedFormGroup({
       displayName: new UntypedFormControl(this.user.displayName, []),
       dataTypesToUse: new UntypedFormControl(dataTypesToUse, [
         Validators.required,
       ]),
-      appTheme: new UntypedFormControl(
-        initialThemePreference,
-        [
-          Validators.required,
-        ]),
       formatLocale: new UntypedFormControl(
         normalizeAppFormatLocalePreference(settings.appSettings.formatLocale),
         [Validators.required],
@@ -442,6 +444,11 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       draft.get('eventLineGapSeconds').updateValueAndValidity({ emitEvent: false });
     } else {
       this.formSubscription?.unsubscribe();
+      if (this.initializedUserUID !== this.user.uid) {
+        this.localeReloadPending = false;
+        this.themeSaved = false;
+        this.themeSaveError = false;
+      }
       this.userSettingsFormGroup = savedForm;
       this.initializedUserUID = this.user.uid;
       this.formSubscription = savedForm.valueChanges.subscribe(() => {
@@ -499,7 +506,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   async selectSettingsSection(section: SettingsSectionId | null): Promise<void> {
-    if (section === this.activeSection || this.isSaving || this.isDeleting) return;
+    if (section === this.activeSection || this.isDeleting) return;
     this.activeSection = section;
     this.hapticsService.selection();
 
@@ -527,7 +534,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   onUnitPresetChange(preset: UnitSetupPreset): void {
-    if (this.isSaving || this.isDeleting || preset === this.selectedUnitPreset) return;
+    if (this.isDeleting || preset === this.selectedUnitPreset) return;
     this.selectedUnitPreset = preset;
     const presetSettings = buildUnitSettingsForUnitSetupPreset(preset);
 
@@ -545,13 +552,13 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   toggleCustomUnits(): void {
-    if (this.isSaving || this.isDeleting) return;
+    if (this.isDeleting) return;
     this.customUnitsExpanded.update(expanded => !expanded);
     this.hapticsService.selection();
   }
 
   changeElevationExclusions(metric: 'ascent' | 'descent', values: readonly ActivityTypes[]): void {
-    if (this.isSaving || this.isDeleting) return;
+    if (this.isDeleting) return;
     const mandatory = metric === 'ascent' ? this.mandatoryAscentExclusions : this.mandatoryDescentExclusions;
     const control = this.userSettingsFormGroup.get(metric === 'ascent'
       ? 'removeAscentForActivitiesSummaries' : 'removeDescentForActivitiesSummaries');
@@ -563,12 +570,12 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   onPreferenceChange(): void {
-    if (this.isSaving || this.isDeleting) return;
+    if (this.isDeleting) return;
     this.hapticsService.selection();
   }
 
   onDistinctLinePatternsChange(enabled: boolean): void {
-    if (this.isSaving || enabled === this.lastDistinctLinePatternsValue) {
+    if (this.isDeleting || enabled === this.lastDistinctLinePatternsValue) {
       return;
     }
     this.lastDistinctLinePatternsValue = enabled;
@@ -576,7 +583,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   onLineContinuityChange(): void {
-    if (this.isSaving || this.isDeleting) return;
+    if (this.isDeleting) return;
     const mode = this.userSettingsFormGroup.get('eventLineContinuityMode').value;
     const limitControl = this.userSettingsFormGroup.get('eventLineGapSeconds');
     // A hidden invalid custom limit must not block saving another mode.
@@ -590,7 +597,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   onPrivacyPreferenceChange(): void {
-    if (this.isSaving || this.isDeleting) return;
+    if (this.isDeleting) return;
     this.hapticsService.selection();
   }
 
@@ -600,6 +607,56 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
   onWeightUnitChange(): void {
     this.hapticsService.selection();
+  }
+
+  async onThemeChange(preference: unknown): Promise<void> {
+    if (this.isDeleting || !isAppThemePreference(preference) || preference === this.themePreference()) return;
+    const userId = this.user.uid;
+    const requestId = ++this.themeSaveId;
+    const finishProgress = this.releaseOnDestroy(this.routeProgress.beginSettingsSave());
+    this.themeSaveError = false;
+    this.themeSaved = false;
+    this.isSavingTheme = true;
+    this.hapticsService.selection();
+
+    try {
+      await this.themeService.setPreferredTheme(preference);
+      if (this.isCurrentThemeSave(userId, requestId)) {
+        this.themeSaved = true;
+        this.hapticsService.success();
+      }
+    } catch (error) {
+      this.logger.error('[UserSettingsComponent] Theme save failed.', error);
+      if (this.isCurrentThemeSave(userId, requestId)) {
+        this.themeSaveError = true;
+        this.hapticsService.error();
+      }
+    } finally {
+      finishProgress();
+      if (requestId === this.themeSaveId) {
+        this.isSavingTheme = false;
+        this.reloadLocaleWhenReady();
+      }
+    }
+  }
+
+  private isCurrentThemeSave(userId: string, requestId: number): boolean {
+    return !this.destroyRef.destroyed && this.user?.uid === userId && requestId === this.themeSaveId;
+  }
+
+  private releaseOnDestroy(finish: () => void): () => void {
+    const unregister = this.destroyRef.onDestroy(finish);
+    return () => {
+      finish();
+      if (!this.destroyRef.destroyed) unregister();
+    };
+  }
+
+  private reloadLocaleWhenReady(): void {
+    if (this.destroyRef.destroyed || !this.localeReloadPending || this.isSaving || this.isSavingTheme
+      || this.isDeleting || this.userSettingsFormGroup.dirty) return;
+    this.localeReloadPending = false;
+    this.localeService.reload();
   }
 
   async onSubmit(event) {
@@ -618,12 +675,15 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     this.isSaving = true;
     this.errorSaving = null;
     const form = this.userSettingsFormGroup;
+    const submitted = Object.values(form.controls)
+      .filter(control => control.enabled && control.dirty)
+      .map(control => [control, Array.isArray(control.value) ? [...control.value] : control.value] as const);
+    const finishProgress = this.releaseOnDestroy(this.routeProgress.beginSettingsSave());
+    let resumeLocaleReconciliation: (() => void) | undefined;
     const continuityMode = form.get('eventLineContinuityMode');
     const continuityLimit = form.get('eventLineGapSeconds');
     const tracking = form.get('acceptedTrackingPolicy');
     const marketing = form.get('acceptedMarketingPolicy');
-    const lockedControls = [form.get('useDistinctComparisonLinePatterns'), continuityMode, continuityLimit, tracking, marketing];
-    lockedControls.forEach(control => control.disable({ emitEvent: false }));
     try {
       const editedValues = (fields: Record<string, string>): Record<string, unknown> => {
         const entries = Object.entries(fields).filter(([, control]) => form.get(control).dirty);
@@ -682,20 +742,11 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       }
 
       const appSettings: Record<string, unknown> = {};
-      const theme = form.get('appTheme');
-      if (theme.dirty) {
-        const preference = isAppThemePreference(theme.value) ? theme.value : AppThemes.Normal;
-        appSettings['themePreference'] = preference;
-        appSettings['theme'] = preference === SYSTEM_THEME_PREFERENCE
-          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? AppThemes.Dark : AppThemes.Normal)
-          : preference;
-      }
       const locale = form.get('formatLocale');
       const selectedFormatLocale = normalizeAppFormatLocalePreference(locale.value);
       const currentSettings = AppUserUtilities.fillMissingAppSettings(this.user as unknown as User);
-      const formatLocaleChanged = locale.dirty
-        && selectedFormatLocale !== normalizeAppFormatLocalePreference(currentSettings.appSettings.formatLocale);
-      if (locale.dirty) appSettings['formatLocale'] = selectedFormatLocale;
+      const savesLocale = locale.dirty;
+      if (savesLocale) appSettings['formatLocale'] = selectedFormatLocale;
       if (Object.keys(unitSettings).length && this.shouldCompleteUnitSetupFromForm(currentSettings)) {
         appSettings['unitSetupCompleted'] = true;
       }
@@ -734,15 +785,26 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         form.markAsPristine();
         return;
       }
+      if (savesLocale) {
+        resumeLocaleReconciliation = this.releaseOnDestroy(this.localeService.pauseAccountReconciliation(this.user.uid));
+      }
       await this.userService.updateUserProperties(this.user, propertiesToUpdate);
-      const localeSyncResult = formatLocaleChanged
+      if (this.destroyRef.destroyed || this.userSettingsFormGroup !== form) return;
+      const localeSyncResult = savesLocale
         ? this.localeService.cachePreference(selectedFormatLocale)
         : 'unchanged';
-      form.markAsPristine();
-      form.markAsUntouched();
+      // Acknowledge the submitted values and retain any newer edits for the next save.
+      for (const [control, value] of submitted) {
+        if (equal(control.value, value)) {
+          control.markAsPristine();
+          control.markAsUntouched();
+        }
+      }
+      if (localeSyncResult === 'updated') this.localeReloadPending = true;
       this.analyticsService.logEvent('user_settings_update');
 
       if (localeSyncResult === 'storage-unavailable') {
+        this.localeReloadPending = false;
         this.snackBar.open('Settings saved, but this browser could not apply the regional format.', undefined, {
           duration: 5000,
           verticalPosition: 'top',
@@ -752,15 +814,17 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       }
 
       this.snackBar.open(
-        localeSyncResult === 'updated' ? 'Settings saved. Applying regional format…' : 'Settings saved.',
+        this.localeReloadPending
+          ? (form.dirty ? 'Settings saved. Save your remaining edits to apply the regional format.' : 'Settings saved. Applying regional format…')
+          : 'Settings saved.',
         undefined,
         { duration: 2000, verticalPosition: 'top' },
       );
       this.hapticsService.success();
-      if (localeSyncResult === 'updated') this.localeService.reload();
     } catch (e) {
-      this.errorSaving = 'Changes could not be saved. Try again.';
       this.logger.error('[UserSettingsComponent] onSubmit FAILED. Error details:', e);
+      if (this.destroyRef.destroyed || this.userSettingsFormGroup !== form) return;
+      this.errorSaving = 'Changes could not be saved. Try again.';
       this.snackBar.open('Could not update user', undefined, {
         duration: 2000,
         verticalPosition: 'top',
@@ -768,7 +832,9 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       this.hapticsService.error();
     } finally {
       this.isSaving = false;
-      lockedControls.forEach(control => control.enable({ emitEvent: false }));
+      resumeLocaleReconciliation?.();
+      finishProgress();
+      this.reloadLocaleWhenReady();
     }
   }
 
@@ -903,7 +969,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
   public deleteUser(event: Event) {
     event.preventDefault();
-    if (this.isSaving || this.isDeleting) {
+    if (this.isSaving || this.isSavingTheme || this.isDeleting) {
       return;
     }
 

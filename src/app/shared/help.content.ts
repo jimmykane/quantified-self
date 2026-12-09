@@ -1851,11 +1851,10 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
 
 ## Settings you can change yourself
 
-Settings uses one column on desktop and phones. Choose **Theme** directly at the top, then expand
-**Units & formatting**, **Dashboard**, **Charts**, **Maps**, **Privacy & emails**, or **Account**.
-The section summaries reflect your current choices, including unsaved edits. Opening another section keeps those
-edits. A **Save changes** bar appears when you make changes and stays available as you scroll; it applies edits
-across all sections. Failed saves keep your choices so you can retry. Privacy & emails is immediately before Account.
+Choose **Theme** at the top of Settings to apply and save it immediately. For other preferences, open a section and
+select **Save changes** when you are ready. A thin bar under the app toolbar shows when a save is in progress.
+You can keep editing and switching sections while it runs. New edits stay in your draft for the next save, and
+failed saves keep your choices for retry. A saved regional format applies once your remaining edits are saved.
 
 **Elevation** independently selects metres or feet for altitude, ascent and descent across charts, summaries, calendars
 and tables. Kilometre and mile presets choose metres and feet respectively; **Customize units** can mix either elevation
