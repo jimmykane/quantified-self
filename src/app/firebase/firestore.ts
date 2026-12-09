@@ -22,7 +22,7 @@ import {
   getDocsFromServer as firebaseGetDocsFromServer,
   onSnapshot as firebaseOnSnapshot,
 } from 'firebase/firestore';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { FirebaseApp } from './app';
 import { installFirestoreHttpResponseGuard } from './firestore-http-response-guard';
 
@@ -69,6 +69,11 @@ export const Firestore = new InjectionToken<FirebaseFirestore>('Firestore');
 export interface FirestoreDataOptions {
   idField?: string;
   waitForServer?: boolean;
+}
+
+export interface FirestoreCollectionDataOptions extends FirestoreDataOptions {
+  /** Give a server-confirmed list a head start without requiring connectivity or another listener. */
+  preferFirstServerSnapshotMs?: number;
 }
 
 export interface FirestoreDocumentDataOptions extends FirestoreDataOptions {
@@ -225,10 +230,41 @@ function withOptionalID<T>(payload: T, id: string, options?: FirestoreDataOption
   } as T;
 }
 
+export function observePreferredQuerySnapshots<T>(query: Query<T>, cacheGraceMs: number): Observable<FirebaseQuerySnapshot<T>> {
+  const zone = resolveNgZoneForSource(query);
+  return new Observable(subscriber => {
+    let waiting = true;
+    let cached: FirebaseQuerySnapshot<T> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deliver = (snapshot: FirebaseQuerySnapshot<T>) => {
+      waiting = false;
+      cached = undefined;
+      clearTimeout(timer);
+      runInAngularZone(zone, () => subscriber.next(snapshot));
+    };
+    const stop = listenOutsideAngular(zone, () => firebaseOnSnapshot(query, { includeMetadataChanges: true }, snapshot => {
+      if (!waiting || (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites)) {
+        deliver(snapshot);
+        return;
+      }
+      cached = snapshot;
+      timer ??= setTimeout(() => { if (cached) deliver(cached); }, cacheGraceMs);
+    }, error => runInAngularZone(zone, () => subscriber.error(error))));
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  });
+}
+
 export function collectionData<T = DocumentData>(
   query: Query<T>,
-  options?: FirestoreDataOptions
+  options?: FirestoreCollectionDataOptions,
 ): Observable<T[]> {
+  const toValues = (snapshot: FirebaseQuerySnapshot<T>) => snapshot.docs.map(document => withOptionalID(document.data(), document.id, options));
+  if (!options?.waitForServer && options?.preferFirstServerSnapshotMs) {
+    return observePreferredQuerySnapshots(query, options.preferFirstServerSnapshotMs).pipe(map(toValues));
+  }
   const zone = resolveNgZoneForSource(query);
 
   return new Observable<T[]>((subscriber) => {
@@ -237,9 +273,7 @@ export function collectionData<T = DocumentData>(
         return;
       }
 
-      const values = snapshot.docs.map((documentSnapshot) => {
-        return withOptionalID(documentSnapshot.data() as T, documentSnapshot.id, options);
-      });
+      const values = toValues(snapshot);
       runInAngularZone(zone, () => subscriber.next(values));
     };
     const error = (snapshotError: Error) => runInAngularZone(zone, () => subscriber.error(snapshotError));

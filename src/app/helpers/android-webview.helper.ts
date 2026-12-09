@@ -1,3 +1,8 @@
+import type { AndroidWorkspaceLaunch } from './android-workspace-resume.helper';
+
+/** An identity-only marker in Angular navigation extras; never serialized to a URL or browser history. */
+export class AndroidWorkspaceRestoreNavigation {}
+
 type AndroidBridgeWindow = Window & {
   Capacitor?: {
     getPlatform?: () => string;
@@ -8,6 +13,25 @@ type AndroidBridgeWindow = Window & {
 export function isAndroidWebView(window: AndroidBridgeWindow | null): boolean {
   return window?.location.origin === 'https://localhost'
     && window.Capacitor?.getPlatform?.() === 'android';
+}
+
+export async function readAndroidWorkspaceLaunch(window: AndroidBridgeWindow): Promise<AndroidWorkspaceLaunch> {
+  const bridge = window.Capacitor;
+  if (!bridge?.nativePromise) return 'unknown';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const response = await Promise.race([
+      bridge.nativePromise('WebBack', 'startupSource', {}),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 750); }),
+    ]);
+    if (response && typeof response === 'object' && 'source' in response
+      && (response.source === 'cold-launcher' || response.source === 'explicit-link')) return response.source;
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function updateAndroidWebBack(window: AndroidBridgeWindow, overlayOpen: boolean): void {

@@ -565,7 +565,8 @@ export class RoutesPageComponent implements OnInit {
                 this.isCOROSRouteDeliveryConnected.set(connectionState[ServiceNames.COROSAPI] === true);
             });
 
-            const routeDocuments$ = this.routeService.getAllRoutes(user).pipe(
+            const options = this.navigationHistory.workspaceListReadOptions(user.uid);
+            const routeDocuments$ = (options ? this.routeService.getAllRoutes(user, options) : this.routeService.getAllRoutes(user)).pipe(
                 shareReplay({ bufferSize: 1, refCount: true }),
             );
             const routeViewModels$ = combineLatest([

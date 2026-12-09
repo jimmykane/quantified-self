@@ -53,8 +53,16 @@ The WebView sends requests from `https://localhost`. A Mapbox token must be allo
 
 ### Android Back
 
-The launcher opens the guarded Dashboard route. A restored session goes straight to the Dashboard. If the
-WebView is on Login while a session is resolving or returning to Dashboard, it keeps the branded loading screen
+The launcher starts with the guarded Dashboard route. After the existing App Check, session and account gates, a cold
+launcher start can resume **Activities**, **Activity Details**, **Routes**, or **Route Details** for the same account.
+It uses one versioned snapshot at the app's local WebView origin and expires it after 30 minutes. Only private detail
+identifiers and allowlisted list controls and position are saved; signed-out/account-change cleanup removes the snapshot.
+Search text and selected tag names are local list preferences. The snapshot drops recognizable pasted links and
+credentials; it does not read other app data or send the saved preferences to a server.
+An explicit Android link wins, and a live WebView resume keeps the current screen. A missing, old, invalid, or
+inaccessible snapshot leaves the normal Dashboard destination. The existing App Check Retry flow is unchanged.
+
+If the WebView is on Login while a session is resolving or returning to Dashboard, it keeps the branded loading screen
 visible until navigation finishes. A confirmed signed-out session opens the sign-in form. Account recovery and
 onboarding use their existing routes. Android and web use the same
 branded startup screen while the account and route load. Resuming a running app keeps the current screen.
@@ -64,6 +72,26 @@ Both APK profiles use the same AndroidX Back callback. Android handles the visib
 The Android WebView and mobile web share progressive loading and history restoration. With a saved activity open,
 its summary can finish ahead of the map and charts. Back restores the list filters, page and scroll position after
 the rows load. Test this with a filtered Activities list and with a saved route.
+On workspace restoration, the first list read gives confirmed rows up to two seconds to replace a partial cached list.
+If the network is unavailable, the list still opens and position is limited to the rows available in cache.
+
+#### Verify a recreated workspace on a signed phone
+
+1. With an authorized test account, filter, page and scroll **Activities**, then open a workout. Use Home to background
+   the app and record its PID. First reopen it with the same PID and confirm the screen stays live. Then background it,
+   run `adb shell am kill <package>` and confirm with `adb shell pidof <package>` that the process is gone before tapping
+   the launcher. Within 30 minutes, check the workout, then Back to the filtered list with its page and position after rows load.
+   Repeat with **Routes** and a saved route, and repeat launcher recreation while each list itself is active.
+2. With the same valid session, install a higher version code using the same package and signer. In the supported
+   snapshot window, verify session and workspace restore without a sign-in flash. Repeat warm Back with an open overlay
+   and a cancelled edge gesture. Verify an explicit app link wins over the snapshot.
+3. Use authorized synthetic data to cover expired or malformed state, a removed/inaccessible detail, and a different
+   account or revoked session. Check the normal Dashboard or existing sign-in flow, and check that slow App Check still offers Retry.
+4. Compare the same device, connection and launch scenario before and after the change. Use existing local
+   `qs-startup:device-check-start`, `qs-startup:device-check-ready`, `qs-startup:session-ready`, `qs-startup:account-ready`
+   and `qs-startup:ready` marks; `qs-startup:workspace-ready` marks the first usable restored summary or list.
+   For a non-debuggable APK, use local device timing or a screen recording if WebView marks are not inspectable.
+   Record durations and outcomes only, without route identifiers or filter values.
 
 Use the demo account to check both screen edges and the on-screen three-button Back control. Try Back with a focused input in a bottom sheet, an open drawer, on Activity Details after opening it from Activities, and at the first screen after launch. ADB Back key injection can check dispatch. Touch input starting at the system edge also exercises gesture recognition and cancellation. [Android predictive Back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture)
 

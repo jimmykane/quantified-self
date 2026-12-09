@@ -408,6 +408,7 @@ describe('Firebase Hosting configuration', () => {
     // Activity Help locates the Tracks menu beside Layers above the map (2026-11-19).
     // Activity Help explains automatic display of the sole recorded intensity metric (2026-11-22).
     // Help describes progressive detail loading and restoring lists on Back.
+    // Getting Started Help describes recent workspace resume and explicit link precedence on Android.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
   });
 

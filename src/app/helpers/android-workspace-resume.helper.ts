@@ -26,8 +26,9 @@ function safeText(value: unknown, limit: number): value is string {
     const code = value.charCodeAt(index);
     if (code < 32 || code === 127) return false;
   }
-  return !/\\|%[\da-f]{2}|\/\/|\bhttps?:|(?:^|\W)(?:share\/|__\/auth\/|android\/provider-return)/i.test(value)
-    && !/\b(?:(?:authorization|password|api[-_ ]?key|(?:access|refresh|id)[-_ ]?token)\s*[:=]|(?:bearer|basic)\s+\S+|eyJ[\w-]+\.[\w-]+\.[\w-]+)/i.test(value);
+  return !/\\|%[\da-f]{2}|\/\/|\bhttps?:|(?:^|\W)(?:share\/|user\/[^/]+\/(?:event|route)\/|__\/auth\/|android\/provider-return)/i.test(value)
+    && !/\b(?:(?:authorization|password|api[-_ ]?key|(?:access|refresh|id)[-_ ]?token|oobcode)\s*[:=]|(?:bearer|basic)\s+\S+|eyJ[\w-]+\.[\w-]+\.[\w-]+)/i.test(value)
+    && !/\b(?:(?:gh[pousr]_|github_pat_|AIza|xox[baprs]-|sk-)[\w-]{20,}|[a-fA-F0-9]{64}\b)/.test(value);
 }
 
 function filterChoices(value: unknown): value is readonly string[] {

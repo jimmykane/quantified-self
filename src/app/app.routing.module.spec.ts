@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { type Route, provideRouter, Router } from '@angular/router';
+import { describe, expect, it, vi } from 'vitest';
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
+import { NavigationEnd, type Route, provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -19,8 +21,14 @@ import {
 import { PublicPricingComponent } from './components/public-pricing/public-pricing.component';
 import { PricingComponent } from './components/pricing/pricing.component';
 import { ActivitiesPageComponent } from './components/activities/activities-page.component';
+import { AppAuthService } from './authentication/app.auth.service';
+import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
+import * as androidWebView from './helpers/android-webview.helper';
+import { AndroidWorkspaceResume } from './helpers/android-workspace-resume.helper';
+import { AppHapticsService } from './services/app.haptics.service';
+import { filter, firstValueFrom } from 'rxjs';
 
-@Component({ standalone: true, template: '' })
+@Component({ selector: 'app-routing-fixture', standalone: true, template: '' })
 class ActivityRouteStub {}
 
 const publicLayoutRoute = appRoutes.find(route => route.path === '' && Array.isArray(route.children));
@@ -51,6 +59,145 @@ async function resolvedRouteData(route: Route | undefined): Promise<Record<strin
 }
 
 describe('AppRoutingModule routes', () => {
+  it.each([
+    { workspace: 'activities', detailSegment: 'event', list: { search: 'hill', pageIndex: 2, period: 'week' } },
+    { workspace: 'routes', detailSegment: 'route', list: { search: 'loop', fileType: 'gpx' } },
+  ] as const)('goes directly to a restored $workspace detail and restores the list on Router Back', async ({ workspace, detailSegment, list }) => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    const source = vi.spyOn(androidWebView, 'readAndroidWorkspaceLaunch').mockResolvedValue('cold-launcher');
+    const owner = { uid: 'synthetic-owner' };
+    const store = new AndroidWorkspaceResume(() => window.localStorage);
+    const detailPath = `/user/${owner.uid}/${detailSegment}/synthetic-detail`;
+    store.capture(store.accountChanged(owner.uid), { workspace, list, detailId: 'synthetic-detail' }, owner.uid);
+    const dashboard = routes.find(route => route.path === 'dashboard')!;
+    const listActivated = vi.fn().mockReturnValue(true);
+    TestBed.configureTestingModule({ providers: [
+      provideLocationMocks(),
+      provideRouter([
+        { path: 'dashboard', component: ActivityRouteStub, canActivate: dashboard.canActivate },
+        { path: 'user/:owner/event/:id', component: ActivityRouteStub },
+        { path: 'user/:owner/route/:id', component: ActivityRouteStub },
+        { path: workspace, component: ActivityRouteStub, canActivate: [listActivated] },
+      ]),
+      { provide: AppAuthService, useValue: { getUser: () => Promise.resolve(owner), currentUser: owner } },
+      { provide: AppHapticsService, useValue: { selection: vi.fn() } },
+    ] });
+    try {
+      const shell = TestBed.inject(ShellNavigationEffectsService);
+      const router = TestBed.inject(Router);
+      const location = TestBed.inject(Location);
+      router.setUpLocationChangeListener();
+      await RouterTestingHarness.create('/dashboard');
+      expect(router.url).toBe(detailPath);
+      expect(listActivated).not.toHaveBeenCalled();
+      expect(shell.workspaceStartupPending()).toBe(true);
+
+      expect(shell.reportWorkspaceDetail(workspace, owner.uid, 'synthetic-detail', true)).toBe(true);
+      expect(shell.workspaceStartupPending()).toBe(false);
+      const back = firstValueFrom(router.events.pipe(filter(event => event instanceof NavigationEnd)));
+      location.back();
+      expect((await back).urlAfterRedirects).toBe(`/${workspace}`);
+      expect(listActivated).toHaveBeenCalledOnce();
+      expect(workspace === 'routes' ? shell.getRestoredListState('routes', owner.uid)?.text
+        : shell.getRestoredListState('eventTable', owner.uid)?.search).toBe(list.search);
+    } finally {
+      native.mockRestore();
+      source.mockRestore();
+      store.accountChanged(null);
+    }
+  });
+
+  it('only considers an Android workspace for the initial plain Dashboard after verifying the account', async () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    const source = vi.spyOn(androidWebView, 'readAndroidWorkspaceLaunch').mockResolvedValue('cold-launcher');
+    const owner = { uid: 'synthetic-owner' };
+    const getUser = vi.fn().mockResolvedValue(owner);
+    const prepareWorkspaceRestore = vi.fn().mockReturnValue(true);
+    const dashboard = routes.find(route => route.path === 'dashboard')!;
+    expect(dashboard.canMatch).toEqual([authGuard, onboardingGuard]);
+    TestBed.configureTestingModule({ providers: [
+      provideRouter(['dashboard', 'login'].map(path => ({
+        path, component: ActivityRouteStub, canActivate: path === 'dashboard' ? dashboard.canActivate : undefined,
+      }))),
+      { provide: AppAuthService, useValue: { getUser, currentUser: owner } },
+      { provide: ShellNavigationEffectsService, useValue: { prepareWorkspaceRestore } },
+    ] });
+    try {
+      const harness = await RouterTestingHarness.create('/dashboard');
+      expect(getUser).toHaveBeenCalledOnce();
+      expect(prepareWorkspaceRestore).toHaveBeenCalledWith('cold-launcher', 'synthetic-owner');
+      await harness.navigateByUrl('/login');
+      await harness.navigateByUrl('/dashboard');
+      expect(source).toHaveBeenCalledOnce();
+      expect(prepareWorkspaceRestore).toHaveBeenCalledOnce();
+    } finally {
+      native.mockRestore();
+      source.mockRestore();
+    }
+  });
+
+  it('does not activate a private restore after the launcher account changes between guards', async () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    const source = vi.spyOn(androidWebView, 'readAndroidWorkspaceLaunch').mockResolvedValue('cold-launcher');
+    const owner = { uid: 'synthetic-owner' };
+    const auth = { currentUser: owner, getUser: () => Promise.resolve(auth.currentUser) };
+    const store = new AndroidWorkspaceResume(() => window.localStorage);
+    store.capture(store.accountChanged(owner.uid), { workspace: 'routes', detailId: 'private-detail' }, owner.uid);
+    const dashboard = routes.find(route => route.path === 'dashboard')!;
+    const detailRoute = routes.find(route => route.path === 'user/:userID/route/:routeID')!;
+    TestBed.configureTestingModule({ providers: [
+      provideLocationMocks(),
+      provideRouter([
+        { path: 'dashboard', component: ActivityRouteStub, canActivate: dashboard.canActivate },
+        { path: detailRoute.path, component: ActivityRouteStub, canActivate: detailRoute.canActivate, canMatch: [() => {
+          auth.currentUser = { uid: 'different-account' };
+          return true;
+        }] },
+      ]),
+      { provide: AppAuthService, useValue: auth },
+      { provide: AppHapticsService, useValue: { selection: vi.fn() } },
+    ] });
+    try {
+      await RouterTestingHarness.create('/dashboard');
+      expect(TestBed.inject(Router).url).toBe('/dashboard');
+      expect(TestBed.inject(ShellNavigationEffectsService).workspaceStartupPending()).toBe(false);
+    } finally {
+      native.mockRestore();
+      source.mockRestore();
+      store.accountChanged(null);
+    }
+  });
+
+  it('lets a native link suppress a cold restore even if the bridge already sampled the launcher source', async () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    const source = vi.spyOn(androidWebView, 'readAndroidWorkspaceLaunch').mockImplementation(async () => {
+      document.dispatchEvent(new Event('qs-android-workspace-link'));
+      return 'cold-launcher';
+    });
+    const owner = { uid: 'synthetic-owner' };
+    const store = new AndroidWorkspaceResume(() => window.localStorage);
+    store.capture(store.accountChanged(owner.uid), { workspace: 'routes' });
+    const dashboard = routes.find(route => route.path === 'dashboard')!;
+    TestBed.configureTestingModule({ providers: [
+      provideLocationMocks(),
+      provideRouter([
+        { path: 'dashboard', component: ActivityRouteStub, canActivate: dashboard.canActivate },
+        { path: 'routes', component: ActivityRouteStub },
+      ]),
+      { provide: AppAuthService, useValue: { currentUser: owner, getUser: () => Promise.resolve(owner) } },
+      { provide: AppHapticsService, useValue: { selection: vi.fn() } },
+    ] });
+    try {
+      await RouterTestingHarness.create('/dashboard');
+      expect(TestBed.inject(Router).url).toBe('/dashboard');
+      expect(store.selectStartupTarget('cold-launcher', owner.uid)).toEqual({ workspace: 'routes' });
+    } finally {
+      native.mockRestore();
+      source.mockRestore();
+      store.accountChanged(null);
+    }
+  });
+
   it('keeps Activities authenticated, lazy loaded, and outside the public layout', async () => {
     const route = appRoutes.find(route => route.path === 'activities');
     expect(route?.canMatch).toEqual([authGuard, onboardingGuard]);

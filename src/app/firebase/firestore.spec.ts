@@ -109,6 +109,34 @@ describe('Firebase firestore observables', () => {
     expect(factory).toHaveBeenCalledOnce();
   });
 
+  it.each([true, false])('allows a server snapshot to win the bounded wait for list rows (server responds: %s)', serverResponds => {
+    vi.useFakeTimers();
+    let deliver!: (snapshot: QuerySnapshot<{ value: string }>) => void;
+    const stop = vi.fn();
+    firebaseFirestoreMocks.onSnapshot.mockImplementation((_ref, optionsOrNext, next) => {
+      deliver = typeof optionsOrNext === 'function' ? optionsOrNext : next;
+      return stop;
+    });
+    const observed = vi.fn();
+    const subscription = collectionData({} as Query, { preferFirstServerSnapshotMs: 2000 }).subscribe(observed);
+    try {
+      const makeRow = (value: string) => ({ id: value, data: () => ({ value }) });
+      deliver({ docs: [], metadata: { fromCache: true, hasPendingWrites: false } });
+      vi.advanceTimersByTime(1999);
+      expect(observed).not.toHaveBeenCalled();
+      deliver({ docs: [makeRow('cached')], metadata: { fromCache: true, hasPendingWrites: false } });
+      if (serverResponds) {
+        deliver({ docs: [makeRow('cached'), makeRow('additional')], metadata: { fromCache: false, hasPendingWrites: false } });
+        expect(observed).toHaveBeenCalledExactlyOnceWith([{ value: 'cached' }, { value: 'additional' }]);
+      }
+      vi.advanceTimersByTime(1);
+      expect(observed).toHaveBeenCalledTimes(1);
+      if (!serverResponds) expect(observed).toHaveBeenCalledWith([{ value: 'cached' }]);
+    } finally { subscription.unsubscribe(); vi.useRealTimers(); }
+    expect(firebaseFirestoreMocks.onSnapshot).toHaveBeenCalledOnce();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
   it.each(['collectionData', 'docData', 'callbacks', 'observer', 'observer with options'] as const)(
     'registers and tears down %s outside Angular, delivering snapshots inside Angular', (kind) => {
       const firestore = {} as FirebaseFirestoreType;

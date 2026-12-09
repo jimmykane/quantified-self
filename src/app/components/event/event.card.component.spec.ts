@@ -1,5 +1,7 @@
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { RouteProgressService } from '../../services/route-progress.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
+import * as androidWebView from '../../helpers/android-webview.helper';
 import { getUserChartDataTypesToUse } from '../../helpers/app-chart-data-types.helper';
 import { createSwimIntervalFixture } from '../../helpers/event-swim-interval.test-fixtures';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
@@ -268,6 +270,9 @@ describe('EventCardComponent', () => {
                 { provide: Router, useValue: mockRouter },
                 { provide: LoggerService, useValue: mockLoggerService },
                 { provide: AppEventService, useValue: mockEventService },
+                { provide: ShellNavigationEffectsService, useFactory: () => ({
+                    isRestoringWorkspaceDetail: vi.fn().mockReturnValue(true), reportWorkspaceDetail: vi.fn().mockReturnValue(true),
+                }) },
                 { provide: AppHapticsService, useValue: { selection: vi.fn() } },
                 { provide: PerformanceCurveDataService, useValue: mockPerformanceCurveDataService },
                 { provide: AppBenchmarkFlowService, useValue: mockBenchmarkFlowService },
@@ -283,6 +288,27 @@ describe('EventCardComponent', () => {
         fixture = TestBed.createComponent(EventCardComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+    });
+
+    it('asks for a verified Activity record and reports a deleted restore target without hydrating', () => {
+        fixture.destroy();
+        const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        routeUserID = mockUser.uid;
+        mockActivatedRoute.snapshot.data = { progressiveDetails: true };
+        mockActivatedRoute.paramMap = of(convertToParamMap({ userID: routeUserID, eventID: routeEventID }));
+        mockAuthService.authState$ = of(mockUser);
+        try {
+            mockEventService.attachStreamsToEventWithActivities = vi.fn();
+            fixture = TestBed.createComponent(EventCardComponent);
+            fixture.detectChanges();
+            const options = mockEventService.getEventDetailsLive.mock.lastCall[2];
+            expect(options.waitForServer).toBe(true);
+            options.onEvent(null);
+            liveEventDetailsByRouteKey.get(routeUserID + ':' + routeEventID)!.next(null);
+            const workspace = TestBed.inject(ShellNavigationEffectsService);
+            expect(workspace.reportWorkspaceDetail).toHaveBeenCalledExactlyOnceWith('activities', routeUserID, routeEventID, false);
+            expect(mockEventService.attachStreamsToEventWithActivities).not.toHaveBeenCalled();
+        } finally { native.mockRestore(); }
     });
 
     it('opens the private activity summary while the source loads and retries without restarting Firestore', () => {

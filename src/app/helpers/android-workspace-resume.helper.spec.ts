@@ -219,6 +219,12 @@ describe('Android workspace resume', () => {
     'https%3A%2F%2Fexample.test%2Fshare%2Fevent%2Fowner%2Fitem',
     'Authorization: Bearer synthetic-value',
     'Bearer synthetic-value',
+    'https://example.test/__/auth/links?oobCode=synthetic',
+    'oobCode=synthetic-email-link-code',
+    '/user/owner/event/synthetic-id',
+    'ghp_' + 'SyntheticCredential'.padEnd(36, '0'),
+    'a1234567'.repeat(8),
+    `ticket=${'b1234567'.repeat(8)}`,
   ])('does not persist unsafe pasted text (%s)', search => {
     const { entries, storage } = localStorageFixture();
     const resume = new AndroidWorkspaceResume(storage, () => SAVED_AT);

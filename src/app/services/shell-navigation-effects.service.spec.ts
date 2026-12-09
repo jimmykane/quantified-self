@@ -1,30 +1,38 @@
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import {
   NavigationCancel,
   NavigationEnd,
   NavigationStart,
+  DefaultUrlSerializer,
+  RedirectCommand,
   Router,
 } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { AppHapticsService } from './app.haptics.service';
 import { ShellNavigationEffectsService } from './shell-navigation-effects.service';
+import { AndroidWorkspaceResume } from '../helpers/android-workspace-resume.helper';
+import * as androidWebView from '../helpers/android-webview.helper';
 
 describe('ShellNavigationEffectsService', () => {
   let events$: Subject<unknown>;
   let mockRouter: Router;
   let hapticsMock: { selection: ReturnType<typeof vi.fn> };
   let service: ShellNavigationEffectsService;
+  let location: { getState: ReturnType<typeof vi.fn>; go: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     events$ = new Subject<unknown>();
     mockRouter = { events: events$ } as unknown as Router;
     hapticsMock = { selection: vi.fn() };
+    location = { getState: vi.fn(), go: vi.fn(), replaceState: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
         ShellNavigationEffectsService,
+        { provide: Location, useValue: location },
         { provide: Router, useValue: mockRouter },
         { provide: AppHapticsService, useValue: hapticsMock }
       ]
@@ -195,5 +203,147 @@ describe('ShellNavigationEffectsService', () => {
     events$.next(new NavigationEnd(5, '/activities', '/activities'));
 
     expect(service.getRestoredListState('eventTable')).toEqual(saved);
+  });
+
+  it('seeds saved Routes controls before activating the cold-launch list', () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    const store = new AndroidWorkspaceResume(() => window.localStorage);
+    const session = store.accountChanged('owner');
+    store.capture(session, { workspace: 'routes', list: { fileType: 'gpx', sortBy: 'name', sortDirection: 'asc' } });
+    const serializer = new DefaultUrlSerializer();
+    const currentNavigation = vi.fn();
+    Object.assign(mockRouter, { parseUrl: (url: string) => serializer.parse(url), currentNavigation });
+    try {
+      const redirect = service.prepareWorkspaceRestore('cold-launcher', 'owner');
+      expect(redirect).toBeInstanceOf(RedirectCommand);
+      if (!(redirect instanceof RedirectCommand)) return;
+      currentNavigation.mockReturnValue({ extras: redirect.navigationBehaviorOptions });
+      events$.next(new NavigationStart(1, '/routes'));
+
+      expect(service.getRestoredListState('routes', 'owner')).toEqual({
+        text: '', fileType: 'gpx', activityType: '', sort: 'name', direction: 'asc',
+      });
+      expect(service.getRestoredListState('routes', 'other')).toBeUndefined();
+    } finally {
+      native.mockRestore();
+      store.accountChanged(null);
+    }
+  });
+
+  function startRestoredDetail() {
+    const store = new AndroidWorkspaceResume(() => window.localStorage);
+    store.capture(store.accountChanged('owner'), {
+      workspace: 'activities', detailId: 'item-17', list: { period: 'week', search: 'hill', pageIndex: 2, scrollTop: 375 },
+    }, 'owner');
+    const serializer = new DefaultUrlSerializer();
+    const currentNavigation = vi.fn();
+    const navigateByUrl = vi.fn().mockResolvedValue(true);
+    Object.assign(mockRouter, { parseUrl: (url: string) => serializer.parse(url), currentNavigation, navigateByUrl });
+    const redirect = service.prepareWorkspaceRestore('cold-launcher', 'owner') as RedirectCommand;
+    currentNavigation.mockReturnValue({ extras: redirect.navigationBehaviorOptions });
+    const path = redirect.redirectTo.toString();
+    events$.next(new NavigationStart(2, path));
+    location.getState.mockReturnValue({ navigationId: 2 });
+    events$.next(new NavigationEnd(2, path, path));
+    currentNavigation.mockReturnValue(null);
+    return { store, path, navigateByUrl };
+  }
+
+  it('adds Back to the saved Activities list only after the restored detail is readable', () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    try {
+      const { store, path } = startRestoredDetail();
+      expect(service.workspaceStartupPending()).toBe(true);
+      expect(location.go).not.toHaveBeenCalled();
+      service.reportWorkspaceDetail('activities', 'owner', 'item-17', true);
+
+      expect(location.replaceState).toHaveBeenCalledWith('/activities', '', { navigationId: expect.any(Number) });
+      expect(location.go).toHaveBeenCalledWith(path, '', { navigationId: 2 });
+      expect(service.workspaceStartupPending()).toBe(false);
+      const [, , originState] = location.replaceState.mock.calls[0];
+      events$.next(new NavigationStart(3, '/activities', 'popstate', originState));
+      expect(service.getRestoredListState('activityFilters', 'owner')?.period).toBe('week');
+      expect(service.getRestoredListState('eventTable', 'owner')).toMatchObject({ search: 'hill', page: 2 });
+      store.accountChanged(null);
+    } finally { native.mockRestore(); }
+  });
+
+  it('replaces an unavailable restored detail with Dashboard without seeding Back', async () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    try {
+      const { store, navigateByUrl } = startRestoredDetail();
+      service.reportWorkspaceDetail('activities', 'owner', 'item-17', false);
+      service.reportWorkspaceDetail('activities', 'owner', 'item-17', false);
+      await Promise.resolve();
+
+      expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/dashboard', { replaceUrl: true });
+      expect(location.go).not.toHaveBeenCalled();
+      expect(store.selectStartupTarget('cold-launcher', 'owner')).toBeNull();
+      expect(service.workspaceStartupPending()).toBe(true);
+      events$.next(new NavigationStart(3, '/dashboard'));
+      events$.next(new NavigationEnd(3, '/dashboard', '/dashboard'));
+      expect(service.workspaceStartupPending()).toBe(false);
+    } finally { native.mockRestore(); }
+  });
+
+  it('unblocks startup when an incoming private detail supersedes the restore', async () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    try {
+      const { store, navigateByUrl } = startRestoredDetail();
+      const link = '/user/owner/route/linked-route';
+      events$.next(new NavigationStart(3, link));
+      events$.next(new NavigationEnd(3, link, link));
+
+      expect(service.workspaceStartupPending()).toBe(false);
+      expect(service.reportWorkspaceDetail('activities', 'owner', 'item-17', false)).toBe(false);
+      await Promise.resolve();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(location.go).not.toHaveBeenCalled();
+      store.accountChanged(null);
+    } finally { native.mockRestore(); }
+  });
+
+  it('replaces an unresponsive restored detail at the startup deadline', async () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    try {
+      const { store, navigateByUrl } = startRestoredDetail();
+      service.fallbackFromWorkspaceRestore();
+      expect(service.reportWorkspaceDetail('activities', 'owner', 'item-17', true)).toBe(false);
+      await Promise.resolve();
+      expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/dashboard', { replaceUrl: true });
+      expect(location.go).not.toHaveBeenCalled();
+      expect(store.selectStartupTarget('cold-launcher', 'owner')).toBeNull();
+    } finally { native.mockRestore(); }
+  });
+
+  it('replaces an unresolved workspace when its launch account changes', async () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    try {
+      const { store, navigateByUrl } = startRestoredDetail();
+      service.setWorkspaceAccount('other-owner');
+      expect(service.reportWorkspaceDetail('activities', 'owner', 'item-17', true)).toBe(false);
+      await Promise.resolve();
+      expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/dashboard', { replaceUrl: true });
+      expect(location.go).not.toHaveBeenCalled();
+      expect(store.selectStartupTarget('cold-launcher', 'other-owner')).toBeNull();
+    } finally { native.mockRestore(); }
+  });
+
+  it('does not capture the outgoing account’s live list under the new account', () => {
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    const store = new AndroidWorkspaceResume(() => window.localStorage);
+    try {
+      service.setWorkspaceAccount('old-owner');
+      service.setHistoryAccount('old-owner');
+      events$.next(new NavigationStart(1, '/activities'));
+      service.registerHistoryState(() => ({ eventTable: { search: 'old control', page: 2, tags: [], untagged: false } }));
+      events$.next(new NavigationEnd(1, '/activities', '/activities'));
+      service.setWorkspaceAccount('new-owner');
+      service.setHistoryAccount('new-owner');
+      events$.next(new NavigationStart(2, '/dashboard'));
+      events$.next(new NavigationEnd(2, '/dashboard', '/dashboard'));
+
+      expect(store.selectStartupTarget('cold-launcher', 'new-owner')).toBeNull();
+    } finally { store.accountChanged(null); native.mockRestore(); }
   });
 });

@@ -305,6 +305,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
     const window = this.documentRef.defaultView;
     if (isAndroidWebView(window)) {
+      this.authService.authState$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: user => this.shellNavigationEffectsService.setWorkspaceAccount(user?.uid ?? null),
+        error: () => this.shellNavigationEffectsService.setWorkspaceAccount(null),
+      });
+      effect(() => {
+        if (!this.shellNavigationEffectsService.workspaceStartupPending()) this.finishStartupIfReady();
+      });
       const location = inject(Location);
       const overlays = inject(OverlayContainer);
       let lastOverlayOpen: boolean | undefined;
@@ -699,7 +706,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   private finishStartupIfReady(): void {
-    if (!this.showInitialLoader || !this.initialAuthResolved || !this.initialNavigationResolved) return;
+    if (!this.showInitialLoader || !this.initialAuthResolved || !this.initialNavigationResolved
+      || this.shellNavigationEffectsService.workspaceStartupPending()) return;
     this.clearStartupTimeouts();
     this.startupStalled.set(false);
     this.startupReloading.set(false);
@@ -710,6 +718,11 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private showStartupRecovery(reason: 'timeout' | 'user-stream-error' | 'user-stream-completed' | 'navigation-error'): void {
     if (this.destroyRef.destroyed || !this.showInitialLoader || this.startupStalled()) return;
     if (this.initialAuthResolved && (reason === 'user-stream-error' || reason === 'user-stream-completed')) return;
+    if ((reason === 'timeout' || reason === 'navigation-error') && this.shellNavigationEffectsService.fallbackFromWorkspaceRestore()) {
+      this.clearStartupTimeouts();
+      this.startupTimeout = setTimeout(() => this.showStartupRecovery('timeout'), APP_STARTUP_TIMEOUT_MS);
+      return;
+    }
     const navigationPending = reason === 'navigation-error' || this.initialAuthResolved;
     this.clearStartupTimeouts();
     this.startupStalled.set(true);

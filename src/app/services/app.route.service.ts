@@ -123,9 +123,9 @@ export class AppRouteService {
         return defer(() => collectionData(routesQuery, { idField: 'id' }) as Observable<FirestoreRouteJSON[]>);
     }
 
-    getAllRoutes(user: RouteOwner): Observable<FirestoreRouteJSON[]> {
+    getAllRoutes(user: RouteOwner, options?: { preferFirstServerSnapshotMs: number }): Observable<FirestoreRouteJSON[]> {
         const routesCollection = collection(this.firestore, 'users', user.uid, 'routes');
-        return defer(() => collectionData(routesCollection, { idField: 'id' }) as Observable<FirestoreRouteJSON[]>);
+        return defer(() => collectionData(routesCollection, { idField: 'id', ...options }) as Observable<FirestoreRouteJSON[]>);
     }
 
     watchHasAnyRoutePreview(userID: string | null | undefined): Observable<boolean> {
@@ -170,12 +170,12 @@ export class AppRouteService {
         );
     }
 
-    getRoute(user: RouteOwner, routeID: string, options?: { confirmMissing: boolean }): Observable<FirestoreRouteJSON | null> {
+    getRoute(user: RouteOwner, routeID: string, options?: { confirmMissing: boolean; waitForServer?: boolean }): Observable<FirestoreRouteJSON | null> {
         const routeDocument = doc(this.firestore, 'users', user.uid, 'routes', routeID);
         return defer(() => {
             let fromCache = false;
             const snapshots$ = docData(routeDocument, options?.confirmMissing
-                ? { idField: 'id', onSnapshotMetadata: snapshot => { fromCache = snapshot.fromCache; } }
+                ? { idField: 'id', waitForServer: options.waitForServer, onSnapshotMetadata: snapshot => { fromCache = snapshot.fromCache; } }
                 : { idField: 'id' }) as Observable<FirestoreRouteJSON | undefined>;
             return snapshots$.pipe(
                 filter(route => !!route || !fromCache),

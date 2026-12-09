@@ -161,9 +161,19 @@ export class ActivitiesPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const detachHistory = this.navigationHistory.registerHistoryState(() => ({
-      allActivityDates: this.period() === 'all' && !!this.user(),
-    }));
+    const detachHistory = this.navigationHistory.registerHistoryState(() => {
+      if (!this.user()) return {};
+      const appliedDates = this.customDates();
+      return {
+        allActivityDates: this.period() === 'all',
+        activityFilters: {
+          period: this.period(), anchor: this.rangeAnchor() ?? undefined,
+          startDate: appliedDates?.startDate, endDate: appliedDates?.endDate,
+          sports: this.selectedSports(), tags: this.selectedTags(),
+          merged: this.includeMergedEvents(), untagged: this.untagged(),
+        },
+      };
+    });
     this.destroyRef.onDestroy(detachHistory);
     this.destroyRef.onDestroy(() => {
       this.generation += 1;
@@ -174,13 +184,17 @@ export class ActivitiesPageComponent implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const previousPeriod = this.period();
       const previousAnchor = this.rangeAnchor();
+      const ownerID = this.auth.currentUser?.uid;
+      const saved = ownerID && params.keys.length === 0
+        ? this.navigationHistory.getRestoredListState('activityFilters', ownerID) : undefined;
       const legacyWeek = params.get('view') === 'training-log';
-      const requestedPeriod = legacyWeek ? 'calendar-week' : this.periods.find(period => period.value === params.get('period'))?.value || this.defaultPeriod;
-      this.selectedTags.set(normalizeEventTagSuggestions(params.getAll('tag')));
-      this.untagged.set(params.get('untagged') === '1');
-      this.selectedSports.set(normalizeActivityExplorerSports(params.getAll('sport')));
-      this.includeMergedEvents.set(params.get('merged') === '1');
-      const customDates = requestedPeriod === 'custom' ? normalizeActivityExplorerCustomDates(params.get('start'), params.get('end')) : null;
+      const requestedPeriod = saved?.period ?? (legacyWeek ? 'calendar-week' : this.periods.find(period => period.value === params.get('period'))?.value || this.defaultPeriod);
+      this.selectedTags.set(normalizeEventTagSuggestions(saved?.tags ?? params.getAll('tag')));
+      this.untagged.set(saved?.untagged ?? (params.get('untagged') === '1'));
+      this.selectedSports.set(normalizeActivityExplorerSports(saved?.sports ?? params.getAll('sport')));
+      this.includeMergedEvents.set(saved?.merged ?? (params.get('merged') === '1'));
+      const customDates = requestedPeriod === 'custom'
+        ? normalizeActivityExplorerCustomDates(saved?.startDate ?? params.get('start'), saved?.endDate ?? params.get('end')) : null;
       const period = requestedPeriod === 'custom' && !customDates ? this.defaultPeriod : requestedPeriod;
       this.urlPeriod = period;
       if (period === 'all' && this.period() !== 'all' && !this.canRestoreAllDates()) {
@@ -188,7 +202,7 @@ export class ActivitiesPageComponent implements OnInit {
         return;
       }
       this.closeAllDatesWarning();
-      const anchor = params.get('anchor') || (period === 'calendar-week' ? params.get('week') : null);
+      const anchor = saved?.anchor ?? (params.get('anchor') || (period === 'calendar-week' ? params.get('week') : null));
       this.rangeAnchor.set(period !== 'custom' && period !== 'all' ? normalizeActivityExplorerCustomDates(anchor, anchor)?.startDate || null : null);
       const rangeChanged = previousAnchor !== this.rangeAnchor() || previousPeriod !== period || (period === 'custom'
         && (customDates?.startDate !== this.customDates()?.startDate || customDates?.endDate !== this.customDates()?.endDate));
@@ -554,7 +568,9 @@ export class ActivitiesPageComponent implements OnInit {
       { fieldPath: 'startDate', opStr: '<', value: range.end.getTime() },
     ] : [];
     let initial = true;
-    this.eventsSubscription = this.eventService.getEventSummariesBy(user, where, 'startDate', false, 0)
+    const options = this.navigationHistory.workspaceListReadOptions(user.uid);
+    this.eventsSubscription = (options ? this.eventService.getEventSummariesBy(user, where, 'startDate', false, 0, options)
+      : this.eventService.getEventSummariesBy(user, where, 'startDate', false, 0))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: events => {
