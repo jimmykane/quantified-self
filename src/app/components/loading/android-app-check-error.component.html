@@ -1,7 +1,10 @@
-<main class="qs-app-boot-screen" aria-labelledby="device-check-title">
-  <h1 class="qs-app-boot-brand" id="device-check-title">Couldn’t finish startup</h1>
-  <p role="status">Check your connection and try again.</p>
-  <button mat-stroked-button type="button" (click)="retry()" [disabled]="retrying()" [attr.aria-busy]="retrying()">
-    {{ retrying() ? 'Retrying…' : 'Retry' }}
-  </button>
+<main class="qs-app-boot-screen qs-device-startup" aria-labelledby="device-check-title">
+  <span class="qs-app-boot-brand">Quantified Self</span>
+  <div class="qs-device-startup-status">
+    <h1 class="qs-device-startup-title" id="device-check-title">{{ title }}</h1>
+    <p role="status">{{ retrying() ? 'Verifying this device…' : 'Check your connection and try again.' }}</p>
+    <button mat-flat-button class="qs-mat-primary" type="button" (click)="retry()" [disabled]="retrying()" [attr.aria-busy]="retrying()">
+      {{ retrying() ? 'Retrying…' : 'Retry' }}
+    </button>
+  </div>
 </main>

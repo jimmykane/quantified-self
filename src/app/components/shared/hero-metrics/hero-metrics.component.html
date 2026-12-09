@@ -1,4 +1,4 @@
-@if (isEmpty) {
+@if (isEmpty && !hideMissing) {
 @for (item of skeletonItems; track $index) {
 <div class="metric-item metric-item--skeleton">
     <span class="value skeleton-block skeleton-value"></span>
@@ -7,7 +7,7 @@
 }
 } @else {
 @for (metric of metrics; track $index) {
-<div class="metric-item">
+<div class="metric-item" [class.metric-item--missing]="hideMissing && (!metric.value || metric.value === '--')">
     <span class="value">
         {{ metric.value }}
         @if (metric.subValue) {

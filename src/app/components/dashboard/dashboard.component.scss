@@ -140,3 +140,13 @@ mat-divider {
 :host-context(.dark-theme) mat-divider {
     opacity: 0.2;
 }
+
+.dashboard-activity-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+
+  p { margin: 0; }
+}

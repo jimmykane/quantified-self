@@ -1146,12 +1146,11 @@ export class AppEventService implements OnDestroy {
       ...(streamTypes && streamTypes.length > 0 ? { streamTypes } : {}),
     };
 
-    const parseOptionsWithDownload = downloadFileOptions?.metadataCacheTtlMs === undefined
-      ? parseOptions
-      : {
-        ...parseOptions,
-        metadataCacheTtlMs: downloadFileOptions.metadataCacheTtlMs,
-      };
+    const parseOptionsWithDownload = {
+      ...parseOptions,
+      ...(downloadFileOptions?.metadataCacheTtlMs === undefined ? {} : { metadataCacheTtlMs: downloadFileOptions.metadataCacheTtlMs }),
+      ...(downloadFileOptions?.bypassCachedBytes ? { bypassCachedBytes: true } : {}),
+    };
 
     return from(this.originalFileHydrationService.parseEventFromOriginalFiles(event, parseOptionsWithDownload)).pipe(
       map((parseResult) => {

@@ -33,7 +33,6 @@ import {
 import {
   DataAltitude,
   DataDistance,
-  DataDuration,
   DataGPSAltitude,
   DataGrade,
   DataGradeSmooth,
@@ -66,7 +65,8 @@ import { getAppNonUnitBasedChartDataTypes } from '../../helpers/app-chart-data-t
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppUserUtilities } from '../../utils/app.user.utilities';
 import { AppHapticsService } from '../../services/app.haptics.service';
-import { resolveUnitAwareDisplayStat } from '@shared/unit-aware-display';
+import type { EventRead } from '@shared/event-read';
+import { RouteProgressService } from '../../services/route-progress.service';
 import { EventResolverData } from '../../resolvers/event.resolver';
 import {
   EVENT_DIVE_PROFILE_CHART_DATA_TYPES,
@@ -117,13 +117,19 @@ export class EventCardComponent implements OnInit {
   readonly progressiveDetails = this.route.snapshot.data?.['progressiveDetails'] === true;
   readonly privateSummary = signal<AppEventInterface | null>(null);
   readonly privateLoadState = signal<'record' | 'source' | 'ready' | 'unavailable' | 'record-error' | 'source-error'>('record');
-  readonly privateSummaryMetrics = computed(() => {
-    const summary = this.privateSummary();
-    if (!summary) return [];
-    return [[DataDuration.type, 'Duration'], [DataDistance.type, 'Distance']].flatMap(([type, label]) => {
-      const display = resolveUnitAwareDisplayStat(summary.getStat(type), this.userUnitSettings());
-      return display ? [{ label, value: display.value, subValue: display.unit }] : [];
-    });
+  private readonly navigationPreview = signal<EventRead | null>(null);
+  private readonly storedEvent = signal<AppEventInterface | null>(null);
+  readonly summaryPreview = computed(() => this.privateSummary() ?? this.navigationPreview());
+  readonly summaryEvent = computed(() => this.event() ?? this.storedEvent());
+  readonly summaryActivities = computed(() => this.event()
+    ? this.selectedActivitiesInstant()
+    : this.storedEvent()?.getActivities() ?? []);
+
+  private readonly routeProgress = inject(RouteProgressService);
+  private readonly trackSummaryRead = effect(onCleanup => {
+    if (this.progressiveDetails && this.privateLoadState() === 'record' && !this.privateSummary()) {
+      onCleanup(this.routeProgress.beginRead());
+    }
   });
   private readonly haptics = inject(AppHapticsService);
   private readonly retryPrivateRecord$ = new Subject<void>();
@@ -291,9 +297,11 @@ export class EventCardComponent implements OnInit {
     return !!(targetUID && user && targetUID === user.uid);
   });
 
+  private readonly trainingImpactEvent = computed(() => this.storedEvent() ?? this.event());
+
   private trainingImpactSource = computed(() => {
     const uid = this.currentUser()?.uid;
-    const event = this.event();
+    const event = this.trainingImpactEvent();
     return this.isOwner() && uid && event && !isBenchmarkEventForTrainingMetrics(event)
       ? this.trainingImpactService.watch(uid, [event])
       : of({ status: 'private', formPoints: null } as TrainingImpactSnapshotState);
@@ -305,7 +313,7 @@ export class EventCardComponent implements OnInit {
   );
 
   public trainingImpact = computed(() => {
-    const event = this.event();
+    const event = this.trainingImpactEvent();
     if (!event || !this.isOwner() || isBenchmarkEventForTrainingMetrics(event)) return null;
     const state = this.trainingImpactState();
     // Auth can identify the owner before the profile-backed impact stream hydrates.
@@ -445,12 +453,22 @@ export class EventCardComponent implements OnInit {
       switchMap(([{ ownerID, eventID }, viewer]) => {
         this.targetUserID.set(ownerID ?? '');
         this.privateSummary.set(null);
+        this.navigationPreview.set(null);
+        this.storedEvent.set(null);
         this.event.set(null);
         this.syncSelectedActivities([]);
         this.benchmarkAutoOpenAttemptedForEventID = null;
         if (!ownerID || !eventID || !viewer) {
           this.privateLoadState.set('unavailable');
           return EMPTY;
+        }
+
+        const info = this.router.currentNavigation?.()?.extras.info as {
+          activityPreview?: EventRead;
+          ownerID?: string;
+        } | undefined;
+        if (viewer.uid === ownerID && info?.ownerID === ownerID && info.activityPreview?.getID?.() === eventID) {
+          this.navigationPreview.set(info.activityPreview);
         }
 
         return this.retryPrivateRecord$.pipe(
@@ -471,7 +489,9 @@ export class EventCardComponent implements OnInit {
       viewerID,
       onEvent: summary => {
         this.privateSummary.set(summary);
+        this.navigationPreview.set(null);
         if (!summary) {
+          this.storedEvent.set(null);
           this.event.set(null);
           this.syncSelectedActivities([]);
           this.privateLoadState.set('unavailable');
@@ -481,6 +501,7 @@ export class EventCardComponent implements OnInit {
       timeout({ first: 15000 }),
       tap(event => {
         latest = event;
+        this.storedEvent.set(event);
         const current = this.event();
         if (!event || !current) return;
         const ids = this.selectedActivitiesInstant().map(activity => activity.getID());
@@ -504,11 +525,13 @@ export class EventCardComponent implements OnInit {
           return EMPTY;
         }
         return this.retryPrivateSource$.pipe(
-          startWith(undefined),
-          switchMap(() => {
+          map(() => true),
+          startWith(false),
+          switchMap(retry => {
             this.privateLoadState.set('source');
             return defer(() => this.eventService.attachStreamsToEventWithActivities(
-              owner, latest ?? event, this.getLiveStreamTypes(),
+              owner, latest ?? event, this.getLiveStreamTypes(), true, false, 'attach_source_data',
+              retry ? { metadataCacheTtlMs: 0, bypassCachedBytes: true } : undefined,
             )).pipe(
               tap(hydratedEvent => {
                 const hydrated = hydratedEvent as AppEventInterface;
@@ -533,8 +556,10 @@ export class EventCardComponent implements OnInit {
         this.logger.error('Could not load activity details', error);
         this.event.set(null);
         this.syncSelectedActivities([]);
+        this.navigationPreview.set(null);
         if (error?.code === 'permission-denied') {
           this.privateSummary.set(null);
+          this.storedEvent.set(null);
           this.privateLoadState.set('unavailable');
         } else if (this.privateLoadState() !== 'unavailable') {
           this.privateLoadState.set('record-error');

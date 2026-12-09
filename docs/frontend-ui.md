@@ -666,9 +666,10 @@ before loading history. The control owns menu-opening feedback; the owner owns c
 filter changes. Closing or clearing returns focus to the visible date button. Dashboard projects its merged toggle
 after Tags so visual and native keyboard order both remain Date, Sports, Tags, Merged activities.
 
-The shared events table uses skeleton cells beneath its existing column headings on the first load. Refreshes retain
-the same rows, selection and paginator until the owner completes its existing request, with one thin Material progress
-bar and a status outside the busy table region. Row actions and paging are disabled while those results are stale.
+The shared events table uses static skeleton cells beneath its existing column headings on the first load. Refreshes retain
+the same rows, selection, filter toolbar and paginator until the owner completes its existing request, with one thin Material
+progress bar and a status outside the busy table region. Dashboard places activity query errors below the filter toolbar so
+retrying keeps the filter controls in the same part of the page. Row actions and paging are disabled while those results are stale.
 The table defers input-driven row rebuilds and filter-context resets during that request; it does not retain a second
 event collection or start a query. Changing the viewer or target owner clears the retained rows immediately and waits
 for the new owner's event input before displaying data. Activities keeps the merged-control position during loading
@@ -680,6 +681,17 @@ after loading instead of changing the retained results, and deferred filter-cont
 Initial skeleton mounting defers the table's automatic tag-catalog lookup until ready input, so Calendar's empty/error
 branches do not add a catalog read. Owner changes clear old catalog choices immediately. Retained row action components
 close their open Material menus and disable their controls while the table is busy, without cancelling in-flight work.
+
+The app shell shows one progress bar under the toolbar when navigation takes 200 ms or longer. Router completion,
+cancellation or error clears the navigation wait. Activity and saved route details keep the bar active until their first
+record arrives or the initial read settles with an error. On private activity links from Dashboard, Activities or Calendar,
+an owner-matched row can supply known metrics to the same summary header while the record loads. This preview uses transient
+router navigation information and clears when the record arrives, access fails, or the activity changes.
+
+Activity and route details show stored stats as their records become available. The Activity header reserves space for its
+actions on wider screens so those actions can appear without moving the metrics. An inline status marks the separate map
+and chart load and offers Retry if the original file fails to load. Activity's source retry fetches fresh bytes before
+replacing the local file cache. Activity sharing uses its public resolver.
 
 Use `ActivityTypesMultiSelectComponent` for canonical sport catalogs with family shortcuts, selected aliases and
 locked choices; use `ActivityTypesFilterMenuComponent` for the equivalent compact toolbar trigger. Both delegate

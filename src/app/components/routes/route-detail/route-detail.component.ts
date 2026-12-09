@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, defer, distinctUntilChanged, EMPTY, firstValueFrom, map, of, shareReplay, startWith, Subject, switchMap, take, timeout } from 'rxjs';
@@ -14,6 +14,7 @@ import { FirestoreRouteJSON, OriginalRouteFileMetaData } from '@shared/app-route
 import { SharedModule } from '../../../modules/shared.module';
 import { AppAuthService } from '../../../authentication/app.auth.service';
 import { AppRouteHydrationService, ROUTE_DETAIL_STREAM_TYPES } from '../../../services/app.route-hydration.service';
+import { RouteProgressService } from '../../../services/route-progress.service';
 import { buildSuuntoServiceConnectionViewModel, SuuntoServiceConnectionViewModel } from '../../../helpers/suunto-service-connection.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppAnalyticsService } from '../../../services/app.analytics.service';
@@ -50,6 +51,7 @@ import {
   hasRouteDeliveryForService,
 } from '../../../helpers/route-provenance.helper';
 import { ConfirmationDialogComponent, ConfirmationDialogData } from '../../confirmation-dialog/confirmation-dialog.component';
+import { DetailLoadStatusComponent } from '../../loading/detail-load-status.component';
 import { RouteChartComponent } from '../route-chart/route-chart.component';
 import { RouteMapComponent } from '../route-map/route-map.component';
 import { RouteNameDialogComponent, RouteNameDialogData } from '../route-name-dialog/route-name-dialog.component';
@@ -71,7 +73,7 @@ interface RouteViewContext {
 @Component({
   selector: 'app-route-detail',
   standalone: true,
-  imports: [SharedModule, RouteMapComponent, RouteChartComponent],
+  imports: [SharedModule, RouteMapComponent, RouteChartComponent, DetailLoadStatusComponent],
   templateUrl: './route-detail.component.html',
   styleUrls: ['./route-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,6 +102,10 @@ export class RouteDetailComponent {
   private readonly hydration = inject(AppRouteHydrationService);
   private readonly retryLoad$ = new Subject<void>();
   readonly loadState = signal<'document' | 'source' | 'ready' | 'unavailable' | 'document-error' | 'source-error'>('document');
+  private readonly routeProgress = inject(RouteProgressService);
+  private readonly trackSummaryRead = effect(onCleanup => {
+    if (this.loadState() === 'document') onCleanup(this.routeProgress.beginRead());
+  });
 
   readonly routeDocument = signal<FirestoreRouteJSON | null>(null);
   readonly routeFile = signal<RouteFileInterface | null>(null);

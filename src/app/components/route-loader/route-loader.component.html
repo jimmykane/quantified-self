@@ -1,3 +1,3 @@
-@if (isLoading && !suppressed) {
+@if ((isLoading || destinationProgress.waitingForDestination()) && !suppressed) {
 <mat-progress-bar class="route-loading-bar" mode="indeterminate" aria-label="Loading page"></mat-progress-bar>
 }

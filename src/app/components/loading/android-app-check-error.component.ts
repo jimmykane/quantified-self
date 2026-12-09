@@ -1,7 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, InjectionToken, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppWindowService } from '../../services/app.window.service';
+
+export const ANDROID_STARTUP_ERROR_TITLE = new InjectionToken<string>('Android startup error title', {
+  providedIn: 'root',
+  factory: () => 'Couldn’t verify this device',
+});
 
 @Component({
   selector: 'app-root',
@@ -12,6 +17,7 @@ import { AppWindowService } from '../../services/app.window.service';
 export class AndroidAppCheckErrorComponent {
   private readonly window = inject(AppWindowService);
   private readonly haptics = inject(AppHapticsService);
+  readonly title = inject(ANDROID_STARTUP_ERROR_TITLE);
   readonly retrying = signal(false);
   private retryTimeout: ReturnType<typeof setTimeout> | undefined;
 

@@ -13,13 +13,12 @@
     </div>
   </header>
 
-  @if (loadState() === 'document') {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading saved route"></mat-progress-bar>
-  } @else if (loadState() === 'unavailable') {
+  @if (loadState() === 'unavailable') {
   <p role="status">This route is unavailable.</p>
   } @else if (loadState() === 'document-error') {
-  <p role="alert">Could not load the saved route.</p>
-  <button mat-stroked-button type="button" (click)="retryRouteDetails()">Try again</button>
+  <app-detail-load-status heading="Route summary" icon="route" [compact]="true" [failed]="true"
+    message="Could not load the saved route."
+    (retry)="retryRouteDetails()" />
   }
 
   @if (routeDocument()) {
@@ -118,11 +117,10 @@
   </section>
 
   }
-  @if (loadState() === 'source') {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading route map and charts"></mat-progress-bar>
-  } @else if (loadState() === 'source-error') {
-  <p role="alert">Could not load the route map and charts.</p>
-  <button mat-stroked-button type="button" [disabled]="reprocessing()" (click)="retryRouteDetails()">Try again</button>
+  @if (loadState() === 'source' || loadState() === 'source-error') {
+  <app-detail-load-status heading="Map and charts" [failed]="loadState() === 'source-error'"
+    [message]="loadState() === 'source-error' ? 'Could not load the route map and charts.' : 'Loading map and charts…'"
+    [retryDisabled]="reprocessing()" (retry)="retryRouteDetails()" />
   } @else if (routeFile()) {
   <section class="route-detail-section" aria-label="Route map">
     <app-route-map

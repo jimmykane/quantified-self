@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RouteProgressService } from '../../services/route-progress.service';
 import { RouteLoaderComponent } from './route-loader.component';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router, RouterEvent } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -61,6 +62,22 @@ describe('RouteLoaderComponent', () => {
         expect(fixture.nativeElement.querySelector('[aria-label="Loading page"]')).not.toBeNull();
     });
 
+    it('keeps the same bar mounted across activation until the destination read settles', () => {
+        routerEvents$.next(new NavigationStart(1, '/activity'));
+        fixture.detectChanges();
+        const bar = fixture.nativeElement.querySelector('.route-loading-bar');
+        expect(bar).not.toBeNull();
+
+        const release = TestBed.inject(RouteProgressService).beginRead();
+        routerEvents$.next(new NavigationEnd(1, '/activity', '/activity'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.route-loading-bar')).toBe(bar);
+
+        release();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.route-loading-bar')).toBeNull();
+    });
+
     it('should set isLoading to false on NavigationEnd', () => {
         // Start loading first
         component.isLoading = true;
@@ -99,7 +116,7 @@ describe('RouteLoaderComponent', () => {
             getCurrentNavigation: () => ({ id: 1, initialUrl: '/loading' })
         } as any;
 
-        const comp = new RouteLoaderComponent(mockRouter, document);
+        const comp = TestBed.runInInjectionContext(() => new RouteLoaderComponent(mockRouter, document));
         expect(comp.isLoading).toBe(true);
     });
 
@@ -110,7 +127,7 @@ describe('RouteLoaderComponent', () => {
             getCurrentNavigation: () => ({ id: 1, initialUrl: '/guides' })
         } as any;
 
-        const comp = new RouteLoaderComponent(mockRouter, document);
+        const comp = TestBed.runInInjectionContext(() => new RouteLoaderComponent(mockRouter, document));
 
         expect(comp.isLoading).toBe(false);
     });
@@ -122,7 +139,7 @@ describe('RouteLoaderComponent', () => {
             getCurrentNavigation: () => ({ id: 1, initialUrl: '/share/event/user-1/event-1' })
         } as any;
 
-        const comp = new RouteLoaderComponent(mockRouter, document);
+        const comp = TestBed.runInInjectionContext(() => new RouteLoaderComponent(mockRouter, document));
 
         expect(comp.isLoading).toBe(true);
     });
@@ -134,7 +151,7 @@ describe('RouteLoaderComponent', () => {
             events: events$.asObservable(),
             getCurrentNavigation: () => null
         } as any;
-        const comp = new RouteLoaderComponent(mockRouter, document);
+        const comp = TestBed.runInInjectionContext(() => new RouteLoaderComponent(mockRouter, document));
 
         events$.next(new NavigationStart(1, '/features'));
         expect(comp.isLoading).toBe(false);

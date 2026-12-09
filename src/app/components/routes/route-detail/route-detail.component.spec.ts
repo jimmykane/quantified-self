@@ -1286,6 +1286,10 @@ describe('RouteDetailComponent', () => {
     expect(template).not.toContain('class="segment-visible-header"');
     expect(template).not.toContain('id="route-map-heading"');
     expect(template).not.toContain('id="route-charts-heading"');
+    const sourceStatusIndex = template.indexOf('<app-detail-load-status heading="Map and charts"');
+    expect(sourceStatusIndex).toBeGreaterThan(template.indexOf('</app-summary-primary-info>'));
+    expect(sourceStatusIndex).toBeLessThan(mapIndex);
+    expect(template).toContain('[retryDisabled]="reprocessing()" (retry)="retryRouteDetails()"');
   });
 
   it('keeps route child components out of parent card wrappers', () => {

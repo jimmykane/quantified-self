@@ -8966,7 +8966,8 @@ statistics and end time as source fields for fingerprint validation. This avoids
 hydrated Sports Lib event. Impact validates saved active leg identities and fingerprints as well
 as the parent; the editor also refuses leg edits when a saved active leg is missing from the opened workout.
 
-Event details reuse their existing live hydrated legs, with no additional source query. For a selected Calendar
+Event details start Training impact from the saved event and its live leg metadata while the original file loads.
+The same impact read continues after stream hydration, with no additional source query. For a selected Calendar
 workout with parsed candidates, or legacy per-leg controls, the load reader opens a live owner-scoped child query
 only when hydrated legs are absent. The query is limited to 101 documents to enforce the 100-leg bound. It adds
 reads for the returned legs (or Firestore's empty-query minimum) and later changed documents while that selected

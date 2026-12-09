@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, Inject, Input, OnDestroy } from '@angular/core';
+import { Component, Inject, Input, OnDestroy, inject } from '@angular/core';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router } from '@angular/router';
+import { RouteProgressService } from '../../services/route-progress.service';
 import { Subscription } from 'rxjs';
 import {
     hasAngularServerContext,
@@ -17,6 +18,7 @@ import {
 export class RouteLoaderComponent implements OnDestroy {
     @Input() suppressed = false;
     public isLoading = false;
+    readonly destinationProgress = inject(RouteProgressService);
     private navigationId: number | null = null;
     private routerSubscription: Subscription;
     private suppressInitialSameDocumentNavigation: boolean;

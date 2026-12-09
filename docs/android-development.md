@@ -163,7 +163,7 @@ This command uses `~/.config/quantified-self/android-release/release.env` for th
 
 The command uses the phone's installed version code to choose a higher one, with `QS_RELEASE_VERSION_CODE` as a minimum. It verifies the APK locally, updates the existing installation in place, verifies the installed version, and opens it. If more than one device is connected, add `-- --device <serial>`. Use the separate distribution build for a first install or an APK intended for testers.
 
-The existing Firebase app registration and signing certificate are reused on each update. If device verification fails or takes too long at startup, tap **Retry** after checking the phone's connection. The app attempts verification again and resumes a valid saved sign-in session when verification succeeds.
+The existing Firebase app registration and signing certificate are reused on each update. The branded startup screen shows device verification in progress. If verification fails or startup stalls, the same surface shows **Retry**. The app attempts verification again and resumes a valid saved sign-in session when verification succeeds.
 
 ## Build a signed distribution APK
 

@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.detail-load-status {
+  display: grid;
+  gap: 8px;
+}
+
+h2 {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.detail-load-panel {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-block-size: var(--qs-detail-load-size, 56vh);
+  padding: 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+
+.detail-load-panel--compact {
+  min-block-size: 128px;
+}
+
+p {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+}

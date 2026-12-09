@@ -1284,7 +1284,7 @@ describe('DashboardComponent', () => {
         expect((component.events[1] as any).id).toBe('event2');
     });
 
-    it('shows the loading state while the profile refresh changes the activity query', () => {
+    it('keeps the Dashboard filters and rows mounted while the profile refresh changes the activity query', () => {
         const profile$ = new BehaviorSubject(mockUser);
         const nextQuery = new Subject<any[]>();
         mockAuthService.user$ = profile$;
@@ -1292,6 +1292,9 @@ describe('DashboardComponent', () => {
             .mockReturnValueOnce(nextQuery);
         fixture.detectChanges();
         expect(component.isLoading).toBe(false);
+        const table = fixture.nativeElement.querySelector('app-event-table');
+        const filters = fixture.nativeElement.querySelector('app-event-search');
+        const previousRows = component.events;
 
         profile$.next({
             ...mockUser,
@@ -1299,6 +1302,10 @@ describe('DashboardComponent', () => {
         } as AppUserInterface);
         expect(mockEventService.getEventSummariesBy).toHaveBeenCalledTimes(2);
         expect(component.isLoading).toBe(true);
+        fixture.detectChanges();
+        expect(component.events).toBe(previousRows);
+        expect(fixture.nativeElement.querySelector('app-event-table')).toBe(table);
+        expect(fixture.nativeElement.querySelector('app-event-search')).toBe(filters);
 
         nextQuery.next([{ id: 'new-event' }]);
         expect(component.isLoading).toBe(false);
