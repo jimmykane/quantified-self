@@ -9,7 +9,7 @@ import {
   androidArtifactDirectory, androidBuildDirectory, androidSdk, getAndroidDevice, inspectApk, mainActivity, nextAndroidUpdateVersion,
   packageIds, readInstalledAndroidVersion, resolveAndroidInputPath,
 } from './android-device.mjs';
-import { readReleaseInputs, signReleaseApk } from './android-release.mjs';
+import { readReleaseBuildInputs, readReleaseInputs, signReleaseApk } from './android-release.mjs';
 
 const tool = dirname(fileURLToPath(import.meta.url));
 const root = resolve(tool, '../..');
@@ -19,8 +19,9 @@ const { values } = parseArgs({ options: {
   update: { type: 'boolean' },
   device: { type: 'string' },
   'web-only': { type: 'boolean' },
+  unsigned: { type: 'boolean' },
 } });
-const { profile, install, update, device, 'web-only': webOnly } = values;
+const { profile, install, update, device, unsigned, 'web-only': webOnly } = values;
 if (![...Object.keys(packageIds), 'distribution'].includes(profile)) {
   throw new Error('Use --profile demo, --profile beta, or --profile distribution.');
 }
@@ -28,10 +29,18 @@ if (update && (profile !== 'distribution' || install || webOnly)) {
   throw new Error('Use --update with the distribution APK profile.');
 }
 if (install && webOnly) throw new Error('Choose an APK build for --install.');
-if (process.env.CI && profile !== 'demo') throw new Error('PR CI builds the demo APK.');
+if (unsigned && (profile !== 'distribution' || install || update || webOnly)) {
+  throw new Error('Use --unsigned only for a distribution APK without --install, --update or --web-only.');
+}
+const developPush = process.env.GITHUB_ACTIONS === 'true'
+  && process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF === 'refs/heads/develop';
+if (process.env.CI && profile !== 'demo' && !(unsigned && developPush)) {
+  throw new Error('CI can build a demo APK or an unsigned distribution APK on a develop push.');
+}
 if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('Android builds require Node 24.');
 
-const release = profile === 'distribution' && !webOnly ? readReleaseInputs(process.env, { useKeychain: update }) : null;
+const release = profile === 'distribution' && !webOnly
+  ? (unsigned ? readReleaseBuildInputs() : readReleaseInputs(process.env, { useKeychain: update })) : null;
 const packageName = release?.packageName ?? packageIds[profile];
 
 function run(command, args, cwd = root) {
@@ -127,12 +136,15 @@ function buildApk(web, webDir, buildMetadata, updateDevice, installedVersion) {
   ], android);
   const suffix = release ? '-unsigned' : '';
   const compiled = join(android, 'app/build/outputs/apk', profile, buildType, 'app-' + profile + '-' + buildType + suffix + '.apk');
-  const artifact = join(root, androidArtifactDirectory, profile);
-  const name = 'quantified-self-' + profile + '.apk';
+  const artifact = join(root, androidArtifactDirectory, profile + (unsigned ? '-unsigned' : ''));
+  const name = 'quantified-self-' + profile + (unsigned ? '-unsigned' : '') + '.apk';
   mkdirSync(artifact, { recursive: true });
   const apk = join(artifact, name);
   let signature;
-  if (release) {
+  if (unsigned) {
+    signature = { packageName, versionCode: release.versionCode };
+    copyFileSync(compiled, apk);
+  } else if (release) {
     const staging = mkdtempSync(join(artifact, '.signing-'));
     try {
       const signed = join(staging, name);
