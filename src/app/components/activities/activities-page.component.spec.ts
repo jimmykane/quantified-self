@@ -1123,7 +1123,7 @@ describe('ActivitiesPageComponent', () => {
     const placeholders = root.querySelectorAll('.activity-table-skeleton-row');
     expect(placeholders).toHaveLength(4);
     for (const row of placeholders) expect(row.querySelectorAll('.activity-table-skeleton')).toHaveLength(table.displayedColumns.length);
-    expect(root.querySelectorAll('mat-progress-bar')).toHaveLength(1);
+    expect(root.querySelector('mat-progress-bar')).toBeNull();
     expect(root.querySelector('mat-spinner, app-loading-overlay, app-shade')).toBeNull();
     expect(root.querySelector('table[mat-table]')?.hasAttribute('inert')).toBe(true);
     expect(root.querySelector('.table-wrapper')?.hasAttribute('inert')).toBe(false);
@@ -1154,6 +1154,7 @@ describe('ActivitiesPageComponent', () => {
     expect(root.querySelector('.activity-table-loading-status')?.textContent).toContain('Updating activities');
     expect(root.querySelector('.activity-table-loading-status')?.textContent).toContain('Showing previous results');
     expect(root.querySelectorAll('mat-progress-bar')).toHaveLength(1);
+    expect(root.querySelector('mat-progress-bar')?.getAttribute('aria-label')).toBe('Updating activities');
     const clearSearch = root.querySelector<HTMLButtonElement>('.table-search-clear');
     expect(clearSearch.disabled).toBe(true);
     clearSearch.click();
