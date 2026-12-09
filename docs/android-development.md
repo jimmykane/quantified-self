@@ -2,7 +2,7 @@
 
 The native project lives in `android/` and uses the root `capacitor.config.json`. Build, provisioning, and synthetic demo scripts live in `tools/android/` with their own Node dependencies.
 
-The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK runs the full Angular app against the hosted `quantified-self-io` Firebase project. The two apps install side by side. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
+The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK runs the full Angular app against the hosted `quantified-self-io` Firebase project. The demo and debug beta apps install side by side. The signed distribution build can update an existing release installation on a connected phone. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
 
 ## Start the demo backend
 
@@ -150,6 +150,20 @@ npm run firebase -- deploy --only firestore:rules,functions:sendTestPushNotifica
 With a separately approved live test, verify a single backgrounded Android alert and tap through to Notifications.
 Also verify permission denial, web disable, sign-out and switch behavior before using the Android transport for
 additional notification categories.
+
+## Update the signed APK on a connected phone
+
+With Node 24, the Android SDK, and an authorized ADB connection, run from the worktree you want to test:
+
+```sh
+npm --prefix tools/android run android:update
+```
+
+This command uses `~/.config/quantified-self/android-release/release.env` for the [existing signing and Firebase inputs](#signing-and-firebase-inputs). On macOS, when the profile has no password file, the command uses the **Quantified Self Android release signing** Keychain item (service `io.quantifiedself.app.android-release-signing`). macOS may ask you to allow access to that item. The password goes directly to the signer in memory. Keep the profile and keys outside Git checkouts.
+
+The command uses the phone's installed version code to choose a higher one, with `QS_RELEASE_VERSION_CODE` as a minimum. It verifies the APK locally, updates the existing installation in place, verifies the installed version, and opens it. If more than one device is connected, add `-- --device <serial>`. Use the separate distribution build for a first install or an APK intended for testers.
+
+The existing Firebase app registration and signing certificate are reused on each update. If device verification fails or takes too long at startup, tap **Retry** after checking the phone's connection. The app attempts verification again and resumes a valid saved sign-in session when verification succeeds.
 
 ## Build a signed distribution APK
 

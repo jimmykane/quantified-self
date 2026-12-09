@@ -9,6 +9,7 @@ import { isAndroidBeta } from '../../environments/android-beta-profile';
 export { isAndroidBeta } from '../../environments/android-beta-profile';
 
 let androidAppCheck: AppCheck | undefined;
+const startupAppCheckTimeoutMs = 20_000;
 
 type NativeResult = Record<string, unknown>;
 type ListenerHandle = { remove(): Promise<void> };
@@ -71,12 +72,18 @@ export async function prepareAndroidBeta(): Promise<void> {
     }),
     isTokenAutoRefreshEnabled: true,
   });
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     performance.mark?.('qs-startup:device-check-start');
-    await getToken(appCheck, true);
+    const deadline = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => reject(new Error('Device verification timed out.')), startupAppCheckTimeoutMs);
+    });
+    await Promise.race([getToken(appCheck, true), deadline]);
     performance.mark?.('qs-startup:device-check-ready');
   } catch {
-    throw Object.assign(new Error('Android Firebase App Check setup required.'), { code: 'android-beta/app-check' });
+    throw Object.assign(new Error('Android device verification failed.'), { code: 'android-beta/app-check' });
+  } finally {
+    clearTimeout(timeout);
   }
   androidAppCheck = appCheck;
 

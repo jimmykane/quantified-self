@@ -59,6 +59,10 @@
     "environment": "angular",
     "reason": "Compiles a directive host with TestBed to verify host class bindings, afterNextRender viewport handling, SSR behavior and DestroyRef teardown."
   },
+  "src/app/components/loading/android-app-check-error.component.spec.ts": {
+    "environment": "angular",
+    "reason": "Renders the startup screen and real Material Retry button with TestBed to verify its accessible status, pending state, and haptic feedback."
+  },
   "src/app/components/notification-offer/notification-offer.component.spec.ts": {
     "environment": "angular",
     "reason": "Compiles dashboard and tray offer templates with Material controls, reactive permission/preference state, async click handling, account changes and haptics."

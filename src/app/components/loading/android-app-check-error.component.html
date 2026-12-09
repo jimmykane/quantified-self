@@ -1,0 +1,7 @@
+<main class="qs-app-boot-screen" aria-labelledby="device-check-title">
+  <h1 class="qs-app-boot-brand" id="device-check-title">Device verification failed</h1>
+  <p role="status">Check your connection and try again.</p>
+  <button mat-stroked-button type="button" (click)="retry()" [disabled]="retrying()" [attr.aria-busy]="retrying()">
+    {{ retrying() ? 'Retrying…' : 'Retry' }}
+  </button>
+</main>
