@@ -472,14 +472,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    position: relative;
 
-    mat-icon,
     mat-spinner {
-        width: 20px;
-        height: 20px;
-        font-size: 20px;
+        position: absolute;
     }
+}
+
+.settings-save-button-label--hidden {
+    visibility: hidden;
 }
 
 @container (max-width: 539px) {
@@ -496,16 +497,16 @@
 
 @include bp.max-768 {
     .settings-content {
-        padding-inline: 16px;
+        --settings-gutter: 16px;
+        padding: 24px var(--settings-gutter);
+    }
+
+    .settings-content--has-save-bar {
+        padding-bottom: 0;
     }
 
     .settings-profile-shell {
         padding: 0;
-    }
-
-    .settings-content {
-        padding-top: 24px;
-        padding-bottom: 24px;
     }
 
     .settings-overview {
@@ -567,11 +568,17 @@
     .settings-save-bar {
         flex-wrap: wrap;
         gap: 12px;
+        margin-inline: calc(-1 * var(--settings-gutter));
+        padding-inline: var(--settings-gutter);
+
+        button {
+            min-height: 48px;
+        }
     }
 
     .settings-save-status {
         min-width: 0;
-        flex-basis: 120px;
+        flex-basis: max-content;
     }
 }
 

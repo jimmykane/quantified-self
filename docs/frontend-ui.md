@@ -576,6 +576,8 @@ is an explicit button action and is blocked during saving. The overview is inert
 loading shade cannot leave keyboard edits available; save progress remains outside that inert region.
 The sticky Save changes bar appears only while the form is dirty or saving and applies edited fields across sections. It remains
 available across section switches, uses the theme surface and safe-area padding, and reports failures without discarding edits.
+On phones the footer surface spans the viewport, with the status and the label-only button aligned to the Settings gutters.
+Long statuses wrap above the action when they need more space. The desktop footer stays within the Settings column.
 Save notifications appear above the footer so an immediate retry or another edit can use the button.
 The settings write merges edited fields to preserve other preferences saved concurrently. Presets edit their full unit bundle,
 and coupled fields such as event chart line continuity are saved together.

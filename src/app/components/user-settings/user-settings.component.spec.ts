@@ -740,8 +740,10 @@ describe('UserSettingsComponent', () => {
         component.userSettingsFormGroup.markAsDirty();
         fixture.detectChanges();
         const buttons = Array.from(fixture.nativeElement.querySelectorAll('form button')) as HTMLButtonElement[];
-        expect(buttons.filter(button => button.type === 'submit'))
-            .toEqual([fixture.nativeElement.querySelector('.settings-save-bar button')]);
+        const saveButton = fixture.nativeElement.querySelector('.settings-save-bar button') as HTMLButtonElement;
+        expect(buttons.filter(button => button.type === 'submit')).toEqual([saveButton]);
+        expect(saveButton.textContent.trim()).toBe('Save changes');
+        expect(saveButton.querySelector('mat-icon')).toBeNull();
         const deleteButton = buttons.find(button => button.textContent?.includes('Delete account…'))!;
         expect(deleteButton.type).toBe('button');
     });
@@ -763,7 +765,10 @@ describe('UserSettingsComponent', () => {
         const deleteButton = fixture.nativeElement.querySelector('#settings-data-management-content button') as HTMLButtonElement;
         expect(overview.hasAttribute('inert')).toBe(true);
         expect(deleteButton.disabled).toBe(true);
-        expect(fixture.nativeElement.querySelector('.settings-save-bar mat-spinner')).toBeTruthy();
+        const saveButton = fixture.nativeElement.querySelector('.settings-save-bar button') as HTMLButtonElement;
+        expect(saveButton.disabled).toBe(true);
+        expect(saveButton.getAttribute('aria-label')).toBe('Saving changes');
+        expect(saveButton.querySelector('mat-spinner')).toBeTruthy();
         deleteButton.click();
         component.deleteUser(new Event('click'));
         expect(TestBed.inject(MatDialog).open).not.toHaveBeenCalled();
@@ -775,6 +780,8 @@ describe('UserSettingsComponent', () => {
         expect(deleteButton.disabled).toBe(false);
         expect(name.value).toBe('Pending name');
         expect(name.dirty).toBe(fail);
+        expect(fixture.nativeElement.querySelector('.settings-content').classList.contains('settings-content--has-save-bar'))
+            .toBe(fail);
     });
 
     it('keeps subsection headings beneath their group and disclosure headings', async () => {

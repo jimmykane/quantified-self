@@ -1,5 +1,7 @@
 <div class="settings-container">
-  <main class="settings-content" aria-labelledby="settings-page-title">
+  @let showSaveBar = userSettingsFormGroup.dirty || isSaving;
+  <main class="settings-content" [class.settings-content--has-save-bar]="showSaveBar"
+    aria-labelledby="settings-page-title">
     <app-loading-overlay
       [isLoading]="isSaving || isDeleting"
       [hasError]="!!errorDeleting"
@@ -88,7 +90,7 @@
           }
         </div>
 
-        @if (userSettingsFormGroup.dirty || isSaving) {
+        @if (showSaveBar) {
         <footer class="settings-save-bar">
           <span class="settings-save-status" [class.settings-save-status--error]="!!errorSaving"
             [attr.role]="errorSaving ? 'alert' : 'status'" [attr.aria-live]="errorSaving ? 'assertive' : 'polite'">
@@ -98,14 +100,13 @@
             @else { Unsaved changes }
           </span>
           <button mat-flat-button type="submit" class="qs-mat-primary"
+            [attr.aria-label]="isSaving ? 'Saving changes' : null"
             [disabled]="isSaving || isDeleting || !userSettingsFormGroup.dirty || userSettingsFormGroup.invalid">
             <span class="settings-save-button-content">
+              <span [class.settings-save-button-label--hidden]="isSaving">Save changes</span>
               @if (isSaving) {
-              <mat-spinner diameter="20" aria-label="Saving changes"></mat-spinner>
-              } @else {
-              <mat-icon aria-hidden="true">save</mat-icon>
+              <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
               }
-              <span>Save changes</span>
             </span>
           </button>
         </footer>
