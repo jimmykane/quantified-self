@@ -1,8 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, NavigationEnd, provideRouter, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, filter, firstValueFrom, of, Subject } from 'rxjs';
@@ -11,7 +11,8 @@ import { publicLayoutRoutes, routes } from '../app.routing.module';
 import { DashboardComponent } from '../components/dashboard/dashboard.component';
 import { UserComponent } from '../components/user/user.component';
 import type { AppUserInterface } from '../models/app-user.interface';
-import { eventResolver, EventResolverData } from '../resolvers/event.resolver';
+import { eventResolver } from '../resolvers/event.resolver';
+import { REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES } from '../shared/policy-consent-fields';
 import { AppAnalyticsService } from '../services/app.analytics.service';
 import { AppEventService } from '../services/app.event.service';
 import { AppHapticsService } from '../services/app.haptics.service';
@@ -27,15 +28,17 @@ import { AppAuthService } from './app.auth.service';
 class PublicLayoutStub {}
 
 @Component({ selector: 'app-test-share-page', template: 'Public share' })
-class SharePageStub {
-  readonly resolved: EventResolverData = inject(ActivatedRoute).snapshot.data.event;
-}
+class SharePageStub {}
 
 @Component({ selector: 'app-test-login-page', template: 'Login' })
 class LoginPageStub {}
 
 function setup(signedIn = true) {
   const viewer = new User('viewer') as AppUserInterface;
+  for (const control of REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES) {
+    Object.assign(viewer, { [control.replace(/^accept/, 'accepted')]: true });
+  }
+  viewer.onboardingCompleted = true;
   viewer.settings = {
     appSettings: {}, dashboardSettings: { dateRange: 0, activityTypes: [], tableSettings: {} },
     chartSettings: { showAllData: false }, unitSettings: { startOfTheWeek: 1 },
@@ -49,6 +52,8 @@ function setup(signedIn = true) {
   const eventRead = vi.fn(() => of(event));
   const snackBar = { open: vi.fn() };
   const privateEventRoute = routes.find(route => route.path === 'user/:userID/event/:eventID')!;
+  const privateEventChildren = [{ path: '', component: SharePageStub, resolve: { event: eventResolver } }];
+  const loadPrivateEvent = vi.fn(() => of(privateEventChildren));
   const publicShares = publicLayoutRoutes.filter(route => route.path?.startsWith('share/'))
     .map(route => ({
       ...route,
@@ -61,7 +66,7 @@ function setup(signedIn = true) {
       provideRouter([
         { path: 'dashboard', component: DashboardComponent },
         { path: 'settings', component: UserComponent },
-        { ...privateEventRoute, loadChildren: undefined, component: SharePageStub },
+        { ...privateEventRoute, loadChildren: loadPrivateEvent },
         { path: 'login', component: LoginPageStub },
         { path: '', component: PublicLayoutStub, children: publicShares },
       ]),
@@ -74,6 +79,8 @@ function setup(signedIn = true) {
       } },
       { provide: AppUserService, useValue: {
         profileReadState$,
+        hasIncompleteProfileReads: () => false,
+        hasPaidAccessSignal: () => false,
         watchHasAnyActivityServiceConnection: () => of(false),
         watchActivityServiceConnectionState: () => of({}),
         watchSuuntoServiceConnectionView: () => of({ reconnectRequired: false }),
@@ -93,7 +100,7 @@ function setup(signedIn = true) {
   TestBed.overrideTemplate(UserComponent, 'Settings');
 
   return {
-    authState$, event, eventRead, profileReadState$, snackBar, viewer, user$,
+    authState$, event, eventRead, loadPrivateEvent, privateEventChildren, profileReadState$, snackBar, viewer, user$,
     failProfile() {
       profileReadState$.next({ status: 'error', uid: viewer.uid, code: 'unavailable' });
       user$.next(null);
@@ -165,6 +172,79 @@ describe('Session changes during navigation', () => {
     await login;
 
     expect(router.parseUrl(router.url).queryParams.returnUrl).toBe(dashboardUrl);
+  });
+
+  it('cancels a protected activity that was still loading when the Firebase session expired', async () => {
+    const { authState$, event, eventRead } = setup();
+    const pending = new Subject<typeof event>();
+    const requested = new Subject<void>();
+    eventRead.mockImplementationOnce(() => {
+      requested.next();
+      return pending;
+    });
+    await RouterTestingHarness.create('/dashboard');
+    const router = TestBed.inject(Router);
+    const privateUrl = '/user/viewer/event/private-event?tab=charts';
+    const loading = firstValueFrom(requested);
+    const opening = router.navigateByUrl(privateUrl);
+    await loading;
+
+    const login = waitForLogin(router);
+    authState$.next(null);
+    pending.next(event);
+    expect(await opening).toBe(false);
+    await login;
+
+    expect(router.parseUrl(router.url).queryParams.returnUrl).toBe(privateUrl);
+  });
+
+  it('handles session expiry between the route guard and lazy private activity recognition', async () => {
+    const { authState$, eventRead, loadPrivateEvent, privateEventChildren } = setup();
+    const pending = new Subject<typeof privateEventChildren>();
+    const requested = new Subject<void>();
+    loadPrivateEvent.mockImplementationOnce(() => {
+      requested.next();
+      return pending;
+    });
+    await RouterTestingHarness.create('/dashboard');
+    const router = TestBed.inject(Router);
+    const privateUrl = '/user/viewer/event/private-event#charts';
+    const loading = firstValueFrom(requested);
+    const opening = router.navigateByUrl(privateUrl);
+    await loading;
+
+    const login = waitForLogin(router);
+    authState$.next(null);
+    pending.next(privateEventChildren);
+    pending.complete();
+    expect(await opening).toBe(false);
+    await login;
+
+    expect(router.parseUrl(router.url).queryParams.returnUrl).toBe(privateUrl);
+    expect(eventRead).not.toHaveBeenCalled();
+  });
+
+  it('lets a pending public comparison finish when the Firebase session expires', async () => {
+    const { authState$, event, eventRead, user$ } = setup();
+    const pending = new Subject<typeof event>();
+    const requested = new Subject<void>();
+    eventRead.mockImplementationOnce(() => {
+      requested.next();
+      return pending;
+    });
+    await RouterTestingHarness.create('/settings');
+    const router = TestBed.inject(Router);
+    const loading = firstValueFrom(requested);
+    const shareUrl = '/share/comparison/owner/public-event';
+    const opening = router.navigateByUrl(shareUrl);
+    await loading;
+
+    authState$.next(null);
+    user$.next(null);
+    pending.next(event);
+
+    expect(await opening).toBe(true);
+    expect(router.url).toBe(shareUrl);
   });
 
   it('keeps Settings active during profile loading and preserves its URL for account recovery', async () => {

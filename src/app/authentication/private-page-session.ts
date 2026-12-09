@@ -1,9 +1,10 @@
 import { inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, Router } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, Router, RoutesRecognized } from '@angular/router';
 import { asapScheduler, combineLatest, distinctUntilChanged, filter, map, observeOn, startWith } from 'rxjs';
 import { AppUserService, isActionableProfileReadState } from '../services/app.user.service';
 import { LoggerService } from '../services/logger.service';
+import { authGuard } from './app.auth.guard';
 import { AppAuthService } from './app.auth.service';
 
 /** Recover session access while this protected page is still active. */
@@ -12,6 +13,11 @@ export function watchPrivatePageSession(onSignOut?: () => void): void {
   const users = inject(AppUserService);
   const router = inject(Router);
   const logger = inject(LoggerService);
+  const protectedTarget$ = router.events.pipe(
+    filter((event): event is RoutesRecognized => event instanceof RoutesRecognized
+      && event.state.root.firstChild?.routeConfig?.canMatch?.includes(authGuard) === true),
+    startWith(null),
+  );
   const settledNavigation$ = router.events.pipe(
     filter(event => event instanceof NavigationEnd || event instanceof NavigationCancel
       || event instanceof NavigationError || event instanceof NavigationSkipped),
@@ -25,9 +31,14 @@ export function watchPrivatePageSession(onSignOut?: () => void): void {
     auth.user$.pipe(startWith(null)),
     users.profileReadState$,
     settledNavigation$,
+    protectedTarget$,
   ]).pipe(
-    // Resolvers can keep this page mounted while the next page is loading.
-    filter(() => !router.currentNavigation()),
+    filter(([, , , , protectedTarget]) => {
+      const active = router.currentNavigation();
+      // Let public destinations finish. A recognized private destination may
+      // have already passed its guard and still be waiting on a resolver.
+      return !active || active.id === protectedTarget?.id;
+    }),
     map(([session, profile, readState]) => {
       if (!session) return 'signed-out';
       if (profile?.uid !== session.uid && 'uid' in readState && readState.uid === session.uid
@@ -40,7 +51,8 @@ export function watchPrivatePageSession(onSignOut?: () => void): void {
     filter(reason => reason !== null),
     takeUntilDestroyed(),
   ).subscribe(reason => {
-    void router.navigate(['/login'], { queryParams: { returnUrl: router.url } })
+    const returnUrl = router.currentNavigation()?.finalUrl?.toString() ?? router.url;
+    void router.navigate(['/login'], { queryParams: { returnUrl } })
       .catch(error => logger.error('[PrivatePageSession] Login navigation failed', error))
       .finally(() => {
         if (reason === 'signed-out') onSignOut?.();
