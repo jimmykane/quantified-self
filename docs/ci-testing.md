@@ -251,16 +251,20 @@ A successful production Hosting run removes that label once the deployed revisio
 merge commit. Keep commit ancestry when promoting `develop` to `main`. Track tickets that also require Functions,
 rules, data work, or other rollout steps separately.
 
-The tracking workflow runs independently of deployment and tagging. It previews changes until the repository
+The tracking workflow runs independently of deployment and tagging. Merge tracking runs after a fast-forward push
+to `develop` and checks each merged PR whose merge commit landed in that push. It uses the script from the pushed
+revision. Release tracking still uses the script from `main`. GitHub stops loading the old pull-request-close
+trigger once this workflow update reaches `main`.
+
+Issue updates use the repository's built-in Actions token. The workflow previews changes until the repository
 variable `QS_HOSTING_TICKET_TRACKING_WRITES` is set to `true`. Keep **Item closed → Done** enabled on the board.
-Issue updates use the repository's built-in Actions token. The workflow loads its script from `main`,
-so it starts tracking once that branch contains the automation.
 
 Run either phase locally with Node 22 and GitHub CLI authentication. Use the production workflow's run ID for a
-release preview.
+release preview. To preview a missed `develop` push, supply the full commit SHAs from before and after the push.
 
 ```bash
 node tools/hosting-ticket-tracking.mjs merge --pr "$pr_number"
+node tools/hosting-ticket-tracking.mjs merge-push --before "$before_sha" --after "$after_sha"
 node tools/hosting-ticket-tracking.mjs release --run "$production_run_id"
 ```
 
