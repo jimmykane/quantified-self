@@ -8,6 +8,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AppAuthService } from '../../authentication/app.auth.service';
+import { watchPrivatePageSession } from '../../authentication/private-page-session';
 import {
   AppAppSettingsInterface,
   AppDashboardEventTableFiltersInterface,
@@ -152,6 +153,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private userService: AppUserService,
     protected route: ActivatedRoute,
     private snackBar: MatSnackBar) {
+    watchPrivatePageSession();
     this.refreshEventTableDates();
     afterNextRender(() => {
       const clock = globalThis.setInterval(() => this.refreshEventTableDates(), 60_000);
@@ -251,12 +253,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.isLoading = true;
       }
 
-      // Get the user
       if (!user) {
-        void this.router.navigate(['login'])
-          .catch((error) => {
-            this.logger.error('[DashboardComponent] Failed to navigate to login after sign-out', error);
-          });
         return of({ user: null, events: null });
       }
 
