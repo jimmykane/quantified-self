@@ -2,7 +2,30 @@
 
 
 
-  @if (!event() && isPublicShare()) {
+  @if (!event() && progressiveDetails) {
+  <app-page-header [title]="privateSummary()?.name || 'Activity details'" titleId="activity-details-loading-title" />
+  @if (privateSummary(); as summary) {
+  <app-summary-primary-info [startDate]="summary.startDate" [metrics]="privateSummaryMetrics()" />
+  }
+  @switch (privateLoadState()) {
+    @case ('unavailable') {
+    <p role="status">This activity is unavailable.</p>
+    <a mat-button routerLink="/activities">Activities</a>
+    }
+    @case ('record-error') {
+    <p role="alert">Could not load the activity.</p>
+    <button mat-stroked-button type="button" (click)="retryPrivateDetails()">Try again</button>
+    }
+    @case ('source-error') {
+    <p role="alert">Could not load the activity map and charts.</p>
+    <button mat-stroked-button type="button" (click)="retryPrivateDetails()">Try again</button>
+    }
+    @default {
+    <mat-progress-bar mode="indeterminate"
+      [attr.aria-label]="privateSummary() ? 'Loading activity map and charts' : 'Loading activity details'" />
+    }
+  }
+  } @else if (!event() && isPublicShare()) {
   <mat-card class="shared-event-state">
     <mat-card-content>
       <mat-icon>link_off</mat-icon>

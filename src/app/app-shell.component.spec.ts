@@ -1277,7 +1277,7 @@ describe('AppShellComponent', () => {
             expect(shellScroller.scrollLeft).toBe(0);
         }
         expect(component.headerHidden).toBe(false);
-        expect(scrollSpy).toHaveBeenCalled();
+        expect(scrollSpy).not.toHaveBeenCalled();
     });
 
     it('should trigger haptics for imperative navigations after initial navigation', () => {

@@ -20,7 +20,7 @@ import {
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime } from 'rxjs/operators';
-import { firstValueFrom, of, Subscription, switchMap } from 'rxjs';
+import { catchError, combineLatest, defer, distinctUntilChanged, EMPTY, firstValueFrom, map, of, startWith, Subject, Subscription, switchMap, tap, timeout } from 'rxjs';
 
 import { ActivityInterface } from '@sports-alliance/sports-lib';
 import { AppEventInterface, BenchmarkResult, getBenchmarkPairKey } from '@shared/app-event.interface';
@@ -31,7 +31,13 @@ import {
   XAxisTypes
 } from '@sports-alliance/sports-lib';
 import {
+  DataAltitude,
   DataDistance,
+  DataDuration,
+  DataGPSAltitude,
+  DataGrade,
+  DataGradeSmooth,
+  DataStrydAltitude,
   DataGradeAdjustedSpeed,
   DataIBI,
   DataLatitudeDegrees,
@@ -47,7 +53,7 @@ import { LoggerService } from '../../services/logger.service';
 import { AppEventService } from '../../services/app.event.service';
 import { shouldRenderIntensityZonesChart } from '../../helpers/intensity-zones-chart-data-helper';
 import { PerformanceCurveDataService } from '../../services/performance-curve-data.service';
-import { reconcileEventDetailsLiveUpdate } from '../../utils/event-live-reconcile';
+import { eventSourceVersion, reconcileEventDetailsLiveUpdate } from '../../utils/event-live-reconcile';
 import { hasEventChartableData } from '../../helpers/event-echarts-data.helper';
 import { resolveEventChartXAxisType } from '../../helpers/event-echarts-xaxis.helper';
 import { hasVisibleEventLaps } from '../../helpers/event-lap-type.helper';
@@ -59,6 +65,8 @@ import { getBenchmarkRRIntervalSource, hasBenchmarkRRStats } from '../../helpers
 import { getAppNonUnitBasedChartDataTypes } from '../../helpers/app-chart-data-types.helper';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppUserUtilities } from '../../utils/app.user.utilities';
+import { AppHapticsService } from '../../services/app.haptics.service';
+import { resolveUnitAwareDisplayStat } from '@shared/unit-aware-display';
 import { EventResolverData } from '../../resolvers/event.resolver';
 import {
   EVENT_DIVE_PROFILE_CHART_DATA_TYPES,
@@ -106,6 +114,20 @@ export class EventCardComponent implements OnInit {
   public isPublicShare = signal<boolean>(false);
   public shareKind = signal<'event' | 'comparison'>('event');
   public loadError = signal<EventResolverData['loadError'] | null>(null);
+  readonly progressiveDetails = this.route.snapshot.data?.['progressiveDetails'] === true;
+  readonly privateSummary = signal<AppEventInterface | null>(null);
+  readonly privateLoadState = signal<'record' | 'source' | 'ready' | 'unavailable' | 'record-error' | 'source-error'>('record');
+  readonly privateSummaryMetrics = computed(() => {
+    const summary = this.privateSummary();
+    if (!summary) return [];
+    return [[DataDuration.type, 'Duration'], [DataDistance.type, 'Distance']].flatMap(([type, label]) => {
+      const display = resolveUnitAwareDisplayStat(summary.getStat(type), this.userUnitSettings());
+      return display ? [{ label, value: display.value, subValue: display.unit }] : [];
+    });
+  });
+  private readonly haptics = inject(AppHapticsService);
+  private readonly retryPrivateRecord$ = new Subject<void>();
+  private readonly retryPrivateSource$ = new Subject<void>();
   private publicViewerUser = signal<User | null>(null);
   private liveSyncSubscription: Subscription | null = null;
   private liveSyncRouteKey: string | null = null;
@@ -338,6 +360,11 @@ export class EventCardComponent implements OnInit {
         this.selectedActivitiesDebounced.set([...change.source.selected]);
       });
 
+    if (this.progressiveDetails) {
+      this.connectPrivateDetails();
+      return;
+    }
+
     // Route data subscription
     this.route.data
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -394,6 +421,127 @@ export class EventCardComponent implements OnInit {
         this.syncPublicViewerUser();
         this.maybeOpenBenchmarkFromQuery();
       });
+  }
+
+  retryPrivateDetails(): void {
+    const state = this.privateLoadState();
+    if (state !== 'record-error' && state !== 'source-error') return;
+    this.haptics.selection();
+    (state === 'record-error' ? this.retryPrivateRecord$ : this.retryPrivateSource$).next();
+  }
+
+  private connectPrivateDetails(): void {
+    const location$ = this.route.paramMap.pipe(
+      map(params => ({ ownerID: params.get('userID'), eventID: params.get('eventID') })),
+      distinctUntilChanged((first, second) => first.ownerID === second.ownerID && first.eventID === second.eventID),
+    );
+    const viewer$ = combineLatest([this.authService.authState$, this.authService.user$]).pipe(
+      map(([account, profile]) => account?.uid === profile?.uid ? profile : null),
+      tap(user => this.currentUser.set(user)),
+      distinctUntilChanged((first, second) => first?.uid === second?.uid),
+    );
+
+    combineLatest([location$, viewer$]).pipe(
+      switchMap(([{ ownerID, eventID }, viewer]) => {
+        this.targetUserID.set(ownerID ?? '');
+        this.privateSummary.set(null);
+        this.event.set(null);
+        this.syncSelectedActivities([]);
+        this.benchmarkAutoOpenAttemptedForEventID = null;
+        if (!ownerID || !eventID || !viewer) {
+          this.privateLoadState.set('unavailable');
+          return EMPTY;
+        }
+
+        return this.retryPrivateRecord$.pipe(
+          startWith(undefined),
+          switchMap(() => this.watchPrivateDetails(ownerID, eventID, viewer.uid)),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe();
+  }
+
+  private watchPrivateDetails(ownerID: string, eventID: string, viewerID: string) {
+    this.privateLoadState.set('record');
+    let latest: AppEventInterface | null = null;
+    let selectedIDs: string[] | undefined;
+    const owner = new User(ownerID);
+    return this.eventService.getEventDetailsLive(owner, eventID, {
+      viewerID,
+      onEvent: summary => {
+        this.privateSummary.set(summary);
+        if (!summary) {
+          this.event.set(null);
+          this.syncSelectedActivities([]);
+          this.privateLoadState.set('unavailable');
+        }
+      },
+    }).pipe(
+      timeout({ first: 15000 }),
+      tap(event => {
+        latest = event;
+        const current = this.event();
+        if (!event || !current) return;
+        const ids = this.selectedActivitiesInstant().map(activity => activity.getID());
+        const reconciled = reconcileEventDetailsLiveUpdate(current, event, ids);
+        if (reconciled.needsFullReload) {
+          selectedIDs = ids;
+          return;
+        }
+        this.event.set(reconciled.reconciledEvent);
+        this.applySelectedActivityIDs(reconciled.selectedActivityIDs, true);
+        this.maybeOpenBenchmarkFromQuery();
+      }),
+      distinctUntilChanged((previous, current) =>
+        previous === current || (!!previous && !!current && eventSourceVersion(previous) === eventSourceVersion(current)),
+      ),
+      switchMap(event => {
+        this.event.set(null);
+        this.syncSelectedActivities([]);
+        if (!event) {
+          this.privateLoadState.set('unavailable');
+          return EMPTY;
+        }
+        return this.retryPrivateSource$.pipe(
+          startWith(undefined),
+          switchMap(() => {
+            this.privateLoadState.set('source');
+            return defer(() => this.eventService.attachStreamsToEventWithActivities(
+              owner, latest ?? event, this.getLiveStreamTypes(),
+            )).pipe(
+              tap(hydratedEvent => {
+                const hydrated = hydratedEvent as AppEventInterface;
+                const current = latest ?? hydrated;
+                const ids = selectedIDs ?? current.getActivities().map(activity => activity.getID());
+                const reconciled = reconcileEventDetailsLiveUpdate(hydrated, current, ids);
+                this.event.set(reconciled.reconciledEvent);
+                this.applySelectedActivityIDs(reconciled.selectedActivityIDs, true);
+                this.privateLoadState.set('ready');
+                this.maybeOpenBenchmarkFromQuery();
+              }),
+              catchError(error => {
+                this.logger.error('Could not load original activity data', error);
+                this.privateLoadState.set('source-error');
+                return EMPTY;
+              }),
+            );
+          }),
+        );
+      }),
+      catchError(error => {
+        this.logger.error('Could not load activity details', error);
+        this.event.set(null);
+        this.syncSelectedActivities([]);
+        if (error?.code === 'permission-denied') {
+          this.privateSummary.set(null);
+          this.privateLoadState.set('unavailable');
+        } else if (this.privateLoadState() !== 'unavailable') {
+          this.privateLoadState.set('record-error');
+        }
+        return EMPTY;
+      }),
+    );
   }
 
   private isResolverPayload(value: EventResolverData | AppEventInterface | null): value is EventResolverData {
@@ -656,6 +804,12 @@ export class EventCardComponent implements OnInit {
           streamTypes.push(type);
         }
       });
+      if (this.progressiveDetails && [DataAltitude.type, DataGPSAltitude.type, DataStrydAltitude.type]
+        .some(type => nonUnitBasedDataTypes.includes(type))) {
+        for (const type of [DataGradeSmooth.type, DataGrade.type]) {
+          if (!streamTypes.includes(type)) streamTypes.push(type);
+        }
+      }
     }
 
     this.logger.log('[EventCard] computed live stream types', { streamTypes });

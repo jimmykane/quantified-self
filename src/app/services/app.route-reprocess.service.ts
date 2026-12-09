@@ -3,9 +3,8 @@ import { firstValueFrom } from 'rxjs';
 import { User } from '@sports-alliance/sports-lib';
 
 import { FirestoreRouteJSON } from '@shared/app-route.interface';
-import { ROUTE_DETAIL_STREAM_TYPES, RouteResolverData } from '../resolvers/route.resolver';
 import { AppFunctionsService } from './app.functions.service';
-import { AppRouteHydrationService } from './app.route-hydration.service';
+import { AppRouteHydrationService, HydratedRouteFile, ROUTE_DETAIL_STREAM_TYPES } from './app.route-hydration.service';
 import { AppRouteService } from './app.route.service';
 
 export type RouteReprocessPhase =
@@ -26,7 +25,8 @@ export interface RouteReprocessOptions {
   onProgress?: (progress: RouteReprocessProgress) => void;
 }
 
-export interface RouteReprocessResult extends RouteResolverData {
+export interface RouteReprocessResult extends HydratedRouteFile {
+  user: User;
   sourceFilesCount: number;
   routeCount: number;
   waypointCount: number;

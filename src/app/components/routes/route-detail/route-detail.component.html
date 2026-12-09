@@ -1,4 +1,3 @@
-@if (routeDocument()) {
 <main class="route-detail-page qs-workspace-page">
   <header class="route-detail-header" aria-labelledby="route-detail-title">
     <div class="route-detail-title-block">
@@ -7,11 +6,23 @@
         <span>Routes</span>
       </a>
       <p class="eyebrow">Routes / Detail</p>
-      <h1 id="route-detail-title">{{ routeName() }}</h1>
+      <h1 id="route-detail-title">{{ routeDocument() ? routeName() : 'Route details' }}</h1>
+      @if (routeDocument()) {
       <p class="route-detail-subtitle">{{ sourceFilename() }}</p>
+      }
     </div>
   </header>
 
+  @if (loadState() === 'document') {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading saved route"></mat-progress-bar>
+  } @else if (loadState() === 'unavailable') {
+  <p role="status">This route is unavailable.</p>
+  } @else if (loadState() === 'document-error') {
+  <p role="alert">Could not load the saved route.</p>
+  <button mat-stroked-button type="button" (click)="retryRouteDetails()">Try again</button>
+  }
+
+  @if (routeDocument()) {
   <section class="route-detail-summary" aria-label="Route summary">
     <app-summary-primary-info
       [activityType]="activityType()"
@@ -48,7 +59,7 @@
             <span>Rename</span>
           </button>
           <button mat-menu-item type="button"
-            [disabled]="exportingGPX() || renaming() || downloading() || reprocessing() || deleting() || sendingToService() || !canManageRoute()"
+            [disabled]="!routeFile() || exportingGPX() || renaming() || downloading() || reprocessing() || deleting() || sendingToService() || !canManageRoute()"
             (click)="exportRouteAsGPX()">
             <mat-icon>file_download</mat-icon>
             <span>Export GPX</span>
@@ -106,6 +117,13 @@
     </div>
   </section>
 
+  }
+  @if (loadState() === 'source') {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading route map and charts"></mat-progress-bar>
+  } @else if (loadState() === 'source-error') {
+  <p role="alert">Could not load the route map and charts.</p>
+  <button mat-stroked-button type="button" (click)="retryRouteDetails()">Try again</button>
+  } @else if (routeFile()) {
   <section class="route-detail-section" aria-label="Route map">
     <app-route-map
       [segments]="selectedSegments()"
@@ -238,5 +256,5 @@
     </div>
   </section>
   }
+  }
 </main>
-}

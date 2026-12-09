@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouteLoaderComponent } from './route-loader.component';
-import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterEvent } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router, RouterEvent } from '@angular/router';
 import { Subject } from 'rxjs';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 describe('RouteLoaderComponent', () => {
     let component: RouteLoaderComponent;
@@ -21,7 +21,7 @@ describe('RouteLoaderComponent', () => {
 
         await TestBed.configureTestingModule({
             declarations: [RouteLoaderComponent],
-            imports: [MatProgressSpinnerModule],
+            imports: [MatProgressBarModule],
             providers: [
                 { provide: Router, useValue: routerMock }
             ]
@@ -45,16 +45,16 @@ describe('RouteLoaderComponent', () => {
         expect(component.isLoading).toBe(true);
     });
 
-    it('keeps the route spinner off the startup screen and resumes handling later navigations', () => {
+    it('keeps the progress bar off the startup screen and resumes handling later navigations', () => {
         fixture.componentRef.setInput('suppressed', true);
         routerEvents$.next(new NavigationStart(1, '/dashboard'));
         fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('.route-loading-overlay')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.route-loading-bar')).toBeNull();
 
         routerEvents$.next(new NavigationEnd(1, '/dashboard', '/dashboard'));
         fixture.componentRef.setInput('suppressed', false);
         fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('.route-loading-overlay')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.route-loading-bar')).toBeNull();
 
         routerEvents$.next(new NavigationStart(2, '/routes'));
         fixture.detectChanges();
@@ -78,6 +78,15 @@ describe('RouteLoaderComponent', () => {
     it('should set isLoading to false on NavigationError', () => {
         component.isLoading = true;
         routerEvents$.next(new NavigationError(1, '/test', 'error'));
+        expect(component.isLoading).toBe(false);
+    });
+
+    it('keeps progress for the newer navigation and clears it when skipped', () => {
+        routerEvents$.next(new NavigationStart(1, '/first'));
+        routerEvents$.next(new NavigationStart(2, '/second'));
+        routerEvents$.next(new NavigationCancel(1, '/first', 'superseded'));
+        expect(component.isLoading).toBe(true);
+        routerEvents$.next(new NavigationSkipped(2, '/second', 'same URL'));
         expect(component.isLoading).toBe(false);
     });
 

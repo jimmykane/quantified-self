@@ -59,6 +59,10 @@ branded startup screen while the account and route load. Resuming a running app 
 
 Both APK profiles use the same AndroidX Back callback. Android handles the visible keyboard first. A committed Back then uses Material's Escape handling for an open overlay, closes the navigation drawer, or moves one entry back in the packaged WebView history. A cancelled gesture leaves the app state alone. Completing sign-in starts a new WebView history at the first signed-in screen. With no overlay or previous in-app entry, Android handles the Back gesture and its preview.
 
+The Android WebView and mobile web share progressive loading and history restoration. With a saved activity open,
+its summary can finish ahead of the map and charts. Back restores the list filters, page and scroll position after
+the rows load. Test this with a filtered Activities list and with a saved route.
+
 Use the demo account to check both screen edges and the on-screen three-button Back control. Try Back with a focused input in a bottom sheet, an open drawer, on Activity Details after opening it from Activities, and at the first screen after launch. ADB Back key injection can check dispatch. Touch input starting at the system edge also exercises gesture recognition and cancellation. [Android predictive Back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture)
 
 ### Window appearance

@@ -20,7 +20,7 @@
       </div>
     }
     @for (tableUser of tableUsers(); track tableUser.uid) {
-      <app-event-table [user]="tableUser" [events]="filteredEvents()" [showActions]="true" presentation="dashboard"
+      <app-event-table [restoreListOnBack]="true" [user]="tableUser" [events]="filteredEvents()" [showActions]="true" presentation="dashboard"
         [isLoading]="loading()" [showTagFilter]="false"
         [filterContext]="filterContext()" [preserveSearchOnFilterChange]="true" [hideGeneratedNames]="true"
         [emptyMessage]="emptyMessage()" [emptyHint]="emptyHint()"

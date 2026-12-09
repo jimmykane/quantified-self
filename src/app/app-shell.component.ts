@@ -360,6 +360,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
             this.renderPublicShellWhileAuthPendingSignal.set(false);
           }
           this.currentUser = user;
+          this.shellNavigationEffectsService.setHistoryAccount(user?.uid ?? null);
           this.updateOnboardingState();
           if (!this.initialAuthResolved) {
             this.initialAuthResolved = true;

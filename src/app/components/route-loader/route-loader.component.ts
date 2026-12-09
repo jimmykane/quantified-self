@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, Inject, Input, OnDestroy } from '@angular/core';
-import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
     hasAngularServerContext,
@@ -17,6 +17,7 @@ import {
 export class RouteLoaderComponent implements OnDestroy {
     @Input() suppressed = false;
     public isLoading = false;
+    private navigationId: number | null = null;
     private routerSubscription: Subscription;
     private suppressInitialSameDocumentNavigation: boolean;
 
@@ -28,13 +29,16 @@ export class RouteLoaderComponent implements OnDestroy {
             hasAngularServerContext(this.documentRef) || isRouteLoaderSuppressedStartupDocument(this.documentRef);
 
         // Check if there's an active navigation already (e.g. on initial page load)
-        if (this.router.getCurrentNavigation()) {
+        const navigation = this.router.getCurrentNavigation();
+        if (navigation) {
+            this.navigationId = navigation.id;
             this.isLoading = !this.suppressInitialSameDocumentNavigation;
         }
 
         this.routerSubscription = this.router.events.subscribe((event) => {
             switch (true) {
                 case event instanceof NavigationStart: {
+                    this.navigationId = event.id;
                     if (this.shouldSuppressNavigation(event.url)) {
                         this.suppressInitialSameDocumentNavigation = false;
                         this.isLoading = false;
@@ -47,7 +51,10 @@ export class RouteLoaderComponent implements OnDestroy {
                 }
                 case event instanceof NavigationEnd:
                 case event instanceof NavigationCancel:
-                case event instanceof NavigationError: {
+                case event instanceof NavigationError:
+                case event instanceof NavigationSkipped: {
+                    if (this.navigationId !== null && event.id !== this.navigationId) break;
+                    this.navigationId = null;
                     this.suppressInitialSameDocumentNavigation = false;
                     this.isLoading = false;
                     break;

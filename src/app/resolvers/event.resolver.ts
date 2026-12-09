@@ -55,6 +55,8 @@ export const eventResolver: ResolveFn<EventResolverData> = (
     route: ActivatedRouteSnapshot,
     _state: RouterStateSnapshot
 ) => {
+    if (getRouteDataValue<boolean>(route, 'progressiveDetails')) return of(null);
+
     const eventService = inject(AppEventService);
     const authService = inject(AppAuthService);
     const router = inject(Router);

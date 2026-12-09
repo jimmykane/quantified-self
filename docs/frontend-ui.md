@@ -1515,7 +1515,16 @@ stage and token/operation outcomes before attributing a login failure or changin
 
 Private startup uses the same branded screen before and after Angular bootstraps. The shell reveals the destination
 after the first account result and successful navigation. New routes appear in normal layout flow at their final
-position. During in-app navigation, the route spinner appears after 250 ms and the current page stays visible.
+position. During in-app navigation, an indeterminate bar appears after 250 ms while the outgoing page stays visible
+and interactive. The bar is suppressed during the branded startup screen. Dashboard loads its live activity summaries
+after activation. Signed-in activity and route detail pages show the available Firestore summary before hydrating
+the source file for the map and charts. Retry source failures inside the detail page. Public activity and comparison
+links use their existing resolver and error handling.
+
+The Material drawer content is the workspace scroll owner. Capture its offset before navigation and restore it by
+browser history entry on Back and Forward. Activities, Dashboard and Routes restore their transient list controls
+before applying the saved offset. These snapshots are memory-only and cleared on account change. Angular continues
+to manage window scroll. Calendar day-sheet history uses its existing dedicated restoration.
 Startup route failures report the `route-navigation` stage and offer **Try again**, which retries the original destination.
 The browser's performance timeline records local `qs-startup:account-ready` and `qs-startup:ready` marks.
 The Android beta adds device-check and session-ready marks to distinguish native verification from account and route work.

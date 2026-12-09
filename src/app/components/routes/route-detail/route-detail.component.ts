@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom, map, switchMap } from 'rxjs';
+import { catchError, combineLatest, defer, distinctUntilChanged, EMPTY, firstValueFrom, map, of, shareReplay, startWith, Subject, switchMap, take, timeout } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
@@ -12,7 +12,8 @@ import {
 } from '@sports-alliance/sports-lib';
 import { FirestoreRouteJSON, OriginalRouteFileMetaData } from '@shared/app-route.interface';
 import { SharedModule } from '../../../modules/shared.module';
-import { RouteResolverData } from '../../../resolvers/route.resolver';
+import { AppAuthService } from '../../../authentication/app.auth.service';
+import { AppRouteHydrationService, ROUTE_DETAIL_STREAM_TYPES } from '../../../services/app.route-hydration.service';
 import { buildSuuntoServiceConnectionViewModel, SuuntoServiceConnectionViewModel } from '../../../helpers/suunto-service-connection.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppAnalyticsService } from '../../../services/app.analytics.service';
@@ -95,6 +96,10 @@ export class RouteDetailComponent {
   private haptics = inject(AppHapticsService);
   private destroyRef = inject(DestroyRef);
   private routeViewRevision = 0;
+  private readonly auth = inject(AppAuthService);
+  private readonly hydration = inject(AppRouteHydrationService);
+  private readonly retryLoad$ = new Subject<void>();
+  readonly loadState = signal<'document' | 'source' | 'ready' | 'unavailable' | 'document-error' | 'source-error'>('document');
 
   readonly routeDocument = signal<FirestoreRouteJSON | null>(null);
   readonly routeFile = signal<RouteFileInterface | null>(null);
@@ -266,13 +271,77 @@ export class RouteDetailComponent {
   });
 
   constructor() {
-    this.activatedRoute.data
-      .pipe(takeUntilDestroyed())
-      .subscribe((data) => this.applyResolvedRouteData(data['route'] as RouteResolverData | null));
+    const viewer$ = combineLatest([this.auth.authState$, this.auth.user$]).pipe(
+      map(([account, profile]) => account?.uid === profile?.uid ? profile : null),
+      distinctUntilChanged((first, second) => first?.uid === second?.uid),
+      shareReplay({ bufferSize: 1, refCount: true }),
+    );
+    const location$ = this.activatedRoute.paramMap.pipe(
+      map(params => ({ ownerID: params.get('userID'), routeID: params.get('routeID') })),
+      distinctUntilChanged((first, second) => first.ownerID === second.ownerID && first.routeID === second.routeID),
+    );
+    combineLatest([location$, viewer$]).pipe(
+      switchMap(([{ ownerID, routeID }, viewer]) => {
+        this.routeViewRevision++;
+        this.routeSendStatus.set('');
+        this.routeDocument.set(null);
+        this.routeFile.set(null);
+        this.sourceFile.set(null);
+        this.selectedSegmentIDs.set([]);
+        this.user.set(viewer);
+        if (!viewer || viewer.uid !== ownerID || !routeID) {
+          this.loadState.set('unavailable');
+          return EMPTY;
+        }
 
-    this.activatedRoute.data
+        return this.retryLoad$.pipe(
+          startWith(undefined),
+          switchMap(() => {
+            const retained = this.routeDocument();
+            this.loadState.set(retained ? 'source' : 'document');
+            const document$ = retained ? of(retained) : this.routeService.getRoute(viewer, routeID, { confirmMissing: true }).pipe(timeout({ first: 15000 }), take(1));
+            return document$.pipe(
+              catchError(error => {
+                this.logger.error('[RouteDetailComponent] Could not load route', error);
+                this.loadState.set(error?.code === 'permission-denied' ? 'unavailable' : 'document-error');
+                return EMPTY;
+              }),
+              switchMap(routeDocument => {
+                if (!routeDocument) {
+                  this.loadState.set('unavailable');
+                  return EMPTY;
+                }
+
+                this.routeDocument.set(routeDocument);
+                this.loadState.set('source');
+                return defer(() => this.hydration.hydrateRouteFile(routeDocument, {
+                  streamTypes: [...ROUTE_DETAIL_STREAM_TYPES],
+                })).pipe(catchError(error => {
+                  this.logger.error('[RouteDetailComponent] Could not load route source', error);
+                  this.loadState.set('source-error');
+                  return EMPTY;
+                }));
+              }),
+            );
+          }),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe(({ routeFile, sourceFile }) => {
+      const routeDocument = this.routeDocument();
+      if (!routeDocument) return;
+      this.routeFile.set(routeFile);
+      this.sourceFile.set(sourceFile);
+      this.selectedSegmentIDs.set(this.segments().map(segment => segment.id));
+      this.loadState.set('ready');
+      this.analyticsService.logSavedRouteAction('open_details', {
+        fileType: this.getPrimaryRouteFileType(routeDocument),
+        fileCount: this.routeService.getOriginalRouteFiles(routeDocument).length,
+      });
+    });
+
+    viewer$
       .pipe(
-        map(data => (data['route'] as RouteResolverData | null)?.user ?? null),
         switchMap(user => this.userService.watchSuuntoRouteCatchUpPromptContext(user)),
         takeUntilDestroyed(),
       )
@@ -281,9 +350,8 @@ export class RouteDetailComponent {
         this.connectedSuuntoProviderUserIds.set(context.connectedProviderUserIds);
       });
 
-    this.activatedRoute.data
+    viewer$
       .pipe(
-        map(data => (data['route'] as RouteResolverData | null)?.user ?? null),
         switchMap(user => this.userService.watchGarminRouteSendContext(user)),
         takeUntilDestroyed(),
       )
@@ -291,9 +359,8 @@ export class RouteDetailComponent {
         this.garminRouteSendContext.set(context);
       });
 
-    this.activatedRoute.data
+    viewer$
       .pipe(
-        map(data => (data['route'] as RouteResolverData | null)?.user ?? null),
         switchMap(user => this.userService.watchActivityServiceConnectionState(user)),
         takeUntilDestroyed(),
       )
@@ -779,29 +846,10 @@ export class RouteDetailComponent {
     }
   }
 
-  private applyResolvedRouteData(data: RouteResolverData | null): void {
-    if (!data) {
-      return;
-    }
-
-    if (this.routeDocument()?.id !== data.routeDocument.id
-      || this.routeDocument()?.userID !== data.routeDocument.userID
-      || this.user()?.uid !== data.user?.uid) {
-      this.routeViewRevision++;
-      this.routeSendStatus.set('');
-    }
-    this.routeDocument.set(data.routeDocument);
-    this.routeFile.set(data.routeFile);
-    this.sourceFile.set(data.sourceFile);
-    this.user.set(data.user);
-
-    const segmentIDs = buildRouteSegmentDetailViews(data.routeDocument, data.routeFile, this.unitSettings())
-      .map((segment: RouteSegmentDetailView) => segment.id);
-    this.selectedSegmentIDs.set(segmentIDs);
-    this.analyticsService.logSavedRouteAction('open_details', {
-      fileType: this.getPrimaryRouteFileType(data.routeDocument),
-      fileCount: this.routeService.getOriginalRouteFiles(data.routeDocument).length,
-    });
+  retryRouteDetails(): void {
+    if (this.loadState() !== 'source-error' && this.loadState() !== 'document-error') return;
+    this.haptics.selection();
+    this.retryLoad$.next();
   }
 
   private isRouteSendContextCurrent(context: RouteSendViewContext): boolean {

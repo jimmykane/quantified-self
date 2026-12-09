@@ -20,7 +20,7 @@ import {
   PUBLIC_GUIDE_PATHS,
 } from './components/public-seo/public-seo-pages.paths';
 import type { PublicSeoPageKey } from './components/public-seo/public-seo-pages.paths';
-import { lazyPublicPricingJsonLdResolver, lazyRouteResolver } from './resolvers/lazy-route.resolver';
+import { lazyPublicPricingJsonLdResolver } from './resolvers/lazy-route.resolver';
 import { PublicLayoutComponent } from './components/public-layout/public-layout.component';
 import { HOME_SEO_DESCRIPTION, HOME_SEO_JSON_LD } from './shared/home-seo';
 import { PUBLIC_ENTRY_REDIRECTS } from './shared/public-entry-redirects';
@@ -764,13 +764,12 @@ const topLevelRoutes: Routes = [
   {
     path: 'user/:userID/event/:eventID',
     loadChildren: () => import('./modules/event.module').then(module => module.EventModule),
-    data: { title: 'Event Details' },
+    data: { title: 'Event Details', progressiveDetails: true },
     canMatch: [authGuard, onboardingGuard]
   },
   {
     path: 'user/:userID/route/:routeID',
     loadComponent: () => import('./components/routes/route-detail/route-detail.component').then(module => module.RouteDetailComponent),
-    resolve: { route: lazyRouteResolver },
     data: { title: 'Route Details' },
     canMatch: [authGuard, onboardingGuard]
   },

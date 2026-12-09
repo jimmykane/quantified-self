@@ -1,17 +1,13 @@
-.route-loading-overlay {
+.route-loading-bar {
     position: fixed;
-    inset: 0;
+    inset: 0 0 auto;
     z-index: 9999;
-    display: grid;
-    place-items: center;
-
-    mat-spinner {
-        visibility: hidden;
-        animation: show-route-spinner 0s 250ms forwards;
-    }
+    pointer-events: none;
+    visibility: hidden;
+    animation: show-route-progress 0s 250ms forwards;
 }
 
-@keyframes show-route-spinner {
+@keyframes show-route-progress {
     to {
         visibility: visible;
     }

@@ -9,7 +9,7 @@ import { assistantGuard } from './authentication/assistant.guard';
 import { onboardingGuard } from './authentication/onboarding.guard';
 import { pricingRedirectGuard } from './authentication/pricing-redirect.guard';
 import { toolsCompareAuthResolver } from './resolvers/tools-compare-auth.resolver';
-import { lazyPublicPricingJsonLdResolver, lazyRouteResolver } from './resolvers/lazy-route.resolver';
+import { lazyPublicPricingJsonLdResolver } from './resolvers/lazy-route.resolver';
 import { PUBLIC_FEATURE_PATHS, PUBLIC_GUIDE_PATHS } from './components/public-seo/public-seo-pages.paths';
 import { TRAINING_PLANS_SEO_CONTENT } from './components/public-seo/training-plans-page.content';
 import {
@@ -312,7 +312,7 @@ describe('AppRoutingModule routes', () => {
 
     expect(routeDetailRoute?.canMatch).toEqual([authGuard, onboardingGuard]);
     expect(routeDetailRoute?.loadComponent).toBeTypeOf('function');
-    expect(routeDetailRoute?.resolve).toEqual({ route: lazyRouteResolver });
+    expect(routeDetailRoute?.resolve).toBeUndefined();
   });
 
   it('allows authenticated onboarded users to manage MCP from Connections', () => {

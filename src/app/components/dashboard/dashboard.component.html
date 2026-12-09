@@ -1,5 +1,4 @@
 <section class="component-container qs-workspace-page">
-  <app-loading-overlay [isLoading]="!isInitialized" [showSkeleton]="false" height="auto">
     <div class="dashboard-content">
       @if (user && (!targetUser || targetUser.uid === user.uid)) {
       <app-history-import-cards [ownerUid]="user.uid" placement="dashboard" />
@@ -78,7 +77,13 @@
       }
 
       @if (user) {
-      <app-event-table [hideGeneratedNames]="true" [targetUser]="targetUser" [isLoading]="isLoading" [user]="user"
+      @if (activityLoadError) {
+      <div role="alert">
+        <p>Could not load Dashboard activities.</p>
+        <button mat-stroked-button type="button" (click)="retryActivities()">Try again</button>
+      </div>
+      }
+      <app-event-table [restoreListOnBack]="true" [hasLoadError]="activityLoadError" [hideGeneratedNames]="true" [targetUser]="targetUser" [isLoading]="isLoading" [user]="user"
         [emptyMessage]="eventTableEmptyMessage" [emptyHint]="eventTableEmptyHint"
         [showActions]="!targetUser || targetUser.uid === user.uid" [events]="events">
         <app-event-search #eventTableSearch event-table-filters class="table-toolbar-layout compact-filter-layout"
@@ -99,5 +104,4 @@
       </app-event-table>
       }
     </div>
-  </app-loading-overlay>
 </section>

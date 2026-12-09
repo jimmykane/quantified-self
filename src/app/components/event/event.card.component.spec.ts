@@ -4,7 +4,7 @@ import { createSwimIntervalFixture } from '../../helpers/event-swim-interval.tes
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EventCardComponent } from './event.card.component';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppUserService } from '../../services/app.user.service';
@@ -53,6 +53,7 @@ import {
 import { LoggerService } from '../../services/logger.service';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { shouldRenderIntensityZonesChart } from '../../helpers/intensity-zones-chart-data-helper';
+import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppEventService } from '../../services/app.event.service';
 import { PerformanceCurveDataService } from '../../services/performance-curve-data.service';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
@@ -264,6 +265,7 @@ describe('EventCardComponent', () => {
                 { provide: Router, useValue: mockRouter },
                 { provide: LoggerService, useValue: mockLoggerService },
                 { provide: AppEventService, useValue: mockEventService },
+                { provide: AppHapticsService, useValue: { selection: vi.fn() } },
                 { provide: PerformanceCurveDataService, useValue: mockPerformanceCurveDataService },
                 { provide: AppBenchmarkFlowService, useValue: mockBenchmarkFlowService },
                 { provide: TrainingImpactService, useValue: mockTrainingImpactService },
@@ -278,6 +280,41 @@ describe('EventCardComponent', () => {
         fixture = TestBed.createComponent(EventCardComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+    });
+
+    it('opens the private activity summary while the source loads and retries without restarting Firestore', () => {
+        fixture.destroy();
+        routeUserID = mockUser.uid;
+        mockActivatedRoute.snapshot.data = { progressiveDetails: true };
+        mockActivatedRoute.paramMap = of(convertToParamMap({ userID: routeUserID, eventID: routeEventID }));
+        mockAuthService.authState$ = of(mockUser);
+        const source = new Subject<EventInterface>();
+        const record = Object.assign(mockEvent, { name: 'Evening run', getStat: () => null });
+        mockEventService.attachStreamsToEventWithActivities = vi.fn()
+            .mockReturnValueOnce(source).mockReturnValueOnce(of(record));
+        fixture = TestBed.createComponent(EventCardComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+
+        expect(component.privateLoadState()).toBe('record');
+        const options = mockEventService.getEventDetailsLive.mock.lastCall[2];
+        options.onEvent(record);
+        liveEventDetailsByRouteKey.get(routeUserID + ':' + routeEventID)!.next(record);
+        fixture.detectChanges();
+
+        expect(component.privateSummary()?.name).toBe('Evening run');
+        expect(component.event()).toBeNull();
+        expect(component.privateLoadState()).toBe('source');
+
+        source.error(new Error('File unavailable'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Could not load the activity map and charts');
+        fixture.nativeElement.querySelector('button').click();
+        fixture.detectChanges();
+        expect(component.privateLoadState()).toBe('ready');
+        expect(component.event()?.name).toBe('Evening run');
+        expect(mockEventService.getEventDetailsLive).toHaveBeenCalledTimes(2);
+        expect(mockEventService.attachStreamsToEventWithActivities).toHaveBeenCalledTimes(2);
     });
 
     it('counts a loaded owned result once per view and excludes shared or incomplete recordings', () => {

@@ -327,6 +327,7 @@
 
         <tr mat-header-row class="event-table-header" *matHeaderRowDef="displayedColumns; sticky: true"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"
+          [attr.data-history-row]="tableIsLoading || row?.['Sport Total'] ? null : activityHistoryPath(row.Event)"
           [attr.id]="row?.['Total Row ID'] || null" [hidden]="row?.['Sport Total'] && !row['Overall Total'] && !totalsExpanded"
           [routerLink]="tableIsLoading || row?.['Sport Total'] ? null : ['/user', (targetUser && targetUser.uid) || user.uid, 'event', row.Event.getID()]"
           [class.merged]="!showInitialLoading && row['Merged Event']" [style.--row-gradient]="showInitialLoading ? null : row['Sport Total'] ? row.Color : row['Gradient']"

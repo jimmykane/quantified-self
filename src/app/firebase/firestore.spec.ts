@@ -73,6 +73,26 @@ describe('Firebase firestore observables', () => {
     expect(firebaseFirestoreMocks.onSnapshot).toHaveBeenCalledOnce(); subscription.unsubscribe();
   });
 
+  it('reports server confirmation when a cached document is also absent on the server', () => {
+    let deliver: (snapshot: unknown) => void;
+    firebaseFirestoreMocks.onSnapshot.mockImplementation((_ref, options, next) => {
+      expect(options).toEqual({ includeMetadataChanges: true });
+      deliver = next;
+      return vi.fn();
+    });
+    let fromCache = false;
+    const observed: boolean[] = [];
+    const subscription = docData({} as DocumentReference, {
+      onSnapshotMetadata: snapshot => { fromCache = snapshot.fromCache; },
+    }).subscribe(() => observed.push(fromCache));
+
+    deliver({ exists: () => false, metadata: { fromCache: true, hasPendingWrites: false } });
+    deliver({ exists: () => false, metadata: { fromCache: false, hasPendingWrites: false } });
+
+    expect(observed).toEqual([true, false]);
+    subscription.unsubscribe();
+  });
+
   it('initializes Firestore outside Angular while preserving the factory injection context', () => {
     const app = {};
     const firestore = {} as FirebaseFirestoreType;

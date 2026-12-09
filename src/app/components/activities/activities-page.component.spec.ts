@@ -1,3 +1,5 @@
+import type { EventRead } from '@shared/event-read';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { activityRangeDates } from '../../helpers/activity-date-range.helper';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -9,7 +11,7 @@ import { TableDateFilterComponent } from '../shared/table-date-filter/table-date
 import { DateAdapter } from '@angular/material/core';
 import { MatDateRangeInput, MatDateRangePicker } from '@angular/material/datepicker';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { ActivatedRoute, Router, UrlTree, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, NavigationStart, Router, UrlTree, convertToParamMap } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,6 +55,7 @@ class EventTableStub {
   @Input() presentation: string;
   @Input() isLoading: boolean;
   @Input() showTagFilter: boolean;
+  @Input() restoreListOnBack = false;
   @Input() filterContext: string;
   @Input() preserveSearchOnFilterChange: boolean;
   @Input() hideGeneratedNames: boolean;
@@ -135,6 +138,58 @@ async function openCustomDates(c: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('ActivitiesPageComponent', () => {
+  it('restores table search and pagination after a returning list receives its rows', async () => {
+    const c = await setup('', true);
+    const history = TestBed.inject(ShellNavigationEffectsService);
+    const scroll = document.createElement('div');
+    history.setShellScroller(scroll);
+    history.setHistoryAccount(c.user$.value.uid);
+    const disconnect = history.registerHistoryState(() => ({
+      eventTable: { search: 'Demo', page: 1, tags: [], untagged: false },
+    }));
+    c.router.events.next(new NavigationEnd(1, '/activities', '/activities'));
+    c.router.events.next(new NavigationStart(2, '/details', 'imperative'));
+    disconnect();
+    c.router.events.next(new NavigationEnd(2, '/details', '/details'));
+    c.router.events.next(new NavigationStart(3, '/activities', 'popstate', { navigationId: 1 }));
+    c.router.events.next(new NavigationEnd(3, '/activities', '/activities'));
+
+    const rows = new Subject<EventRead[]>();
+    c.events.getEventSummariesBy.mockReturnValue(rows);
+    c.fixture.detectChanges();
+    expect(c.component.loading()).toBe(true);
+    rows.next(Array.from({ length: 14 }, (_, index) => new AppEventSummary({
+      id: 'walk-' + index, name: 'Demo walk ' + index, startDate: Date.now() - index * 1000, endDate: Date.now(),
+      srcFileType: FileType.FIT, description: null, isMerge: false, privacy: Privacy.Private, stats: { 'Activity Types': [ActivityTypes.Walking] },
+    })));
+    await render(c);
+
+    const search = c.fixture.nativeElement.querySelector('input[placeholder="Search activities"]');
+    expect(search.value).toBe('Demo');
+    expect(c.fixture.nativeElement.querySelector('.mat-mdc-paginator-range-label').textContent.trim()).toBe('11 – 14 of 14');
+  });
+
+  it('restores a previously confirmed All dates history entry without reopening the warning', async () => {
+    const c = await setup();
+    const history = TestBed.inject(ShellNavigationEffectsService);
+    history.setShellScroller(document.createElement('div'));
+    history.setHistoryAccount(c.user$.value.uid);
+    const disconnect = history.registerHistoryState(() => ({ allActivityDates: true }));
+    c.router.events.next(new NavigationEnd(1, '/activities?period=all', '/activities?period=all'));
+    c.router.events.next(new NavigationStart(2, '/details', 'imperative'));
+    disconnect();
+    c.router.events.next(new NavigationEnd(2, '/details', '/details'));
+    c.router.events.next(new NavigationStart(3, '/activities?period=all', 'popstate', { navigationId: 1 }));
+    c.router.events.next(new NavigationEnd(3, '/activities?period=all', '/activities?period=all'));
+    c.params$.next(convertToParamMap({ period: 'all' }));
+    await render(c);
+
+    expect(c.dialog.open).not.toHaveBeenCalled();
+    expect(c.component.period()).toBe('all');
+    expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(1);
+    expect(c.events.getEventSummariesBy.mock.calls[0][1]).toEqual([]);
+  });
+
   it('preserves the shared sort order when switching between custom dates and calendar weeks', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 4, 12));
     try {
