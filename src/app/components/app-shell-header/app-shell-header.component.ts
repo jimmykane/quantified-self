@@ -36,7 +36,7 @@ export class AppShellHeaderComponent {
   }
   set isHandset(value: boolean) {
     this._isHandset = value;
-    this.dashboardHeaderUploadInputs.set({ isHandset: value });
+    if (!value && this._showUploadActivities) this.loadDashboardHeaderUpload();
   }
   @Input()
   get showUploadActivities(): boolean {
@@ -44,7 +44,7 @@ export class AppShellHeaderComponent {
   }
   set showUploadActivities(value: boolean) {
     this._showUploadActivities = value;
-    if (value) {
+    if (value && !this._isHandset) {
       this.loadDashboardHeaderUpload();
     }
   }
@@ -68,7 +68,6 @@ export class AppShellHeaderComponent {
 
   readonly dashboardHeaderUploadComponent = signal<Type<unknown> | null>(null);
   readonly historyImportComponent = signal<Type<unknown> | null>(null);
-  readonly dashboardHeaderUploadInputs = signal<Record<string, unknown>>({ isHandset: false });
 
   constructor() {
     afterNextRender(() => {

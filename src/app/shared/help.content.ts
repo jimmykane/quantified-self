@@ -1353,6 +1353,8 @@ Starter is free. Pro is the only paid plan offered in the app, with monthly and 
 
 ## Admin trial settings
 
+On phones, open **Main navigation → Admin**. On desktop, use **Admin Dashboard** in the top toolbar. These shortcuts are available only to administrators.
+
 Administrators can use **Admin → Billing policy** to set the Pro introductory trial: **Off**, **7**, **14**, or **30 days**. **Use price settings** keeps each price’s existing offer. The setting covers monthly and yearly billing. Review the proposed terms before applying them; a change record keeps the administrator and time. Changes affect new checkouts. Existing subscriptions, accepted checkout terms, complimentary extensions and grace periods keep their current terms.
 
 ## Complimentary extensions
@@ -1396,6 +1398,8 @@ Contact support if:
     title: 'Uploads & Imports',
     summary: 'Manual uploads, file-validation guidance, exports, and reprocessing.',
     content: `## Manual uploads
+
+Open **Activities** from the navigation drawer and choose **Upload** above the list. If you have reached your plan’s activity limit, the header shows **Upgrade to Pro** instead. You can also upload your first file from Dashboard’s **No activities yet** panel.
 
 The app accepts these file types for manual activity upload:
 

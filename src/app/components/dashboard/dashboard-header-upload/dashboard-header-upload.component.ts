@@ -1,8 +1,8 @@
-import { Component, Input } from '@angular/core';
+import { Component } from '@angular/core';
 import { UploadActivitiesComponent } from '../../upload/upload-activities/upload-activities.component';
 
 /**
- * The dashboard is the only place that presents the header upload action.
+ * Owns the desktop Dashboard shell's upload action.
  * AppShellHeader loads this standalone host through a dynamic import so its
  * upload runtime is absent from public-page startup.
  */
@@ -13,6 +13,4 @@ import { UploadActivitiesComponent } from '../../upload/upload-activities/upload
   templateUrl: './dashboard-header-upload.component.html',
   styleUrls: ['./dashboard-header-upload.component.scss'],
 })
-export class DashboardHeaderUploadComponent {
-  @Input() isHandset = false;
-}
+export class DashboardHeaderUploadComponent {}
