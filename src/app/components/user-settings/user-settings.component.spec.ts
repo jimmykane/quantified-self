@@ -324,11 +324,15 @@ describe('UserSettingsComponent', () => {
         const status = fixture.nativeElement.querySelector('.settings-save-status');
         expect(status.getAttribute('role')).toBe('alert');
         expect(status.textContent).toContain('Try again');
+        expect(snackBarMock.open).toHaveBeenLastCalledWith('Could not update user', undefined,
+            expect.objectContaining({ verticalPosition: 'top' }));
         expect(name.value).toBe('Retry name');
         expect(name.dirty).toBe(true);
         await component.onSubmit(new Event('submit')); fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.settings-save-bar')).toBeNull();
         expect(component.errorSaving).toBeNull();
+        expect(snackBarMock.open).toHaveBeenLastCalledWith('Settings saved.', undefined,
+            expect.objectContaining({ verticalPosition: 'top' }));
         expect(hapticsServiceMock.error).toHaveBeenCalledOnce();
         expect(hapticsServiceMock.success).toHaveBeenCalledOnce();
     });
@@ -404,8 +408,35 @@ describe('UserSettingsComponent', () => {
         const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties).mockResolvedValue([]);
         component.userSettingsFormGroup.markAsDirty();
         await component.onSubmit(new Event('submit'));
-        const chartSettings = update.mock.calls[0][1].settings.chartSettings;
-        expect(chartSettings).not.toHaveProperty('useDistinctComparisonLinePatterns');
+        expect(update).toHaveBeenCalledExactlyOnceWith(component.user, { displayName: 'Edited name' });
+    });
+
+    it('saves edited leaves and refreshes untouched preferences from a concurrent profile update', async () => {
+        await createSettings();
+        const form = component.userSettingsFormGroup;
+        const name = form.get('displayName');
+        const strokeWidth = form.get('chartStrokeWidth');
+        name.setValue('Edited name');
+        name.markAsDirty();
+        strokeWidth.setValue(5);
+        strokeWidth.markAsDirty();
+
+        component.user = { ...component.user, displayName: 'Other name', settings: {
+            ...component.user.settings,
+            chartSettings: { ...component.user.settings.chartSettings, strokeWidth: 3, showAllData: true },
+            mapSettings: { ...component.user.settings.mapSettings, showArrows: false },
+        } } as User;
+        component.ngOnChanges();
+        expect(form.get('showAllData').value).toBe(true);
+        expect(form.get('showMapArrows').value).toBe(false);
+        expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
+
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties).mockResolvedValue([]);
+        await component.onSubmit(new Event('submit'));
+        expect(update).toHaveBeenCalledExactlyOnceWith(component.user, {
+            displayName: 'Edited name',
+            settings: { chartSettings: { strokeWidth: 5 } },
+        });
     });
 
     it('refreshes untouched patterns while preserving unrelated dirty edits without haptics', async () => {
@@ -502,7 +533,7 @@ describe('UserSettingsComponent', () => {
         expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
         const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties).mockResolvedValue([]);
         await component.onSubmit(new Event('submit'));
-        expect(update.mock.calls[0][1].settings.chartSettings).not.toHaveProperty('eventLineContinuity');
+        expect(update).toHaveBeenCalledExactlyOnceWith(component.user, { displayName: 'New name' });
     });
 
     it('preserves both continuity fields when either one has local edits', async () => {
@@ -1211,7 +1242,7 @@ describe('UserSettingsComponent', () => {
         delete (component.user as any).acceptedMarketingPolicy;
         component.ngOnChanges();
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('displayName').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
@@ -1249,8 +1280,7 @@ describe('UserSettingsComponent', () => {
         component.user = { ...(component.user as any), description: 'Legacy profile bio' } as any;
         component.ngOnChanges();
         component.userSettingsFormGroup.get('acceptedMarketingPolicy').setValue(true);
-
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('acceptedMarketingPolicy').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
@@ -1268,7 +1298,7 @@ describe('UserSettingsComponent', () => {
 
         component.userSettingsFormGroup.get('distanceUnitsToUse').setValue(DistanceUnits.Miles);
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('distanceUnitsToUse').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         expect(updateUserPropertiesSpy).toHaveBeenCalledWith(
@@ -1292,7 +1322,7 @@ describe('UserSettingsComponent', () => {
         component.userSettingsFormGroup.get('weightUnitsToUse').setValue(WeightUnits.Pounds);
         component.onUnitPresetChange('miles');
         expect(component.userSettingsFormGroup.get('weightUnitsToUse').value).toBe(WeightUnits.Pounds);
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('weightUnitsToUse').markAsDirty();
         await component.onSubmit(new Event('submit'));
         expect(updateUserPropertiesSpy).toHaveBeenCalledWith(
             expect.objectContaining({ uid: 'test-uid' }),
@@ -1323,7 +1353,7 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         component.userSettingsFormGroup.get('distanceUnitsToUse').setValue(DistanceUnits.Miles);
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('distanceUnitsToUse').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         expect(updateUserPropertiesSpy).toHaveBeenCalledWith(
@@ -1350,11 +1380,11 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         component.userSettingsFormGroup.get('displayName').setValue('Same Units');
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('displayName').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
-        expect(payload.settings.appSettings.unitSetupCompleted).toBeUndefined();
+        expect(payload).toEqual({ displayName: 'Same Units' });
     });
 
     it('should expose kilometers and miles labels for distance unit choices', async () => {
@@ -1453,13 +1483,13 @@ describe('UserSettingsComponent', () => {
         localeServiceMock.cachePreference.mockReturnValue('storage-unavailable');
         component.userSettingsFormGroup.get('formatLocale').setValue('pl-PL');
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('formatLocale').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         expect(snackBarMock.open).toHaveBeenCalledWith(
             'Settings saved, but this browser could not apply the regional format.',
             undefined,
-            { duration: 5000 },
+            { duration: 5000, verticalPosition: 'top' },
         );
         expect(hapticsServiceMock.warning).toHaveBeenCalledOnce();
         expect(hapticsServiceMock.success).not.toHaveBeenCalled();
@@ -1472,7 +1502,7 @@ describe('UserSettingsComponent', () => {
         vi.spyOn(userService, 'updateUserProperties').mockRejectedValueOnce(new Error('offline'));
         component.userSettingsFormGroup.get('formatLocale').setValue('el-GR');
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('formatLocale').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         expect(localeServiceMock.cachePreference).not.toHaveBeenCalled();
@@ -1540,7 +1570,8 @@ describe('UserSettingsComponent', () => {
             gap: GradeAdjustedPaceUnits.MinutesPerMile, gas: GradeAdjustedSpeedUnits.MilesPerHour },
     ])('stages and saves $preset while preserving independent preferences', async expected => {
         await createSettings();
-        component.userSettingsFormGroup.patchValue({weightUnitsToUse: WeightUnits.Pounds, startOfTheWeek: 0, formatLocale: 'en-GB'});
+        const independent = { weightUnitsToUse: WeightUnits.Pounds, startOfTheWeek: 0, formatLocale: 'en-GB' };
+        component.userSettingsFormGroup.patchValue(independent);
         component.onUnitPresetChange(expected.preset === 'miles' ? 'kilometers' : 'miles');
         component.onUnitPresetChange(expected.preset);
         expect(TestBed.inject(AppUserService).updateUserProperties).not.toHaveBeenCalled();
@@ -1548,16 +1579,17 @@ describe('UserSettingsComponent', () => {
         await component.onSubmit(new Event('submit'));
         expect(TestBed.inject(AppUserService).updateUserProperties).toHaveBeenCalledWith(
             component.user,
-            expect.objectContaining({settings: expect.objectContaining({
+            { settings: {
                 unitSettings: {
                     distanceUnits: expected.distance, speedUnits: [expected.speed], paceUnits: [expected.pace],
                     swimPaceUnits: [expected.swim], verticalSpeedUnits: [expected.vertical],
                     gradeAdjustedPaceUnits: [expected.gap], gradeAdjustedSpeedUnits: [expected.gas],
-                    weightUnits: WeightUnits.Pounds, elevationUnits: expected.preset === 'miles' ? ElevationUnits.Feet : ElevationUnits.Meters, startOfTheWeek: 0,
+                    elevationUnits: expected.preset === 'miles' ? ElevationUnits.Feet : ElevationUnits.Meters,
                 },
-                appSettings: expect.objectContaining({formatLocale: 'en-GB'}),
-            })}),
+                appSettings: { unitSetupCompleted: true },
+            } },
         );
+        expect(component.userSettingsFormGroup.getRawValue()).toMatchObject(independent);
         expect(component.selectedUnitPreset).toBe(expected.preset);
         expect(component.userSettingsFormGroup.pristine).toBe(true);
     });
@@ -1594,7 +1626,7 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         component.userSettingsFormGroup.get('brandText').setValue('  My Brand  ');
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('brandText').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
@@ -1610,7 +1642,7 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         component.userSettingsFormGroup.get('brandText').setValue('   ');
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('brandText').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
@@ -1627,7 +1659,8 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         component.userSettingsFormGroup.get('brandText').setValue('Should Not Save');
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('brandText').markAsDirty();
+        component.userSettingsFormGroup.get('displayName').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
@@ -1644,7 +1677,7 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         component.userSettingsFormGroup.get('brandText').setValue('  Grace Brand  ');
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('brandText').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
@@ -1657,11 +1690,13 @@ describe('UserSettingsComponent', () => {
         const updateUserPropertiesSpy = vi.spyOn(userService, 'updateUserProperties').mockResolvedValue(true as any);
 
         component.ngOnChanges();
-        component.userSettingsFormGroup.markAsDirty();
+        const arrows = component.userSettingsFormGroup.get('showMapArrows');
+        arrows.setValue(false);
+        arrows.markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
-        expect(payload.settings.mapSettings.showPoints).toBeUndefined();
+        expect(payload.settings.mapSettings).toEqual({ showArrows: false });
     });
 
     it('does not rewrite dashboard-specific settings when saving general settings', async () => {
@@ -1706,17 +1741,11 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         component.userSettingsFormGroup.get('eventsPerPage').setValue(25);
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('eventsPerPage').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         const payload = updateUserPropertiesSpy.mock.calls[0][1];
-        expect(payload.settings.appSettings.dashboardActionPrompts).toBeUndefined();
-        expect(payload.settings.dashboardSettings.eventTableFilters).toBeUndefined();
-        expect(payload.settings.dashboardSettings.sleepTrend).toBeUndefined();
-        expect(payload.settings.dashboardSettings.autoTiles).toBeUndefined();
-        expect(payload.settings.dashboardSettings.tableSettings).toEqual({
-            eventsPerPage: 25,
-        });
+        expect(payload).toEqual({ settings: { dashboardSettings: { tableSettings: { eventsPerPage: 25 } } } });
     });
 
     it('should reject brandText values longer than 60 chars after trim', async () => {
@@ -1750,7 +1779,7 @@ describe('UserSettingsComponent', () => {
         component.userSettingsFormGroup.get('dataTypesToUse').setValue(newMetrics);
 
         // Submit the form
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('dataTypesToUse').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         expect(updateUserPropertiesSpy).toHaveBeenCalledWith(
@@ -2004,7 +2033,7 @@ describe('UserSettingsComponent', () => {
         component.userSettingsFormGroup.get('chartStrokeWidth').setValue(7);
         component.userSettingsFormGroup.get('chartStrokeWidth').markAsDirty();
 
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('chartStrokeWidth').markAsDirty();
         await component.onSubmit(new Event('submit'));
 
         expect(hapticsServiceMock.error).toHaveBeenCalledOnce();
