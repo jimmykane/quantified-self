@@ -11,7 +11,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApplicationRef, NO_ERRORS_SCHEMA } from '@angular/core';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of, Subject, throwError } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import {
     ActivityTypes,
     DateRanges,
@@ -94,7 +94,7 @@ describe('DashboardComponent', () => {
 
         mockAuthService = {
             user$: of(mockUser),
-
+            authState$: new BehaviorSubject<{ uid: string } | null>({ uid: mockUser.uid }),
         };
 
         mockEventService = {
@@ -104,6 +104,7 @@ describe('DashboardComponent', () => {
         };
 
         mockUserService = {
+            profileReadState$: of({ status: 'ready', uid: mockUser.uid, profileExists: true }),
             getUserByID: vi.fn().mockReturnValue(of(new User('targetUser'))),
             shouldShowPromo: vi.fn().mockReturnValue(false),
             updateUserProperties: vi.fn().mockReturnValue(Promise.resolve()),
@@ -135,7 +136,7 @@ describe('DashboardComponent', () => {
         };
         mockHaptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 
-        mockRouter = { navigate: vi.fn().mockResolvedValue(true) };
+        mockRouter = { navigate: vi.fn().mockResolvedValue(true), events: EMPTY, currentNavigation: () => null, url: '/dashboard' };
 
         mockActivatedRoute = {
             snapshot: {
@@ -301,11 +302,12 @@ describe('DashboardComponent', () => {
 
     it('redirects signed-out dashboard visitors to login without opening a snackbar', async () => {
         mockAuthService.user$ = of(null);
+        mockAuthService.authState$.next(null);
 
         fixture.detectChanges();
         await fixture.whenStable();
 
-        expect(mockRouter.navigate).toHaveBeenCalledWith(['login']);
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/dashboard' } });
         expect(mockSnackBar.open).not.toHaveBeenCalled();
     });
 
