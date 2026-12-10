@@ -21,6 +21,7 @@ import { AppUpdateService } from './services/app.update.service';
 import { MatDialog } from '@angular/material/dialog';
 import { AppHapticsService } from './services/app.haptics.service';
 import * as androidWebView from './helpers/android-webview.helper';
+import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
 
 import { Router, ActivatedRoute, NavigationEnd, NavigationError, NavigationStart } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -63,7 +64,8 @@ describe('AppShellComponent', () => {
     };
 
     const mockAppAuthService = {
-        user$: of(null)
+        user$: of(null),
+        authState$: of(null),
     };
 
     const mockRouter = {
@@ -308,6 +310,46 @@ describe('AppShellComponent', () => {
             expect(startupScreen()).toBeNull();
             expect(pendingFixture.nativeElement.querySelector('.app-layout-wrapper').hasAttribute('inert')).toBe(false);
         } finally { pendingFixture.destroy(); vi.useRealTimers(); }
+    });
+
+    it('does not expose a restored Android detail until its first record outcome', () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const pending = signal(true);
+        const workspace = vi.spyOn(TestBed.inject(ShellNavigationEffectsService), 'workspaceStartupPending').mockImplementation(pending);
+        mockRouter.lastSuccessfulNavigation = null;
+        const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+        try {
+            authUser.next({ uid: 'u1' });
+            mockRouter.events.next(new NavigationEnd(1, '/user/u1/event/item', '/user/u1/event/item'));
+            pendingFixture.detectChanges();
+            expect(pendingComponent.showInitialLoader).toBe(true);
+
+            pending.set(false);
+            pendingFixture.detectChanges();
+            expect(pendingComponent.showInitialLoader).toBe(false);
+        } finally { pendingFixture.destroy(); workspace.mockRestore(); platform.mockRestore(); }
+    });
+
+    it('lets Dashboard replace a stalled optional restore without showing startup recovery first', async () => {
+        vi.useFakeTimers();
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const pending = signal(true);
+        const shell = TestBed.inject(ShellNavigationEffectsService);
+        const workspace = vi.spyOn(shell, 'workspaceStartupPending').mockImplementation(pending);
+        const fallback = vi.spyOn(shell, 'fallbackFromWorkspaceRestore').mockReturnValueOnce(true);
+        mockRouter.lastSuccessfulNavigation = null;
+        const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+        try {
+            authUser.next({ uid: 'u1' });
+            mockRouter.events.next(new NavigationEnd(1, '/user/u1/event/item', '/user/u1/event/item'));
+            await vi.advanceTimersByTimeAsync(15_000);
+            expect(fallback).toHaveBeenCalledOnce();
+            expect(pendingComponent.startupStalled()).toBe(false);
+            pending.set(false);
+            mockRouter.events.next(new NavigationEnd(2, '/dashboard', '/dashboard'));
+            pendingFixture.detectChanges();
+            expect(pendingComponent.showInitialLoader).toBe(false);
+        } finally { pendingFixture.destroy(); workspace.mockRestore(); fallback.mockRestore(); platform.mockRestore(); vi.useRealTimers(); }
     });
 
     it('keeps the branded startup screen for a signed-out Dashboard visit until Login is ready', async () => {

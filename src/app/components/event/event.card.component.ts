@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { mobilePocProject } from 'app/firebase/local-emulator-profile';
 import { environment } from '../../../environments/environment';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
@@ -67,6 +68,8 @@ import { AppUserUtilities } from '../../utils/app.user.utilities';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import type { EventRead } from '@shared/event-read';
 import { RouteProgressService } from '../../services/route-progress.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
+import { isAndroidWebView } from '../../helpers/android-webview.helper';
 import { EventResolverData } from '../../resolvers/event.resolver';
 import {
   EVENT_DIVE_PROFILE_CHART_DATA_TYPES,
@@ -126,6 +129,8 @@ export class EventCardComponent implements OnInit {
     : this.storedEvent()?.getActivities() ?? []);
 
   private readonly routeProgress = inject(RouteProgressService);
+  private readonly workspaceNavigation = isAndroidWebView(inject(DOCUMENT).defaultView)
+    ? inject(ShellNavigationEffectsService) : null;
   private readonly trackSummaryRead = effect(onCleanup => {
     if (this.progressiveDetails && this.privateLoadState() === 'record' && !this.privateSummary()) {
       onCleanup(this.routeProgress.beginRead());
@@ -485,11 +490,14 @@ export class EventCardComponent implements OnInit {
     let latest: AppEventInterface | null = null;
     let selectedIDs: string[] | undefined;
     const owner = new User(ownerID);
+    const restoring = viewerID === ownerID && this.workspaceNavigation?.isRestoringWorkspaceDetail('activities', ownerID, eventID);
     return this.eventService.getEventDetailsLive(owner, eventID, {
       viewerID,
+      ...(restoring ? { waitForServer: true } : {}),
       onEvent: summary => {
         this.privateSummary.set(summary);
         this.navigationPreview.set(null);
+        if (viewerID === ownerID) this.workspaceNavigation?.reportWorkspaceDetail('activities', ownerID, eventID, !!summary);
         if (!summary) {
           this.storedEvent.set(null);
           this.event.set(null);
@@ -553,7 +561,8 @@ export class EventCardComponent implements OnInit {
         );
       }),
       catchError(error => {
-        this.logger.error('Could not load activity details', error);
+        const startupFallback = viewerID === ownerID && this.workspaceNavigation?.reportWorkspaceDetail('activities', ownerID, eventID, false);
+        if (!startupFallback) this.logger.error('Could not load activity details', error);
         this.event.set(null);
         this.syncSelectedActivities([]);
         this.navigationPreview.set(null);

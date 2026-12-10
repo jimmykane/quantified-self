@@ -66,6 +66,7 @@
           },
           "configurations": {
             "production": {
+              "define": { "QS_DISABLE_ANDROID_WORKSPACE": "true" },
               "server": "src/main.server.ts",
               "outputMode": "static",
               "budgets": [
@@ -77,7 +78,7 @@
                 {
                   "type": "allScript",
                   "maximumWarning": "13000kb",
-                  "maximumError": "15.37mb"
+                  "maximumError": "15.38mb"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -110,6 +111,7 @@
               "statsJson": true
             },
             "beta": {
+              "define": { "QS_DISABLE_ANDROID_WORKSPACE": "true" },
               "server": "src/main.server.ts",
               "outputMode": "static",
               "budgets": [
@@ -121,7 +123,7 @@
                 {
                   "type": "allScript",
                   "maximumWarning": "13000kb",
-                  "maximumError": "15.37mb"
+                  "maximumError": "15.38mb"
                 },
                 {
                   "type": "anyComponentStyle",

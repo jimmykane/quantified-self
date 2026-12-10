@@ -20,6 +20,7 @@ vi.mock('@shared/coros-rollout', () => ({
 }));
 import { AppFileService } from '../../services/app.file.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { AppProcessingService } from '../../services/app.processing.service';
 import { AppRouteGPXExportService } from '../../services/app.route-gpx-export.service';
 import { AppRouteReprocessService, RouteReprocessError } from '../../services/app.route-reprocess.service';
@@ -539,6 +540,29 @@ describe('RoutesPageComponent', () => {
         expect(analyticsServiceMock.logSavedRouteAction).toHaveBeenCalledWith('view', {
             routeCount: 1,
         });
+    });
+
+    it('applies saved Routes filters and sort before subscribing to the first restored list read', async () => {
+        const history = TestBed.inject(ShellNavigationEffectsService);
+        const getSaved = vi.spyOn(history, 'getRestoredListState').mockReturnValue({
+            text: 'loop', fileType: 'gpx', activityType: '', sort: 'name', direction: 'asc',
+        });
+        const getOptions = vi.spyOn(history, 'workspaceListReadOptions').mockReturnValue({ preferFirstServerSnapshotMs: 2000 });
+        routeServiceMock.getAllRoutes.mockImplementationOnce(() => {
+            expect(component.routeFilter()).toBe('loop');
+            expect(component.routeFileTypeFilter()).toBe('gpx');
+            expect(component.routeSortActive()).toBe('name');
+            expect(component.routeSortDirection()).toBe('asc');
+            return of([]);
+        });
+        try {
+            await component.ngOnInit();
+            await firstValueFrom(component.routes$!);
+            expect(getSaved).toHaveBeenCalledWith('routes', 'user-1');
+            expect(routeServiceMock.getAllRoutes).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ uid: 'user-1' }), { preferFirstServerSnapshotMs: 2000 },
+            );
+        } finally { getSaved.mockRestore(); getOptions.mockRestore(); }
     });
 
     it('uses the live all-routes collection as the displayed route total', () => {

@@ -12,7 +12,7 @@ import { TableDateFilterComponent } from '../shared/table-date-filter/table-date
 import { DateAdapter } from '@angular/material/core';
 import { MatDateRangeInput, MatDateRangePicker } from '@angular/material/datepicker';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { ActivatedRoute, NavigationEnd, NavigationStart, Router, UrlTree, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, DefaultUrlSerializer, NavigationEnd, NavigationStart, RedirectCommand, Router, UrlTree, convertToParamMap } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -45,6 +45,8 @@ import { EventTableModule } from '../../modules/event-table.module';
 import { EventTableComponent, type EventTableEventsChange } from '../event-table/event.table.component';
 import { EventTableActionsComponent } from '../event-table/actions/event.table.actions.component';
 import { EventActionsComponent } from '../event-actions/event.actions.component';
+import { AndroidWorkspaceResume } from '../../helpers/android-workspace-resume.helper';
+import * as androidWebView from '../../helpers/android-webview.helper';
 import { ActivitiesPageComponent } from './activities-page.component';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
@@ -152,6 +154,44 @@ async function openCustomDates(c: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('ActivitiesPageComponent', () => {
+  it('applies the Android workspace filters to the first read without putting them in a URL', async () => {
+    const c = await setup();
+    const history = TestBed.inject(ShellNavigationEffectsService);
+    const bridge = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    const store = new AndroidWorkspaceResume(() => window.localStorage);
+    try {
+      const owner = c.auth.currentUser.uid;
+      store.capture(store.accountChanged(owner), {
+        workspace: 'activities',
+        list: { period: 'custom', startDate: '2026-10-04', endDate: '2026-10-08', sports: ['Cycling'], tags: ['Endurance'], merged: true },
+      });
+      const serializer = new DefaultUrlSerializer();
+      const currentNavigation = vi.fn();
+      Object.assign(c.router, { parseUrl: (url: string) => serializer.parse(url), currentNavigation });
+      const redirect = history.prepareWorkspaceRestore('cold-launcher', owner) as RedirectCommand;
+      expect(redirect.redirectTo.toString()).toBe('/activities');
+      currentNavigation.mockReturnValue({ extras: redirect.navigationBehaviorOptions });
+      c.router.events.next(new NavigationStart(1, '/activities'));
+      const atRead = vi.fn();
+      c.events.getEventSummariesBy.mockImplementationOnce(() => {
+        atRead(c.component.selectedSports(), c.component.selectedTags(), c.component.includeMergedEvents());
+        return of([]);
+      });
+      await render(c);
+      expect(atRead).toHaveBeenCalledWith(['Cycling'], ['Endurance'], true);
+      expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(1);
+      expect(c.events.getEventSummariesBy.mock.calls[0][1]).toEqual([
+        { fieldPath: 'startDate', opStr: '>=', value: +new Date(2026, 9, 4) },
+        { fieldPath: 'startDate', opStr: '<', value: +new Date(2026, 9, 9) },
+      ]);
+      expect(c.events.getEventSummariesBy.mock.calls[0][5]).toEqual({ preferFirstServerSnapshotMs: 2000 });
+      expect(c.router.navigate).not.toHaveBeenCalled();
+    } finally {
+      bridge.mockRestore();
+      store.accountChanged(null);
+    }
+  });
+
   it('restores table search and pagination after a returning list receives its rows', async () => {
     const c = await setup('', true);
     const history = TestBed.inject(ShellNavigationEffectsService);

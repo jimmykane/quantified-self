@@ -3,6 +3,7 @@ import { Router, RouterModule } from '@angular/router';
 import type { Data, ResolveData, Route, Routes } from '@angular/router';
 import { NetworkAwarePreloadingStrategy } from './resolvers/network-aware-preloading.strategy';
 import { authGuard } from './authentication/app.auth.guard';
+import { androidWorkspaceRestoreGuard, androidWorkspaceRestoreTargetGuard } from './authentication/android-workspace-restore.guard';
 import { loadDashboard } from './modules/load-dashboard';
 import { assistantGuard } from './authentication/assistant.guard';
 import { onboardingGuard } from './authentication/onboarding.guard';
@@ -620,7 +621,8 @@ const topLevelRoutes: Routes = [
     path: 'dashboard',
     loadChildren: loadDashboard,
     data: { title: 'Dashboard', preload: true },
-    canMatch: [authGuard, onboardingGuard]
+    canMatch: [authGuard, onboardingGuard],
+    canActivate: [androidWorkspaceRestoreGuard],
   },
   {
     path: 'health/compare',
@@ -658,6 +660,7 @@ const topLevelRoutes: Routes = [
       robots: 'noindex, follow',
     },
     canMatch: [authGuard, onboardingGuard],
+    canActivate: [androidWorkspaceRestoreTargetGuard],
   },
   { path: 'tags', pathMatch: 'full', redirectTo: 'activities' },
   {
@@ -722,7 +725,8 @@ const topLevelRoutes: Routes = [
     path: 'routes',
     loadComponent: () => import('./components/routes/routes-page.component').then(module => module.RoutesPageComponent),
     data: { title: 'Routes', preload: true, robots: 'noindex, follow' },
-    canMatch: [authGuard, onboardingGuard]
+    canMatch: [authGuard, onboardingGuard],
+    canActivate: [androidWorkspaceRestoreTargetGuard],
   },
   {
     path: 'settings',
@@ -765,13 +769,15 @@ const topLevelRoutes: Routes = [
     path: 'user/:userID/event/:eventID',
     loadChildren: () => import('./modules/event.module').then(module => module.EventModule),
     data: { title: 'Event Details', progressiveDetails: true },
-    canMatch: [authGuard, onboardingGuard]
+    canMatch: [authGuard, onboardingGuard],
+    canActivate: [androidWorkspaceRestoreTargetGuard],
   },
   {
     path: 'user/:userID/route/:routeID',
     loadComponent: () => import('./components/routes/route-detail/route-detail.component').then(module => module.RouteDetailComponent),
     data: { title: 'Route Details' },
-    canMatch: [authGuard, onboardingGuard]
+    canMatch: [authGuard, onboardingGuard],
+    canActivate: [androidWorkspaceRestoreTargetGuard],
   },
   {
     path: 'privacy',

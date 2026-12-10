@@ -1,5 +1,6 @@
 package io.quantifiedself.mobilepoc;
 
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebBackForwardList;
@@ -13,12 +14,16 @@ public abstract class WebBackActivity extends BridgeActivity {
     private OnBackPressedCallback webBack;
     private boolean overlayOpen;
     private boolean checkingWebBack;
+    private WorkspaceLaunchSource workspaceLaunch;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Intent launch = getIntent();
+        workspaceLaunch = new WorkspaceLaunchSource(isLauncher(launch), isExplicitLink(launch));
         registerPlugin(WebBackPlugin.class);
         registerPlugin(WindowAppearancePlugin.class);
         super.onCreate(savedInstanceState);
+        workspaceLaunch.finishActivityCreation();
         EdgeToEdge.enable(this);
         webBack = new OnBackPressedCallback(false) {
             @Override
@@ -56,6 +61,31 @@ public abstract class WebBackActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, webBack);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        boolean incomingLink = workspaceLaunch.onNewIntent(isExplicitLink(intent));
+        if (incomingLink && bridge != null && isAppUrl(bridge.getWebView().getUrl())) {
+            // Invalidate a sampled launcher restore before the existing link handler runs. No Intent data crosses here.
+            bridge.getWebView().evaluateJavascript("document.dispatchEvent(new Event('qs-android-workspace-link'))", null);
+        }
+        super.onNewIntent(intent);
+    }
+
+    String takeWorkspaceLaunchSource() {
+        return workspaceLaunch.take();
+    }
+
+    private static boolean isLauncher(Intent intent) {
+        if (intent == null || !Intent.ACTION_MAIN.equals(intent.getAction())
+            || !intent.hasCategory(Intent.CATEGORY_LAUNCHER) || intent.getData() != null) return false;
+        Bundle extras = intent.getExtras();
+        return extras == null || (!extras.containsKey("google.message_id") && !extras.containsKey("message_id"));
+    }
+
+    private static boolean isExplicitLink(Intent intent) {
+        return intent != null && (Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() != null);
     }
 
     void updateWebBack(boolean overlayOpen) {

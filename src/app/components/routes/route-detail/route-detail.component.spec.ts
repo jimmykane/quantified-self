@@ -9,7 +9,7 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { DataDistance, RouteFileInterface, RouteInterface, User, AppThemes, ServiceNames } from '@sports-alliance/sports-lib';
-import { map,  BehaviorSubject, of, Subject } from 'rxjs';
+import { map,  BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FirestoreRouteJSON } from '@shared/app-route.interface';
 import { AppAuthService } from '../../../authentication/app.auth.service';
@@ -30,6 +30,8 @@ import { WahooRouteAccessReconnectDialogComponent } from '../../wahoo-route-acce
 import { ConfirmationDialogComponent } from '../../confirmation-dialog/confirmation-dialog.component';
 import { RouteNameDialogComponent } from '../route-name-dialog/route-name-dialog.component';
 import { RouteDetailComponent } from './route-detail.component';
+import { ShellNavigationEffectsService } from '../../../services/shell-navigation-effects.service';
+import * as androidWebView from '../../../helpers/android-webview.helper';
 
 vi.mock('@shared/coros-rollout', () => ({
   COROS_ROUTE_UPLOAD_ALLOWED_UIDS: [],
@@ -55,6 +57,7 @@ describe('RouteDetailComponent', () => {
   let loggerMock: any;
   let garminRouteSendContext$: BehaviorSubject<any>;
   let activityServiceConnectionState$: BehaviorSubject<Record<string, boolean>>;
+  let workspace: { isRestoringWorkspaceDetail: ReturnType<typeof vi.fn>; reportWorkspaceDetail: ReturnType<typeof vi.fn> };
 
   const routeDocument: FirestoreRouteJSON = {
     id: 'route-1',
@@ -84,6 +87,7 @@ describe('RouteDetailComponent', () => {
   };
 
   beforeEach(async () => {
+    workspace = { isRestoringWorkspaceDetail: vi.fn().mockReturnValue(true), reportWorkspaceDetail: vi.fn().mockReturnValue(true) };
     hapticsMock = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
     garminRouteSendContext$ = new BehaviorSubject({
       connected: false,
@@ -241,6 +245,7 @@ describe('RouteDetailComponent', () => {
         { provide: AppRouteHydrationService, useValue: { hydrateRouteFile: vi.fn(() => of(resolvedRouteData$.value.route)) } },
         { provide: AppHapticsService, useValue: hapticsMock },
         { provide: AppRouteService, useValue: routeServiceMock },
+        { provide: ShellNavigationEffectsService, useValue: workspace },
         { provide: AppRouteReprocessService, useValue: routeReprocessServiceMock },
         { provide: AppProcessingService, useValue: processingServiceMock },
         { provide: AppFileService, useValue: fileServiceMock },
@@ -267,6 +272,22 @@ describe('RouteDetailComponent', () => {
     (component as any).dialog = dialogMock;
     (component as any).snackBar = snackBarMock;
     (component as any).router = routerMock;
+  });
+
+  it.each(['missing', 'permission-denied'])('reports %s on a restored route without loading its source', reason => {
+    fixture.destroy();
+    const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    routeServiceMock.getRoute.mockReset().mockReturnValue(reason === 'missing'
+      ? of(null) : throwError(() => Object.assign(new Error('Denied'), { code: reason })));
+    const hydration = TestBed.inject(AppRouteHydrationService);
+    vi.mocked(hydration.hydrateRouteFile).mockClear();
+    try {
+      fixture = TestBed.createComponent(RouteDetailComponent);
+      expect(routeServiceMock.getRoute).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ uid: 'user-1' }),
+        'route-1', { confirmMissing: true, waitForServer: true });
+      expect(workspace.reportWorkspaceDetail).toHaveBeenCalledExactlyOnceWith('routes', 'user-1', 'route-1', false);
+      expect(hydration.hydrateRouteFile).not.toHaveBeenCalled();
+    } finally { native.mockRestore(); }
   });
 
   it('keeps the stored route visible if the source fails and retries the source in place', () => {

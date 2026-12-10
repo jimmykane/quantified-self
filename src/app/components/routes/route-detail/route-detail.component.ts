@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -15,6 +16,8 @@ import { SharedModule } from '../../../modules/shared.module';
 import { AppAuthService } from '../../../authentication/app.auth.service';
 import { AppRouteHydrationService, ROUTE_DETAIL_STREAM_TYPES } from '../../../services/app.route-hydration.service';
 import { RouteProgressService } from '../../../services/route-progress.service';
+import { ShellNavigationEffectsService } from '../../../services/shell-navigation-effects.service';
+import { isAndroidWebView } from '../../../helpers/android-webview.helper';
 import { buildSuuntoServiceConnectionViewModel, SuuntoServiceConnectionViewModel } from '../../../helpers/suunto-service-connection.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppAnalyticsService } from '../../../services/app.analytics.service';
@@ -103,6 +106,8 @@ export class RouteDetailComponent {
   private readonly retryLoad$ = new Subject<void>();
   readonly loadState = signal<'document' | 'source' | 'ready' | 'unavailable' | 'document-error' | 'source-error'>('document');
   private readonly routeProgress = inject(RouteProgressService);
+  private readonly workspaceNavigation = isAndroidWebView(inject(DOCUMENT).defaultView)
+    ? inject(ShellNavigationEffectsService) : null;
   private readonly trackSummaryRead = effect(onCleanup => {
     if (this.loadState() === 'document') onCleanup(this.routeProgress.beginRead());
   });
@@ -306,20 +311,27 @@ export class RouteDetailComponent {
           switchMap(() => {
             const retained = this.routeDocument();
             this.loadState.set(retained ? 'source' : 'document');
-            const document$ = retained ? of(retained) : this.routeService.getRoute(viewer, routeID, { confirmMissing: true }).pipe(timeout({ first: 15000 }), take(1));
+            const restoring = this.workspaceNavigation?.isRestoringWorkspaceDetail('routes', ownerID, routeID);
+            const document$ = retained ? of(retained) : this.routeService.getRoute(viewer, routeID, {
+              confirmMissing: true, ...(restoring ? { waitForServer: true } : {}),
+            }).pipe(timeout({ first: 15000 }), take(1));
             return document$.pipe(
               catchError(error => {
-                this.logger.error('[RouteDetailComponent] Could not load route', error);
+                if (!this.workspaceNavigation?.reportWorkspaceDetail('routes', ownerID, routeID, false)) {
+                  this.logger.error('[RouteDetailComponent] Could not load route', error);
+                }
                 this.loadState.set(error?.code === 'permission-denied' ? 'unavailable' : 'document-error');
                 return EMPTY;
               }),
               switchMap(routeDocument => {
                 if (!routeDocument) {
+                  this.workspaceNavigation?.reportWorkspaceDetail('routes', ownerID, routeID, false);
                   this.loadState.set('unavailable');
                   return EMPTY;
                 }
 
                 this.routeDocument.set(routeDocument);
+                this.workspaceNavigation?.reportWorkspaceDetail('routes', ownerID, routeID, true);
                 this.loadState.set('source');
                 return defer(() => this.hydration.hydrateRouteFile(routeDocument, {
                   streamTypes: [...ROUTE_DETAIL_STREAM_TYPES],

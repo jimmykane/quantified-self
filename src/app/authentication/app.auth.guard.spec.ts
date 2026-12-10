@@ -89,6 +89,16 @@ describe('authGuard', () => {
         });
     });
 
+    it('does not pass the interrupted workspace detail to sign-in as a return URL', async () => {
+        vi.mocked(router.getCurrentNavigation).mockReturnValue({
+            extras: { info: new androidWebView.AndroidWorkspaceRestoreNavigation() },
+            extractedUrl: { toString: () => '/user/synthetic-owner/route/private-detail' },
+        } as ReturnType<Router['getCurrentNavigation']>);
+        await runGuard(null);
+        expect(authServiceStub.redirectUrl).toBe('/dashboard');
+        expect(router.createUrlTree).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/dashboard' } });
+    });
+
     it('opens Login quietly from a signed-out Android launcher without warming Dashboard', async () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         try {
