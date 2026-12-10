@@ -24,6 +24,7 @@ const APP_FORMAT_LOCALE_RELOAD_GUARD_KEY = 'appFormatLocaleReloadAttempt';
 @Injectable({ providedIn: 'root' })
 export class AppLocaleService {
   private readonly isBrowser: boolean;
+  private readonly accountReconciliationPauses = new Set<{ userId: string }>();
 
   constructor(
     @Inject(APP_STORAGE) private readonly storage: Storage,
@@ -64,8 +65,17 @@ export class AppLocaleService {
     return 'updated';
   }
 
+  /** Lets the Settings form apply a regional-format write after its draft is safe to reload. */
+  public pauseAccountReconciliation(userId: string): () => void {
+    const pause = { userId };
+    this.accountReconciliationPauses.add(pause);
+    return () => { this.accountReconciliationPauses.delete(pause); };
+  }
+
   public reconcileAccountPreference(user: AppUserInterface | null): AppLocalePreferenceSyncResult {
-    if (!this.isBrowser || !user?.uid) return 'unchanged';
+    if (!this.isBrowser || !user?.uid || [...this.accountReconciliationPauses].some(pause => pause.userId === user.uid)) {
+      return 'unchanged';
+    }
 
     const preference = normalizeAppFormatLocalePreference(user.settings?.appSettings?.formatLocale);
     const result = this.cachePreference(preference);

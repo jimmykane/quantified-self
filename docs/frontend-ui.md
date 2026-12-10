@@ -571,9 +571,11 @@ panel; legacy `profile` links open Account, `delete-account` opens Data manageme
 Account contains profile details. Data management is the final section and contains the account-deletion action;
 its controls stay hidden when Account or the profile shortcut is open. Deletion uses a flat subsection with an
 explicit button and the existing confirmation dialog, without a Danger Zone card. Direct links use `section=data-management`.
-The group/disclosure/subsection heading levels are H2/H3/H4. Save changes is the only submit action; account deletion
-is an explicit button action and is blocked during saving. The overview is inert while saving or deleting so the
-loading shade cannot leave keyboard edits available; save progress remains outside that inert region.
+The group/disclosure/subsection heading levels are H2/H3/H4. Theme applies immediately through the theme service
+and saves on selection. Theme writes are ordered for the signed-in account. The shared 3 px indeterminate bar below
+the app toolbar shows theme and form saves. Sections and form controls stay editable during saves, and edits made after
+submission stay in the draft. A saved regional format waits for a clean draft before reloading. Save changes blocks
+duplicate submits, and account deletion waits for saves to settle. The overview is inert during account deletion.
 The sticky Save changes bar appears only while the form is dirty or saving and applies edited fields across sections. It remains
 available across section switches, uses the theme surface and safe-area padding, and reports failures without discarding edits.
 On phones the footer surface spans the viewport, with the status and the label-only button aligned to the Settings gutters.
@@ -594,8 +596,8 @@ section is addressable at `/settings?section=privacy`; its switches retain the e
 and require **Save changes**. Explicit off choices persist as false booleans, while untouched consent fields are
 omitted from updates. Section disclosures preserve unsaved form edits and emit selection feedback for expansion
 or collapse, with no feedback during route hydration or while busy.
-Background profile updates refresh untouched settings and consent switches while preserving explicit local edits. Privacy switches
-are disabled during saving, duplicate submissions are ignored, and failed saves retain the user's choice for retry.
+Background profile updates refresh untouched settings and consent switches while preserving explicit local edits. Failed
+saves retain those edits for retry.
 
 ### Connection feature cards
 

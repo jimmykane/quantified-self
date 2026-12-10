@@ -655,6 +655,7 @@ describe('Firebase Hosting configuration', () => {
     // Shared preferences help replaces the Dashboard-only unit setup prompt (2026-11-15).
     // Final inactivity reminder retains the original deletion deadline (2026-11-18).
     // Help describes progressive detail loading and restoring lists on Back.
+    // Settings help covers immediate theme saves and editing while the shared progress bar runs.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');

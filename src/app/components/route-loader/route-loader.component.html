@@ -1,3 +1,5 @@
-@if ((isLoading || destinationProgress.waitingForDestination()) && !suppressed) {
-<mat-progress-bar class="route-loading-bar" mode="indeterminate" aria-label="Loading page"></mat-progress-bar>
+@let savingSettings = destinationProgress.savingSettings();
+@if ((isLoading || destinationProgress.waitingForDestination() || savingSettings) && !suppressed) {
+<mat-progress-bar class="route-loading-bar" mode="indeterminate"
+    [attr.aria-label]="savingSettings ? 'Saving settings' : 'Loading page'"></mat-progress-bar>
 }

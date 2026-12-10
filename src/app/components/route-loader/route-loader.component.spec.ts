@@ -78,6 +78,27 @@ describe('RouteLoaderComponent', () => {
         expect(fixture.nativeElement.querySelector('.route-loading-bar')).toBeNull();
     });
 
+    it('shares one progress bar across navigation and overlapping Settings writes', () => {
+        const progress = TestBed.inject(RouteProgressService);
+        const endThemeSave = progress.beginSettingsSave();
+        const endFormSave = progress.beginSettingsSave();
+        fixture.detectChanges();
+        const bar = fixture.nativeElement.querySelector('[aria-label="Saving settings"]');
+        expect(bar).not.toBeNull();
+
+        endThemeSave();
+        endThemeSave();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.route-loading-bar')).toBe(bar);
+        routerEvents$.next(new NavigationStart(1, '/settings?section=maps'));
+        endFormSave();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[aria-label="Loading page"]')).toBe(bar);
+        routerEvents$.next(new NavigationEnd(1, '/settings', '/settings'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.route-loading-bar')).toBeNull();
+    });
+
     it('should set isLoading to false on NavigationEnd', () => {
         // Start loading first
         component.isLoading = true;

@@ -250,6 +250,46 @@ describe('AppThemeService', () => {
         });
     });
 
+    it('applies rapid selections immediately and writes them in order across profile updates', async () => {
+        const profile = { uid: 'theme-user', settings: { appSettings: {
+            theme: AppThemes.Normal, themePreference: AppThemes.Normal,
+        } } };
+        userSubject.next(profile);
+        let finish!: () => void;
+        mockUserService.updateUserProperties.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+        const first = service.setPreferredTheme(AppThemes.Dark);
+        const second = service.setPreferredTheme(AppThemes.Normal);
+        expect(service.themePreference()).toBe(AppThemes.Normal);
+        expect(service.appTheme()).toBe(AppThemes.Normal);
+        expect(mockUserService.updateUserProperties).toHaveBeenCalledTimes(1);
+
+        userSubject.next({ ...profile, settings: { appSettings: {
+            theme: AppThemes.Dark, themePreference: AppThemes.Dark,
+        } } });
+        expect(service.appTheme()).toBe(AppThemes.Normal);
+        finish();
+        await Promise.all([first, second]);
+
+        expect(mockUserService.updateUserProperties.mock.calls.map(([, value]) => value.settings.appSettings)).toEqual([
+            { theme: AppThemes.Dark, themePreference: AppThemes.Dark },
+            { theme: AppThemes.Normal, themePreference: AppThemes.Normal },
+        ]);
+    });
+
+    it('restores the last confirmed appearance and allows retry when the theme write fails', async () => {
+        userSubject.next({ uid: 'theme-user', settings: { appSettings: { theme: AppThemes.Normal } } });
+        mockUserService.updateUserProperties.mockRejectedValueOnce(new Error('offline'));
+        const saving = service.setPreferredTheme(AppThemes.Dark);
+        expect(service.appTheme()).toBe(AppThemes.Dark);
+        await expect(saving).rejects.toThrow('offline');
+        expect(service.themePreference()).toBe(AppThemes.Normal);
+        expect(overlayContainerElement.classList.contains('dark-theme')).toBe(false);
+        expect(localStorage.getItem('appTheme')).toBe(AppThemes.Normal);
+        await service.setPreferredTheme(AppThemes.Dark);
+        expect(mockUserService.updateUserProperties).toHaveBeenCalledTimes(2);
+        expect(service.appTheme()).toBe(AppThemes.Dark);
+    });
+
     describe('setAppTheme', () => {
         it('should add dark-theme class to body for dark theme', () => {
             service.setAppTheme(AppThemes.Dark);
