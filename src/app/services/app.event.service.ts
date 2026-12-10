@@ -636,13 +636,13 @@ export class AppEventService implements OnDestroy {
   public getEventDetailsLive(
     user: User,
     eventID: string,
-    options?: { viewerID: string; onEvent: (event: AppEventInterface | null) => void } | { requirePublic: true },
+    options?: { viewerID: string; waitForServer?: boolean; onEvent: (event: AppEventInterface | null) => void } | { requirePublic: true },
   ): Observable<AppEventInterface | null> {
     this.logger.log('[AppEventService] getEventDetailsLive subscribed', { userID: user.uid, eventID });
     const eventDoc = doc(this.firestore, 'users', user.uid, 'events', eventID);
     const progressive = options && 'viewerID' in options ? options : undefined;
     const requirePublic = options && 'requirePublic' in options;
-    const waitForServer = !!requirePublic || (!!progressive && progressive.viewerID !== user.uid);
+    const waitForServer = !!requirePublic || (!!progressive && (progressive.waitForServer === true || progressive.viewerID !== user.uid));
     let fromCache = false;
     const event$ = options ? docData(eventDoc, {
       waitForServer,
