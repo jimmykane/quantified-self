@@ -2098,7 +2098,7 @@ Select **Reload page** to start a new check. Reloading does not guarantee accept
 
 The header bell shows **1** for unread release notes, regardless of how many you missed. Opening **Updates & notifications** marks them as read. A separate red **1** on the opposite side means an app update is ready. It stays visible after you open the tray; select **Reload** to apply the update.
 
-Open the header’s **Updates & notifications** tray or **Settings → Notifications** and select **Enable on this device**. QS asks for browser or Android permission after you select the button. **Disable on this device** stops new sends to that registration. Settings also lets you send a test, change account-wide categories and manage devices. For blocked permissions, follow the instructions shown for your browser or Android app.
+Open the header’s **Updates & notifications** tray or **Settings → Notifications** and select **Enable on this device**. QS asks for browser or Android permission after you select the button. **Disable on this device** stops new sends to that registration. Enabling or disabling this device preserves your saved categories. Settings also lets you send a test, change account-wide categories and manage devices. For blocked permissions, follow the instructions shown for your browser or Android app.
 
 On your own Dashboard, a connected service can make a **Know when your activities arrive** invitation available once other setup prompts are cleared. **Not now** snoozes it for 30 days. **Don’t ask again** dismisses it across your account. Android snoozes apply to that installation. Enabling or disabling a browser stops browser reminders without stopping an eligible Android invitation. The bell tray and Settings remain available.
 
