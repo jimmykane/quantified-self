@@ -776,6 +776,13 @@ describe('Firebase Hosting configuration', () => {
     }
   });
 
+  it('keeps startup metrics hidden by default and outside the app root across bootstrap', () => {
+    const indexHtml = readFileSync(resolve(__dirname, 'index.html'), 'utf8');
+
+    expect(indexHtml).toMatch(/<app-root>[\s\S]*?class="qs-app-boot-screen qs-app-boot-screen--pending"[\s\S]*?<\/app-root>\s*<div class="qs-startup-metrics" hidden aria-hidden="true">/);
+    expect(indexHtml.match(/class="qs-startup-metric"/g)).toHaveLength(4);
+  });
+
   it.each(['production', 'beta'])('bounds total scripts with matching release budgets for %s', configuration => {
     const budgets = angularConfig.projects['track-tools'].architect.build.configurations[configuration].budgets;
     expect(budgets?.find(budget => budget.type === 'allScript')).toEqual({

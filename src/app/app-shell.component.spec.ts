@@ -294,6 +294,7 @@ describe('AppShellComponent', () => {
         try {
             const initialScreen = startupScreen();
             expect(initialScreen.querySelector('.qs-app-boot-brand').textContent).toBe('Quantified Self');
+            expect(initialScreen.classList.contains('qs-app-boot-screen--pending')).toBe(true);
             await vi.advanceTimersByTimeAsync(2_000);
             authUser.next({ uid: 'u1' });
             pendingFixture.detectChanges();

@@ -1530,13 +1530,15 @@ means Auth has not finished restoring; it does not prove that App Check caused t
 rejection and a script-level reCAPTCHA error are different diagnoses. Check the existing build tags, Auth/profile
 stage and token/operation outcomes before attributing a login failure or changing provider configuration.
 
-Private startup uses the same branded screen before and after Angular bootstraps. The shell reveals the destination
-after the first account result and successful navigation. New routes appear in normal layout flow at their final
-position. During in-app navigation, an indeterminate bar appears after 250 ms while the outgoing page stays visible
-and interactive. The bar is suppressed during the branded startup screen. Dashboard loads its live activity summaries
-after activation. Signed-in activity and route detail pages show the available Firestore summary before hydrating
-the source file for the map and charts. Retry source failures inside the detail page. Public activity and comparison
-links use their existing resolver and error handling.
+Private startup uses the same branded screen before and after Angular bootstraps. The wordmark appears immediately.
+After 400 ms on a pending screen, a decorative four-metric grid appears. Its CSS animation respects reduced motion.
+The grid lives outside the Angular root so replacing one pending screen with another preserves visibility and timing.
+The shell reveals the destination after the first account result and successful navigation. New routes appear in
+normal layout flow at their final position. During in-app navigation, a progress bar appears after 200 ms while the
+outgoing page stays visible and interactive. The bar is suppressed during the branded startup screen. Dashboard loads
+its live activity summaries after activation. Signed-in activity and route detail pages show the available Firestore
+summary before hydrating the source file for the map and charts. Retry source failures inside the detail page. Public
+activity and comparison links use their existing resolver and error handling.
 
 The Material drawer content is the workspace scroll owner. Capture its offset before navigation and restore it by
 browser history entry on Back and Forward. Activities, Dashboard and Routes restore their transient list controls

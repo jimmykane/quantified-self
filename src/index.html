@@ -64,11 +64,37 @@
     <!--
     This whole content will be replaced thus no need to worry about polluting or misplacing DOM elements
   -->
-    <div class="qs-app-boot-screen">
+    <div class="qs-app-boot-screen qs-app-boot-screen--pending">
       <span class="qs-app-boot-brand">Quantified Self</span>
     </div>
     <!-- Up to here -->
   </app-root>
+  <div class="qs-startup-metrics" hidden aria-hidden="true">
+    <div class="qs-startup-metric">
+      <span class="qs-startup-metric-label">Distance</span>
+      <span class="qs-startup-metric-value">8.<span class="qs-startup-digit">
+        <span class="qs-startup-digit-strip"><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></span>
+      </span><span class="qs-startup-metric-unit">km</span></span>
+    </div>
+    <div class="qs-startup-metric">
+      <span class="qs-startup-metric-label">Heart Rate</span>
+      <span class="qs-startup-metric-value">14<span class="qs-startup-digit">
+        <span class="qs-startup-digit-strip"><span>8</span><span>9</span><span>8</span><span>7</span><span>8</span></span>
+      </span><span class="qs-startup-metric-unit">bpm</span></span>
+    </div>
+    <div class="qs-startup-metric">
+      <span class="qs-startup-metric-label">Ascent</span>
+      <span class="qs-startup-metric-value">16<span class="qs-startup-digit">
+        <span class="qs-startup-digit-strip"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span></span>
+      </span><span class="qs-startup-metric-unit">m</span></span>
+    </div>
+    <div class="qs-startup-metric">
+      <span class="qs-startup-metric-label">Descent</span>
+      <span class="qs-startup-metric-value">15<span class="qs-startup-digit">
+        <span class="qs-startup-digit-strip"><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></span>
+      </span><span class="qs-startup-metric-unit">m</span></span>
+    </div>
+  </div>
   <noscript>Please enable JavaScript</noscript>
 </body>
 
