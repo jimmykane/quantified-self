@@ -21,7 +21,7 @@ export class AppNotificationPreferencesService {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly preferences = signal<Partial<Record<NotificationCategoryId, NotificationCategoryPreference>>>({});
   readonly status = signal<'loading' | 'ready' | 'signed-out' | 'impersonating' | 'error'>('loading');
-  readonly saving = signal<NotificationCategoryId | 'all' | null>(null);
+  readonly saving = signal<NotificationCategoryId | null>(null);
   readonly message = signal('');
   readonly reloadRequired = signal(false);
   readonly canEdit = computed(() => this.status() === 'ready' && !this.saving());
@@ -144,40 +144,6 @@ export class AppNotificationPreferencesService {
     } finally {
       if (this.initializingMorningCheckInEpoch === epoch) this.initializingMorningCheckInEpoch = undefined;
     }
-  }
-
-  /** The tray enables standard categories atomically and preserves the Morning check-in preference. */
-  async enableStandardCategories(expectedUid = this.owner?.uid): Promise<boolean> {
-    const owner = this.owner, epoch = this.epoch;
-    if (!owner || owner.uid !== expectedUid || !this.current(owner, epoch) || !this.canEdit()) return false;
-    this.saving.set('all'); this.message.set('');
-    try {
-      const preferences = await runTransaction(this.firestore, async tx => {
-        if (!this.current(owner, epoch)) throw new Error('Account changed.');
-        const standardCategories = NOTIFICATION_CATEGORIES.filter(category => category.id !== MORNING_CHECK_IN_CATEGORY);
-        const records = await Promise.all(standardCategories.map(async category => {
-          const ref = doc(this.firestore, notificationPreferencePath(owner.uid, category.id));
-          const current = readNotificationCategoryPreference((await tx.get(ref)).data());
-          if (!current) throw new Error('Invalid notification preference.');
-          const next = current.enabled ? current : { enabled: true, revision: current.revision + 1 };
-          if (!Number.isSafeInteger(next.revision)) throw new Error('Invalid notification revision.');
-          return { id: category.id, ref, current, next };
-        }));
-        if (!this.current(owner, epoch)) throw new Error('Account changed.');
-        for (const record of records) {
-          if (!record.current.enabled) tx.set(record.ref, { schemaVersion: 1, ...record.next, updatedAt: serverTimestamp() });
-        }
-        return records;
-      });
-      if (!this.current(owner, epoch)) return false;
-      for (const record of preferences) this.acceptPreference(record.id, record.next);
-      if (!this.reloadRequired()) this.message.set('Standard notification categories are on.');
-      return true;
-    } catch (error) {
-      if (!this.current(owner, epoch)) return false;
-      if (!this.requireAppReload(error) && !this.reloadRequired()) this.message.set('Could not turn on standard notification categories. Please try again.');
-      throw new Error('Could not turn on standard notification categories.');
-    } finally { if (this.current(owner, epoch)) this.saving.set(null); }
   }
 
   async setEnabled(category: NotificationCategoryId, enabled: boolean): Promise<boolean> {

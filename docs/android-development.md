@@ -117,7 +117,7 @@ Roll out after approval. Deploy `stageAndroidProviderReturn`, the four provider 
 
 ## Android notification registration
 
-In the signed beta APK, **Settings → Notifications → Enable on this device** requests Android permission and
+In the signed beta APK, **Enable on this device** in the bell tray or **Settings → Notifications** requests Android permission and
 registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
 on web and in the APK. The row can be disabled from either surface. Android beta supports a self-test which opens
 Notifications when tapped. Activity, import, and Training alerts use the browser transport.

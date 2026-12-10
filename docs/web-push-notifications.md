@@ -179,7 +179,7 @@ outcome metrics and existing alert channel; no new worker, schedule, retry, dead
 ## Notification categories
 
 Settings → Notifications exposes the shared category registry in `shared/notification-categories.ts`. The
-categories are `history_import` (History imports), `activity_sync` (New activities synced), `activity_delivery` (Activity delivery), `morning_check_in` (Morning check-in), `training_sync` (Training sync), `training_send` (Training send results), and `connection_attention` (Connection issues). Categories default on, including for existing accounts. The tray’s bulk enable action preserves the saved Morning check-in choice. Category preferences are account-wide across devices and sites;
+categories are `history_import` (History imports), `activity_sync` (New activities synced), `activity_delivery` (Activity delivery), `morning_check_in` (Morning check-in), `training_sync` (Training sync), `training_send` (Training send results), and `connection_attention` (Connection issues). Categories default on, including for existing accounts. Category preferences are account-wide across devices and sites;
 origin-specific device registration, browser permission, operational switches and each sender's consent still apply.
 History import also requires consent for the specific import. Self-tests bypass categories.
 
@@ -208,7 +208,7 @@ persistence clearing, automatic reload, permission prompt or category write is p
 notification lifecycle failure and provides recovery; it does not repair the browser/SDK's IndexedDB implementation.
 
 To add a category, extend the shared registry and Rules allowlist together, then implement and test that sender's
-consent, revision checks, deduplication, account-wide budget and generic payload. Choose the category default explicitly and document how bulk enable treats it.
+consent, revision checks, deduplication, account-wide budget and generic payload. Choose the category default explicitly.
 
 ## Connection issues
 
@@ -376,26 +376,11 @@ The owner Dashboard reuses the action-prompt area above Today for a notification
 connected activity service, no empty-account/setup prompts, an enabled activity-sync category and the frontend
 `web_push_activity_sync_enabled` switch. Browser permission must still be `default`, with no retained subscription
 or installation. Previously granted but unregistered browsers use the permanent tray/Settings entry points rather
-than being treated as never opted in. The header's **Updates & notifications** tray includes device status, an **On**
-switch, blocked/Home Screen instructions and a Settings link; its badge still counts release notes only. Public and
-impersonated sessions do not receive a device offer. Opening either surface never requests permission or sends a test.
-
-Turning the tray switch On requests device permission synchronously and enables every known notification category
-in one owner-scoped transaction after registration succeeds. The transaction reads current revisions before any writes
-and preserves already enabled categories. This explicit master action may re-enable categories the account previously
-turned off. Turning the switch off revokes only the current device; other devices and category preferences stay active.
-The switch remains On while any category is active on an enabled device, so a partial category selection is never
-presented as a silent device. Existing per-request history/delivery intent and sender throttles still apply.
-The switch can retry temporary worker/device-check failures after support, account and site configuration checks succeed.
-Retry verifies browser subscription ownership again, revoking foreign/orphaned endpoints before registering and
-reusing the current account's installation ID to avoid duplicate device rows. Before subscribing or starting a registration
-write, an observed newer local installation from another tab supersedes the pending enable. Site enablement and signing-key
-changes are checked again around asynchronous work.
-Permission remains in the original user gesture, before worker waits or category writes. Non-retryable configuration/read
-states offer a support Retry action; blocked permissions and installation requirements retain their browser instructions.
-If registration succeeds but enabling categories fails while others remain active, Retry repeats the incomplete On
-action without turning the device off or requesting permission again. When the switch is still off, On itself retries.
-The pending action is cleared after success, explicit Off, or an account change.
+than being treated as never opted in. The header's **Updates & notifications** tray and Settings share the current-device status and enable/disable
+controls. The tray links to Settings for category choices, other device registrations and test sends. Its badge counts
+release notes only. Public and impersonated sessions do not receive a device offer. Device permission is requested in
+the original button gesture. Device actions preserve account category preferences. Temporary registration check
+failures can offer a Retry action. Blocked permission and installation requirements show platform-specific instructions.
 
 `users/{uid}/config/settings.appSettings.notificationInvitation` is a client-owned versioned UI preference under
 existing private Settings Rules, separate from sender/category consent. A first snooze lasts 30 days; another snooze

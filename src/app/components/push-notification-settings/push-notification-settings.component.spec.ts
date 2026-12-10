@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PushNotificationSettingsComponent } from './push-notification-settings.component';
+import { Auth } from 'app/firebase/auth';
+import { NotificationDeviceControlsComponent } from '../notification-device-controls/notification-device-controls.component';
 import { By } from '@angular/platform-browser';
 import { NOTIFICATION_CATEGORIES } from '@shared/notification-categories';
 import { AppNotificationPreferencesService } from '../../services/app.notification-preferences.service';
@@ -30,6 +32,7 @@ beforeEach(() => {
   devices.disable.mockResolvedValue(true); devices.reload.mockResolvedValue(undefined);
   TestBed.configureTestingModule({ imports: [PushNotificationSettingsComponent], providers: [
     { provide: AppNotificationPreferencesService, useValue: preferences },
+    { provide: Auth, useValue: { currentUser: { uid: 'owner' } } },
     { provide: AppPushService, useValue: push }, { provide: AppHapticsService, useValue: haptics },
   ] }).overrideComponent(PushNotificationSettingsComponent, { set: { providers: [{ provide: AppNotificationDevicesService, useValue: devices }] } });
 });
@@ -45,6 +48,25 @@ describe('notification Settings', () => {
     push.unavailableReason.set('This device is still registered.');
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('This device is still registered.');
+  });
+  it('can retry enabling a retained browser registration without disabling it first', async () => {
+    push.state.set('unavailable');
+    push.registered.set(true);
+    push.canDisable.set(true);
+    push.unavailableReason.set('Could not check this device. Enable this device to retry.');
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    const enable = buttons.find(button => button.textContent.includes('Enable on this device'));
+    const disable = buttons.find(button => button.textContent.includes('Disable on this device'));
+    expect(enable?.disabled).toBe(false);
+    expect(disable?.disabled).toBe(false);
+    enable!.click();
+    expect(push.enable).toHaveBeenCalledOnce();
+    await fixture.whenStable();
+    expect(push.disable).not.toHaveBeenCalled();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
   });
   it('renders the default-on category and keeps its saved state while a change is pending or fails', async () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
@@ -100,18 +122,18 @@ describe('notification Settings', () => {
     expect(haptics.success).not.toHaveBeenCalled(); expect(haptics.error).not.toHaveBeenCalled();
   });
   it('owns accepted-action feedback and reports async success/error exactly once', async () => {
-    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
-    await fixture.componentInstance.act('enable'); expect(push.enable).toHaveBeenCalledOnce(); expect(haptics.selection).toHaveBeenCalledOnce(); expect(haptics.success).toHaveBeenCalledOnce();
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
+    await fixture.debugElement.query(By.directive(NotificationDeviceControlsComponent)).componentInstance.act('enable'); expect(push.enable).toHaveBeenCalledOnce(); expect(haptics.selection).toHaveBeenCalledOnce(); expect(haptics.success).toHaveBeenCalledOnce();
     push.canTest.set(true); push.sendTest.mockRejectedValueOnce(new Error('failed'));
-    await fixture.componentInstance.act('test'); expect(haptics.error).toHaveBeenCalledOnce();
-    push.canEnable.set(false); await fixture.componentInstance.act('enable'); expect(push.enable).toHaveBeenCalledOnce();
+    await fixture.debugElement.query(By.directive(NotificationDeviceControlsComponent)).componentInstance.act('test'); expect(haptics.error).toHaveBeenCalledOnce();
+    push.canEnable.set(false); await fixture.debugElement.query(By.directive(NotificationDeviceControlsComponent)).componentInstance.act('enable'); expect(push.enable).toHaveBeenCalledOnce();
   });
   it('does not give success feedback for an expired self-test registration', async () => {
     push.canTest.set(true); push.sendTest.mockResolvedValueOnce(false);
     devices.reload.mockImplementationOnce(async () => { devices.devices.set([]); });
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges(); expect(fixture.nativeElement.querySelectorAll('.notification-device-row')).toHaveLength(1);
-    await fixture.componentInstance.act('test');
+    await fixture.debugElement.query(By.directive(NotificationDeviceControlsComponent)).componentInstance.act('test');
     fixture.detectChanges(); expect(fixture.nativeElement.querySelectorAll('.notification-device-row')).toHaveLength(0);
     expect(haptics.error).toHaveBeenCalledOnce(); expect(haptics.success).not.toHaveBeenCalled();
   });
@@ -120,8 +142,8 @@ describe('notification Settings', () => {
     let fail!: (error: Error) => void;
     push.disable.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
     devices.reload.mockImplementationOnce(async () => { devices.devices.set([]); });
-    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
-    const pending = fixture.componentInstance.act('disable');
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
+    const pending = fixture.debugElement.query(By.directive(NotificationDeviceControlsComponent)).componentInstance.act('disable');
     expect(devices.reload).not.toHaveBeenCalled();
     fail(new Error('Browser cleanup failed after server removal')); await pending;
     fixture.detectChanges();
