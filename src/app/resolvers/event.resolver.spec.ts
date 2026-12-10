@@ -147,6 +147,7 @@ describe('eventResolver', () => {
             expect.objectContaining({ uid: '456' }),
             '123',
             expect.arrayContaining([DataIBI.type]),
+            shareKind === 'event' ? { requirePublic: true } : undefined,
         );
     });
 

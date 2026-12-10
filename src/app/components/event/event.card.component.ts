@@ -593,20 +593,28 @@ export class EventCardComponent implements OnInit {
     this.publicViewerUser.set(publicUser);
   }
 
+  private isPublicActivityLink(): boolean {
+    return this.isPublicShare() && this.shareKind() === 'event';
+  }
+
+  private stopEventDetailsLiveSync(): void {
+    this.liveSyncSubscription?.unsubscribe();
+    this.liveSyncSubscription = null;
+    this.liveSyncRouteKey = null;
+    this.pendingLiveEvent = undefined;
+  }
+
   private startEventDetailsLiveSync(): void {
     const eventID = this.route.snapshot.paramMap.get('eventID');
     const targetUserID = this.route.snapshot.paramMap.get('userID');
     this.logger.log('[EventCard] startEventDetailsLiveSync called', { eventID, targetUserID });
-    if (!eventID || !targetUserID) {
-      this.liveSyncSubscription?.unsubscribe();
-      this.liveSyncSubscription = null;
-      this.liveSyncRouteKey = null;
-      this.pendingLiveEvent = undefined;
-      this.logger.log('[EventCard] live sync not started due to missing route params');
+    const requirePublic = this.isPublicActivityLink();
+    if (!eventID || !targetUserID || (requirePublic && !this.event())) {
+      this.stopEventDetailsLiveSync();
       return;
     }
 
-    const liveSyncRouteKey = `${targetUserID}:${eventID}`;
+    const liveSyncRouteKey = `${requirePublic ? 'public:' : ''}${targetUserID}:${eventID}`;
     if (
       this.liveSyncRouteKey === liveSyncRouteKey
       && this.liveSyncSubscription
@@ -620,7 +628,11 @@ export class EventCardComponent implements OnInit {
     this.liveSyncSubscription?.unsubscribe();
     this.liveSyncRouteKey = liveSyncRouteKey;
     this.pendingLiveEvent = undefined;
-    this.liveSyncSubscription = this.eventService.getEventDetailsLive(new User(targetUserID), eventID)
+    const owner = new User(targetUserID);
+    const live = requirePublic
+      ? this.eventService.getEventDetailsLive(owner, eventID, { requirePublic: true })
+      : this.eventService.getEventDetailsLive(owner, eventID);
+    this.liveSyncSubscription = live
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (liveEvent) => {
@@ -704,6 +716,7 @@ export class EventCardComponent implements OnInit {
           new User(targetUserID),
           eventID,
           streamTypes,
+          this.isPublicActivityLink() ? { requirePublic: true } : undefined,
         ),
       );
       if (this.destroyRef.destroyed || this.liveSyncRouteKey !== liveSyncRouteKey || this.pendingLiveEvent === null) return;
@@ -763,6 +776,7 @@ export class EventCardComponent implements OnInit {
   }
 
   private clearPublicShareEvent(loadError: EventResolverData['loadError']): void {
+    if (this.isPublicActivityLink()) this.stopEventDetailsLiveSync();
     if (this.liveReloadInProgress) this.pendingLiveEvent = null;
     this.loadError.set(loadError);
     this.event.set(null);

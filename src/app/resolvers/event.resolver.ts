@@ -130,7 +130,8 @@ export const eventResolver: ResolveFn<EventResolverData> = (
             return eventService.getEventActivitiesAndSomeStreams(
                 new User(targetUserID),
                 eventID,
-                dataTypes
+                dataTypes,
+                publicShare && shareKind === 'event' ? { requirePublic: true } : undefined,
             ).pipe(
                 take(1),
                 map(event => ({ event, user }))

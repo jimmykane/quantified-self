@@ -850,12 +850,19 @@ export class AppEventService implements OnDestroy {
    * @param eventID
    * @param streamTypes
    */
-  public getEventActivitiesAndSomeStreams(user: User, eventID: string, streamTypes: string[]) {
+  public getEventActivitiesAndSomeStreams(user: User, eventID: string, streamTypes: string[], options?: { requirePublic: boolean }) {
     this.logger.log('[AppEventService] getEventActivitiesAndSomeStreams called', {
       userID: user.uid,
       eventID,
       streamTypes,
     });
+    if (options?.requirePublic) {
+      // Reconfirm sharing before hydration. Keep watching while source files load so revocation
+      // cancels delivery of an earlier hydration result, even if the viewer owns the recording.
+      return this.getEventDetailsLive(user, eventID, { requirePublic: true }).pipe(
+        switchMap(event => event ? this.attachStreamsToEventWithActivities(user, event, streamTypes) : of(null)),
+      );
+    }
     return this._getEventActivitiesAndAllOrSomeStreams(user, eventID, streamTypes);
   }
 

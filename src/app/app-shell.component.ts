@@ -29,6 +29,7 @@ import { AndroidNotificationService } from './services/android-notification.serv
 import { isAndroidBeta } from '../environments/android-beta-profile';
 import { AndroidEmailLinkService } from './authentication/android-email-link.service';
 import { AndroidProviderReturnService } from './authentication/android-provider-return.service';
+import { AndroidActivityShareService } from './services/android-activity-share.service';
 import { LoggerService } from './services/logger.service';
 import { AppAnalyticsService } from './services/app.analytics.service';
 import { SeoService } from './services/seo.service';
@@ -279,6 +280,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (isAndroidBeta && this.isBrowser) inject(AndroidNotificationService);
     const androidEmailLinks = isAndroidBeta && this.isBrowser ? inject(AndroidEmailLinkService) : undefined;
     const androidProviderReturns = isAndroidBeta && this.isBrowser ? inject(AndroidProviderReturnService) : undefined;
+    const androidActivityShares = isAndroidBeta && this.isBrowser ? inject(AndroidActivityShareService) : undefined;
     // this.afa.setAnalyticsCollectionEnabled(true)
     this.iconService.registerIcons();
 
@@ -302,6 +304,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
       document.body.classList.add('app-hydrated');
       void androidEmailLinks?.start().catch(() => undefined);
       void androidProviderReturns?.start().catch(() => undefined);
+      void androidActivityShares?.startWatching().catch(() => undefined);
     });
 
     const window = this.documentRef.defaultView;

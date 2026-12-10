@@ -223,6 +223,10 @@
     "environment": "angular",
     "reason": "Uses TestBed to verify the injected Firebase Auth, Firestore and callable boundaries, bounded settings patches and account changes during pending operations."
   },
+  "src/app/services/android-activity-share.service.spec.ts": {
+    "environment": "angular",
+    "reason": "Exercises Angular initial navigation from Location, warm router resolution, and native listener cleanup through DestroyRef."
+  },
   "src/app/services/android-notification.service.spec.ts": {
     "environment": "angular",
     "reason": "Uses TestBed with real injection, signal and DestroyRef behavior to exercise the Android Firebase and Capacitor boundary, account cleanup, and retained notification taps."

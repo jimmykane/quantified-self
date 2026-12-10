@@ -935,6 +935,16 @@ describe('EventCardComponent', () => {
         }));
     });
 
+    it('does not repopulate a revoked public Activity from an existing local live listener', () => {
+        const activity = createEvent('evt1', [createActivity('act1')], 'Former public Activity');
+        routeData$.next({ event: { event: activity, user: mockUser, publicShare: true, shareKind: 'event' } as any });
+        routeData$.next({ event: { event: null, user: mockUser, publicShare: true, shareKind: 'event', loadError: 'unavailable' } as any });
+        liveEventDetailsByRouteKey.get('testUser:evt1')?.next(activity);
+        expect(component.event()).toBeNull();
+        expect(component.loadError()).toBe('unavailable');
+        expect(mockEventService.getEventActivitiesAndSomeStreams).not.toHaveBeenCalled();
+    });
+
     it('should keep anonymous public shares read-only while using fallback display settings', () => {
         const publicEvent = createEvent('evt1', [createActivity('act-public')], 'Public Shared Event');
         routeUserID = 'ownerUser';
@@ -998,6 +1008,7 @@ describe('EventCardComponent', () => {
             expect.objectContaining({ uid: 'ownerUser' }),
             'evt1',
             expect.arrayContaining([DataIBI.type]),
+            { requirePublic: true },
         );
     });
 
