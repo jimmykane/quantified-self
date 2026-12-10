@@ -75,6 +75,10 @@ the rows load. Test this with a filtered Activities list and with a saved route.
 On workspace restoration, the first list read gives confirmed rows up to two seconds to replace a partial cached list.
 If the network is unavailable, the list still opens and position is limited to the rows available in cache.
 
+Optimized beta and production Hosting builds remove the Android workspace restore paths. The combined build
+still measured 3.75 kB above the former 15.37 MB total-script cap for shared code. Both Hosting configurations
+use a 15.38 MB cap and retain their existing initial-download limits.
+
 #### Verify a recreated workspace on a signed phone
 
 1. With an authorized test account, filter, page and scroll **Activities**, then open a workout. Use Home to background

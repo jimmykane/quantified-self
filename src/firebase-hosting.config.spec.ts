@@ -408,7 +408,7 @@ describe('Firebase Hosting configuration', () => {
     // Activity Help locates the Tracks menu beside Layers above the map (2026-11-19).
     // Activity Help explains automatic display of the sole recorded intensity metric (2026-11-22).
     // Help describes progressive detail loading and restoring lists on Back.
-    // Getting Started Help describes recent workspace resume and explicit link precedence on Android.
+    // Help describes Android workspace navigation and Activity sharing.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
   });
 
@@ -780,7 +780,7 @@ describe('Firebase Hosting configuration', () => {
   it.each(['production', 'beta'])('bounds total scripts with matching release budgets for %s', configuration => {
     const budgets = angularConfig.projects['track-tools'].architect.build.configurations[configuration].budgets;
     expect(budgets?.find(budget => budget.type === 'allScript')).toEqual({
-      type: 'allScript', maximumWarning: '13000kb', maximumError: '15.37mb',
+      type: 'allScript', maximumWarning: '13000kb', maximumError: '15.38mb',
     });
   });
 

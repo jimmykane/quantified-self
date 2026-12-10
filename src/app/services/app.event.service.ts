@@ -636,14 +636,16 @@ export class AppEventService implements OnDestroy {
   public getEventDetailsLive(
     user: User,
     eventID: string,
-    progressive?: { viewerID: string; waitForServer?: boolean; onEvent: (event: AppEventInterface | null) => void },
+    options?: { viewerID: string; waitForServer?: boolean; onEvent: (event: AppEventInterface | null) => void } | { requirePublic: true },
   ): Observable<AppEventInterface | null> {
     this.logger.log('[AppEventService] getEventDetailsLive subscribed', { userID: user.uid, eventID });
     const eventDoc = doc(this.firestore, 'users', user.uid, 'events', eventID);
-    const waitForServer = !!progressive && progressive.viewerID !== user.uid;
+    const progressive = options && 'viewerID' in options ? options : undefined;
+    const requirePublic = options && 'requirePublic' in options;
+    const waitForServer = !!requirePublic || (!!progressive && (progressive.waitForServer === true || progressive.viewerID !== user.uid));
     let fromCache = false;
-    const event$ = progressive ? docData(eventDoc, {
-      waitForServer: waitForServer || progressive.waitForServer === true,
+    const event$ = options ? docData(eventDoc, {
+      waitForServer,
       onSnapshotMetadata: metadata => { fromCache = metadata.fromCache; },
     }).pipe(filter(snapshot => !!snapshot || !fromCache)) : docData(eventDoc);
     const updates$ = combineLatest([
@@ -652,6 +654,7 @@ export class AppEventService implements OnDestroy {
           this.buildSnapshotFingerprint(previousSnapshot) === this.buildSnapshotFingerprint(currentSnapshot)
         ),
         map((eventSnapshot) => {
+          if (requirePublic && eventSnapshot?.['privacy'] !== 'public') return null;
           this.logger.log('[AppEventService] getEventDetailsLive event doc emission', {
             eventID,
             hasEventSnapshot: !!eventSnapshot,

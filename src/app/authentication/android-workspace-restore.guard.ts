@@ -7,6 +7,7 @@ import { AppAuthService } from './app.auth.service';
 
 // Runs after the Dashboard's existing auth and onboarding checks and before its list reads.
 export const androidWorkspaceRestoreGuard: CanActivateFn = async (_route, state) => {
+  if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return true;
   const window = inject(DOCUMENT).defaultView;
   if (!window || !isAndroidWebView(window) || state.url !== '/dashboard') return true;
   const router = inject(Router);
@@ -31,7 +32,7 @@ export const androidWorkspaceRestoreGuard: CanActivateFn = async (_route, state)
 
 // Recheck only our in-memory redirect; ordinary URL visits retain their existing policy.
 export const androidWorkspaceRestoreTargetGuard: CanActivateFn = () => {
-  if (!isAndroidWebView(inject(DOCUMENT).defaultView)) return true;
+  if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE) || !isAndroidWebView(inject(DOCUMENT).defaultView)) return true;
   const router = inject(Router);
   const info = router.currentNavigation()?.extras.info;
   if (!info) return true;

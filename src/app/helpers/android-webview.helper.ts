@@ -1,3 +1,8 @@
+// The Angular builder replaces this flag directly in optimized Hosting bundles.
+declare global {
+  const QS_DISABLE_ANDROID_WORKSPACE: boolean;
+}
+
 import type { AndroidWorkspaceLaunch } from './android-workspace-resume.helper';
 
 /** An identity-only marker in Angular navigation extras; never serialized to a URL or browser history. */

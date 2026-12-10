@@ -305,13 +305,15 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
     const window = this.documentRef.defaultView;
     if (isAndroidWebView(window)) {
-      this.authService.authState$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: user => this.shellNavigationEffectsService.setWorkspaceAccount(user?.uid ?? null),
-        error: () => this.shellNavigationEffectsService.setWorkspaceAccount(null),
-      });
-      effect(() => {
-        if (!this.shellNavigationEffectsService.workspaceStartupPending()) this.finishStartupIfReady();
-      });
+      if ((typeof QS_DISABLE_ANDROID_WORKSPACE === 'undefined' || !QS_DISABLE_ANDROID_WORKSPACE)) {
+        this.authService.authState$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: user => this.shellNavigationEffectsService.setWorkspaceAccount(user?.uid ?? null),
+          error: () => this.shellNavigationEffectsService.setWorkspaceAccount(null),
+        });
+        effect(() => {
+          if (!this.shellNavigationEffectsService.workspaceStartupPending()) this.finishStartupIfReady();
+        });
+      }
       const location = inject(Location);
       const overlays = inject(OverlayContainer);
       let lastOverlayOpen: boolean | undefined;
