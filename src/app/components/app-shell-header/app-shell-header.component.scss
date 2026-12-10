@@ -153,8 +153,6 @@ nav button[mat-icon-button] {
 }
 
 nav button.brand-link {
-  width: 36px;
-  min-width: 36px;
   margin-inline-start: 16px;
   flex-shrink: 0;
 }
@@ -221,11 +219,6 @@ nav button.hamburger-link {
     width: 1em;
     height: 1em;
     line-height: 1;
-  }
-
-  nav button.brand-link {
-    width: 40px;
-    min-width: 40px;
   }
 
   mat-icon.header-logo {
