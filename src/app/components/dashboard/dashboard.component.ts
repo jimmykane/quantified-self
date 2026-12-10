@@ -8,6 +8,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AppAuthService } from '../../authentication/app.auth.service';
+import { watchPrivatePageSession } from '../../authentication/private-page-session';
 import {
   AppAppSettingsInterface,
   AppDashboardEventTableFiltersInterface,
@@ -18,7 +19,7 @@ import { DateRanges } from '@sports-alliance/sports-lib';
 import { Search } from '../event-search/event-search.component';
 import { AppUserService } from '../../services/app.user.service';
 import { DaysOfTheWeek } from '@sports-alliance/sports-lib';
-import { catchError, distinctUntilChanged, filter, map, switchMap, take, tap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, map, switchMap, take, tap } from 'rxjs/operators';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { LoggerService } from '../../services/logger.service';
 import { AppUserUtilities } from '../../utils/app.user.utilities';
@@ -83,7 +84,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   public searchEndDate: Date | null;
   public startOfTheWeek: DaysOfTheWeek;
   public eventTableDateContext = '';
-  public isLoading: boolean;
+  public isLoading = true;
+  public activityLoadError = false;
   public showUpload = false;
   public isInitialized = false;
   public hasMergedEvents = false;
@@ -112,15 +114,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     { serviceName: ServiceNames.WahooAPI, label: 'Wahoo' },
   ];
 
-  private shouldSearch: boolean;
   private manualSearchTrigger$ = new Subject<{ user: AppUserInterface | null; refreshToken: number }>();
   private manualSearchRefreshToken = 0;
   private tableFilterSaveVersion = 0;
   private pendingTableFilterSave: { version: number; userID: string; targetID: string } | null = null;
-  private initialLiveReconcilePending = false;
-  private initialResolvedEventsForReconcile: EventRead[] = [];
-  private initialResolvedEventsKeyForReconcile = '';
-  private initialResolvedUserIDForReconcile: string | null = null;
   private eventTableFiltersCacheSignature: string | null = null;
   private eventTableFiltersCache: AppDashboardEventTableFiltersInterface | null = null;
   public hasActivityServiceConnection: boolean | null = null;
@@ -152,6 +149,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private userService: AppUserService,
     protected route: ActivatedRoute,
     private snackBar: MatSnackBar) {
+    watchPrivatePageSession();
     this.refreshEventTableDates();
     afterNextRender(() => {
       const clock = globalThis.setInterval(() => this.refreshEventTableDates(), 60_000);
@@ -166,49 +164,22 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!this.user || !this.isInitialized || this.isLoading) return;
     const range = resolveDashboardEventTableRange(this.eventTableFilters, new Date(), this.user.settings.unitSettings?.startOfTheWeek);
     if (!range || (+range.start === +this.searchStartDate && +range.end - 1 === +this.searchEndDate)) return;
-    this.shouldSearch = true;
     this.manualSearchRefreshToken += 1;
     this.manualSearchTrigger$.next({ user: this.user, refreshToken: this.manualSearchRefreshToken });
+  }
+
+  retryActivities(): void {
+    if (!this.user || this.isLoading || !this.activityLoadError) return;
+    this.hapticsService.selection();
+    this.manualSearchTrigger$.next({ user: this.user, refreshToken: ++this.manualSearchRefreshToken });
   }
 
   async ngOnInit() {
     const initStart = performance.now();
 
-    const resolvedData = this.route.snapshot.data['dashboardData'];
-    if (resolvedData) {
-      const resolvedDataStart = performance.now();
-      // Resolver may skip one-shot prefetch for all-time ranges; in that case we start empty and
-      // keep loading until the first live listener emission arrives.
-      const isEventsPrefetchSkipped = resolvedData.eventsPrefetchSkipped === true;
-      this.events = resolvedData.events || [];
-      this.user = resolvedData.user;
-      // Reconcile is only needed when resolver and first live emission may duplicate the same payload.
-      this.initialLiveReconcilePending = !!resolvedData.user && !isEventsPrefetchSkipped;
-      this.initialResolvedEventsForReconcile = this.events || [];
-      this.initialResolvedEventsKeyForReconcile = this.buildEventsIdentityKey(this.initialResolvedEventsForReconcile);
-      this.initialResolvedUserIDForReconcile = isEventsPrefetchSkipped ? null : (resolvedData.user?.uid || null);
-      this.targetUser = resolvedData.targetUser;
-      this.hasMergedEvents = resolvedData.hasMergedEvents ?? this.events?.some(event => event.isMerge) ?? false;
-      this.isLoading = isEventsPrefetchSkipped;
-      this.isInitialized = true;
-
-
-      if (this.user) {
-        this.applyEventTableFilterDates(this.getEventTableFilters(this.user), this.user);
-        this.startOfTheWeek = this.user.settings.unitSettings?.startOfTheWeek;
-      }
-      this.syncDashboardActionPromptState();
-      this.logPerf('resolved_dashboard_data', resolvedDataStart, {
-        events: this.events?.length || 0,
-        eventsPrefetchSkipped: isEventsPrefetchSkipped,
-      });
-    }
-
-    this.shouldSearch = false;
-
     // @todo make this an obsrvbl
     const userID = this.route.snapshot.paramMap.get('userID');
-    if (userID && !this.targetUser) { // Only fetch if not resolved
+    if (userID && !this.targetUser) {
       const targetUserFetchStart = performance.now();
       try {
         this.targetUser = await this.userService.getUserByID(userID).pipe(take(1)).toPromise();
@@ -247,26 +218,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
       )),
       map(({ user }) => user),
       switchMap((user: AppUserInterface | null) => {
-      if (this.shouldSearch || !this.isInitialized) {
-        this.isLoading = true;
-      }
+      this.isLoading = true;
 
-      // Get the user
       if (!user) {
-        void this.router.navigate(['login'])
-          .catch((error) => {
-            this.logger.error('[DashboardComponent] Failed to navigate to login after sign-out', error);
-          });
-        return of({ user: null, events: null });
+        return of({ user: null, events: null, failed: false });
       }
-
-
-      if (this.user && (
-        JSON.stringify(this.getEventTableFilters(this.user)) !== JSON.stringify(this.getEventTableFilters(user))
-        || this.user.settings.unitSettings.startOfTheWeek !== user.settings.unitSettings.startOfTheWeek
-      )) {
-        this.shouldSearch = true;
+      if (this.user?.uid !== user.uid) {
+        this.events = [];
+        this.hasMergedEvents = false;
       }
+      this.user = user;
+      this.isInitialized = true;
+      this.activityLoadError = false;
 
       // Setup the ranges to search depending on pref
       const eventTableFilters = this.getEventTableFilters(user);
@@ -287,7 +250,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
       if (eventTableFilters.dateRange !== DateRanges.all) {
         if (!this.searchStartDate || !this.searchEndDate) {
-          return of({ events: [], user: user });
+          return of({ events: [], user, failed: false });
         }
         // this.searchStartDate.setHours(0, 0, 0, 0); // @todo this should be moved to the search component
         where.push({
@@ -310,43 +273,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
           // Snapshot once: later edits also mutate the objects retained by the previous emission.
           map((events: EventRead[]) => ({ events, key: this.buildEventsIdentityKey(events) })),
           distinctUntilChanged((previous, current) => previous.key === current.key),
-          map(({ events: eventsArray, key }) => {
-            if (this.initialLiveReconcilePending && this.initialResolvedUserIDForReconcile !== user.uid) {
-              this.initialLiveReconcilePending = false;
-            }
-
-            const shouldAttemptInitialReconcile = this.initialLiveReconcilePending
-              && this.initialResolvedUserIDForReconcile === user.uid
-              && !this.shouldSearch;
-
-            if (shouldAttemptInitialReconcile) {
-              this.initialLiveReconcilePending = false;
-              const isDuplicateOfResolvedData = this.initialResolvedEventsKeyForReconcile === key;
-              if (isDuplicateOfResolvedData) {
-                this.logger.info('[perf] dashboard_skip_initial_live_duplicate', {
-                  events: eventsArray?.length || 0,
-                  userID: user.uid,
-                });
-                return { eventsArray, skipInitialStateUpdate: true };
-              }
-              this.logger.info('[perf] dashboard_initial_live_reconcile_mismatch', {
-                userID: user.uid,
-                ...this.buildEventsIdentityMismatchSummary(this.initialResolvedEventsForReconcile, eventsArray),
-              });
-            }
-
-            return { eventsArray, skipInitialStateUpdate: false };
-          }),
-          tap(({ eventsArray, skipInitialStateUpdate }) => {
-            if (skipInitialStateUpdate) {
-              return;
-            }
-            this.trackEventsListenerEmission(eventsArray);
-          }),
-          map(({ eventsArray, skipInitialStateUpdate }) => {
-            if (skipInitialStateUpdate) {
-              return null;
-            }
+          tap(({ events }) => this.trackEventsListenerEmission(events)),
+          map(({ events: eventsArray }) => {
             const filterStart = performance.now();
             let filteredEvents = eventsArray;
             if (!includeMergedEvents) {
@@ -369,16 +297,19 @@ export class DashboardComponent implements OnInit, OnDestroy {
             });
             return result;
           }),
-          filter((eventsArray: EventRead[] | null): eventsArray is EventRead[] => eventsArray !== null),
-          map((events) => {
-            return { events: events, user: user }
-          }))
+          map(events => ({ events, user, failed: false })),
+          catchError(error => {
+            this.logger.warn('[DashboardComponent] Could not load activities', error);
+            return of({ events: [], user, failed: true });
+          }),
+        );
     }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((eventsAndUser) => {
 
-      this.shouldSearch = false;
       this.events = eventsAndUser.events || [];
+      this.activityLoadError = eventsAndUser.failed;
+      if (eventsAndUser.failed) this.hasMergedEvents = false;
       this.user = eventsAndUser.user;
       this.isLoading = false;
       this.isInitialized = true;
@@ -418,7 +349,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     };
 
     this.isLoading = true;
-    this.shouldSearch = true;
     this.searchTerm = search.searchTerm;
     this.searchStartDate = search.startDate;
     this.searchEndDate = search.endDate;
@@ -450,13 +380,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.searchStartDate = previousSearchState.searchStartDate;
       this.searchEndDate = previousSearchState.searchEndDate;
       this.user.settings.dashboardSettings.eventTableFilters = previousDashboardSettings.eventTableFilters;
-      this.shouldSearch = false;
       this.isLoading = false;
       // The optimistic request already changed the live listener. Restore its
       // query as well as the visible controls when a preference save fails.
       if (this.isInitialized) {
-        this.shouldSearch = true;
-        this.isLoading = true;
         this.manualSearchRefreshToken += 1;
         this.manualSearchTrigger$.next({ user: this.user, refreshToken: this.manualSearchRefreshToken });
       }
@@ -1341,66 +1268,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.getEventStableStartDate(event),
       getEventTags(event),
     ]));
-  }
-
-  private buildEventsIdentityMismatchSummary(
-    previousEvents: EventRead[] = [],
-    currentEvents: EventRead[] = [],
-  ): Record<string, unknown> {
-    const previousLength = previousEvents?.length || 0;
-    const currentLength = currentEvents?.length || 0;
-    if (previousLength !== currentLength) {
-      return {
-        mismatchKind: 'length',
-        previousLength,
-        currentLength,
-      };
-    }
-
-    let mismatchedIdCount = 0;
-    let mismatchedNameCount = 0;
-    let mismatchedStartDateCount = 0;
-    let firstMismatchIndex = -1;
-    let firstPreviousID: string | null = null;
-    let firstCurrentID: string | null = null;
-
-    for (let index = 0; index < previousEvents.length; index += 1) {
-      const previousEvent = previousEvents[index];
-      const currentEvent = currentEvents[index];
-      const previousID = this.getEventStableID(previousEvent);
-      const currentID = this.getEventStableID(currentEvent);
-      const hasIdMismatch = previousID !== currentID;
-      const hasNameMismatch = previousEvent?.name !== currentEvent?.name;
-      const hasStartDateMismatch = this.getEventStableStartDate(previousEvent) !== this.getEventStableStartDate(currentEvent);
-
-      if (hasIdMismatch) {
-        mismatchedIdCount += 1;
-      }
-      if (hasNameMismatch) {
-        mismatchedNameCount += 1;
-      }
-      if (hasStartDateMismatch) {
-        mismatchedStartDateCount += 1;
-      }
-
-      if (firstMismatchIndex < 0 && (hasIdMismatch || hasNameMismatch || hasStartDateMismatch)) {
-        firstMismatchIndex = index;
-        firstPreviousID = previousID;
-        firstCurrentID = currentID;
-      }
-    }
-
-    return {
-      mismatchKind: (mismatchedIdCount || mismatchedNameCount || mismatchedStartDateCount) ? 'identity_fields' : 'none',
-      previousLength,
-      currentLength,
-      mismatchedIdCount,
-      mismatchedNameCount,
-      mismatchedStartDateCount,
-      firstMismatchIndex,
-      firstPreviousID,
-      firstCurrentID,
-    };
   }
 
   private getEventStableID(event: EventRead | undefined): string | null {

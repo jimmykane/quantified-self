@@ -20,6 +20,7 @@ import { getApp } from 'app/firebase/app';
 import { provideFunctions, getFunctions } from 'app/firebase/functions';
 import { provideAppCheck, initializeAppCheck, ReCaptchaV3Provider } from 'app/firebase/app-check';
 import { getAndroidBetaAppCheck, isAndroidBeta } from 'app/firebase/android-beta';
+import { AndroidActivityShareService } from './services/android-activity-share.service';
 import { providePerformance, getPerformance } from 'app/firebase/performance';
 import { provideAnalytics, initializeAnalytics } from 'app/firebase/analytics';
 import { provideRemoteConfig, getRemoteConfig } from 'app/firebase/remote-config';
@@ -42,7 +43,6 @@ import { GracePeriodBannerComponent } from './components/grace-period-banner/gra
 import { RouteLoaderComponent } from './components/route-loader/route-loader.component';
 import { ProcessingIndicatorComponent } from './components/notifications/processing-indicator/processing-indicator.component';
 import { ImpersonationBannerComponent } from './components/impersonation-banner/impersonation-banner.component';
-import { MetricLoaderComponent } from './components/metric-loader/metric-loader.component';
 import { AppShellHeaderComponent } from './components/app-shell-header/app-shell-header.component';
 import { PublicFooterComponent } from './components/public-footer/public-footer.component';
 import { PublicLayoutComponent } from './components/public-layout/public-layout.component';
@@ -85,7 +85,6 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     ProcessingIndicatorComponent,
     GracePeriodBannerComponent,
     RouteLoaderComponent,
-    MetricLoaderComponent,
     AppShellHeaderComponent,
     PublicFooterComponent,
     PublicLayoutComponent,
@@ -111,6 +110,12 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     },
     provideHttpClient(withInterceptorsFromDi()),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
+    provideAppInitializer(() => {
+      if (isAndroidBeta && isPlatformBrowser(inject(PLATFORM_ID))) {
+        // Hosted Android bootstrap has already verified App Check and restored Auth.
+        return inject(AndroidActivityShareService).prepareInitialUrl().catch(() => undefined);
+      }
+    }),
     provideAppInitializer(() => {
       if (!isolatedEmulators) return;
       const app = getApp();

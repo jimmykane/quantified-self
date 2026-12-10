@@ -7,6 +7,10 @@
     "environment": "angular",
     "reason": "Uses TestBed to exercise Firebase Auth readiness, native bridge listener teardown, authenticated completion, and Router navigation."
   },
+  "src/app/authentication/private-page-session.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses the Angular Router testing harness with Dashboard, Settings and the public event resolver to verify session recovery and navigation timing."
+  },
   "src/app/components/activities/activities-page.component.spec.ts": {
     "environment": "angular",
     "reason": "Compiles the Activities route with TestBed to verify Material filter bindings, projected shared-table controls, query hydration, paginated owner changes, DestroyRef teardown and haptic ownership."
@@ -54,6 +58,10 @@
   "src/app/components/home/home-reveal.directive.spec.ts": {
     "environment": "angular",
     "reason": "Compiles a directive host with TestBed to verify host class bindings, afterNextRender viewport handling, SSR behavior and DestroyRef teardown."
+  },
+  "src/app/components/loading/android-app-check-error.component.spec.ts": {
+    "environment": "angular",
+    "reason": "Renders the startup screen and real Material Retry button with TestBed to verify its accessible status, pending state, and haptic feedback."
   },
   "src/app/components/notification-offer/notification-offer.component.spec.ts": {
     "environment": "angular",
@@ -214,6 +222,10 @@
   "src/app/services/admin-inactivity.service.spec.ts": {
     "environment": "angular",
     "reason": "Uses TestBed to verify the injected Firebase Auth, Firestore and callable boundaries, bounded settings patches and account changes during pending operations."
+  },
+  "src/app/services/android-activity-share.service.spec.ts": {
+    "environment": "angular",
+    "reason": "Exercises Angular initial navigation from Location, warm router resolution, and native listener cleanup through DestroyRef."
   },
   "src/app/services/android-notification.service.spec.ts": {
     "environment": "angular",

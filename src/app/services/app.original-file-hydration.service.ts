@@ -22,12 +22,11 @@ import { resolveActivityIdentityAssignments, type ActivityIdentityLike } from '@
 import { carryActivitySourceIdentity } from '@shared/activity-source-identity';
 import { applyCorrectedEventAscent, carryActivityAscentCorrection, type AscentCorrectedActivity } from '@shared/activity-ascent';
 
-export interface ParseOptions {
+export interface ParseOptions extends Pick<DownloadFileOptions, 'metadataCacheTtlMs' | 'bypassCachedBytes'> {
   skipEnrichment?: boolean;
   strictAllFilesRequired?: boolean;
   preserveActivityIdsFromEvent?: boolean;
   mergeMultipleFiles?: boolean;
-  metadataCacheTtlMs?: number;
   streamTypes?: string[];
 }
 
@@ -45,6 +44,7 @@ export interface ParseResult {
 
 export interface DownloadFileOptions {
   metadataCacheTtlMs?: number;
+  bypassCachedBytes?: boolean;
   decompress?: boolean;
 }
 
@@ -70,7 +70,7 @@ export class AppOriginalFileHydrationService {
 
     try {
       const generation = await this.getGeneration(path, fileRef, metadataCacheTtlMs);
-      const cached = await this.cacheService.getFile(path);
+      const cached = options?.bypassCachedBytes ? undefined : await this.cacheService.getFile(path);
 
       if (cached && cached.generation === generation) {
         this.logger.log(`[AppOriginalFileHydrationService] Cache HIT for ${path}`);
@@ -166,6 +166,10 @@ export class AppOriginalFileHydrationService {
     const strictAllFilesRequired = options.strictAllFilesRequired === true;
     const preserveActivityIdsFromEvent = options.preserveActivityIdsFromEvent !== false;
     const mergeMultipleFiles = options.mergeMultipleFiles !== false;
+    const downloadOptions = options.metadataCacheTtlMs === undefined && !options.bypassCachedBytes ? undefined : {
+      metadataCacheTtlMs: options.metadataCacheTtlMs,
+      ...(options.bypassCachedBytes ? { bypassCachedBytes: true } : {}),
+    };
     const sourceFiles = this.getSourceFiles(event);
     const parsedEvents: EventInterface[] = [];
     const failedFiles: ParseFailure[] = [];
@@ -174,7 +178,7 @@ export class AppOriginalFileHydrationService {
       const result = await this.fetchAndParseOneFile(
         sourceFile,
         options.skipEnrichment === true,
-        options.metadataCacheTtlMs,
+        downloadOptions,
         options.streamTypes,
       );
       if (result.event) {
@@ -355,13 +359,13 @@ export class AppOriginalFileHydrationService {
   private async fetchAndParseOneFile(
     fileMeta: { path: string; bucket?: string },
     skipEnrichment: boolean = false,
-    metadataCacheTtlMs?: number,
+    downloadOptions?: DownloadFileOptions,
     streamTypes?: string[],
   ): Promise<{ event: EventInterface | null; reason?: string }> {
     try {
-      const arrayBuffer = metadataCacheTtlMs === undefined
-        ? await this.downloadFile(fileMeta.path)
-        : await this.downloadFile(fileMeta.path, { metadataCacheTtlMs });
+      const arrayBuffer = downloadOptions
+        ? await this.downloadFile(fileMeta.path, downloadOptions)
+        : await this.downloadFile(fileMeta.path);
       const extension = this.getNormalizedExtensionFromPath(fileMeta.path);
       const options = createParsingOptions({}, streamTypes);
       let newEvent: EventInterface;

@@ -1,5 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import {
+  DataAltitude,
+  DataAltitudeSmooth,
+  DataDistance,
+  DataGNSSDistance,
+  DataGrade,
+  DataGradeSmooth,
+  DataLatitudeDegrees,
+  DataLongitudeDegrees,
   RouteFileInterface,
   RouteImporterFIT,
   RouteImporterGPX,
@@ -10,6 +18,17 @@ import { FirestoreRouteJSON, OriginalRouteFileMetaData } from '@shared/app-route
 import { createRouteParsingOptions } from '@shared/parsing-options';
 import { AppFileService } from './app.file.service';
 import { AppRouteService } from './app.route.service';
+
+export const ROUTE_DETAIL_STREAM_TYPES = [
+  DataLatitudeDegrees.type,
+  DataLongitudeDegrees.type,
+  DataAltitude.type,
+  DataAltitudeSmooth.type,
+  DataDistance.type,
+  DataGNSSDistance.type,
+  DataGrade.type,
+  DataGradeSmooth.type,
+] as const;
 
 export interface RouteHydrationOptions {
   streamTypes?: string[];

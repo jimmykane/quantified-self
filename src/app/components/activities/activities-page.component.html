@@ -4,6 +4,10 @@
       [disabled]="loading() || catalogLoading() || !user()">
       <mat-icon>refresh</mat-icon>
     </button>
+    @if (user(); as currentUser) {
+      <app-upload-activities pageHeaderActions [user]="currentUser" [promptAction]="true"
+        [showUploadIcon]="true" uploadLabel="Upload" [showRemainingCountWithCustomLabel]="true" [pickerTapFeedback]="true" />
+    }
   </app-page-header>
 
   @if (user()) {
@@ -20,7 +24,7 @@
       </div>
     }
     @for (tableUser of tableUsers(); track tableUser.uid) {
-      <app-event-table [user]="tableUser" [events]="filteredEvents()" [showActions]="true" presentation="dashboard"
+      <app-event-table [restoreListOnBack]="true" [user]="tableUser" [events]="filteredEvents()" [showActions]="true" presentation="dashboard"
         [isLoading]="loading()" [showTagFilter]="false"
         [filterContext]="filterContext()" [preserveSearchOnFilterChange]="true" [hideGeneratedNames]="true"
         [emptyMessage]="emptyMessage()" [emptyHint]="emptyHint()"

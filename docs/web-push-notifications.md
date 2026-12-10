@@ -57,7 +57,7 @@ retrying that run or an older one stays silent. [Firestore TTL documentation](ht
 
 ## Product boundary
 
-Settings → Notifications supports explicit device opt-in, disable, and a self-test for every signed-in account. A separately gated, explicit per-import option can notify the initiating device when a manually started Suunto, COROS or Wahoo activity-history import ends. A separate New activities synced category groups recent live-provider imports. Activity delivery covers opted-in manual send results and grouped automatic-send failures. Training sync groups actionable upcoming-workout failures and connection problems. Training send results reports explicit sends, initial Enable sync and manual retries. Morning check-in sends after a newly saved main sleep during the opted-in account’s local morning. Connection issues groups new reconnect-required episodes in the shared minute worker. Billing and marketing alerts are outside this notification system. Settings lists account-owned device registrations with individual disable controls. There is no notification inbox; automatic alerts use bounded private pending batches. Browser permission alone is not account consent. Managed impersonation sessions cannot register devices or send tests.
+Settings → Notifications supports explicit device opt-in, disable, and a self-test for every signed-in account. A separately gated, explicit per-import option can notify the initiating device when a manually started Suunto, COROS or Wahoo activity-history import ends. A separate New activities synced category groups recent live-provider imports. Activity delivery covers opted-in manual send results and grouped automatic-send failures. Training sync groups actionable upcoming-workout failures and connection problems. Training send results reports explicit sends, initial Enable sync and manual retries. Morning check-in sends after a newly saved main sleep during the opted-in account’s local morning. Connection issues groups new reconnect-required episodes in the shared minute worker. Billing and marketing alerts are outside this notification system. Android can receive New activities synced through FCM after device opt-in. Settings lists account-owned device registrations with individual disable controls. There is no notification inbox; automatic alerts use bounded private pending batches. Browser permission alone is not account consent. Managed impersonation sessions cannot register devices or send tests.
 
 Production and beta share Firebase and one VAPID key pair. Registrations retain their exact origin; permission must be granted on each site/device. Self-tests target only the current installation and click through to that site's `/settings?section=notifications`. Automatic senders call `isAutomaticPushOrigin`, which admits both production and beta, excluding localhost and arbitrary origins. Both sites share category preferences, batching and account-wide rate limits. Each subscription gets a destination on its registered site. Enabling both sites in one browser can produce one notification from each site. Do not add a preferred-site setting or infer shared device identity across origins.
 
@@ -179,7 +179,7 @@ outcome metrics and existing alert channel; no new worker, schedule, retry, dead
 ## Notification categories
 
 Settings → Notifications exposes the shared category registry in `shared/notification-categories.ts`. The
-categories are `history_import` (History imports), `activity_sync` (New activities synced), `activity_delivery` (Activity delivery), `morning_check_in` (Morning check-in), `training_sync` (Training sync), `training_send` (Training send results), and `connection_attention` (Connection issues). Categories default on, including for existing accounts. The tray’s bulk enable action preserves the saved Morning check-in choice. Category preferences are account-wide across devices and sites;
+categories are `history_import` (History imports), `activity_sync` (New activities synced), `activity_delivery` (Activity delivery), `morning_check_in` (Morning check-in), `training_sync` (Training sync), `training_send` (Training send results), and `connection_attention` (Connection issues). Categories default on, including for existing accounts. Category preferences are account-wide across devices and sites;
 origin-specific device registration, browser permission, operational switches and each sender's consent still apply.
 History import also requires consent for the specific import. Self-tests bypass categories.
 
@@ -208,7 +208,7 @@ persistence clearing, automatic reload, permission prompt or category write is p
 notification lifecycle failure and provides recovery; it does not repair the browser/SDK's IndexedDB implementation.
 
 To add a category, extend the shared registry and Rules allowlist together, then implement and test that sender's
-consent, revision checks, deduplication, account-wide budget and generic payload. Choose the category default explicitly and document how bulk enable treats it.
+consent, revision checks, deduplication, account-wide budget and generic payload. Choose the category default explicitly.
 
 ## Connection issues
 
@@ -373,34 +373,20 @@ Rollback of new admissions/sends is the new switch set to false; existing import
 ## Notification discovery
 
 The owner Dashboard reuses the action-prompt area above Today for a notification invitation. It requires a confirmed
-connected activity service, no empty-account/setup prompts, an enabled activity-sync category and the frontend
-`web_push_activity_sync_enabled` switch. Browser permission must still be `default`, with no retained subscription
-or installation. Previously granted but unregistered browsers use the permanent tray/Settings entry points rather
-than being treated as never opted in. The header's **Updates & notifications** tray includes device status, an **On**
-switch, blocked/Home Screen instructions and a Settings link; its badge still counts release notes only. Public and
-impersonated sessions do not receive a device offer. Opening either surface never requests permission or sends a test.
-
-Turning the tray switch On requests device permission synchronously and enables every known notification category
-in one owner-scoped transaction after registration succeeds. The transaction reads current revisions before any writes
-and preserves already enabled categories. This explicit master action may re-enable categories the account previously
-turned off. Turning the switch off revokes only the current device; other devices and category preferences stay active.
-The switch remains On while any category is active on an enabled device, so a partial category selection is never
-presented as a silent device. Existing per-request history/delivery intent and sender throttles still apply.
-The switch can retry temporary worker/device-check failures after support, account and site configuration checks succeed.
-Retry verifies browser subscription ownership again, revoking foreign/orphaned endpoints before registering and
-reusing the current account's installation ID to avoid duplicate device rows. Before subscribing or starting a registration
-write, an observed newer local installation from another tab supersedes the pending enable. Site enablement and signing-key
-changes are checked again around asynchronous work.
-Permission remains in the original user gesture, before worker waits or category writes. Non-retryable configuration/read
-states offer a support Retry action; blocked permissions and installation requirements retain their browser instructions.
-If registration succeeds but enabling categories fails while others remain active, Retry repeats the incomplete On
-action without turning the device off or requesting permission again. When the switch is still off, On itself retries.
-The pending action is cleared after success, explicit Off, or an account change.
+connected activity service, no empty-account/setup prompts, an enabled activity-sync category and the sender switch
+for the current platform. Web requires browser permission `default` with no retained subscription or installation.
+Android requires an unasked permission on the APK and `android_push_activity_sync_enabled`. Installations with
+permission already granted use the permanent tray or Settings entry points. The header's **Updates & notifications** tray and Settings share the current-device status and enable/disable
+controls. The tray links to Settings for category choices, other device registrations and test sends. Its badge counts
+release notes only. Public and impersonated sessions do not receive a device offer. Device permission is requested in
+the original button gesture. Device actions preserve account category preferences. Temporary registration check
+failures can offer a Retry action. Blocked permission and installation requirements show platform-specific instructions.
 
 `users/{uid}/config/settings.appSettings.notificationInvitation` is a client-owned versioned UI preference under
-existing private Settings Rules, separate from sender/category consent. A first snooze lasts 30 days; another snooze
-after that deadline becomes a permanent dismissal. Explicit dismiss, enable and disable choices are terminal for
-proactive discovery. Transactional nested merges preserve unrelated settings, concurrent snoozes do not consume the
+existing private Settings Rules, separate from sender/category consent. A first snooze lasts 30 days. A second
+snooze retires the reminder. Android snoozes are stored on the current installation for the signed-in account.
+Browser enable or disable resolves browser discovery. The shared dismissal applies to both platforms and is
+preserved when a browser is later enabled or disabled. Transactional nested merges preserve unrelated settings, concurrent snoozes do not consume the
 reminder twice, and terminal choices cannot be revived by a late snooze. Generic profile/Settings saves exclude this
 field so stale tabs cannot replay old choices; empty app-settings maps cannot erase it. Choices synchronize across beta/production.
 An account-scoped local stop marker also preserves explicit enable/disable intent if the preference write fails.
@@ -414,8 +400,7 @@ suppress the dashboard offer. Focus refreshes the snooze clock. Permission reque
 button gesture, and asynchronous UI completion is fenced to the starting account and component lifetime.
 The current dashboard gesture keeps progress or failure feedback visible after permission state changes; failure
 provides a Settings link and only allows an enable retry when the push service can enable that device.
-No new Function, Rules deployment, scheduler, notification category or notification inbox is introduced. Frontend release
-uses the existing foundation and activity-sync switches; no cloud values are changed by this implementation.
+The existing activity sender and category serve the Dashboard invitation on both platforms.
 
 ## Recent live-activity sync notifications
 
@@ -516,6 +501,34 @@ may finish. Do not clear receipts, replay old imports or revert just the Garmin 
 sending enabled. The scheduler has no warm instance but adds minute invocations, bounded Firestore/configuration
 reads, batch/claim writes and push requests; Cloud Scheduler and logging/monitoring also have normal usage costs.
 There is no per-notification charge added by QS or another messaging vendor, and no claim that infrastructure is free.
+
+### Android activity-sync rollout
+
+Android and web share admission, grouping, the account-wide category, the cooldown, and a ten-installation cap.
+When both transports have eligible devices, selection reserves one place for Android, then fills from web and
+remaining Android devices. The first entry in a batch captures the recipient installation IDs and generations.
+Each delivery rechecks the owner, category revision, deletion guard, activity and current registration. Matching
+FCM tokens are deduplicated within the batch. An Android registration without activity consent stays eligible
+for self-tests. An FCM token reported as unregistered is removed only if its attempted generation
+and token still match. No token, activity title or training metric is included in logs or in the displayed alert.
+
+Deploy the revised Firestore Rules and activity sender plus the workers that admit live events, with
+`android_push_activity_sync_enabled` absent or false. Verify that the scheduler's runtime identity has FCM send
+permission and that the existing activity sender health policy receives the same fixed outcome and heartbeat events
+for both transports. Build and distribute the signed APK. Set the unconditional Remote Config default
+`android_push_activity_sync_enabled=true` only for the authorized rollout. `web_push_enabled` is the shared
+foundation switch. The web activity flag and VAPID key govern browser delivery. An invalid or mismatched
+VAPID key logs an activity sender failure and suspends the browser side of that sweep while FCM continues.
+Pause Android activity admission
+and delivery by setting the Android flag false.
+
+```bash
+npm run firebase -- deploy --only firestore:rules,functions:sendActivitySyncNotifications,functions:processWorkoutTask,functions:parseGarminAPIActivityQueue,functions:parseCOROSAPIWorkoutQueue,functions:parseSuuntoAppActivityQueue,functions:parseWahooAPIWorkoutQueue --project quantified-self-io
+```
+
+FCM delivers the data for a background notification tap in the launcher intent. The APK waits for Auth and the
+first navigation, verifies the installation matches the signed-in account, and constructs the destination from the
+activity ID or opens Activities for a group. [Firebase Android message handling](https://firebase.google.com/docs/cloud-messaging/android/receive-messages).
 
 ## Verification
 

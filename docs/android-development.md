@@ -2,7 +2,7 @@
 
 The native project lives in `android/` and uses the root `capacitor.config.json`. Build, provisioning, and synthetic demo scripts live in `tools/android/` with their own Node dependencies.
 
-The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK runs the full Angular app against the hosted `quantified-self-io` Firebase project. The two apps install side by side. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
+The demo APK connects to `demo-qs-mobile` and uses the real local activity upload handler. The beta APK runs the full Angular app against the hosted `quantified-self-io` Firebase project. The demo and debug beta apps install side by side. The signed distribution build can update an existing release installation on a connected phone. Keep the Git worktree in a persistent project directory and the AVD in Android's normal AVD directory.
 
 ## Start the demo backend
 
@@ -51,6 +51,58 @@ Sign in to **Quantified Self Dev** with the demo credentials, open **Activities*
 
 The WebView sends requests from `https://localhost`. A Mapbox token must be allowed to load tiles from that origin. A successful style request or a visible GPX trace alone does not establish that the basemap loaded. If the background is blank, check the tile responses for HTTP 403 and verify the token's tile access.
 
+### Android Back
+
+The launcher starts with the guarded Dashboard route. After the existing App Check, session and account gates, a cold
+launcher start can resume **Activities**, **Activity Details**, **Routes**, or **Route Details** for the same account.
+It uses one versioned snapshot at the app's local WebView origin and expires it after 30 minutes. Only private detail
+identifiers and allowlisted list controls and position are saved; signed-out/account-change cleanup removes the snapshot.
+Search text and selected tag names are local list preferences. The snapshot drops recognizable pasted links and
+credentials; it does not read other app data or send the saved preferences to a server.
+An explicit Android link wins, and a live WebView resume keeps the current screen. A missing, old, invalid, or
+inaccessible snapshot leaves the normal Dashboard destination. The existing App Check Retry flow is unchanged.
+
+If the WebView is on Login while a session is resolving or returning to Dashboard, it keeps the branded loading screen
+visible until navigation finishes. A confirmed signed-out session opens the sign-in form. Account recovery and
+onboarding use their existing routes. Android and web use the same
+branded startup screen while the account and route load. Resuming a running app keeps the current screen.
+
+Both APK profiles use the same AndroidX Back callback. Android handles the visible keyboard first. A committed Back then uses Material's Escape handling for an open overlay, closes the navigation drawer, or moves one entry back in the packaged WebView history. A cancelled gesture leaves the app state alone. Completing sign-in starts a new WebView history at the first signed-in screen. With no overlay or previous in-app entry, Android handles the Back gesture and its preview.
+
+The Android WebView and mobile web share progressive loading and history restoration. With a saved activity open,
+its summary can finish ahead of the map and charts. Back restores the list filters, page and scroll position after
+the rows load. Test this with a filtered Activities list and with a saved route.
+On workspace restoration, the first list read gives confirmed rows up to two seconds to replace a partial cached list.
+If the network is unavailable, the list still opens and position is limited to the rows available in cache.
+
+Optimized beta and production Hosting builds remove the Android workspace restore paths. The combined build
+still measured 3.75 kB above the former 15.37 MB total-script cap for shared code. Both Hosting configurations
+use a 15.38 MB cap and retain their existing initial-download limits.
+
+#### Verify a recreated workspace on a signed phone
+
+1. With an authorized test account, filter, page and scroll **Activities**, then open a workout. Use Home to background
+   the app and record its PID. First reopen it with the same PID and confirm the screen stays live. Then background it,
+   run `adb shell am kill <package>` and confirm with `adb shell pidof <package>` that the process is gone before tapping
+   the launcher. Within 30 minutes, check the workout, then Back to the filtered list with its page and position after rows load.
+   Repeat with **Routes** and a saved route, and repeat launcher recreation while each list itself is active.
+2. With the same valid session, install a higher version code using the same package and signer. In the supported
+   snapshot window, verify session and workspace restore without a sign-in flash. Repeat warm Back with an open overlay
+   and a cancelled edge gesture. Verify an explicit app link wins over the snapshot.
+3. Use authorized synthetic data to cover expired or malformed state, a removed/inaccessible detail, and a different
+   account or revoked session. Check the normal Dashboard or existing sign-in flow, and check that slow App Check still offers Retry.
+4. Compare the same device, connection and launch scenario before and after the change. Use existing local
+   `qs-startup:device-check-start`, `qs-startup:device-check-ready`, `qs-startup:session-ready`, `qs-startup:account-ready`
+   and `qs-startup:ready` marks; `qs-startup:workspace-ready` marks the first usable restored summary or list.
+   For a non-debuggable APK, use local device timing or a screen recording if WebView marks are not inspectable.
+   Record durations and outcomes only, without route identifiers or filter values.
+
+Use the demo account to check both screen edges and the on-screen three-button Back control. Try Back with a focused input in a bottom sheet, an open drawer, on Activity Details after opening it from Activities, and at the first screen after launch. ADB Back key injection can check dispatch. Touch input starting at the system edge also exercises gesture recognition and cancellation. [Android predictive Back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture)
+
+### Window appearance
+
+Capacitor applies the native system bar and display cutout insets to the packaged WebView. The native splash and startup window use the same light or dark surface based on Android's theme. Once the web app loads, its theme sets the native window background and the system bar icon style so the space around the WebView matches the app in portrait and landscape. Check both orientations with light and dark app themes. [Capacitor System Bars](https://capacitorjs.com/docs/apis/system-bars)
+
 ## Build and provision the beta APK
 
 Use the persistent local debug keystore for APK updates. Connect your phone by authorized USB or wireless ADB, or start the API 34 Google Play AVD. Use `--device` or `ANDROID_SERIAL` when more than one device is connected.
@@ -83,24 +135,36 @@ A session that has been cleared or revoked requires sign-in again.
 
 Use the method already linked to your Quantified Self account. Google opens the Android account picker. GitHub opens Firebase's OAuth flow in a browser tab with the beta auth domain `beta.quantified-self.io`. Android exchanges the resulting provider credential with Firebase Auth in the WebView, which stores the app session across relaunches and same-signer updates.
 
-For email sign-in, request a magic link in the APK and tap it on the Android device. Firebase generates the link on `quantified-self-io.firebaseapp.com` under `/__/auth/links`. Android verifies this association using the app package `io.quantifiedself.mobilepoc.live` and the APK signer's SHA-256. Register the signer in Firebase and verify the Hosting domain's `/.well-known/assetlinks.json` before testing delivery. On a device that did not request the link, enter the email address that received it. Sign out before using a link to switch accounts.
+For email sign-in, request a magic link in the APK and tap it on the Android device. The APK requests links on `beta.quantified-self.io` under `/__/auth/links` for its installed package. Register the signer in Firebase and verify that the beta Hosting domain's `/.well-known/assetlinks.json` lists the package and its SHA-256. On a device that did not request the link, enter the email address that received it. Sign out before using a link to switch accounts.
 
-Check Android's domain verification state with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`. Verify GitHub cancellation and return to the APK, a magic link with the app closed and open, an expired link, and session restoration after a same-signer update. Keep test messages and OAuth credentials out of build and device logs.
+Check Android's domain verification state with `adb shell pm get-app-links io.quantifiedself.app` for the signed distribution or `adb shell pm get-app-links io.quantifiedself.mobilepoc.live` for the debug beta. Verify GitHub cancellation and return to the APK, a magic link with the app closed and open, an expired link, and session restoration after a same-signer update. Keep test messages and OAuth credentials out of build and device logs.
+
+### Public Activity links
+
+The signed `io.quantifiedself.app` distribution accepts `https://beta.quantified-self.io/share/event/<owner>/<activity>` from Android. The same link works on the web without the APK or when Android's **Open supported links** setting is off. Comparison shares, private paths, and production links are not included. Incoming links use the existing public resolver and App Check. Neither the launcher intent nor a saved workspace stores the link; on a cold launch, the public route is set before Angular's first navigation. Later deliveries use the same route through the live router.
+
+On a physical Android device, use the [release APK verification](#pr-apks-and-play-release) to check the package and signer against beta's `/.well-known/assetlinks.json`. After installing that verified APK, check `adb shell pm get-app-links io.quantifiedself.app` for the beta host. Tap an approved synthetic share from a messaging app, both from a cold start and an open app, while signed out and as a signed-in non-owner. Test the same URL with supported links disabled, after revoking the share, and on a launcher return after consuming the link. Retest email sign-in and provider return independently.
 
 ### Connecting providers
 
 Start a connection in the APK and authorize Suunto, Garmin, COROS, or Wahoo in the browser. The provider sends the browser to the existing beta `/services` callback with its existing redirect URI. Tap **Return to Quantified Self** there. The app uses its signed-in account to finish the connection and opens Connections. Chrome can be signed out of Quantified Self during this flow.
 
-Beta Hosting serves the App Link at `https://quantified-self-io-beta.web.app/android/provider-return` and the matching association at `/.well-known/assetlinks.json`. The association lists the beta package and the local debug signer. If the signer changes, update the beta association and rebuild and reinstall with the new signer. Confirm the domain is verified with `adb shell pm get-app-links io.quantifiedself.mobilepoc.live`.
+Beta Hosting serves the App Link at `https://quantified-self-io-beta.web.app/android/provider-return` and the matching association at `/.well-known/assetlinks.json`. The association lists the debug beta and signed distribution packages with their respective certificates. If a signer changes, update the beta association and verify the domain again with `adb shell pm get-app-links <package>`.
 
 Roll out after approval. Deploy `stageAndroidProviderReturn`, the four provider authorization-start Functions, their four token-exchange Functions, and `retryPendingServiceDisconnects`. Then publish beta Hosting and distribute the APK. Check the deployed Suunto and Wahoo start and completion endpoints for the `https://localhost` CORS response. Verify that a real Suunto approval and cancellation return to the APK with Chrome signed out of Quantified Self. Exercise a closed app, a repeated ticket, a different QS account, and a web-started connection before expanding device verification to the other providers.
 
 ## Android notification registration
 
-In the signed beta APK, **Settings → Notifications → Enable on this device** requests Android permission and
+In the signed beta APK, **Enable on this device** in the bell tray or **Settings → Notifications** requests Android permission and
 registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
-on web and in the APK. The row can be disabled from either surface. Android beta supports a self-test which opens
-Notifications when tapped. Activity, import, and Training alerts use the browser transport.
+on web and in the APK. The row can be disabled from either surface. A self-test opens Notifications when tapped.
+
+When the Android activity-sync rollout is enabled, new opt-ins also register for **New activities synced**. A device
+previously enabled for tests can select **Enable activity alerts** in the bell tray or Settings. The Dashboard
+offers the same invitation as web to connected accounts with unasked Android permission after other setup prompts
+are cleared. The Android permission request starts when the user selects **Enable on this device**. A single
+activity alert opens that workout in the APK. A grouped alert opens Activities. The other notification categories
+are delivered through the browser.
 
 The APK uses the same provisioned Firebase Android app for FCM and App Check. FCM auto-initialization stays off.
 The app requests its token after explicit opt-in and reconciles it when the APK resumes. A token refresh can only update an existing registration. Device opt-out, Android
@@ -110,12 +174,14 @@ confirms invalidation. An old account's device row can remain until Firestore cl
 account can remove the row from the web device list.
 
 The private leaf is `users/{uid}/androidPushRegistrations/{installationId}`. Each opt-in uses a fresh installation
-ID. Token rotation changes the generation and preserves the installation ID. Owner-only Firestore Rules validate
+ID. Token rotation changes the generation and preserves the installation ID and the optional `activitySync: true`
+consent. Older test-only registrations remain eligible for tests and can opt into activity alerts without replacing
+their token. Owner-only Firestore Rules validate
 the record and bound device-list reads. Impersonated sessions cannot access the registration. The existing recursive
 account deletion removes it. Device tokens must stay out of logs, analytics, screenshots and UI.
 
 The APK calls `sendTestPushNotification` with its installation ID and the Android transport selector. The callable
-requires the Android beta App Check identity and `https://localhost`, loads the signed-in owner's active token,
+requires an approved Android beta or distribution App Check identity and `https://localhost`, loads the signed-in owner's active token,
 and uses the shared one-per-minute and ten-per-UTC-day test limit. It rechecks the registration before sending
 and removes only the attempted generation when FCM confirms that token has expired. The test is fixed text, has a
 60-second lifetime, and uses the existing `web_push_enabled` configuration. FCM acceptance and phone display are
@@ -132,6 +198,26 @@ npm run firebase -- deploy --only firestore:rules,functions:sendTestPushNotifica
 With a separately approved live test, verify a single backgrounded Android alert and tap through to Notifications.
 Also verify permission denial, web disable, sign-out and switch behavior before using the Android transport for
 additional notification categories.
+
+For activity-sync release, follow the [sender rollout](web-push-notifications.md#android-activity-sync-rollout).
+On a signed Android build, verify allow and deny on a fresh install, a test-only device upgrade, browser opt-in on
+the same account, account-wide dismissal, and tap routing for a single activity and a grouped alert with the APK
+foregrounded, backgrounded and closed. Also verify category opt-out, Android permission revocation, remote device
+disable, sign-out and account switching before broader activation.
+
+## Update the signed APK on a connected phone
+
+With Node 24, the Android SDK, and an authorized ADB connection, run from the worktree you want to test:
+
+```sh
+npm --prefix tools/android run android:update
+```
+
+This command uses `~/.config/quantified-self/android-release/release.env` for the [existing signing and Firebase inputs](#signing-and-firebase-inputs). On macOS, when the profile has no password file, the command uses the **Quantified Self Android release signing** Keychain item (service `io.quantifiedself.app.android-release-signing`). macOS may ask you to allow access to that item. The password goes directly to the signer in memory. Keep the profile and keys outside Git checkouts.
+
+The command uses the phone's installed version code to choose a higher one, with `QS_RELEASE_VERSION_CODE` as a minimum. It verifies the APK locally, updates the existing installation in place, verifies the installed version, and opens it. If more than one device is connected, add `-- --device <serial>`. Use the separate distribution build for a first install or an APK intended for testers.
+
+The existing Firebase app registration and signing certificate are reused on each update. The branded startup screen shows device verification in progress. If verification fails or startup stalls, the same surface shows **Retry**. The app attempts verification again and resumes a valid saved sign-in session when verification succeeds.
 
 ## Build a signed distribution APK
 

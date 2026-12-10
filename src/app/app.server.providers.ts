@@ -93,6 +93,7 @@ class ServerRemoteConfigService {
 class ServerThemeService {
   readonly appTheme = signal(AppThemes.Normal).asReadonly();
   readonly themeChange$ = of(null);
+  readonly themePreference = signal<AppThemePreference>(SYSTEM_THEME_PREFERENCE).asReadonly();
 
   getAppTheme(): Observable<AppThemes> {
     return of(AppThemes.Normal);

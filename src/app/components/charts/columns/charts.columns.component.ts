@@ -114,6 +114,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
   ) {
     this.chartHost = new EChartsHostController({
       deferUntilNearViewport: true,
+      resizeBeforePaint: true,
       eChartsLoader: this.eChartsLoader,
       logger: this.logger,
       logPrefix: '[ChartsColumnsComponent]',

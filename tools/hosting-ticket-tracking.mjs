@@ -6,6 +6,7 @@ const REPO = 'jimmykane/quantified-self';
 const RELEASE_LABEL = 'awaiting release';
 const HOSTING_WORKFLOW = '.github/workflows/buildAndDeployMain.yml';
 const SHA = /^[a-f0-9]{40}$/;
+const EMPTY_SHA = '0'.repeat(40);
 
 function isIssueNumber(value) {
   return Number.isSafeInteger(value) && value > 0;
@@ -85,9 +86,54 @@ function remainingRevisions(github, pulls, deployed) {
     .filter(sha => sha !== deployed && github.read(`compare/${sha}...${deployed}`).behind_by !== 0);
 }
 
-export function trackHostingTickets(github, { phase, prNumber, runId, pilotIssue, apply = false }) {
+function pushedDevelopPulls(github, before, after) {
+  const pulls = new Map();
+  for (const { sha } of github.pushedCommits(before, after)) {
+    for (const candidate of github.pages(`commits/${sha}/pulls?per_page=100`)) {
+      if (!candidate.merged_at || candidate.merge_commit_sha !== sha || candidate.base?.ref !== 'develop'
+        || pulls.has(candidate.number)) continue;
+      const pr = github.read(`pulls/${candidate.number}`);
+      if (pr.merge_commit_sha === sha && isDevelopMerge(pr)) pulls.set(pr.number, pr);
+    }
+  }
+  return [...pulls.values()];
+}
+
+function trackMergedPull(github, pr, { pilotIssue, apply }) {
+  const pilot = pilotIssue !== undefined;
+  const markers = completion(pr.body ?? '');
+  if (!isDevelopMerge(pr) || (!pilot && !markers.hosting)) return [];
+  const numbers = pilot ? [pilotIssue] : markers.issues;
+  const plans = [];
+  for (const number of numbers) {
+    const issue = github.read(`issues/${number}`);
+    if (issue.pull_request || (issue.state === 'closed' && issue.state_reason !== 'completed')) continue;
+    const pulls = linkedCompletions(github, number, pr);
+    if (!isHostingOnly(pulls, pilot ? pr : undefined)) continue;
+    // Replaying a merge after its deployment must not re-add the label.
+    const latest = hasPendingLabel(issue) ? null : github.latestProductionRun();
+    const pending = !latest || remainingRevisions(github, pulls, productionRevision(github, latest)).length > 0;
+    const label = pending && !hasPendingLabel(issue) ? 'add' : 'keep';
+    const state = issue.state === 'open' ? 'close as completed' : 'keep completed';
+    plans.push({ issue: number, pr: pr.number, mergeSha: pr.merge_commit_sha, state, label });
+    if (apply) {
+      if (issue.state === 'open') github.closeIssue(number);
+      if (label === 'add') github.addLabel(number);
+    }
+  }
+  return plans;
+}
+
+export function trackHostingTickets(github, { phase, prNumber, before, after, runId, pilotIssue, apply = false }) {
   const pilot = pilotIssue !== undefined;
   if (pilot && apply) throw new Error('Pilot runs are read-only.');
+  if (phase === 'merge-push') {
+    if (pilot || prNumber !== undefined || runId !== undefined || !SHA.test(before) || !SHA.test(after)
+      || before === EMPTY_SHA || after === EMPTY_SHA) {
+      throw new Error('Use merge-push --before SHA --after SHA with the bounds of a develop push.');
+    }
+    return pushedDevelopPulls(github, before, after).flatMap(pr => trackMergedPull(github, pr, { apply }));
+  }
   if (!['merge', 'release'].includes(phase) || (phase === 'merge' && !isIssueNumber(prNumber))
     || (phase === 'release' && !isIssueNumber(runId))
     || (pilot && (!isIssueNumber(pilotIssue) || !isIssueNumber(prNumber)))) {
@@ -96,29 +142,7 @@ export function trackHostingTickets(github, { phase, prNumber, runId, pilotIssue
   const pr = prNumber === undefined ? undefined : github.read(`pulls/${prNumber}`);
   if (pilot) validatePilot(pr, pilotIssue);
 
-  if (phase === 'merge') {
-    const markers = completion(pr.body ?? '');
-    if (!isDevelopMerge(pr) || (!pilot && !markers.hosting)) return [];
-    const numbers = pilot ? [pilotIssue] : markers.issues;
-    const plans = [];
-    for (const number of numbers) {
-      const issue = github.read(`issues/${number}`);
-      if (issue.pull_request || (issue.state === 'closed' && issue.state_reason !== 'completed')) continue;
-      const pulls = linkedCompletions(github, number, pr);
-      if (!isHostingOnly(pulls, pilot ? pr : undefined)) continue;
-      // Replaying a merge after its deployment must not re-add the label.
-      const latest = hasPendingLabel(issue) ? null : github.latestProductionRun();
-      const pending = !latest || remainingRevisions(github, pulls, productionRevision(github, latest)).length > 0;
-      const label = pending && !hasPendingLabel(issue) ? 'add' : 'keep';
-      const state = issue.state === 'open' ? 'close as completed' : 'keep completed';
-      plans.push({ issue: number, pr: pr.number, mergeSha: pr.merge_commit_sha, state, label });
-      if (apply) {
-        if (issue.state === 'open') github.closeIssue(number);
-        if (label === 'add') github.addLabel(number);
-      }
-    }
-    return plans;
-  }
+  if (phase === 'merge') return trackMergedPull(github, pr, { pilotIssue, apply });
 
   const deployed = productionRevision(github, runId);
   const issues = pilot ? [github.read(`issues/${pilotIssue}`)] : github.pages(
@@ -147,12 +171,17 @@ export function createGitHub(execute = execFileSync) {
   function read(path) {
     return api(['--method', 'GET', `repos/${REPO}/${path}`]);
   }
-  function pages(path, key) {
-    const result = api(['--method', 'GET', '--paginate', '--slurp', `repos/${REPO}/${path}`]);
-    return result.flatMap(page => key ? page[key] : page);
+  function paginated(path) {
+    return api(['--method', 'GET', '--paginate', '--slurp', `repos/${REPO}/${path}`]);
   }
   return {
-    read, pages,
+    read,
+    pages: (path, key) => paginated(path).flatMap(page => key ? page[key] : page),
+    pushedCommits(before, after) {
+      const pages = paginated(`compare/${before}...${after}?per_page=100`);
+      if (pages[0]?.behind_by !== 0) throw new Error('The develop push range must be a fast-forward.');
+      return pages.flatMap(page => page.commits);
+    },
     latestProductionRun: () => read(`actions/workflows/${HOSTING_WORKFLOW.split('/').at(-1)}/runs?branch=main&event=push&status=success&per_page=1`)
       .workflow_runs[0]?.id,
     closeIssue: number => api([
@@ -166,10 +195,14 @@ export function createGitHub(execute = execFileSync) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { pr: { type: 'string' }, run: { type: 'string' }, 'pilot-issue': { type: 'string' }, apply: { type: 'boolean' } },
+    options: {
+      pr: { type: 'string' }, before: { type: 'string' }, after: { type: 'string' },
+      run: { type: 'string' }, 'pilot-issue': { type: 'string' }, apply: { type: 'boolean' },
+    },
   });
-  if (positionals.length !== 1) throw new Error('Choose exactly one phase: merge or release.');
+  if (positionals.length !== 1) throw new Error('Choose exactly one phase: merge, merge-push or release.');
   const options = { phase: positionals[0], prNumber: values.pr === undefined ? undefined : Number(values.pr),
+    before: values.before, after: values.after,
     runId: values.run === undefined ? undefined : Number(values.run),
     pilotIssue: values['pilot-issue'] === undefined ? undefined : Number(values['pilot-issue']), apply: values.apply ?? false };
   const plans = trackHostingTickets(createGitHub(), options);

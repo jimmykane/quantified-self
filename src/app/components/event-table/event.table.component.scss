@@ -562,13 +562,9 @@ mat-icon {
   width: 72%;
   min-width: 38px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--mat-sys-surface-container-highest) 20%, var(--mat-sys-surface-container-low) 50%, var(--mat-sys-surface-container-highest) 80%);
-  background-size: 220% 100%;
-  animation: activity-table-shimmer 1.8s ease-in-out infinite;
+  background: var(--mat-sys-surface-container-highest);
 }
 .activity-table-skeleton--icon { width: 16px; min-width: 16px; }
-@keyframes activity-table-shimmer { from { background-position: 220% 0; } to { background-position: -100% 0; } }
-@media (prefers-reduced-motion: reduce) { .activity-table-skeleton { animation: none; } }
 .activity-table-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .activity-table-footer[hidden] { display: none; }
 .activity-table-loading-status { min-height: 20px; margin: 8px 12px; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); display: flex; flex-wrap: wrap; gap: 4px 8px; }

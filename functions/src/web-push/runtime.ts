@@ -1,6 +1,7 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import webpush from 'web-push';
+import { androidActivityNotificationMessage } from './activity-policy';
 import { SECRET_PARAMS } from '../secrets';
 import { automaticPushConfiguration } from './history-consent';
 import { parseVapidKeyPair } from './vapid';
@@ -30,8 +31,17 @@ export function pushDependencies(type: PushType, db = getFirestore()): ActivityP
       throw error;
     });
     if (setting.enabled) {
-      pair = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
-      if (pair.publicKey !== setting.publicKey) throw new Error('Notification key mismatch.');
+      try {
+        const candidate = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
+        if (candidate.publicKey !== setting.publicKey) throw new Error('Notification key mismatch.');
+        pair = candidate;
+      } catch (error) {
+        if (type !== 'activity' || !setting.androidEnabled) throw error;
+        // Report the browser configuration failure once per sweep while FCM remains usable.
+        logger.error(`[${marker}]`, { telemetryVersion: 1, phase: 'send', outcome: 'failed',
+          reason: 'browser_signing_key_unavailable' });
+        return { ...setting, enabled: false };
+      }
     }
     return setting;
   })();
@@ -45,6 +55,13 @@ export function pushDependencies(type: PushType, db = getFirestore()): ActivityP
           ? { headers: { 'X-WNS-Type': 'wns/raw', 'X-WNS-TTL': String(ttlSeconds) } } : {}),
       });
     },
+    ...(type === 'activity' ? {
+      sendAndroid: async (registration, installationId, entries) => {
+        if (!(await configuration()).androidEnabled) throw new Error('Android activity notifications unavailable.');
+        const { getMessaging } = await import('firebase-admin/messaging');
+        return getMessaging().send(androidActivityNotificationMessage(registration, installationId, entries));
+      },
+    } satisfies Pick<ActivityPushDependencies, 'sendAndroid'> : {}),
     outcome: outcome => logger[outcome === 'failed' ? 'error' : 'info'](`[${marker}]`, { telemetryVersion: 1, phase: 'send', outcome }),
   };
 }

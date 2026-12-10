@@ -643,6 +643,20 @@ describe('SummariesComponent', () => {
     expect(component.numberOfCols).toBe(2);
   });
 
+  it('uses the same Dashboard row height in both landscape directions', () => {
+    const screen = vi.spyOn(window, 'screen', 'get');
+
+    try {
+      for (const [angle, rowHeight] of [[0, '40vh'], [90, '40vw'], [270, '40vw'], [180, '40vh'], [-90, '40vw']] as const) {
+        screen.mockReturnValue({ orientation: { angle } } as Screen);
+        component.resizeOROrientationChange();
+        expect(component.rowHeight).toBe(rowHeight);
+      }
+    } finally {
+      screen.mockRestore();
+    }
+  });
+
   it('retains the last complete HRV window through rapid paging and failed refreshes', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 8, 10, 12));

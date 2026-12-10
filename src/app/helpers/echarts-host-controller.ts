@@ -45,6 +45,7 @@ export interface EChartsHostControllerConfig {
   enableMobileTapFeedback?: boolean;
   mobileTapFeedbackOptions?: MobileTapFeedbackOptionsResolver;
   deferUntilNearViewport?: boolean;
+  resizeBeforePaint?: boolean;
   /** Update size-dependent chart options after a real container resize. */
   onContainerResize?: (size: { width: number; height: number }) => void;
 }
@@ -264,7 +265,12 @@ export class EChartsHostController {
       this.resizeObserver.disconnect();
     }
     this.resizeObserver = new ResizeObserver(() => {
-      this.scheduleResize();
+      if (this.config.resizeBeforePaint) {
+        // The chart can still have landscape dimensions when its portrait container first paints.
+        this.resizeToContainer();
+      } else {
+        this.scheduleResize();
+      }
     });
     this.resizeObserver.observe(container);
   }

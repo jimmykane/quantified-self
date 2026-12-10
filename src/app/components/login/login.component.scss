@@ -1,5 +1,11 @@
 @use '../../../styles/breakpoints' as bp;
 
+.android-sign-in-startup {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+}
+
 .login-container {
     display: flex;
     justify-content: center;

@@ -24,18 +24,15 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 | Provider/service integrations and queue lifecycle | [Provider integration skill](.agent/skills/connected-provider-integration/SKILL.md) for integration additions/material changes and [monitoring coverage](.agent/rules/queue-monitoring-coverage.md) for integration or queue impact |
 | Frontend or Functions paths persisting events or activities | [Firestore write sanitization](.agent/rules/firestore-write-sanitization.md) |
 | Sports-lib version changes, parser changes, or reprocessing | [Sports Lib upgrade and reparse skill](.agent/skills/sports-lib-upgrade-and-reparse/SKILL.md) |
+| Training workspace, settings, derived metrics, or sports-lib durability | [Training maintenance entry points](docs/training-workspace.md#maintenance-entry-points). Read the shared invariants and update the applicable sections. |
+| Training planning features, including frontend- and backend-only changes | [Required MCP impact review](docs/training-workspace.md#planning-change-review). |
+| Style or copy fixes to existing Training or Calendar UI that preserve stored data, user actions, and public contracts | Follow the local UI rules and record the MCP no-impact rationale in the verification notes. |
+| Manual Health entries | Independently review the [`measurements:write` contract](docs/mcp-server.md#manual-health-measurement-management) for MCP and the Assistant. Use the [Health implementation guidance](.agent/skills/mcp-metric-surface/references/metrics-health-and-sleep.md). |
 | MCP tools, responses, scopes, consent, exposed metrics, data contracts, instructions, or plugin metadata, branding, and bundled skills | [MCP surface skill](.agent/skills/mcp-metric-surface/SKILL.md) |
 | Production logs, errors, or health since a deployment | [Production log triage skill](.agent/skills/production-log-triage/SKILL.md) and [triage runbook](docs/production-log-triage.md) |
+| Read-only Sentry queries | [Sentry setup in the triage runbook](docs/production-log-triage.md#read-only-sentry-queries). |
 | Review and fix changes, or resume an existing PR | [Review and finish PR skill](.agent/skills/review-and-finish-pr/SKILL.md) |
 | Release notes, deployment status, or a release branch operation | [Git and release effects](docs/agent-workflows.md#git-and-release-effects) |
-
-Before changing the Training workspace, Training settings, Training-derived metrics, or sports-lib durability integration, read the shared invariants and applicable sections listed under [Training maintenance entry points](docs/training-workspace.md#maintenance-entry-points). Update the applicable sections there. It is the detailed Training source of truth.
-
-Every Training planning feature change requires an MCP impact review, including frontend- and backend-only changes. Extend relevant plan/workout reads in the same PR, record a no-impact rationale in the verification notes, or track a genuine deferral in a focused [#583 subissue](https://github.com/jimmykane/quantified-self/issues/583) in Project 2. Update the strict proposal/confirmation contract when an existing MCP Training mutation changes. Existing coverage grants no new mutation kind, provider action, wider consent, or deployment. Style-only or copy-only fixes to existing Training or Calendar surfaces follow the local UI rules when they preserve stored data, user actions, and public contracts. Record the no-impact rationale in that case.
-
-For manual Health entries, independently review the `measurements:write` MCP and Assistant surface. Cover types, units, paired fields, revisions, consent and review. Keep imported records and new stored fields outside the public surface unless their contract explicitly allows them.
-
-For read-only Sentry queries, source `$HOME/.config/sentry/personal.env` only for the API command. Infer the organization and project from `sentry:upload-sourcemaps` in [package.json](package.json). Keep the token and profile contents out of output.
 
 ## Commits, PRs and releases
 

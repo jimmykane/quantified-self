@@ -41,6 +41,34 @@ describe('AppShellHeaderComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('names the navigation trigger and exposes whether its drawer is open', () => {
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('button[aria-label="Main navigation"]');
+
+    expect(trigger.getAttribute('aria-controls')).toBe('app-navigation');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fixture.componentRef.setInput('sidenavOpen', true);
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('exposes the brand navigation as a named keyboard-focusable control', () => {
+    component.authState = false;
+    fixture.detectChanges();
+    const brand = fixture.nativeElement.querySelector('button[aria-label="Quantified Self home"]') as HTMLButtonElement;
+    expect(brand).not.toBeNull();
+    brand.focus();
+    expect(document.activeElement).toBe(brand);
+    const navigate = vi.spyOn(component.logoClick, 'emit');
+    brand.click();
+    expect(navigate).toHaveBeenCalledOnce();
+
+    component.authState = true;
+    fixture.detectChanges();
+    expect(brand.getAttribute('aria-label')).toBe('Quantified Self Dashboard');
+    expect(haptics.selection).not.toHaveBeenCalled(); // The router owns navigation feedback.
+  });
+
   it.each([1, 22])('groups %i unread releases into one badge', (unreadCount) => {
     component.authState = false;
     fixture.componentRef.setInput('unreadWhatsNewCount', unreadCount);
@@ -177,6 +205,46 @@ describe('AppShellHeaderComponent', () => {
     expect(desktopActionButton?.textContent?.trim()).toBe('Dashboard');
     expect(mobileActionButton?.getAttribute('aria-label')).toBe('Dashboard');
     expect(mobileIcon?.textContent?.trim()).toBe('dashboard');
+  });
+
+  it('keeps the Admin shortcut in the desktop header only for authorized users off the Admin route', () => {
+    component.authState = true;
+    const adminButton = () => fixture.nativeElement.querySelector('button.admin-button');
+    fixture.detectChanges();
+    expect(adminButton()).toBeNull();
+
+    component.isAdminUser = true;
+    fixture.detectChanges();
+    expect(adminButton()?.getAttribute('aria-label')).toBe('Admin Dashboard');
+    const navigate = vi.spyOn(component.adminClick, 'emit');
+    adminButton().click();
+    expect(navigate).toHaveBeenCalledOnce();
+
+    component.isHandset = true;
+    fixture.detectChanges();
+    expect(adminButton()).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-processing-indicator')).not.toBeNull();
+
+    component.isHandset = false;
+    component.isAdminRoute = true;
+    fixture.detectChanges();
+    expect(adminButton()).toBeNull();
+  });
+
+  it('removes the Dashboard uploader from the compact toolbar and restores it on desktop', async () => {
+    component.showUploadActivities = true;
+    await component['dashboardHeaderUploadLoad'];
+    const uploadHost = () => fixture.nativeElement.querySelector('app-dashboard-header-upload');
+    fixture.detectChanges();
+    expect(uploadHost()).not.toBeNull();
+
+    component.isHandset = true;
+    fixture.detectChanges();
+    expect(uploadHost()).toBeNull();
+
+    component.isHandset = false;
+    fixture.detectChanges();
+    expect(uploadHost()).not.toBeNull();
   });
 
   it('only creates the dashboard upload host when the dashboard upload action is visible', async () => {

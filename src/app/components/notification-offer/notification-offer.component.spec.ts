@@ -9,27 +9,35 @@ import { AppNotificationInvitationService } from '../../services/app.notificatio
 import { AppNotificationPreferencesService } from '../../services/app.notification-preferences.service';
 import { AppRemoteConfigService } from '../../services/app.remote-config.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
-import { MORNING_CHECK_IN_CATEGORY, type NotificationCategoryId } from '@shared/notification-categories';
+import { Auth } from 'app/firebase/auth';
+import { AndroidNotificationService } from '../../services/android-notification.service';
 
-const push = { state: signal('disabled'), operation: signal(null), canEnable: signal(true), canInvite: signal(true), canDisable: signal(false),
-  unavailableReason: signal(''), enable: vi.fn(), disable: vi.fn(), refreshRegistration: vi.fn() };
-const invitation = { uid: signal<string | null>('owner'), due: signal(true), saving: signal(false), choose: vi.fn() };
-const preferences = { status: signal('ready'), categories: signal<{ id?: NotificationCategoryId; enabled: boolean }[]>([{ enabled: true }]),
-  isEnabled: vi.fn(),
-  saving: signal(null), canEdit: signal(true), enableStandardCategories: vi.fn(), reload: vi.fn() };
-const config = { webPushActivitySyncEnabled: signal(true) };
+import { ANDROID_NOTIFICATION_DEVICE } from '../notification-device-controls/notification-device-controls.component';
+
+const push = { state: signal('disabled'), operation: signal<string | null>(null), canEnable: signal(true), canInvite: signal(true), canDisable: signal(false),
+  unavailableReason: signal(''), message: signal(''), registered: signal(false),
+  enable: vi.fn(), disable: vi.fn(), refreshRegistration: vi.fn() };
+const androidPush = { ...push, state: signal('disabled'), canEnable: signal(true), canInvite: signal(true),
+  canEnableActivitySync: signal(false), activitySyncEnabled: signal(false), enableActivitySync: vi.fn(), enable: vi.fn() };
+const invitation = { uid: signal<string | null>('owner'), due: signal(true), dueForAndroid: signal(true), saving: signal(false), choose: vi.fn() };
+const preferences = { isEnabled: vi.fn(), setEnabled: vi.fn() };
+const config = { webPushActivitySyncEnabled: signal(true), androidActivitySyncEnabled: signal(false) };
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 beforeEach(async () => {
-  vi.clearAllMocks(); push.state.set('disabled'); push.operation.set(null); push.canEnable.set(true); push.canInvite.set(true);
+  vi.clearAllMocks(); androidPush.state.set('disabled'); androidPush.canEnable.set(true);
+  androidPush.enable.mockResolvedValue(true); androidPush.canInvite.set(true); androidPush.canEnableActivitySync.set(false);
+  androidPush.activitySyncEnabled.set(false); androidPush.enableActivitySync.mockResolvedValue(true); push.registered.set(false); push.state.set('disabled'); push.operation.set(null); push.canEnable.set(true); push.canInvite.set(true);
   push.enable.mockResolvedValue(undefined); push.disable.mockResolvedValue(undefined); push.refreshRegistration.mockResolvedValue(undefined);
-  push.canDisable.set(false); push.unavailableReason.set(''); preferences.saving.set(null); preferences.canEdit.set(true); preferences.enableStandardCategories.mockResolvedValue(true);
-  invitation.uid.set('owner'); invitation.due.set(true); invitation.saving.set(false);
-  invitation.choose.mockResolvedValue(true); preferences.status.set('ready'); preferences.categories.set([{ enabled: true }]);
-  preferences.isEnabled.mockReturnValue(true); config.webPushActivitySyncEnabled.set(true);
+  push.canDisable.set(false); push.unavailableReason.set('');
+  invitation.uid.set('owner'); invitation.due.set(true); invitation.dueForAndroid.set(true); invitation.saving.set(false);
+  invitation.choose.mockResolvedValue(true);
+  preferences.isEnabled.mockReturnValue(true); config.webPushActivitySyncEnabled.set(true); config.androidActivitySyncEnabled.set(false);
   await TestBed.configureTestingModule({ imports: [NotificationOfferComponent], providers: [provideRouter([]), provideNoopAnimations(),
     { provide: AppPushService, useValue: push }, { provide: AppNotificationInvitationService, useValue: invitation },
     { provide: AppNotificationPreferencesService, useValue: preferences }, { provide: AppRemoteConfigService, useValue: config },
     { provide: AppHapticsService, useValue: haptics },
+    { provide: Auth, useValue: { currentUser: { uid: 'owner' } } },
+    { provide: AndroidNotificationService, useValue: androidPush },
   ] }).compileComponents();
 });
 function render(placement: 'tray' | 'dashboard' = 'tray') {
@@ -40,107 +48,80 @@ function render(placement: 'tray' | 'dashboard' = 'tray') {
 function button(fixture, label: string): HTMLButtonElement {
   return Array.from(fixture.nativeElement.querySelectorAll('button')).find((element: HTMLElement) => element.textContent.includes(label)) as HTMLButtonElement;
 }
-function toggle(fixture): HTMLButtonElement { return fixture.nativeElement.querySelector('button[role="switch"]'); }
 describe('notification discovery surfaces', () => {
-  it('turns on the device and standard categories through one toggle, keeping permission in the original gesture', async () => {
+  it('enables only this device directly from the bell and keeps progress until registration completes', async () => {
     let finish!: () => void;
-    push.enable.mockImplementation(() => new Promise<void>(resolve => { finish = () => {
-      push.state.set('enabled'); push.canDisable.set(true); resolve();
-    }; }));
-    preferences.categories.set([{ enabled: false }, { enabled: false }, { enabled: false }]);
-    preferences.enableStandardCategories.mockImplementation(async () => {
-      preferences.categories.set([{ enabled: true }, { enabled: true }, { id: MORNING_CHECK_IN_CATEGORY, enabled: false }]);
-      return true;
-    });
+    push.enable.mockImplementation(() => new Promise<void>(resolve => {
+      finish = () => { push.state.set('enabled'); push.registered.set(true); push.canDisable.set(true); resolve(); };
+    }));
+    preferences.isEnabled.mockReturnValue(false);
     const fixture = render();
-    const action = vi.spyOn(fixture.componentInstance, 'setAllOn');
-    toggle(fixture).click(); expect(push.enable).toHaveBeenCalledWith('owner');
-    expect(preferences.enableStandardCategories).not.toHaveBeenCalled(); fixture.detectChanges();
-    expect(toggle(fixture).getAttribute('aria-checked')).toBe('false'); expect(toggle(fixture).disabled).toBe(true);
-    finish(); await action.mock.results[0].value; await fixture.whenStable(); fixture.detectChanges();
-    expect(preferences.enableStandardCategories).toHaveBeenCalledWith('owner');
-    expect(toggle(fixture).getAttribute('aria-checked')).toBe('true'); expect(haptics.success).toHaveBeenCalledOnce();
-    expect(fixture.nativeElement.textContent).toContain('Standard notification categories are on for this device.');
+    expect(push.enable).not.toHaveBeenCalled();
+    button(fixture, 'Enable on this device').click();
+    expect(push.enable).toHaveBeenCalledOnce();
+    fixture.detectChanges();
+    expect(button(fixture, 'Enable on this device').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('mat-spinner').getAttribute('aria-label')).toBe('Enabling notifications');
+    finish(); await fixture.whenStable(); fixture.detectChanges();
+    expect(button(fixture, 'Disable on this device')).toBeTruthy();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
+    expect(haptics.success).toHaveBeenCalledOnce();
+    button(fixture, 'Disable on this device').click();
+    expect(push.disable).toHaveBeenCalledOnce();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
   });
-  it('keeps active partial categories visibly On and turns off only this device', async () => {
-    push.state.set('enabled'); push.canDisable.set(true); preferences.categories.set([{ enabled: true }, { enabled: false }]);
-    push.disable.mockImplementation(async () => { push.state.set('disabled'); push.canDisable.set(false); });
+  it('uses the Android registration from the bell and shows Android-specific recovery instructions', async () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
     const fixture = render();
-    expect(toggle(fixture).getAttribute('aria-checked')).toBe('true');
-    expect(fixture.nativeElement.textContent).toContain('Some categories are off');
-    toggle(fixture).click(); await fixture.whenStable(); fixture.detectChanges();
-    expect(push.disable).toHaveBeenCalledWith('owner'); expect(preferences.enableStandardCategories).not.toHaveBeenCalled();
-    expect(toggle(fixture).getAttribute('aria-checked')).toBe('false'); expect(haptics.success).toHaveBeenCalledOnce();
+    button(fixture, 'Enable on this device').click();
+    expect(androidPush.enable).toHaveBeenCalledOnce();
+    expect(push.enable).not.toHaveBeenCalled();
+    await fixture.whenStable();
+    androidPush.state.set('denied'); androidPush.canEnable.set(false); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Allow them in Android app settings');
+    expect(button(fixture, 'Enable on this device')).toBeUndefined();
   });
-  it('can enable standard categories for an already registered but silent device without re-requesting permission', async () => {
-    push.state.set('enabled'); preferences.categories.set([{ enabled: false }]);
-    const fixture = render(); toggle(fixture).click(); await fixture.whenStable();
-    expect(push.enable).not.toHaveBeenCalled(); expect(preferences.enableStandardCategories).toHaveBeenCalledWith('owner');
+  it('offers the one-time Android activity upgrade from the permanent device control', async () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
+    androidPush.state.set('enabled'); androidPush.canEnable.set(false); androidPush.canEnableActivitySync.set(true);
+    const fixture = render();
+    expect(fixture.nativeElement.textContent).toContain('Test notifications are enabled');
+    button(fixture, 'Enable activity alerts').click();
+    await fixture.whenStable();
+    expect(androidPush.enableActivitySync).toHaveBeenCalledOnce();
+    expect(androidPush.enable).not.toHaveBeenCalled();
   });
-  it('leaves failed master On unchecked and reports category save failures', async () => {
-    push.state.set('enabled'); preferences.categories.set([{ enabled: false }]);
-    preferences.enableStandardCategories.mockRejectedValue(new Error('Offline'));
-    const fixture = render(); toggle(fixture).click(); await fixture.whenStable(); fixture.detectChanges();
-    expect(toggle(fixture).getAttribute('aria-checked')).toBe('false'); expect(toggle(fixture).disabled).toBe(false);
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Could not turn on notifications');
-    expect(haptics.error).toHaveBeenCalledOnce(); expect(haptics.success).not.toHaveBeenCalled();
+
+  it('uses the native Dashboard offer after rollout even if the browser invitation was resolved', async () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
+    invitation.due.set(false); config.webPushActivitySyncEnabled.set(false);
+    const fixture = render('dashboard');
+    expect(fixture.nativeElement.querySelector('app-dashboard-action-prompt')).toBeNull();
+    config.androidActivitySyncEnabled.set(true); fixture.detectChanges();
+    button(fixture, 'Not now').click(); await fixture.whenStable();
+    expect(invitation.choose).toHaveBeenCalledWith('snoozed', 'owner', 'android');
+    expect(androidPush.enable).not.toHaveBeenCalled();
+    button(fixture, 'Enable on this device').click();
+    expect(androidPush.enable).toHaveBeenCalledOnce();
+    expect(push.enable).not.toHaveBeenCalled();
+    await fixture.whenStable();
   });
-  it('retries an incomplete master On while some categories are already active without disabling or registering the device again', async () => {
-    preferences.categories.set([{ enabled: true }, { enabled: false }]);
-    push.enable.mockImplementation(async () => { push.state.set('enabled'); push.canEnable.set(false); push.canDisable.set(true); });
-    preferences.enableStandardCategories.mockRejectedValueOnce(new Error('Offline'));
-    const fixture = render(); const action = vi.spyOn(fixture.componentInstance, 'setAllOn');
-    toggle(fixture).click(); await action.mock.results[0].value; fixture.detectChanges();
-    expect(toggle(fixture).getAttribute('aria-checked')).toBe('true');
-    expect(button(fixture, 'Retry')).toBeTruthy();
-    let finish!: () => void;
-    preferences.enableStandardCategories.mockImplementationOnce(() => new Promise<boolean>(resolve => { finish = () => {
-      preferences.categories.set([{ enabled: true }, { enabled: true }]); resolve(true);
-    }; }));
-    const retry = vi.spyOn(fixture.componentInstance, 'retry');
-    button(fixture, 'Retry').click(); fixture.detectChanges();
-    expect(button(fixture, 'Retry').disabled).toBe(true);
-    expect(push.enable).toHaveBeenCalledOnce(); expect(push.disable).not.toHaveBeenCalled();
-    finish(); await retry.mock.results[0].value; fixture.detectChanges();
-    expect(preferences.enableStandardCategories).toHaveBeenCalledTimes(2); expect(preferences.enableStandardCategories).toHaveBeenLastCalledWith('owner');
-    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
-    expect(button(fixture, 'Retry')).toBeUndefined(); expect(haptics.success).toHaveBeenCalledOnce();
-    expect(haptics.error).toHaveBeenCalledOnce(); expect(haptics.selection).toHaveBeenCalledTimes(2);
+
+  it('respects account-wide dismissal on Android', () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
+    config.androidActivitySyncEnabled.set(true); invitation.dueForAndroid.set(false);
+    const fixture = render('dashboard');
+    expect(button(fixture, 'Enable on this device')).toBeUndefined();
+    expect(androidPush.enable).not.toHaveBeenCalled();
   });
-  it('does not carry a failed master On retry into a different account', async () => {
-    preferences.categories.set([{ enabled: true }, { enabled: false }]);
-    push.enable.mockImplementation(async () => { push.state.set('enabled'); push.canDisable.set(true); });
-    preferences.enableStandardCategories.mockRejectedValueOnce(new Error('Offline'));
-    const fixture = render(); await fixture.componentInstance.setAllOn(true); fixture.detectChanges();
-    expect(button(fixture, 'Retry')).toBeTruthy();
-    invitation.uid.set('next'); fixture.detectChanges();
-    expect(button(fixture, 'Retry')).toBeUndefined();
-    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
-  });
-  it('shows browser instructions instead of retrying a denied permission request', async () => {
-    push.enable.mockImplementation(async () => {
-      push.state.set('denied'); push.canEnable.set(false); throw new Error('Permission denied');
-    });
-    const fixture = render(); await fixture.componentInstance.setAllOn(true); fixture.detectChanges();
-    expect(button(fixture, 'Retry')).toBeUndefined(); expect(button(fixture, 'Show instructions')).toBeTruthy();
-    expect(preferences.enableStandardCategories).not.toHaveBeenCalled(); expect(push.enable).toHaveBeenCalledOnce();
-  });
-  it('offers On directly for retryable unavailable devices and a support retry when they cannot yet enable', async () => {
-    push.state.set('unavailable'); push.unavailableReason.set('Turn On to retry.');
-    const fixture = render(); expect(toggle(fixture).disabled).toBe(false);
-    const action = vi.spyOn(fixture.componentInstance, 'setAllOn');
-    toggle(fixture).click(); await action.mock.results[0].value; await fixture.whenStable(); expect(push.enable).toHaveBeenCalledOnce();
-    push.canEnable.set(false); preferences.status.set('error'); fixture.detectChanges();
-    expect(toggle(fixture).disabled).toBe(true); button(fixture, 'Retry').click(); await fixture.whenStable();
-    expect(push.refreshRegistration).toHaveBeenCalledOnce(); expect(preferences.reload).toHaveBeenCalledOnce();
-  });
-  it('does not turn on categories if permission was declined or the account changed while enabling', async () => {
-    push.enable.mockRejectedValueOnce(new Error('Permission denied'));
-    const fixture = render(); toggle(fixture).click(); await fixture.whenStable();
-    expect(preferences.enableStandardCategories).not.toHaveBeenCalled();
-    push.enable.mockImplementation(async () => { invitation.uid.set('next'); });
-    toggle(fixture).click(); await fixture.whenStable();
-    expect(preferences.enableStandardCategories).not.toHaveBeenCalled(); expect(haptics.success).not.toHaveBeenCalled();
+
+  it('keeps availability retry separate from permission and category writes', async () => {
+    push.state.set('unavailable'); push.canEnable.set(false);
+    const fixture = render();
+    button(fixture, 'Retry').click(); await fixture.whenStable();
+    expect(push.refreshRegistration).toHaveBeenCalledOnce();
+    expect(push.enable).not.toHaveBeenCalled();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
   });
   it('renders the shared dashboard prompt silently and invokes enable directly from its button', async () => {
     const fixture = render('dashboard');
@@ -162,7 +143,7 @@ describe('notification discovery surfaces', () => {
   });
   it('keeps permanent tray access after a dashboard dismissal', () => {
     invitation.due.set(false); push.canInvite.set(false);
-    const fixture = render(); expect(toggle(fixture)).toBeTruthy(); expect(toggle(fixture).disabled).toBe(false);
+    const fixture = render(); expect(button(fixture, 'Enable on this device').disabled).toBe(false);
   });
   it('stores a snooze or permanent dismissal without changing browser/category permission', async () => {
     const fixture = render('dashboard');
@@ -179,13 +160,12 @@ describe('notification discovery surfaces', () => {
     expect(button(fixture, 'Enabling…').disabled).toBe(true); await fixture.componentInstance.enable();
     expect(push.enable).toHaveBeenCalledOnce(); push.operation.set(null); finish(); await fixture.whenStable();
   });
-  it('shows actionable blocked instructions only after a click', () => {
+  it('shows browser instructions without requesting a blocked permission', () => {
     push.state.set('denied'); push.canEnable.set(false); push.canInvite.set(false);
-    const fixture = render(); expect(button(fixture, 'Enable on this device')).toBeUndefined();
-    expect(fixture.nativeElement.querySelector('#notification-permission-instructions')).toBeNull();
-    button(fixture, 'Show instructions').click(); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#notification-permission-instructions').textContent).toContain('site’s permissions');
-    expect(push.enable).not.toHaveBeenCalled(); expect(haptics.selection).toHaveBeenCalledOnce();
+    const fixture = render();
+    expect(button(fixture, 'Enable on this device')).toBeUndefined();
+    expect(fixture.nativeElement.textContent).toContain('site’s permissions in your browser settings');
+    expect(push.enable).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
   });
   it('keeps dashboard progress and registration failure visible after browser permission changes', async () => {
     let fail!: () => void;
@@ -220,25 +200,11 @@ describe('notification discovery surfaces', () => {
     const reopened = render('dashboard');
     expect(reopened.nativeElement.querySelector('app-dashboard-action-prompt')).toBeNull();
   });
-  it('explains installation and distinguishes disabled categories from enabled device permission', () => {
+  it('explains the Home Screen requirement and links to notification settings', () => {
     push.state.set('install-required'); push.canEnable.set(false);
-    const fixture = render(); button(fixture, 'Show instructions').click(); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Share → Add to Home Screen');
-    push.state.set('enabled'); preferences.categories.set([{ enabled: false }]); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Your notification categories are off.');
-    expect(fixture.nativeElement.textContent).toContain('Manage notifications');
-  });
-  it('does not play completion feedback for an account that changed during a permission request', async () => {
-    let finish!: () => void; push.enable.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
-    const fixture = render(); toggle(fixture).click(); invitation.uid.set('next'); finish();
-    await fixture.whenStable(); expect(haptics.success).not.toHaveBeenCalled(); expect(haptics.error).not.toHaveBeenCalled();
-  });
-  it('explains category read failures without presenting a false off state or endless loading', () => {
-    push.state.set('enabled'); preferences.status.set('error');
     const fixture = render();
-    expect(fixture.nativeElement.textContent).toContain('Could not load your notification categories');
-    expect(fixture.nativeElement.textContent).not.toContain('Checking categories');
-    expect(fixture.nativeElement.querySelector('a').textContent).toContain('Manage notifications');
+    expect(fixture.nativeElement.textContent).toContain('add Quantified Self to your Home Screen');
+    expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/settings?section=notifications');
   });
   it('displays failed saves and allows retry', async () => {
     invitation.choose.mockResolvedValue(false); const fixture = render('dashboard');
@@ -246,14 +212,14 @@ describe('notification discovery surfaces', () => {
     expect(fixture.nativeElement.textContent).toContain('Could not save this choice'); expect(haptics.error).toHaveBeenCalledOnce();
   });
   it('clears account-specific UI and does not let an old request clear the new account’s pending action', async () => {
-    const fixture = render();
-    fixture.componentInstance.error.set('Previous account error'); fixture.componentInstance.instructionsOpen.set(true);
+    const fixture = render('dashboard');
+    fixture.componentInstance.error.set('Previous account error');
     let finishOld!: () => void, finishNew!: () => void;
     push.enable.mockReturnValueOnce(new Promise<void>(resolve => { finishOld = resolve; }))
       .mockReturnValueOnce(new Promise<void>(resolve => { finishNew = resolve; }));
     const oldRequest = fixture.componentInstance.enable();
     invitation.uid.set('next'); fixture.detectChanges();
-    expect(fixture.componentInstance.error()).toBe(''); expect(fixture.componentInstance.instructionsOpen()).toBe(false);
+    expect(fixture.componentInstance.error()).toBe('');
     const newRequest = fixture.componentInstance.enable();
     finishOld(); await oldRequest;
     expect(fixture.componentInstance.busy()).toBe(true); expect(haptics.success).not.toHaveBeenCalled();

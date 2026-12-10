@@ -147,8 +147,9 @@ describe('help.content', () => {
       'Your browser decides whether the link opens in that app or a browser tab']) expect(copy).toContain(phrase);
     expect(copy).toContain('Each new grouped activity alert can notify you again even if the previous one is still visible');
     expect(copy).toContain('Your browser and OS control banners, sound and vibration');
+    expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
     for (const phrase of ['Morning check-in** is on by default', 'first device you use with notifications enabled saves its time zone',
-      'keeps your saved **Morning check-in** choice', '**Good morning** alert', 'between 05:00 and noon', 'one per local date',
+      '**Good morning** alert', 'between 05:00 and noon', 'one per local date',
       'at least 20 hours', 'Tap the alert to see Readiness in Dashboard Today',
       '**View readiness** opens Today and **View sleep** opens Sleep in Health',
       'Alerts contain no sleep scores, times or other health metrics']) expect(copy).toContain(phrase);
@@ -373,12 +374,13 @@ describe('help.content', () => {
   });
   it('explains stalled startup recovery without recommending clearing browser storage', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
-    for (const phrase of ['after 15 seconds', '**Loading is taking longer than expected**', '**Reload page**',
-      'does not clear storage', 'the app continues automatically', 'use **Retry** there']) {
-      expect(copy).toContain(phrase);
+    const startupHelp = copy.split('### App stays on the loading screen')[1].split('###')[0];
+    for (const phrase of ['**Try again**', 'keeps your session and saved account data',
+      'the app continues automatically', 'use **Retry** there']) {
+      expect(startupHelp).toContain(phrase);
     }
-    expect(copy).toContain('attempts an independent server check automatically');
-    expect(copy).toContain('A browser-verification timeout instead offers **Reload page**');
+    expect(startupHelp).toContain('attempts an independent server check automatically');
+    expect(startupHelp).toContain('A browser-verification timeout instead offers **Reload page**');
   });
 
   it('explains browser verification cooldowns and recovery without resetting account data', () => {

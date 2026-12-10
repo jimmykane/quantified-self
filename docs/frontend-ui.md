@@ -558,8 +558,10 @@ existing Today status line, metrics, source/error distinctions and refresh behav
 score, persistence, AI request or MCP/Assistant contract.
 
 Authenticated product workspaces, except Settings, use the shared `qs-workspace-page` shell from `src/styles.scss`. It
-owns the 1440 px maximum page width, border-box sizing, and common responsive inline gutters. Apply it on the route root
-alongside the route-specific class; do not add another outer width, margin, or padding rule in the component stylesheet.
+owns the 1440 px maximum page width, border-box sizing, and common responsive inline gutters. The browser and Android
+app use 12 px of top and inline padding at widths up to 720 px and in landscape viewports under 960 px wide and up to
+480 px tall. Android applies its system-bar and cutout insets around the WebView. Apply the shell on the route root
+alongside the route-specific class and keep outer spacing in the shared stylesheet.
 Settings uses a centered 800 px overview, with **Preferences** followed by **Privacy & account** in one column
 on desktop and phones. Theme is directly editable above eight sections: Units & formatting, Dashboard, Training load,
 Charts, Maps, Privacy & emails, Account, and Data management. Each section uses a surface-free Material button disclosure with
@@ -569,11 +571,18 @@ panel; legacy `profile` links open Account, `delete-account` opens Data manageme
 Account contains profile details. Data management is the final section and contains the account-deletion action;
 its controls stay hidden when Account or the profile shortcut is open. Deletion uses a flat subsection with an
 explicit button and the existing confirmation dialog, without a Danger Zone card. Direct links use `section=data-management`.
-The group/disclosure/subsection heading levels are H2/H3/H4. Save changes is the only submit action; account deletion
-is an explicit button action and is blocked during saving. The overview is inert while saving or deleting so the
-loading shade cannot leave keyboard edits available; save progress remains outside that inert region.
-The sticky Save changes bar appears only while the form is dirty or saving and applies the whole form. It remains
+The group/disclosure/subsection heading levels are H2/H3/H4. Theme applies immediately through the theme service
+and saves on selection. Theme writes are ordered for the signed-in account. The shared 3 px indeterminate bar below
+the app toolbar shows theme and form saves. Sections and form controls stay editable during saves, and edits made after
+submission stay in the draft. A saved regional format waits for a clean draft before reloading. Save changes blocks
+duplicate submits, and account deletion waits for saves to settle. The overview is inert during account deletion.
+The sticky Save changes bar appears only while the form is dirty or saving and applies edited fields across sections. It remains
 available across section switches, uses the theme surface and safe-area padding, and reports failures without discarding edits.
+On phones the footer surface spans the viewport, with the status and the label-only button aligned to the Settings gutters.
+Long statuses wrap above the action when they need more space. The desktop footer stays within the Settings column.
+Save notifications appear above the footer so an immediate retry or another edit can use the button.
+The settings write merges edited fields to preserve other preferences saved concurrently. Presets edit their full unit bundle,
+and coupled fields such as event chart line continuity are saved together.
 Pristine implicit submits are ignored. Section summaries follow staged form values (including disabled consent fields),
 and untouched consent summaries refresh with the user input. Profile details and name live in Account, watermark
 text lives in Charts, and week start lives in Units & formatting. Customize units is a second Material disclosure;
@@ -587,8 +596,8 @@ section is addressable at `/settings?section=privacy`; its switches retain the e
 and require **Save changes**. Explicit off choices persist as false booleans, while untouched consent fields are
 omitted from updates. Section disclosures preserve unsaved form edits and emit selection feedback for expansion
 or collapse, with no feedback during route hydration or while busy.
-Background profile updates refresh untouched consent switches while preserving explicit local edits. Privacy switches
-are disabled during saving, duplicate submissions are ignored, and failed saves retain the user's choice for retry.
+Background profile updates refresh untouched settings and consent switches while preserving explicit local edits. Failed
+saves retain those edits for retry.
 
 ### Connection feature cards
 
@@ -664,9 +673,10 @@ before loading history. The control owns menu-opening feedback; the owner owns c
 filter changes. Closing or clearing returns focus to the visible date button. Dashboard projects its merged toggle
 after Tags so visual and native keyboard order both remain Date, Sports, Tags, Merged activities.
 
-The shared events table uses skeleton cells beneath its existing column headings on the first load. Refreshes retain
-the same rows, selection and paginator until the owner completes its existing request, with one thin Material progress
-bar and a status outside the busy table region. Row actions and paging are disabled while those results are stale.
+The shared events table uses static skeleton cells beneath its existing column headings on the first load. Refreshes retain
+the same rows, selection, filter toolbar and paginator until the owner completes its existing request, with one thin Material
+progress bar and a status outside the busy table region. Dashboard places activity query errors below the filter toolbar so
+retrying keeps the filter controls in the same part of the page. Row actions and paging are disabled while those results are stale.
 The table defers input-driven row rebuilds and filter-context resets during that request; it does not retain a second
 event collection or start a query. Changing the viewer or target owner clears the retained rows immediately and waits
 for the new owner's event input before displaying data. Activities keeps the merged-control position during loading
@@ -678,6 +688,17 @@ after loading instead of changing the retained results, and deferred filter-cont
 Initial skeleton mounting defers the table's automatic tag-catalog lookup until ready input, so Calendar's empty/error
 branches do not add a catalog read. Owner changes clear old catalog choices immediately. Retained row action components
 close their open Material menus and disable their controls while the table is busy, without cancelling in-flight work.
+
+The app shell shows one progress bar under the toolbar when navigation takes 200 ms or longer. Router completion,
+cancellation or error clears the navigation wait. Activity and saved route details keep the bar active until their first
+record arrives or the initial read settles with an error. On private activity links from Dashboard, Activities or Calendar,
+an owner-matched row can supply known metrics to the same summary header while the record loads. This preview uses transient
+router navigation information and clears when the record arrives, access fails, or the activity changes.
+
+Activity and route details show stored stats as their records become available. The Activity header reserves space for its
+actions on wider screens so those actions can appear without moving the metrics. An inline status marks the separate map
+and chart load and offers Retry if the original file fails to load. Activity's source retry fetches fresh bytes before
+replacing the local file cache. Activity sharing uses its public resolver.
 
 Use `ActivityTypesMultiSelectComponent` for canonical sport catalogs with family shortcuts, selected aliases and
 locked choices; use `ActivityTypesFilterMenuComponent` for the equivalent compact toolbar trigger. Both delegate
@@ -1510,6 +1531,24 @@ A shell startup warning with `profile_state=initializing`, no active profile sta
 means Auth has not finished restoring; it does not prove that App Check caused the stall. A 403 attestation
 rejection and a script-level reCAPTCHA error are different diagnoses. Check the existing build tags, Auth/profile
 stage and token/operation outcomes before attributing a login failure or changing provider configuration.
+
+Private startup uses the same branded screen before and after Angular bootstraps. The wordmark appears immediately.
+After 400 ms on a pending screen, a decorative four-metric grid appears. Its CSS animation respects reduced motion.
+The grid lives outside the Angular root so replacing one pending screen with another preserves visibility and timing.
+The shell reveals the destination after the first account result and successful navigation. New routes appear in
+normal layout flow at their final position. During in-app navigation, a progress bar appears after 200 ms while the
+outgoing page stays visible and interactive. The bar is suppressed during the branded startup screen. Dashboard loads
+its live activity summaries after activation. Signed-in activity and route detail pages show the available Firestore
+summary before hydrating the source file for the map and charts. Retry source failures inside the detail page. Public
+activity and comparison links use their existing resolver and error handling.
+
+The Material drawer content is the workspace scroll owner. Capture its offset before navigation and restore it by
+browser history entry on Back and Forward. Activities, Dashboard and Routes restore their transient list controls
+before applying the saved offset. These snapshots are memory-only and cleared on account change. Angular continues
+to manage window scroll. Calendar day-sheet history uses its existing dedicated restoration.
+Startup route failures report the `route-navigation` stage and offer **Try again**, which retries the original destination.
+The browser's performance timeline records local `qs-startup:account-ready` and `qs-startup:ready` marks.
+The Android beta adds device-check and session-ready marks to distinguish native verification from account and route work.
 
 An inline-page `Dk`/`Fk` stack-overflow pattern can originate in Chrome's injected Google translation library.
 The `TE_20261118` library served through Google's [Translate Element loader](https://translate.googleapis.com/translate_a/element.js)

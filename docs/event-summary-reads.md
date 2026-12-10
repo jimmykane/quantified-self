@@ -16,7 +16,7 @@ paths to summaries: most existing event queries still hydrate full events and ne
 [Calendar reads](../src/app/services/activity-calendar.service.ts) already use
 `AppEventService.watchEventDocumentsBy` and a small projection. Preserve that approach rather than introducing metric
 construction where raw values suffice. Reuse the shared event-query service and its listener sharing, incremental
-document updates, cache/server handling and resolver seed behavior when adding a summary path.
+document updates and cache/server handling when adding a summary path.
 
 ## Canonical summary reads
 
@@ -109,7 +109,7 @@ followed by a failed read is a completed mutation requiring refresh, not a faile
 
 | Area | Implemented behavior |
 | --- | --- |
-| Shared event reader | Dashboard resolver/listener, Activities, range tables, summary tiles and preview queries use explicit summary APIs. Dashboard captures one comparison snapshot per emission and compares it with the captured resolver/previous state. Metric-only changes and in-place edits remain visible without rescanning previous objects. Summary revisions compare selected numeric values directly and serialize structured values to detect nested edits. Details and tools that need full models retain their readers. |
+| Shared event reader | Dashboard, Activities, range tables, summary tiles and preview queries use explicit summary APIs. Dashboard subscribes after activation and captures one comparison snapshot per live emission. Metric-only changes and in-place edits remain visible without rescanning previous objects. Summary revisions compare selected numeric values directly and serialize structured values to detect nested edits. Details and tools that need full models retain their readers. |
 | Event table | Reads selected metrics and memoizes display/sort cells on first access. Cache validation uses revisions for summaries and bounded metric values for full events, without formatting. Hidden-column search/sort and CSV still request their required cells. Settings and owner changes invalidate display context. |
 | Row actions and maps | GPX and benchmark actions load complete events explicitly. Reprocess sends the stable event ID to the existing backend before restoring the repaired result; malformed source stats must not block a repair. Complete detail models retain their refresh behavior. Capture the event and owner before awaiting confirmation/loading; abandon stale work before starting an action when its row, owner or component changes. Source downloads and metadata patches use existing paths. Map markers/popups accept read models, and selecting a track retains explicit stream hydration. |
 | Chart picker examples | Private deterministic seeds are shared across cards; the 18 example events use summaries without child models. Recovery's wall-clock context is rebuilt for every preview. |
@@ -141,8 +141,7 @@ Activities retains the preset and a date-only `anchor` in its URL (plus `start`/
 `view=training-log` and `week` links normalize to the calendar-week preset. Dashboard retains `rangeNavigation`
 with its existing event-table preferences: the preset, an optional date-only anchor, and explicit calendar dates for
 custom windows. Navigation metadata must match its compatible numeric preset; conflicting metadata left by an older
-client is ignored. Existing numeric `DateRanges` and timestamp-only custom preferences remain readable. The resolver,
-live query and toolbar use the same window resolution. Dashboard retains its inclusive `<=` query using one millisecond
+client is ignored. Existing numeric `DateRanges` and timestamp-only custom preferences remain readable. The Dashboard live query and toolbar use the same window resolution. Dashboard retains its inclusive `<=` query using one millisecond
 before the exclusive end; Activities retains `< end`. Navigating back to a current preset clears its anchor so it
 stays live; custom and historical windows stay fixed. Clock/focus and timezone refreshes update only changed query
 bounds without saving preferences, changing drafts or producing haptics. Preference-save failures restore both the

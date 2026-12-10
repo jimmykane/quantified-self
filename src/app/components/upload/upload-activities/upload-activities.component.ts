@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { take } from 'rxjs';
 import { RouterLink } from '@angular/router';
@@ -38,6 +38,7 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
   @Input() showUploadIcon = false;
   @Input() fullWidth = false;
   @Input() showRemainingCountWithCustomLabel = false;
+  @Input() pickerTapFeedback = false;
   @Input() uploadIcon = 'upload_file';
   @Output() activityUploadComplete = new EventEmitter<void>();
 
@@ -48,8 +49,10 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
   protected browserCompatibilityService = inject(BrowserCompatibilityService);
   private readonly destroyRef = inject(DestroyRef);
 
-  public uploadCount: number | null = null;
-  public uploadLimit: number | null = null;
+  private readonly allowance = signal<{ count: number; limit: number } | null>(null);
+  private allowanceReadVersion = 0;
+  get uploadCount(): number | null { return this.allowance()?.count ?? null; }
+  get uploadLimit(): number | null { return this.allowance()?.limit ?? null; }
   private accountDeletionSignOut: { userID: string; promise: Promise<void> } | null = null;
   private pendingRouteActionUserID: string | null = null;
   private activeUploadBatches = 0;
@@ -67,39 +70,39 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
     await this.calculateRemainingUploads();
   }
 
-  async calculateRemainingUploads() {
-    if (!this.user) return;
+  async calculateRemainingUploads(): Promise<void> {
+    const user = this.user;
+    const version = ++this.allowanceReadVersion;
+    if (!user || this.destroyRef.destroyed) return;
 
     if (this.userService.hasProAccessSignal()) {
-      this.uploadCount = null;
-      this.uploadLimit = null;
+      this.allowance.set(null);
       return;
     }
 
     const authUser = this.authService.currentUser;
-    if (!authUser || authUser.uid !== this.user.uid) {
-      return;
-    }
+    if (!authUser || authUser.uid !== user.uid) return;
 
+    let count: number;
     try {
-      this.uploadCount = await this.eventService.getEventCount(this.user);
+      count = await this.eventService.getEventCount(user);
     } catch (error: unknown) {
       if (this.isPermissionDeniedError(error)) {
         const currentAuthUser = this.authService.currentUser;
-        if (!currentAuthUser || currentAuthUser.uid !== this.user.uid) {
+        if (!currentAuthUser || currentAuthUser.uid !== user.uid) {
           this.logger.warn('[UploadActivitiesComponent] Skipping upload count during auth transition', {
-            requestedUid: this.user.uid,
+            requestedUid: user.uid,
             authUid: currentAuthUser?.uid || null,
           });
           return;
         }
       }
-
       throw error;
     }
 
     const role = await this.userService.getSubscriptionRole() || 'free';
-    this.uploadLimit = USAGE_LIMITS[role] || USAGE_LIMITS['free'];
+    if (this.destroyRef.destroyed || version !== this.allowanceReadVersion || this.authService.currentUser?.uid !== user.uid) return;
+    this.allowance.set({ count, limit: USAGE_LIMITS[role] || USAGE_LIMITS['free'] });
   }
 
   private isPermissionDeniedError(error: unknown): boolean {
@@ -138,10 +141,16 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
     return { bytes: compressed, extension: `${extension}.gz` };
   }
 
-  override async getFiles(event: Parameters<UploadAbstractDirective['getFiles']>[0]): Promise<void> {
+  openPicker(input: HTMLInputElement): void {
+    if (this.disabled) return;
+    if (this.pickerTapFeedback) this.hapticsService.selection();
+    input.click();
+  }
+
+  override async getFiles(event: Parameters<UploadAbstractDirective['getFiles']>[0], selectionAlreadyAcknowledged = false): Promise<void> {
     this.activeUploadBatches++;
     try {
-      await super.getFiles(event);
+      await super.getFiles(event, selectionAlreadyAcknowledged);
     } finally {
       this.activeUploadBatches--;
       this.isUploading = this.activeUploadBatches > 0;

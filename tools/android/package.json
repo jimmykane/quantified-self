@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "android": "node android.mjs",
+    "android:update": "bash android-update.sh",
     "android:provision": "node android-provision.mjs",
     "android:verify-apk": "node verify-release-apk.mjs"
   },

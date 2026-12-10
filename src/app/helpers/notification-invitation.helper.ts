@@ -23,6 +23,7 @@ export function notificationInvitationDue(value: unknown, now: number): boolean 
 
 export function nextNotificationInvitation(value: unknown, choice: NotificationInvitationChoice, now: number): NotificationInvitation {
   const current = readNotificationInvitation(value);
+  if (current?.choice === 'dismissed') return current;
   if (choice !== 'snoozed') return { version: 1, choice };
   // Concurrent dismissals must not count as two reminders or resurrect an explicit choice.
   if (current === null) throw new Error('Invalid notification invitation preference.');

@@ -98,6 +98,47 @@ describe('SideNavComponent', () => {
         expect(component).toBeTruthy();
     });
 
+    it('offers Admin only when signed in with compact Admin access', () => {
+        const adminLink = () => fixture.nativeElement.querySelector('a[href="/admin"]');
+        fixture.detectChanges();
+        expect(adminLink()).toBeNull();
+
+        mockUserService.user.mockReturnValue(new User('regular-owner'));
+        fixture.detectChanges();
+        expect(adminLink()).toBeNull();
+
+        mockUserService.user.mockReturnValue(new User('admin-owner'));
+        fixture.componentRef.setInput('showAdminLink', true);
+        fixture.detectChanges();
+        expect(adminLink()?.textContent).toContain('Admin');
+
+        mockUserService.user.mockReturnValue(null);
+        fixture.detectChanges();
+        expect(adminLink()).toBeNull();
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+    });
+
+    it('closes the compact drawer and navigates to Admin with one navigation haptic', async () => {
+        mockUserService.user.mockReturnValue(new User('admin-owner'));
+        vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+        TestBed.inject(ShellNavigationEffectsService);
+        const router = TestBed.inject(Router);
+        await router.navigateByUrl('/activities');
+        mockHapticsService.selection.mockClear();
+        fixture.componentRef.setInput('showAdminLink', true);
+        fixture.detectChanges();
+
+        const link = fixture.nativeElement.querySelector('a[href="/admin"]') as HTMLAnchorElement;
+        expect(link).not.toBeNull();
+        link.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(router.url).toBe('/admin');
+        expect(link.getAttribute('aria-current')).toBe('page');
+        expect(mockSideNavService.close).toHaveBeenCalledOnce();
+        expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+    });
+
     it('shows Activities under Overview after Calendar for signed-in users only', () => {
         fixture.detectChanges();
         expect(fixture.debugElement.queryAll(By.directive(RouterLink)).some(link => link.injector.get(RouterLink).urlTree?.toString() === '/activities')).toBe(false);

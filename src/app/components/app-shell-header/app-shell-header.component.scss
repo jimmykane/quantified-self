@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../styles/breakpoints' as bp;
 
 :host {
   display: block;
@@ -78,7 +79,7 @@
 
 /* Header Logo */
 mat-icon.header-logo {
-  margin-left: 16px;
+  margin: 0;
   width: 36px;
   height: 36px;
   font-size: 36px;
@@ -88,8 +89,6 @@ mat-icon.header-logo {
   align-self: center;
   /* Ensure it centers in the parent flex container */
   line-height: 1;
-  cursor: pointer;
-  /* Ensure resizing works */
 }
 
 /* Utilities */
@@ -153,6 +152,11 @@ nav button[mat-icon-button] {
   border-radius: 50%;
 }
 
+nav button.brand-link {
+  margin-inline-start: 16px;
+  flex-shrink: 0;
+}
+
 /* Admin button specific styling */
 nav button.admin-button {
   border-radius: 50%;
@@ -209,11 +213,26 @@ nav button.hamburger-link {
   }
 }
 
-@media (max-width: 480px) {
+@include bp.xsmall {
+  nav button.hamburger-link mat-icon {
+    font-size: 30px;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+  }
+
+  mat-icon.header-logo {
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
+    flex-shrink: 0;
+  }
+}
+
+@include bp.max-480 {
   .custom-header { padding-inline: 8px; }
-  .right { margin-left: 4px; }
   nav button.hamburger-link { margin-right: 4px; }
-  mat-icon.header-logo { margin-left: 4px; width: 28px; height: 28px; flex-shrink: 0; }
+  nav button.brand-link { margin-inline-start: 4px; }
 }
 
 /* Dark Theme Overrides */

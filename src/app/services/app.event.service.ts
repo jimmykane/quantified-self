@@ -8,8 +8,8 @@ import { ActivityTypes, DataActivityTypes, EventInterface } from '@sports-allian
 import { EventImporterJSON } from '@sports-alliance/sports-lib';
 import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscentCorrection, carryActivityAscentCorrection, type AscentCorrectedActivity } from '@shared/activity-ascent';
 import { combineLatest, defer, from, Observable, of, throwError, zip } from 'rxjs';
-import { Firestore, collection, query, orderBy, where, limit, startAfter, endBefore, collectionData, onSnapshot, doc, docData, getDoc, getDocFromServer, getDocs, getDocsFromServer, getDocsFromCache, updateDoc, deleteDoc, writeBatch, DocumentSnapshot, QueryDocumentSnapshot, Query, QuerySnapshot, DocumentData, getCountFromServer, FieldPath, runTransaction } from 'app/firebase/firestore';
-import { catchError, map, switchMap, take, distinctUntilChanged, tap } from 'rxjs/operators';
+import { Firestore, collection, query, orderBy, where, limit, startAfter, endBefore, collectionData, onSnapshot, doc, docData, getDoc, getDocFromServer, getDocs, getDocsFromServer, getDocsFromCache, updateDoc, deleteDoc, writeBatch, DocumentSnapshot, QueryDocumentSnapshot, Query, QuerySnapshot, DocumentData, getCountFromServer, FieldPath, runTransaction, observePreferredQuerySnapshots } from 'app/firebase/firestore';
+import { catchError, filter, map, switchMap, take, distinctUntilChanged, tap } from 'rxjs/operators';
 import { EventJSONInterface } from '@sports-alliance/sports-lib';
 import { ActivityJSONInterface } from '@sports-alliance/sports-lib';
 import { ActivityInterface } from '@sports-alliance/sports-lib';
@@ -527,11 +527,11 @@ export class AppEventService implements OnDestroy {
     }, []);
   }
 
-  private getActivitiesForEventDetailsLive(user: User, eventID: string): Observable<ActivityInterface[]> {
+  private getActivitiesForEventDetailsLive(user: User, eventID: string, waitForServer = false): Observable<ActivityInterface[]> {
     this.logger.log('[AppEventService] getActivitiesForEventDetailsLive subscribed', { userID: user.uid, eventID });
     const activitiesCollection = collection(this.firestore, 'users', user.uid, 'activities');
     const q = query(activitiesCollection, where('eventID', '==', eventID));
-    return (collectionData(q, { idField: 'id' }) as Observable<any[]>).pipe(
+    return (collectionData(q, waitForServer ? { idField: 'id', waitForServer } : { idField: 'id' }) as Observable<any[]>).pipe(
       distinctUntilChanged((previousSnapshots, currentSnapshots) =>
         this.buildSnapshotFingerprint(previousSnapshots) === this.buildSnapshotFingerprint(currentSnapshots)
       ),
@@ -633,23 +633,37 @@ export class AppEventService implements OnDestroy {
    * Event details specific live stream. Keeps dashboard/event-list listeners untouched.
    * Emits on event metadata changes and activity metadata changes.
    */
-  public getEventDetailsLive(user: User, eventID: string): Observable<AppEventInterface | null> {
+  public getEventDetailsLive(
+    user: User,
+    eventID: string,
+    options?: { viewerID: string; waitForServer?: boolean; onEvent: (event: AppEventInterface | null) => void } | { requirePublic: true },
+  ): Observable<AppEventInterface | null> {
     this.logger.log('[AppEventService] getEventDetailsLive subscribed', { userID: user.uid, eventID });
     const eventDoc = doc(this.firestore, 'users', user.uid, 'events', eventID);
-    return combineLatest([
-      docData(eventDoc).pipe(
+    const progressive = options && 'viewerID' in options ? options : undefined;
+    const requirePublic = options && 'requirePublic' in options;
+    const waitForServer = !!requirePublic || (!!progressive && (progressive.waitForServer === true || progressive.viewerID !== user.uid));
+    let fromCache = false;
+    const event$ = options ? docData(eventDoc, {
+      waitForServer,
+      onSnapshotMetadata: metadata => { fromCache = metadata.fromCache; },
+    }).pipe(filter(snapshot => !!snapshot || !fromCache)) : docData(eventDoc);
+    const updates$ = combineLatest([
+      event$.pipe(
         distinctUntilChanged((previousSnapshot, currentSnapshot) =>
           this.buildSnapshotFingerprint(previousSnapshot) === this.buildSnapshotFingerprint(currentSnapshot)
         ),
         map((eventSnapshot) => {
+          if (requirePublic && eventSnapshot?.['privacy'] !== 'public') return null;
           this.logger.log('[AppEventService] getEventDetailsLive event doc emission', {
             eventID,
             hasEventSnapshot: !!eventSnapshot,
           });
           return this.buildEventFromSnapshot(eventSnapshot, eventID);
-        })
+        }),
+        tap(event => progressive?.onEvent(event)),
       ),
-      this.getActivitiesForEventDetailsLive(user, eventID),
+      this.getActivitiesForEventDetailsLive(user, eventID, waitForServer),
     ]).pipe(
       map(([event, activities]: [AppEventInterface, ActivityInterface[]]) => {
         if (!event) {
@@ -667,7 +681,8 @@ export class AppEventService implements OnDestroy {
       distinctUntilChanged((previousEvent, currentEvent) =>
         this.buildEventDetailsFingerprint(previousEvent) === this.buildEventDetailsFingerprint(currentEvent)
       ),
-      catchError((error) => {
+    );
+    return progressive ? updates$ : updates$.pipe(catchError((error) => {
         if (error?.code === 'permission-denied') {
           return of(null);
         }
@@ -685,8 +700,9 @@ export class AppEventService implements OnDestroy {
     return this._getEvents(user, where, orderBy, asc, limit);
   }
 
-  public getEventSummariesBy(user: User, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField = 'startDate', asc = false, limitCount = 10): Observable<EventRead[]> {
-    return this._getEventReads(user, whereClauses, orderByField, asc, limitCount, undefined, undefined, true);
+  public getEventSummariesBy(user: User, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField = 'startDate', asc = false, limitCount = 10,
+    options?: { preferFirstServerSnapshotMs: number }): Observable<EventRead[]> {
+    return this._getEventReads(user, whereClauses, orderByField, asc, limitCount, undefined, undefined, true, options?.preferFirstServerSnapshotMs);
   }
 
   private requireFullEvents(events: EventRead[]): AppEventInterface[] {
@@ -834,12 +850,19 @@ export class AppEventService implements OnDestroy {
    * @param eventID
    * @param streamTypes
    */
-  public getEventActivitiesAndSomeStreams(user: User, eventID: string, streamTypes: string[]) {
+  public getEventActivitiesAndSomeStreams(user: User, eventID: string, streamTypes: string[], options?: { requirePublic: boolean }) {
     this.logger.log('[AppEventService] getEventActivitiesAndSomeStreams called', {
       userID: user.uid,
       eventID,
       streamTypes,
     });
+    if (options?.requirePublic) {
+      // Reconfirm sharing before hydration. Keep watching while source files load so revocation
+      // cancels delivery of an earlier hydration result, even if the viewer owns the recording.
+      return this.getEventDetailsLive(user, eventID, { requirePublic: true }).pipe(
+        switchMap(event => event ? this.attachStreamsToEventWithActivities(user, event, streamTypes) : of(null)),
+      );
+    }
     return this._getEventActivitiesAndAllOrSomeStreams(user, eventID, streamTypes);
   }
 
@@ -1134,12 +1157,11 @@ export class AppEventService implements OnDestroy {
       ...(streamTypes && streamTypes.length > 0 ? { streamTypes } : {}),
     };
 
-    const parseOptionsWithDownload = downloadFileOptions?.metadataCacheTtlMs === undefined
-      ? parseOptions
-      : {
-        ...parseOptions,
-        metadataCacheTtlMs: downloadFileOptions.metadataCacheTtlMs,
-      };
+    const parseOptionsWithDownload = {
+      ...parseOptions,
+      ...(downloadFileOptions?.metadataCacheTtlMs === undefined ? {} : { metadataCacheTtlMs: downloadFileOptions.metadataCacheTtlMs }),
+      ...(downloadFileOptions?.bypassCachedBytes ? { bypassCachedBytes: true } : {}),
+    };
 
     return from(this.originalFileHydrationService.parseEventFromOriginalFiles(event, parseOptionsWithDownload)).pipe(
       map((parseResult) => {
@@ -1489,7 +1511,7 @@ export class AppEventService implements OnDestroy {
     return this._getEventReads(...args).pipe(map(events => this.requireFullEvents(events)));
   }
 
-  private _getEventReads(user: User, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField: string = 'startDate', asc: boolean = false, limitCount: number = 10, startAfterDoc?: any, endBeforeDoc?: any, summary = false): Observable<EventRead[]> {
+  private _getEventReads(user: User, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField: string = 'startDate', asc: boolean = false, limitCount: number = 10, startAfterDoc?: any, endBeforeDoc?: any, summary = false, preferFirstServerSnapshotMs?: number): Observable<EventRead[]> {
     this.logger.log('[AppEventService] _getEvents fetching. user:', user.uid, 'where:', JSON.stringify(whereClauses));
     const q = this.getEventQueryForUser(user, whereClauses, orderByField, asc, limitCount, startAfterDoc, endBeforeDoc) as Query<DocumentData>;
     const queryStart = performance.now();
@@ -1506,7 +1528,7 @@ export class AppEventService implements OnDestroy {
       queryKeyDigest,
     });
 
-    return this.listenToEventQueryData(q, user.uid, queryStart, queryKey, summary).pipe(
+    return this.listenToEventQueryData(q, user.uid, queryStart, queryKey, summary, preferFirstServerSnapshotMs).pipe(
       tap((events: EventRead[]) => {
         this.logger.log(`[AppEventService] _getEvents emitted ${events?.length || 0} event snapshots for user: ${user.uid}`);
       })
@@ -1519,6 +1541,7 @@ export class AppEventService implements OnDestroy {
     queryStart: number,
     queryKey: string | null,
     summary = false,
+    preferFirstServerSnapshotMs?: number,
   ): Observable<EventRead[]> {
     return new Observable<EventRead[]>((subscriber) => {
       let emissionCount = 0;
@@ -1599,9 +1622,12 @@ export class AppEventService implements OnDestroy {
         }
       };
 
-      const unsubscribe = onSnapshot(
-        q,
-        { includeMetadataChanges: false },
+      const listen = (next: (snapshot: QuerySnapshot<DocumentData>) => void, error: (error: unknown) => void) => (
+        preferFirstServerSnapshotMs
+          ? observePreferredQuerySnapshots(q, preferFirstServerSnapshotMs).subscribe({ next, error })
+          : onSnapshot(q, { includeMetadataChanges: false }, next, error)
+      );
+      return listen(
         (querySnapshot: QuerySnapshot<DocumentData>) => {
           const docChanges = querySnapshot.docChanges({ includeMetadataChanges: false });
 
@@ -1674,8 +1700,6 @@ export class AppEventService implements OnDestroy {
         },
         (error) => subscriber.error(error)
       );
-
-      return { unsubscribe };
     });
   }
 

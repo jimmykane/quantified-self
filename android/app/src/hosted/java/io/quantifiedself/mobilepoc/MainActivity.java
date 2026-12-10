@@ -3,11 +3,9 @@ package io.quantifiedself.mobilepoc;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import androidx.activity.EdgeToEdge;
-import com.getcapacitor.BridgeActivity;
 import com.capacitorjs.plugins.pushnotifications.PushNotificationsPlugin;
 
-public class MainActivity extends BridgeActivity {
+public class MainActivity extends WebBackActivity {
     private Uri pendingEmailLink;
     private Uri pendingProviderReturn;
 
@@ -16,11 +14,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HostedFirebasePlugin.class);
         registerPlugin(PushNotificationsPlugin.class);
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
     }
 
     static boolean isEmailSignInLink(Intent intent) {
-        return isAppLink(intent, "quantified-self-io.firebaseapp.com", "/__/auth/links");
+        return isAppLink(intent, "beta.quantified-self.io", "/__/auth/links");
     }
 
     static boolean isProviderReturnLink(Intent intent) {

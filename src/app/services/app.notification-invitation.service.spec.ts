@@ -82,6 +82,23 @@ describe('account notification invitation preferences', () => {
     expect(service.due()).toBe(false); await flush();
     expect(localStorage.getItem('qs.notification-invitation.stopped.owner')).toBe('disabled');
   });
+  it('keeps Android discovery eligible after browser opt-in and snoozes the APK independently', async () => {
+    const service = setup(); await flush();
+    settings = { appSettings: { notificationInvitation: { version: 1, choice: 'enabled' } } };
+    publish();
+    expect(service.due()).toBe(false);
+    expect(service.dueForAndroid()).toBe(true);
+    expect(await service.choose('snoozed', 'owner', 'android')).toBe(true);
+    expect(service.dueForAndroid()).toBe(false);
+    expect(transaction.set).not.toHaveBeenCalled();
+    settings = { appSettings: { notificationInvitation: { version: 1, choice: 'dismissed' } } };
+    publish();
+    expect(await service.choose('enabled')).toBe(true);
+    expect(service.due()).toBe(false);
+    expect(service.dueForAndroid()).toBe(false);
+    expect(transaction.set).toHaveBeenCalledWith({ path: 'users/owner/config/settings' }, settings, { merge: true });
+  });
+
   it('keeps local opt-out if saving fails, without making ordinary dismiss failures look successful', async () => {
     const service = setup(); await flush(); publish();
     vi.mocked(runTransaction).mockRejectedValue(new Error());

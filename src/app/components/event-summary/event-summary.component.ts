@@ -2,10 +2,10 @@ import { TrainingLoadDialogComponent } from '../training-load/training-load-dial
 import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, ChangeDetectorRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppEventInterface } from '@shared/app-event.interface';
+import type { EventRead } from '@shared/event-read';
 import {
   User,
   ActivityInterface,
-  ActivityTypes,
   UserUnitSettingsInterface,
   DataDistance,
   DataDuration,
@@ -41,7 +41,9 @@ import { resolveUnitAwareDisplayFromValue } from '@shared/unit-aware-display';
 })
 
 export class EventSummaryComponent implements OnChanges {
-  @Input() event!: AppEventInterface;
+  @Input() event: AppEventInterface | null = null;
+  @Input() preview: EventRead | null = null;
+  @Input() detailsPending = false;
   @Input() user!: User;
   @Input() showType = true;
   @Input() showIcon = false;
@@ -60,7 +62,7 @@ export class EventSummaryComponent implements OnChanges {
   private heroEffortStatTypeValue: string = DataSpeedAvg.type;
   private eventActivitiesCountValue = 0;
   private mainActivityTypeValue = 'Other';
-  private eventActivityTypesValue: ActivityTypes[] = [];
+  private eventActivityTypesValue: string[] = [];
   private benchmarkCountValue = 0;
   private feelingValue: Feelings | null = null;
   private feelingLabelValue = '';
@@ -90,7 +92,7 @@ export class EventSummaryComponent implements OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['event'] || changes['selectedActivities'] || changes['unitSettings']) {
+    if (changes['event'] || changes['preview'] || changes['selectedActivities'] || changes['unitSettings']) {
       this.rebuildTemplateState();
     }
   }
@@ -263,14 +265,17 @@ export class EventSummaryComponent implements OnChanges {
 
   get heroSummaryMetrics(): SummaryPrimaryInfoMetric[] {
     this.ensureTemplateState();
-    return this.heroStatsValue.map((statType) =>
-      buildHeroMetric(statType, this.event?.getStat(statType), this.unitSettings, this.eventActivityTypesValue)
+    const summary = this.event ?? this.preview;
+    return this.heroStatsValue.map(statType =>
+      buildHeroMetric(statType, summary?.getStat(statType), this.unitSettings, this.eventActivityTypesValue)
     );
   }
 
   get compareRecordings(): boolean {
     // Recordings can hydrate in place without replacing the event or selection inputs.
-    return isBenchmarkEvent(this.event) && (this.event?.getActivities?.()?.length ?? 0) > 1;
+    return this.event
+      ? isBenchmarkEvent(this.event) && (this.event.getActivities?.()?.length ?? 0) > 1
+      : isBenchmarkEvent(this.preview);
   }
 
   get benchmarkCount(): number {
@@ -335,8 +340,10 @@ export class EventSummaryComponent implements OnChanges {
       ? this.selectedActivities
       : activities;
     this.eventActivitiesCountValue = activities.length;
-    this.mainActivityTypeValue = activities[0]?.type || 'Other';
-    this.eventActivityTypesValue = activities.map(activity => activity.type);
+    this.eventActivityTypesValue = this.event
+      ? activities.map(activity => activity.type)
+      : this.preview?.getActivityTypesAsArray?.() ?? [];
+    this.mainActivityTypeValue = this.eventActivityTypesValue[0] || (this.event ? 'Other' : '');
     this.heroEffortStatTypeValue = resolvePreferredSpeedDerivedAverageTypeForActivity(this.mainActivityTypeValue) || DataSpeedAvg.type;
     this.heroStatsValue = this.resolveHeroStats(this.mainActivityTypeValue);
     this.heroStatLookup = this.buildHeroStatLookup();
@@ -357,7 +364,7 @@ export class EventSummaryComponent implements OnChanges {
         : (this.hasDevicesValue ? 'Device details available' : ''));
     this.deviceSourceSuppressedLabelsValue = this.deviceChipLabelValue ? [this.deviceChipLabelValue] : [];
     this.benchmarkCountValue = this.event?.benchmarkResults ? Object.keys(this.event.benchmarkResults).length : 0;
-    this.eventTagsValue = this.eventTagService.getTags(this.event);
+    this.eventTagsValue = this.event ? this.eventTagService.getTags(this.event) : [];
 
     const feelingStat = this.event?.getStat(DataFeeling.type) as DataFeeling;
     this.feelingValue = feelingStat ? feelingStat.getValue() as Feelings : null;

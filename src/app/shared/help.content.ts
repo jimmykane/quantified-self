@@ -621,6 +621,7 @@ The sync guides' **Start Setup** action opens Connections. If sign-in or onboard
 ## Where things live
 
 - **Dashboard** is your main activity overview.
+- **Resume on Android:** if Android closes the app in the background, opening it from the launcher within 30 minutes can return you to **Activities**, **Routes**, or the private detail you were viewing. Use **Back** from a restored detail to return to its originating list and position. Sign-out or switching accounts clears this saved place. If it can’t be reopened, the app opens Dashboard once you’re signed in. Tapping a link opens that link instead.
 - **Health** compares supported Sleep and Health measurements source by source. Open the [Health guide](/help#health) for metric ranges, source separation, and sync-state guidance.
 - **Calendar** shows activities in Week, Month, and Year views. Open the [Activity Calendar guide](/help#activity-calendar) for display and summary details, or read the public [Activity Calendar overview](/features/activity-calendar).
 - Dashboard’s table header uses compact text buttons for **Date range**, **Sports**, and **Tags**, alongside **Merged activities**. The date button opens the presets; **Custom dates** opens a calendar dialog. Choose both dates and **Apply**, or **Cancel** without changing the loaded range. The button shows the preset name for the current period and dates for shifted or custom ranges; **×** restores **30 days**. **All dates** remains last and requires confirmation. Saved table filters retain their selected range and navigation preset. Tag checkboxes filter the loaded rows; changing the dashboard date or sport filters retains its existing loading behavior.
@@ -1353,6 +1354,8 @@ Starter is free. Pro is the only paid plan offered in the app, with monthly and 
 
 ## Admin trial settings
 
+On phones, open **Main navigation → Admin**. On desktop, use **Admin Dashboard** in the top toolbar. These shortcuts are available only to administrators.
+
 Administrators can use **Admin → Billing policy** to set the Pro introductory trial: **Off**, **7**, **14**, or **30 days**. **Use price settings** keeps each price’s existing offer. The setting covers monthly and yearly billing. Review the proposed terms before applying them; a change record keeps the administrator and time. Changes affect new checkouts. Existing subscriptions, accepted checkout terms, complimentary extensions and grace periods keep their current terms.
 
 ## Complimentary extensions
@@ -1396,6 +1399,8 @@ Contact support if:
     title: 'Uploads & Imports',
     summary: 'Manual uploads, file-validation guidance, exports, and reprocessing.',
     content: `## Manual uploads
+
+Open **Activities** from the navigation drawer and choose **Upload** above the list. If you have reached your plan’s activity limit, the header shows **Upgrade to Pro** instead. You can also upload your first file from Dashboard’s **No activities yet** panel.
 
 The app accepts these file types for manual activity upload:
 
@@ -1842,6 +1847,7 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
 - On event details, the activity actions button shows a spinner while sharing is being updated. Wait for it to finish before copying the public link or changing sharing again; your map and charts stay visible.
 - Public links expose the shared event, its activities, any saved benchmark report, and every object stored under that event's source-file folder (\`users/{uid}/events/{eventId}/...\`) while sharing is enabled.
 - Public links do not expire automatically and are marked noindex, but anyone with the URL can open them.
+- On Android builds that support beta Activity links, tap a beta public Activity link to open it in Quantified Self without signing in. The same link opens in the browser if the app is not installed or **Open supported links** is turned off. This does not apply to comparison links.
 - Use **Stop sharing** from the event details menu or saved comparison row to make the event, activities, and event source-file folder private again.
 - Anonymous viewers are read-only. They can open an existing saved benchmark report from a comparison link, but they cannot generate or save new reports.
 - The built-in Assistant sends Gemini your message, bounded recent conversation context, and only validated Quantified Self tool results selected for that question. It is coordinate-free by default. If you explicitly start a chat with **Precise activity locations** enabled, selected activity-tool results may also send Gemini exact activity start/end and MTB jump coordinates and nearby activity results during that chat. Separately enabled Training, activity-tag, and Timeline-note changes expose only prepare tools to Gemini; application remains an app-owned user confirmation. Place-name searches send only the supplied location text to Mapbox. Changing a setting starts a new chat, and **New chat** returns optional access to off.
@@ -1851,11 +1857,10 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
 
 ## Settings you can change yourself
 
-Settings uses one column on desktop and phones. Choose **Theme** directly at the top, then expand
-**Units & formatting**, **Dashboard**, **Charts**, **Maps**, **Privacy & emails**, or **Account**.
-The section summaries reflect your current choices, including unsaved edits. Opening another section keeps those
-edits. A **Save changes** bar appears when you make changes and stays available as you scroll; it applies edits
-across all sections. Failed saves keep your choices so you can retry. Privacy & emails is immediately before Account.
+Choose **Theme** at the top of Settings to apply and save it immediately. For other preferences, open a section and
+select **Save changes** when you are ready. A thin bar under the app toolbar shows when a save is in progress.
+You can keep editing and switching sections while it runs. New edits stay in your draft for the next save, and
+failed saves keep your choices for retry. A saved regional format applies once your remaining edits are saved.
 
 **Elevation** independently selects metres or feet for altitude, ascent and descent across charts, summaries, calendars
 and tables. Kilometre and mile presets choose metres and feet respectively; **Customize units** can mix either elevation
@@ -2052,7 +2057,9 @@ Deletion checks run daily and never delete an account before the full 30-day war
 
 ### App stays on the loading screen
 
-If sign-in or account loading has not finished after 15 seconds, **Loading is taking longer than expected** replaces the rolling numbers. Check your connection and select **Reload page** to try again. Reloading keeps your browser session and does not clear storage or change saved account data. If loading finishes in the meantime, the app continues automatically. If you then see an account recovery message, use **Retry** there. For repeated failures, contact support with your browser name and the time it happened; never send passwords or verification tokens.
+Activity and saved route details can show their summaries while the map and charts load. If the file cannot be loaded, use **Try again** on the detail page. Browser Back and Android Back restore your position and filters when you return to Activities, Dashboard, or Routes in the same session.
+
+If startup stalls, check your connection and select **Try again**. Retrying keeps your session and saved account data. If loading finishes in the meantime, the app continues automatically. If you then see an account recovery message, use **Retry** there. For repeated failures, contact support with your app or browser version and the time it happened. Keep passwords and verification tokens private.
 
 If account loading stalls after sign-in, QS attempts an independent server check automatically. Temporary connection failures during this check retry automatically a limited number of times. If it still fails or times out, use **Retry** on the account recovery screen. A browser-verification timeout instead offers **Reload page**. Neither recovery signs you out, clears browser storage or changes saved account data.
 
@@ -2097,11 +2104,9 @@ Select **Reload page** to start a new check. Reloading does not guarantee accept
 
 The header bell shows **1** for unread release notes, regardless of how many you missed. Opening **Updates & notifications** marks them as read. A separate red **1** on the opposite side means an app update is ready. It stays visible after you open the tray; select **Reload** to apply the update.
 
-Open **Settings → Notifications** to enable notifications on this device or send a test. These controls are available to signed-in users when notifications are available. Enabling is optional. QS asks for browser or Android permission only after you select **Enable on this device**. A test notification lets you check this device before choosing an import alert.
+Open the header’s **Updates & notifications** tray or **Settings → Notifications** and select **Enable on this device**. QS asks for browser or Android permission after you select the button. **Disable on this device** stops new sends to that registration. Enabling or disabling this device preserves your saved categories. Settings also lets you send a test, change account-wide categories and manage devices. For blocked permissions, follow the instructions shown for your browser or Android app.
 
-You can also open the header’s **Updates & notifications** tray and turn **On** to enable this device and standard notification categories together. This keeps your saved **Morning check-in** choice. Category choices apply across your account, including beta and production. Turning the switch off silences only this device. Individual categories remain available in **Notification settings**. If a temporary device check fails, turn **On** to retry; use **Retry** to check availability again when shown. If your browser blocks notifications, select **Show instructions**. Release notes remain available in the same tray.
-
-On your own Dashboard, a connected service can make a **Know when your activities arrive** invitation available once other setup prompts are cleared. **Not now** snoozes it for 30 days; dismissing the reminder stops further invitations. **Don’t ask again**, enabling notifications, or explicitly disabling a device stops proactive invitations across your account, including beta and production. The tray and Settings remain available. Existing granted-but-unregistered devices are not prompted automatically because they may have been deliberately disabled. The Dashboard and Settings device-enable buttons preserve individual category choices; the tray’s **On** switch enables the standard categories.
+On your own Dashboard, a connected service can make a **Know when your activities arrive** invitation available once other setup prompts are cleared. **Not now** snoozes it for 30 days. **Don’t ask again** dismisses it across your account. Android snoozes apply to that installation. Enabling or disabling a browser stops browser reminders without stopping an eligible Android invitation. The bell tray and Settings remain available.
 
 - On iPhone or iPad, add Quantified Self to your Home Screen and open it there before enabling notifications.
 - Notification icons depend on your browser and device. Safari on Mac shows the Safari icon for browser notifications. To use the QS app icon, choose **File → Add to Dock** in Safari, open the saved app, and enable notifications there.
@@ -2112,7 +2117,7 @@ On your own Dashboard, a connected service can make a **Know when your activitie
 - **New activities synced** covers newly saved workouts from Garmin, Suunto, COROS and Wahoo when this feature is available. The workout must have finished within the last 48 hours and started after the current connection began. Manual uploads, history imports (including history selected while connecting), older backlogs, edits, duplicates and reprocessing do not generate these alerts. Garmin history requests can also temporarily suppress new-workout alerts through the requested end date.
 - New activities arriving together are grouped for two minutes, then checked once per minute. Twenty eligible activities produce one summary, not twenty alerts. There is at most one activity-sync alert per 15 minutes and four per rolling 24 hours across services. Extra arrivals during these limits are skipped, not saved for later. These limits are separate from import-completion and test notifications.
 - Each new grouped activity alert can notify you again even if the previous one is still visible; it may replace that previous alert. Your browser and OS control banners, sound and vibration.
-- A single-activity alert opens the workout; a grouped alert opens Activities. Alerts use generic text without activity titles or metrics, and go to your enabled production and beta devices (up to ten combined). A stale pending alert expires rather than arriving much later. Device display still depends on browser and OS settings.
+- A single-activity alert opens the workout; a grouped alert opens Activities. Alerts use generic text without activity titles or metrics, and go to eligible browser and Android installations (up to ten combined). A stale pending alert expires rather than arriving much later. Device display still depends on browser and OS settings.
 - **Activity delivery** covers recorded activities sent from QS to Suunto, COROS and Wahoo. In **Send activities**, select **Enable notifications on this device** if needed, then choose **Notify me when this send finishes** before Send. The checkbox starts unchecked; enabling the device or category does not select it. Blocked notifications never prevent sending without the checkbox.
 - **Connection issues** alerts when Garmin, Suunto, COROS or Wahoo needs reconnecting to resume syncing. When available, alerts are grouped for two minutes, with at most two per rolling 24 hours and at least one hour between them. Each unresolved connection problem is notified once, shared with Training alerts about that same problem, across beta and production. Auth retries, temporary failures and deliberate disconnects do not create more alerts. Reconnecting can cancel a queued alert. Tap an alert to open Connections. This category is separate from activity-sync success notifications and can be turned off in Settings → Notifications.
 - **Morning check-in** is on by default. The first device you use with notifications enabled saves its time zone for your account. You get a **Good morning** alert when today’s main sleep from Garmin, Suunto or COROS syncs between 05:00 and noon in that time zone. Toggle it off and back on to use your current time zone. Alerts are limited to one per local date, with at least 20 hours between them, shared across services, beta and production. Naps, history imports, earlier nights and syncs outside the morning window are silent. Tap the alert to see Readiness in Dashboard Today. Where notification buttons are available, **View readiness** opens Today and **View sleep** opens Sleep in Health. Alerts contain no sleep scores, times or other health metrics. Turn off Morning check-in under **Settings → Notifications** to stop these alerts on all your devices.
@@ -2128,7 +2133,7 @@ On your own Dashboard, a connected service can make a **Know when your activitie
 - An alert opens that connection's history results. It says **finished with issues** or **needs attention** if the import did not fully succeed. Delivery is best-effort; check Connections for progress even if no alert arrives. Retrying the same import does not produce a second alert after a send attempt.
 - Garmin request completion does not prove activities have arrived, so Garmin has no completion-alert option. Automatic history selected while connecting, Sleep, Health and route imports are also excluded.
 - Disabling this device or signing out can cancel an unsent import alert. Re-enabling notifications or refreshing a replaced registration does not transfer an earlier import's choice to the new registration.
-- On the signed Android beta APK, enable notifications in Settings to register this installation and send a test. Tap the test to open Notifications. Activity, import, and Training notifications are available through the browser.
+- On the signed Android APK, enable notifications from the bell or Settings, then send a test from Settings. When Android activity alerts are available, devices already enabled for tests can select **Enable activity alerts**. A test opens Notifications, a single activity alert opens the workout, and a grouped alert opens Activities. Other categories are delivered through the browser.
 - **Notification devices** lists registrations across production and beta, with a **This browser** marker, browser/platform hint and registration-update date. This is not a live check of another device’s browser permission. Older registrations show a generic label and short identifier until that browser opens QS. The APK appears as **Quantified Self on Android**. Use **Refresh list** for current registrations and **Show more devices** for additional pages.
 - Each listed device has its own **Disable** button. Disabling a browser stops future QS sends to that browser and site without changing its browser permission or your other devices. You can also disable the Android APK from either web or APK Settings. Open QS on that device and explicitly enable notifications to receive them again. Already sent pushes may still arrive.
 - **Disable on this device** stops this browser subscription. Sign-out also attempts device cleanup; signing into another account requires a fresh opt-in. Already delivered notifications cannot be recalled. If browser permission is blocked, allow it in your browser or device settings and return to QS.

@@ -12,6 +12,8 @@ import { promisify } from 'node:util';
 const runFile = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
 const LOOPBACK = '127.0.0.1';
+const CHROME_STARTUP_TIMEOUT_MS = 30_000;
+const CHROME_STDERR_TAIL_LENGTH = 4096;
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -23,7 +25,7 @@ const CONTENT_TYPES = {
   '.woff2': 'font/woff2',
 };
 
-export async function waitFor(check, description, timeout = 10000) {
+export async function waitFor(check, description, timeout = 10000, signal) {
   const deadline = Date.now() + timeout;
   let cause;
   while (Date.now() < deadline) {
@@ -33,7 +35,7 @@ export async function waitFor(check, description, timeout = 10000) {
     } catch (error) {
       cause = error;
     }
-    await delay(50);
+    await delay(50, undefined, { signal });
   }
   throw new Error(`Timed out waiting for ${description}`, { cause });
 }
@@ -193,6 +195,32 @@ export async function cleanupChrome({ browser, stopped, page, server, profile },
   await remove(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 
+export async function waitForChromePort(browser, stopped, profile) {
+  const startup = new AbortController();
+  let stderr = '';
+  function collectStderr(chunk) {
+    stderr = (stderr + chunk).slice(-CHROME_STDERR_TAIL_LENGTH);
+  }
+  browser.stderr.setEncoding('utf8');
+  browser.stderr.on('data', collectStderr);
+
+  try {
+    return await Promise.race([
+      waitFor(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0],
+        'Chrome startup', CHROME_STARTUP_TIMEOUT_MS, startup.signal),
+      stopped.then(([code, signal]) => { throw new Error(`Chrome exited during startup (${signal ?? code})`); }),
+    ]);
+  } catch (error) {
+    const diagnostic = stderr.trim();
+    if (!diagnostic) throw error;
+    throw new Error(`${error.message}\nChrome stderr (tail):\n${diagnostic}`, { cause: error });
+  } finally {
+    startup.abort();
+    browser.stderr.removeListener('data', collectStderr);
+    browser.stderr.resume();
+  }
+}
+
 async function withChrome(executable, directory, profile, verify) {
   const server = serveBrowserBuild(directory);
   let browser;
@@ -211,14 +239,10 @@ async function withChrome(executable, directory, profile, verify) {
       '--no-first-run',
       '--no-default-browser-check',
       'about:blank',
-    ], { stdio: 'ignore' });
+    ], { stdio: ['ignore', 'ignore', 'pipe'] });
     stopped = once(browser, 'exit').catch(error => { throw new Error('Could not launch Chrome', { cause: error }); });
 
-    const startup = Promise.race([
-      waitFor(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0], 'Chrome startup'),
-      stopped.then(([code]) => { throw new Error(`Chrome exited during startup (${code})`); }),
-    ]);
-    const port = await startup;
+    const port = await waitForChromePort(browser, stopped, profile);
     const devtools = `http://${LOOPBACK}:${port}/json`;
     const loadDevTools = async path => {
       const response = await fetch(`${devtools}/${path}`, { signal: AbortSignal.timeout(3000) });

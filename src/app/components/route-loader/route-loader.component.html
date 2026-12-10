@@ -1,3 +1,5 @@
-<div class="route-loading-overlay" *ngIf="isLoading">
-    <mat-spinner class="qs-spinner-accent" diameter="64"></mat-spinner>
-</div>
+@let savingSettings = destinationProgress.savingSettings();
+@if ((isLoading || destinationProgress.waitingForDestination() || savingSettings) && !suppressed) {
+<mat-progress-bar class="route-loading-bar" mode="indeterminate"
+    [attr.aria-label]="savingSettings ? 'Saving settings' : 'Loading page'"></mat-progress-bar>
+}

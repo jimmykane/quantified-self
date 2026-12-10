@@ -13,10 +13,6 @@
     }
 }
 
-section.component-container {
-    animation: fadeIn 0.8s ease-out;
-}
-
 /* Components separation */
 .dashboard-content {
     width: 100%;
@@ -130,19 +126,6 @@ app-event-search {
     }
 }
 
-/* Fade in animation */
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
 /* Utilities for overrides */
 .hidden {
     display: none;
@@ -156,4 +139,14 @@ mat-divider {
 
 :host-context(.dark-theme) mat-divider {
     opacity: 0.2;
+}
+
+.dashboard-activity-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+
+  p { margin: 0; }
 }

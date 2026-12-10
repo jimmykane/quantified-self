@@ -100,6 +100,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
   ) {
     this.chartHost = new EChartsHostController({
       deferUntilNearViewport: true,
+      resizeBeforePaint: true,
       eChartsLoader: this.eChartsLoader,
       logger: this.logger,
       logPrefix: '[ChartsXYComponent]',

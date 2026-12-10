@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readBuildMetadata } from '../angular-build.mjs';
 import {
-  androidArtifactDirectory, androidBuildDirectory, androidSdk, getAndroidDevice, inspectApk, mainActivity,
-  packageIds, resolveAndroidInputPath,
+  androidArtifactDirectory, androidBuildDirectory, androidSdk, getAndroidDevice, inspectApk, mainActivity, nextAndroidUpdateVersion,
+  packageIds, readInstalledAndroidVersion, resolveAndroidInputPath,
 } from './android-device.mjs';
 import { readReleaseInputs, signReleaseApk } from './android-release.mjs';
 
@@ -16,18 +16,22 @@ const root = resolve(tool, '../..');
 const { values } = parseArgs({ options: {
   profile: { type: 'string', default: 'demo' },
   install: { type: 'boolean' },
+  update: { type: 'boolean' },
   device: { type: 'string' },
   'web-only': { type: 'boolean' },
 } });
-const { profile, install, device, 'web-only': webOnly } = values;
+const { profile, install, update, device, 'web-only': webOnly } = values;
 if (![...Object.keys(packageIds), 'distribution'].includes(profile)) {
   throw new Error('Use --profile demo, --profile beta, or --profile distribution.');
+}
+if (update && (profile !== 'distribution' || install || webOnly)) {
+  throw new Error('Use --update with the distribution APK profile.');
 }
 if (install && webOnly) throw new Error('Choose an APK build for --install.');
 if (process.env.CI && profile !== 'demo') throw new Error('PR CI builds the demo APK.');
 if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('Android builds require Node 24.');
 
-const release = profile === 'distribution' && !webOnly ? readReleaseInputs() : null;
+const release = profile === 'distribution' && !webOnly ? readReleaseInputs(process.env, { useKeychain: update }) : null;
 const packageName = release?.packageName ?? packageIds[profile];
 
 function run(command, args, cwd = root) {
@@ -58,6 +62,12 @@ try {
 }
 
 try {
+  const updateDevice = update ? getAndroidDevice(device) : null;
+  const installedVersion = updateDevice ? readInstalledAndroidVersion(updateDevice, packageName) : null;
+  if (installedVersion !== null) {
+    release.versionCode = nextAndroidUpdateVersion(installedVersion, release.versionCode);
+    console.log(`Updating Android ${installedVersion} → ${release.versionCode}.`);
+  }
   const buildMetadata = release ? readBuildMetadata() : null;
   const token = readPublicMapboxToken();
   writeFileSync(join(root, 'src/environments/mapbox-token.android.ts'),
@@ -76,12 +86,12 @@ try {
     if (!existsSync(join(web, asset))) throw new Error('Missing Mapbox asset ' + asset);
   }
   console.log('Verified the Android web bundle and Mapbox worker assets.');
-  if (!webOnly) buildApk(web, webDir, buildMetadata);
+  if (!webOnly) buildApk(web, webDir, buildMetadata, updateDevice, installedVersion);
 } finally {
   rmSync(lock, { recursive: true, force: true });
 }
 
-function buildApk(web, webDir, buildMetadata) {
+function buildApk(web, webDir, buildMetadata, updateDevice, installedVersion) {
   const android = join(root, 'android');
   const assets = join(android, 'app/build/qs-assets', profile);
   rmSync(assets, { recursive: true, force: true });
@@ -143,9 +153,12 @@ function buildApk(web, webDir, buildMetadata) {
   writeFileSync(join(artifact, name + '.sha256'), sha256 + '  ' + name + '\n');
   writeFileSync(join(artifact, 'build.json'), JSON.stringify({ profile, ...metadata, sha256, ...signature }, null, 2) + '\n');
   console.log(apk);
-  if (!install) return;
+  if (!install && !updateDevice) return;
 
-  const selected = getAndroidDevice(device);
+  const selected = updateDevice ?? getAndroidDevice(device);
+  if (updateDevice && readInstalledAndroidVersion(selected, packageName) !== installedVersion) {
+    throw new Error('The installed APK changed during the build. Run the update again.');
+  }
   if (profile === 'demo') {
     const { emulators } = JSON.parse(readFileSync(join(root, 'firebase.android-demo.json'), 'utf8'));
     for (const service of ['auth', 'firestore', 'storage', 'functions']) {
@@ -154,5 +167,8 @@ function buildApk(web, webDir, buildMetadata) {
     }
   }
   run(selected.adb, [...selected.args, 'install', '-r', apk]);
+  if (updateDevice && readInstalledAndroidVersion(selected, packageName) !== release.versionCode) {
+    throw new Error('The installed Android version does not match the verified APK.');
+  }
   run(selected.adb, [...selected.args, 'shell', 'am', 'start', '-n', packageName + '/' + mainActivity]);
 }

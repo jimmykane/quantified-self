@@ -5,6 +5,7 @@ import { AppThemes, User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { AppUserService } from './app.user.service';
 import { AppAuthService } from '../authentication/app.auth.service';
+import { isAndroidWebView, updateAndroidWindowAppearance } from '../helpers/android-webview.helper';
 import {
   AppThemePreference,
   isAppThemePreference,
@@ -43,6 +44,7 @@ export class AppThemeService implements OnDestroy {
   private systemThemeListener: (e: MediaQueryListEvent) => void;
 
   private user: User | null = null;
+  private themeWrites?: { confirmed: AppThemePreference; latest?: Promise<void> };
 
   constructor(
     private userService: AppUserService,
@@ -55,7 +57,10 @@ export class AppThemeService implements OnDestroy {
 
     this.initializeTheme();
     this.userSubscription = this.authService.user$.subscribe(user => {
+      if (!user || this.user?.uid !== user.uid) this.themeWrites = undefined;
       this.user = user;
+      // Preserve the most recent local selection while this account's writes settle.
+      if (this.themeWrites) return;
       const userPreference = this.getThemePreferenceFromUser(user);
       if (!userPreference) {
         return;
@@ -88,38 +93,32 @@ export class AppThemeService implements OnDestroy {
     this.setAppTheme(e.matches ? AppThemes.Dark : AppThemes.Normal, false);
   }
 
-  private async persistTheme(themePreference: AppThemePreference) {
-    if (!this.user) {
-      return;
-    }
-
-    const currentSettings = this.user.settings ?? {};
-    const currentAppSettings = currentSettings.appSettings ?? {};
-    const resolvedTheme = this.resolveThemePreference(themePreference);
-
-    const nextSettings = {
-      ...currentSettings,
-      appSettings: {
-        ...currentAppSettings,
-        theme: resolvedTheme,
-        themePreference,
-      },
-    };
-
-    this.user = Object.assign(
-      Object.create(Object.getPrototypeOf(this.user)),
-      this.user,
-      { settings: nextSettings }
-    ) as User;
-
-    await this.userService.updateUserProperties(this.user, {
-      settings: {
-        appSettings: {
-          theme: resolvedTheme,
-          themePreference,
+  private persistTheme(user: User, preference: AppThemePreference, previous: AppThemePreference): Promise<void> {
+    const queue = this.themeWrites ??= { confirmed: previous };
+    const persist = async () => {
+      if (this.themeWrites !== queue) return;
+      await this.userService.updateUserProperties(user, {
+        settings: {
+          appSettings: {
+            theme: this.resolveThemePreference(preference),
+            themePreference: preference,
+          },
         },
-      },
-    });
+      });
+      queue.confirmed = preference;
+    };
+    const write = (queue.latest ? queue.latest.catch(() => {}).then(persist) : persist())
+      .catch(error => {
+        if (this.themeWrites === queue && queue.latest === write) {
+          this.applyThemePreference(queue.confirmed);
+        }
+        throw error;
+      })
+      .finally(() => {
+        if (this.themeWrites === queue && queue.latest === write) this.themeWrites = undefined;
+      });
+    queue.latest = write;
+    return write;
   }
 
   private applyThemeState(appTheme: AppThemes, applyToBody: boolean = true) {
@@ -178,15 +177,13 @@ export class AppThemeService implements OnDestroy {
 
   public applyBodyTheme(appTheme: AppThemes) {
     const overlayContainerElement = this.overlayContainer.getContainerElement();
+    const dark = appTheme !== AppThemes.Normal;
+    document.body.classList.toggle('dark-theme', dark);
+    overlayContainerElement.classList.toggle('dark-theme', dark);
 
-    if (appTheme === AppThemes.Normal) {
-      document.body.classList.remove('dark-theme');
-      overlayContainerElement.classList.remove('dark-theme');
-      return;
+    if (isAndroidWebView(window)) {
+      updateAndroidWindowAppearance(window, dark);
     }
-
-    document.body.classList.add('dark-theme');
-    overlayContainerElement.classList.add('dark-theme');
   }
 
   /**
@@ -235,12 +232,10 @@ export class AppThemeService implements OnDestroy {
         ...coordinates,
         theme: resolvedTheme
       });
-      await this.persistTheme(themePreference);
-      return;
+    } else {
+      this.applyThemeState(resolvedTheme, true);
     }
-
-    this.applyThemeState(resolvedTheme, true);
-    await this.persistTheme(themePreference);
+    if (this.user) await this.persistTheme(this.user, themePreference, currentPreference);
   }
 
   public async toggleTheme(origin?: ThemeChangeOrigin) {

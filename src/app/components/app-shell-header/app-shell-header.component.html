@@ -1,9 +1,13 @@
 <nav #header class="custom-header mat-typography" [style.top.px]="bannerHeight">
-  <button mat-icon-button (click)="toggleSidenav.emit()" class="hamburger-link">
-    <mat-icon class="larger_icon">menu</mat-icon>
+  <button mat-icon-button (click)="toggleSidenav.emit()" class="hamburger-link"
+    aria-label="Main navigation" aria-controls="app-navigation" [attr.aria-expanded]="sidenavOpen()">
+    <mat-icon class="larger_icon" aria-hidden="true">menu</mat-icon>
   </button>
 
-  <mat-icon class="app-icon header-logo" svgIcon="logo" (click)="logoClick.emit()"></mat-icon>
+  <button mat-icon-button type="button" class="brand-link" (click)="logoClick.emit()"
+    [attr.aria-label]="authState === true ? 'Quantified Self Dashboard' : 'Quantified Self home'">
+    <mat-icon class="app-icon header-logo" svgIcon="logo" aria-hidden="true"></mat-icon>
+  </button>
 
   <span class="fill-space"></span>
 
@@ -42,16 +46,16 @@
   </button>
   }
 
-  @if (showUploadActivities) {
+  @if (showUploadActivities && !isHandset) {
   <ng-container
-    *ngComponentOutlet="dashboardHeaderUploadComponent(); inputs: dashboardHeaderUploadInputs()">
+    *ngComponentOutlet="dashboardHeaderUploadComponent()">
   </ng-container>
   }
 
-  @if (isAdminUser && !isAdminRoute) {
-  <button mat-icon-button class="right admin-button" matTooltip="Admin Dashboard"
+  @if (authState === true && isAdminUser && !isAdminRoute && !isHandset) {
+  <button mat-icon-button type="button" class="right admin-button" matTooltip="Admin Dashboard" aria-label="Admin Dashboard"
     (click)="adminClick.emit()">
-    <mat-icon>admin_panel_settings</mat-icon>
+    <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
   </button>
   }
 

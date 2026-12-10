@@ -4,6 +4,7 @@ import { SharedModule } from './shared.module';
 import { CommonModule } from '@angular/common';
 import { CompactSelectComponent } from '../components/shared/compact-select/compact-select.component';
 import { EventRoutingModule } from '../event.routing.module';
+import { DetailLoadStatusComponent } from '../components/loading/detail-load-status.component';
 import { EventCardComponent } from '../components/event/event.card.component';
 import { EventCardMapComponent } from '../components/event/map/event.card.map.component';
 import { EventCardLapsComponent } from '../components/event/laps/event.card.laps.component';
@@ -44,6 +45,7 @@ import { SummaryDisclosureComponent } from '../components/shared/summary-disclos
         MaterialModule,
         BenchmarkModule,
         EventRoutingModule,
+        DetailLoadStatusComponent,
         EventDurabilityCurveComponent,
         EventCadencePowerComponent,
         TrainingImpactComponent,

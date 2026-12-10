@@ -6,7 +6,7 @@ Before changing Training, read the [product contract](#product-contract), [owner
 
 | If changing | Read |
 | --- | --- |
-| Plans, standalone workouts, templates or Calendar planning | [Planning](#training-planning), [canonical workout boundary](#canonical-workout-boundary), [persistence and history](#persistence-mutation-and-history), and [planning access through MCP and the Assistant](#planning-access-through-mcp-and-the-assistant). Use [whole-plan templates](#whole-plan-templates-and-enrollment) or [Calendar goals](#calendar-training-goals) where relevant. |
+| Plans, standalone workouts, templates or Calendar planning | [Planning change review](#planning-change-review), [planning](#training-planning), [canonical workout boundary](#canonical-workout-boundary), [persistence and history](#persistence-mutation-and-history), and [planning access through MCP and the Assistant](#planning-access-through-mcp-and-the-assistant). Use [whole-plan templates](#whole-plan-templates-and-enrollment) or [Calendar goals](#calendar-training-goals) where relevant. |
 | Provider delivery and verification | [Delivery foundation](#provider-delivery-foundation-646), [provider proof status](#provider-proof-status), the affected provider section, [scheduling lifecycle](#shared-scheduling-and-delivery-lifecycle), and [remote verification and repair](#remote-verification-and-repair-703). |
 | Training settings, workload calculations or display | [Training sport registry](#training-sport-registry-and-contexts), the applicable [calculation](#page-sections-and-calculations), and [status and empty states](#status-and-empty-state-semantics). Read [dated thresholds](#dated-training-thresholds-and-swimming-css) and the linked sport-specific settings when applicable. |
 | Snapshot kinds, storage, refresh or monitoring | [Firestore data model](#firestore-data-model), [derived-metric pipeline](#derived-metric-refresh-pipeline), and [derived-metrics monitoring](#derived-metrics-cloud-monitoring-831). |
@@ -14,6 +14,25 @@ Before changing Training, read the [product contract](#product-contract), [owner
 | MCP or Assistant Training surfaces | [Planning access](#planning-access-through-mcp-and-the-assistant), [exposing Training snapshots](#exposing-training-snapshots-through-mcp), and the [MCP surface skill](../.agent/skills/mcp-metric-surface/SKILL.md). |
 
 Use the [extension checklist](#extending-training-safely), [testing and verification](#testing-and-verification), and [local diagnostics](#local-development-and-diagnostics) for the applicable change. Review [release order](#release-order) for rollout preparation.
+
+## Planning change review
+
+Assess MCP impact for every Training planning feature, including frontend-only and backend-only work. Use the
+[MCP Training guidance](../.agent/skills/mcp-metric-surface/references/training.md) to review projections, lifecycle
+semantics, scope isolation, pagination and response size, unit formatting, Assistant routing and evidence, and bundled
+guidance. Extend affected plan and workout reads in the same PR, record a no-impact rationale in the verification notes,
+or track a genuine deferral before completion in a focused [#583 subissue](https://github.com/jimmykane/quantified-self/issues/583)
+in Project 2. Update the strict proposal and confirmation contract when an existing MCP Training mutation changes.
+Existing coverage grants no new mutation kind, provider action, wider consent, or deployment.
+
+Style-only or copy-only fixes to existing Training or Calendar surfaces follow the local UI rules when they preserve
+stored data, user actions, and public contracts. Record the no-impact rationale in the verification notes.
+
+New recipe targets require explicit public schemas, formatters, exhaustive discriminant coverage, and read/write JSON
+round-trip tests in the same PR. The coverage gate must fail closed when shared version, node, purpose, ending, target,
+reference, or presentation variants change. Expose stored fields only through explicit projections and keep private
+provider artifact metadata out. Preserve canonical units, stable IDs, and explicit relative-target snapshots. Athlete
+thresholds must come from the supplied data or established context.
 
 ## Optional post-workout reflection (Item 10)
 
@@ -400,17 +419,6 @@ Read-only Firestore snapshots and fresh revision/deletion/consent fences prevent
 MCP input accounting covers complete fetched pages, including unused tail records, without double-counting cached
 projections. Valid sync-off settings without a destination remain readable. Planning-only plugin questions must route
 directly to planning reads without asking for metric permission or catalog access.
-
-Every planning feature PR must assess MCP impact using the root instructions and MCP skill. New recipe targets require
-explicit public schemas, formatters, exhaustive discriminant coverage and read/write JSON round-trip tests in the same
-PR. The coverage gate must fail closed when the shared version, node, purpose, ending, target, reference or presentation
-variants change; it must never auto-expose a stored field. MCP authoring guidance must preserve canonical units, stable
-IDs and explicit relative-target snapshots rather than inventing athlete thresholds. Presentation-only spacing can
-document no wire impact;
-private provider artifact metadata must remain excluded. Review safe projections, lifecycle semantics, scope isolation,
-pagination/bytes, unit formatting, Assistant evidence/routing and bundled skills together. A real deferral needs a focused
-#583 subissue in Project 2 before completion. Existing write scopes never implicitly authorize new lifecycle mutations,
-provider actions, wider consent or deployment.
 
 The first-party identity correction and Assistant callable memory floor are implementation-only reliability changes.
 They add no MCP tool, scope, schema, projected field, provider action or consent. The registered public contract and
@@ -8966,7 +8974,8 @@ statistics and end time as source fields for fingerprint validation. This avoids
 hydrated Sports Lib event. Impact validates saved active leg identities and fingerprints as well
 as the parent; the editor also refuses leg edits when a saved active leg is missing from the opened workout.
 
-Event details reuse their existing live hydrated legs, with no additional source query. For a selected Calendar
+Event details start Training impact from the saved event and its live leg metadata while the original file loads.
+The same impact read continues after stream hydration, with no additional source query. For a selected Calendar
 workout with parsed candidates, or legacy per-leg controls, the load reader opens a live owner-scoped child query
 only when hydrated legs are absent. The query is limited to 101 documents to enforce the 100-leg bound. It adds
 reads for the returned legs (or Firestore's empty-query minimum) and later changed documents while that selected

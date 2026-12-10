@@ -3,35 +3,35 @@
   <div class="startup-recovery-content">
     <mat-icon aria-hidden="true">cloud_off</mat-icon>
     <h1 id="startup-recovery-title">Loading is taking longer than expected</h1>
-    <p>Check your connection, then reload the page to try again.</p>
+    <p>Check your connection and try again.</p>
     <p>Your saved activities and account data stay unchanged.</p>
     <button mat-flat-button class="qs-mat-primary" type="button" (click)="reloadStartup()"
       [disabled]="startupReloading()" [attr.aria-busy]="startupReloading()">
-      {{ startupReloading() ? 'Reloading…' : 'Reload page' }}
+      {{ startupReloading() ? 'Reloading…' : 'Try again' }}
     </button>
   </div>
 </section>
 } @else {
+@if (showInitialLoader) {
+<div class="qs-app-boot-screen qs-app-boot-screen--pending qs-loader-overlay" role="status">
+  <span class="cdk-visually-hidden">Loading Quantified Self</span>
+  <span class="qs-app-boot-brand" aria-hidden="true">Quantified Self</span>
+</div>
+}
 @if (authState !== null || renderPublicShellWhileAuthPending) {
 <!-- Circular Reveal Theme Overlay -->
 @if (themeOverlayActive) {
 <div class="theme-reveal-overlay" [ngClass]="themeOverlayClass">
 </div>
 }
-@if (showInitialLoader) {
-<div class="qs-loader-overlay" aria-hidden="true">
-  <app-metric-loader></app-metric-loader>
-</div>
-}
-
-<div [class.has-banner]="hasBanner" class="app-layout-wrapper"
+<div [class.has-banner]="hasBanner" [attr.inert]="showInitialLoader ? '' : null" class="app-layout-wrapper"
   [style.--qs-layout-top-offset]="layoutTopOffsetPx + 'px'"
   [style.--qs-effective-top-offset]="effectiveTopOffsetPx + 'px'"
   [style.--qs-visible-top-offset]="visibleTopOffsetPx + 'px'"
   [style.--qs-banner-height]="(showNavigation() ? bannerHeight : 0) + 'px'">
   <app-grace-period-banner (heightChanged)="onBannerHeightChanged($event)"></app-grace-period-banner>
 
-  <app-route-loader></app-route-loader>
+  <app-route-loader [suppressed]="showInitialLoader"></app-route-loader>
 
   <!-- Maintenance & Replacement Logic -->
   @if (maintenanceMode() && !isHomeRoute && !isOnboardingRoute) {
@@ -43,7 +43,7 @@
   <app-shell-header [bannerHeight]="bannerHeight" [class.app-shell-header--hidden]="headerHidden"
     [authState]="authState" [isDashboardRoute]="isDashboardRoute" [isLoginRoute]="isLoginRoute"
     [isAdminRoute]="isAdminRoute" [isHandset]="isHandset()"
-    [showUploadActivities]="showUploadActivities()" [isAdminUser]="isAdminUser"
+    [showUploadActivities]="showUploadActivities()" [isAdminUser]="isAdminUser()" [sidenavOpen]="sidenavOpen()"
     [unreadWhatsNewCount]="unreadWhatsNewCount"
     [isUpdateAvailable]="isUpdateAvailable()"
     (toggleSidenav)="toggleSidenav()" (logoClick)="onLogoClick()"
@@ -54,10 +54,10 @@
 
   <mat-sidenav-container class="app-sidenav-container">
     @if (showNavigation()) {
-    <mat-sidenav #sidenav [mode]="'over'" [fixedInViewport]="true" [fixedTopGap]="layoutTopOffsetPx"
-      [autoFocus]="false">
+    <mat-sidenav #sidenav id="app-navigation" [mode]="'over'" [fixedInViewport]="true" [fixedTopGap]="layoutTopOffsetPx"
+      [autoFocus]="false" (openedStart)="sidenavOpen.set(true)" (closedStart)="sidenavOpen.set(false)">
       @defer (on idle; when sidenav.opened) {
-      <app-sidenav></app-sidenav>
+      <app-sidenav [showAdminLink]="isHandset() && authState === true && isAdminUser()"></app-sidenav>
       } @error {
       <app-deferred-load-error area="navigation" />
       }
@@ -74,7 +74,7 @@
           <app-deferred-load-error area="preferences-setup" />
         }
         }
-        <div class="router-outlet-container" [@routeAnimations]="routeAnimationState()">
+        <div class="router-outlet-container">
           <router-outlet #outlet="outlet"></router-outlet>
         </div>
       </div>
@@ -82,7 +82,5 @@
   </mat-sidenav-container>
   }
 </div>
-} @else {
-<app-metric-loader></app-metric-loader>
 }
 }

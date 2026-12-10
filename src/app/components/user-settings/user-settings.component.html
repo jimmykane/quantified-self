@@ -1,7 +1,9 @@
 <div class="settings-container">
-  <main class="settings-content" aria-labelledby="settings-page-title">
+  @let showSaveBar = userSettingsFormGroup.dirty || isSaving;
+  <main class="settings-content" [class.settings-content--has-save-bar]="showSaveBar"
+    aria-labelledby="settings-page-title">
     <app-loading-overlay
-      [isLoading]="isSaving || isDeleting"
+      [isLoading]="isDeleting"
       [hasError]="!!errorDeleting"
       [errorMessage]="errorDeleting"
       [showSkeleton]="false"
@@ -40,18 +42,27 @@
           map: mapSettings, charts: chartSettings, units: unitSettings,
           notifications: notificationSettings, privacy: privacySettings, account: profileSettings, 'data-management': dataManagementSettings
         };
-        <div class="settings-overview" [attr.inert]="isSaving || isDeleting ? '' : null">
+        <div class="settings-overview" [attr.inert]="isDeleting ? '' : null">
           <section class="settings-theme-control" aria-labelledby="settings-theme-title" id="settings-theme">
             <div class="settings-theme-label">
               <mat-icon aria-hidden="true">palette</mat-icon>
               <h2 id="settings-theme-title">Theme</h2>
             </div>
-            <mat-button-toggle-group formControlName="appTheme" appearance="standard"
-              hideSingleSelectionIndicator aria-label="Theme" (change)="onPreferenceChange()">
+            <mat-button-toggle-group [value]="themePreference()" appearance="standard"
+              hideSingleSelectionIndicator aria-label="Theme" (change)="onThemeChange($event.value)">
               @for (theme of appThemeOptions; track theme.value) {
               <mat-button-toggle [value]="theme.value">{{ theme.label }}</mat-button-toggle>
               }
             </mat-button-toggle-group>
+            @if (themeSaveError) {
+              <span class="settings-theme-status settings-save-status--error" role="alert">Theme could not be saved. Select it again to retry.</span>
+            } @else {
+              <span class="settings-theme-status" role="status">
+                @if (isSavingTheme) { Saving theme… }
+                @else if (themeSaved) { Theme saved }
+                @else { Saves automatically }
+              </span>
+            }
           </section>
           @for (group of settingsGroups; track group.id) {
           <section class="settings-group" [attr.aria-labelledby]="'settings-group-' + group.id">
@@ -64,7 +75,7 @@
                   [attr.aria-label]="section.label"
                   [attr.aria-expanded]="activeSection === section.id"
                   [attr.aria-controls]="'settings-' + section.id + '-content'"
-                  [disabled]="isSaving || isDeleting"
+                  [disabled]="isDeleting"
                   (click)="toggleSettingsSection(section.id)">
                   <span class="settings-section-row">
                     <mat-icon aria-hidden="true">{{ section.icon }}</mat-icon>
@@ -88,7 +99,7 @@
           }
         </div>
 
-        @if (userSettingsFormGroup.dirty || isSaving) {
+        @if (showSaveBar) {
         <footer class="settings-save-bar">
           <span class="settings-save-status" [class.settings-save-status--error]="!!errorSaving"
             [attr.role]="errorSaving ? 'alert' : 'status'" [attr.aria-live]="errorSaving ? 'assertive' : 'polite'">
@@ -99,14 +110,7 @@
           </span>
           <button mat-flat-button type="submit" class="qs-mat-primary"
             [disabled]="isSaving || isDeleting || !userSettingsFormGroup.dirty || userSettingsFormGroup.invalid">
-            <span class="settings-save-button-content">
-              @if (isSaving) {
-              <mat-spinner diameter="20" aria-label="Saving changes"></mat-spinner>
-              } @else {
-              <mat-icon aria-hidden="true">save</mat-icon>
-              }
-              <span>Save changes</span>
-            </span>
+            Save changes
           </button>
         </footer>
         }
@@ -216,14 +220,14 @@
               emptyLabel="None excluded" [selectedActivityTypes]="userSettingsFormGroup.get('removeAscentForActivitiesSummaries').value"
               [lockedActivityTypes]="mandatoryAscentExclusions" lockedOptionDescription="Required exclusion"
               hint="Ascent data will be hidden for these activities in summaries. Required exclusions stay selected."
-              [disabled]="isSaving || isDeleting"
+              [disabled]="isDeleting"
               (selectedActivityTypesChange)="changeElevationExclusions('ascent', $event)"></app-activity-types-multi-select>
 
             <app-activity-types-multi-select class="settings-sport-picker" label="Exclude Descent for Sport Types"
               emptyLabel="None excluded" [selectedActivityTypes]="userSettingsFormGroup.get('removeDescentForActivitiesSummaries').value"
               [lockedActivityTypes]="mandatoryDescentExclusions" lockedOptionDescription="Required exclusion"
               hint="Descent data will be hidden for these activities in summaries. Required exclusions stay selected."
-              [disabled]="isSaving || isDeleting"
+              [disabled]="isDeleting"
               (selectedActivityTypesChange)="changeElevationExclusions('descent', $event)"></app-activity-types-multi-select>
           </div>
         </ng-template>
@@ -439,7 +443,7 @@
             <button mat-button type="button" class="settings-customize-units"
               aria-controls="settings-custom-units"
               [attr.aria-expanded]="customUnitsExpanded()"
-              [disabled]="isSaving || isDeleting"
+              [disabled]="isDeleting"
               (click)="toggleCustomUnits()">
               <mat-icon aria-hidden="true">{{ customUnitsExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
               {{ customUnitsExpanded() ? 'Hide individual units' : 'Customize units' }}
@@ -573,7 +577,7 @@
               This action cannot be undone.
             </p>
             <div>
-              <button mat-button type="button" class="qs-mat-warn" (click)="deleteUser($event)" [disabled]="isSaving || isDeleting">
+              <button mat-button type="button" class="qs-mat-warn" (click)="deleteUser($event)" [disabled]="isSaving || isSavingTheme || isDeleting">
                 <mat-icon>delete_forever</mat-icon>
                 Delete account…
               </button>

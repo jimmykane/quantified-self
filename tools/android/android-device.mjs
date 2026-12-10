@@ -8,6 +8,7 @@ export const androidSdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_RO
 export const androidBuildTools = join(androidSdk, 'build-tools/37.0.0');
 export const androidBuildDirectory = 'android-build';
 export const androidArtifactDirectory = androidBuildDirectory + '/artifacts';
+export const maxAndroidVersionCode = 2_100_000_000;
 
 export function normalizeCertificateFingerprint(value) {
   return String(value ?? '').replaceAll(':', '').toLowerCase();
@@ -25,6 +26,25 @@ export function getAndroidDevice(requested = process.env.ANDROID_SERIAL) {
     throw new Error('Connect and authorize one Android device, or select it with --device.');
   }
   return { adb, args: ['-s', requested ?? ready[0]] };
+}
+
+export function readInstalledAndroidVersion({ adb, args }, packageName) {
+  const output = execFileSync(adb, [...args, 'shell', 'pm', 'list', 'packages', '--show-versioncode', packageName], {
+    encoding: 'utf8',
+  });
+  const prefix = 'package:' + packageName + ' versionCode:';
+  const line = output.split(/\r?\n/).find(entry => entry.startsWith(prefix));
+  const version = Number(line?.slice(prefix.length));
+  if (!Number.isSafeInteger(version) || version < 1 || version > maxAndroidVersionCode) {
+    throw new Error('The selected device needs an existing ' + packageName + ' installation before updating.');
+  }
+  return version;
+}
+
+export function nextAndroidUpdateVersion(installed, minimum) {
+  const version = Math.max(installed + 1, minimum);
+  if (version > maxAndroidVersionCode) throw new Error('No higher Android version code is available.');
+  return version;
 }
 
 export function inspectApk(apk) {

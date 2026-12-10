@@ -205,6 +205,28 @@ function findHtmlFiles(directory: string): string[] {
 
 // Help places Hide beside chart tabs or the single-chart title, with a Show row only while collapsed (2026-11-11).
 describe('Firebase Hosting configuration', () => {
+  it('associates the hosted Android beta and distribution signers with beta App Links', () => {
+    const association = JSON.parse(readFileSync(resolve(__dirname, '../tools/android/beta-hosting/assetlinks.json'), 'utf8'));
+    expect(association).toEqual([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'io.quantifiedself.mobilepoc.live',
+          sha256_cert_fingerprints: ['B1:E4:EF:65:BD:78:1C:5D:0D:ED:E3:C3:40:2A:AF:47:04:08:79:18:48:FA:44:1B:B4:C3:D8:2C:0E:D1:2C:5C'],
+        },
+      },
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'io.quantifiedself.app',
+          sha256_cert_fingerprints: ['A4:7E:8D:55:E3:14:3A:A5:49:20:C5:50:80:D1:EB:66:04:9B:5A:65:66:03:03:A0:1F:64:91:40:21:76:C7:B8'],
+        },
+      },
+    ]);
+  });
+
   it.each(['production', 'beta'])('caches only fingerprinted media immutably on %s', configuration => {
     const target = firebaseConfig.hosting.find(hosting => hosting.target === configuration);
     const immutableHeaders = target.headers.filter(entry => entry.headers.some(header =>
@@ -385,7 +407,9 @@ describe('Firebase Hosting configuration', () => {
     // Benchmark Help covers grouped Min, Avg, and Max ranges and per-device readings (2026-11-19).
     // Activity Help locates the Tracks menu beside Layers above the map (2026-11-19).
     // Activity Help explains automatic display of the sole recorded intensity metric (2026-11-22).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-06');
+    // Help describes progressive detail loading and restoring lists on Back.
+    // Help describes Android workspace navigation and Activity sharing.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -535,7 +559,9 @@ describe('Firebase Hosting configuration', () => {
     // Sync help adds pre-checkout compatibility and whole-batch delivery outcomes (2026-11-14).
     // Shared preferences help replaces the Dashboard-only unit setup prompt (2026-11-15).
     // Final inactivity reminder retains the original deletion deadline (2026-11-18).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-06');
+    // Help describes progressive detail loading and restoring lists on Back.
+    // Help describes Android workspace navigation and Activity sharing.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
@@ -630,7 +656,10 @@ describe('Firebase Hosting configuration', () => {
     // Sync help adds pre-checkout compatibility and whole-batch delivery outcomes (2026-11-14).
     // Shared preferences help replaces the Dashboard-only unit setup prompt (2026-11-15).
     // Final inactivity reminder retains the original deletion deadline (2026-11-18).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-06');
+    // Help describes progressive detail loading and restoring lists on Back.
+    // Settings help covers immediate theme saves and editing while the shared progress bar runs.
+    // Help describes Android workspace navigation and Activity sharing.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-09');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');
     // Retention copy identifies protected paid access without naming plans.
@@ -735,6 +764,7 @@ describe('Firebase Hosting configuration', () => {
     ));
 
     expect(indexHtml).toContain('<script src="assets/theme-init.js"></script>');
+    expect(indexHtml).toMatch(/<body>\s*<script src="assets\/theme-init\.js"><\/script>\s*<app-root>/);
     expect(indexHtml).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
     expect(filesWithInlineHandlers).toEqual([]);
 
@@ -750,10 +780,17 @@ describe('Firebase Hosting configuration', () => {
     }
   });
 
+  it('keeps startup metrics hidden by default and outside the app root across bootstrap', () => {
+    const indexHtml = readFileSync(resolve(__dirname, 'index.html'), 'utf8');
+
+    expect(indexHtml).toMatch(/<app-root>[\s\S]*?class="qs-app-boot-screen qs-app-boot-screen--pending"[\s\S]*?<\/app-root>\s*<div class="qs-startup-metrics" hidden aria-hidden="true">/);
+    expect(indexHtml.match(/class="qs-startup-metric"/g)).toHaveLength(4);
+  });
+
   it.each(['production', 'beta'])('bounds total scripts with matching release budgets for %s', configuration => {
     const budgets = angularConfig.projects['track-tools'].architect.build.configurations[configuration].budgets;
     expect(budgets?.find(budget => budget.type === 'allScript')).toEqual({
-      type: 'allScript', maximumWarning: '13000kb', maximumError: '15.37mb',
+      type: 'allScript', maximumWarning: '13000kb', maximumError: '15.38mb',
     });
   });
 
