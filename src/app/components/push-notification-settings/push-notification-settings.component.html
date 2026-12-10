@@ -35,7 +35,7 @@
 </section>
 <section class="notification-categories" aria-labelledby="notification-categories-title">
   <h3 id="notification-categories-title">Notification categories</h3>
-  <p class="mat-body-small">These preferences apply to browser alerts across your account. Morning check-in is on by default. Each browser needs notification permission.</p>
+  <p class="mat-body-small">These preferences apply across your account. New activities synced can reach enabled Android devices when available. Other categories are delivered to enabled browsers. Morning check-in is on by default.</p>
   @for (category of preferences.categories(); track category.id) {
     <div>
       <mat-slide-toggle [checked]="category.enabled" [disabled]="!preferences.canEdit()"

@@ -19,7 +19,7 @@ export async function historyPushConfiguration(): Promise<{ enabled: boolean; pu
 type AutomaticPushSenderFlag = 'web_push_history_import_enabled' | 'web_push_activity_sync_enabled'
   | 'web_push_activity_delivery_enabled' | 'web_push_training_sync_enabled' | 'web_push_connection_attention_enabled';
 
-export async function automaticPushConfiguration(sender?: AutomaticPushSenderFlag): Promise<{ enabled: boolean; publicKey: string }> {
+export async function automaticPushConfiguration(sender?: AutomaticPushSenderFlag): Promise<{ enabled: boolean; publicKey: string; androidEnabled?: boolean }> {
   const template = await getRemoteConfig().getTemplate();
   const value = (name: string) => {
     const parameter = template.parameters[name];
@@ -28,8 +28,13 @@ export async function automaticPushConfiguration(sender?: AutomaticPushSenderFla
     const setting = parameter?.defaultValue;
     return setting && 'value' in setting ? setting.value : '';
   };
-  return { enabled: value('web_push_enabled') === 'true' && (sender === undefined || value(sender) === 'true'),
-    publicKey: value('web_push_vapid_public_key') };
+  const foundationEnabled = value('web_push_enabled') === 'true';
+  return { enabled: foundationEnabled && (sender === undefined || value(sender) === 'true'),
+    publicKey: value('web_push_vapid_public_key'),
+    ...(sender === 'web_push_activity_sync_enabled' ? {
+      androidEnabled: foundationEnabled && value('android_push_activity_sync_enabled') === 'true',
+    } : {}),
+  };
 }
 export async function validateHistoryNotificationConsent(db: Firestore, tx: Transaction, uid: string, service: string,
   consent: HistoryNotificationRequest, publicKey: string): Promise<HistoryNotificationConsent> {

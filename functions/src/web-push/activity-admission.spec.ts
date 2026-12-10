@@ -42,6 +42,20 @@ describe('post-persistence activity admission boundary', () => {
     if (kind === 'missing') delete parameters.web_push_activity_sync_enabled;
     if (kind === 'conditional') parameters.web_push_activity_sync_enabled.conditionalValues = { beta: { value: 'true' } };
     mocks.template.mockResolvedValue({ parameters });
-    await expect(automaticPushConfiguration('web_push_activity_sync_enabled')).resolves.toEqual({ enabled: kind === 'enabled', publicKey: 'public-key' });
+    await expect(automaticPushConfiguration('web_push_activity_sync_enabled')).resolves.toEqual({ enabled: kind === 'enabled', androidEnabled: false, publicKey: 'public-key' });
   });
+  it.each(['missing', 'off', 'main off', 'conditional', 'enabled'])('requires the Android flag and foundation independently of Web Push: %s', async kind => {
+    const parameters = {
+      web_push_enabled: { defaultValue: { value: kind === 'main off' ? 'false' : 'true' } },
+      android_push_activity_sync_enabled: kind === 'missing' ? undefined : {
+        defaultValue: { value: kind === 'off' ? 'false' : 'true' },
+        ...(kind === 'conditional' ? { conditionalValues: { beta: { value: 'true' } } } : {}),
+      },
+    };
+    mocks.template.mockResolvedValue({ parameters });
+    await expect(automaticPushConfiguration('web_push_activity_sync_enabled')).resolves.toEqual({
+      enabled: false, androidEnabled: kind === 'enabled', publicKey: '',
+    });
+  });
+
 });

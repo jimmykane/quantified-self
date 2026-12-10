@@ -1,4 +1,4 @@
-import { removeExpiredDevice } from './device-removal';
+import { removeExpiredAndroidDevice, removeExpiredDevice } from './device-removal';
 import { notificationExpiry } from './retention';
 import type { Firestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -92,13 +92,7 @@ export async function sendPushTest(
     const status = (error as { statusCode?: unknown } | null)?.statusCode;
     const code = (error as { code?: unknown } | null)?.code;
     if (registration.transport === 'android' && code === 'messaging/registration-token-not-registered') {
-      await deps.db.runTransaction(async tx => {
-        const guard = await getUserDeletionGuardStateInTransaction(deps.db, tx, uid);
-        const current = await tx.get(ref);
-        // Android registrations are leaves. An FCM error cannot remove a newer token.
-        if (!guard.shouldSkip && current.get('generation') === registration.saved.generation
-          && current.get('token') === registration.saved.token) tx.delete(ref);
-      });
+      await removeExpiredAndroidDevice(deps.db, uid, installationId, registration.saved, deps.now());
       deps.outcome('expired');
       return { status: 'subscription_expired' };
     }

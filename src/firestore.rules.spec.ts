@@ -234,6 +234,22 @@ describe('Firestore Security Rules', () => {
             await assertSucceeds(ref.delete());
             await assertFails(ref.update({ token, generation: id, updatedAt: serverTimestamp() }));
         });
+        it('allows explicit activity-alert consent and preserves it across token rotation', async () => {
+            const { deleteField, serverTimestamp } = await import('firebase/firestore');
+            const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
+            await assertSucceeds(ref.set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() }));
+            const activation = { activitySync: true, updatedAt: serverTimestamp() };
+            for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext(),
+                testEnv.authenticatedContext('android-owner', { impersonatedBy: 'admin' })]) {
+                await assertFails(context.firestore().doc(path).update(activation));
+            }
+            await assertFails(ref.update({ ...activation, token: token + '-rotated', generation: rotated }));
+            await assertSucceeds(ref.update(activation));
+            await assertFails(ref.update({ token: token + '-rotated', generation: rotated, activitySync: deleteField(), updatedAt: serverTimestamp() }));
+            await assertSucceeds(ref.update({ token: token + '-rotated', generation: rotated, updatedAt: serverTimestamp() }));
+            await assertSucceeds(ref.delete());
+            await assertSucceeds(ref.set({ schemaVersion: 1, generation: id, token, ...activation }));
+        });
         it('denies access by other accounts, impersonation, and anonymous clients', async () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const owner = testEnv.authenticatedContext('android-owner').firestore();
@@ -252,7 +268,7 @@ describe('Firestore Security Rules', () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
             const value = { schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() };
-            for (const invalid of [{ token: 'bad' }, { token: 'x'.repeat(4097) }, { uid: 'other' }, { updatedAt: new Date(0) }]) {
+            for (const invalid of [{ token: 'bad' }, { token: 'x'.repeat(4097) }, { uid: 'other' }, { updatedAt: new Date(0) }, { activitySync: 'true' }]) {
                 await assertFails(ref.set({ ...value, ...invalid }));
             }
             await testEnv.withSecurityRulesDisabled(async context => {
