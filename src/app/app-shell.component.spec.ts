@@ -1,7 +1,7 @@
 import { ActivitySendService } from './services/activity-send.service';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { DeferredLoadErrorComponent } from './components/shared/deferred-load-error/deferred-load-error.component';
-import { Component, OnDestroy, signal } from '@angular/core';
+import { Component, OnDestroy, input, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { APP_SHELL_HEADER_HEIGHT_PX, AppShellComponent } from './app-shell.component';
@@ -47,6 +47,7 @@ const navigationLifecycle = { created: vi.fn(), destroyed: vi.fn() };
 
 @Component({ selector: 'app-sidenav', template: '<button type="button">Navigation contents</button>', standalone: false })
 class NavigationContentsFixture implements OnDestroy {
+    readonly showAdminLink = input(false);
     constructor() { navigationLifecycle.created(); }
     ngOnDestroy() { navigationLifecycle.destroyed(); }
 }
@@ -1235,6 +1236,44 @@ describe('AppShellComponent', () => {
         resolveAdminLookup!(false);
         await Promise.resolve();
         privateFixture.destroy();
+    });
+
+    it('never forwards a slow Admin lookup from the previous account to the compact drawer', async () => {
+        TestBed.configureTestingModule({ deferBlockBehavior: DeferBlockBehavior.Manual });
+        const users = new Subject<any>();
+        mockAppAuthService.user$ = users.asObservable();
+        const roles = vi.mocked(TestBed.inject(AppUserService).isAdmin);
+        let resolveAdmin: (value: boolean) => void;
+        roles.mockReturnValueOnce(new Promise(resolve => { resolveAdmin = resolve; })).mockResolvedValue(false);
+        renderShellFixture();
+        const compact = signal(true);
+        component.isHandset = compact;
+        const ready = { acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true, hasSubscribedOnce: true, onboardingCompleted: true };
+        users.next({ ...ready, uid: 'admin' });
+        users.next({ ...ready, uid: 'regular' });
+        await Promise.resolve();
+        fixture.detectChanges();
+        const [block] = await fixture.getDeferBlocks();
+        await block.render(DeferBlockState.Complete);
+        const drawer = fixture.debugElement.query(By.directive(NavigationContentsFixture)).componentInstance as NavigationContentsFixture;
+        resolveAdmin!(true);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(drawer.showAdminLink()).toBe(false);
+
+        roles.mockResolvedValueOnce(true);
+        users.next({ ...ready, uid: 'admin' });
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(drawer.showAdminLink()).toBe(true);
+        compact.set(false);
+        fixture.detectChanges();
+        expect(drawer.showAdminLink()).toBe(false);
+
+        compact.set(true);
+        users.next(null);
+        fixture.detectChanges();
+        expect(drawer.showAdminLink()).toBe(false);
     });
 
     it('does not render a shell overlay while maintenance configuration is still resolving', () => {

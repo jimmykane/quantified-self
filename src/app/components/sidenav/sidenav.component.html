@@ -185,6 +185,14 @@
     <span>Subscription</span>
   </mat-list-item>
 
+  @if (showAdminLink()) {
+  <a mat-list-item class="sidenav-route-link" routerLink="/admin" routerLinkActive="active"
+    [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+    ariaCurrentWhenActive="page" (click)="sideNav.close()">
+    <mat-icon matListItemIcon aria-hidden="true">admin_panel_settings</mat-icon>
+    <span matListItemTitle>Admin</span>
+  </a>
+  }
   }
 
   <!-- Preferences Section -->

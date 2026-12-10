@@ -79,7 +79,7 @@
 
 /* Header Logo */
 mat-icon.header-logo {
-  margin-left: 16px;
+  margin: 0;
   width: 36px;
   height: 36px;
   font-size: 36px;
@@ -89,8 +89,6 @@ mat-icon.header-logo {
   align-self: center;
   /* Ensure it centers in the parent flex container */
   line-height: 1;
-  cursor: pointer;
-  /* Ensure resizing works */
 }
 
 /* Utilities */
@@ -152,6 +150,13 @@ nav button[mat-icon-button] {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
+}
+
+nav button.brand-link {
+  width: 36px;
+  min-width: 36px;
+  margin-inline-start: 16px;
+  flex-shrink: 0;
 }
 
 /* Admin button specific styling */
@@ -218,6 +223,11 @@ nav button.hamburger-link {
     line-height: 1;
   }
 
+  nav button.brand-link {
+    width: 40px;
+    min-width: 40px;
+  }
+
   mat-icon.header-logo {
     width: 40px;
     height: 40px;
@@ -228,9 +238,8 @@ nav button.hamburger-link {
 
 @include bp.max-480 {
   .custom-header { padding-inline: 8px; }
-  .right { margin-left: 4px; }
   nav button.hamburger-link { margin-right: 4px; }
-  mat-icon.header-logo { margin-left: 4px; }
+  nav button.brand-link { margin-inline-start: 4px; }
 }
 
 /* Dark Theme Overrides */

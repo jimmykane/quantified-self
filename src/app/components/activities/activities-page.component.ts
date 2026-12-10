@@ -19,6 +19,7 @@ import { ACTIVITY_EXPLORER_PERIODS, activityExplorerDateRange, activityExplorerS
 import { getActivityTypeFamilyFilterOptions } from '../../helpers/activity-type-family-filter.helper';
 import { ActivityFilterPickerComponent, type ActivityFilterPickerOption } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { MergedActivitiesToggleComponent } from '../shared/merged-activities-toggle/merged-activities-toggle.component';
+import { UploadActivitiesComponent } from '../upload/upload-activities/upload-activities.component';
 import { isNormalActivityEvent } from '../../helpers/normal-activity-event.helper';
 import type { EventTableEventsChange } from '../event-table/event.table.component';
 import { ConfirmationDialogComponent, type ConfirmationDialogData } from '../confirmation-dialog/confirmation-dialog.component';
@@ -35,7 +36,7 @@ import { activityDateRangeAnchor, activityRangeDates, currentActivityDateRange, 
 @Component({
   selector: 'app-activities-page',
   standalone: true,
-  imports: [SharedModule, EventTableModule, ActivityFilterPickerComponent, MergedActivitiesToggleComponent],
+  imports: [SharedModule, EventTableModule, ActivityFilterPickerComponent, MergedActivitiesToggleComponent, UploadActivitiesComponent],
   templateUrl: './activities-page.component.html',
   styleUrls: ['./activities-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,6 +55,7 @@ export class ActivitiesPageComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly dateFilter = viewChild<TableDateFilterComponent<ActivityExplorerPeriod>>(TableDateFilterComponent);
+  private readonly uploadAction = viewChild(UploadActivitiesComponent);
   private readonly localDayStartMs = signal(new Date().setHours(0, 0, 0, 0));
   private readonly calendarTimeZone = signal(Intl.DateTimeFormat().resolvedOptions().timeZone);
   private owner: FirebaseUserType | null = null;
@@ -476,6 +478,7 @@ export class ActivitiesPageComponent implements OnInit {
     if (!this.user() || this.loading() || this.catalogLoading()) return;
     this.haptics.selection();
     void this.loadCatalog(true);
+    this.refreshUploadAllowance();
     this.loadHistory(true);
   }
 
@@ -501,6 +504,13 @@ export class ActivitiesPageComponent implements OnInit {
       }
       return event;
     }));
+    if (deleted.size) this.refreshUploadAllowance();
+  }
+
+  private refreshUploadAllowance(): void {
+    void this.uploadAction()?.calculateRemainingUploads().catch(error => {
+      this.logger.warn('[ActivitiesPage] Could not refresh the upload allowance', error);
+    });
   }
 
   private isCurrent(generation: number, userID: string): boolean {

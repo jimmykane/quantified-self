@@ -1,5 +1,5 @@
 <ng-container *ngIf="hasProAccess || (uploadCount !== null && uploadLimit !== null && uploadCount < uploadLimit)">
-  <button mat-flat-button (drop)="getFiles($event);" (click)="inputFile.click()"
+  <button mat-flat-button type="button" (drop)="getFiles($event)" (click)="openPicker(inputFile)"
     (dragenter)="handleDragEnter($event)"
     (dragover)="handleDragOver($event)"
     (dragleave)="handleDragLeave($event)"
@@ -44,4 +44,4 @@
   </span>
 </a>
 <input #inputFile type="file" accept=".json, .tcx, .fit, .gpx, .sml" multiple style="display: none;"
-  (change)="getFiles($event)" />
+  (change)="getFiles($event, pickerTapFeedback)" />

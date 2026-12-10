@@ -4,6 +4,10 @@
       [disabled]="loading() || catalogLoading() || !user()">
       <mat-icon>refresh</mat-icon>
     </button>
+    @if (user(); as currentUser) {
+      <app-upload-activities pageHeaderActions [user]="currentUser" [promptAction]="true"
+        [showUploadIcon]="true" uploadLabel="Upload" [showRemainingCountWithCustomLabel]="true" [pickerTapFeedback]="true" />
+    }
   </app-page-header>
 
   @if (user()) {

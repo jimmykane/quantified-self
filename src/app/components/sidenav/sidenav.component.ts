@@ -1,5 +1,5 @@
 import { isAndroidBeta } from 'app/firebase/android-beta';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EventInterface } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -24,6 +24,7 @@ import { getAssistantRequestLimitForRole } from '@shared/limits';
 })
 export class SideNavComponent {
   readonly androidBeta = isAndroidBeta;
+  readonly showAdminLink = input(false);
 
   public events: EventInterface[] = [];
   public appVersion = environment.appVersion;

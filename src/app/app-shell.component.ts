@@ -153,7 +153,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public dialog = inject(MatDialog);
   public maintenanceMode = this.remoteConfigService.maintenanceMode;
   public maintenanceMessage = this.remoteConfigService.maintenanceMessage;
-  public isAdminUser = false;
+  public readonly isAdminUser = signal(false);
+  private adminLookupVersion = 0;
   public currentTheme$: Observable<AppThemes> = this.themeService.getAppTheme();
   private readonly headerHiddenSignal = signal(false);
   private readonly platformId = inject(PLATFORM_ID);
@@ -354,6 +355,11 @@ export class AppShellComponent implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: async user => {
+          const adminLookupVersion = ++this.adminLookupVersion;
+          if (user?.uid !== this.currentUser?.uid) {
+            this.isAdminUser.set(false);
+            this.whatsNewService.setAdminMode(false);
+          }
           this.localeService.reconcileAccountPreference(user);
           this.authState = !!user;
           if (this.renderPublicShellWhileAuthPendingSignal()) {
@@ -369,20 +375,16 @@ export class AppShellComponent implements OnInit, OnDestroy {
               this.finishStartupIfReady();
             }
           }
-          // Check admin status when user is authenticated
-          if (user) {
-            try {
-              this.isAdminUser = await this.userService.isAdmin();
-              this.whatsNewService.setAdminMode(this.isAdminUser);
-            } catch {
-              this.isAdminUser = false;
-              this.whatsNewService.setAdminMode(false);
-            }
-          } else {
-            this.isAdminUser = false;
-            this.whatsNewService.setAdminMode(false);
+          if (!user) return;
+          let isAdmin = false;
+          try {
+            isAdmin = await this.userService.isAdmin();
+          } catch {
+            // Failed role checks keep Admin hidden.
           }
-
+          if (this.destroyRef.destroyed || adminLookupVersion !== this.adminLookupVersion) return;
+          this.isAdminUser.set(isAdmin);
+          this.whatsNewService.setAdminMode(isAdmin);
         },
         error: () => this.showStartupRecovery('user-stream-error'),
         complete: () => this.showStartupRecovery('user-stream-completed'),
