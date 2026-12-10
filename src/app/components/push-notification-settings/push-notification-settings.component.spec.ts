@@ -49,6 +49,25 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('This device is still registered.');
   });
+  it('can retry enabling a retained browser registration without disabling it first', async () => {
+    push.state.set('unavailable');
+    push.registered.set(true);
+    push.canDisable.set(true);
+    push.unavailableReason.set('Could not check this device. Enable this device to retry.');
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    const enable = buttons.find(button => button.textContent.includes('Enable on this device'));
+    const disable = buttons.find(button => button.textContent.includes('Disable on this device'));
+    expect(enable?.disabled).toBe(false);
+    expect(disable?.disabled).toBe(false);
+    enable!.click();
+    expect(push.enable).toHaveBeenCalledOnce();
+    await fixture.whenStable();
+    expect(push.disable).not.toHaveBeenCalled();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
+  });
   it('renders the default-on category and keeps its saved state while a change is pending or fails', async () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
     const toggle = fixture.debugElement.query(By.css('mat-slide-toggle')).componentInstance;

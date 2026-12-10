@@ -33,6 +33,11 @@ export class NotificationDeviceControlsComponent {
   readonly operation = computed(() => this.pending() || this.push.operation());
   readonly busy = computed(() => !!this.operation() || this.deviceListBusy());
   readonly canRefresh = computed(() => this.push.state() === 'unavailable' && !this.push.canEnable());
+  readonly showEnable = computed(() => {
+    const state = this.push.state();
+    return this.operation() === 'enable' || this.push.canEnable()
+      || (!this.showDisable() && state !== 'enabled' && state !== 'denied' && state !== 'install-required');
+  });
   readonly showDisable = computed(() => this.push.registered() || (this.android && this.push.canDisable())
     || this.operation() === 'disable');
   readonly status = computed(() => {
