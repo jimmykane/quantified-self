@@ -96,6 +96,29 @@ describe('one shared notification worker', () => {
     expect(secret).not.toHaveBeenCalled();
     expect(webpush.sendNotification).not.toHaveBeenCalled();
   });
+  it.each(['invalid', 'mismatched'])('still sends Android activity alerts with an %s browser signing key', async issue => {
+    const pair = webpush.generateVAPIDKeys();
+    vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value').mockReturnValue(
+      issue === 'invalid' ? 'synthetic-invalid-secret' : JSON.stringify(pair),
+    );
+    vi.mocked(automaticPushConfiguration).mockResolvedValue({
+      enabled: true, androidEnabled: true, publicKey: webpush.generateVAPIDKeys().publicKey,
+    });
+    const registration = { schemaVersion: 1 as const, generation: 'generation', token: 'synthetic_android_token_for_test' };
+    const installationId = '00000000-0000-4000-8000-000000000001';
+    const deps = pushDependencies('activity');
+
+    await expect(deps.configuration()).resolves.toMatchObject({ enabled: false, androidEnabled: true });
+    await expect(deps.send({ endpoint: 'https://web.push.apple.com/synthetic' } as never, 'payload'))
+      .rejects.toThrow('Notifications unavailable.');
+    await deps.sendAndroid!(registration, installationId, [{ eventID: 'activity' } as never]);
+
+    expect(mocks.fcm).toHaveBeenCalledOnce();
+    expect(webpush.sendNotification).not.toHaveBeenCalled();
+    expect(mocks.log).toHaveBeenCalledExactlyOnceWith('[ActivitySyncPush]', {
+      telemetryVersion: 1, phase: 'send', outcome: 'failed', reason: 'browser_signing_key_unavailable',
+    });
+  });
   it('passes the shortened Morning check-in expiry to Web Push and Windows', async () => {
     const pair = webpush.generateVAPIDKeys();
     vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value').mockReturnValue(JSON.stringify(pair));

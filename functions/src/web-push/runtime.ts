@@ -31,8 +31,17 @@ export function pushDependencies(type: PushType, db = getFirestore()): ActivityP
       throw error;
     });
     if (setting.enabled) {
-      pair = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
-      if (pair.publicKey !== setting.publicKey) throw new Error('Notification key mismatch.');
+      try {
+        const candidate = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
+        if (candidate.publicKey !== setting.publicKey) throw new Error('Notification key mismatch.');
+        pair = candidate;
+      } catch (error) {
+        if (type !== 'activity' || !setting.androidEnabled) throw error;
+        // Report the browser configuration failure once per sweep while FCM remains usable.
+        logger.error(`[${marker}]`, { telemetryVersion: 1, phase: 'send', outcome: 'failed',
+          reason: 'browser_signing_key_unavailable' });
+        return { ...setting, enabled: false };
+      }
     }
     return setting;
   })();

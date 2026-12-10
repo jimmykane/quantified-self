@@ -517,7 +517,9 @@ Deploy the revised Firestore Rules and activity sender plus the workers that adm
 permission and that the existing activity sender health policy receives the same fixed outcome and heartbeat events
 for both transports. Build and distribute the signed APK. Set the unconditional Remote Config default
 `android_push_activity_sync_enabled=true` only for the authorized rollout. `web_push_enabled` is the shared
-foundation switch. The web activity flag and VAPID key govern browser delivery. Pause Android activity admission
+foundation switch. The web activity flag and VAPID key govern browser delivery. An invalid or mismatched
+VAPID key logs an activity sender failure and suspends the browser side of that sweep while FCM continues.
+Pause Android activity admission
 and delivery by setting the Android flag false.
 
 ```bash
