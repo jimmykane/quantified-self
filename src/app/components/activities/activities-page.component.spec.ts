@@ -43,11 +43,11 @@ import { EventTableModule } from '../../modules/event-table.module';
 import { EventTableComponent, type EventTableEventsChange } from '../event-table/event.table.component';
 import { EventTableActionsComponent } from '../event-table/actions/event.table.actions.component';
 import { EventActionsComponent } from '../event-actions/event.actions.component';
+import { AndroidWorkspaceResume } from '../../helpers/android-workspace-resume.helper';
+import * as androidWebView from '../../helpers/android-webview.helper';
 import { ActivitiesPageComponent } from './activities-page.component';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
-import { AndroidWorkspaceResume } from '../../helpers/android-workspace-resume.helper';
-import * as androidWebView from '../../helpers/android-webview.helper';
 
 @Component({ selector: 'app-event-table', standalone: true, template: '<ng-content select="[event-table-filters]"></ng-content><ng-content select="[event-table-active-filters]"></ng-content>' })
 class EventTableStub {
