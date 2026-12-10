@@ -1,6 +1,6 @@
 <p role="status" aria-live="polite">{{ status() }}</p>
 <div class="notification-actions">
-  @if (operation() === 'enable' || (push.state() !== 'enabled' && !showDisable() && push.state() !== 'denied' && push.state() !== 'install-required')) {
+  @if (showEnable()) {
     <button mat-stroked-button type="button" [disabled]="!push.canEnable() || busy()" (click)="act('enable')">
       <span class="notification-button-content">@if (operation() === 'enable') { <mat-spinner diameter="20" aria-label="Enabling notifications" /> } @else { <mat-icon aria-hidden="true">notifications</mat-icon> }<span>Enable on this device</span></span>
     </button>
