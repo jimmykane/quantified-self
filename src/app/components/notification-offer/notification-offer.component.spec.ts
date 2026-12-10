@@ -17,19 +17,21 @@ import { ANDROID_NOTIFICATION_DEVICE } from '../notification-device-controls/not
 const push = { state: signal('disabled'), operation: signal<string | null>(null), canEnable: signal(true), canInvite: signal(true), canDisable: signal(false),
   unavailableReason: signal(''), message: signal(''), registered: signal(false),
   enable: vi.fn(), disable: vi.fn(), refreshRegistration: vi.fn() };
-const androidPush = { ...push, state: signal('disabled'), canEnable: signal(true), enable: vi.fn() };
-const invitation = { uid: signal<string | null>('owner'), due: signal(true), saving: signal(false), choose: vi.fn() };
+const androidPush = { ...push, state: signal('disabled'), canEnable: signal(true), canInvite: signal(true),
+  canEnableActivitySync: signal(false), activitySyncEnabled: signal(false), enableActivitySync: vi.fn(), enable: vi.fn() };
+const invitation = { uid: signal<string | null>('owner'), due: signal(true), dueForAndroid: signal(true), saving: signal(false), choose: vi.fn() };
 const preferences = { isEnabled: vi.fn(), setEnabled: vi.fn() };
-const config = { webPushActivitySyncEnabled: signal(true) };
+const config = { webPushActivitySyncEnabled: signal(true), androidActivitySyncEnabled: signal(false) };
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 beforeEach(async () => {
   vi.clearAllMocks(); androidPush.state.set('disabled'); androidPush.canEnable.set(true);
-  androidPush.enable.mockResolvedValue(true); push.registered.set(false); push.state.set('disabled'); push.operation.set(null); push.canEnable.set(true); push.canInvite.set(true);
+  androidPush.enable.mockResolvedValue(true); androidPush.canInvite.set(true); androidPush.canEnableActivitySync.set(false);
+  androidPush.activitySyncEnabled.set(false); androidPush.enableActivitySync.mockResolvedValue(true); push.registered.set(false); push.state.set('disabled'); push.operation.set(null); push.canEnable.set(true); push.canInvite.set(true);
   push.enable.mockResolvedValue(undefined); push.disable.mockResolvedValue(undefined); push.refreshRegistration.mockResolvedValue(undefined);
   push.canDisable.set(false); push.unavailableReason.set('');
-  invitation.uid.set('owner'); invitation.due.set(true); invitation.saving.set(false);
+  invitation.uid.set('owner'); invitation.due.set(true); invitation.dueForAndroid.set(true); invitation.saving.set(false);
   invitation.choose.mockResolvedValue(true);
-  preferences.isEnabled.mockReturnValue(true); config.webPushActivitySyncEnabled.set(true);
+  preferences.isEnabled.mockReturnValue(true); config.webPushActivitySyncEnabled.set(true); config.androidActivitySyncEnabled.set(false);
   await TestBed.configureTestingModule({ imports: [NotificationOfferComponent], providers: [provideRouter([]), provideNoopAnimations(),
     { provide: AppPushService, useValue: push }, { provide: AppNotificationInvitationService, useValue: invitation },
     { provide: AppNotificationPreferencesService, useValue: preferences }, { provide: AppRemoteConfigService, useValue: config },
@@ -79,6 +81,40 @@ describe('notification discovery surfaces', () => {
     expect(fixture.nativeElement.textContent).toContain('Allow them in Android app settings');
     expect(button(fixture, 'Enable on this device')).toBeUndefined();
   });
+  it('offers the one-time Android activity upgrade from the permanent device control', async () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
+    androidPush.state.set('enabled'); androidPush.canEnable.set(false); androidPush.canEnableActivitySync.set(true);
+    const fixture = render();
+    expect(fixture.nativeElement.textContent).toContain('Test notifications are enabled');
+    button(fixture, 'Enable activity alerts').click();
+    await fixture.whenStable();
+    expect(androidPush.enableActivitySync).toHaveBeenCalledOnce();
+    expect(androidPush.enable).not.toHaveBeenCalled();
+  });
+
+  it('uses the native Dashboard offer after rollout even if the browser invitation was resolved', async () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
+    invitation.due.set(false); config.webPushActivitySyncEnabled.set(false);
+    const fixture = render('dashboard');
+    expect(fixture.nativeElement.querySelector('app-dashboard-action-prompt')).toBeNull();
+    config.androidActivitySyncEnabled.set(true); fixture.detectChanges();
+    button(fixture, 'Not now').click(); await fixture.whenStable();
+    expect(invitation.choose).toHaveBeenCalledWith('snoozed', 'owner', 'android');
+    expect(androidPush.enable).not.toHaveBeenCalled();
+    button(fixture, 'Enable on this device').click();
+    expect(androidPush.enable).toHaveBeenCalledOnce();
+    expect(push.enable).not.toHaveBeenCalled();
+    await fixture.whenStable();
+  });
+
+  it('respects account-wide dismissal on Android', () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
+    config.androidActivitySyncEnabled.set(true); invitation.dueForAndroid.set(false);
+    const fixture = render('dashboard');
+    expect(button(fixture, 'Enable on this device')).toBeUndefined();
+    expect(androidPush.enable).not.toHaveBeenCalled();
+  });
+
   it('keeps availability retry separate from permission and category writes', async () => {
     push.state.set('unavailable'); push.canEnable.set(false);
     const fixture = render();

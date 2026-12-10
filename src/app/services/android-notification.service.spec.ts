@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Auth, user } from 'app/firebase/auth';
 import { Firestore, getDocFromServer, runTransaction } from 'app/firebase/firestore';
-import { ANDROID_PUSH_TEST_KIND } from '@shared/android-push';
+import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_PUSH_TEST_KIND } from '@shared/android-push';
 import { AndroidNotificationService } from './android-notification.service';
 import { AppFunctionsService } from './app.functions.service';
 import { AppRemoteConfigService } from './app.remote-config.service';
@@ -64,13 +64,14 @@ function setup() {
   const functions = { call: vi.fn().mockResolvedValue({ data: { status: 'accepted' } }) };
   const router = { navigated: true, events: new Subject(), navigateByUrl: vi.fn().mockResolvedValue(true) };
   const uuid = vi.fn().mockReturnValueOnce(installationId).mockReturnValueOnce(generation).mockReturnValue(rotated);
+  const activitySync = signal(false);
   TestBed.configureTestingModule({ providers: [
     { provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
     { provide: Router, useValue: router }, { provide: AppFunctionsService, useValue: functions },
-    { provide: AppRemoteConfigService, useValue: { androidPushEnabled: signal(true) } },
+    { provide: AppRemoteConfigService, useValue: { androidPushEnabled: signal(true), androidActivitySyncEnabled: activitySync } },
     { provide: BrowserCompatibilityService, useValue: { createRandomUUID: uuid } },
   ] });
-  return { records, owner, auth, owners, transaction, native, push, functions, router, listeners, removeListener,
+  return { activitySync, records, owner, auth, owners, transaction, native, push, functions, router, listeners, removeListener,
     service: () => TestBed.inject(AndroidNotificationService), cleanup: () => TestBed.inject(AuthSessionCleanupService) };
 }
 
@@ -102,6 +103,38 @@ describe('Android notification registration', () => {
     expect(await service.sendTest()).toBe(true);
     expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('sendTestPushNotification',
       { transport: 'android', installationId }, { canExecute: expect.any(Function) });
+  });
+
+  it('invites an unasked installation and registers activity consent only after a permission gesture', async () => {
+    const h = setup();
+    h.activitySync.set(true);
+    h.push.checkPermissions.mockResolvedValue({ receive: 'prompt' });
+    const service = h.service();
+    await vi.waitFor(() => expect(service.canInvite()).toBe(true));
+    expect(h.push.requestPermissions).not.toHaveBeenCalled();
+    expect(h.records.size).toBe(0);
+    h.push.checkPermissions.mockResolvedValue({ receive: 'granted' });
+    expect(await service.enable()).toBe(true);
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_ACTIVITY_SYNC_CHANNEL }));
+    expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
+    expect(service.activitySyncEnabled()).toBe(true);
+    expect(service.canInvite()).toBe(false);
+  });
+
+  it('requires explicit upgrade for an existing test-only registration with no new permission prompt', async () => {
+    const h = setup();
+    retain();
+    h.records.set(path, saved);
+    h.activitySync.set(true);
+    const service = h.service();
+    await vi.waitFor(() => expect(service.canEnableActivitySync()).toBe(true));
+    expect(service.canInvite()).toBe(false);
+    expect(h.transaction.set).not.toHaveBeenCalled();
+    expect(h.transaction.update).not.toHaveBeenCalled();
+    expect(await service.enableActivitySync()).toBe(true);
+    expect(h.push.requestPermissions).not.toHaveBeenCalled();
+    expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
+    expect(service.activitySyncEnabled()).toBe(true);
   });
 
   it('leaves no registration after permission denial', async () => {
@@ -155,6 +188,29 @@ describe('Android notification registration', () => {
     h.native.revokeNotificationToken.mockResolvedValue(undefined);
     await service.refreshRegistration(); await service.refreshRegistration();
     expect(service.canEnable()).toBe(true);
+  });
+
+  it('waits for initial routing before opening a single or grouped activity alert', async () => {
+    const h = setup();
+    retain();
+    h.records.set(path, { ...saved, activitySync: true });
+    h.router.navigated = false;
+    const service = h.service();
+    await vi.waitFor(() => expect(service.state()).toBe('enabled'));
+    const tap = (device: string, eventId?: string) => h.listeners.get('pushNotificationActionPerformed')?.({
+      actionId: 'tap', notification: { data: { kind: ANDROID_ACTIVITY_SYNC_KIND, installationId: device, eventId } },
+    });
+    tap(rotated, 'other');
+    tap(installationId, '../settings');
+    tap(installationId, 'activity #1');
+    await Promise.resolve();
+    expect(h.router.navigateByUrl).not.toHaveBeenCalled();
+    h.router.navigated = true;
+    h.router.events.next(new NavigationEnd(1, '/', '/activities'));
+    await vi.waitFor(() => expect(h.router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/user/owner/event/activity%20%231'));
+    tap(installationId);
+    await vi.waitFor(() => expect(h.router.navigateByUrl).toHaveBeenLastCalledWith('/activities'));
+    expect(h.router.navigateByUrl).toHaveBeenCalledTimes(2);
   });
 
   it('routes a notification tap only for the current consenting installation', async () => {

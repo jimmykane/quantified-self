@@ -11,10 +11,11 @@ import { sendDeliveryNotification } from './delivery-service';
 import { sendTrainingNotification } from './training-service';
 import { automaticPushConfiguration } from './history-consent';
 import { pushDependencies } from './runtime';
-const mocks = vi.hoisted(() => ({ get: vi.fn(), log: vi.fn(), warn: vi.fn(), limit: vi.fn(), select: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), log: vi.fn(), warn: vi.fn(), fcm: vi.fn().mockResolvedValue('synthetic-message'), limit: vi.fn(), select: vi.fn() }));
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({ collectionGroup: () => ({ where: () => ({ orderBy: () => ({
   limit: (limit: number) => { mocks.limit(limit); return { select: (...fields: string[]) => { mocks.select(fields); return { get: mocks.get }; } }; },
 }) }) }) }) }));
+vi.mock('firebase-admin/messaging', () => ({ getMessaging: () => ({ send: mocks.fcm }) }));
 vi.mock('firebase-functions/logger', () => ({ info: mocks.log, error: mocks.log, warn: mocks.warn }));
 vi.mock('./history-consent', () => ({ automaticPushConfiguration: vi.fn() }));
 vi.mock('./delivery-service', () => ({ sendDeliveryNotification: vi.fn() }));
@@ -80,6 +81,20 @@ describe('one shared notification worker', () => {
     mocks.get.mockResolvedValueOnce({ docs: [{ ref: { path: 'users/owner/pushState/activitySync' } }] });
     vi.mocked(sendActivityNotification).mockImplementation(async (_uid, deps) => { expect((await deps.configuration()).enabled).toBe(false); });
     await run(); expect(secret).not.toHaveBeenCalled(); expect(webpush.sendNotification).not.toHaveBeenCalled();
+  });
+  it('sends Android activity alerts through FCM without reading the browser signing key when only Android is enabled', async () => {
+    const secret = vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value');
+    vi.mocked(automaticPushConfiguration).mockResolvedValue({ enabled: false, androidEnabled: true, publicKey: '' });
+    const registration = { schemaVersion: 1 as const, generation: 'generation', token: 'synthetic_android_token_for_test' };
+    const installationId = '00000000-0000-4000-8000-000000000001';
+    await pushDependencies('activity').sendAndroid!(registration, installationId, [{ eventID: 'activity' } as never]);
+    expect(mocks.fcm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: registration.token,
+      data: { kind: 'qs-android-activity-sync', installationId, eventId: 'activity' },
+      android: expect.objectContaining({ notification: { channelId: 'qs-activity-sync', tag: 'qs-activity-sync' } }),
+    }));
+    expect(secret).not.toHaveBeenCalled();
+    expect(webpush.sendNotification).not.toHaveBeenCalled();
   });
   it('passes the shortened Morning check-in expiry to Web Push and Windows', async () => {
     const pair = webpush.generateVAPIDKeys();

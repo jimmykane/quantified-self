@@ -10,6 +10,15 @@
       <span class="notification-button-content">@if (operation() === 'disable') { <mat-spinner diameter="20" aria-label="Disabling notifications" /> } @else { <mat-icon aria-hidden="true">notifications_off</mat-icon> }<span>Disable on this device</span></span>
     </button>
   }
+  @if (canEnableActivitySync() || operation() === 'activity') {
+    <button mat-stroked-button type="button" [disabled]="busy()" (click)="act('activity')">
+      <span class="notification-button-content">
+        @if (operation() === 'activity') { <mat-spinner diameter="20" aria-label="Enabling activity alerts" /> }
+        @else { <mat-icon aria-hidden="true">notifications</mat-icon> }
+        <span>Enable activity alerts</span>
+      </span>
+    </button>
+  }
   @if (showTest()) {
     <button mat-stroked-button type="button" [disabled]="!push.canTest() || busy()" (click)="act('test')">
       <span class="notification-button-content">@if (operation() === 'test') { <mat-spinner diameter="20" aria-label="Sending test notification" /> } @else { <mat-icon aria-hidden="true">send</mat-icon> }<span>Send test notification</span></span>

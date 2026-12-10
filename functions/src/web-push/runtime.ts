@@ -1,6 +1,7 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import webpush from 'web-push';
+import { androidActivityNotificationMessage } from './activity-policy';
 import { SECRET_PARAMS } from '../secrets';
 import { automaticPushConfiguration } from './history-consent';
 import { parseVapidKeyPair } from './vapid';
@@ -45,6 +46,13 @@ export function pushDependencies(type: PushType, db = getFirestore()): ActivityP
           ? { headers: { 'X-WNS-Type': 'wns/raw', 'X-WNS-TTL': String(ttlSeconds) } } : {}),
       });
     },
+    ...(type === 'activity' ? {
+      sendAndroid: async (registration, installationId, entries) => {
+        if (!(await configuration()).androidEnabled) throw new Error('Android activity notifications unavailable.');
+        const { getMessaging } = await import('firebase-admin/messaging');
+        return getMessaging().send(androidActivityNotificationMessage(registration, installationId, entries));
+      },
+    } satisfies Pick<ActivityPushDependencies, 'sendAndroid'> : {}),
     outcome: outcome => logger[outcome === 'failed' ? 'error' : 'info'](`[${marker}]`, { telemetryVersion: 1, phase: 'send', outcome }),
   };
 }

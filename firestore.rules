@@ -89,7 +89,8 @@ service cloud.firestore {
           return mayManageAndroidDevice() && mayWriteAccount(userID)
             && exists(/databases/$(database)/documents/users/$(userID))
             && validId(installationID) && validId(d.generation)
-            && d.keys().hasOnly(['schemaVersion', 'generation', 'token', 'updatedAt'])
+            && d.keys().hasOnly(['schemaVersion', 'generation', 'token', 'updatedAt', 'activitySync'])
+            && (!('activitySync' in d) || d.activitySync == true)
             && d.schemaVersion == 1
             && d.token is string && d.token.size() >= 32 && d.token.size() <= 4096
             && d.token.matches('^[A-Za-z0-9:_-]+$')
@@ -98,8 +99,16 @@ service cloud.firestore {
         allow get, delete: if mayManageAndroidDevice();
         allow list: if mayManageAndroidDevice() && request.query.limit != null && request.query.limit <= 26;
         allow create: if validAndroidDevice();
-        allow update: if validAndroidDevice() && request.resource.data.generation != resource.data.generation
-          && request.resource.data.token != resource.data.token;
+        function validAndroidDeviceUpdate() {
+          let current = resource.data;
+          let next = request.resource.data;
+          let rotatesToken = next.generation != current.generation && next.token != current.token
+            && next.get('activitySync', false) == current.get('activitySync', false);
+          let enablesActivitySync = next.generation == current.generation && next.token == current.token
+            && next.get('activitySync', false) && !current.get('activitySync', false);
+          return rotatesToken || enablesActivitySync;
+        }
+        allow update: if validAndroidDevice() && validAndroidDeviceUpdate();
         match /{descendants=**} { allow read, write: if false; }
       }
       match /pushState/{document=**} { allow read, write: if false; }

@@ -1,4 +1,6 @@
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import type { Message } from 'firebase-admin/messaging';
+import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, type AndroidPushRegistration } from '../../../shared/android-push';
 import { isAutomaticPushOrigin } from '../../../shared/web-push';
 import type { ServiceConnectionMetaFields } from '../../../shared/service-connection';
 
@@ -49,14 +51,30 @@ export function liveActivitySource(uid: string, candidate: ActivityPushCandidate
   return true;
 }
 
+function activityNotificationBody(count: number): string {
+  return count === 1 ? 'A new activity has synced. Open Quantified Self to view it.'
+    : `${count} new activities have synced. Open Quantified Self to view them.`;
+}
+
 export function activityNotificationPayload(origin: string, uid: string, entries: readonly ActivityPushEntry[]) {
   if (!isAutomaticPushOrigin(origin) || !entries.length) throw new Error('Invalid activity notification.');
   const path = entries.length === 1
     ? `/user/${encodeURIComponent(uid)}/event/${encodeURIComponent(entries[0].eventID)}` : '/activities';
   return { web_push: 8030, notification: { title: 'Quantified Self',
-    body: entries.length === 1 ? 'A new activity has synced. Open Quantified Self to view it.' : `${entries.length} new activities have synced. Open Quantified Self to view them.`,
+    body: activityNotificationBody(entries.length),
     // Renew attention for each permitted batch; admission and sending enforce grouping, deduplication and rate limits.
     tag: 'qs-activity-sync', renotify: true, icon: `${origin}/assets/favicons/android-chrome-192x192.png`, navigate: origin + path,
     data: { onActionClick: { default: { operation: 'openWindow', url: path } } },
   } };
+}
+
+export function androidActivityNotificationMessage(registration: AndroidPushRegistration, installationId: string,
+  entries: readonly ActivityPushEntry[]): Message {
+  return {
+    token: registration.token,
+    notification: { title: 'Quantified Self', body: activityNotificationBody(entries.length) },
+    data: { kind: ANDROID_ACTIVITY_SYNC_KIND, installationId, ...(entries.length === 1 ? { eventId: entries[0].eventID } : {}) },
+    android: { ttl: ACTIVITY_PUSH.batchExpiryMs, priority: 'high',
+      notification: { channelId: ANDROID_ACTIVITY_SYNC_CHANNEL, tag: ANDROID_ACTIVITY_SYNC_CHANNEL } },
+  };
 }
