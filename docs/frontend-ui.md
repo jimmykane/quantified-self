@@ -576,11 +576,11 @@ and saves on selection. Theme writes are ordered for the signed-in account. The 
 the app toolbar shows theme and form saves. Sections and form controls stay editable during saves, and edits made after
 submission stay in the draft. A saved regional format waits for a clean draft before reloading. Save changes blocks
 duplicate submits, and account deletion waits for saves to settle. The overview is inert during account deletion.
-The sticky Save changes bar appears only while the form is dirty or saving and applies edited fields across sections. It remains
-available across section switches, uses the theme surface and safe-area padding, and reports failures without discarding edits.
+The sticky Save changes bar appears while the form is dirty or saving and briefly confirms a successful save. It applies
+edited fields across sections, remains available across section switches, and uses the theme surface and safe-area padding.
+Save failures appear in the same bar and keep the draft available for retry.
 On phones the footer surface spans the viewport, with the status and the label-only button aligned to the Settings gutters.
 Long statuses wrap above the action when they need more space. The desktop footer stays within the Settings column.
-Save notifications appear above the footer so an immediate retry or another edit can use the button.
 The settings write merges edited fields to preserve other preferences saved concurrently. Presets edit their full unit bundle,
 and coupled fields such as event chart line continuity are saved together.
 Pristine implicit submits are ignored. Section summaries follow staged form values (including disabled consent fields),

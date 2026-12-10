@@ -1,5 +1,6 @@
 <div class="settings-container">
-  @let showSaveBar = userSettingsFormGroup.dirty || isSaving;
+  @let notice = saveNotice();
+  @let showSaveBar = userSettingsFormGroup.dirty || isSaving || !!notice;
   <main class="settings-content" [class.settings-content--has-save-bar]="showSaveBar"
     aria-labelledby="settings-page-title">
     <app-loading-overlay
@@ -106,6 +107,7 @@
             @if (isSaving) { Saving changes… }
             @else if (errorSaving) { {{ errorSaving }} }
             @else if (userSettingsFormGroup.invalid) { Check the highlighted settings }
+            @else if (notice) { {{ notice }} }
             @else { Unsaved changes }
           </span>
           <button mat-flat-button type="submit" class="qs-mat-primary"
