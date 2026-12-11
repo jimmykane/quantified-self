@@ -216,7 +216,8 @@ describe('COROS production FIT preparation', () => {
     },
   );
 
-  it.each([[4, 14, 0, 0], [4, 20, 10, 20], [18, 0, 0, 0], [18, undefined, 0, 0], [33, 0, 0, 0], [33, undefined, 0, 0]] as const)(
+  it.each([[4, 14, 0, 0], [4, 20, 10, 20], [18, 0, 0, 0], [18, undefined, 0, 0],
+    [33, 0, 0, 0], [33, undefined, 0, 0], [86, 0, 0, 0], [86, undefined, 0, 0]] as const)(
     'maps single-session %i/%s to %i/%i while preserving every other field', (sport, subSport, targetSport, targetSubSport) => {
       for (const withGPS of [false, true]) for (const bigEndian of [false, true]) {
         const input = fixture({ sport, subSport, withSubSport: subSport !== undefined,
@@ -243,7 +244,7 @@ describe('COROS production FIT preparation', () => {
   );
 
   it.each([[4, 14, 'indoor_rowing_to_generic'], [4, 20, 'fitness_equipment_strength_to_training'], [18, 0, 'single_session_multisport_to_generic'],
-    [33, 0, 'ice_skating_to_generic']] as const)(
+    [33, 0, 'ice_skating_to_generic'], [86, 0, 'mobility_to_generic']] as const)(
     'logs only the fixed new category label for %i/%i', (sport, subSport, mapping) => {
       vi.mocked(logger.info).mockClear();
       prepareCOROSActivityFITUpload(fixture({ sport, subSport, withSubSport: true, withGPS: false }));
@@ -252,14 +253,14 @@ describe('COROS production FIT preparation', () => {
   );
 
   it.each([[4, undefined], [4, 0], [4, 26], [10, 20], [15, 14], [18, 80], [18, 126], [18, 255],
-    [33, 80], [33, 255]] as const)(
+    [33, 80], [33, 255], [86, 80], [86, 81], [86, 255]] as const)(
     'passes through other or already-compatible category %i/%s', (sport, subSport) => {
       const input = fixture({ sport, subSport, withSubSport: subSport !== undefined });
       expect(prepareCOROSActivityFITUpload(input)).toBe(input);
     },
   );
 
-  it.each([[4, 14], [4, 20], [18, 0], [33, 0]] as const)('preserves multi-session, mixed and malformed %i/%i files', (sport, subSport) => {
+  it.each([[4, 14], [4, 20], [18, 0], [33, 0], [86, 0]] as const)('preserves multi-session, mixed and malformed %i/%i files', (sport, subSport) => {
     const base = { sport, subSport, withSubSport: true };
     const corrupt = fixture(base); corrupt[corrupt.length - 1] ^= 1;
     const conflicting = fixture(base);

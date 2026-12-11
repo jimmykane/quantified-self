@@ -2013,6 +2013,7 @@ describe('activity-sync/process-queue-item', () => {
     [4, false, false, true], [4, false, false, false],
     [18, false, false, true], [18, false, false, false],
     [33, false, false, true], [33, false, false, false],
+    [86, false, false, true], [86, false, false, false],
     [1, true, true, true], [1, true, true, false]] as const)(
     'queued sport %i refreshes the prepared receipt and then only polls (GPS=%s, empty fields=%s, restart=%s)', async (sport, withGPS, emptyFields, restart) => {
       const input = createCOROSActivityFITFixture({ sport, withGPS, subSport: sport === 4 ? 14 : undefined,

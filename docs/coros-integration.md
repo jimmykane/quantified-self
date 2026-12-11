@@ -287,18 +287,19 @@ sending the file. The fixed mappings are:
 | Fishing (`29`) | Generic / Generic (`0` / `0`) | GPS Cardio |
 | Diving (`53`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Ice Skating (`33`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
+| Mobility (`86`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Indoor Rowing (`4` / sub_sport `14`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Fitness Equipment / Strength Training (`4` / `20`) | Training / Strength Training (`10` / `20`) | Strength Training FIT encoding. App label unverified. |
 | Single-session Multisport (`18`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 
 The adapter only converts structurally valid, single-session activity FITs with
-consistent category fields. Snorkeling, Diving, Ice Skating, Indoor Rowing, Strength Training and
+consistent category fields. Snorkeling, Diving, Ice Skating, Mobility, Indoor Rowing, Strength Training and
 single-session Multisport convert with or without recorded GPS.
 Sailing and Fishing require at least one valid recorded latitude/longitude pair.
 Fitness Equipment mappings require the exact Indoor Rowing (`4` / `14`) or Strength Training
 (`4` / `20`) sub-sport. Multisport requires exactly one
 Session with absent or Generic sub_sport, and explicit conflicting Lap/Sport sub-types
-prevent conversion. Ice Skating likewise requires absent or Generic sub_sport,
+prevent conversion. Ice Skating and Mobility likewise require absent or Generic sub_sport,
 including any explicit Lap/Sport sub-types. Genuine multi-session recordings are not flattened.
 Apart from the empty-field repair above, GPS-less Sailing or Fishing, mixed/multi-session,
 malformed and unrelated files pass through unchanged for the existing provider
@@ -380,10 +381,10 @@ are unchanged. INFO `[COROS] Applied activity FIT category fallback.` logs only 
 fixed mapping label, never files, coordinates or account identifiers. App Help
 discloses the category change and unsupported cases.
 
-Send previews expose the Fishing, Diving, Ice Skating, Indoor Rowing and single-session Multisport category changes through the existing
+Send previews expose the Fishing, Diving, Ice Skating, Mobility, Indoor Rowing and single-session Multisport category changes through the existing
 row `warnings` field for both saved activities and local files. Fishing names the
 GPS eligibility requirement; Diving names the Generic fallback, optional GPS and
-unverified COROS depth/profile display. Ice Skating, Indoor Rowing and Multisport name Generic
+unverified COROS depth/profile display. Ice Skating, Mobility, Indoor Rowing and Multisport name Generic
 and optional GPS. Their notices use the single FIT Session's sport/sub_sport,
 leaving the original preview sport and file unchanged. The existing renderer needs
 no new response field; Help and the public integration page also describe the mappings.

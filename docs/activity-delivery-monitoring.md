@@ -148,7 +148,7 @@ keep their continuation/status-only guards; no monitoring resources, thresholds 
 
 COROS's #600 upload-copy mappings use these same workers, destination labels and committed outcomes.
 This includes Fitness Equipment / Strength Training (`4/20`) to Training / Strength Training (`10/20`).
-Coverage is unchanged when Snorkeling, Diving, Ice Skating, Indoor Rowing, Strength Training and single-session
+Coverage is unchanged when Snorkeling, Diving, Ice Skating, Mobility, Indoor Rowing, Strength Training and single-session
 Multisport permit GPS-less files and Fishing uses the existing GPS Cardio conversion; Sailing and
 Fishing retain their GPS requirement. Other fitness sub-types and true multi-session
 recordings remain outside these fallbacks. A mapping INFO is not provider acceptance or delivery. Confirm
