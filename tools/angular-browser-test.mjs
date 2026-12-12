@@ -116,10 +116,10 @@ async function connectToPage(debuggerUrl) {
       else receive(result);
     }
     if (method === 'Runtime.exceptionThrown') {
-      errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+      errors.push({ source: 'exception', message: params.exceptionDetails.exception?.description ?? params.exceptionDetails.text });
     }
     if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
-      errors.push(params.args.map(value => value.value ?? value.description).join(' '));
+      errors.push({ source: 'console', message: params.args.map(value => value.value ?? value.description).join(' ') });
     }
   });
 
@@ -325,7 +325,7 @@ export async function withAngularBrowser(entry, selector, verify) {
     const profile = await mkdtemp(join(tmpdir(), 'qs-browser-profile-'));
     await withChrome(executable, join(build, 'browser'), profile, async page => {
       await verify(page);
-      if (page.errors.length) throw new Error(page.errors.join('\n'));
+      if (page.errors.length) throw new Error(page.errors.map(error => error.message).join('\n'));
     });
   } finally {
     await rm(work, { recursive: true, force: true });

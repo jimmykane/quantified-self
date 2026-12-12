@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
 import { demoAddress, demoProject } from './android/demo-fixtures.mjs';
-import { assertDemoSession, webDemoEnvironment } from './test-web-e2e.mjs';
+import { assertDemoSession, removeExpectedLoginLog, webDemoEnvironment } from './test-web-e2e.mjs';
+
+test('only one expected console log is removed and a matching uncaught error still fails the smoke', () => {
+  const message = 'FirebaseError: Firebase: Error (auth/wrong-password).';
+  const uncaught = { source: 'exception', message };
+  const expected = { source: 'console', message };
+  const other = { source: 'console', message: 'Unexpected error' };
+  const errors = [uncaught, expected, other, expected];
+  removeExpectedLoginLog(errors);
+  assert.deepEqual(errors, [uncaught, other, expected]);
+});
 
 test('browser smoke requires the exact demo project, emulator hosts and Functions listener', () => {
   const environment = {
