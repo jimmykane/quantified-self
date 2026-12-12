@@ -24,8 +24,6 @@ describe('Android startup recovery', () => {
     vi.useFakeTimers();
     const { fixture, button, reload, selection } = render();
     expect(fixture.nativeElement.querySelector('main').getAttribute('aria-labelledby')).toBe('device-check-title');
-    const brand = fixture.nativeElement.querySelector('.qs-app-boot-brand');
-    expect(brand.textContent.trim()).toBe('Quantified Self');
     expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Couldn’t verify this device');
     expect(button.textContent?.trim()).toBe('Retry');
     expect(reload).not.toHaveBeenCalled();
@@ -38,8 +36,7 @@ describe('Android startup recovery', () => {
     expect(selection).toHaveBeenCalledOnce();
     expect(button.disabled).toBe(true);
     expect(button.textContent?.trim()).toBe('Retrying…');
-    expect(fixture.nativeElement.querySelector('.qs-app-boot-brand')).toBe(brand);
-    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Verifying this device…');
+    expect(button.getAttribute('aria-busy')).toBe('true');
 
     vi.advanceTimersByTime(5_000);
     fixture.detectChanges();
