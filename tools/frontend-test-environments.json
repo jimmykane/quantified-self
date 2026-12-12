@@ -252,6 +252,7 @@
     "src/app/authentication/android-provider-browser-return.spec.ts",
     "src/app/components/shared/terrain/terrain.renderer.spec.ts",
     "src/app/firebase/firestore-http-response-guard.spec.ts",
+    "src/app/helpers/android-startup-screen.spec.ts",
     "src/app/helpers/assistant-message-format.helper.spec.ts",
     "src/app/helpers/dashboard-chart-layout.helper.spec.ts",
     "src/app/helpers/dashboard-echarts-style.helper.spec.ts",

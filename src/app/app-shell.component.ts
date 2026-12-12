@@ -4,10 +4,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
   ViewChild,
+  afterEveryRender,
   afterNextRender,
   effect,
   inject,
@@ -25,11 +27,6 @@ import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
 import { AppRemoteConfigService } from './services/app.remote-config.service';
-import { AndroidNotificationService } from './services/android-notification.service';
-import { isAndroidBeta } from '../environments/android-beta-profile';
-import { AndroidEmailLinkService } from './authentication/android-email-link.service';
-import { AndroidProviderReturnService } from './authentication/android-provider-return.service';
-import { AndroidActivityShareService } from './services/android-activity-share.service';
 import { LoggerService } from './services/logger.service';
 import { AppAnalyticsService } from './services/app.analytics.service';
 import { SeoService } from './services/seo.service';
@@ -47,6 +44,7 @@ import { AppUserAccess } from './helpers/user-access.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
 import { markErrorForExplicitRecovery } from './services/global-error-handler.service';
 import { isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
+import { ANDROID_SHELL_STARTUP, ANDROID_STARTUP_SCREEN_ID, showAndroidStartupRecovery } from './helpers/android-startup-screen';
 import {
   hasAngularServerContext,
   isAuthSensitivePublicStartupDocument,
@@ -173,6 +171,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public isHandset = toSignal(this.breakpointObserver.observe([Breakpoints.XSmall, Breakpoints.Small]).pipe(map(result => result.matches)), { initialValue: false });
   private hapticsService = inject(AppHapticsService);
   private documentRef = inject(DOCUMENT);
+  protected readonly androidStartupScreen = this.isBrowser ? this.documentRef.getElementById(ANDROID_STARTUP_SCREEN_ID) : null;
+  @ViewChild('startupRecovery') private startupRecovery?: ElementRef<HTMLElement>;
   private currentSidenavContainer: MatSidenavContainer | null = null;
   private shellScrollSubscription: Subscription | null = null;
   private globalScrollListener: ((event: Event) => void) | null = null;
@@ -277,10 +277,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   constructor() {
-    if (isAndroidBeta && this.isBrowser) inject(AndroidNotificationService);
-    const androidEmailLinks = isAndroidBeta && this.isBrowser ? inject(AndroidEmailLinkService) : undefined;
-    const androidProviderReturns = isAndroidBeta && this.isBrowser ? inject(AndroidProviderReturnService) : undefined;
-    const androidActivityShares = isAndroidBeta && this.isBrowser ? inject(AndroidActivityShareService) : undefined;
+    const watchAndroidLinks = inject(ANDROID_SHELL_STARTUP, { optional: true })?.();
     // this.afa.setAnalyticsCollectionEnabled(true)
     this.iconService.registerIcons();
 
@@ -299,12 +296,28 @@ export class AppShellComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const startupScreen = this.androidStartupScreen;
+    if (startupScreen) {
+      const handoff = afterEveryRender({ write: () => {
+        if (!this.showInitialLoader) {
+          startupScreen.remove();
+          handoff.destroy();
+          return;
+        }
+
+        const recovery = this.startupRecovery?.nativeElement;
+        if (recovery && recovery.parentElement !== startupScreen) {
+          // Move the rendered recovery below the existing wordmark before the next paint.
+          showAndroidStartupRecovery(startupScreen);
+          startupScreen.append(recovery);
+        }
+      } });
+    }
+
     // Mark app as hydrated after Angular takes over (reveals SVG icons)
     afterNextRender(() => {
       document.body.classList.add('app-hydrated');
-      void androidEmailLinks?.start().catch(() => undefined);
-      void androidProviderReturns?.start().catch(() => undefined);
-      void androidActivityShares?.startWatching().catch(() => undefined);
+      watchAndroidLinks?.();
     });
 
     const window = this.documentRef.defaultView;
