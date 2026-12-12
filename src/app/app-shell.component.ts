@@ -9,6 +9,7 @@ import {
   PLATFORM_ID,
   ViewChild,
   afterNextRender,
+  afterRenderEffect,
   effect,
   inject,
   signal,
@@ -47,6 +48,7 @@ import { AppUserAccess } from './helpers/user-access.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
 import { markErrorForExplicitRecovery } from './services/global-error-handler.service';
 import { isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
+import { ANDROID_STARTUP_SCREEN_ID } from './helpers/android-startup-screen';
 import {
   hasAngularServerContext,
   isAuthSensitivePublicStartupDocument,
@@ -173,6 +175,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public isHandset = toSignal(this.breakpointObserver.observe([Breakpoints.XSmall, Breakpoints.Small]).pipe(map(result => result.matches)), { initialValue: false });
   private hapticsService = inject(AppHapticsService);
   private documentRef = inject(DOCUMENT);
+  protected readonly androidStartupScreen = this.isBrowser ? this.documentRef.getElementById(ANDROID_STARTUP_SCREEN_ID) : null;
   private currentSidenavContainer: MatSidenavContainer | null = null;
   private shellScrollSubscription: Subscription | null = null;
   private globalScrollListener: ((event: Event) => void) | null = null;
@@ -297,6 +300,12 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.authState = false;
       this.showInitialLoader = false;
       return;
+    }
+
+    if (this.androidStartupScreen) {
+      afterRenderEffect({ write: () => {
+        if (!this.showInitialLoader || this.startupStalled()) this.androidStartupScreen?.remove();
+      } });
     }
 
     // Mark app as hydrated after Angular takes over (reveals SVG icons)

@@ -9,7 +9,7 @@ export const ANDROID_STARTUP_ERROR_TITLE = new InjectionToken<string>('Android s
 });
 
 @Component({
-  selector: 'app-root',
+  selector: 'app-android-startup-recovery',
   imports: [MatButtonModule],
   templateUrl: './android-app-check-error.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

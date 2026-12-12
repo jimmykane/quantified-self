@@ -2059,6 +2059,8 @@ Deletion checks run daily and never delete an account before the full 30-day war
 
 Activity and saved route details can show their summaries while the map and charts load. If the file cannot be loaded, use **Try again** on the detail page. Browser Back and Android Back restore your position and filters when you return to Activities, Dashboard, or Routes in the same session.
 
+If the Android app shows **Couldn’t verify this device**, check your connection and select **Retry** on the startup screen.
+
 If startup stalls, check your connection and select **Try again**. Retrying keeps your session and saved account data. If loading finishes in the meantime, the app continues automatically. If you then see an account recovery message, use **Retry** there. For repeated failures, contact support with your app or browser version and the time it happened. Keep passwords and verification tokens private.
 
 If account loading stalls after sign-in, QS attempts an independent server check automatically. Temporary connection failures during this check retry automatically a limited number of times. If it still fails or times out, use **Retry** on the account recovery screen. A browser-verification timeout instead offers **Reload page**. Neither recovery signs you out, clears browser storage or changes saved account data.

@@ -312,10 +312,13 @@ describe('AppShellComponent', () => {
         } finally { pendingFixture.destroy(); vi.useRealTimers(); }
     });
 
-    it('does not expose a restored Android detail until its first record outcome', () => {
+    it('keeps the original Android startup screen until the restored detail has a record outcome', () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         const pending = signal(true);
         const workspace = vi.spyOn(TestBed.inject(ShellNavigationEffectsService), 'workspaceStartupPending').mockImplementation(pending);
+        const screen = document.createElement('div');
+        screen.id = 'qs-android-startup-screen';
+        document.body.append(screen);
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
         try {
@@ -323,11 +326,16 @@ describe('AppShellComponent', () => {
             mockRouter.events.next(new NavigationEnd(1, '/user/u1/event/item', '/user/u1/event/item'));
             pendingFixture.detectChanges();
             expect(pendingComponent.showInitialLoader).toBe(true);
+            expect(screen.isConnected).toBe(true);
+            expect(pendingFixture.nativeElement.querySelector('.qs-loader-overlay')).toBeNull();
+            expect(pendingFixture.nativeElement.querySelector('.app-layout-wrapper').hasAttribute('inert')).toBe(true);
 
             pending.set(false);
             pendingFixture.detectChanges();
             expect(pendingComponent.showInitialLoader).toBe(false);
-        } finally { pendingFixture.destroy(); workspace.mockRestore(); platform.mockRestore(); }
+            expect(screen.isConnected).toBe(false);
+            expect(pendingFixture.nativeElement.querySelector('.app-layout-wrapper').hasAttribute('inert')).toBe(false);
+        } finally { screen.remove(); pendingFixture.destroy(); workspace.mockRestore(); platform.mockRestore(); }
     });
 
     it('lets Dashboard replace a stalled optional restore without showing startup recovery first', async () => {

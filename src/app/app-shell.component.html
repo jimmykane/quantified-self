@@ -12,7 +12,7 @@
   </div>
 </section>
 } @else {
-@if (showInitialLoader) {
+@if (showInitialLoader && !androidStartupScreen) {
 <div class="qs-app-boot-screen qs-app-boot-screen--pending qs-loader-overlay" role="status">
   <span class="cdk-visually-hidden">Loading Quantified Self</span>
   <span class="qs-app-boot-brand" aria-hidden="true">Quantified Self</span>

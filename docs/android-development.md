@@ -217,7 +217,14 @@ This command uses `~/.config/quantified-self/android-release/release.env` for th
 
 The command uses the phone's installed version code to choose a higher one, with `QS_RELEASE_VERSION_CODE` as a minimum. It verifies the APK locally, updates the existing installation in place, verifies the installed version, and opens it. If more than one device is connected, add `-- --device <serial>`. Use the separate distribution build for a first install or an APK intended for testers.
 
-The existing Firebase app registration and signing certificate are reused on each update. The branded startup screen shows device verification in progress. If verification fails or startup stalls, the same surface shows **Retry**. The app attempts verification again and resumes a valid saved sign-in session when verification succeeds.
+The existing Firebase app registration and signing certificate are reused on each update. One branded startup screen
+stays visible through device verification, session restore, and the first route render. The metrics appear after a brief
+wait, followed by **Starting Quantified Self…** on slower launches. If device verification fails or times out, the
+screen shows **Retry**. Retrying starts verification again and the app resumes a valid saved sign-in session.
+
+The Android entry point moves the initial screen outside the Angular root before bootstrapping. The shell removes it
+after rendering the ready route or its account and route recovery screen. The metrics stay attached throughout pending
+startup so their animation clock continues across bootstrap.
 
 ## Build a signed distribution APK
 

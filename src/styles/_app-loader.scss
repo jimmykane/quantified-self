@@ -31,6 +31,20 @@
   padding-block-start: var(--qs-startup-brand-top);
 }
 
+.qs-android-startup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+}
+
+.qs-android-startup-message {
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant, currentColor);
+  font: var(--mat-sys-body-small, 400 12px/16px system-ui);
+  visibility: hidden;
+  animation: qs-reveal-startup-detail 0s 1.5s forwards;
+}
+
 .qs-device-startup {
   row-gap: 16px;
 }
@@ -70,10 +84,11 @@
   pointer-events: none;
 }
 
-app-root:has(.qs-app-boot-screen--pending) + .qs-startup-metrics {
+app-root:has(.qs-app-boot-screen--pending) + .qs-startup-metrics,
+body > .qs-android-startup-overlay.qs-app-boot-screen--pending ~ .qs-startup-metrics {
   display: grid;
   visibility: hidden;
-  animation: qs-reveal-startup-metrics 0s var(--qs-startup-metrics-delay) forwards;
+  animation: qs-reveal-startup-detail 0s var(--qs-startup-metrics-delay) forwards;
 }
 
 .qs-startup-metric {
@@ -117,7 +132,7 @@ app-root:has(.qs-app-boot-screen--pending) + .qs-startup-metrics {
   grid-auto-rows: 1em;
 }
 
-@keyframes qs-reveal-startup-metrics {
+@keyframes qs-reveal-startup-detail {
   to { visibility: visible; }
 }
 
