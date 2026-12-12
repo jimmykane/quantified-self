@@ -246,7 +246,8 @@
     "src/app/shared/help.content.spec.ts",
     "src/app/shared/public-prerender-metadata.spec.ts",
     "src/app/shared/training-disciplines.shared.spec.ts",
-    "src/app/utils/app.user.utilities.spec.ts"
+    "src/app/utils/app.user.utilities.spec.ts",
+    "src/styles/tokens.spec.ts"
   ],
   "dom": [
     "src/app/authentication/android-provider-browser-return.spec.ts",

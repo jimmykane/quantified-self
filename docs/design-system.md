@@ -28,8 +28,12 @@ custom properties on `:root` and `.dark-theme` only: no mixins, no utility class
 values in the artifact):
 
 - **Colour:** keep `--mat-sys-*` as the UI colour API. App semantics stay in `--qs-theme-*`, `--qs-status-*`,
-  `--qs-overlay-*` and `--qs-glass-panel-*`. The sport gradients get `--sport-<family>-from` and `--sport-<family>-to`
-  endpoints, and `--gradient-<family>` is composed from them.
+  `--qs-overlay-*` and `--qs-glass-panel-*`.
+- **Sport colours:** these are owned by TypeScript in `src/app/services/color/app.activity-type-group.colors.ts`,
+  because ECharts and maps consume them as strings. That map has more groups than the CSS (walking, mountain biking,
+  skating, aerial, motorized, adaptive). The `--gradient-*` variables in `src/styles.scss` currently have no
+  consumers. Don't add a second copy of the sport colours in CSS: either remove the dead gradients or generate them
+  from the TypeScript map.
 - **Spacing:** `--space-0-5` (2px), `--space-1` (4), `--space-2` (8), `--space-3` (12), `--space-4` (16), `--space-5`
   (20), `--space-6` (24), `--space-8` (32), `--space-12` (48). The 6px and 10px steps are off-scale: fold them into
   neighbours as each area migrates.
@@ -51,6 +55,9 @@ Each step is a separate, reviewable change that must not shift visible pixels un
 light and dark, at 320px, phone and desktop widths (see the [verification matrix](../.agent/rules/verify-changes-with-tests.md)).
 
 1. **Add `_tokens.scss`** with the values above and wire it into `src/styles.scss`. No consumers yet, no visual change.
+   *Done.* `src/styles/_tokens.scss` is loaded before the shared partials, and the compiled global CSS gained only the
+   new `:root` block. `src/styles/tokens.spec.ts` (Node project) pins the names, values, the phone text step at
+   `$bp-max-640` and the load order. When a token is added or changed, update that spec and this page together.
 2. **Shared styles first:** convert `src/styles.scss` and `src/styles/*.scss` (panels, forms, segmented buttons, table
    controls, search, dashboard charts) to the tokens.
 3. **Colour leaks:** replace the remaining hex and `rgba()` literals in `src/app` with `--mat-sys-*` or `--qs-*`.
