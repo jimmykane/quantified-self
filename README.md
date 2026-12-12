@@ -298,6 +298,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [Activity ascent/descent corrections and source preservation](docs/activity-ascent-corrections.md)
 - [Activity sending workspace and recovery](docs/activity-sending-workspace.md)
 - [Frontend UI composition and shared route headers](docs/frontend-ui.md)
+- [Design system, design tokens and migration plan](docs/design-system.md)
 - [Event summary readers and performance](docs/event-summary-reads.md)
 - [Event chart sport defaults and visibility persistence](docs/event-chart-visibility.md)
 - [Supported activities and metrics catalog](docs/supported-activities.md)

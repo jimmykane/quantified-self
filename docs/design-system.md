@@ -1,0 +1,71 @@
+# Design system and design tokens
+
+The goal: a redesign mostly means changing token values, not editing hundreds of component stylesheets. This page
+records where the styles stand today, the token layer we are moving to, and the order of the migration.
+
+The visual reference is the **Quantified Self design system** artifact on claude.ai
+(`https://claude.ai/artifact/4qKJuB7qMswTVrkD3ZYt2v`, private to the owner until shared). It is built from this
+repository at `develop@857962558`. Its token names match the CSS custom properties in the code, so designs made from
+it use the same variables as the app. Code stays the source of truth: when a token changes here, refresh the artifact.
+
+## Current state (audit, 2026-12-12)
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Colour | Mostly tokenized | ~2,600 `var(--mat-sys-*)` uses. M3 palettes in `src/styles/_theme-colors-{light,dark}.scss`; app overrides in the `:root` and `.dark-theme` blocks of `src/styles.scss`; `--mat-sys-primary` aliases `--qs-theme-primary`. |
+| Colour leaks | Small | ~80 hex and ~110 `rgba()` literals in `src/app/**/*.scss` (18 files contain hex). |
+| Typography | Partly tokenized | ~600 uses of `--mat-sys-{body,title,label,headline}-*`, but there are still many raw sizes (`18px` ×54, `20px` ×45, `0.78rem`, `0.82rem`, …) and off-scale weights (650, 750, 550). |
+| Spacing | Not tokenized | ~5,600 `px` literals. The most common gaps are 8, 12, 16, 4, 10, 6 and 2px, mixed with rem equivalents. |
+| Radius | Not tokenized | 8px ×52, 12px ×48, 999px ×36, 16px ×22, plus 10/14/6px outliers. Only the glass panel (`--qs-glass-panel-radius`) and overlay sections have tokens. |
+| Elevation | Mostly flat | `--qs-card-shadow: none` and `--qs-overlay-shadow`, plus a few literal shadows (`.app-header-card` and others). |
+| Motion | Not tokenized | `0.2s ease` ×19, plus 120/140/160/180ms variants. |
+| Feature-local token sets | Drifting | `--training-inter-*`, `--training-card-*`, `--plan-calendar-*`, `--calendar-*`, `--hero-*` and `--summary-*` are defined in their own components. |
+
+## Target token layer
+
+Add `src/styles/_tokens.scss`, loaded once from `src/styles.scss` before any component styles. It emits plain CSS
+custom properties on `:root` and `.dark-theme` only: no mixins, no utility classes. These are the names (all
+values in the artifact):
+
+- **Colour:** keep `--mat-sys-*` as the UI colour API. App semantics stay in `--qs-theme-*`, `--qs-status-*`,
+  `--qs-overlay-*` and `--qs-glass-panel-*`. The sport gradients get `--sport-<family>-from` and `--sport-<family>-to`
+  endpoints, and `--gradient-<family>` is composed from them.
+- **Spacing:** `--space-0-5` (2px), `--space-1` (4), `--space-2` (8), `--space-3` (12), `--space-4` (16), `--space-5`
+  (20), `--space-6` (24), `--space-8` (32), `--space-12` (48). The 6px and 10px steps are off-scale: fold them into
+  neighbours as each area migrates.
+- **Radius:** `--radius-xs` (4), `--radius-sm` (8), `--radius-md` (12), `--radius-lg` (16), `--qs-glass-panel-radius`
+  (20), `--radius-pill` (999px), `--radius-circle` (50%).
+- **Elevation:** `--qs-card-shadow`, `--qs-overlay-shadow`, `--qs-header-card-shadow`.
+- **Motion:** `--motion-duration-short` (120ms), `--motion-duration-medium` (200ms), `--motion-easing-standard`
+  (`cubic-bezier(0.4, 0, 0.2, 1)`). The design-system artifact has no motion family, so these are documented in its
+  README only.
+- **Type:** keep the `--mat-sys-*` type roles. Promote the Training ladder to shared `--qs-text-{base,body,caption,micro,fine}`
+  sizes (15/14/13/12/11px, one step smaller on phones). Set numerals through `--qs-font-numeric` (Barlow Condensed).
+
+Feature-local variables may remain for layout values that belong to one component (chart canvas heights, calendar
+column gaps), but they must reference the shared tokens rather than literals.
+
+## Migration order
+
+Each step is a separate, reviewable change that must not shift visible pixels unless the step says so. Verify each in
+light and dark, at 320px, phone and desktop widths (see the [verification matrix](../.agent/rules/verify-changes-with-tests.md)).
+
+1. **Add `_tokens.scss`** with the values above and wire it into `src/styles.scss`. No consumers yet, no visual change.
+2. **Shared styles first:** convert `src/styles.scss` and `src/styles/*.scss` (panels, forms, segmented buttons, table
+   controls, search, dashboard charts) to the tokens.
+3. **Colour leaks:** replace the remaining hex and `rgba()` literals in `src/app` with `--mat-sys-*` or `--qs-*`.
+   This includes the dark-theme `rgba(255, 255, 255, 0.1)` borders, which equal `--mat-sys-outline-variant`.
+4. **Feature areas, one per change:** Training, Calendar, Dashboard and event views, Settings, then public pages.
+   Fold the local token sets into the shared ones.
+5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
+   rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
+6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
+   Mock it up in the design-system artifact first.
+
+## Known contrast gaps (kept as-is for now)
+
+- White on `--qs-theme-primary` in light (#2196f3) is 3.1:1. That passes only for large or bold text.
+- `--mat-sys-on-primary` in dark (#163440 on #607d8b) is 3.0:1. Prefer `--qs-theme-on-primary` on dark primary fills.
+- `--mat-sys-outline-variant` is about 1.3:1 and is decorative only. Use `--mat-sys-outline` for control boundaries.
+
+Decide fixes for these as part of step 6, not during a token-only migration.
