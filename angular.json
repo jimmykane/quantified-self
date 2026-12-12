@@ -189,6 +189,19 @@
                 }
               ]
             },
+            "web-e2e": {
+              "sourceMap": false,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.android-demo.ts"
+                },
+                {
+                  "replace": "src/environments/mapbox-token.ts",
+                  "with": "src/environments/mapbox-token.e2e.ts"
+                }
+              ]
+            },
             "android-beta": {
               "browser": "src/main.android.ts",
               "tsConfig": "src/tsconfig.android-app.json",

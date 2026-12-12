@@ -1,0 +1,278 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { waitFor, withBuiltAngularApp } from './angular-browser-test.mjs';
+import { buildDemoGpx, createDemoAccount, demoAddress, demoConfig, demoIdToken, demoProject,
+  demoUrl, demoUserDocument, fetchDemoJson } from './android/demo-fixtures.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const services = ['auth', 'firestore', 'storage', 'functions'];
+const emulatorHosts = {
+  FIREBASE_AUTH_EMULATOR_HOST: demoAddress('auth'),
+  FIRESTORE_EMULATOR_HOST: demoAddress('firestore'),
+  FIREBASE_STORAGE_EMULATOR_HOST: demoAddress('storage'),
+};
+const demoEndpoints = { GCLOUD_PROJECT: demoProject, ...emulatorHosts, FIREBASE_EMULATOR_HUB: demoAddress('hub') };
+const activityName = 'Web E2E park run';
+const tag = 'E2E smoke';
+
+export function assertDemoSession(environment, emulators) {
+  for (const [name, expected] of Object.entries(demoEndpoints)) {
+    assert.equal(environment[name], expected, name + ' must match the web demo.');
+  }
+  for (const service of services) {
+    const emulator = emulators[service];
+    assert.equal(emulator?.host + ':' + emulator?.port, demoAddress(service), service + ' must use its web demo loopback address.');
+  }
+}
+
+export function webDemoEnvironment(environment, directory) {
+  const allowed = ['PATH', 'JAVA_HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot', 'ComSpec',
+    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN'];
+  return {
+    ...Object.fromEntries(allowed.filter(key => environment[key] !== undefined).map(key => [key, environment[key]])),
+    // Use fresh CLI configuration and an unusable ADC path to isolate local logins as well as environment credentials.
+    XDG_CONFIG_HOME: join(directory, 'config'),
+    CLOUDSDK_CONFIG: join(directory, 'gcloud'),
+    GOOGLE_APPLICATION_CREDENTIALS: join(directory, 'no-credentials.json'),
+    GCLOUD_PROJECT: demoProject,
+    GOOGLE_CLOUD_PROJECT: demoProject,
+    NG_CLI_ANALYTICS: 'false',
+    NG_BUILD_MAX_WORKERS: '2',
+  };
+}
+
+async function assertFreePorts() {
+  for (const service of [...services, 'hub', 'logging']) {
+    const address = demoAddress(service);
+    const [host, port] = address.split(':');
+    const server = createServer().listen(Number(port), host);
+    try {
+      await once(server, 'listening');
+    } catch (error) {
+      if (error.code !== 'EADDRINUSE') throw error;
+      throw new Error('Demo ' + service + ' port ' + port + ' is occupied. Stop the other demo before running the browser test.');
+    } finally {
+      server.close();
+    }
+  }
+}
+
+async function stageFirebase(directory) {
+  const source = join(directory, 'functions');
+  const { engines, dependencies } = JSON.parse(await readFile(join(root, 'functions/package.json'), 'utf8'));
+  await mkdir(source);
+  const config = {
+    ...demoConfig,
+    functions: {
+      source: 'functions',
+      disallowLegacyRuntimeConfig: true,
+      predeploy: ['node -e "process.exit(1)"'],
+    },
+    firestore: { rules: join(root, demoConfig.firestore.rules), indexes: join(root, demoConfig.firestore.indexes) },
+    storage: { rules: join(root, demoConfig.storage.rules) },
+  };
+  const entrypoint = [
+    'const expected = ' + JSON.stringify({ GCLOUD_PROJECT: demoProject, FUNCTIONS_EMULATOR: 'true', ...emulatorHosts }),
+    'for (const [key, value] of Object.entries(expected)) {',
+    '  if (process.env[key] !== value) throw new Error("Missing demo emulator environment for " + key)',
+    '}',
+    'require("./lib/functions/src/bootstrap").initializeFirebase()',
+    'exports.uploadActivity = require("./lib/functions/src/events/upload-activity").uploadActivity',
+  ].join('\n');
+  const manifest = {
+    name: 'qs-web-demo', private: true, main: 'index.cjs', engines,
+    dependencies: {
+      'firebase-admin': dependencies['firebase-admin'],
+      'firebase-functions': dependencies['firebase-functions'],
+    },
+  };
+  await Promise.all([
+    symlink(join(root, 'functions/node_modules'), join(source, 'node_modules'), 'dir'),
+    symlink(join(root, 'functions/lib'), join(source, 'lib'), 'dir'),
+    writeFile(join(source, 'package.json'), JSON.stringify(manifest)),
+    writeFile(join(source, 'index.cjs'), entrypoint),
+    writeFile(join(directory, 'firebase.json'), JSON.stringify(config)),
+  ]);
+  return join(directory, 'firebase.json');
+}
+
+async function run(command, args, env, signal) {
+  signal.throwIfAborted();
+  const detached = process.platform !== 'win32';
+  const child = spawn(command, args, { cwd: root, env, detached, stdio: 'inherit' });
+  const stop = () => {
+    if (!child.pid) return;
+    try {
+      if (detached) process.kill(-child.pid, signal.reason);
+      else child.kill(signal.reason);
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+    }
+  };
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    const [code, exitSignal] = await once(child, 'close');
+    signal.throwIfAborted();
+    if (code !== 0) throw new Error(command + ' failed (' + (exitSignal ?? code) + ').');
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
+function logTime(label, started) {
+  console.log(label + ' ' + ((Date.now() - started) / 1000).toFixed(1) + 's');
+}
+
+async function runBrowser(directory, account, fixture, signal) {
+  const origins = services.map(service => demoUrl(service, ''));
+  origins.push('http://localhost:' + demoConfig.emulators.functions.port);
+  return withBuiltAngularApp(join(directory, 'web/browser'), origins, async ({ evaluate, send, url, version, errors }) => {
+    console.log('Browser ' + version);
+    const awaitUi = (expression, description, timeout = 15000) =>
+      waitFor(() => evaluate(expression), description, timeout, signal);
+    const visibleText = (selector, value) =>
+      `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).some(el => el.getClientRects().length && el.innerText.includes(${JSON.stringify(value)}))`;
+    const click = (selector, description) => awaitUi(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el || el.disabled || !el.getClientRects().length) return false;
+      el.click();
+      return true;
+    })()`, description);
+    async function signIn(password) {
+      await awaitUi(`(() => {
+        const form = document.querySelector('form:has(input[type=password])');
+        const email = form?.querySelector('input[type=email]');
+        const password = form?.querySelector('input[type=password]');
+        if (!email || !password) return false;
+        const fields = [[email, ${JSON.stringify(account.email)}], [password, ${JSON.stringify(password)}]];
+        for (const [input, value] of fields) {
+          input.value = value;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        return true;
+      })()`, 'the demo sign-in fields');
+      await click('form:has(input[type=password]) button[type=submit]', 'an enabled sign-in button');
+    }
+
+    try {
+      await send('Page.navigate', { url: new URL('login', url).href });
+      await signIn('wrong-demo-password');
+      await awaitUi(visibleText('[role=alert]', 'Could not sign in to the local emulator.'), 'the wrong-password message');
+      // The app also logs this deliberately triggered rejection.
+      const expectedRejection = errors.findIndex(message => message.startsWith('FirebaseError: Firebase: Error (auth/wrong-password).'));
+      if (expectedRejection !== -1) errors.splice(expectedRejection, 1);
+      await signIn(account.password);
+      await awaitUi('location.pathname === "/dashboard"', 'sign-in and the Dashboard redirect');
+      await send('Page.navigate', { url: new URL('activities', url).href });
+      await awaitUi(visibleText('app-activities-page', 'No activities'), 'the empty Activities list');
+
+      const { root: document } = await send('DOM.getDocument');
+      const { nodeId } = await send('DOM.querySelector', {
+        nodeId: document.nodeId, selector: 'app-activities-page app-upload-activities input[type=file]',
+      });
+      assert.ok(nodeId, 'Activities must expose its upload file picker.');
+      await send('DOM.setFileInputFiles', { nodeId, files: [fixture] });
+      await awaitUi(visibleText('mat-snack-bar-container', 'Successfully uploaded'), 'the GPX upload confirmation', 35000);
+      await click('button[aria-label="Refresh activities"]', 'the Activities refresh control');
+      const detailPath = await awaitUi(`(() => {
+        const row = Array.from(document.querySelectorAll('tr[data-history-row]'))
+          .find(el => el.getClientRects().length && el.innerText.includes(${JSON.stringify(activityName)}));
+        if (!row) return null;
+        const path = row.dataset.historyRow;
+        row.click();
+        return path;
+      })()`, 'the uploaded activity row');
+      const pathPrefix = '/user/' + account.userId + '/event/';
+      assert.ok(detailPath.startsWith(pathPrefix), 'The opened activity must belong to the demo account.');
+      await awaitUi(`location.pathname === ${JSON.stringify(detailPath)}`, 'the activity detail route');
+      await click('button[aria-label="Add activity tags"]', 'the activity tags editor');
+      await awaitUi(`(() => {
+        const input = document.querySelector('input[placeholder="Add tag"]');
+        if (!input || input.disabled) return false;
+        input.focus();
+        return true;
+      })()`, 'the tag input');
+      await send('Input.insertText', { text: tag });
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await awaitUi(`(() => {
+        const button = Array.from(document.querySelectorAll('mat-dialog-actions button')).find(el => el.innerText.trim() === 'Apply');
+        if (!button || button.disabled) return false;
+        button.click();
+        return true;
+      })()`, 'the Apply tag action');
+      const savedTag = visibleText('button[aria-label="Edit activity tags"]', tag);
+      await awaitUi(savedTag, 'the saved activity tag');
+
+      const token = await demoIdToken(account);
+      const event = await fetchDemoJson('firestore', demoUserDocument(account.userId) + '/events/' + detailPath.slice(pathPrefix.length), {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      assert.deepEqual(event.fields?.tags?.arrayValue?.values, [{ stringValue: tag }], 'The activity tag must be stored in Firestore.');
+
+      const beforeReload = await evaluate('performance.timeOrigin');
+      await send('Page.reload', { ignoreCache: true });
+      await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${savedTag})`, 'the saved tag after a full page reload');
+      assert.deepEqual(errors, [], 'Browser console errors');
+    } catch (error) {
+      if (errors.length) console.error('Browser errors\n' + errors.join('\n'));
+      throw error;
+    }
+  }, signal);
+}
+
+async function insideEmulators(signal) {
+  assertDemoSession(process.env, await fetchDemoJson('hub', '/emulators'));
+  logTime('Emulator startup', Number(process.env.QS_WEB_E2E_EMULATORS_START));
+  const directory = process.env.QS_WEB_E2E_DIRECTORY;
+  const fixture = join(directory, activityName + '.gpx');
+  const account = await createDemoAccount();
+  await writeFile(fixture, buildDemoGpx(), { mode: 0o600 });
+  const started = Date.now();
+  await runBrowser(directory, account, fixture, signal);
+  logTime('Browser journey', started);
+  console.log('Verified rejected sign-in, GPX upload, Activity Details, and tag persistence.');
+}
+
+async function main() {
+  const controller = new AbortController();
+  const stop = signal => controller.abort(signal);
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  const { signal } = controller;
+  let directory;
+  try {
+    if (process.argv[2] === '--inside') return await insideEmulators(signal);
+    await assertFreePorts();
+    directory = await mkdtemp(join(tmpdir(), 'qs-web-e2e-'));
+    const env = webDemoEnvironment(process.env, directory);
+    const started = Date.now();
+    await run('npm', ['--prefix', 'functions', 'run', 'build'], env, signal);
+    logTime('Functions compilation', started);
+    const webStarted = Date.now();
+    await run(process.execPath, ['tools/angular-build.mjs', '--configuration=web-e2e', '--output-path=' + join(directory, 'web'), '--progress=false'], env, signal);
+    logTime('Angular compilation', webStarted);
+    const config = await stageFirebase(directory);
+    await run('npm', ['run', 'firebase', '--', 'emulators:exec', '--project', demoProject, '--config', config,
+      '--only', services.join(','), 'node tools/test-web-e2e.mjs --inside'], {
+      ...env, QS_WEB_E2E_DIRECTORY: directory, QS_WEB_E2E_EMULATORS_START: String(Date.now()),
+    }, signal);
+  } finally {
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+    if (directory) await rm(directory, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch(error => {
+    console.error(error instanceof Error ? error.message : 'Browser smoke stopped (' + error + ').');
+    process.exitCode = 1;
+  });
+}
