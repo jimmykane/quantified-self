@@ -50,6 +50,11 @@ mat-sidenav-content {
   background: var(--mat-sys-surface);
 }
 
+// Dashboard owns the pull gesture; prevent scroll chaining to native reload.
+mat-sidenav-content:has(app-dashboard[data-dashboard-refresh-enabled]) {
+  overscroll-behavior-y: contain;
+}
+
 .app-shell-scroll-content {
   transition: padding-top 180ms ease;
 }

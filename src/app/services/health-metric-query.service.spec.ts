@@ -46,6 +46,20 @@ describe('shared Health request queue', () => {
     expect(sleep.watchForDashboard).toHaveBeenCalledTimes(1);
     expect(health.loadMetricRange).not.toHaveBeenCalled();
   });
+  it('bypasses earlier Health cache entries but shares reads in the same Dashboard refresh', async () => {
+    health.loadLatestMeasurement.mockResolvedValue({ results: [], complete: true });
+    const service = TestBed.inject(HealthMetricQueryService);
+    const cached = service.loadLatestMeasurement('owner', null);
+    await cached;
+    const signal = new AbortController().signal;
+    const fresh = service.loadLatestMeasurement('owner', null, signal, true);
+    expect(fresh).not.toBe(cached);
+    expect(service.loadLatestMeasurement('owner', null, signal, true)).toBe(fresh);
+    await fresh;
+    expect(health.loadLatestMeasurement).toHaveBeenLastCalledWith('owner', null, expect.any(Function), true);
+    expect(health.loadLatestMeasurement).toHaveBeenCalledTimes(2);
+  });
+
   it('shares latest measurement reads while keeping exact source pins separate', async () => {
     health.loadLatestMeasurement.mockResolvedValue({ results: [], complete: true });
     const service = TestBed.inject(HealthMetricQueryService);

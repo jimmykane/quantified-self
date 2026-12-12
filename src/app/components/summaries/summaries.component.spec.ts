@@ -39,7 +39,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
 import type { EventInterface } from '@sports-alliance/sports-lib';
-import type { AppDashboardChartTileSettingsInterface } from '../../models/app-user.interface';
+import type { AppDashboardChartTileSettingsInterface, AppUserInterface } from '../../models/app-user.interface';
 import { MatDialog } from '@angular/material/dialog';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { readFileSync } from 'node:fs';
@@ -61,6 +61,7 @@ import { AppThemeService } from '../../services/app.theme.service';
 import { LoggerService } from '../../services/logger.service';
 import { AppUserService } from '../../services/app.user.service';
 import { createDashboardDerivedMetricsMissingState, DashboardDerivedMetricsService, type DashboardDerivedMetricsState } from '../../services/dashboard-derived-metrics.service';
+import { DashboardRefresh } from '../dashboard/dashboard-refresh';
 import type { SleepSession } from '@shared/sleep';
 import { AppSleepService } from '../../services/app.sleep.service';
 import { AppEventService } from '../../services/app.event.service';
@@ -100,7 +101,7 @@ describe('SummariesComponent', () => {
     ensureForDashboard: ReturnType<typeof vi.fn>;
   };
   let mockSleepService: { watchForDashboard: ReturnType<typeof vi.fn> };
-  let mockEventService: { getEventSummariesBy: ReturnType<typeof vi.fn> };
+  let mockEventService: { getEventSummariesBy: ReturnType<typeof vi.fn>; getEventSummariesOnceByWithMeta: ReturnType<typeof vi.fn> };
   let mockRouteService: { watchRecentRoutePreviews: ReturnType<typeof vi.fn> };
   let mockLogger: { error: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn>; log: ReturnType<typeof vi.fn> };
   let mockDialog: { open: ReturnType<typeof vi.fn> };
@@ -177,6 +178,7 @@ describe('SummariesComponent', () => {
     };
     mockEventService = {
       getEventSummariesBy: vi.fn().mockReturnValue(of([])),
+      getEventSummariesOnceByWithMeta: vi.fn(),
     };
     mockRouteService = {
       watchRecentRoutePreviews: vi.fn().mockReturnValue(of([])),
@@ -1802,6 +1804,44 @@ describe('SummariesComponent', () => {
     expect(section.querySelector('.dashboard-section-actions')).toBeNull();
   });
 
+  it('re-reads Today sleep and derived evidence without requesting a derived rebuild', async () => {
+    const user = { uid: 'owner', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } };
+    fixture.componentRef.setInput('user', user);
+    fixture.componentRef.setInput('eventUser', user);
+    const refresh = new DashboardRefresh();
+    refresh.setOwner('owner');
+    Object.assign(component, { dashboardRefresh: refresh });
+    fixture.detectChanges();
+    const sleep = mockSleepService.watchForDashboard.mock.calls[0];
+    const metricKinds = mockDashboardDerivedMetricsService.watch.mock.calls[0][1].metricKinds;
+    expect(sleep).toBeDefined();
+    expect(metricKinds.length).toBeGreaterThan(0);
+    mockDashboardDerivedMetricsService.ensureForDashboard.mockClear();
+    await refresh.start();
+    expect(mockSleepService.watchForDashboard).toHaveBeenLastCalledWith(...sleep, { confirmFreshness: true, serverRead: true });
+    expect(mockDashboardDerivedMetricsService.watch).toHaveBeenLastCalledWith(component.user, { metricKinds, waitForServer: true });
+    expect(mockDashboardDerivedMetricsService.ensureForDashboard).not.toHaveBeenCalled();
+    expect(refresh.state().status).toBe('fresh');
+  });
+
+  it('offers the same Dashboard refresh from a focusable Material menu item', () => {
+    component.user = { uid: 'owner', settings: { dashboardSettings: { tiles: [], showTodaySummary: false } } } as any;
+    fixture.componentRef.setInput('dashboardRefreshAvailable', true);
+    const request = vi.fn();
+    component.refreshDashboard.subscribe(request);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[aria-label="Dashboard options"]').click();
+    fixture.detectChanges();
+    const item = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find(button => button.textContent?.includes('Refresh Dashboard'));
+    expect(item).toBeDefined();
+    expect(item!.disabled).toBe(false);
+    item!.focus();
+    expect(document.activeElement).toBe(item);
+    item!.click();
+    expect(request).toHaveBeenCalledOnce();
+  });
+
   it('keeps Calendar visibility out of Dashboard options', () => {
     component.user = { uid: 'owner', settings: { dashboardSettings: { tiles: [], showTodaySummary: false } } } as any;
     component.showActions = true; component.isOwnerDashboard = true;
@@ -3117,6 +3157,26 @@ describe('SummariesComponent', () => {
       expect(component.tileEventLoadingByOrder).toEqual({ 0: false, 1: false });
       expect(component.user.settings.dashboardSettings.tiles.map(tile => (tile as AppDashboardChartTileSettingsInterface).eventFilters.activityTypes))
         .toEqual([[ActivityTypes.Running], [ActivityTypes.Cycling]]);
+    });
+
+    it('re-reads a shared visible tile range once and updates both tiles without replacing their layout', async () => {
+      const refresh = new DashboardRefresh();
+      refresh.setOwner(component.user.uid);
+      Object.assign(component, { dashboardRefresh: refresh });
+      component.isOwnerDashboard = true;
+      const layout = component.user.settings.dashboardSettings.tiles;
+      const event = { isMerge: false, name: 'New activity' } as EventInterface;
+      mockEventService.getEventSummariesOnceByWithMeta = vi.fn(() => of({ events: [event], source: 'server' }));
+      component['syncTileEventSubscriptions']();
+      await refresh.start();
+      expect(mockEventService.getEventSummariesOnceByWithMeta).toHaveBeenCalledOnce();
+      expect(component['tileEventsByOrder'][0]).toEqual([event]);
+      expect(component['tileEventsByOrder'][1]).toBe(component['tileEventsByOrder'][0]);
+      expect(component.user.settings.dashboardSettings.tiles).toBe(layout);
+      expect(refresh.state().status).toBe('fresh');
+      (component.user as AppUserInterface).settings!.dashboardSettings!.hiddenSections = ['section:activityOverview', 'section:routesMaps'];
+      expect(refresh.start()).toBeNull();
+      expect(mockEventService.getEventSummariesOnceByWithMeta).toHaveBeenCalledOnce();
     });
 
     it('replays loaded events to a later matching tile without changing the original window', () => {

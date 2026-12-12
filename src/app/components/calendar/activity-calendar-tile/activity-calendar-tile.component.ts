@@ -21,7 +21,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { Router } from '@angular/router';
 import type { User } from '@sports-alliance/sports-lib';
-import { catchError, distinctUntilChanged, finalize, map, of, shareReplay, startWith, Subscription, switchMap, take } from 'rxjs';
+import { catchError, defer, distinctUntilChanged, finalize, map, of, shareReplay, startWith, Subscription, switchMap, take } from 'rxjs';
 import { isTimelineNoteVisible, timelineNoteOverlaps } from '@shared/timeline-notes';
 import type { TimelineNoteChartContext } from '../../../helpers/timeline-notes-chart.helper';
 import { calendarTimelineNoteRange, calendarTimelineNotesByDate, calendarTimelineNoteRangesEqual } from '../../../helpers/calendar-timeline-notes.helper';
@@ -60,6 +60,8 @@ import {
   type PlannedWorkoutCalendarOverlay,
 } from '../../../helpers/planned-workout-calendar.helper';
 import { TrainingImpactService, type TrainingImpactSnapshotState } from '../../../services/training-impact.service';
+import { DashboardRefresh } from '../../dashboard/dashboard-refresh';
+import { freshDashboardRead, watchDashboardRead } from '../../dashboard/dashboard-refresh-read';
 
 interface ActivityCalendarTileState {
   status: 'loading' | 'ready' | 'error';
@@ -83,6 +85,7 @@ interface ActivityCalendarTilePlansState {
 })
 export class ActivityCalendarTileComponent {
   private readonly calendarService = inject(ActivityCalendarService);
+  private readonly dashboardRefresh = inject(DashboardRefresh, { optional: true });
   private readonly plansService = inject(TrainingPlansService);
   private readonly users = inject(AppUserService);
   private readonly bottomSheet = inject(MatBottomSheet);
@@ -161,8 +164,18 @@ export class ActivityCalendarTileComponent {
     const queryWindow = resolveActivityCalendarQueryWindow(
       this.mode(), anchorDate, user.settings?.unitSettings?.startOfTheWeek,
     );
-    return this.calendarService.watchEvents(user, queryWindow).pipe(
+    const live$ = defer(() => this.calendarService.watchEvents(user, queryWindow)).pipe(
       map(events => ({ status: 'ready', events }) as ActivityCalendarTileState),
+    );
+    const source$ = this.dashboardRefresh && this.dayContextEnabled() && !this.calmMonth()
+      ? watchDashboardRead<ActivityCalendarTileState>(this.dashboardRefresh, user.uid, 'Tiles', live$,
+        async attempt => {
+          const result = await freshDashboardRead(attempt, ['calendar', user.uid, queryWindow.startMs, queryWindow.endExclusiveMs],
+            () => this.calendarService.watchEvents(user, queryWindow, { waitForServer: true }));
+          return result.status === 'fresh' ? { status: 'fresh', value: { status: 'ready', events: result.value } } : result;
+        }, () => ({ status: 'error', events: [] }))
+      : live$;
+    return source$.pipe(
       startWith({ status: 'loading', events: [] } as ActivityCalendarTileState),
       catchError(() => of({ status: 'error', events: [] } as ActivityCalendarTileState)),
       shareReplay({ bufferSize: 1, refCount: true }),

@@ -18,6 +18,16 @@ describe('dashboard Health read adapter', () => {
     queries.loadSleepRange.mockResolvedValue([]);
     TestBed.configureTestingModule({ providers: [{ provide: HealthMetricQueryService, useValue: queries }] });
   });
+  it('refreshes only the configured tile evidence through fresh, owner-scoped reads', async () => {
+    const signal = new AbortController().signal;
+    const service = TestBed.inject(DashboardHealthService);
+    await service.refresh('owner', { metric: 'heart_rate_variability', range: '14d' }, '2026-09-15', 20, signal);
+    expect(queries.loadMetricRange.mock.calls).toHaveLength(2);
+    expect(queries.loadMetricRange.mock.calls.every(call => call[0] === 'owner' && call[3] === signal && call[4] === true)).toBe(true);
+    expect(queries.loadSleepRange).toHaveBeenCalledWith('owner', expect.any(Number), expect.any(Number), 20, signal, true);
+    expect(queries.loadActivityRange).not.toHaveBeenCalled();
+  });
+
   it('reads only the requested metric and bounded window', async () => {
     await firstValueFrom(TestBed.inject(DashboardHealthService).watch('owner', { metric: 'steps', range: '1y' }, '2026-09-15', 100));
     expect(queries.loadMetricRange).toHaveBeenCalledExactlyOnceWith('owner', {

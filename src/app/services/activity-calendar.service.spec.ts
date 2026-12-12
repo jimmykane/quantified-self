@@ -55,6 +55,16 @@ describe('ActivityCalendarService', () => {
     expect(documents.observed).toBe(false);
   });
 
+  it('can confirm the calendar tile range without replaying its in-memory cache', async () => {
+    watchEventDocumentsBy.mockReturnValueOnce(of([eventAt('old', new Date(2))])).mockReturnValueOnce(of([]));
+    const service = TestBed.inject(ActivityCalendarService);
+    const user = { uid: 'owner' } as User;
+    const window = { startMs: 1, endExclusiveMs: 100 };
+    expect(await firstValueFrom(service.watchEvents(user, window))).toHaveLength(1);
+    expect(await firstValueFrom(service.watchEvents(user, window, { waitForServer: true }))).toEqual([]);
+    expect(watchEventDocumentsBy.mock.calls[1][5]).toEqual({ waitForServer: true });
+  });
+
   it('queries the visible interval with an exclusive end and no result limit', async () => {
     watchEventDocumentsBy.mockReturnValue(of([]));
     const service = TestBed.inject(ActivityCalendarService);

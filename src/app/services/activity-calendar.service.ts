@@ -50,6 +50,7 @@ export class ActivityCalendarService {
   watchEvents(
     user: User | null | undefined,
     window: ActivityCalendarQueryWindow | null | undefined,
+    options?: { waitForServer: boolean },
   ): Observable<EventInterface[]> {
     if (
       !user?.uid
@@ -62,7 +63,7 @@ export class ActivityCalendarService {
     }
 
     const cacheKey = `${user.uid}:${window.startMs}:${window.endExclusiveMs}`;
-    const cachedEvents = this.readCachedEvents(cacheKey);
+    const cachedEvents = options?.waitForServer ? null : this.readCachedEvents(cacheKey);
     const events$ = this.eventService.watchEventDocumentsBy(user, [{
       fieldPath: 'startDate',
       opStr: '>=',
@@ -71,7 +72,7 @@ export class ActivityCalendarService {
       fieldPath: 'startDate',
       opStr: '<',
       value: window.endExclusiveMs,
-    }], 'startDate', true, 0).pipe(
+    }], 'startDate', true, 0, ...(options ? [options] as const : [])).pipe(
       map(documents => [...(documents || [])]
         .filter(isNormalActivityEvent)
         .map(toActivityCalendarEvent)

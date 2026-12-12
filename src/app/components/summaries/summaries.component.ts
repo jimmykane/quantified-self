@@ -88,6 +88,7 @@ import {
   OnChanges,
   OnDestroy,
   OnInit,
+  output,
   SimpleChanges,
   signal,
   viewChild,
@@ -215,6 +216,8 @@ import {
 } from '../../helpers/dashboard-tile-event-filters.helper';
 
 import { normalizeDashboardDerivedChartRange } from '../../helpers/dashboard-derived-chart-range.helper';
+import { DashboardRefresh } from '../dashboard/dashboard-refresh';
+import { freshDashboardRead, readDashboardEventSummaries, watchDashboardRead } from '../dashboard/dashboard-refresh-read';
 import {
   formatDashboardGreeting,
   resolveNextDashboardGreetingBoundaryMs,
@@ -235,6 +238,7 @@ import {
   getDashboardTileSectionDefinition,
   normalizeDashboardHiddenSections,
   orderDashboardTilesByIntentSections,
+  resolveDashboardTileLaneKey,
   resolveDashboardTileSection,
 } from '../../helpers/dashboard-tile-section.helper';
 import { AppEventService } from '../../services/app.event.service';
@@ -344,6 +348,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   @Input() eventUser: User;
   @Input() showActions: boolean;
   @Input() focusReadiness = false;
+  @Input() dashboardRefreshAvailable = false;
+  @Input() dashboardRefreshing = false;
+  readonly refreshDashboard = output<void>();
+  private readonly dashboardRefresh = inject(DashboardRefresh, { optional: true });
 
   public rowHeight;
   public numberOfCols: number;
@@ -990,8 +998,19 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       this.refreshDashboardTodaySignals();
       return;
     }
-    this.derivedMetricsSubscription = this.dashboardDerivedMetricsService.watch(this.user, { metricKinds }).subscribe((state) => {
-      if (ensureMetricKinds.length) this.dashboardDerivedMetricsService.ensureForDashboard(this.user, state, { metricKinds: ensureMetricKinds });
+    const user = this.user;
+    const live$ = defer(() => this.dashboardDerivedMetricsService.watch(user, { metricKinds }));
+    const snapshots$ = this.dashboardRefresh && this.isOwnerDashboard
+      ? watchDashboardRead(this.dashboardRefresh, uid, this.showTodaySummary ? 'Today' : 'Tiles', live$,
+        attempt => freshDashboardRead(attempt, ['derived', uid, ...[...metricKinds].sort()],
+          () => this.dashboardDerivedMetricsService.watch(user, { metricKinds, waitForServer: true })),
+        error => { this.logger.warn('[SummariesComponent] Failed to read derived snapshots', error); return undefined; },
+        () => this.showTodaySummary || this.refreshableTiles().some(tile => dashboardTileMetricKinds(tile).length > 0))
+      : live$;
+    this.derivedMetricsSubscription = snapshots$.subscribe((state) => {
+      if (ensureMetricKinds.length && this.dashboardRefresh?.state().status !== 'pending') {
+        this.dashboardDerivedMetricsService.ensureForDashboard(this.user, state, { metricKinds: ensureMetricKinds });
+      }
       const freshness = (this.user as AppUserInterface)?.settings?.appSettings?.dailyWorkoutSuggestion?.controls?.freshnessContext !== false;
       const trainingReady = state.trainingSummaryStatus === 'ready'
         && (!freshness || [state.formStatus, state.formNowStatus, state.rampRateStatus].every(status => status === 'ready'));
@@ -1195,8 +1214,9 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
     let shouldRebuildForWindowChange = hadPreviousSleepListener;
     this.sleepListenerKey = listenerKey;
-    this.sleepSubscription = this.sleepService
-      .watchForDashboard(uid, window.startMs, window.endMs)
+    this.sleepSubscription = this.watchDashboardSleep(uid, window.startMs, window.endMs, 'Tiles', error => {
+      this.logger.warn('[SummariesComponent] Failed to read sleep for a Dashboard tile', error);
+    })
       .subscribe((sessions) => {
         const sessionsChanged = !equal(this.sleepSessions, sessions);
         if (!sessionsChanged && !shouldRebuildForWindowChange) {
@@ -1269,11 +1289,16 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.unsubscribeReadinessSleepSubscription();
     const window = buildDashboardReadinessSleepQueryWindow();
     this.readinessSleepListenerKey = listenerKey;
-    this.readinessSleepSubscription = this.sleepService.watchForDashboard(
-      uid,
-      window.startMs,
-      window.endMs,
-    ).subscribe({
+    const onError = () => {
+      // Do not carry a previously loaded night forward as if it were still current.
+      this.readinessSleepSessions = [];
+      this.dailyWorkoutSuggestionSleepKey = 'unavailable';
+      this.dailyWorkoutSuggestionSleepRevision++;
+      this.readinessSleepStatus = 'error';
+      this.updateReadinessSleepRefreshTimer();
+      this.tileRebuild.request();
+    };
+    this.readinessSleepSubscription = this.watchDashboardSleep(uid, window.startMs, window.endMs, 'Today', onError).subscribe({
       next: (sessions) => {
         const wasReady = this.readinessSleepStatus === 'ready';
         this.readinessSleepStatus = 'ready';
@@ -1288,17 +1313,18 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         this.updateReadinessSleepRefreshTimer();
         this.tileRebuild.request();
       },
-      error: () => {
-        // A failed current read invalidates the in-memory Today evidence. Never
-        // carry a previously loaded night forward as if it were still current.
-        this.readinessSleepSessions = [];
-        this.dailyWorkoutSuggestionSleepKey = 'unavailable';
-        this.dailyWorkoutSuggestionSleepRevision++;
-        this.readinessSleepStatus = 'error';
-        this.updateReadinessSleepRefreshTimer();
-        this.tileRebuild.request();
-      },
+      error: onError,
     });
+  }
+
+  private watchDashboardSleep(uid: string, startMs: number, endMs: number, area: 'Today' | 'Tiles', onError: (error: unknown) => void) {
+    const live$ = defer(() => this.sleepService.watchForDashboard(uid, startMs, endMs));
+    if (!this.dashboardRefresh || !this.isOwnerDashboard) return live$;
+    return watchDashboardRead(this.dashboardRefresh, uid, area, live$,
+      attempt => freshDashboardRead(attempt, ['sleep', uid, startMs, endMs], () =>
+        this.sleepService.watchForDashboard(uid, startMs, endMs, { serverRead: true, confirmFreshness: true })),
+      error => { onError(error); return undefined; }, () => area === 'Today' || this.refreshableTiles()
+        .some(tile => tile.type === TileTypes.Chart && isDashboardSleepBackedChartType((tile as TileChartSettingsInterface).chartType)));
   }
 
   private unsubscribeReadinessSleepSubscription(): void {
@@ -1771,7 +1797,14 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         const where = this.buildTileEventWhereClauses(window);
         // Matching tiles share hydration as well as the listener. Keep the first latest-window
         // anchor while it has consumers, so tiles added later can reuse the same live query.
-        events$ = defer(() => this.eventService.getEventSummariesBy(eventUser, where, 'startDate', false, 0)).pipe(
+        const live$ = defer(() => this.eventService.getEventSummariesBy(eventUser, where, 'startDate', false, 0));
+        const source$ = this.dashboardRefresh && this.isOwnerDashboard
+          ? watchDashboardRead(this.dashboardRefresh, uid, 'Tiles', live$,
+            attempt => readDashboardEventSummaries(attempt, this.eventService, eventUser, where), error => {
+              this.logger.error('[SummariesComponent] Failed to load dashboard tile events', error);
+              return this.tileEventsByOrder[subscriptionState.order] ?? [];
+            }, () => this.refreshableTiles().some(tile => this.tileEventListenerKeys.get(tile.order) === listenerKey)) : live$;
+        events$ = source$.pipe(
           map(events => (events || []).filter(event => !event.isMerge)),
           share({
             connector: () => new ReplaySubject<EventRead[]>(1),
@@ -1819,7 +1852,15 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.unsubscribeRoutePreviewSubscription();
     this.routePreviewListenerKey = listenerKey;
     this.routePreviewLoading = true;
-    this.routePreviewSubscription = this.routeService.watchRecentRoutePreviews(eventUser, 50).subscribe({
+    const live$ = defer(() => this.routeService.watchRecentRoutePreviews(eventUser, 50));
+    const source$ = this.dashboardRefresh && this.isOwnerDashboard
+      ? watchDashboardRead(this.dashboardRefresh, uid, 'Tiles', live$,
+        attempt => freshDashboardRead(attempt, ['route-previews', uid, 50], () =>
+          this.routeService.watchRecentRoutePreviews(eventUser, 50, { waitForServer: true })),
+        error => { this.logger.warn('[SummariesComponent] Failed to read route previews', error); return undefined; },
+        () => this.refreshableTiles().some(tile => this.isRoutePreviewMapSettingsTile(tile)))
+      : live$;
+    this.routePreviewSubscription = source$.subscribe({
       next: (routes) => {
         this.routePreviewRoutes = routes || [];
         this.routePreviewLoading = false;
@@ -2505,6 +2546,12 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       }
     }
     return clonedTile as TileSettingsInterface;
+  }
+
+  private refreshableTiles(): TileSettingsInterface[] {
+    const settings = (this.user as AppUserInterface)?.settings?.dashboardSettings;
+    const hidden = normalizeDashboardHiddenSections(settings?.hiddenSections);
+    return (settings?.tiles || []).filter(tile => !hidden.includes(resolveDashboardTileLaneKey(tile)));
   }
 
   private getOrderedDashboardSettingsTiles(): TileSettingsInterface[] {

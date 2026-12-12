@@ -14,7 +14,7 @@ import {
   startAfter,
 } from 'app/firebase/firestore';
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
-import { Observable, of, from, combineLatest, defer } from 'rxjs';
+import { Observable, of, from, combineLatest, defer, throwError } from 'rxjs';
 import { map, switchMap, catchError, mergeMap, toArray } from 'rxjs/operators';
 import { enrichSleepWithNightlyHrv, nightlyHrvDateRange } from '@shared/nightly-hrv';
 import { HrvHistoryService } from './hrv-history.service';
@@ -36,6 +36,7 @@ export interface SleepSummaryRangeLoad {
   limitReached: 'records' | 'bytes' | null;
 }
 export const SLEEP_SUMMARY_READ_LIMITS = { page: 32, records: 512, bytes: 8 * 1024 * 1024 } as const;
+interface DashboardSleepReadOptions { serverRead?: boolean; confirmFreshness?: boolean }
 
 @Injectable({
   providedIn: 'root',
@@ -67,7 +68,7 @@ export class AppSleepService {
     userID: string | null | undefined,
     startDate: Date | number | null | undefined,
     endDate: Date | number | null | undefined,
-    options?: { serverRead?: boolean },
+    options?: DashboardSleepReadOptions,
   ): Observable<HealthWorkspaceSleepSession[]> {
     const uid = `${userID || ''}`.trim();
     return this.watchSessions(userID, startDate, endDate, options).pipe(
@@ -77,18 +78,19 @@ export class AppSleepService {
         const hrvSessions$ = range && secureMatching ? this.hrvHistory.watch(uid, range.startDate, range.endDate, options).pipe(
           switchMap(records => from(enrichSleepWithNightlyHrv(uid, sessions, records))),
           // A failed or incomplete optional Health read must not erase native Sleep evidence.
-          catchError(() => of(sessions)),
+          catchError(error => options?.confirmFreshness ? throwError(() => error) : of(sessions)),
         ) : of(sessions);
         const queries = nightlyHeartRateQueries(uid, sessions);
         const heartRateRanges$ = queries.length && secureMatching
           ? (options?.serverRead
             ? from(queries).pipe(mergeMap(query => this.health.watchRange(uid, query, options), 4), toArray())
-            : combineLatest(queries.map(query => this.health.watchRange(uid, query, options)))).pipe(catchError(() => of([])))
+            : combineLatest(queries.map(query => this.health.watchRange(uid, query, options)))).pipe(
+              catchError(error => options?.confirmFreshness ? throwError(() => error) : of([])))
           : of([]);
         // Source updates must reuse these listeners, rather than restarting the other Health read.
         return combineLatest([hrvSessions$, heartRateRanges$]).pipe(
           switchMap(([hrvSessions, ranges]) => from(enrichSleepWithNightlyHeartRate(uid, hrvSessions, ranges)).pipe(
-            catchError(() => of(hrvSessions)),
+            catchError(error => options?.confirmFreshness ? throwError(() => error) : of(hrvSessions)),
           )),
         );
       }),
@@ -135,7 +137,7 @@ export class AppSleepService {
     userID: string | null | undefined,
     startDate: Date | number | null | undefined,
     endDate: Date | number | null | undefined,
-    options?: { serverRead?: boolean },
+    options?: DashboardSleepReadOptions,
   ): Observable<SleepSession[]> {
     const uid = `${userID || ''}`.trim();
     if (!uid) {
@@ -159,7 +161,12 @@ export class AppSleepService {
     // One-shot range consumers must not finish on an incomplete local-cache snapshot.
     const sessions$ = options?.serverRead
       ? defer(() => getDocsFromServer(sleepQuery)).pipe(
-        map(snapshot => snapshot.docs.map(document => ({ ...document.data(), id: document.id } as SleepSession))),
+        map(snapshot => {
+          if (options.confirmFreshness && (snapshot.metadata?.fromCache !== false || snapshot.metadata?.hasPendingWrites !== false)) {
+            throw new Error('Sleep snapshot is not server-confirmed.');
+          }
+          return snapshot.docs.map(document => ({ ...document.data(), id: document.id } as SleepSession));
+        }),
       )
       : collectionData(sleepQuery, { idField: 'id' }) as Observable<SleepSession[]>;
     return sessions$.pipe(

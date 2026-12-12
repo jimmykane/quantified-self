@@ -1,3 +1,7 @@
+@use '@angular/cdk' as cdk;
+
+@include cdk.a11y-visually-hidden();
+
 :host {
     display: block;
     min-height: calc(100vh - var(--qs-effective-top-offset, 0px));
@@ -14,6 +18,43 @@
 }
 
 /* Components separation */
+.dashboard-refresh-feedback {
+    position: fixed;
+    z-index: 3;
+    inset: calc(var(--qs-effective-top-offset, 0px) + 4px) 12px auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    margin-inline: auto;
+    border-radius: 12px;
+    background: var(--qs-overlay-surface);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-body-small);
+
+    &:has([role='status']:not(.cdk-visually-hidden)) {
+        box-shadow: 0 0 0 1px var(--qs-overlay-surface-border);
+    }
+
+    [role='status']:not(.cdk-visually-hidden) {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+    }
+
+    button { pointer-events: auto; }
+    mat-spinner { flex: none; }
+    .dashboard-refresh-static { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+        mat-spinner { display: none; }
+        .dashboard-refresh-static { display: inline-block; flex: none; }
+    }
+}
+
 .dashboard-content {
     width: 100%;
     box-sizing: border-box;
