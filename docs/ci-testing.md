@@ -24,6 +24,10 @@ including failed, cancelled, skipped or missing results. It preserves the protec
 dependencies continue to wait for the complete gate. The gate also rejects incomplete frontend and delivery reports before
 publishing timing hints. Its report validator uses only Node built-ins, so the gate needs no dependency install.
 
+The Android demo workflow builds the PR APK and checks Firebase emulator flows. The
+[signed APK smoke test](android-development.md#verify-the-signed-apk-before-distribution) runs on a physical
+phone before distributing a signed build.
+
 Keep suite jobs independent except for their shared scheduling plans when adding CI checks. Add any new mandatory job to the final gate and its executable
 failure tests. Do not put frontend or Rules tests back after the Functions suite, or raise per-runner worker limits
 to obtain parallelism. Node setup caches npm downloads using the applicable lockfiles; each runner still uses `npm ci`.
