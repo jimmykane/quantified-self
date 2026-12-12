@@ -1,10 +1,33 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { cleanupChrome, waitForChromePort } from './angular-browser-test.mjs';
+import { cleanupChrome, serveBrowserBuild, waitForChromePort } from './angular-browser-test.mjs';
+
+test('serves direct Angular navigations with loopback connections while missing assets stay missing', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'qs-browser-routing-test-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(join(directory, 'index.html'), '<title>Demo app</title>');
+  const server = serveBrowserBuild(directory, { appOrigins: ['http://127.0.0.1:19099'] });
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const navigation = { headers: { Accept: 'text/html' } };
+  const route = await fetch(origin + '/user/demo/event/run', navigation);
+  assert.equal(route.status, 200);
+  assert.match(route.headers.get('content-type'), /^text\/html/);
+  assert.match(route.headers.get('content-security-policy'), /connect-src 'self' http:\/\/127\.0\.0\.1:19099;/);
+  assert.equal(await route.text(), '<title>Demo app</title>');
+  assert.equal((await fetch(origin + '/missing.js', navigation)).status, 404);
+  assert.equal((await fetch(origin + '/user/demo/event/run')).status, 404);
+});
 
 test('reads the published DevTools port and stops collecting startup diagnostics once ready', async t => {
   const profile = await mkdtemp(join(tmpdir(), 'qs-browser-startup-test-'));

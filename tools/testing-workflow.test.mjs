@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, relative, resolve, sep } from 'node:path';
 import test from 'node:test';
@@ -33,10 +33,45 @@ test('PR Android artifacts use the demo profile and least-privilege checkout', (
   const androidFromHosting = relative(resolve(root, hostingOutput), resolve(root, androidBuildDirectory));
   assert.ok(androidFromHosting === '..' || androidFromHosting.startsWith('..' + sep),
     'Hosting builds must leave Android outputs and build locks intact');
-  assert.ok(android.jobs['firebase-smoke'].steps.some(step =>
-    step.run?.includes('--project demo-qs-mobile --config firebase.android-demo.json')
-    && step.run.includes('node tools/android/seed.mjs --smoke')));
+  const smoke = android.jobs['firebase-smoke'].steps.find(step => step.run?.includes('emulators:exec'));
+  assert.match(smoke.run, /--project demo-qs-mobile --config firebase\.android-demo\.json/);
+  assert.match(smoke.run.trim().split('\n').at(-1), /^\s*'node tools\/android\/seed\.mjs --smoke'$/);
   assert.doesNotMatch(JSON.stringify(android), /secrets\.|id-token|--profile beta/);
+});
+
+test('Android demo credentials require a new absolute file outside Git checkouts', t => {
+  const temp = mkdtempSync(resolve(tmpdir(), 'qs-android-demo-login-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const checkout = resolve(temp, 'checkout');
+  mkdirSync(checkout);
+  writeFileSync(resolve(checkout, '.git'), 'gitdir: linked-worktree\n');
+  const linkedCheckout = resolve(temp, 'linked-checkout');
+  symlinkSync(checkout, linkedCheckout, 'dir');
+  const linkedOutside = resolve(checkout, 'linked-outside');
+  symlinkSync(temp, linkedOutside, 'dir');
+  const existing = resolve(temp, 'existing');
+  writeFileSync(existing, 'canary');
+  const link = resolve(temp, 'dangling-link');
+  symlinkSync(resolve(temp, 'missing'), link);
+
+  const invalidPaths = [
+    ['relative.txt', /requires an absolute path/],
+    [resolve(checkout, 'demo-login.txt'), /outside Git checkouts/],
+    [resolve(linkedCheckout, 'demo-login.txt'), /outside Git checkouts/],
+    [resolve(linkedOutside, 'demo-login.txt'), /outside Git checkouts/],
+    [existing, /requires a new file/],
+    [link, /requires a new file/],
+  ];
+  for (const [file, error] of invalidPaths) {
+    const result = spawnSync(process.execPath, [resolve(root, 'tools/android/seed.mjs'), '--smoke', '--login-file', file], {
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, error);
+    assert.equal(result.stdout, '');
+  }
+  assert.equal(readFileSync(existing, 'utf8'), 'canary');
 });
 
 const requiredJobs = ['unit_tests', 'functions_tests', 'functions_build', 'functions_entrypoint_isolated', 'frontend_plan', 'frontend_tests', 'rules_tests', 'functions_emulators', 'delivery_plan', 'delivery_emulators'];

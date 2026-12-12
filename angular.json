@@ -105,6 +105,10 @@
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.prod.ts"
+                },
+                {
+                  "replace": "src/app/firebase/android-native-shell.ts",
+                  "with": "src/app/firebase/android-native-shell.hosting.ts"
                 }
               ],
               "serviceWorker": "ngsw-config.json",
@@ -150,6 +154,10 @@
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.beta.ts"
+                },
+                {
+                  "replace": "src/app/firebase/android-native-shell.ts",
+                  "with": "src/app/firebase/android-native-shell.hosting.ts"
                 }
               ],
               "serviceWorker": "ngsw-config.json",
@@ -186,6 +194,19 @@
                 {
                   "replace": "src/environments/mapbox-token.ts",
                   "with": "src/environments/mapbox-token.android.ts"
+                }
+              ]
+            },
+            "web-e2e": {
+              "sourceMap": false,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.android-demo.ts"
+                },
+                {
+                  "replace": "src/environments/mapbox-token.ts",
+                  "with": "src/environments/mapbox-token.e2e.ts"
                 }
               ]
             },

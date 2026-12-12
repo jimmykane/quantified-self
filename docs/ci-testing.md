@@ -393,6 +393,27 @@ run in parallel on separate machines, each with its own emulator process. Recrea
 Additional runners repeat installs/build/emulator setup and consume runner capacity; measure hosted gate durations
 after CI completes before making speedup claims.
 
+## Local browser smoke
+
+Use Node 22, Java 21 or compatible, and Chrome or Chromium. Install the root and Functions dependencies and the
+pinned Firebase CLI, then run:
+
+```sh
+npm ci
+npm ci --prefix functions
+npm run firebase:tools
+npm run test:e2e:web
+```
+
+Set `CHROME_BIN` if the runner cannot find Chrome. Stop any running [Android demo backend](android-development.md#start-the-demo-backend)
+first because the browser smoke uses the same `demo-qs-mobile` ports. Each run builds the Angular demo and Functions,
+starts fresh Auth, Firestore, Storage, and Functions emulators, and creates a synthetic account. The browser checks a
+rejected login, signs in, uploads a generated GPX, opens the activity, and reads back a saved tag after a full reload.
+The runner prints the compilation, emulator startup, and browser times separately.
+
+The full smoke runs on demand. The existing CI workflow checks cover the runner's emulator boundaries and browser
+serving in Node. For a persistent manual demo, use the [Android seed and snapshot workflow](android-development.md#start-the-demo-backend).
+
 ## Local commands and isolation
 
 Install root and Functions dependencies, Firebase CLI and Java 21, then run:

@@ -55,6 +55,7 @@ For Firebase emulators and Rules tests, also install:
 | Goal | Start here |
 | --- | --- |
 | Run offline unit tests | Install dependencies for the relevant package. See [development commands](#development-commands) for one-shot tests and isolated Firebase Rules tests. Unit tests use fixtures. |
+| Exercise activity upload in a browser | Run the [local browser smoke test](docs/ci-testing.md#local-browser-smoke) with a fresh synthetic account and Firebase emulators. |
 | Exercise the hybrid local app | Follow the steps below. The browser uses hosted Firebase services while callable Functions use the local emulator. Select a dedicated development project and test account for authenticated checks. |
 | Verify the app on Android | Build the [Capacitor demo APK](docs/android-development.md) for isolated Firebase testing or provision the beta APK for Google sign-in and hosted data. |
 | Verify a Hosting build | Use the [snapshot build guide](docs/public-pricing-prerender.md#build-contract). The npm build commands read allowlisted public Firestore data using Application Default Credentials. |
@@ -185,6 +186,7 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Frontend coverage | `npm run test-coverage` | Writes the coverage report locally |
 | Frontend lint | `npm run lint` | Angular ESLint |
 | Firestore and Storage Rules tests | `npm run test:rules` | Uses the isolated `demo-test` emulator project |
+| Local browser smoke | `npm run test:e2e:web` | [Synthetic sign-in, GPX upload, and tag persistence](docs/ci-testing.md#local-browser-smoke) |
 | Frontend build | `npm run build` | Compiles with authenticated public Firestore snapshots |
 | Production build | `npm run build-production` | Compiles and verifies Hosting output with authenticated public Firestore snapshots |
 | Functions tests | `npm --prefix functions test` | One-shot unit suite; registered emulator files run separately |
