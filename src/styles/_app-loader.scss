@@ -4,7 +4,7 @@
   place-content: center;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 24px;
+  padding: var(--space-6);
   background: var(--mat-sys-surface-container-lowest, #fff);
   color: var(--mat-sys-on-surface);
   text-align: center;
@@ -32,7 +32,7 @@
 }
 
 .qs-device-startup {
-  row-gap: 16px;
+  row-gap: var(--space-4);
 }
 
 .qs-device-startup-status {
@@ -62,7 +62,7 @@
   inline-size: min(15rem, calc(100% - 32px));
   margin-inline: auto;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 12px;
+  gap: var(--space-4) var(--space-3);
   color: var(--mat-sys-on-surface);
   text-align: center;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -102,7 +102,7 @@ app-root:has(.qs-app-boot-screen--pending) + .qs-startup-metrics {
 }
 
 .qs-startup-metric-unit {
-  margin-inline-start: 4px;
+  margin-inline-start: var(--space-1);
 }
 
 .qs-startup-digit {

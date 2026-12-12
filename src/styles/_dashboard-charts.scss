@@ -27,8 +27,8 @@
     flex: 1 0 auto;
     height: auto;
     min-height: 100%;
-    gap: 8px;
-    padding-block: 8px;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
   }
 
   // Plot markers are the sizing contract for every renderer, including KPI
@@ -77,7 +77,7 @@
 
   :is(app-xy-chart, app-columns-chart, app-pie-chart) {
     box-sizing: border-box;
-    padding-block: 8px;
+    padding-block: var(--space-2);
   }
 
   :is(app-pie-chart, app-event-intensity-zones) {

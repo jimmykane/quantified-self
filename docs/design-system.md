@@ -60,6 +60,12 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    `$bp-max-640` and the load order. When a token is added or changed, update that spec and this page together.
 2. **Shared styles first:** convert `src/styles.scss` and `src/styles/*.scss` (panels, forms, segmented buttons, table
    controls, search, dashboard charts) to the tokens.
+   *Done for exact matches.* Spacing properties (`gap`, `padding*`, `margin*`), `border-radius` and `transition` now use
+   tokens wherever the literal px, percentage or duration equals a token. After substituting token values, the compiled
+   global CSS and the CSS of every component that uses `_table-controls` or `_table-filters` are identical to before
+   (the only textual difference is `0.2s` → `200ms`). Left as literals on purpose: rem values (they scale with the
+   user's font size, unlike px tokens), off-scale px (6, 10, 14, 40px), the 20px segmented-group radius, negative
+   margins and values inside Sass math. Fold those only in a change that accepts a visual difference.
 3. **Colour leaks:** replace the remaining hex and `rgba()` literals in `src/app` with `--mat-sys-*` or `--qs-*`.
    This includes the dark-theme `rgba(255, 255, 255, 0.1)` borders, which equal `--mat-sys-outline-variant`.
 4. **Feature areas, one per change:** Training, Calendar, Dashboard and event views, Settings, then public pages.

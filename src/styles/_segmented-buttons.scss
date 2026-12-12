@@ -17,7 +17,7 @@
         height: auto;
         min-height: 32px;
         flex-wrap: wrap;
-        border-radius: 12px;
+        border-radius: var(--radius-md);
     }
 
     mat-button-toggle {
@@ -52,14 +52,14 @@
 
         /* Ensure label content is centered and has padding */
         ::ng-deep .mat-button-toggle-label-content {
-            padding: 0 12px !important;
+            padding: 0 var(--space-3) !important;
             line-height: normal !important;
             display: flex;
             align-items: center;
             justify-content: center;
 
             @include xsmall {
-                padding: 0 8px !important;
+                padding: 0 var(--space-2) !important;
                 font-size: 0.75rem;
             }
         }
