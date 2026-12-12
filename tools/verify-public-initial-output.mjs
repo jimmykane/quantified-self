@@ -102,6 +102,10 @@ assertNoHomeStartupSource(
   /^src\/app\/services\/admin\.service\.ts$/,
 );
 assertNoStartupSource('Mapbox', /(?:^|\/)(?:mapbox-gl|mapbox-loader)(?:[./]|$)/);
+assertNoStartupSource(
+  'native Android listeners',
+  /^src\/app\/(?:authentication\/android-(?:email-link|provider-return)|services\/android-(?:activity-share|notification))\.service\.ts$/,
+);
 assertNoHomeStartupSource(
   'account settings normalization or chart metric catalogs',
   /^src\/app\/(?:utils\/app\.user\.utilities|helpers\/app-chart-data-types\.helper)\.ts$/,
