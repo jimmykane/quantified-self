@@ -1,9 +1,40 @@
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { buildDemoGpx, createDemoAccount, demoIdToken, demoProject, demoUrl, demoUserDocument,
   fetchDemoJson } from './demo-fixtures.mjs';
 
+function resolveLoginFile(path) {
+  if (!isAbsolute(path)) throw new Error('--login-file requires an absolute path.');
+  const requested = resolve(path);
+  const parent = realpathSync(dirname(requested));
+  for (const directory of new Set([dirname(requested), parent])) {
+    let ancestor = directory;
+    while (true) {
+      if (existsSync(join(ancestor, '.git'))) {
+        throw new Error('--login-file must point outside Git checkouts.');
+      }
+      const next = dirname(ancestor);
+      if (next === ancestor) break;
+      ancestor = next;
+    }
+  }
+  const file = join(parent, basename(requested));
+  if (lstatSync(file, { throwIfNoEntry: false })) throw new Error('--login-file requires a new file.');
+  return file;
+}
+
+const { values } = parseArgs({
+  options: { smoke: { type: 'boolean' }, 'login-file': { type: 'string' } },
+});
+if (!values.smoke && values['login-file'] === undefined) {
+  throw new Error('Use --smoke or --login-file <absolute path>.');
+}
+const loginFile = values['login-file'] === undefined ? undefined : resolveLoginFile(values['login-file']);
 const account = await createDemoAccount();
 
-if (process.argv.includes('--smoke')) {
+if (values.smoke) {
   const token = await demoIdToken(account);
   const auth = { Authorization: 'Bearer ' + token };
   const profilePath = demoUserDocument(account.userId);
@@ -26,4 +57,10 @@ if (process.argv.includes('--smoke')) {
   console.log('Verified local sign-in, protected profile read, GPX upload, event read-back, and Storage download.');
 }
 
-console.log(JSON.stringify({ email: account.email, password: account.password }));
+if (loginFile) {
+  await writeFile(loginFile, JSON.stringify({ email: account.email, password: account.password }) + '\n', {
+    flag: 'wx',
+    mode: 0o600,
+  });
+  console.log('Saved local demo sign-in details to the requested file.');
+}
