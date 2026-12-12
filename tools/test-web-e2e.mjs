@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -94,7 +94,6 @@ async function stageFirebase(directory) {
   };
   await Promise.all([
     symlink(join(root, 'functions/node_modules'), join(source, 'node_modules'), 'dir'),
-    symlink(join(root, 'functions/lib'), join(source, 'lib'), 'dir'),
     writeFile(join(source, 'package.json'), JSON.stringify(manifest)),
     writeFile(join(source, 'index.cjs'), entrypoint),
     writeFile(join(directory, 'firebase.json'), JSON.stringify(config)),
@@ -127,6 +126,12 @@ async function run(command, args, env, signal) {
 
 function logTime(label, started) {
   console.log(label + ' ' + ((Date.now() - started) / 1000).toFixed(1) + 's');
+}
+
+export function removeExpectedLoginLog(errors) {
+  const expectedRejection = errors.findIndex(({ source, message }) =>
+    source === 'console' && message.startsWith('FirebaseError: Firebase: Error (auth/wrong-password).'));
+  if (expectedRejection !== -1) errors.splice(expectedRejection, 1);
 }
 
 async function runBrowser(directory, account, fixture, signal) {
@@ -164,9 +169,7 @@ async function runBrowser(directory, account, fixture, signal) {
       await send('Page.navigate', { url: new URL('login', url).href });
       await signIn('wrong-demo-password');
       await awaitUi(visibleText('[role=alert]', 'Could not sign in to the local emulator.'), 'the wrong-password message');
-      // The app also logs this deliberately triggered rejection.
-      const expectedRejection = errors.findIndex(message => message.startsWith('FirebaseError: Firebase: Error (auth/wrong-password).'));
-      if (expectedRejection !== -1) errors.splice(expectedRejection, 1);
+      removeExpectedLoginLog(errors);
       await signIn(account.password);
       await awaitUi('location.pathname === "/dashboard"', 'sign-in and the Dashboard redirect');
       await send('Page.navigate', { url: new URL('activities', url).href });
@@ -219,9 +222,9 @@ async function runBrowser(directory, account, fixture, signal) {
       const beforeReload = await evaluate('performance.timeOrigin');
       await send('Page.reload', { ignoreCache: true });
       await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${savedTag})`, 'the saved tag after a full page reload');
-      assert.deepEqual(errors, [], 'Browser console errors');
+      assert.deepEqual(errors, [], 'Browser errors');
     } catch (error) {
-      if (errors.length) console.error('Browser errors\n' + errors.join('\n'));
+      if (errors.length) console.error('Browser errors\n' + errors.map(({ source, message }) => source + ' ' + message).join('\n'));
       throw error;
     }
   }, signal);
@@ -252,13 +255,17 @@ async function main() {
     await assertFreePorts();
     directory = await mkdtemp(join(tmpdir(), 'qs-web-e2e-'));
     const env = webDemoEnvironment(process.env, directory);
+    const config = await stageFirebase(directory);
     const started = Date.now();
-    await run('npm', ['--prefix', 'functions', 'run', 'build'], env, signal);
+    const functionsOutput = join(directory, 'functions/lib');
+    await run(process.execPath, ['functions/node_modules/typescript/bin/tsc', '--project', 'functions/tsconfig.json',
+      '--outDir', functionsOutput], env, signal);
+    await cp(join(root, 'functions/templates'), join(functionsOutput, 'functions/templates'), { recursive: true });
     logTime('Functions compilation', started);
     const webStarted = Date.now();
     await run(process.execPath, ['tools/angular-build.mjs', '--configuration=web-e2e', '--output-path=' + join(directory, 'web'), '--progress=false'], env, signal);
     logTime('Angular compilation', webStarted);
-    const config = await stageFirebase(directory);
+    await assertFreePorts();
     await run('npm', ['run', 'firebase', '--', 'emulators:exec', '--project', demoProject, '--config', config,
       '--only', services.join(','), 'node tools/test-web-e2e.mjs --inside'], {
       ...env, QS_WEB_E2E_DIRECTORY: directory, QS_WEB_E2E_EMULATORS_START: String(Date.now()),
