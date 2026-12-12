@@ -32,6 +32,11 @@
       <app-timeline-notes-workspace [ownerUid]="user?.uid" />
       <button mat-icon-button appHapticTap aria-label="Dashboard options" [matMenuTriggerFor]="dashboardOptions" [disabled]="library.busy()"><mat-icon>more_horiz</mat-icon></button>
       <mat-menu #dashboardOptions="matMenu" class="qs-menu-panel">
+        @if (dashboardRefreshAvailable) {
+        <button mat-menu-item type="button" [disabled]="dashboardRefreshing" (click)="refreshDashboard.emit()">
+          <mat-icon aria-hidden="true">refresh</mat-icon><span>Refresh Dashboard</span>
+        </button>
+        }
         <button mat-menu-item (click)="customizeToday()"><mat-icon>tune</mat-icon><span>Customize Today</span></button>
         <button mat-menu-item (click)="library.bulk($any(user), 'today')">
           <mat-icon>{{ savedTodaySummaryVisible ? 'visibility_off' : 'visibility' }}</mat-icon>

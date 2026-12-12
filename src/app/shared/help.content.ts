@@ -621,6 +621,7 @@ The sync guides' **Start Setup** action opens Connections. If sign-in or onboard
 ## Where things live
 
 - **Dashboard** is your main activity overview.
+- On Android or a mobile browser, pull down from the top of your Dashboard and release to refresh it. You can also use **Dashboard options → Refresh Dashboard** without a gesture. This checks saved data for Today, your tiles, and the selected activity range without resetting your layout, filters, or table position. It does not start a provider import or rebuild metrics. If you’re offline or some data cannot be confirmed, previous results may stay visible; select **Retry** to check again.
 - **Resume on Android:** if Android closes the app in the background, opening it from the launcher within 30 minutes can return you to **Activities**, **Routes**, or the private detail you were viewing. Use **Back** from a restored detail to return to its originating list and position. Sign-out or switching accounts clears this saved place. If it can’t be reopened, the app opens Dashboard once you’re signed in. Tapping a link opens that link instead.
 - **Health** compares supported Sleep and Health measurements source by source. Open the [Health guide](/help#health) for metric ranges, source separation, and sync-state guidance.
 - **Calendar** shows activities in Week, Month, and Year views. Open the [Activity Calendar guide](/help#activity-calendar) for display and summary details, or read the public [Activity Calendar overview](/features/activity-calendar).

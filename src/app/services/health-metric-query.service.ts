@@ -22,6 +22,7 @@ interface CachedRead {
     job: ReadJob;
     persistent: boolean;
     listeners: Set<symbol>;
+    freshRun?: AbortSignal;
 }
 /** One bounded queue/cache for Health explorer, dashboard tiles and previews. */
 @Injectable({ providedIn: 'root' })
@@ -51,18 +52,21 @@ export class HealthMetricQueryService {
             job.reject(new Error('Health account changed.'));
     }
     isOwner(uid: string): boolean { return !!uid && this.users.user()?.uid === uid; }
-    loadMetricRange(uid: string, request: HealthWorkspaceRangeRequest, priority = 10, signal?: AbortSignal): Promise<HealthWorkspaceRangeLoad> {
-        return this.read(uid, ['metric', request.metricId, request.startDate, request.endDate, request.includeSamples], () => this.health.loadMetricRange(uid, request), priority, signal);
+    loadMetricRange(uid: string, request: HealthWorkspaceRangeRequest, priority = 10, signal?: AbortSignal, fresh = false): Promise<HealthWorkspaceRangeLoad> {
+        return this.read(uid, ['metric', request.metricId, request.startDate, request.endDate, request.includeSamples],
+            isCurrent => fresh ? this.health.loadMetricRange(uid, request, isCurrent) : this.health.loadMetricRange(uid, request), priority, signal, fresh);
     }
-    loadLatestMeasurement(uid: string, preferred: string | null, signal?: AbortSignal) {
-        return this.read(uid, ['latest-measurement', preferred], isCurrent => this.health.loadLatestMeasurement(uid, preferred, isCurrent), 10, signal);
+    loadLatestMeasurement(uid: string, preferred: string | null, signal?: AbortSignal, fresh = false) {
+        return this.read(uid, ['latest-measurement', preferred], isCurrent =>
+            this.health.loadLatestMeasurement(uid, preferred, isCurrent, ...(fresh ? [true] as const : [])), 10, signal, fresh);
     }
-    loadActivityRange(uid: string, request: ActivityHealthRangeRequest, priority = 10, signal?: AbortSignal): Promise<ActivityHealthRangeResult> {
-        return this.read(uid, ['activity', request.metricId, request.startTimeMs, request.endTimeMs], () => this.activities.loadRange(request), priority, signal);
+    loadActivityRange(uid: string, request: ActivityHealthRangeRequest, priority = 10, signal?: AbortSignal, fresh = false): Promise<ActivityHealthRangeResult> {
+        return this.read(uid, ['activity', request.metricId, request.startTimeMs, request.endTimeMs], () => this.activities.loadRange(request), priority, signal, fresh);
     }
-    loadSleepRange(uid: string, startMs: number, endMs: number, priority = 10, signal?: AbortSignal): Promise<HealthWorkspaceSleepSession[]> {
-        return this.read(uid, ['sleep', startMs, endMs], () => firstValueFrom(this.sleep.watchForDashboard(uid, startMs, endMs, { serverRead: true }))
-            .then(sessions => withHealthSleepAccountKeys(uid, sessions)), priority, signal);
+    loadSleepRange(uid: string, startMs: number, endMs: number, priority = 10, signal?: AbortSignal, fresh = false): Promise<HealthWorkspaceSleepSession[]> {
+        return this.read(uid, ['sleep', startMs, endMs], () => firstValueFrom(this.sleep.watchForDashboard(uid, startMs, endMs,
+            fresh ? { serverRead: true, confirmFreshness: true } : { serverRead: true }))
+            .then(sessions => withHealthSleepAccountKeys(uid, sessions)), priority, signal, fresh);
     }
     loadSleepSummaryRange(uid: string, startMs: number, endMs: number, priority = 10, signal?: AbortSignal): Promise<SleepSummaryRangeLoad> {
         return this.read(uid, ['sleep-summary', startMs, endMs], isCurrent => this.sleep.loadSummaryRange(uid, startMs, endMs, isCurrent)
@@ -74,7 +78,7 @@ export class HealthMetricQueryService {
                 this.cache.delete(key);
         this.invalidated$.next(uid);
     }
-    private read<T>(uid: string, parts: unknown[], run: (isCurrent: () => boolean) => Promise<T>, priority: number, signal?: AbortSignal): Promise<T> {
+    private read<T>(uid: string, parts: unknown[], run: (isCurrent: () => boolean) => Promise<T>, priority: number, signal?: AbortSignal, fresh = false): Promise<T> {
         this.syncOwner();
         if (signal?.aborted)
             return Promise.reject(new DOMException('Health read cancelled.', 'AbortError'));
@@ -82,7 +86,7 @@ export class HealthMetricQueryService {
             return Promise.reject(new Error('Health data is only available to its owner.'));
         const key = JSON.stringify([uid, ...parts]);
         const cached = this.cache.get(key);
-        if (cached && cached.expires > Date.now()) {
+        if (cached && cached.expires > Date.now() && (!fresh || (signal && cached.freshRun === signal))) {
             const queued = this.queue.find(job => job.key === key);
             if (queued)
                 queued.priority = Math.max(priority, queued.priority);
@@ -96,7 +100,7 @@ export class HealthMetricQueryService {
                     && (entry.persistent || entry.listeners.size > 0)), resolve, reject };
             this.queue.push(job);
         });
-        const entry: CachedRead = { uid, promise, job, expires: Infinity, persistent: false, listeners: new Set() };
+        const entry: CachedRead = { uid, promise, job, expires: Infinity, persistent: false, listeners: new Set(), freshRun: fresh ? signal : undefined };
         this.retain(entry, signal);
         this.cache.set(key, entry);
         // Keep completed reads briefly for scroll/remount and hub-to-dashboard navigation.

@@ -95,10 +95,12 @@ describe('DashboardComponent', () => {
         mockAuthService = {
             user$: of(mockUser),
             authState$: new BehaviorSubject<{ uid: string } | null>({ uid: mockUser.uid }),
+            get currentUser() { return this.authState$.value; },
         };
 
         mockEventService = {
             getEventSummariesBy: vi.fn().mockReturnValue(of([{ id: 'event1' }])),
+            getEventSummariesOnceByWithMeta: vi.fn(),
             getEventCount: vi.fn().mockResolvedValue(1),
             hasAnyActivity: vi.fn().mockResolvedValue(true)
         };
@@ -182,6 +184,61 @@ describe('DashboardComponent', () => {
     it('should create', () => {
         fixture.detectChanges();
         expect(component).toBeTruthy();
+    });
+
+    it('refreshes the current activity query in place and coalesces two requests', async () => {
+        const freshRead = new Subject<{ events: AppEventSummary[]; source: 'server' }>();
+        mockEventService.getEventSummariesOnceByWithMeta.mockReturnValue(freshRead);
+        fixture.detectChanges();
+        const summaries = fixture.nativeElement.querySelector('app-summaries');
+        const table = fixture.nativeElement.querySelector('app-event-table');
+        const original = component.events;
+        summaries.dispatchEvent(new Event('refreshDashboard'));
+        summaries.dispatchEvent(new Event('refreshDashboard'));
+        fixture.detectChanges();
+        expect(mockEventService.getEventSummariesOnceByWithMeta).toHaveBeenCalledOnce();
+        expect(mockEventService.getEventSummariesOnceByWithMeta.mock.calls[0].slice(0, 5))
+            .toEqual(mockEventService.getEventSummariesBy.mock.calls[0].slice(0, 5));
+        expect(component.events).toBe(original);
+        expect(component.isLoading).toBe(false);
+        expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Refreshing Dashboard');
+        freshRead.next({ events: [], source: 'server' });
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(component.events).toEqual([]);
+        expect(fixture.nativeElement.querySelector('app-event-table')).toBe(table);
+        expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
+        expect(mockHaptics.selection).toHaveBeenCalledOnce();
+        expect(mockHaptics.success).toHaveBeenCalledOnce();
+    });
+
+    it('keeps existing rows on a cached response and ignores a Retry result after sign-out', async () => {
+        const retry = new Subject<{ events: []; source: 'server' }>();
+        mockEventService.getEventSummariesOnceByWithMeta.mockReturnValueOnce(of({ events: [], source: 'cache' }))
+            .mockReturnValueOnce(retry);
+        fixture.detectChanges();
+        const original = component.events;
+        fixture.nativeElement.querySelector('app-summaries').dispatchEvent(new Event('refreshDashboard'));
+        await fixture.whenStable(); fixture.detectChanges();
+        expect(component.events).toBe(original);
+        expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Cached data');
+        fixture.nativeElement.querySelector('button[aria-label="Retry Dashboard refresh"]').click();
+        mockAuthService.authState$.next(null);
+        retry.next({ events: [], source: 'server' });
+        await fixture.whenStable(); fixture.detectChanges();
+        expect(component.events).toBe(original);
+        expect(mockHaptics.success).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.querySelector('button[aria-label="Retry Dashboard refresh"]')).toBeNull();
+    });
+
+    it('does not expose Dashboard refresh while impersonating another profile', () => {
+        mockUser.impersonatedBy = 'synthetic-admin';
+        try {
+            fixture.detectChanges();
+            expect(fixture.nativeElement.hasAttribute('data-dashboard-refresh-enabled')).toBe(false);
+            fixture.nativeElement.querySelector('app-summaries').dispatchEvent(new Event('refreshDashboard'));
+            expect(mockEventService.getEventSummariesOnceByWithMeta).not.toHaveBeenCalled();
+        } finally { delete mockUser.impersonatedBy; }
     });
 
     it('keeps the initial date context stable through the full application render cycle', () => {

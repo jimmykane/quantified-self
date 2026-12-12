@@ -1,5 +1,6 @@
 {
   "node": [
+    "src/app/components/dashboard/dashboard-refresh.spec.ts",
     "src/app/components/event/chart/event-card-chart.browser.spec.ts",
     "src/app/components/event/chart/event.card.chart.template.spec.ts",
     "src/app/components/shared/compact-row/compact-row.styles.spec.ts",
@@ -250,6 +251,7 @@
   ],
   "dom": [
     "src/app/authentication/android-provider-browser-return.spec.ts",
+    "src/app/components/dashboard/dashboard-pull-to-refresh.spec.ts",
     "src/app/components/shared/terrain/terrain.renderer.spec.ts",
     "src/app/firebase/firestore-http-response-guard.spec.ts",
     "src/app/helpers/assistant-message-format.helper.spec.ts",

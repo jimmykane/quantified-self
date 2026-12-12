@@ -2658,6 +2658,15 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('metric-specific');
   });
 
+  it('documents how to refresh the Dashboard and recover when data cannot be confirmed', () => {
+    const dashboard = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+    expect(dashboard).toContain('**Dashboard options → Refresh Dashboard**');
+    expect(dashboard).toContain('pull down from the top of your Dashboard');
+    expect(dashboard).toContain('saved data for Today, your tiles, and the selected activity range');
+    expect(dashboard).toContain('does not start a provider import');
+    expect(dashboard).toContain('select **Retry** to check again');
+  });
+
   it('should document mobile dashboard haptic feedback behavior and fallback', () => {
     const gettingStartedSection = HELP_SECTIONS.find(section => section.id === 'getting-started');
 
