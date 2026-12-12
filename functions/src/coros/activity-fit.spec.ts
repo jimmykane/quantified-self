@@ -5,7 +5,7 @@ import { ActivityTypes, EventImporterFIT } from '@sports-alliance/sports-lib';
 import * as logger from 'firebase-functions/logger';
 import { createParsingOptions } from '../../../shared/parsing-options';
 import { buildActivitySyncOutboundFingerprintIds } from '../activity-sync/outbound-fingerprint';
-import { createCOROSSailingFIT, createCOROSSnorkelingFIT, prepareCOROSActivityFITUpload, readCOROSActivityFITCategory, logCOROSActivityProcessingFailure } from './activity-fit';
+import { createCOROSGenericRetryFIT, createCOROSSailingFIT, createCOROSSnorkelingFIT, prepareCOROSActivityFITUpload, readCOROSActivityFITCategory, logCOROSActivityProcessingFailure } from './activity-fit';
 import { createCOROSActivityFITFixture as fixture } from '../../test-utils/coros-activity-fit';
 import { sessionlessFixture } from '../../test-utils/fit-activity-session';
 
@@ -40,6 +40,48 @@ describe('COROS original sport diagnostics', () => {
   it('does not change delivery error handling if logging fails', () => {
     vi.mocked(logger.warn).mockImplementationOnce(() => { throw new Error('PRIVATE'); });
     expect(() => logCOROSActivityProcessingFailure({ sport: 18, subSport: null })).not.toThrow();
+  });
+});
+
+describe('COROS automatic Generic retry FIT', () => {
+  it('excludes mixed, multisession, malformed, Generic and specially handled or excluded categories', () => {
+    const mixed = fixture({ sport: 41, withSubSport: true, subSport: 0 });
+    const lap = mixed.indexOf(Buffer.from([0, 0xe8, 3, 0, 0, 41, 7]));
+    expect(lap).toBeGreaterThan(0);
+    mixed[lap + 5] = 2;
+    repairCRC(mixed);
+    const mixedSubtype = fixture({ sport: 41, withSubSport: true, subSport: 0 });
+    const session = mixedSubtype.indexOf(Buffer.from([0, 0xe8, 3, 0, 0, 0x8e, 3, 0, 0, 41, 0]));
+    expect(session).toBeGreaterThan(0);
+    mixedSubtype[session + 10] = 20;
+    repairCRC(mixedSubtype);
+    const corrupt = fixture({ sport: 41 });
+    corrupt[corrupt.length - 1] ^= 1;
+    const excluded = [mixed, mixedSubtype, corrupt, fixture({ sport: 41, sessionCount: 2 }),
+      fixture({ sport: 41, malformedSport: true }), fixture({ sport: 41, emptyNativeFields: 'zero' }),
+      ...[0, 4, 18, 29, 32, 33, 51, 53, 82, 86, 254, 255].map(sport => fixture({ sport, withGPS: false })),
+      fixture({ sport: 86, withSubSport: true, subSport: 80 }),
+      fixture({ sport: 10, withSubSport: true, subSport: 20 })];
+    for (const input of excluded) expect(createCOROSGenericRetryFIT(input)).toBeNull();
+  });
+
+  it.each([12, 14] as const)('changes only category data in a valid %i-byte header recording', headerSize => {
+    const input = fixture({ headerSize, sport: 41, bigEndian: true, developer: true, compressed: true,
+      compressedLap: true, withGPS: false, withDepth: true });
+    const saved = Buffer.from(input);
+    const output = createCOROSGenericRetryFIT(input)!;
+    const before = readFitMessages(input), after = readFitMessages(output);
+    const category = new Map([[12, [0, 1]], [18, [5, 6]], [19, [25, 39]]]);
+    const strip = (m: typeof before.messages[number]) => ({ ...m,
+      fields: m.fields.filter(f => !category.get(m.globalMessageNumber)?.includes(f.fieldNumber)) });
+    expect(after.issues).toEqual([]);
+    expect(after.messages.map(strip)).toEqual(before.messages.map(strip));
+    for (const m of after.messages) {
+      for (const n of category.get(m.globalMessageNumber) ?? []) {
+        expect(m.fields.find(f => f.fieldNumber === n)?.bytes).toEqual(Buffer.from([0]));
+      }
+    }
+    expect(input).toEqual(saved);
   });
 });
 
