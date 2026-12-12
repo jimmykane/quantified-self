@@ -1,16 +1,22 @@
 @if (startupStalled()) {
-<section class="startup-recovery" role="alert" aria-labelledby="startup-recovery-title">
-  <div class="startup-recovery-content">
-    <mat-icon aria-hidden="true">cloud_off</mat-icon>
-    <h1 id="startup-recovery-title">Loading is taking longer than expected</h1>
-    <p>Check your connection and try again.</p>
-    <p>Your saved activities and account data stay unchanged.</p>
-    <button mat-flat-button class="qs-mat-primary" type="button" (click)="reloadStartup()"
-      [disabled]="startupReloading()" [attr.aria-busy]="startupReloading()">
-      {{ startupReloading() ? 'Reloading…' : 'Try again' }}
-    </button>
-  </div>
-</section>
+  <section #startupRecovery [class.startup-recovery]="!androidStartupScreen" role="alert" aria-labelledby="startup-recovery-title">
+    <div [class]="androidStartupScreen ? 'qs-device-startup-status' : 'startup-recovery-content'">
+      @if (!androidStartupScreen) {
+        <mat-icon aria-hidden="true">cloud_off</mat-icon>
+      }
+      <h1 id="startup-recovery-title" [class.qs-device-startup-title]="androidStartupScreen">
+        {{ androidStartupScreen ? 'Couldn’t finish startup' : 'Loading is taking longer than expected' }}
+      </h1>
+      <p>Check your connection and try again.</p>
+      @if (!androidStartupScreen) {
+        <p>Your saved activities and account data stay unchanged.</p>
+      }
+      <button mat-flat-button class="qs-mat-primary" type="button" (click)="reloadStartup()"
+        [disabled]="startupReloading()" [attr.aria-busy]="startupReloading()">
+        {{ startupReloading() ? 'Reloading…' : (androidStartupScreen ? 'Retry' : 'Try again') }}
+      </button>
+    </div>
+  </section>
 } @else {
 @if (showInitialLoader && !androidStartupScreen) {
 <div class="qs-app-boot-screen qs-app-boot-screen--pending qs-loader-overlay" role="status">

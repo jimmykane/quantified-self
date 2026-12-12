@@ -14,8 +14,14 @@ if (environment.production) enableProdMode();
 const bootScreen = keepAndroidStartupScreen(document);
 
 const nativeFirebase = import('./app/firebase/android-beta').then(({ prepareAndroidBeta }) => prepareAndroidBeta());
-Promise.all([registerAppLocale(), import('./app/app.module'), waitForAndroidStartup(nativeFirebase)])
-  .then(([, appModule]) => platformBrowserDynamic().bootstrapModule(appModule.AppModule))
+Promise.all([
+  registerAppLocale(),
+  import('./app/app.module'),
+  import('./app/firebase/android-shell-startup'),
+  waitForAndroidStartup(nativeFirebase),
+])
+  .then(([, appModule, { androidShellStartupProvider }]) =>
+    platformBrowserDynamic([androidShellStartupProvider]).bootstrapModule(appModule.AppModule))
   .catch(async (error: unknown) => {
     const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
     const canRetry = code === 'android-beta/app-check' || code === 'android-beta/startup-timeout';

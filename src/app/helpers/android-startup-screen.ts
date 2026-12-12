@@ -1,3 +1,8 @@
+import { InjectionToken } from '@angular/core';
+
+// The Android bootstrap provides the native services without making them web shell dependencies.
+export const ANDROID_SHELL_STARTUP = new InjectionToken<() => () => void>('Android shell startup');
+
 export const ANDROID_STARTUP_SCREEN_ID = 'qs-android-startup-screen';
 
 export function keepAndroidStartupScreen(document: Document): HTMLElement | null {
@@ -18,10 +23,14 @@ export function keepAndroidStartupScreen(document: Document): HTMLElement | null
   return screen;
 }
 
-export function prepareAndroidStartupRecovery(screen: HTMLElement): HTMLElement {
+export function showAndroidStartupRecovery(screen: HTMLElement): void {
   screen.classList.replace('qs-app-boot-screen--pending', 'qs-device-startup');
   screen.removeAttribute('role');
   screen.querySelector('.qs-android-startup-message')?.remove();
+}
+
+export function prepareAndroidStartupRecovery(screen: HTMLElement): HTMLElement {
+  showAndroidStartupRecovery(screen);
   const recovery = screen.ownerDocument.createElement('app-android-startup-recovery');
   screen.append(recovery);
   return recovery;

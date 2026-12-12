@@ -37,6 +37,11 @@
   z-index: 1200;
 }
 
+.qs-android-startup-overlay.qs-device-startup {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .qs-android-startup-message {
   margin: 16px 0 0;
   color: var(--mat-sys-on-surface-variant, currentColor);

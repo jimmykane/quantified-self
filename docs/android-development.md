@@ -219,12 +219,13 @@ The command uses the phone's installed version code to choose a higher one, with
 
 The existing Firebase app registration and signing certificate are reused on each update. One branded startup screen
 stays visible through device verification, session restore, and the first route render. The metrics appear after a brief
-wait, followed by **Starting Quantified Self…** on slower launches. If device verification fails or times out, the
-screen shows **Retry**. Retrying starts verification again and the app resumes a valid saved sign-in session.
+wait, followed by **Starting Quantified Self…** on slower launches. If verification, account loading, or the first
+route fails during startup, the screen shows **Retry** below the same wordmark. Retrying starts verification again
+and the app resumes a valid saved sign-in session.
 
-The Android entry point moves the initial screen outside the Angular root before bootstrapping. The shell removes it
-after rendering the ready route or its account and route recovery screen. The metrics stay attached throughout pending
-startup so their animation clock continues across bootstrap.
+The Android entry point moves the initial screen outside the Angular root before bootstrapping. The shell renders
+account and route recovery inside that screen and removes it when the first route is ready. The metrics stay
+attached throughout pending startup so their animation clock continues across bootstrap.
 
 ## Build a signed distribution APK
 

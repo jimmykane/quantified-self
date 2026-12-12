@@ -21,6 +21,7 @@ import { AppUpdateService } from './services/app.update.service';
 import { MatDialog } from '@angular/material/dialog';
 import { AppHapticsService } from './services/app.haptics.service';
 import * as androidWebView from './helpers/android-webview.helper';
+import { ANDROID_STARTUP_SCREEN_ID } from './helpers/android-startup-screen';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
 
 import { Router, ActivatedRoute, NavigationEnd, NavigationError, NavigationStart } from '@angular/router';
@@ -317,7 +318,7 @@ describe('AppShellComponent', () => {
         const pending = signal(true);
         const workspace = vi.spyOn(TestBed.inject(ShellNavigationEffectsService), 'workspaceStartupPending').mockImplementation(pending);
         const screen = document.createElement('div');
-        screen.id = 'qs-android-startup-screen';
+        screen.id = ANDROID_STARTUP_SCREEN_ID;
         document.body.append(screen);
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
@@ -394,6 +395,43 @@ describe('AppShellComponent', () => {
             expect(location.replace).toHaveBeenCalledExactlyOnceWith(window.location.href);
             expect(location.reload).not.toHaveBeenCalled();
         } finally { pendingFixture.destroy(); }
+    });
+
+    it('shows first-route recovery under the original Android wordmark and keeps the original retry URL', async () => {
+        const location = { href: new URL('/', window.location.href).href, replace: vi.fn(), reload: vi.fn() };
+        vi.spyOn(TestBed.inject(AppWindowService), 'windowRef', 'get').mockReturnValue({ location } as unknown as Window);
+        const screen = document.createElement('div');
+        screen.id = ANDROID_STARTUP_SCREEN_ID;
+        screen.className = 'qs-app-boot-screen qs-app-boot-screen--pending qs-android-startup-overlay';
+        screen.innerHTML = '<span class="qs-app-boot-brand">Quantified Self</span><p class="qs-android-startup-message">Starting Quantified Self…</p>';
+        const wordmark = screen.firstElementChild;
+        document.body.append(screen);
+        mockRouter.lastSuccessfulNavigation = null;
+        const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+        try {
+            authUser.next(null);
+            mockRouter.events.next(new NavigationError(1, '/dashboard', new Error('Chunk failed')));
+            pendingFixture.detectChanges();
+
+            expect(document.getElementById(ANDROID_STARTUP_SCREEN_ID)).toBe(screen);
+            expect(screen.firstElementChild).toBe(wordmark);
+            expect(screen.classList.contains('qs-device-startup')).toBe(true);
+            expect(screen.querySelector('.qs-android-startup-message')).toBeNull();
+            expect(screen.querySelector('[role="alert"] h1').textContent.trim()).toBe('Couldn’t finish startup');
+            const retry = screen.querySelector('button');
+            expect(retry.textContent.trim()).toBe('Retry');
+            retry.click();
+            pendingFixture.detectChanges();
+            expect(retry.disabled).toBe(true);
+            expect(location.replace).toHaveBeenCalledExactlyOnceWith(window.location.href);
+            expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+
+            mockRouter.events.next(new NavigationEnd(2, '/dashboard', '/dashboard'));
+            pendingFixture.detectChanges();
+            await pendingFixture.whenStable();
+            expect(pendingComponent.showInitialLoader).toBe(false);
+            expect(screen.isConnected).toBe(false);
+        } finally { pendingFixture.destroy(); screen.remove(); }
     });
 
     it.each(['before', 'after'])('accepts late auth %s the startup deadline without a reload', async timing => {
