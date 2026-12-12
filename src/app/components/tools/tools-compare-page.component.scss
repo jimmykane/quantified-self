@@ -1045,11 +1045,11 @@ button.benchmark-summary-stack:disabled {
 }
 
 .comparison-table-row:hover {
-  background: color-mix(in srgb, var(--mat-sys-primary, #1976d2) 8%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
 }
 
 .comparison-table-row:focus-visible {
-  outline: 2px solid var(--mat-sys-primary, #1976d2);
+  outline: 2px solid var(--mat-sys-primary);
   outline-offset: -2px;
 }
 

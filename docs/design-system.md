@@ -68,6 +68,26 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    margins and values inside Sass math. Fold those only in a change that accepts a visual difference.
 3. **Colour leaks:** replace the remaining hex and `rgba()` literals in `src/app` with `--mat-sys-*` or `--qs-*`.
    This includes the dark-theme `rgba(255, 255, 255, 0.1)` borders, which equal `--mat-sys-outline-variant`.
+   *Done for neutrals and broken references* (11 component stylesheets):
+   - **No visual change:** unused fallbacks in `var(--mat-sys-*, <literal>)` were dropped, because every
+     `--mat-sys-*` colour is always defined. Light/dark literal pairs that equal one token now use that token.
+   - **Dark-mode fixes:** `--qs-secondary-text-color`, `--qs-border-color`, `--warn-color` and `--mat-sys-state-hover`
+     were never defined, so their black-alpha fallbacks rendered in both themes (dark Routes text and borders were
+     near-invisible). They now use `--mat-sys-on-surface-variant`, `--mat-sys-outline-variant`, `--mat-sys-error` and
+     `--mat-sys-surface-container-low`.
+   - **Bug fix:** `rgba(var(--mat-sys-*-rgb), a)` tints in admin queue stats and the changelog never rendered (no `-rgb`
+     variables exist). They are now `color-mix(in srgb, var(--mat-sys-*) a%, transparent)`, so those badges and
+     header tints appear for the first time.
+   - **Small shifts:** admin text greys (#333, #666, #6b7280 and white at .6–.9) use `--mat-sys-on-surface` or
+     `-variant`; hairlines at .05–.12 use `--mat-sys-outline-variant`; tints at .02–.1 use the surface-container steps.
+     A computed-style A/B of the public Policies and Pricing pages showed only the dark Policies avatar moving from
+     .10 to .08 alpha.
+
+   Intentionally left as literals: the benchmark grade scale (#11dd55/#4caf50/#ffaa00/#ff3333), partner brand colours
+   (Google, Facebook), Pro and Basic badge gradients, pricing tier accents (#607d8b/#9e9e9e/#3f51b5), the
+   grace-period banner's warning palette, `#000` in masks, shadows, white icons on coloured route badges, the opaque
+   route-detail sticky table header, and muted `#999`/.4–.5 text (there is no disabled-text token yet). Each of these
+   needs a design decision, not a mechanical swap.
 4. **Feature areas, one per change:** Training, Calendar, Dashboard and event views, Settings, then public pages.
    Fold the local token sets into the shared ones.
 5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that

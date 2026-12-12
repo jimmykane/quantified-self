@@ -93,7 +93,7 @@
     border-radius: 16px;
     overflow: hidden;
     position: relative;
-    border: 1px solid rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--mat-sys-outline-variant);
     /* Consider theme var */
     // background: #fff; /* REMOVED: Managed by global theme if mat-card usage, or set transparent */
     background: var(--mat-sys-surface, inherit);
@@ -204,7 +204,7 @@
       width: 100%;
       text-align: center;
       padding-top: 14px;
-      border-top: 1px solid rgba(0, 0, 0, 0.06);
+      border-top: 1px solid var(--mat-sys-outline-variant);
 
       .price {
         font-size: 2.2rem;
@@ -328,15 +328,6 @@
     }
   }
 
-  :host-context(.dark-theme) .product-card {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    // Ensure mat-card global text colors apply or use currentColor
-  }
-
-  :host-context(.dark-theme) .price-section {
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
   :host-context(.dark-theme) .plan-price-section {
     border-top: 0;
   }
@@ -346,13 +337,13 @@
   }
 
   :host-context(.dark-theme) .manage-subscription-container .manage-header {
-    border-bottom-color: rgba(255, 255, 255, 0.12);
+    border-bottom-color: var(--mat-sys-outline-variant);
     background: rgba(255, 255, 255, 0.02);
   }
 
   /* Current plan highlight styling - theme aware */
   .current-plan-highlight {
-    border: 2px solid var(--mat-sys-primary, #3f51b5);
+    border: 2px solid var(--mat-sys-primary);
     position: relative;
 
     &.basic-card {
@@ -360,7 +351,7 @@
     }
 
     &.pro-card {
-      border-top: 6px solid var(--mat-sys-primary, #3f51b5);
+      border-top: 6px solid var(--mat-sys-primary);
     }
 
     &.free-card {

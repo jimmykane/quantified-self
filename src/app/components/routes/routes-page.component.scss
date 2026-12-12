@@ -29,8 +29,8 @@
 
 .routes-summary {
   align-items: stretch;
-  background: var(--mat-sys-surface-container-low, rgba(0, 0, 0, 0.03));
-  border: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.12));
+  background: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 8px;
   display: flex;
   flex-wrap: wrap;
@@ -57,7 +57,7 @@
 }
 
 .summary-label {
-  color: var(--mat-sys-on-surface-variant, var(--qs-secondary-text-color, rgba(0, 0, 0, 0.62)));
+  color: var(--mat-sys-on-surface-variant);
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0;
@@ -91,7 +91,7 @@
 
 .routes-map-header p,
 .routes-map-result-count {
-  color: var(--mat-sys-on-surface-variant, var(--qs-secondary-text-color, rgba(0, 0, 0, 0.62)));
+  color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
   margin: 0.2rem 0 0;
 }
@@ -101,8 +101,8 @@
 }
 
 .routes-map-stage {
-  background: var(--mat-sys-surface-container-lowest, #fff);
-  border: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.12));
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 8px;
   height: clamp(22rem, 46vh, 32rem);
   min-height: 20rem;
@@ -117,8 +117,8 @@
 }
 
 .route-table-shell {
-  background: var(--mat-sys-surface-container-lowest, #fff);
-  border: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.12));
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 8px;
   max-height: min(72vh, 48rem);
   max-width: 100%;
@@ -138,8 +138,8 @@
 
 .route-selection-toolbar {
   align-items: center;
-  background: var(--mat-sys-surface-container, rgba(0, 0, 0, 0.04));
-  border-bottom: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.12));
+  background: var(--mat-sys-surface-container);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
@@ -160,7 +160,7 @@
 }
 
 .route-selection-summary {
-  color: var(--mat-sys-primary, #1976d2);
+  color: var(--mat-sys-primary);
   font-size: 0.9rem;
   font-weight: 600;
   gap: 0.45rem;
@@ -219,11 +219,11 @@
 }
 
 .route-table-row:hover {
-  background: color-mix(in srgb, var(--mat-sys-primary, #1976d2) 8%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
 }
 
 .route-table-row:focus-visible {
-  outline: 2px solid var(--mat-sys-primary, #1976d2);
+  outline: 2px solid var(--mat-sys-primary);
   outline-offset: -2px;
 }
 
@@ -239,7 +239,7 @@
 .route-header-label mat-icon,
 .route-header-label app-data-type-icon {
   align-items: center;
-  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.62));
+  color: var(--mat-sys-on-surface-variant);
   display: inline-flex;
   flex: 0 0 auto;
   justify-content: center;
@@ -349,9 +349,9 @@
 
 .route-file-type {
   align-items: center;
-  border: 1px solid var(--qs-border-color, rgba(0, 0, 0, 0.16));
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 999px;
-  color: var(--qs-secondary-text-color, rgba(0, 0, 0, 0.62));
+  color: var(--mat-sys-on-surface-variant);
   display: inline-flex;
   flex: 0 0 auto;
   font-size: 0.75rem;
@@ -386,7 +386,7 @@
 }
 
 .route-source-service-label--muted {
-  color: var(--mat-sys-on-surface-variant, var(--qs-secondary-text-color, rgba(0, 0, 0, 0.62)));
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .route-type-stack {
@@ -431,7 +431,7 @@
 
 .empty-routes {
   align-items: center;
-  border: 1px dashed var(--qs-border-color, rgba(0, 0, 0, 0.2));
+  border: 1px dashed var(--mat-sys-outline-variant);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
@@ -441,7 +441,7 @@
 }
 
 .empty-routes mat-icon {
-  color: var(--qs-secondary-text-color, rgba(0, 0, 0, 0.48));
+  color: var(--mat-sys-on-surface-variant);
   font-size: 2rem;
   height: 2rem;
   width: 2rem;
@@ -454,7 +454,7 @@
 }
 
 .empty-routes p {
-  color: var(--qs-secondary-text-color, rgba(0, 0, 0, 0.62));
+  color: var(--mat-sys-on-surface-variant);
   margin: 0;
 }
 
