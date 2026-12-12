@@ -283,6 +283,24 @@ and a protected deployed Functions request. Email and provider callbacks need Ap
 distribution package and signer. Android's notification self-test also requires the backend to recognize the
 distribution Firebase app ID. Track the Play signing and upload work in the [Play release ticket draft](android-play-release-ticket.md).
 
+## Verify the signed APK before distribution
+
+Run the smoke test on a physical Android phone before distributing a signed APK. Start with the previous
+signed release installed and a test account signed in. Use `android:update` for routine local update testing.
+For distribution, test the exact APK you plan to upload or share. Build it from a clean checkout with a
+version code above the last distributed build. The distribution build accepts `--install --device <serial>`
+to test the APK it creates. If the candidate already exists, [verify its signature and version](#pr-apks-and-play-release)
+and install it with `adb -s <serial> install -r <path-to-apk>` to preserve the saved session.
+
+1. Confirm the upgrade succeeds in place and the app opens. Fully close the app and reopen it from the launcher.
+2. Confirm device verification completes and the app restores the signed-in session.
+3. While online, load Dashboard, open Activities, and open an existing activity with a chart.
+4. If the release changes App Links, Back navigation, or push notifications, exercise the affected path too.
+
+Record the Git commit, version code and APK SHA-256 from `android-build/artifacts/distribution/build.json`,
+the Android version, and the pass or fail result of each step in the release verification notes. If a check fails,
+resolve it before distributing the APK. Repeat the smoke on any rebuilt candidate.
+
 ## PR APKs and Play release
 
 The Android tooling can verify a release APK against its expected package, version code and public signing
