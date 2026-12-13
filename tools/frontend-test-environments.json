@@ -247,6 +247,7 @@
     "src/app/shared/public-prerender-metadata.spec.ts",
     "src/app/shared/training-disciplines.shared.spec.ts",
     "src/app/utils/app.user.utilities.spec.ts",
+    "src/styles/design-token-guardrail.spec.ts",
     "src/styles/tokens.spec.ts"
   ],
   "dom": [

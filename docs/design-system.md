@@ -141,6 +141,26 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    `grep -rnE "\b(2|4|8|12|16|20|24|32|48)px\b" src/app --include='*.scss'`.
 5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
    rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
+   *Done* as a ratchet, without a new dependency. `src/styles/design-token-guardrail.spec.ts` (Node project, runs with
+   the ordinary frontend unit tests in CI) counts two things per stylesheet under `src/app`, `src/styles` and
+   `src/styles.scss`:
+   - **Literals a token already covers:** spacing values of 2/4/8/12/16/20/24/32/48px, radii of 4/8/12/16/999px and
+     50%, and transition durations of 0.2s/200ms/120ms.
+   - **Hardcoded colours:** hex values and `rgb()`/`rgba()` with numbers.
+
+   It ignores comments, custom-property declarations, negative values and Sass math or interpolation. The counts are
+   compared with `src/styles/design-token-baseline.json`:
+   - A file that goes above its baseline fails, so new code must use tokens.
+   - A file that goes below fails until the baseline is lowered, so improvements are locked in.
+   - Migrated files are at 0 literals, so in practice they can't regress.
+
+   After deliberately removing literals, or adding an approved exception, regenerate the baseline with
+   `UPDATE_DESIGN_TOKEN_BASELINE=1 npx vitest run --project=helpers-node src/styles/design-token-guardrail.spec.ts`,
+   and review the JSON diff in the PR.
+
+   Starting baseline (2026-12-13): 172 files, 1,447 token-covered literals and 439 colours. Most remaining literals are
+   in areas not yet migrated (Plans, Assistant, Services, Onboarding, admin and the plain `.css` component files),
+   and many colours are the palette definitions in `src/styles/_theme-colors-*.scss` and `src/styles.scss`.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
    Mock it up in the design-system artifact first.
 
