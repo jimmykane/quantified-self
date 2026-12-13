@@ -22,12 +22,14 @@ npm run firebase -- emulators:start --project demo-qs-mobile \
   --export-on-exit="$state_dir/firebase"
 ```
 
-In another Node 22 terminal, create a synthetic account and upload the sample GPX route.
+In another Node 22 terminal, create a synthetic account and upload the sample GPX route. The optional
+`--login-file` flag saves the sign-in details to a new private file outside any checkout. Choose a fresh
+filename if you seed a second account.
 
 ```sh
 state_dir="$HOME/.local/share/quantified-self/android-poc"
 umask 077
-node tools/android/seed.mjs --smoke > "$state_dir/demo-login.txt"
+node tools/android/seed.mjs --smoke --login-file "$state_dir/demo-login.txt"
 npm run firebase -- emulators:export "$state_dir/firebase" --project demo-qs-mobile --config firebase.android-demo.json --force
 ```
 
