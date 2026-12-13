@@ -20,6 +20,7 @@ const CONTENT_TYPES = {
   '.mjs': 'text/javascript',
   '.css': 'text/css',
   '.json': 'application/json',
+  '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
@@ -64,7 +65,12 @@ async function findChrome() {
   throw new Error('Chrome or Chromium is required. Set CHROME_BIN to the browser executable.');
 }
 
-function serveBrowserBuild(directory) {
+export function serveBrowserBuild(directory, { appOrigins } = {}) {
+  const policy = appOrigins
+    ? "default-src 'self'; connect-src 'self' " + appOrigins.join(' ')
+      + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;"
+      + " worker-src 'self' blob:; base-uri 'self'; form-action 'self'"
+    : "connect-src 'self'";
   return createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, `http://${LOOPBACK}`).pathname);
@@ -75,10 +81,19 @@ function serveBrowserBuild(directory) {
         return;
       }
 
-      const content = await readFile(file);
+      let document = file;
+      let content;
+      try {
+        content = await readFile(file);
+      } catch (error) {
+        if (!appOrigins || error.code !== 'ENOENT' || extname(pathname) || !request.headers.accept?.includes('text/html')) throw error;
+        // A browser navigation can address an Angular route instead of a static file.
+        document = join(directory, 'index.html');
+        content = await readFile(document);
+      }
       response.writeHead(200, {
-        'Content-Type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream',
-        'Content-Security-Policy': "connect-src 'self'",
+        'Content-Type': CONTENT_TYPES[extname(document)] ?? 'application/octet-stream',
+        'Content-Security-Policy': policy,
       }).end(content);
     } catch {
       response.writeHead(404).end();
@@ -101,10 +116,10 @@ async function connectToPage(debuggerUrl) {
       else receive(result);
     }
     if (method === 'Runtime.exceptionThrown') {
-      errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+      errors.push({ source: 'exception', message: params.exceptionDetails.exception?.description ?? params.exceptionDetails.text });
     }
     if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
-      errors.push(params.args.map(value => value.value ?? value.description).join(' '));
+      errors.push({ source: 'console', message: params.args.map(value => value.value ?? value.description).join(' ') });
     }
   });
 
@@ -221,15 +236,23 @@ export async function waitForChromePort(browser, stopped, profile) {
   }
 }
 
-async function withChrome(executable, directory, profile, verify) {
-  const server = serveBrowserBuild(directory);
+async function withChrome(executable, directory, profile, verify, { appOrigins, signal } = {}) {
+  const server = serveBrowserBuild(directory, { appOrigins });
   let browser;
   let page;
   let stopped;
+  const interrupt = () => {
+    page?.close();
+    browser?.kill('SIGTERM');
+  };
   try {
+    signal?.throwIfAborted();
+    signal?.addEventListener('abort', interrupt, { once: true });
     server.listen(0, LOOPBACK);
     await once(server, 'listening');
-    const url = `http://${LOOPBACK}:${server.address().port}/`;
+    signal?.throwIfAborted();
+    const host = appOrigins ? 'localhost' : LOOPBACK;
+    const url = `http://${host}:${server.address().port}/`;
 
     browser = spawn(executable, [
       '--headless=new',
@@ -255,8 +278,15 @@ async function withChrome(executable, directory, profile, verify) {
     const version = (await loadDevTools('version')).Browser;
     await verify({ ...page, url, version });
   } finally {
+    signal?.removeEventListener('abort', interrupt);
     await cleanupChrome({ browser, stopped, page, server, profile });
   }
+}
+
+export async function withBuiltAngularApp(directory, appOrigins, verify, signal) {
+  const executable = await findChrome();
+  const profile = await mkdtemp(join(tmpdir(), 'qs-browser-profile-'));
+  await withChrome(executable, directory, profile, verify, { appOrigins, signal });
 }
 
 export async function withAngularBrowser(entry, selector, verify) {
@@ -295,7 +325,7 @@ export async function withAngularBrowser(entry, selector, verify) {
     const profile = await mkdtemp(join(tmpdir(), 'qs-browser-profile-'));
     await withChrome(executable, join(build, 'browser'), profile, async page => {
       await verify(page);
-      if (page.errors.length) throw new Error(page.errors.join('\n'));
+      if (page.errors.length) throw new Error(page.errors.map(error => error.message).join('\n'));
     });
   } finally {
     await rm(work, { recursive: true, force: true });
