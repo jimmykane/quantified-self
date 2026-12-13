@@ -9,6 +9,13 @@ Start with [the root instructions](../AGENTS.md). Use the nearest area instructi
 3. Preserve unrelated edits and stage explicit paths. A request to review, implement, update a PR, or prepare a release carries the scope of that action. Check the [Git and release effects](#git-and-release-effects) before extending it.
 4. For newly created issues, epics or subissues, add them to Quantified Self IO Project 2 and verify membership. Link the requested parent and preserve existing status unless the agreed workflow calls for a status update.
 
+## Shared repository skills
+
+Codex discovers the repository entries in `.agents/skills/`. In Hermes, run `hermes skills trust` once from this checkout on the machine and profile that run the agent. Start the session or job with its working directory inside the checkout. See the [Hermes project skill guide](https://hermesagent.com/docs/user-guide/features/skills#project-local-skills).
+
+- Use `$show-me` in Codex or `/show-me` in Hermes for a visual explanation. The [repo skill](../.agents/skills/show-me/SKILL.md) comes from [HumanLayer at `4d69d20`](https://github.com/humanlayer/skills/tree/4d69d20f6e9b57b4fcf0d501ccfb1be961f0f329/plugins/show-me/skills/show-me).
+- Use `$install-anti-slop` in Codex or `/install-anti-slop` in Hermes for an approved Oxlint integration or update. The [repo skill](../.agents/skills/install-anti-slop/SKILL.md) comes from [anti-slop at `63dbb09`](https://github.com/dmmulroy/anti-slop/tree/63dbb09f73438e550a6991dc6d778f979ffbf183/skills/install-anti-slop). Configuring Oxlint in Quantified Self requires maintainer approval for any dependency changes.
+
 ## Feature delivery
 
 Install the shared `engineering-feature-delivery` skill in your Codex, Claude Code, or Antigravity profile using the [Engineering Workflows personal setup](https://github.com/jimmykane/engineering-workflows#install-and-update). Choose a published release and open a fresh client session after installing. Quantified Self uses the personal install because its repository is public.
