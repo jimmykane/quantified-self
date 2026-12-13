@@ -5,7 +5,7 @@
   @include day.entry-row;
   box-sizing: border-box;
   min-height: 44px;
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   color: var(--mat-sys-on-surface);
   text-decoration: none;
 

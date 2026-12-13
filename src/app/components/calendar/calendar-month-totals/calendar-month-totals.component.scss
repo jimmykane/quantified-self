@@ -15,7 +15,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   position: relative;
 }
 .calendar-period-summary-metric + .calendar-period-summary-metric::before {

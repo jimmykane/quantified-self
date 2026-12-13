@@ -103,6 +103,13 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
      on other pages, which is a visual change.
    - MCP impact: none. This is a style-only change with no stored data, user actions, routes, MCP tools or public
      contracts involved.
+
+   *Calendar done* (`src/app/components/calendar/**` and `plans/plan-schedule-calendar`, 14 stylesheets).
+   - 158 exact-match spacing, radius and transition literals use tokens.
+   - `--calendar-volume-stats-column-gap` now points at `--space-2` (day details) and `--space-3` (volume list).
+   - After substituting token values, all 13 compiled stylesheets are byte-identical to before.
+   - `--plan-calendar-weekend-tint` stays: it's a mix percentage, not a token.
+   - MCP impact: none. This is style-only, with no planning data, actions or contracts involved.
 5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
    rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.

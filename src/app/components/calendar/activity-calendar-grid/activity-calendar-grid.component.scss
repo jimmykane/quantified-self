@@ -20,7 +20,7 @@
 .activity-calendar-months {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--space-6);
 }
 
 .activity-calendar--year .activity-calendar-months {
@@ -37,12 +37,12 @@
 }
 
 .activity-calendar-month--surface {
-  padding: clamp(12px, 1.8vw, 20px);
+  padding: clamp(var(--space-3), 1.8vw, var(--space-5));
   overflow: hidden;
 }
 
 .activity-calendar--year .activity-calendar-month {
-  padding: 12px;
+  padding: var(--space-3);
 }
 
 .activity-calendar-month h2 {
@@ -112,7 +112,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
-  padding: 7px 4px 5px;
+  padding: 7px var(--space-1) 5px;
   overflow: hidden;
   border: 0;
   border-right: 1px solid var(--mat-sys-outline-variant);
@@ -215,7 +215,7 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   font: var(--mat-sys-label-large);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
@@ -242,7 +242,7 @@
   height: 34px;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .activity-calendar-marker {
@@ -251,7 +251,7 @@
   height: var(--calendar-marker-diameter);
   flex: 0 0 auto;
   box-sizing: border-box;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 
 .activity-calendar-marker-stage--concentric {
@@ -316,7 +316,7 @@
 .activity-calendar--compact .activity-calendar-day {
   min-height: 34px;
   gap: 0;
-  padding: 2px 1px;
+  padding: var(--space-0-5) 1px;
   border-right-color: transparent;
   border-bottom-color: transparent;
 }
@@ -330,7 +330,7 @@
   width: 3px;
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
+  gap: var(--space-0-5);
   padding: 0;
   background: transparent;
 }
@@ -395,14 +395,14 @@
 
 .activity-calendar--week .activity-calendar-day {
   min-height: clamp(130px, 20vw, 250px);
-  padding-top: 12px;
+  padding-top: var(--space-3);
 }
 
 @container (max-width: 700px) {
   .activity-calendar:not(.activity-calendar--year):not(.activity-calendar--compact) .activity-calendar-day {
     min-height: 76px;
-    gap: 2px;
-    padding: 4px 1px;
+    gap: var(--space-0-5);
+    padding: var(--space-1) 1px;
   }
 
   .activity-calendar:not(.activity-calendar--year):not(.activity-calendar--compact) .activity-calendar-marker-stage {
@@ -456,8 +456,8 @@
 
   .activity-calendar-day {
     min-height: 64px;
-    gap: 2px;
-    padding: 4px 0 7px;
+    gap: var(--space-0-5);
+    padding: var(--space-1) 0 7px;
   }
 
   .activity-calendar-day-number {
@@ -473,7 +473,7 @@
     flex: 0 0 22px;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: var(--space-0-5);
   }
 
   .activity-calendar-marker-stage {
@@ -572,14 +572,14 @@
     width: 6px;
     height: 6px;
     flex: 0 0 6px;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     background: currentColor;
   }
   .activity-calendar-today-dot::after {
     position: absolute;
     inset: -1px;
     border: 1px solid currentColor;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     content: '';
     animation: activity-calendar-today-pulse 2.4s ease-out infinite;
   }
@@ -595,7 +595,7 @@
     width: 100%;
     min-height: 16px;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
   }
   .activity-calendar-marker-stage,
   &.activity-calendar--compact .activity-calendar-marker-stage {
@@ -695,13 +695,13 @@
   .activity-calendar-calm-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 15px;
+    gap: var(--space-2) 15px;
     margin-top: 11px;
     color: var(--mat-sys-on-surface-variant);
     font: var(--mat-sys-body-small);
   }
   .activity-calendar-calm-legend span { display: inline-flex; align-items: center; gap: 5px; }
-  .activity-calendar-calm-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  .activity-calendar-calm-legend i { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-circle); }
   .activity-calendar-calm-legend .activity-calendar-calm-legend-note {
     width: 3px;
     height: 12px;
@@ -773,8 +773,8 @@
     &.activity-calendar--compact .activity-calendar-day {
       min-height: 52px;
       align-items: center;
-      gap: 2px;
-      padding: 4px 1px;
+      gap: var(--space-0-5);
+      padding: var(--space-1) 1px;
     }
     .activity-calendar-day-indicators { justify-content: center; min-height: 12px; }
     .activity-calendar-marker-stage,
@@ -794,7 +794,7 @@
   }
   .activity-calendar--calm-month.activity-calendar--dashboard-context .activity-calendar-day { min-height: 48px; }
   .activity-calendar--calm-month:not(.activity-calendar--year):not(.activity-calendar--compact) {
-    .activity-calendar-day { min-height: 52px; align-items: center; gap: 2px; padding: 4px 1px; }
+    .activity-calendar-day { min-height: 52px; align-items: center; gap: var(--space-0-5); padding: var(--space-1) 1px; }
     .activity-calendar-day-number { width: 19px; height: 19px; flex-basis: 19px; font: var(--mat-sys-label-small); }
     .activity-calendar-marker-stage { width: auto; height: 12px; flex: 0 1 auto; }
     .activity-calendar-marker { width: 8px; height: 8px; border-width: 1px; }
@@ -845,14 +845,14 @@
   .activity-calendar-month { display: block; }
   .activity-calendar-days { grid-auto-rows: minmax(78px, auto); }
   .activity-calendar-day { min-height: 78px; padding: 7px; }
-  .activity-calendar-calm-legend { margin-top: 12px; }
+  .activity-calendar-calm-legend { margin-top: var(--space-3); }
   &.activity-calendar--dense-dashboard-month .activity-calendar-workout-preview { display: flex; }
 }
 
 @container (max-width: 540px) {
   .activity-calendar--calm-month.activity-calendar--dashboard-context.activity-calendar--fill-height {
     .activity-calendar-days { grid-auto-rows: minmax(56px, auto); }
-    .activity-calendar-day { min-height: 56px; padding: 4px 1px; }
+    .activity-calendar-day { min-height: 56px; padding: var(--space-1) 1px; }
   }
 }
 
@@ -862,7 +862,7 @@
   }
 
   .activity-calendar--dashboard-context .activity-calendar-day {
-    padding-block: 4px;
+    padding-block: var(--space-1);
   }
 
   .activity-calendar--dashboard-context .activity-calendar-day-number {
@@ -902,7 +902,7 @@
 }
 
 .activity-calendar-day-month {
-  margin-left: 4px;
+  margin-left: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-small);
   letter-spacing: 0;
@@ -931,7 +931,7 @@
 :host .activity-calendar-goal {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   max-width: 100%;
   color: var(--mat-sys-primary);
   font: var(--mat-sys-label-small);

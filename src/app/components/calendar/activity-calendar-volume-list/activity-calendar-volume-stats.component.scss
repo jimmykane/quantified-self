@@ -8,13 +8,13 @@
   min-width: 0;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px var(--calendar-volume-stats-column-gap, 16px);
+  gap: var(--space-1) var(--calendar-volume-stats-column-gap, var(--space-4));
 }
 
 .calendar-family-volume-stat {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   white-space: nowrap;
 }
