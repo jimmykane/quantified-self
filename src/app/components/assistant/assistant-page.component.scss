@@ -508,8 +508,14 @@ h1 {
   height: 40px;
   padding: 0;
   line-height: 0;
-  color: var(--mat-sys-primary);
-  background: var(--mat-sys-primary-container);
+  background-color: var(--mat-sys-surface-container-high);
+}
+
+.composer-submit:enabled {
+  --mat-icon-button-icon-color: var(--mat-sys-on-tertiary);
+  --mat-icon-button-state-layer-color: var(--mat-sys-on-tertiary);
+  --mat-icon-button-ripple-color: color-mix(in srgb, var(--mat-sys-on-tertiary) 12%, transparent);
+  background-color: var(--mat-sys-tertiary);
 }
 
 .composer-submit-content {
