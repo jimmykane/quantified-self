@@ -125,6 +125,20 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
      plus the Training load and workout power settings panels.
    - 59 exact-match literals use tokens. After substituting token values, the compiled CSS is byte-identical.
    - MCP impact: none. This is style-only, with no settings data, actions or contracts involved.
+
+   *Public pages done* (plus the benchmark report).
+   - Scope: 38 stylesheets under `home/`, `public-seo/`, `public-footer/`, `public-pricing/`, `pricing/`, `policies/`,
+     `features/`, `help/`, `whats-new/`, `not-found/`, `maintenance/`, `login/`, `tools/` and `benchmark/`.
+   - 266 exact-match literals use tokens. After substituting token values, the compiled CSS is identical. The only
+     textual differences are `0.2s` → `200ms`.
+   - No public copy, routes, metadata or sitemap entries changed, so the SEO and prerender contracts are unaffected.
+   - Component styles grow slightly, because `var(--space-3)` is longer than `12px`. They are only under the 6kb
+     `anyComponentStyle` warning budget, which many files already exceed, and there is no error budget for component
+     styles.
+
+   Remaining literals after step 4 are the deliberate exceptions listed above (rem values, off-scale px, Sass math,
+   design-decision colours) and any area outside these folders. Find them with
+   `grep -rnE "\b(2|4|8|12|16|20|24|32|48)px\b" src/app --include='*.scss'`.
 5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
    rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.

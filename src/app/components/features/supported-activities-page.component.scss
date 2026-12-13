@@ -130,7 +130,7 @@ h3 {
 .family-avatar {
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 
 .presentation-avatar,

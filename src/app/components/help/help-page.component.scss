@@ -80,7 +80,7 @@
   width: 2.5rem;
   height: 2.5rem;
   margin-right: 0.75rem;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   vertical-align: middle;
   background-color: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
   color: var(--mat-sys-primary);
@@ -190,7 +190,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background-color: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
   color: var(--mat-sys-primary);
 }

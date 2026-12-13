@@ -97,7 +97,7 @@ h3 {
   min-height: 2rem;
   padding: 0 0.75rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.85rem;
@@ -142,7 +142,7 @@ h3 {
   align-items: start;
   padding: 1rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface-variant);
   line-height: 1.55;
@@ -153,7 +153,7 @@ h3 {
   place-items: center;
   width: 2rem;
   height: 2rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   font-weight: 700;

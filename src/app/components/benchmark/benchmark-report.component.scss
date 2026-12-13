@@ -3,13 +3,13 @@
 .benchmark-container {
   padding: 1.5rem;
   color: var(--mat-sys-on-surface);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 /* Verdict Card */
 .verdict-card {
   margin-bottom: 1.5rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 2px solid transparent;
 }
 
@@ -35,9 +35,9 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex-shrink: 0;
-  margin-right: 16px;
+  margin-right: var(--space-4);
 }
 
 .verdict-card .grade-avatar.excellent {
@@ -83,9 +83,9 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex-shrink: 0;
-  margin-right: 16px;
+  margin-right: var(--space-4);
 }
 
 .reviewer-summary-card .grade-avatar.excellent {
@@ -125,7 +125,7 @@
   gap: 0.15rem;
   min-width: 0;
   padding: 0.55rem 0.65rem;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -259,7 +259,7 @@ li {
   align-items: center;
   gap: 0.4rem;
   padding: 0.35rem 0.6rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.75rem;
   line-height: 1.1;
   color: var(--mat-sys-on-surface);
@@ -298,7 +298,7 @@ li {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
   font-size: 0.875rem;
   background: var(--pill-color);
@@ -318,7 +318,7 @@ li {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
   font-size: 0.875rem;
   background: var(--mat-sys-secondary-container);
@@ -338,7 +338,7 @@ li {
 
 .metric-card {
   margin-bottom: 1rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .metric-card-header {
@@ -373,11 +373,11 @@ li {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex-shrink: 0;
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
-  margin-right: 16px;
+  margin-right: var(--space-4);
 }
 
 .metric-card .grade-avatar.excellent {
@@ -498,7 +498,7 @@ li {
 .correlation-meter .bar-bg {
   height: 8px;
   background: var(--mat-sys-surface-variant);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   margin-bottom: 0.5rem;
 }
@@ -506,7 +506,7 @@ li {
 .correlation-meter .bar-fill {
   height: 100%;
   transition: width 0.8s ease-out;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .correlation-meter .corr-value {
@@ -580,7 +580,7 @@ li {
   gap: 0.75rem;
   padding: 0.75rem;
   color: var(--mat-sys-on-secondary-container);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   margin-bottom: 1rem;
 }
 
@@ -659,9 +659,9 @@ li {
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   margin-bottom: 0.5rem;
-  margin-right: 4px;
+  margin-right: var(--space-1);
 }
 
 .quality-issue.high {
@@ -701,7 +701,7 @@ li {
   align-items: center;
   gap: 0.25rem;
   padding: 0.1rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.6rem;
   font-weight: 600;
   line-height: 1;

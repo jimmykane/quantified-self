@@ -35,7 +35,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-lowest);
 }
 
@@ -70,7 +70,7 @@
   width: 0.6rem;
   height: 0.6rem;
   flex: 0 0 0.6rem;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--device-color, var(--mat-sys-primary));
   border: 1px solid var(--mat-sys-outline);
 }
@@ -116,7 +116,7 @@
   display: block;
   width: 1.25rem;
   height: 1.25rem;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--device-color, var(--mat-sys-primary));
   border: 1px solid var(--mat-sys-outline);
 }
@@ -135,7 +135,7 @@
   width: 0.8rem;
   height: 0.8rem;
   margin-inline: 0.75rem 0.25rem;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--device-color, var(--mat-sys-primary));
   border: 1px solid var(--mat-sys-outline);
 }

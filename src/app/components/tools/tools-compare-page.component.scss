@@ -91,7 +91,7 @@ h2 {
 }
 
 .workflow-card {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -146,7 +146,7 @@ h2 {
 .comparison-tool-card,
 .guest-auth-card,
 .state-card {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -236,7 +236,7 @@ h2 {
   min-width: 0;
   padding: 0 0.8rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
@@ -259,7 +259,7 @@ h2 {
 
 .selected-files {
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface);
 }
 
@@ -285,7 +285,7 @@ h2 {
   min-height: 2.25rem;
   padding: 0 0.75rem;
   border: 1px dashed var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.9rem;
 }
@@ -368,7 +368,7 @@ h2 {
   scrollbar-gutter: stable;
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-lowest);
 }
 
@@ -613,7 +613,7 @@ h2 {
   width: 0.55rem;
   height: 0.55rem;
   flex: 0 0 0.55rem;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--device-accent-color, var(--mat-sys-primary));
 }
 
@@ -627,7 +627,7 @@ h2 {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -693,7 +693,7 @@ h2 {
   max-width: 8.35rem;
   padding: 0.15rem 0.35rem;
   border-left: 3px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -846,7 +846,7 @@ button.benchmark-summary-stack:disabled {
   min-width: 0;
   max-width: 100%;
   height: 2rem;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 0.35rem;
   overflow: hidden;
   font-family: inherit;
@@ -886,7 +886,7 @@ button.benchmark-summary-stack:disabled {
   min-width: 0;
   padding: 0 0.5rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
@@ -922,7 +922,7 @@ button.benchmark-summary-stack:disabled {
   min-width: 0;
   max-width: 100%;
   height: 2rem;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 0.35rem;
   overflow: hidden;
   font-family: inherit;
@@ -946,7 +946,7 @@ button.benchmark-summary-stack:disabled {
   max-width: 5rem;
   min-width: 0;
   padding: 0.05rem 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface);
   font-size: 0.78rem;
@@ -1041,7 +1041,7 @@ button.benchmark-summary-stack:disabled {
 
 .comparison-table-row {
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color var(--motion-duration-short) ease;
 }
 
 .comparison-table-row:hover {
@@ -1056,7 +1056,7 @@ button.benchmark-summary-stack:disabled {
 mat-paginator {
   border: 1px solid var(--mat-sys-outline-variant);
   border-top: 0;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
 
 @include bp.max-768 {
@@ -1131,12 +1131,12 @@ mat-paginator {
 }
 
 .rr-dialog-source {
-  margin-block: 16px;
+  margin-block: var(--space-4);
 }
 
 .rr-dialog-device {
   border-left: 3px solid;
-  padding-left: 8px;
+  padding-left: var(--space-2);
   overflow-wrap: anywhere;
   font: var(--mat-sys-title-small);
 }
@@ -1148,8 +1148,8 @@ mat-paginator {
 .rr-dialog-metric {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
-  padding-block: 4px;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-1);
 }
 
 .rr-dialog-metrics dt {
@@ -1175,6 +1175,6 @@ mat-paginator {
 .comparison-guidance {
   font: var(--mat-sys-body-medium);
   color: var(--mat-sys-on-surface-variant);
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-4);
 }
-.explore-qs-link { margin-top: 16px; }
+.explore-qs-link { margin-top: var(--space-4); }

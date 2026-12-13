@@ -7,7 +7,7 @@
   min-width: 0;
   padding: clamp(0.75rem, 2vw, 1.25rem);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -147,7 +147,7 @@
 @media (max-width: 520px) {
   .training-plans-preview {
     padding: 0.75rem;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
   }
 
   .preview-header,
