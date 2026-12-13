@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as admin from 'firebase-admin';
+import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '../../../shared/activity-sync-routes';
@@ -45,6 +46,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Generic restart in 
     beforeAll(() => {
         admin.initializeApp({ projectId: `demo-coros-restart-${randomUUID().slice(0, 8)}` });
         db = admin.firestore();
+        // Match bootstrap.ts: dead-letter records omit undefined fields.
+        db.settings({ ignoreUndefinedProperties: true });
     });
     afterAll(async () => { if (db) await db.terminate(); });
     beforeEach(() => {
@@ -116,10 +119,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Generic restart in 
 
     it('retains the original upload ID and cannot select a variant at exhaustion', async () => {
         const item = await seed(PROVIDER_MAX_RETRY_COUNT - 1);
-        expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.MovedToDLQ);
-        expect(await readItem(item.ref!)).toMatchObject({ destinationUploadID: originalID, destinationProviderUserID: account,
-            corosUploadVariant: 'original_v1', retryCount: PROVIDER_MAX_RETRY_COUNT });
-        expect((await db.doc(`failed_jobs/${item.id}`).get()).exists).toBe(true);
+        const outcome = await processActivitySyncQueueItem(item);
+        expect(outcome, vi.mocked(logger.error).mock.calls.map(args => args.map(String).join(' ')).join('\n')).toBe(QueueResult.MovedToDLQ);
+        const retainedState = { destinationUploadID: originalID, destinationProviderUserID: account,
+            corosUploadVariant: 'original_v1', retryCount: PROVIDER_MAX_RETRY_COUNT };
+        expect(await readItem(item.ref!)).toMatchObject({ ...retainedState, processed: true,
+            resultStatus: 'manual_reconciliation_required' });
+        expect((await db.doc(`failed_jobs/${item.id}`).get()).data()).toMatchObject({ ...retainedState,
+            context: 'COROS_ACTIVITY_UPLOAD_FAILED' });
         expect(io.upload).not.toHaveBeenCalled();
         expect(io.download).not.toHaveBeenCalled();
     });
