@@ -161,6 +161,12 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    Starting baseline (2026-12-13): 172 files, 1,447 token-covered literals and 439 colours. Most remaining literals are
    in areas not yet migrated (Plans, Assistant, Services, Onboarding, admin and the plain `.css` component files),
    and many colours are the palette definitions in `src/styles/_theme-colors-*.scss` and `src/styles.scss`.
+   **Bundle budget.** Angular compiles component styles into each component's JavaScript, so they count toward the
+   `allScript` budget, not a style budget. A token reference is longer than the literal it replaces (for example
+   `var(--space-3)` instead of `12px`), and minification keeps both, so step 4 added about 11 kB of unminified
+   component CSS. The beta build measured 4.90 kB above the former 15.38 MB total-script cap, so the matching
+   beta/production `allScript` error caps are now 15.39 MB. The 1474 kB initial cap and the warning caps are unchanged.
+   Later migrations of other areas will add bytes in the same way. Measure them with a beta build before pushing.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
    Mock it up in the design-system artifact first.
 
