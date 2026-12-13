@@ -3,7 +3,9 @@ import { calculateHrvStability, HRV_PERSONAL_RANGE_VARIANTS, type HrvStability }
 import type { HealthWorkspaceSeries, HealthWorkspaceWindow } from './health-workspace.helper';
 import { getNumberFormatter } from './number-format.helper';
 
-export type HrvStabilityChartWindow = Pick<HealthWorkspaceWindow, 'dayCount' | 'endDate' | 'endTimeMs'>;
+export type HrvStabilityChartWindow = Pick<HealthWorkspaceWindow, 'dayCount' | 'endDate' | 'endTimeMs'> & {
+  readComplete: boolean;
+};
 
 export function formatHrvStability(stability: HrvStability, locale?: string): string | null {
   if (stability.percent === null) return null;
@@ -23,6 +25,8 @@ export function buildHealthHrvStabilityText(
     || !(HRV_PERSONAL_RANGE_VARIANTS as readonly string[]).includes(series.semanticVariant)) return null;
 
   const windowDays = window.dayCount >= 30 ? 30 : 7;
+  if (!window.readComplete) return `${windowDays}-day stability unavailable`;
+
   const observations = series.points.flatMap(point => typeof point.value === 'number'
     ? [{ timestampMs: point.timestampMs, calendarDate: point.calendarDate, value: point.value }]
     : []);

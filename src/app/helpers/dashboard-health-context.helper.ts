@@ -60,6 +60,11 @@ export function buildDashboardHealthContext(evidence: DashboardHealthEvidence, s
                 : series.chartKind === 'step' && (typeof point.value === 'boolean' || typeof point.value === 'string' && point.value.trim().length > 0))) }))
         .filter(series => series.points.length > 0);
     const historySeries = history ? buildHealthMetricWorkspaceView(history.result, evidence.sessions, [], units, {}, accountObservations).series : [];
+    const stabilityWindow = {
+        ...window,
+        readComplete: health?.result.pageInfo.sourceRecordAggregateComplete === true
+            && !evidence.errors.some(source => source === 'Health readings' || source === 'Sleep readings'),
+    };
     const charts = buildHealthChartModels(series, window.startTimeMs, window.endTimeMs, units).map(model => {
         const previous = historySeries.find(item => item.id === model.series.id);
         const points = new Map<string, HealthWorkspaceSeries['points'][number]>();
@@ -70,7 +75,7 @@ export function buildDashboardHealthContext(evidence: DashboardHealthEvidence, s
             ? buildHealthHrvPersonalRangeStatus({ ...model.series, points: [...points.values()].sort((a, b) => a.timestampMs - b.timestampMs) }, window.endTimeMs, units, model.series.points.map(point => point.timestampMs), window.startTimeMs, nowMs) : null;
         const latest = model.series.points.at(-1);
         return { key: model.series.id, model, status, statusOverlay: buildHealthHrvChartStatusOverlay(status), statusDescription: healthHrvChartStatusDescription(status),
-            hrvStabilityText: buildHealthHrvStabilityText(model.series, window, nowMs),
+            hrvStabilityText: buildHealthHrvStabilityText(model.series, stabilityWindow, nowMs),
             latestValueText: latest ? formatHealthValue(model.series.metricId, latest.value, model.series.unit, model.series.nativeOnly, units) : '—' };
     });
     const sleepSources = [...new Set(sessions.map(sleepEvidenceSourceKey))].sort().flatMap(key => {

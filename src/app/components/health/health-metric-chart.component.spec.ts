@@ -112,12 +112,17 @@ describe('HealthMetricChartComponent', () => {
         return { timestampMs, calendarDate: new Date(timestampMs).toISOString().slice(0, 10), value, qualityCode: null };
       }),
     };
-    const window = { endTimeMs, endDate: '2026-09-13', dayCount: 14 };
+    const window = { endTimeMs, endDate: '2026-09-13', dayCount: 14, readComplete: true };
     fixture.componentRef.setInput('series', [overnight]);
     fixture.componentRef.setInput('endTimeMs', endTimeMs);
     fixture.componentRef.setInput('stabilityWindow', window);
     fixture.detectChanges();
     expect(host.textContent).toContain('7-day stability 10.0% · 4 of 7 nights');
+
+    fixture.componentRef.setInput('stabilityWindow', { ...window, readComplete: false });
+    fixture.detectChanges();
+    expect(host.textContent).toContain('7-day stability unavailable');
+    expect(host.textContent).not.toContain('4 of 7 nights');
 
     fixture.componentRef.setInput('stabilityWindow', { ...window, dayCount: 1 });
     fixture.detectChanges();
