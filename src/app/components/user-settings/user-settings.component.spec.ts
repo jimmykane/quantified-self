@@ -882,7 +882,7 @@ describe('UserSettingsComponent', () => {
         const styles = readFileSync(resolve(process.cwd(), 'src/app/components/user-settings/user-settings.component.scss'), 'utf8');
         const overviewColumns = Array.from(styles.matchAll(/\.settings-overview\s*\{([^}]*)\}/g))
             .flatMap(rule => Array.from(rule[1].matchAll(/grid-template-columns:\s*([^;]+);/g), match => match[1]));
-        expect(styles).toContain('max-width: 800px');
+        expect(styles).toContain('max-width: var(--qs-page-width-focused)');
         expect(overviewColumns).toEqual(['minmax(0, 1fr)']);
         expect(styles).toContain('position: sticky');
         expect(styles).not.toContain('position: fixed');

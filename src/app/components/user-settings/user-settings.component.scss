@@ -140,9 +140,9 @@
 }
 
 .settings-content {
-    max-width: 800px;
+    max-width: var(--qs-page-width-focused);
     margin: 0 auto;
-    padding: var(--space-8) 40px;
+    padding: var(--space-6) 40px var(--space-8);
 }
 
 .settings-page-header {
