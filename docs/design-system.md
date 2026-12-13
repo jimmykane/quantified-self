@@ -119,6 +119,12 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    - After substituting token values, the compiled CSS is identical. The only textual differences are `0.2s` →
      `200ms`.
    - The public homepage dashboard preview waits for the public-pages step.
+
+   *Settings done.*
+   - Scope: the `user`, `user-settings`, `push-notification-settings` and `notification-device-controls` stylesheets,
+     plus the Training load and workout power settings panels.
+   - 59 exact-match literals use tokens. After substituting token values, the compiled CSS is byte-identical.
+   - MCP impact: none. This is style-only, with no settings data, actions or contracts involved.
 5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
    rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
