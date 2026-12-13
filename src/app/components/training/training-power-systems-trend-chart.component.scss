@@ -7,7 +7,7 @@
 .training-power-systems-trend-chart {
   width: 100%;
   height: 112px;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .training-power-systems-trend-empty {
@@ -23,7 +23,7 @@
 .training-power-systems-trend-range {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--training-inter-fine-font-size, 11px);
 }

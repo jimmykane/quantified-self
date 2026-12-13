@@ -15,7 +15,7 @@
   gap: 5px;
   min-width: 0;
   min-height: 128px;
-  padding: 20px;
+  padding: var(--space-5);
 }
 
 .training-state-panel {
@@ -77,7 +77,7 @@
 app-metric-indicator {
   display: block;
   width: min(100%, 180px);
-  margin: 10px 0 8px;
+  margin: 10px 0 var(--space-2);
 }
 
 .training-summary-grid--preview {

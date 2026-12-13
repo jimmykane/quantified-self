@@ -90,6 +90,19 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    needs a design decision, not a mechanical swap.
 4. **Feature areas, one per change:** Training, Calendar, Dashboard and event views, Settings, then public pages.
    Fold the local token sets into the shared ones.
+   *Training done* (`src/app/components/training/` and `shared/training-summary/`, 15 stylesheets).
+   - Inside the workspace `:host`, `--training-inter-*-font-size` and `--training-numeric-font-family` are now aliases
+     of `--qs-text-*` and `--qs-font-numeric`. The workspace's own 640px phone override was removed, because the
+     shared tokens step down at the same breakpoint.
+   - 198 exact-match spacing, radius and transition literals use tokens. After substituting token values, the compiled
+     CSS is identical, apart from one simplification: `var(--mat-sys-corner-full, 999px)` → `var(--radius-pill)`.
+     `--mat-sys-corner-full` is never defined, so the 999px fallback was always what rendered.
+   - Not changed: `--training-card-*` sizes (rem, Training-specific), the public explorer preview's fixed
+     `--training-*` values (it has no phone step), and the literal fallbacks in `var(--training-inter-*, <px>)` used by
+     shared summary components outside Training. Switching those fallbacks to `--qs-text-*` would add the phone step
+     on other pages, which is a visual change.
+   - MCP impact: none. This is a style-only change with no stored data, user actions, routes, MCP tools or public
+     contracts involved.
 5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
    rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
