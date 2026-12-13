@@ -110,6 +110,15 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    - After substituting token values, all 13 compiled stylesheets are byte-identical to before.
    - `--plan-calendar-weekend-tint` stays: it's a mix percentage, not a token.
    - MCP impact: none. This is style-only, with no planning data, actions or contracts involved.
+
+   *Dashboard and event views done.*
+   - Scope: 25 stylesheets under `dashboard/`, `summaries/`, `charts/`, `header-stats/`, `event/`, `event-table/`,
+     `event-search/`, `event-summary/`, `event-actions/` and `event-tags/`.
+   - 200 exact-match spacing, radius and transition literals use tokens, some inside fallbacks of local variables such
+     as `--event-section-header-padding`.
+   - After substituting token values, the compiled CSS is identical. The only textual differences are `0.2s` →
+     `200ms`.
+   - The public homepage dashboard preview waits for the public-pages step.
 5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
    rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.

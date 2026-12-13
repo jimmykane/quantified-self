@@ -12,7 +12,7 @@
 
 .event-chart-panel--image-export {
   box-sizing: border-box;
-  padding: 12px 24px 12px 12px;
+  padding: var(--space-3) var(--space-6) var(--space-3) var(--space-3);
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
 }
@@ -30,14 +30,14 @@
 
 .event-chart-panel__heading {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
 .event-chart-panel__title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -74,7 +74,7 @@
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   flex: 0 0 auto;
 }
 
@@ -96,7 +96,7 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   flex: 0 0 auto;
 }
 
@@ -107,14 +107,14 @@
 .event-chart-panel__series-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: var(--space-1) 10px;
   min-width: 0;
 }
 
 .event-chart-panel__swim-timeline-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
 }
 
 .event-chart-panel__swim-timeline-swatch {
@@ -144,7 +144,7 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   flex: 0 0 auto;
 }
 
@@ -189,7 +189,7 @@
 
 .event-chart-panel__stats {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   padding: 0;
   font-family: 'Barlow Condensed', sans-serif;
 }
@@ -211,7 +211,7 @@
   display: inline-flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: 0.78rem;
   opacity: 0.72;
 }
@@ -229,12 +229,12 @@
 
 .event-chart-panel__stats-grid {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .event-chart-panel__stats-card {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -256,7 +256,7 @@
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   flex: 0 0 auto;
 }
 
@@ -273,13 +273,13 @@
 .event-chart-panel__stats-values {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
 }
 
 .event-chart-panel__stats-chip {
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 0;
   padding: 0;
   border-radius: 0;
@@ -304,8 +304,8 @@
 .event-chart-panel:fullscreen {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  padding: 16px 20px 20px;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
   background: var(--mat-sys-surface-container-lowest);
   overflow: hidden;
 }
@@ -325,5 +325,5 @@
 .event-chart-panel:fullscreen .event-chart-panel__stats {
   max-height: min(30dvh, 260px);
   overflow: auto;
-  padding-right: 4px;
+  padding-right: var(--space-1);
 }

@@ -10,17 +10,17 @@ section.container {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
 }
 
 .series-menu {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   inline-size: max-content;
   min-inline-size: 0;
   max-inline-size: min(72vw, 240px);
-  padding: 8px;
+  padding: var(--space-2);
 }
 
 .series-menu__item {
@@ -33,29 +33,29 @@ section.container {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  padding: 0 8px;
-  border-radius: 12px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
   text-align: left;
   font: inherit;
 }
 
 .series-menu__header {
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
 }
 
 .series-menu__context {
   margin: 0;
-  padding: 0 8px 4px;
+  padding: 0 var(--space-2) var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
 }
 
 .series-menu__section-label {
-  margin: 4px 0 0;
-  padding: 4px 8px 0;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) var(--space-2) 0;
   color: var(--mat-sys-primary);
   font: var(--mat-sys-label-medium);
 }
@@ -68,7 +68,7 @@ section.container {
   display: inline-block;
   width: 9px;
   height: 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   flex: 0 0 auto;
 }
 
@@ -82,21 +82,21 @@ section.container {
 .series-menu__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 4px;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
 }
 
 .chart-options-menu__slider-section {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 220px;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
 }
 
 .chart-options-menu__choice {
   display: flex;
   flex-direction: column;
-  padding-block: 4px;
+  padding-block: var(--space-1);
 }
 
 .chart-options-menu__current {
@@ -106,7 +106,7 @@ section.container {
 
 .chart-options-menu__heading {
   margin: 0;
-  padding: 6px 16px 4px;
+  padding: 6px var(--space-4) var(--space-1);
   font: var(--mat-sys-label-medium);
   color: var(--mat-sys-on-surface-variant);
 }
@@ -115,7 +115,7 @@ section.container {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .chart-options-menu__slider-header span:last-child {
@@ -126,7 +126,7 @@ section.container {
 .chart-options-menu__pattern-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 
   mat-slide-toggle {
     flex: 1 1 auto;
@@ -145,8 +145,8 @@ section.container {
 
 .chart-options-menu__continuity {
   display: grid;
-  gap: 8px;
-  padding: 8px 16px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-3);
   min-width: 0;
   mat-form-field { width: 100%; min-width: 0; }
   p { margin: 0; font-size: 0.875rem; color: var(--mat-sys-on-surface-variant); }

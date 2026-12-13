@@ -1,9 +1,9 @@
 :host {
   display: flex;
   align-items: center;
-  margin-left: 12px;
+  margin-left: var(--space-3);
 }
 
 @media (max-width: 480px) {
-  :host { margin-left: 4px; }
+  :host { margin-left: var(--space-1); }
 }

@@ -9,14 +9,14 @@ section.event-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--event-section-header-padding, 16px 0);
-  gap: 16px;
+  padding: var(--event-section-header-padding, var(--space-4) 0);
+  gap: var(--space-4);
 }
 
 .event-section-header-leading {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -44,7 +44,7 @@ section.event-section-header {
 
 @include xsmall {
   section.event-section-header {
-    padding: var(--event-section-header-padding, 8px 0);
-    gap: 8px;
+    padding: var(--event-section-header-padding, var(--space-2) 0);
+    gap: var(--space-2);
   }
 }
