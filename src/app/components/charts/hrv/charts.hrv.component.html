@@ -40,6 +40,9 @@
         <div class="hrv-status"><span class="hrv-status-dot" [style.background-color]="selected.statusOverlay?.statusColor" aria-hidden="true"></span>{{ status.label }}</div>
         <div class="hrv-context">{{ status.detailText }}</div>
       }
+      @if (selected.hrvStabilityText; as stability) {
+        <div class="hrv-context">{{ stability }}</div>
+      }
     </div>
     <app-health-metric-series-chart data-dashboard-chart-plot [fillHeight]="true" [model]="selected.model" [startTimeMs]="context()!.window.startTimeMs"
       [endTimeMs]="context()!.window.endTimeMs" [darkTheme]="darkTheme()" [unitSettings]="unitSettings()"

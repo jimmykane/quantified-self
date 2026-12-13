@@ -312,6 +312,9 @@
                 @if (dashboardTodayReadiness.hrvLatestText) {
                   <small>{{ dashboardTodayReadiness.hrvLatestText }}</small>
                 }
+                @if (dashboardTodayReadiness.hrvStabilityText; as stability) {
+                  <small>{{ stability }}</small>
+                }
               </div>
             }
             @case ('overnight-hr') {

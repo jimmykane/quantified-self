@@ -513,6 +513,13 @@ silently preserving a different active tab during preference hydration or source
 
 The **Today’s heart rate** highlight uses only canonical recorded-device all-day chunks: Garmin `daily_15_second` representative samples and Suunto `activity_interval_average` readings. It does not substitute scalar summaries, daily extrema, Garmin's rolling seven-day average, Sleep HR, resting HR, COROS HRV-associated HR, or snapshots. Its bounded sample read covers today and the adjacent provider calendar dates, then clips actual timestamps to the viewer's local midnight-to-midnight window (including DST). This avoids losing midnight readings when provider and viewer calendar dates differ. Each eligible account stays separate; the latest Sports Lib-formatted value is accompanied by its local recorded time and timezone, not a live claim. Providers without today's eligible points and the whole card when empty are hidden, including under source filtering. When only another account has points, the saved source stays explicitly unavailable until the user selects a replacement. Same-user background refreshes retain loaded content until replacement data resolves. The explorer's selected range and the Sleep/HRV highlight windows are unchanged. No ingestion, Firestore schema, Rules, or Functions changes are involved.
 
+**HRV stability** summarizes variation in one comparable nightly series using the population standard deviation divided
+by the mean. The displayed percentage uses one median reading per date. Today uses its existing current HRV source and
+seven calendar dates ending today. Health history and dashboard HRV charts use seven dates in a 14-day view or 30 dates
+in longer views, ending on the last date shown. The minimum coverage is three or ten nights respectively. The calculation
+uses the original projected nightly summaries before chart downsampling and works while the personal range is still building.
+This display-only value adds zero reads and lives outside the scoring and persistence models and the MCP contract.
+
 ### Shared dashboard reads
 
 `HealthMetricQueryService` wraps the existing bounded Health, Sleep and workout-evidence readers. Identical owner/metric/window/sample-mode requests share one promise. A priority queue permits at most three active requests; selected previews take precedence over waiting thumbnails and suggestions. Successful reads remain cached for 60 seconds, with at most 12 completed entries. Rejections are evicted. Closing the last interested preview cancels queued work; active reads finish without updating destroyed subscribers. Account changes clear caches and reject old-generation responses.

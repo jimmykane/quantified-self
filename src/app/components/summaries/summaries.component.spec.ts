@@ -2157,6 +2157,36 @@ describe('SummariesComponent', () => {
     expect(nativeElement.querySelector('.dashboard-readiness-recovery-indicator')).toBeNull();
   });
 
+  it('shows HRV stability before today’s sleep sync and hides it when too few nights are recorded', () => {
+    const nowMs = Date.UTC(2026, 10, 9, 12);
+    vi.useFakeTimers();
+    vi.setSystemTime(nowMs);
+    component.user = { settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } } as SummariesComponent['user'];
+    component.showTodaySummary = true;
+    component['readinessSleepSessions'] = [36, 44, 36, 44].map((overnightHrvMs, index) => {
+      const endTimeMs = nowMs - (index + 1) * 86_400_000;
+      return {
+        id: `hrv-${index}`, sleepDate: new Date(endTimeMs).toISOString().slice(0, 10),
+        startTimeMs: endTimeMs - 28_800_000, endTimeMs, durationSeconds: 28_800, vitals: { overnightHrvMs },
+        source: { provider: 'SuuntoApp', sourceSessionKey: `hrv-${index}`, providerUserId: 'stability-test-source' },
+      };
+    }) as SleepSession[];
+    const host = fixture.nativeElement as HTMLElement;
+    const renderHrv = () => {
+      component.dashboardTodayReadiness = component['buildDashboardTodayReadiness']();
+      component['changeDetector'].markForCheck();
+      fixture.detectChanges();
+      return host.querySelector('.dashboard-readiness-hrv')?.textContent;
+    };
+
+    expect(renderHrv()).toContain('7-day stability 10.0% · 4 of 7 nights');
+    expect(component.dashboardTodayReadiness.awaitingSleep).toBe(true);
+    expect(component.dashboardTodayReadiness.score).toBeNull();
+    component['readinessSleepSessions'] = component['readinessSleepSessions'].slice(0, 2);
+    expect(renderHrv()).not.toContain('stability');
+    expect(component.dashboardTodayReadiness.hrvStabilityText).toBeNull();
+  });
+
   it.each([0, 1])('shows sleep duration beside the score for a night %s days ago and clears it when unavailable', daysAgo => {
     const nowMs = Date.UTC(2026, 10, 9, 12);
     vi.useFakeTimers(); vi.setSystemTime(nowMs);

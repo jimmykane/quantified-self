@@ -13,6 +13,7 @@ import { buildDashboardSleepTrendContext, resolveSleepTrendDate } from './dashbo
 import type { DashboardChartAvailability } from './dashboard-chart-availability.helper';
 import { healthChartSourceChoice } from './chart-source.helper';
 import { resolveHealthSourceKey, selectDefaultHealthSourceKey, type HealthSourceSelectionCandidate } from './health-source-selection.helper';
+import { buildHealthHrvStabilityText } from './hrv-stability.helper';
 export interface DashboardHealthEvidence {
     window: HealthWorkspaceWindow;
     health: HealthWorkspaceRangeLoad | null;
@@ -69,6 +70,7 @@ export function buildDashboardHealthContext(evidence: DashboardHealthEvidence, s
             ? buildHealthHrvPersonalRangeStatus({ ...model.series, points: [...points.values()].sort((a, b) => a.timestampMs - b.timestampMs) }, window.endTimeMs, units, model.series.points.map(point => point.timestampMs), window.startTimeMs, nowMs) : null;
         const latest = model.series.points.at(-1);
         return { key: model.series.id, model, status, statusOverlay: buildHealthHrvChartStatusOverlay(status), statusDescription: healthHrvChartStatusDescription(status),
+            hrvStabilityText: buildHealthHrvStabilityText(model.series, window, nowMs),
             latestValueText: latest ? formatHealthValue(model.series.metricId, latest.value, model.series.unit, model.series.nativeOnly, units) : '—' };
     });
     const sleepSources = [...new Set(sessions.map(sleepEvidenceSourceKey))].sort().flatMap(key => {

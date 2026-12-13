@@ -178,7 +178,8 @@ import {
   type CalendarMonthPickerBottomSheetData,
 } from '../calendar/calendar-month-picker-bottom-sheet/calendar-month-picker-bottom-sheet.component';
 import type { SleepSession } from '@shared/sleep';
-import { readinessHrvObservations, resolveReadinessHrvRecentTrend } from '@shared/readiness';
+import { readinessHrvObservations, resolveReadinessHrvRecentTrend, resolveReadinessHrvStability } from '@shared/readiness';
+import { formatHrvStability } from '../../helpers/hrv-stability.helper';
 import {
   DERIVED_METRIC_KINDS,
   type DerivedMetricKind,
@@ -279,6 +280,7 @@ function createEmptyDashboardTodayReadinessViewModel(loading = false): Dashboard
     hrvCueTone: 'neutral',
     hrvRangeText: '60-day personal range',
     hrvLatestText: '',
+    hrvStabilityText: null,
     hrvTone: 'neutral',
     hrvRangeIndicator: null,
     overnightHeartRateText: '--',
@@ -2217,6 +2219,9 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const rampRate = rampRateFromSeries
       || (this.derivedRampRateStatus === 'ready' ? this.derivedRampRateContext : null);
     const sleepTrend = buildDashboardSleepTrendContext(this.readinessSleepSessions);
+    const hrvStabilityText = !warningText && this.todaySettings.metrics.includes('hrv')
+      ? formatHrvStability(resolveReadinessHrvStability(sleepTrend.points, localCalendarDate(nowMs), nowMs), this.locale)
+      : null;
     const context = buildDashboardReadinessSignalsContext({
       formNow,
       rampRate,
@@ -2255,6 +2260,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         recoveryFinishTimeMs,
         recoveryFinishText,
         loadBars,
+        hrvStabilityText,
       };
     }
     const hrv = buildReadinessHrvDisplay(
@@ -2327,6 +2333,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       hrvCueTone: context.hrvPersonalRange?.tone ?? 'neutral',
       hrvRangeText: hrv.rangeText,
       hrvLatestText: hrv.latestText,
+      hrvStabilityText,
       hrvTone: hrv.tone,
       hrvRangeIndicator,
       overnightHeartRateText: this.formatDashboardTodayRatio(context.overnightHeartRateRatio),

@@ -2,6 +2,7 @@ import type { UserUnitSettingsInterface } from '@sports-alliance/sports-lib';
 import { HEALTH_METRIC_IDS, type HealthRangeResult } from '@shared/health';
 import type { SleepSession } from '@shared/sleep';
 import type { AppDashboardSleepTrendRange } from '../models/app-user.interface';
+import { buildHealthHrvStabilityText } from './hrv-stability.helper';
 import {
   buildHealthHrvPersonalRangeStatus, buildHealthMetricWorkspaceView, formatHealthValue,
   localCalendarDate, resolveHealthWorkspaceWindow, type HealthWorkspaceSeries,
@@ -49,6 +50,7 @@ export function buildDashboardHrvContext(
     const latest = model.series.points.at(-1);
     return {
       model, status, key: model.series.id,
+      hrvStabilityText: buildHealthHrvStabilityText(model.series, window),
       latestValueText: latest ? formatHealthValue(model.series.metricId, latest.value, model.series.unit, model.series.nativeOnly, unitSettings) : '—',
       statusOverlay: buildHealthHrvChartStatusOverlay(status),
       statusDescription: healthHrvChartStatusDescription(status),

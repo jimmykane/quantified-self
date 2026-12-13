@@ -19,6 +19,20 @@ export const exampleHrvSessions = (days = 74): SleepSession[] => Array.from({ le
 });
 
 describe('dashboard Health HRV context', () => {
+  it.each([['14d', 7, 7], ['30d', 30, 14]] as const)(
+    'computes stability for the %s view from its selected source and window', (range, days, nights) => {
+      const { visible, history } = dashboardHrvWindows(range, end);
+      const sleep = exampleHrvSessions(14).map(session => ({ ...session, vitals: { averageHrvMs: 40 } }));
+      const other = { ...sleep[1], id: 'other-night', source: { ...sleep[1].source, provider: SLEEP_PROVIDERS.COROSAPI } };
+      const context = buildDashboardHrvContext(
+        result(visible.startDate, visible.endDate), result(history.startDate, history.endDate), [...sleep, other], visible,
+      );
+      const byProvider = new Map(context.charts.map(chart => [chart.model.series.provider, chart.hrvStabilityText]));
+      expect(byProvider.get(SLEEP_PROVIDERS.SuuntoApp)).toBe(`${days}-day stability 0.0% · ${nights} of ${days} nights`);
+      expect(byProvider.get(SLEEP_PROVIDERS.COROSAPI)).toBe(`${days}-day stability · Not enough nights · 1 of ${days} recorded`);
+    },
+  );
+
   it.each(['visible', 'history'])(
     'shares a typed Sleep reference account from the %s window with the entire personal-range history', location => {
       const sessions = exampleHrvSessions();
