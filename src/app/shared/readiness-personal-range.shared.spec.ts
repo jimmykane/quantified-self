@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildReadinessSignals, buildReadinessHrvPersonalRange, readinessHrvObservations,
   READINESS_EVIDENCE_VERSION, READINESS_FORMULA_VERSION,
-  resolveReadinessHrvRecentTrend, resolveReadinessHrvScore,
+  resolveReadinessHrvRecentTrend, resolveReadinessHrvScore, resolveReadinessHrvStability,
   type ReadinessSleepEvidencePoint } from '@shared/readiness';
-import { calculatePersonalMetricRange, HRV_PERSONAL_RANGE_OPTIONS } from '@shared/personal-metric-range';
+import { calculateHrvStability, calculatePersonalMetricRange, HRV_PERSONAL_RANGE_OPTIONS } from '@shared/personal-metric-range';
 import { normalizeDerivedTrainingReadinessMetricPayload } from '@shared/training-readiness-metric';
 import { buildReadinessHrvDisplay } from '../helpers/readiness-hrv-display.helper';
 import { normalizeReadinessHrvPersonalRange } from '@shared/readiness-hrv-validation';
@@ -21,6 +21,56 @@ function nights(values: number[]): ReadinessSleepEvidencePoint[] {
   });
 }
 const history = () => nights([...Array(46).fill(45), ...Array(13).fill(31), 32]);
+
+describe('HRV stability', () => {
+  const endDate = '2026-09-13';
+  const observations = (values: number[]) => nights(values).map(point => ({
+    timestampMs: point.endTimeMs!, calendarDate: point.sleepDate, value: point.averageHrvMs!,
+  }));
+
+  it('uses the population variation and includes zero for a constant series', () => {
+    expect(calculateHrvStability(observations([36, 44, 36, 44]), endDate, now, 7))
+      .toEqual({ windowDays: 7, observedNights: 4, percent: 10 });
+    expect(calculateHrvStability(observations([40, 40, 40]), endDate, now, 7).percent).toBe(0);
+  });
+
+  it.each([[7, 3], [30, 10]] as const)('needs distinct nights in the %d-day window', (windowDays, minimum) => {
+    const sparse = observations(Array(minimum - 1).fill(40));
+    expect(calculateHrvStability([...sparse, sparse[0]], endDate, now, windowDays))
+      .toEqual({ windowDays, observedNights: minimum - 1, percent: null });
+    expect(calculateHrvStability(observations(Array(minimum).fill(40)), endDate, now, windowDays).percent).toBe(0);
+  });
+
+  it('uses inclusive date boundaries and a daily median while excluding future and invalid values', () => {
+    const [first, second, third] = observations([40, 40, 36]);
+    const values = [
+      { ...first, calendarDate: '2026-09-06' },
+      { ...first, calendarDate: '2026-09-07', timestampMs: now - 6 * day },
+      second,
+      third,
+      { ...third, value: 44 },
+      { ...third, timestampMs: now + 1, value: 160 },
+      { ...third, value: 0 },
+      { ...third, value: -1 },
+      { ...third, value: Infinity },
+    ];
+    expect(calculateHrvStability(values, endDate, now, 7))
+      .toEqual({ windowDays: 7, observedNights: 3, percent: 0 });
+  });
+
+  it('uses Today’s current HRV source before a personal range is available', () => {
+    const sameSource = nights([36, 44, 36, 44]);
+    const others = sameSource.slice(0, -1).flatMap(point => [
+      { ...point, id: `coros-${point.id}`, provider: 'COROSAPI', averageHrvMs: 180 },
+      { ...point, id: `second-account-${point.id}`, sourceKey: 'account-b', averageHrvMs: 100 },
+      { ...point, id: `other-reading-${point.id}`, hrvSourceKey: 'sleep-overnight', averageHrvMs: 60 },
+    ]);
+    expect(buildReadinessHrvPersonalRange(sameSource, now)?.reason).toBe('building_baseline');
+    expect(resolveReadinessHrvStability([...others, ...sameSource], endDate, now))
+      .toEqual({ windowDays: 7, observedNights: 4, percent: 10 });
+    expect(resolveReadinessHrvStability(sameSource, '2026-09-16', now + 3 * day).percent).toBeNull();
+  });
+});
 
 describe('readiness shared HRV personal range', () => {
   it('round-trips floating-point ranges without rejecting valid history at a classification boundary', () => {

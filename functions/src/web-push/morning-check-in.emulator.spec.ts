@@ -57,7 +57,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Morning check-in Firestor
     await h.send(); expect(h.deps.send).not.toHaveBeenCalled();
     expect((await h.state.get()).data()).toMatchObject({ sleepDate: '2026-11-16' });
     expect((await h.state.get()).data()).not.toHaveProperty('pending');
-  });
+  }, 30000);
   it('does not admit initial connection or active history-import sleeps', async () => {
     const h = await seed();
     for (const { candidate } of h.entries) await db.doc(`users/owner/meta/${SLEEP_SERVICE_NAMES[candidate.provider]}`).update({

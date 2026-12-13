@@ -166,12 +166,38 @@ async function runBrowser(directory, account, fixture, signal) {
     }
 
     try {
+      // Exercise locale-aware HRV formatting with a deterministic browser language.
+      await send('Network.setUserAgentOverride', { userAgent: await evaluate('navigator.userAgent'), acceptLanguage: 'nl-NL' });
       await send('Page.navigate', { url: new URL('login', url).href });
       await signIn('wrong-demo-password');
       await awaitUi(visibleText('[role=alert]', 'Could not sign in to the local emulator.'), 'the wrong-password message');
       removeExpectedLoginLog(errors);
       await signIn(account.password);
       await awaitUi('location.pathname === "/dashboard"', 'sign-in and the Dashboard redirect');
+      const recentStability = '7-day stability 10,0% · 6 of 7 nights';
+      const historyStability = '30-day stability 10,0% · 14 of 30 nights';
+      await awaitUi(visibleText('.dashboard-readiness-hrv', recentStability), 'Today HRV stability before today’s sleep sync');
+      await awaitUi(visibleText('app-dashboard-health-chart', recentStability), 'the dashboard HRV tile with computed stability');
+      await send('Page.navigate', { url: new URL('health?metric=heart_rate_variability', url).href });
+      await awaitUi(visibleText('app-health-metric-chart', historyStability), 'the desktop HRV history summary');
+
+      await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
+      await send('Page.navigate', { url: new URL('dashboard', url).href });
+      await awaitUi(visibleText('.dashboard-readiness-hrv', recentStability), 'Today HRV stability on mobile');
+      await send('Page.navigate', { url: new URL('health?metric=heart_rate_variability', url).href });
+      await awaitUi(visibleText('app-health-metric-chart', historyStability), 'the mobile HRV history summary');
+      await awaitUi(`(() => {
+        const button = [...document.querySelectorAll('app-health-metric-chart button')]
+          .find(item => item.innerText.trim() === 'Compare sources' && item.getClientRects().length);
+        if (!button || button.disabled) return false;
+        button.click();
+        return true;
+      })()`, 'the HRV source comparison');
+      await awaitUi(visibleText('app-health-metric-chart', 'Not enough nights · 2 of 30 recorded'), 'the sparse source coverage');
+      await click('button[aria-label="Show older Health data"]', 'the previous HRV window');
+      await awaitUi(visibleText('app-health-metric-chart', '30-day stability 0,0% · 10 of 30 nights'), 'an older HRV window with steady readings');
+      await send('Emulation.clearDeviceMetricsOverride');
+
       await send('Page.navigate', { url: new URL('activities', url).href });
       await awaitUi(visibleText('app-activities-page', 'No activities'), 'the empty Activities list');
 
@@ -240,7 +266,7 @@ async function insideEmulators(signal) {
   const started = Date.now();
   await runBrowser(directory, account, fixture, signal);
   logTime('Browser journey', started);
-  console.log('Verified rejected sign-in, GPX upload, Activity Details, and tag persistence.');
+  console.log('Verified rejected sign-in, dashboard and Health HRV stability, GPX upload, Activity Details, and tag persistence.');
 }
 
 async function main() {

@@ -19,6 +19,30 @@ export function demoUrl(service, path) {
   return 'http://' + demoAddress(service) + path;
 }
 
+function seedDemoHrv(batch, db, profilePath, userId, now) {
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const addNights = (provider, daysAgo, valueAt) => daysAgo.forEach((offset, index) => {
+    const date = new Date(today - offset * 86_400_000);
+    const sleepDate = date.toISOString().slice(0, 10);
+    const localEnd = new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 6);
+    const endTimeMs = localEnd.getTime();
+    const id = `${provider}-${sleepDate}`;
+    const durationSeconds = 8 * 3600;
+    batch.set(db.doc(`${profilePath}/sleepSessions/${id}`), {
+      userID: userId, source: { provider, providerUserId: `demo-${provider}`, sourceSessionKey: id },
+      sleepDate, startTimeMs: endTimeMs - durationSeconds * 1000, endTimeMs, durationSeconds,
+      timezoneOffsetSeconds: -60 * localEnd.getTimezoneOffset(),
+      isNap: false, stages: [], stageDurationsSeconds: {},
+      vitals: { overnightHrvMs: valueAt(index) }, createdAtMs: endTimeMs, updatedAtMs: endTimeMs,
+    });
+  });
+
+  // 36/44 ms pairs produce a known 10.0% stability in both current windows.
+  addNights('SuuntoApp', [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15], index => index % 2 === 0 ? 36 : 44);
+  addNights('SuuntoApp', Array.from({ length: 10 }, (_, index) => index + 33), () => 40);
+  addNights('COROSAPI', [2, 4], index => index === 0 ? 46 : 52);
+}
+
 export async function createDemoAccount() {
   const hosts = {
     FIREBASE_AUTH_EMULATOR_HOST: demoAddress('auth'),
@@ -41,7 +65,17 @@ export async function createDemoAccount() {
     const batch = db.batch();
     batch.set(db.doc(profilePath), { displayName, email, creationDate: Timestamp.now(), onboardingCompleted: true });
     batch.set(db.doc(profilePath + '/system/status'), { onboardingCompleted: true });
-    batch.set(db.doc(profilePath + '/config/settings'), {});
+    batch.set(db.doc(profilePath + '/config/settings'), {
+      dashboardSettings: {
+        today: { version: 1, trainingState: true, readiness: true, suggestion: false, metrics: ['load', 'sleep', 'hrv'] },
+        tiles: [{
+          name: 'HRV', order: 0, type: 'Chart', size: { rows: 1, columns: 1 }, chartType: 'HealthMetric',
+          dataType: 'heart_rate_variability', dataValueType: 'Average', dataCategoryType: 'Date Type', dataTimeInterval: 2,
+          healthMetric: { metric: 'heart_rate_variability', range: '14d' },
+        }],
+      },
+    });
+    seedDemoHrv(batch, db, profilePath, userId, new Date());
     batch.set(db.doc(profilePath + '/legal/agreements'), {
       acceptedPrivacyPolicy: true,
       acceptedDataPolicy: true,
