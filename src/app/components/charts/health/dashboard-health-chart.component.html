@@ -66,6 +66,9 @@
           @if (supportNote(); as note) { <span class="health-evidence-text">{{ note }}</span> }
           @if (chart.model.twoReadingComparisonText) { <span class="health-evidence-text health-two-reading-comparison">{{ chart.model.twoReadingComparisonText }}</span> }
           @if (chart.status; as status) { <span class="health-status"><span class="health-status-dot" [style.background-color]="chart.statusOverlay?.statusColor"></span>{{ status.label }}</span><span class="health-status-detail">{{ status.detailText }}</span> }
+          @if (chart.hrvStabilityText; as stability) {
+            <span class="health-status-detail">{{ stability }}</span>
+          }
         </div>
       }
       <app-health-metric-series-chart data-dashboard-chart-plot [model]="chart.model" [startTimeMs]="view.window.startTimeMs" [endTimeMs]="view.window.endTimeMs"

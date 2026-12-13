@@ -9,7 +9,7 @@ import {
   type ReadinessSleepEvidencePoint, type ReadinessScoreContext,
 } from './readiness-legacy';
 import {
-  calculatePersonalMetricRange, collapsePersonalMetricObservationsByCalendarDate, resolveHrvPersonalRangeTone,
+  calculateHrvStability, calculatePersonalMetricRange, collapsePersonalMetricObservationsByCalendarDate, resolveHrvPersonalRangeTone,
   HRV_PERSONAL_RANGE_OPTIONS, type PersonalMetricRangeObservation, type PersonalMetricRangeResult,
 } from './personal-metric-range';
 
@@ -149,6 +149,13 @@ export function resolveReadinessHrvRecentTrend(
   return Math.abs(projectedChange) < meaningfulChange
     ? 'stable'
     : projectedChange > 0 ? 'rising' : 'falling';
+}
+
+/** Today uses the same source and freshness selection as its HRV assessment. */
+export function resolveReadinessHrvStability(
+  points: readonly ReadinessSleepEvidencePoint[], endDate: string, nowMs: number,
+) {
+  return calculateHrvStability(readinessHrvObservationSeries(points, nowMs), endDate, nowMs, 7);
 }
 
 function readinessHrvObservationSeries(

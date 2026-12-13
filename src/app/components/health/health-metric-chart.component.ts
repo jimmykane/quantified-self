@@ -21,6 +21,7 @@ import { HEALTH_METRIC_IDS } from '@shared/health';
 import { healthChartSourceChoice, healthChartMeasurement } from '../../helpers/chart-source.helper';
 import { resolveHealthSourceKey } from '../../helpers/health-source-selection.helper';
 import { ChartSourcePickerComponent } from '../shared/chart-source-picker/chart-source-picker.component';
+import { buildHealthHrvStabilityText, type HrvStabilityChartWindow } from '../../helpers/hrv-stability.helper';
 
 @Component({
   selector: 'app-health-metric-chart',
@@ -40,6 +41,7 @@ export class HealthMetricChartComponent {
   readonly timelineNotes = input<TimelineNoteChartContext | null>(null);
   readonly unitSettings = input<UserUnitSettingsInterface | null>(null);
   readonly chartStatuses = input<Readonly<Record<string, HealthHrvPersonalRangeStatus>>>({});
+  readonly stabilityWindow = input<HrvStabilityChartWindow | null>(null);
   readonly selectedSourceKey = input<string | null>(null);
   readonly readingNotice = input<string | null>(null);
   readonly comparingSources = signal(false);
@@ -92,6 +94,7 @@ export class HealthMetricChartComponent {
   }
   readonly renderedModels = computed(() => this.visibleModels().map(model => {
     const status = model.series.nativeOnly ? null : this.chartStatuses()[model.series.id] || null;
+    const stabilityWindow = this.stabilityWindow();
     const describeHeartRate = model.series.metricId === HEALTH_METRIC_IDS.HeartRate && !model.series.nativeOnly;
     const choice = healthChartSourceChoice(model.series);
     const dailyAverage = !model.series.nativeOnly && ['qs_daily_sample_mean', 'qs_daily_interval_mean'].includes(model.series.semanticVariant);
@@ -99,6 +102,7 @@ export class HealthMetricChartComponent {
     return {
       model,
       hrvSummary,
+      hrvStabilityText: stabilityWindow ? buildHealthHrvStabilityText(model.series, stabilityWindow) : null,
       title: hrvSummary && !this.comparingSources() ? hrvSummary.headlineLabel
         : model.series.metricId === HEALTH_METRIC_IDS.HeartRateVariability && !this.comparingSources() ? 'Latest reading'
         : model.series.metricId === HEALTH_METRIC_IDS.HeartRate && !this.comparingSources()

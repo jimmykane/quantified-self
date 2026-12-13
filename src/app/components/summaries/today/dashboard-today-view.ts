@@ -35,6 +35,7 @@ export interface DashboardTodayReadinessViewModel {
   hrvCueTone: DashboardTodayCueTone;
   hrvRangeText: string;
   hrvLatestText: string;
+  hrvStabilityText: string | null;
   hrvTone: DashboardTodayReadinessTone;
   hrvRangeIndicator: DashboardTodayRangeIndicator | null;
   overnightHeartRateText: string;

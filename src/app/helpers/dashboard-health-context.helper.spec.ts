@@ -108,6 +108,30 @@ describe('dashboard Health semantics',()=>{
       expect(view.selected?.latestValueText).toBe('50 ms');
     }
   });
+  it('distinguishes sparse nightly HRV from an incomplete dashboard read', () => {
+    const data = evidence('heart_rate_variability');
+    const load = data.health!;
+    const [observation] = load.result.observations;
+    observation.entry = { ...observation.entry, semanticVariant: 'overnight_rmssd' };
+    const settings = { metric: 'heart_rate_variability', range: '30d' } as const;
+    expect(buildDashboardHealthContext(data, settings).selected?.hrvStabilityText)
+      .toBe('30-day stability · Not enough nights · 1 of 30 recorded');
+
+    data.health = {
+      ...load,
+      limitReached: 'source_records',
+      result: { ...load.result, pageInfo: { ...load.result.pageInfo, sourceRecordAggregateComplete: false } },
+    };
+    const view = buildDashboardHealthContext(data, settings);
+    expect(view.hasData).toBe(true);
+    expect(view.selected?.hrvStabilityText).toBe('30-day stability unavailable');
+
+    data.health = load;
+    data.errors = ['Sleep readings'];
+    expect(buildDashboardHealthContext(data, settings).selected?.hrvStabilityText)
+      .toBe('30-day stability unavailable');
+  });
+
   it('filters overview evidence before selecting a source and never broadens a missing pinned reading', () => {
     const data = evidence('body_weight');
     const first = buildDashboardHealthContext(data, { metric: 'body_weight', range: '30d' });

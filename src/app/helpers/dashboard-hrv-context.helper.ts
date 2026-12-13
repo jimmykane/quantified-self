@@ -2,6 +2,7 @@ import type { UserUnitSettingsInterface } from '@sports-alliance/sports-lib';
 import { HEALTH_METRIC_IDS, type HealthRangeResult } from '@shared/health';
 import type { SleepSession } from '@shared/sleep';
 import type { AppDashboardSleepTrendRange } from '../models/app-user.interface';
+import { buildHealthHrvStabilityText } from './hrv-stability.helper';
 import {
   buildHealthHrvPersonalRangeStatus, buildHealthMetricWorkspaceView, formatHealthValue,
   localCalendarDate, resolveHealthWorkspaceWindow, type HealthWorkspaceSeries,
@@ -39,6 +40,7 @@ export function buildDashboardHrvContext(
     .filter(series => series.points.length > 0);
   const historySeries = buildHealthMetricWorkspaceView(historyResult, sessions, [], unitSettings, {}, accountObservations).series;
   const historyById = new Map(historySeries.map(series => [series.id, series]));
+  const stabilityWindow = { ...window, readComplete: visibleResult.pageInfo.sourceRecordAggregateComplete };
   const charts = buildHealthChartModels(visibleSeries, window.startTimeMs, window.endTimeMs, unitSettings).map(model => {
     const history = historyById.get(model.series.id);
     const points = new Map<string, HealthWorkspaceSeries['points'][number]>();
@@ -49,6 +51,7 @@ export function buildDashboardHrvContext(
     const latest = model.series.points.at(-1);
     return {
       model, status, key: model.series.id,
+      hrvStabilityText: buildHealthHrvStabilityText(model.series, stabilityWindow),
       latestValueText: latest ? formatHealthValue(model.series.metricId, latest.value, model.series.unit, model.series.nativeOnly, unitSettings) : '—',
       statusOverlay: buildHealthHrvChartStatusOverlay(status),
       statusDescription: healthHrvChartStatusDescription(status),

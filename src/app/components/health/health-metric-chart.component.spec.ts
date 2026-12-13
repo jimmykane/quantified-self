@@ -101,6 +101,39 @@ describe('HealthMetricChartComponent', () => {
     expect(host.textContent).not.toContain('Device:');
   });
 
+  it('shows stability for multi-day overnight HRV only', async () => {
+    const host = await render(null);
+    const endTimeMs = Date.UTC(2026, 8, 13, 12);
+    const overnight: HealthWorkspaceSeries = {
+      ...series(null), id: 'overnight', unit: 'ms',
+      metricId: HEALTH_METRIC_IDS.HeartRateVariability, semanticVariant: 'overnight_rmssd',
+      points: [36, 44, 36, 44].map((value, index) => {
+        const timestampMs = endTimeMs - index * 86_400_000;
+        return { timestampMs, calendarDate: new Date(timestampMs).toISOString().slice(0, 10), value, qualityCode: null };
+      }),
+    };
+    const window = { endTimeMs, endDate: '2026-09-13', dayCount: 14, readComplete: true };
+    fixture.componentRef.setInput('series', [overnight]);
+    fixture.componentRef.setInput('endTimeMs', endTimeMs);
+    fixture.componentRef.setInput('stabilityWindow', window);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('7-day stability 10.0% · 4 of 7 nights');
+
+    fixture.componentRef.setInput('stabilityWindow', { ...window, readComplete: false });
+    fixture.detectChanges();
+    expect(host.textContent).toContain('7-day stability unavailable');
+    expect(host.textContent).not.toContain('4 of 7 nights');
+
+    fixture.componentRef.setInput('stabilityWindow', { ...window, dayCount: 1 });
+    fixture.detectChanges();
+    expect(host.textContent).not.toContain('7-day stability');
+
+    fixture.componentRef.setInput('stabilityWindow', window);
+    fixture.componentRef.setInput('series', [{ ...overnight, semanticVariant: 'daytime_average' }]);
+    fixture.detectChanges();
+    expect(host.textContent).not.toContain('7-day stability');
+  });
+
   it('shows a dated two-reading change per source without drawing a trend or comparing different sources', async () => {
     const host = await render(null);
     const first = series(null), last = { ...first.points[0], timestampMs: 30 * 86400000, calendarDate: '1970-01-31', value: 48 };
