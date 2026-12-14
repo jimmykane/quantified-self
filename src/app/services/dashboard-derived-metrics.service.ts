@@ -403,7 +403,7 @@ export class DashboardDerivedMetricsService {
     };
   watch(
     user: UserUIDCarrier,
-    options?: DashboardDerivedMetricsScopeOptions & { reportReadErrors?: boolean },
+    options?: DashboardDerivedMetricsScopeOptions & { reportReadErrors?: boolean; waitForServer?: boolean },
   ): Observable<DashboardDerivedMetricsState> {
     const uid = `${user?.uid || ''}`.trim();
     if (!uid) {
@@ -411,7 +411,7 @@ export class DashboardDerivedMetricsService {
     }
     const metricDescriptors = this.resolveMetricDescriptors(options?.metricKinds);
     const snapshotStreams = metricDescriptors
-      .map(descriptor => this.watchMetricSnapshot(uid, descriptor.kind, options?.reportReadErrors));
+      .map(descriptor => this.watchMetricSnapshot(uid, descriptor.kind, options?.reportReadErrors, options?.waitForServer));
     return combineLatest(snapshotStreams).pipe(
       map((snapshots) => {
         const nextState = createDashboardDerivedMetricsMissingState();
@@ -530,7 +530,7 @@ export class DashboardDerivedMetricsService {
     return `${uid}:${[...metricKinds].sort().join(',')}`;
   }
 
-  private watchMetricSnapshot(uid: string, metricKind: DerivedMetricKind, reportReadErrors = false): Observable<SnapshotRecord> {
+  private watchMetricSnapshot(uid: string, metricKind: DerivedMetricKind, reportReadErrors = false, waitForServer = false): Observable<SnapshotRecord> {
     const metricDocRef = doc(
       this.firestore,
       'users',
@@ -539,6 +539,7 @@ export class DashboardDerivedMetricsService {
       getDerivedMetricDocId(metricKind),
     );
     return defer(() => {
+      if (waitForServer) return docData(metricDocRef, { waitForServer: true }) as Observable<SnapshotRecord>;
       let lastSnapshot: SnapshotRecord;
       return (docData(metricDocRef) as Observable<SnapshotRecord>).pipe(
         tap(snapshot => { lastSnapshot = snapshot; }),

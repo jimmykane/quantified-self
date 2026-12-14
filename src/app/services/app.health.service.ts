@@ -93,7 +93,7 @@ interface LoadedCollectionPage<T> {
 })
 export class AppHealthService {
     /** Latest real measurement, independent of a chart's date range. Uses the existing point/metric/time index. */
-    async loadLatestMeasurement(uid: string, preferred: string | null, isCurrent: () => boolean): Promise<{ results: HealthRangeResult[]; complete: boolean }> {
+    async loadLatestMeasurement(uid: string, preferred: string | null, isCurrent: () => boolean, confirmFreshness = false): Promise<{ results: HealthRangeResult[]; complete: boolean }> {
         const records: HealthSourceRecord[] = [];
         let cursor: Awaited<ReturnType<typeof getDocsFromServer>>['docs'][number] | null = null;
         let bytes = 0;
@@ -113,6 +113,7 @@ export class AppHealthService {
                 orderBy('endTimeMs', 'desc'), orderBy(documentId(), 'desc'),
                 ...(cursor ? [startAfter(cursor)] : []), limit(size + 1)));
             if (!isCurrent()) throw new Error('Measurement read cancelled.');
+            if (confirmFreshness) this.assertServerConfirmed(page.metadata);
             for (const document of page.docs.slice(0, size)) {
                 const raw = { ...document.data(), id: document.id } as HealthSourceRecord;
                 bytes += new TextEncoder().encode(JSON.stringify(raw)).byteLength;
@@ -139,7 +140,7 @@ export class AppHealthService {
     watchRange(
         userID: string | null | undefined,
         queryValue: HealthRangeQuery,
-        options?: { serverRead?: boolean },
+        options?: { serverRead?: boolean; confirmFreshness?: boolean },
     ): Observable<HealthRangeResult> {
         const plans = planHealthFirestoreQueries(queryValue);
         const uid = `${userID || ''}`.trim();
@@ -290,6 +291,7 @@ export class AppHealthService {
     async loadMetricRange(
         userID: string | null | undefined,
         request: HealthWorkspaceRangeRequest,
+        confirmFreshness?: () => boolean,
     ): Promise<HealthWorkspaceRangeLoad> {
         const uid = `${userID || ''}`.trim();
         const queryValue: HealthRangeQuery = {
@@ -306,7 +308,7 @@ export class AppHealthService {
             return this.buildWorkspaceLoad([], [], normalizedQuery, true, true, null, null, 0);
         }
 
-        const sourcePage = await this.loadSourceRecordPages(uid, normalizedQuery);
+        const sourcePage = await this.loadSourceRecordPages(uid, normalizedQuery, confirmFreshness);
         const dailyHeartRate = request.metricId === HEALTH_METRIC_IDS.HeartRate
             && !request.includeSamples
             && Date.parse(normalizedQuery.endDate) - Date.parse(normalizedQuery.startDate) >= 30 * 86_400_000;
@@ -325,7 +327,7 @@ export class AppHealthService {
             limitReached: sourcePage.limitReached,
         };
         if (readQuery.includeSamples && sourcePage.complete) {
-            chunkPage = await this.loadSampleChunkPages(uid, readQuery, sourcePage.serializedBytes);
+            chunkPage = await this.loadSampleChunkPages(uid, readQuery, sourcePage.serializedBytes, confirmFreshness);
         }
 
         const limitReached = sourcePage.limitReached || chunkPage.limitReached;
@@ -358,7 +360,11 @@ export class AppHealthService {
             samplePointCount: chunkPage.values.reduce((count, chunk) => count + chunk.offsetMs.length, 0) };
     }
 
-    private watchCollection<T>(userID: string, plan: HealthFirestoreQueryPlan, options?: { serverRead?: boolean }): Observable<T[]> {
+    private assertServerConfirmed(metadata: { fromCache: boolean; hasPendingWrites: boolean } | undefined): void {
+        if (metadata?.fromCache !== false || metadata?.hasPendingWrites !== false) throw new Error('Health snapshot is not server-confirmed.');
+    }
+
+    private watchCollection<T>(userID: string, plan: HealthFirestoreQueryPlan, options?: { serverRead?: boolean; confirmFreshness?: boolean }): Observable<T[]> {
         const targetCollection = collection(this.firestore, 'users', userID, plan.collectionId);
         const constraints: QueryConstraint[] = [
             where('calendarDate', '>=', plan.startDate),
@@ -378,7 +384,10 @@ export class AppHealthService {
         const targetQuery = query(targetCollection, ...constraints);
         if (options?.serverRead) {
             return defer(() => getDocsFromServer(targetQuery)).pipe(
-                map(snapshot => snapshot.docs.map(document => ({ ...document.data(), id: document.id } as T))),
+                map(snapshot => {
+                    if (options.confirmFreshness) this.assertServerConfirmed(snapshot.metadata);
+                    return snapshot.docs.map(document => ({ ...document.data(), id: document.id } as T));
+                }),
             );
         }
         return collectionData(targetQuery, { idField: 'id' }) as Observable<T[]>;
@@ -387,6 +396,7 @@ export class AppHealthService {
     private async loadSourceRecordPages(
         userID: string,
         queryValue: HealthRangeQuery,
+        confirmFreshness?: () => boolean,
     ): Promise<LoadedCollectionPage<HealthSourceRecord>> {
         const values: HealthSourceRecord[] = [];
         let cursor: HealthQueryCursor | null = null;
@@ -395,7 +405,9 @@ export class AppHealthService {
             const plan = planHealthFirestoreQueries({ ...queryValue, sourceRecordCursor: cursor }, {
                 maximumSampleRangeDays: APP_HEALTH_WORKSPACE_SAMPLE_MAX_DAYS,
             }).sourceRecords;
+            if (confirmFreshness && !confirmFreshness()) throw new Error('Health read cancelled.');
             const snapshot = await getDocsFromServer(this.buildCollectionQuery(userID, plan));
+            if (confirmFreshness) this.assertServerConfirmed(snapshot.metadata);
             const page = snapshot.docs.slice(0, plan.fetchLimit - 1);
             for (const documentSnapshot of page) {
                 if (values.length >= HEALTH_WORKSPACE_LOAD_LIMITS.sourceRecords) {
@@ -423,6 +435,7 @@ export class AppHealthService {
         userID: string,
         queryValue: HealthRangeQuery,
         initialSerializedBytes: number,
+        confirmFreshness?: () => boolean,
     ): Promise<LoadedCollectionPage<HealthSampleChunk>> {
         const values: HealthSampleChunk[] = [];
         let cursor: HealthQueryCursor | null = null;
@@ -440,7 +453,9 @@ export class AppHealthService {
             if (!plan) {
                 return { values, complete: true, cursor: null, serializedBytes, limitReached: null };
             }
+            if (confirmFreshness && !confirmFreshness()) throw new Error('Health read cancelled.');
             const snapshot = await getDocsFromServer(this.buildCollectionQuery(userID, plan));
+            if (confirmFreshness) this.assertServerConfirmed(snapshot.metadata);
             const page = snapshot.docs.slice(0, plan.fetchLimit - 1);
             for (const documentSnapshot of page) {
                 if (values.length >= HEALTH_WORKSPACE_LOAD_LIMITS.sampleChunks) {

@@ -36,7 +36,10 @@ export class DashboardHealthService {
             return retained;
         }, null)));
     }
-    private async load(uid: string, settings: AppDashboardHealthMetricSettings, endDate: string, priority: number, signal: AbortSignal): Promise<DashboardHealthEvidence> {
+    refresh(uid: string, settings: AppDashboardHealthMetricSettings, endDate: string, priority: number, signal: AbortSignal): Promise<DashboardHealthEvidence> {
+        return this.load(uid, settings, endDate, priority, signal, true);
+    }
+    private async load(uid: string, settings: AppDashboardHealthMetricSettings, endDate: string, priority: number, signal: AbortSignal, fresh = false): Promise<DashboardHealthEvidence> {
         if (!this.queries.isOwner(uid))
             throw new Error('Health data is only available to its owner.');
         const window = resolveHealthWorkspaceWindow({ metric: settings.metric, range: settings.range, endDate });
@@ -46,11 +49,12 @@ export class DashboardHealthService {
         const sleepStart = hrv ? resolveHealthWorkspaceWindow({ metric: settings.metric, range: 'today', endDate: previousStart }).startTimeMs : window.startTimeMs;
         // Health observations may reference Sleep fields (including HR, oxygen and respiration).
         const needsSleep = healthMetricUsesSleep(settings.metric);
+        const freshRead = fresh ? [true] as const : [] as const;
         const [health, history, activities, sessions] = await Promise.allSettled([
-            settings.metric === 'sleep' ? Promise.resolve(null) : this.queries.loadMetricRange(uid, { metricId: settings.metric, startDate: window.startDate, endDate: window.endDate, includeSamples: window.includeSamples }, priority, signal),
-            hrv ? this.queries.loadMetricRange(uid, { metricId: HEALTH_METRIC_IDS.HeartRateVariability, startDate: previousStart, endDate: previousEnd, includeSamples: false }, priority, signal) : Promise.resolve(null),
-            settings.metric !== 'sleep' && isActivityHealthMetricId(settings.metric) ? this.queries.loadActivityRange(uid, { metricId: settings.metric, startTimeMs: window.startTimeMs, endTimeMs: window.endTimeMs }, priority, signal) : Promise.resolve(null),
-            needsSleep ? this.queries.loadSleepRange(uid, sleepStart, window.endTimeMs, priority, signal) : Promise.resolve([]),
+            settings.metric === 'sleep' ? Promise.resolve(null) : this.queries.loadMetricRange(uid, { metricId: settings.metric, startDate: window.startDate, endDate: window.endDate, includeSamples: window.includeSamples }, priority, signal, ...freshRead),
+            hrv ? this.queries.loadMetricRange(uid, { metricId: HEALTH_METRIC_IDS.HeartRateVariability, startDate: previousStart, endDate: previousEnd, includeSamples: false }, priority, signal, ...freshRead) : Promise.resolve(null),
+            settings.metric !== 'sleep' && isActivityHealthMetricId(settings.metric) ? this.queries.loadActivityRange(uid, { metricId: settings.metric, startTimeMs: window.startTimeMs, endTimeMs: window.endTimeMs }, priority, signal, ...freshRead) : Promise.resolve(null),
+            needsSleep ? this.queries.loadSleepRange(uid, sleepStart, window.endTimeMs, priority, signal, ...freshRead) : Promise.resolve([]),
         ]);
         if (!this.queries.isOwner(uid))
             throw new Error('Health account changed.');

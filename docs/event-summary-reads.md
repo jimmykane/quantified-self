@@ -124,6 +124,13 @@ existing [MCP workflow](../.agent/skills/mcp-metric-surface/SKILL.md) for any af
 
 ## Shared activity tables
 
+Dashboard refresh is a read-only action for the signed-in owner. The route-level `DashboardRefresh` coordinates the
+configured Today, tile, and activity-range readers without remounting them or changing their query windows. Equivalent
+summary queries share the same explicit read. A cache or pending-write snapshot does not confirm success. The coordinator
+times out unfinished reads, reports the affected areas, and discards results for replaced readers or sessions. The gesture
+uses the Material shell scroll owner; only Dashboard suppresses native vertical scroll chaining. Menu and gesture invoke the
+same operation. No import, metric rebuild, Training planning, MCP, or authorization contract changes are involved.
+
 Dashboard, Calendar and Activities use the same compact table, column icons alongside text labels, account-backed column selection/order,
 sort and page-size settings. Default/Running presets live inside the shared column dialog. Date ranges belong to the
 host page: Calendar supplies its visible period; Activities and Dashboard offer previous/next navigation for their

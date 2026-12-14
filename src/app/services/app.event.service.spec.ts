@@ -514,6 +514,14 @@ describe('AppEventService', () => {
         expect(full[0]).not.toBe(live[0]);
     });
 
+    it.each([[true, false, 'cache'], [false, true, 'cache'], [false, false, 'server']] as const)(
+        'requires confirmed activity snapshots (fromCache=%s, pendingWrites=%s)', async (fromCache, hasPendingWrites, source) => {
+            (getDocs as Mock).mockResolvedValue({ docs: [], size: 0, metadata: { fromCache, hasPendingWrites } });
+            await expect(firstValueFrom(service.getEventSummariesOnceByWithMeta({ uid: 'owner' }, [], 'startDate', false, 0,
+                { confirmFreshness: true }))).resolves.toEqual({ events: [], source });
+        },
+    );
+
     it.each(['file', 'provenance'])('includes source-only %s changes omitted by Sports Lib JSON in live fingerprints', change => {
         const sourceIdentity = { version: 1, activityId: 'stable', startMs: 0, endMs: 1000, importedType: 'Running' };
         const event = (updated: boolean) => ({
