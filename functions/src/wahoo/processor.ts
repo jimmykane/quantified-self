@@ -1,5 +1,7 @@
 import * as crypto from 'crypto';
 import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
+import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
+import { createProviderConflictReview } from '../queue/provider-conflict-capture';
 import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
 import * as admin from 'firebase-admin';
 import { notifyNewActivityAfterPersistence } from '../web-push/activity-admission';
@@ -32,6 +34,7 @@ import {
   assertWahooActiveAccountGuardCurrentInTransaction,
   captureWahooActiveAccountGuard,
   getActiveWahooTokenSnapshot,
+  type WahooActiveAccountGuard,
 } from './account';
 import { isWahooReconnectRequiredError } from './refresh-recovery';
 import { fitActivityReferencesFromEvent } from '../suunto/guide-completion';
@@ -120,6 +123,8 @@ export async function processWahooWorkoutQueueItem(
     });
     return QueueResult.Processed;
   }
+  let conflictSource: ProviderWorkoutConflictSource | undefined;
+  let conflictAccountGuard: WahooActiveAccountGuard | undefined;
   try {
     if (!(await hasProAccess(userID))) {
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
@@ -194,6 +199,8 @@ export async function processWahooWorkoutQueueItem(
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner);
     }
     await assertWahooActiveAccountGuardCurrent(userID, accountGuard);
+    conflictAccountGuard = accountGuard;
+    conflictSource = { bytes: fitFile, format: 'fit' };
     const setEventResult = await setEvent(
       userID,
       eventID,
@@ -204,6 +211,7 @@ export async function processWahooWorkoutQueueItem(
       undefined,
       undefined,
       {
+        identityConflictSource: conflictSource,
         stageOriginalFilesUntilEventWrite: true,
         assertWriteAuthorizationInTransaction: async (_db, transaction) => {
           await assertWahooActiveAccountGuardCurrentInTransaction(
@@ -255,7 +263,13 @@ export async function processWahooWorkoutQueueItem(
       });
     }
     if (isActivityIdentityConflict(error)) {
-      return failWahooWorkoutQueueRevision(queueItem, processingOwner, error);
+      const guard = conflictAccountGuard;
+      const review = guard && createProviderConflictReview(error, conflictSource, queueItem, userID, async transaction => {
+        await assertWahooActiveAccountGuardCurrentInTransaction(transaction, userID, guard);
+        return true;
+      });
+      return review ? failWahooWorkoutQueueRevision(queueItem, processingOwner, error, review)
+        : failWahooWorkoutQueueRevision(queueItem, processingOwner, error);
     }
     if (isWahooReconnectRequiredError(error)) {
       return deferClaimedWahooQueueItemForReconnect(queueItem, userID, processingOwner);

@@ -38,6 +38,10 @@ import { EventImporterFIT } from '@sports-alliance/sports-lib';
 import { SuuntoAppEventMetaData } from '@sports-alliance/sports-lib';
 import { uploadDebugFile } from './debug-utils';
 import { isActivityIdentityConflict } from './shared/activity-identity-conflict';
+import { authorizeProviderConflictToken, createProviderConflictReview, type ProviderConflictReview } from './queue/provider-conflict-capture';
+import type { ProviderWorkoutConflictSource } from './shared/provider-summary-conflict';
+import { getCOROSQueueRevisionIdentity } from './coros/queue-revision';
+import { getActiveRevisionProcessingLease } from './queue/revision-processing-lease';
 import { ProviderImportDuplicateError } from './shared/provider-import-duplicate';
 import { createParsingOptions } from '../../shared/parsing-options';
 import { inspectFitPayload, normalizeDownloadedFitPayload } from './shared/fit-payload';
@@ -966,6 +970,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
 
   let oneSuccess = false;
   let sourceIdentityConflict: Error | null = null;
+  let identityConflictReview: ProviderConflictReview | undefined;
   let retryIncrement = 1;
   let lastError = new Error(QueueErrors.ALL_TOKENS_FAILED);
   let retryableSuuntoFITPayloadError: RetryableSuuntoFITPayloadError | null = null;
@@ -1098,6 +1103,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
     }
 
     let result: Buffer | undefined;
+    let downloadedFit: Buffer | undefined;
     try {
       logger.info(`Downloading ${serviceName} workoutID: ${(queueItem as any).workoutID} for queue item ${queueItem.id}`);
       logger.info('Starting timer: DownloadFit');
@@ -1118,6 +1124,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
         logger.warn(`[Queue] Unwrapped multipart payload for ${queueItem.id} (offset=${normalizedPayload.fitOffset}, size=${downloadedSize || normalizedPayload.data.length} -> ${normalizedPayload.data.length})`);
       }
       result = normalizedPayload.data;
+      downloadedFit = downloadedPayload;
       logger.info(`Downloaded FIT file for ${queueItem.id}`);
     } catch (e: any) {
       logger.info('Ending timer: DownloadFit');
@@ -1147,6 +1154,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
               true,
             );
             result = normalizeDownloadedFitPayload(downloadedPayload).data;
+            downloadedFit = downloadedPayload;
           } catch (retryError: unknown) {
             if (retryError instanceof TokenRefreshInProgressError) {
               tokenRefreshContentionFirebaseUserID ??= parentID;
@@ -1243,6 +1251,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
             logger.warn(`[Queue] Unwrapped multipart payload for ${queueItem.id} (offset=${normalizedPayload.fitOffset}, size=${downloadedSize || normalizedPayload.data.length} -> ${normalizedPayload.data.length})`);
           }
           result = normalizedPayload.data;
+          downloadedFit = downloadedPayload;
         } catch (retryError: any) {
           if (retryError instanceof TokenRefreshInProgressError) {
             tokenRefreshContentionFirebaseUserID ??= parentID;
@@ -1327,6 +1336,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
     }
     logger.info('Ending timer: DownloadFit');
     logger.info(`File size: ${result.byteLength || result.length} bytes for queue item ${queueItem.id}`);
+    const conflictSource: ProviderWorkoutConflictSource = { bytes: downloadedFit ?? result, format: 'fit' };
     try {
       logger.info('Starting timer: CreateEvent');
       const event = await EventImporterFIT.getFromArrayBuffer(toArrayBuffer(result), createParsingOptions());
@@ -1429,7 +1439,9 @@ async function parseHistoryGuardedWorkoutQueueItem(
               }
               : {}),
           });
-          const setEventResult = await setEvent(parentID, deterministicID, event, corosMetaData, { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites);
+          const setEventResult = await setEvent(parentID, deterministicID, event, corosMetaData,
+            { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites,
+            { identityConflictSource: conflictSource });
           if (!bulkWriter) await notifyNewActivityAfterPersistence(parentID, ServiceNames.COROSAPI, corosWorkoutQueueItem,
             setEventResult, event.startDate, event.endDate, tokenQueryDocumentSnapshot.data().dateCreated);
           if (corosWorkoutQueueItem.planWorkoutId) {
@@ -1486,7 +1498,9 @@ async function parseHistoryGuardedWorkoutQueueItem(
             providerEventID: suuntoWorkoutQueueItem.workoutID,
             providerEventIDField: 'serviceWorkoutID',
           });
-          const setEventResult = await setEvent(parentID, deterministicID, event, suuntoMetaData, { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites);
+          const setEventResult = await setEvent(parentID, deterministicID, event, suuntoMetaData,
+            { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites,
+            { identityConflictSource: conflictSource });
           if (!bulkWriter) await notifyNewActivityAfterPersistence(parentID, ServiceNames.SuuntoApp, suuntoWorkoutQueueItem,
             setEventResult, event.startDate, event.endDate, tokenQueryDocumentSnapshot.data().dateCreated);
           await retainSuuntoGuideCompletions(admin.firestore(), parentID, deterministicID, suuntoWorkoutQueueItem.userName,
@@ -1532,6 +1546,11 @@ async function parseHistoryGuardedWorkoutQueueItem(
       }
       if (isActivityIdentityConflict(e)) {
         sourceIdentityConflict = e;
+        const coros = serviceName === ServiceNames.COROSAPI;
+        identityConflictReview = createProviderConflictReview(e, conflictSource, queueItem, parentID,
+          authorizeProviderConflictToken(parentID, serviceName,
+            coros ? (queueItem as COROSAPIWorkoutQueueItemInterface).openId : (queueItem as SuuntoAppWorkoutQueueItemInterface).userName,
+            coros ? 'openId' : 'userName', tokenQueryDocumentSnapshot));
         continue; // A legacy shared-provider row can still have another usable token.
       }
       // @todo should delete event  or separate catch
@@ -1628,6 +1647,26 @@ async function parseHistoryGuardedWorkoutQueueItem(
   }
 
   if (sourceIdentityConflict && !sawRetryableFailure) {
+    if (identityConflictReview) {
+      const isCurrentPayload = (current: Record<string, unknown>) => {
+        if (serviceName === ServiceNames.SuuntoApp) {
+          const item = queueItem as SuuntoAppWorkoutQueueItemInterface;
+          return current.userName === item.userName && current.workoutID === item.workoutID;
+        }
+        const item = queueItem as COROSAPIWorkoutQueueItemInterface;
+        const lease = getActiveRevisionProcessingLease(current);
+        const sameComponent = !!lease && lease.processingOwner === corosClaimState?.processingOwner
+          && lease.processingRevision === getCOROSQueueRevisionIdentity(item)
+          && current.openId === item.openId && current.workoutID === item.workoutID
+          && current.componentKey === item.componentKey && current.componentIndex === item.componentIndex;
+        if (sameComponent && current.FITFileURI !== item.FITFileURI) {
+          throw new Error('COROS queue payload changed during identity review.');
+        }
+        return sameComponent;
+      };
+      return moveToDeadLetterQueue(queueItem, sourceIdentityConflict, bulkWriter, 'ACTIVITY_IDENTITY_CONFLICT',
+        identityConflictReview, isCurrentPayload);
+    }
     return moveToDeadLetterQueue(queueItem, sourceIdentityConflict, bulkWriter, 'ACTIVITY_IDENTITY_CONFLICT');
   }
 

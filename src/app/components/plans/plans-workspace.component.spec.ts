@@ -1709,7 +1709,7 @@ describe('PlansWorkspaceComponent', () => {
 
   it('offers a visible save-to-library action on a scheduled workout row', async () => {
     libraryMutate.mockResolvedValue({ mutationId: 'mutation-1', item: null });
-    const fixture = await renderPlans();
+    const fixture = await renderPlans(true);
     const row = fixture.nativeElement.querySelector('[data-workout-id="plan-workout"]') as HTMLElement;
     expect(row.classList.contains('compact-row-host--mobile-action-full')).toBe(true);
     const saveButton = [...row.querySelectorAll('.workout-row-actions button')]
@@ -1725,6 +1725,7 @@ describe('PlansWorkspaceComponent', () => {
     }));
     expect(mutate).not.toHaveBeenCalled();
     expect(haptics.success).toHaveBeenCalledOnce();
+    expect(snackBarOpen).toHaveBeenCalledWith('Saved to your workout library.', 'Dismiss', { duration: 4000 });
   });
 
   it('copies the unsaved editor version to the library without updating the scheduled workout', async () => {
