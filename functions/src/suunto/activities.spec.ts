@@ -734,6 +734,26 @@ describe('importActivityToSuuntoApp', () => {
         expect(requestMocks.post).toHaveBeenCalledTimes(3);
     });
 
+    it('schedules a fresh initialization after an OAuth SDK 504 before uploading', async () => {
+        tokensMocks.getTokenData.mockRejectedValueOnce(Object.assign(new Error('Client request timeout'), {
+            isBoom: true,
+            output: { statusCode: 504 },
+        }));
+
+        await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('data')))
+            .rejects.toMatchObject({
+                name: 'ProviderOperationError',
+                operation: 'activity_upload_init',
+                disposition: 'retryable',
+                retryMode: 'restart',
+                statusCode: 504,
+                code: 'unavailable',
+                dlqContext: 'SUUNTO_ACTIVITY_UPLOAD_RETRY_EXHAUSTED',
+            } satisfies Partial<ProviderOperationError>);
+        expect(requestMocks.post).not.toHaveBeenCalled();
+        expect(requestMocks.put).not.toHaveBeenCalled();
+    });
+
     it.each([
         ['HTTP 408', () => createStatusCodeError('Request Timeout', 408)],
         ['HTTP 503', () => createStatusCodeError('Service Unavailable', 503)],
@@ -1138,18 +1158,20 @@ describe('importActivityToSuuntoApp', () => {
         }
     });
 
-    it.each(['invalid_grant', 'sdk_403'])('preserves status resume identifiers after a temporary refresh failure (%s)', async scenario => {
+    it.each([
+        { scenario: 'invalid_grant', refreshFailure: Object.assign(new Error('invalid_grant during Suunto outage'), {
+            statusCode: 400,
+            error: { error: 'invalid_grant', error_description: 'Temporary provider outage' },
+        }) },
+        { scenario: 'sdk_403', refreshFailure: Object.assign(new Error('Response Error: 403 Forbidden'), {
+            isBoom: true, output: { statusCode: 403 }, data: { payload: { message: 'private provider detail' } },
+        }) },
+        { scenario: 'sdk_504', refreshFailure: Object.assign(new Error('Client request timeout'), {
+            isBoom: true, output: { statusCode: 504 },
+        }) },
+    ])('preserves status resume identifiers after a temporary refresh failure ($scenario)', async ({ refreshFailure }) => {
         vi.useFakeTimers();
         try {
-            const refreshFailure = scenario === 'sdk_403' ? Object.assign(new Error('Response Error: 403 Forbidden'), {
-                isBoom: true, output: { statusCode: 403 }, data: { payload: { message: 'private provider detail' } },
-            }) : Object.assign(new Error('invalid_grant during Suunto outage'), {
-                statusCode: 400,
-                error: {
-                    error: 'invalid_grant',
-                    error_description: 'Temporary provider outage',
-                },
-            });
             tokensMocks.getTokenData
                 .mockResolvedValueOnce({ accessToken: 'initial-access-token' })
                 .mockResolvedValueOnce({ accessToken: 'initial-access-token' })

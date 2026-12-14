@@ -363,6 +363,10 @@ terminal review. Accepted uploads and ambiguous blob outcomes keep their existin
 delay show the effect of the ten-task global concurrency cap across all destinations and accounts. Dispatch continues
 with the 250-starts/second ceiling, 15-minute-to-four-hour task backoff, and existing dispatcher cadence and alert thresholds.
 
+Suunto OAuth SDK timeouts reported as nested HTTP 504 use the same committed retry and backoff. Before upload
+initialization, the worker can retry the send. After Suunto issues an upload ID, the existing resume path checks
+that upload's status before taking further upload action. Existing retry and dead-letter monitoring covers both cases.
+
 Admission ignores operation writes changing only delivery progress. Projection suppresses unchanged row/aggregate
 writes without suppressing source-cleanup retries. Diagnose admission/projection failures through their native
 Function errors/latency, not delivery ACK metrics. Compare their invocation/error volume against actual worker
