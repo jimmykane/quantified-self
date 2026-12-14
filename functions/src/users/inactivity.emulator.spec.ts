@@ -52,9 +52,9 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         now += INACTIVITY_NOTICE_MS - INACTIVITY_REMINDER_MS;
         await refreshRun();
     }
-    function emptyBillingFingerprint(grace: null[]) {
+    function billingFingerprintFixture(grace: (Timestamp | number | null)[], customer?: admin.firestore.DocumentSnapshot) {
         return createHash('sha256').update(JSON.stringify({ grace, documents: [
-            [`customers/${uid}`, null, null],
+            [`customers/${uid}`, customer?.updateTime?.seconds ?? null, customer?.updateTime?.nanoseconds ?? null],
             [`stripeBillingAccounts/${uid}`, null, null],
             [`users/${uid}/adminSubscriptionGiftState/lock`, null, null],
         ] })).digest('hex');
@@ -115,11 +115,23 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     });
     it.each(['legacy', 'current'])('preserves accepted notice deadlines with a %s billing fingerprint', async format => {
         const episode = inactivityRef(db, uid);
+        const customer = db.doc(`customers/${uid}`);
+        await customer.set({ stripeId: 'cus_synthetic' });
+        const customerSnapshot = await customer.get();
+        const expiredGrace = Timestamp.fromMillis(now - INACTIVITY_DAY_MS);
+        const status = db.doc(`users/${uid}/system/status`);
+        await status.set({ gracePeriodUntil: expiredGrace });
         expect(await process()).toBe('queued');
-        expect((await episode.get()).get('billingRevision')).toBe(emptyBillingFingerprint([null, null, null]));
-        if (format === 'legacy') await episode.update({ billingRevision: emptyBillingFingerprint([null, null]) });
+        expect((await episode.get()).get('billingRevision')).toBe(billingFingerprintFixture([expiredGrace, null, null], customerSnapshot));
+        if (format === 'legacy') {
+            await episode.update({ billingRevision: billingFingerprintFixture([expiredGrace, null], customerSnapshot) });
+        }
+        now += 3 * INACTIVITY_DAY_MS;
+        await refreshRun();
         await acceptWarning();
         const accepted = (await episode.get()).data()!;
+        expect(accepted.deleteAfter.toMillis()).toBe(now + INACTIVITY_NOTICE_MS);
+        await status.update({ claimsUpdatedAt: Timestamp.fromMillis(now) });
         now += INACTIVITY_NOTICE_MS - INACTIVITY_REMINDER_MS;
         await refreshRun();
         expect(await process()).toBe('queued');
@@ -133,20 +145,39 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await refreshRun();
         expect(await process()).toBe('waiting');
         expect(auth.deleteUser).not.toHaveBeenCalled();
+        expect((await episode.get()).get('deleteAfter')).toEqual(accepted.deleteAfter);
+        now++;
+        expect(await process()).toBe('deletion_requested');
+        expect(auth.deleteUser).toHaveBeenCalledExactlyOnceWith(uid);
     });
     it.each(['complimentary Pro', 'billing document'])('cancels a legacy notice after a change to %s', async change => {
         await reminderWindow();
         const episode = inactivityRef(db, uid);
-        await episode.update({ billingRevision: emptyBillingFingerprint([null, null]) });
+        await episode.update({ billingRevision: billingFingerprintFixture([null, null]) });
         // Even a grant that has since expired is a change to the warning's evidence.
         if (change === 'complimentary Pro') {
-            await db.doc(`users/${uid}/system/status`).set({ complimentaryProUntil: Timestamp.fromMillis(now - 1) });
+            await db.doc(`users/${uid}/system/status`).set({ complimentaryProUntil: now - 1 });
         } else {
             await db.doc(`customers/${uid}`).set({ stripeId: 'cus_synthetic' });
         }
         expect(await process()).toBe('cancelled');
         expect((await episode.get()).get('reminderMailId')).toBeUndefined();
         expect((await config().get()).get('warnings')).toBe(1);
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+    });
+    it('holds active or malformed complimentary Pro grants and permits a fresh warning at expiry', async () => {
+        const status = db.doc(`users/${uid}/system/status`);
+        await status.set({ complimentaryProUntil: 'invalid' });
+        expect(await process()).toBe('blocked');
+        const expiry = now + 1;
+        await status.update({ complimentaryProUntil: expiry });
+        expect(await process()).toBe('blocked');
+        expect((await inactivityRef(db, uid).get()).exists).toBe(false);
+        now = expiry;
+        expect(await process()).toBe('queued');
+        expect((await inactivityRef(db, uid).get()).get('billingRevision')).toBe(billingFingerprintFixture([null, null, expiry]));
+        await acceptWarning();
+        expect((await inactivityRef(db, uid).get()).get('deleteAfter').toMillis()).toBe(expiry + INACTIVITY_NOTICE_MS);
         expect(auth.deleteUser).not.toHaveBeenCalled();
     });
     it('queues one owned final reminder in the last seven days without changing the notice or deadline', async () => {

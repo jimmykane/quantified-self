@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type Stripe from 'stripe';
 import type { Firestore, Transaction, DocumentSnapshot, Query, QuerySnapshot } from 'firebase-admin/firestore';
+import { complimentaryProExpiry } from '../../../shared/complimentary-pro';
 import { isTerminalSubscription, timestampMillis } from './inactivity-policy';
 
 export interface InactivityBilling {
@@ -28,8 +29,9 @@ export async function readInactivityBilling(db: Firestore, uid: string, now: num
     const customerId = validId(a) ? a : validId(b) ? b : null;
     const legacyGrace = ['gracePeriodUntil', 'scheduledGracePeriodUntil'].map(key => status.get(key) ?? null);
     const complimentaryProUntil = status.get('complimentaryProUntil') ?? null;
-    const grace = [...legacyGrace, complimentaryProUntil];
-    const hasGrace = grace.some(value => value !== null && (timestampMillis(value) === null || timestampMillis(value)! > now));
+    const hasGrace = legacyGrace.some(value => value !== null && (timestampMillis(value) === null || timestampMillis(value)! > now));
+    const proExpiry = complimentaryProExpiry(complimentaryProUntil) ?? timestampMillis(complimentaryProUntil);
+    const protectComplimentaryPro = complimentaryProUntil !== null && (proExpiry === null || proExpiry > now);
     const history = user.get('hasSubscribedOnce') === true || subscriptions.size > 0;
     const activeCheckout = account.get('activeCheckout');
     let operation: DocumentSnapshot | undefined;
@@ -44,13 +46,13 @@ export async function readInactivityBilling(db: Firestore, uid: string, now: num
         .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     const fingerprint = (entitlements: unknown[]) => createHash('sha256')
         .update(JSON.stringify({ grace: entitlements, documents })).digest('hex');
-    const revision = fingerprint(grace);
+    const revision = fingerprint([...legacyGrace, complimentaryProUntil]);
     // Older warnings omitted complimentary Pro from the fingerprint. Accept that format
     // only when the field is empty and the original entitlement and document evidence matches.
     const compatibleRevisions = complimentaryProUntil === null ? [revision, fingerprint(legacyGrace)] : [revision];
     const eligible = user.exists && control.get('owner') === 'native' && timestampMillis(control.get('nativeSince')) !== null
         && timestampMillis(control.get('nativeSince'))! <= now
-        && !hasGrace && !account.get('deleting') && jobs.empty
+        && !hasGrace && !protectComplimentaryPro && !account.get('deleting') && jobs.empty
         && subscriptions.size < 101 && subscriptions.docs.every(s => isTerminalSubscription(s.get('status')))
         && checkouts.size < 101 && checkouts.docs.every(s => typeof s.get('sessionId') === 'string')
         && (!gift.exists || gift.get('status') === 'idle')
