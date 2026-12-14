@@ -271,7 +271,7 @@ describe('DashboardComponent', () => {
         component.showNoActivityDashboardState = false;
         component.dashboardActionPrompts = [];
         fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('app-notification-offer')?.getAttribute('placement')).toBe('dashboard');
+        expect(fixture.nativeElement.querySelector('app-notification-offer')).not.toBeNull();
 
         component.hasActivityServiceConnection = null;
         fixture.detectChanges();

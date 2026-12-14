@@ -157,12 +157,12 @@ Roll out after approval. Deploy `stageAndroidProviderReturn`, the four provider 
 
 ## Android notification registration
 
-In the signed beta APK, **Enable on this device** in the bell tray or **Settings → Notifications** requests Android permission and
+In the signed beta APK, **Enable on this device** under **Settings → Notifications** requests Android permission and
 registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
 on web and in the APK. The row can be disabled from either surface. A self-test opens Notifications when tapped.
 
 When the Android activity-sync rollout is enabled, new opt-ins also register for **New activities synced**. A device
-previously enabled for tests can select **Enable activity alerts** in the bell tray or Settings. The Dashboard
+previously enabled for tests can select **Enable activity alerts** under **Settings → Notifications**. The Dashboard
 offers the same invitation as web to connected accounts with unasked Android permission after other setup prompts
 are cleared. The Android permission request starts when the user selects **Enable on this device**. A single
 activity alert opens that workout in the APK. A grouped alert opens Activities. The other notification categories

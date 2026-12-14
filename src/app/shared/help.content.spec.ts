@@ -148,6 +148,9 @@ describe('help.content', () => {
     expect(copy).toContain('Each new grouped activity alert can notify you again even if the previous one is still visible');
     expect(copy).toContain('Your browser and OS control banners, sound and vibration');
     expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
+    expect(copy).toContain('Opening **Updates** marks them as read.');
+    expect(copy).toContain('Open **Settings → Notifications** and select **Enable on this device**.');
+    expect(copy).not.toContain('Updates & notifications');
     for (const phrase of ['Morning check-in** is on by default', 'first device you use with notifications enabled saves its time zone',
       '**Good morning** alert', 'between 05:00 and noon', 'one per local date',
       'at least 20 hours', 'Tap the alert to see Readiness in Dashboard Today',

@@ -81,7 +81,7 @@
       @if (user && (!targetUser || targetUser.uid === user.uid) && hasActivityServiceConnection === true
         && !showNoActivityDashboardState && dashboardActionPrompts.length === 0
         && user.settings?.appSettings?.unitSetupCompleted !== false) {
-        <app-notification-offer placement="dashboard" [ownerUid]="user.uid" />
+        <app-notification-offer [ownerUid]="user.uid" />
       }
 
       @if (user) {

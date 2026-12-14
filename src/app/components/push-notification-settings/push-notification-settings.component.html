@@ -1,4 +1,4 @@
-<app-notification-device-controls [showTest]="true" [deviceListBusy]="!!devices.saving()"
+<app-notification-device-controls [deviceListBusy]="!!devices.saving()"
   (actionFinished)="devices.reload()" />
 <section class="notification-devices" aria-labelledby="notification-devices-title">
   <div class="notification-section-heading">

@@ -323,10 +323,6 @@
     "tokens": 34,
     "colours": 0
   },
-  "src/app/components/notification-offer/notification-offer.component.scss": {
-    "tokens": 2,
-    "colours": 0
-  },
   "src/app/components/notifications/processing-indicator/processing-indicator.component.css": {
     "tokens": 6,
     "colours": 0
