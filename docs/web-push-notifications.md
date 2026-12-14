@@ -311,7 +311,7 @@ Rollout after separate approval:
 4. Open the updated app on
    an already connected account’s registered device and verify that Morning check-in defaults on and saves its time
    zone. Verify a new main sleep during the saved local morning, the default tap, and both buttons where available.
-   Verify that late sync and queued legacy batches stay silent, and that turning the tray back on preserves an
+   Verify that late sync and queued legacy batches stay silent, and that re-enabling the device in Settings preserves an
    explicit Morning check-in opt-out.
 
 The feature uses the existing worker, queue, signing key, receipt retention and user-root cleanup.
@@ -376,11 +376,12 @@ The owner Dashboard reuses the action-prompt area above Today for a notification
 connected activity service, no empty-account/setup prompts, an enabled activity-sync category and the sender switch
 for the current platform. Web requires browser permission `default` with no retained subscription or installation.
 Android requires an unasked permission on the APK and `android_push_activity_sync_enabled`. Installations with
-permission already granted use the permanent tray or Settings entry points. The header's **Updates & notifications** tray and Settings share the current-device status and enable/disable
-controls. The tray links to Settings for category choices, other device registrations and test sends. Its badge counts
-release notes only. Public and impersonated sessions do not receive a device offer. Device permission is requested in
-the original button gesture. Device actions preserve account category preferences. Temporary registration check
-failures can offer a Retry action. Blocked permission and installation requirements show platform-specific instructions.
+permission already granted use **Settings → Notifications**. Settings shows the current device’s status and
+controls, account-wide categories, registered devices and a test-send action. The header bell opens **Updates**
+with release notes and the app update prompt when a new version is ready. Public and impersonated sessions
+do not receive a device offer. The enable button requests device permission directly. Device actions preserve
+account category preferences. Temporary registration check failures can offer a Retry action. Blocked permission
+and installation requirements show platform-specific instructions.
 
 `users/{uid}/config/settings.appSettings.notificationInvitation` is a client-owned versioned UI preference under
 existing private Settings Rules, separate from sender/category consent. A first snooze lasts 30 days. A second

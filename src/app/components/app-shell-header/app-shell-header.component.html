@@ -23,8 +23,8 @@
   <app-processing-indicator class="right"></app-processing-indicator>
 
   @if (authState !== null || isUpdateAvailable()) {
-  <button mat-icon-button class="right" (click)="openNotifications()" matTooltip="Updates &amp; notifications"
-    [attr.aria-label]="notificationsLabel()">
+  <button mat-icon-button class="right" (click)="openUpdates()" matTooltip="Updates"
+    [attr.aria-label]="updatesLabel()">
     <span class="notification-badges" aria-hidden="true">
       <mat-icon aria-hidden="true">notifications</mat-icon>
       <span class="notification-badge app-update-badge qs-app-badge--small" matBadge="1" matBadgeSize="medium"

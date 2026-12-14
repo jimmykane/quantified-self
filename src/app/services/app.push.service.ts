@@ -49,7 +49,7 @@ export class AppPushService {
     && isVapidPublicKey(this.config.webPushPublicKey())
     && isPushOrigin(this.origin(), environment.useFunctionsEmulator === true));
   readonly unavailableReason = signal('');
-  /** Granted-but-unregistered legacy devices may have been explicitly disabled. Offer only in the tray. */
+  /** Granted-but-unregistered legacy devices may have been explicitly disabled. Leave enablement in Settings. */
   readonly canInvite = computed(() => this.state() === 'disabled' && this.canEnable() && this.permissionUnasked());
   readonly canEnable = computed(() => !this.operation() && (this.state() === 'disabled'
     || this.state() === 'unavailable' && this.retryableEnable()) && this.siteAvailable());

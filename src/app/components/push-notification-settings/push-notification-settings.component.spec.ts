@@ -3,7 +3,8 @@ import { computed, signal } from '@angular/core';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PushNotificationSettingsComponent } from './push-notification-settings.component';
 import { Auth } from 'app/firebase/auth';
-import { NotificationDeviceControlsComponent } from '../notification-device-controls/notification-device-controls.component';
+import { ANDROID_NOTIFICATION_DEVICE, NotificationDeviceControlsComponent } from '../notification-device-controls/notification-device-controls.component';
+import { AndroidNotificationService } from '../../services/android-notification.service';
 import { By } from '@angular/platform-browser';
 import { NOTIFICATION_CATEGORIES } from '@shared/notification-categories';
 import { AppNotificationPreferencesService } from '../../services/app.notification-preferences.service';
@@ -11,7 +12,17 @@ import { AppPushService } from '../../services/app.push.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppNotificationDevicesService, type NotificationDevice } from '../../services/app.notification-devices.service';
 const push = { state: signal('disabled'), operation: signal<string | null>(null), message: signal(''), unavailableReason: signal(''), registered: signal(false),
-  canEnable: signal(true), canDisable: signal(false), canTest: signal(false), enable: vi.fn(), disable: vi.fn(), sendTest: vi.fn() };
+  canEnable: signal(true), canDisable: signal(false), canTest: signal(false), enable: vi.fn(), disable: vi.fn(), sendTest: vi.fn(), refreshRegistration: vi.fn() };
+const androidPush = {
+  ...push,
+  state: signal('enabled'),
+  canEnable: signal(false),
+  canDisable: signal(true),
+  canTest: signal(true),
+  activitySyncEnabled: signal(false),
+  canEnableActivitySync: signal(true),
+  enableActivitySync: vi.fn(),
+};
 const categoryEnabled = signal(true);
 const preferences = { status: signal('ready'), saving: signal<string | null>(null), message: signal(''), canEdit: signal(true), reloadRequired: signal(false),
   categories: computed(() => NOTIFICATION_CATEGORIES.map(category => ({ ...category, enabled: categoryEnabled() }))),
@@ -27,13 +38,16 @@ beforeEach(() => {
   preferences.message.set(''); preferences.canEdit.set(true); preferences.reloadRequired.set(false); preferences.setEnabled.mockResolvedValue(true);
   push.state.set('disabled'); push.operation.set(null); push.message.set(''); push.unavailableReason.set(''); push.registered.set(false);
   push.canEnable.set(true); push.canDisable.set(false); push.canTest.set(false); push.enable.mockResolvedValue(undefined);
+  androidPush.state.set('enabled'); androidPush.activitySyncEnabled.set(false);
+  androidPush.canEnableActivitySync.set(true); androidPush.enableActivitySync.mockResolvedValue(true);
   devices.devices.set([device]); devices.status.set('ready'); devices.saving.set(null); devices.message.set('');
   devices.canManage.set(true); devices.canReload.set(true); devices.hasMore.set(false); devices.loadingMore.set(false);
   devices.disable.mockResolvedValue(true); devices.reload.mockResolvedValue(undefined);
   TestBed.configureTestingModule({ imports: [PushNotificationSettingsComponent], providers: [
     { provide: AppNotificationPreferencesService, useValue: preferences },
     { provide: Auth, useValue: { currentUser: { uid: 'owner' } } },
-    { provide: AppPushService, useValue: push }, { provide: AppHapticsService, useValue: haptics },
+    { provide: AppPushService, useValue: push }, { provide: AndroidNotificationService, useValue: androidPush },
+    { provide: AppHapticsService, useValue: haptics },
   ] }).overrideComponent(PushNotificationSettingsComponent, { set: { providers: [{ provide: AppNotificationDevicesService, useValue: devices }] } });
 });
 describe('notification Settings', () => {
@@ -43,6 +57,62 @@ describe('notification Settings', () => {
     expect(buttons.map(b => b.textContent)).toEqual([expect.stringContaining('Enable on this device'), expect.stringContaining('Send test notification')]);
     expect(buttons[0].disabled).toBe(false); expect(buttons[1].disabled).toBe(true); expect(haptics.selection).not.toHaveBeenCalled();
   });
+  it('keeps test notifications and the activity alert upgrade available in Android Settings', async () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    expect(fixture.nativeElement.textContent).toContain('Test notifications are enabled on this device');
+    expect(buttons.find(button => button.textContent.includes('Send test notification'))?.disabled).toBe(false);
+    expect(buttons.find(button => button.textContent.includes('Disable on this device'))?.disabled).toBe(false);
+    buttons.find(button => button.textContent.includes('Enable activity alerts'))!.click();
+    await fixture.whenStable();
+    expect(androidPush.enableActivitySync).toHaveBeenCalledOnce();
+    expect(push.enable).not.toHaveBeenCalled();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
+  });
+
+  it('shows Android permission recovery in Settings', () => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
+    androidPush.state.set('denied');
+    androidPush.canEnableActivitySync.set(false);
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Allow them in Android app settings');
+    expect(fixture.nativeElement.textContent).not.toContain('Enable on this device');
+    expect(push.enable).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['denied', 'site’s permissions in your browser settings'],
+    ['install-required', 'add Quantified Self to your Home Screen'],
+  ])('shows browser instructions for %s in Settings', (state, instructions) => {
+    push.state.set(state);
+    push.canEnable.set(false);
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(instructions);
+    expect(fixture.nativeElement.textContent).not.toContain('Enable on this device');
+    expect(push.enable).not.toHaveBeenCalled();
+  });
+
+  it('retries a registration check without requesting permission or writing categories', async () => {
+    push.state.set('unavailable');
+    push.canEnable.set(false);
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    buttons.find(button => button.textContent.trim() === 'Retry')!.click();
+    await fixture.whenStable();
+    expect(push.refreshRegistration).toHaveBeenCalledOnce();
+    expect(push.enable).not.toHaveBeenCalled();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
+  });
+
   it('shows the saved registration status when the browser connection is unavailable', () => {
     push.state.set('unavailable');
     push.unavailableReason.set('This device is still registered.');
