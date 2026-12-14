@@ -33,6 +33,7 @@ describe('shared design tokens', () => {
       '--motion-duration-short': '120ms',
       '--motion-duration-medium': '200ms',
       '--motion-easing-standard': 'cubic-bezier(0.4, 0, 0.2, 1)',
+      '--qs-page-width-focused': '800px',
       '--qs-header-card-shadow': '0 4px 20px rgba(0, 0, 0, 0.05)',
       '--qs-font-numeric': "'Barlow Condensed', sans-serif",
       '--qs-text-base': '15px',
