@@ -1,3 +1,4 @@
+import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import { isAndroidBeta } from 'app/firebase/android-beta';
 import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -51,10 +52,6 @@ export class SideNavComponent {
     return this.userService.isProSignal();
   }
 
-  get isBasicUser(): boolean {
-    return this.userService.isBasicSignal();
-  }
-
   get hasPaidAccess(): boolean {
     return this.userService.hasPaidAccessSignal();
   }
@@ -75,7 +72,7 @@ export class SideNavComponent {
 
     const stripeRole = `${(currentUser as any).stripeRole || 'free'}`;
     try {
-      return getAssistantRequestLimitForRole(stripeRole) > 0;
+      return getAssistantRequestLimitForRole(withoutRetiredBasicRole(stripeRole)) > 0;
     } catch {
       return this.hasPaidAccess;
     }

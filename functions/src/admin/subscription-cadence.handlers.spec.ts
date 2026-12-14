@@ -24,7 +24,7 @@ describe('getUserCount subscription cadence', () => {
         mockCollection.mockReset();
     });
 
-    it('splits monthly, yearly, and unknown active subscriptions by paid tier', async () => {
+    it('splits Pro subscriptions by cadence and ignores retired Basic records', async () => {
         const countSnapshot = (count: number) => ({ data: () => ({ count }) });
         const countGet = (count: number) => vi.fn().mockResolvedValue(countSnapshot(count));
         const subscriptionDoc = (uid: string, subscriptionId: string, data: Record<string, unknown>) => ({
@@ -86,11 +86,11 @@ describe('getUserCount subscription cadence', () => {
 
         const result = await invokeGetUserCount(getAdminRequest<UserCountRequest>());
 
-        expect(result.monthlyPaid).toBe(3);
-        expect(result.yearlyPaid).toBe(2);
+        expect(result.monthlyPaid).toBe(1);
+        expect(result.yearlyPaid).toBe(1);
         expect(result.subscriptionCadence).toEqual({
             pro: { monthly: 1, yearly: 1, unknown: 1 },
-            basic: { monthly: 2, yearly: 1, unknown: 0 },
+            basic: { monthly: 0, yearly: 0, unknown: 0 },
         });
         expect(result.subscriptionCadence.pro.monthly + result.subscriptionCadence.basic.monthly)
             .toBe(result.monthlyPaid);

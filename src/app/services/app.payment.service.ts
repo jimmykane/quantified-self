@@ -290,7 +290,7 @@ export class AppPaymentService {
         try {
             const result = await this.functionsService.call<void, { linked: boolean, role?: string }>('linkExistingStripeCustomer');
             this.assertCheckoutUserStillCurrent(userId);
-            if (!result.data.linked) {
+            if (!result.data.linked || result.data.role !== 'pro') {
                 return;
             }
 
@@ -497,37 +497,8 @@ export class AppPaymentService {
                 count: this.subscriptionReadRetryAttempts,
                 delay: (error, retryCount) => this.getSubscriptionReadRetryNotifier(user, error, retryCount),
             }),
-            map(docs => docs as StripeSubscription[]),
-            switchMap((subscriptions: StripeSubscription[]) => {
-                if (subscriptions.length === 0) return from([[]]);
-
-                const subsWithRole$ = subscriptions.map(async (sub: any) => {
-                    // We need to fetch the product or price to know the role
-                    // The subscription object from Stripe Extension usually has `items` array or `product` reference
-                    // but the extension mirroring often mirrors specific fields. 
-                    // Let's check what the extension mirrors. standard mirrors: 
-                    // items: [{ price: { product: ref } }] etc.
-                    // Or sometimes simply `role` is copied if configured? 
-                    // Default extension behavior does NOT copy custom metadata to the sub document directly usually.
-                    // However, the `role` field on the USER custom claims comes from the product metadata.
-
-                    // If we can't easily get the role from the sub doc, we act defensively:
-                    // We assume if the user has role='free', and they have a subscription, 
-                    // valid "paid" subscriptions usually have role='pro' or 'basic'.
-                    // The sub doc usually contains `role` field IF the extension is configured to sync it?
-                    // Let's assume the extension puts `role` on the sub doc if it updated the claims.
-                    // IF NOT, we might need to fetch the product. 
-                    // For now, let's look for `role` on the subscription document itself, 
-                    // as the extension mirrors metadata if configured.
-
-                    // If that fails, we can try to look up the product from the price ref if available?
-                    // BUT for the "Free Plan" subscription I recommended, it has role='free'.
-                    // So `sub.role` should be 'free'.
-
-                    return sub;
-                });
-                return from(Promise.all(subsWithRole$));
-            })
+            map(docs => (docs as (StripeSubscription & { role?: string })[])
+                .filter(subscription => subscription.role !== 'basic')),
         ) as Observable<(StripeSubscription & { role?: string })[]>;
     }
 

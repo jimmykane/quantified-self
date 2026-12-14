@@ -322,10 +322,11 @@ describe('help.content', () => {
     expect(billing.content).toContain('Stripe emails you a login link');
     expect(billing.content).toContain('open [Membership](/subscriptions) and select **Manage & Change Plan**');
     expect(billing.content).toContain('Pro is the only paid plan offered in the app');
-    expect(billing.content).toContain('Existing paid memberships continue on their current terms.');
+    expect(billing.content).toContain('Use the same portal to find invoices for a past Basic membership.');
     for (const id of ['getting-started', 'ai-insights', 'plans-and-billing', 'uploads-and-imports', 'service-connections', 'data-and-privacy']) {
       const copy = HELP_SECTIONS.find(section => section.id === id)!.content;
-      expect(copy).not.toMatch(/\bBasic\b/);
+      const currentPlanCopy = copy.replace('Use the same portal to find invoices for a past Basic membership.', '');
+      expect(currentPlanCopy).not.toMatch(/\bBasic\b/);
     }
     expect(troubleshooting.content).toContain('[billing access without signing in](/help#plans-and-billing)');
     expect(searchHelpSections(HELP_SECTIONS, "billing can't sign in").map(section => section.id)).toContain('plans-and-billing');

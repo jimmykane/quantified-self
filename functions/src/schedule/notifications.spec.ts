@@ -107,7 +107,7 @@ describe('checkSubscriptionNotifications', () => {
         // Mock Subscriptions results
         const mockSubs = [createSubscriptionDoc({
             status: 'active',
-            role: 'basic',
+            role: 'pro',
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2025-12-25'), seconds: 1234567890 },
         })];
@@ -159,13 +159,13 @@ describe('checkSubscriptionNotifications', () => {
             template: {
                 name: 'subscription_expiring_soon',
                 data: expect.objectContaining({
-                    role: 'Basic',
+                    role: 'Pro',
                     expiration_date: '25 December 2025',
                     grace_period_end: '24 January 2026',
                     free_activity_description: 'Up to 100 activities',
                     free_route_description: 'Up to 10 saved routes',
                     free_ai_insights_description: '20 Assistant requests per calendar month',
-                    device_sync_will_end: false,
+                    device_sync_will_end: true,
                     membership_url: 'https://quantified-self.io/pricing'
                 })
             },
@@ -212,7 +212,7 @@ describe('checkSubscriptionNotifications', () => {
         });
         createSubscriptionDoc({
             status: 'active',
-            role: 'basic',
+            role: 'pro',
             cancel_at_period_end: false,
             current_period_end: { toDate: () => new Date('2026-01-25'), seconds: 1234567999 },
         }, undefined, 'sub2');
@@ -240,7 +240,7 @@ describe('checkSubscriptionNotifications', () => {
         });
         createSubscriptionDoc({
             status: 'active',
-            role: 'basic',
+            role: 'pro',
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2026-01-25'), seconds: 1234567999 },
         }, undefined, 'sub2');
@@ -296,7 +296,7 @@ describe('checkSubscriptionNotifications', () => {
         // Mock Subscriptions (1 found)
         const mockSubs = [createSubscriptionDoc({
             status: 'active',
-            role: 'basic',
+            role: 'pro',
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2025-12-25'), seconds: 12345 },
         })];

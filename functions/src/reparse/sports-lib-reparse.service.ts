@@ -719,16 +719,12 @@ function isGracePeriodActive(gracePeriodUntil?: number): boolean {
     return !!gracePeriodUntil && gracePeriodUntil > Date.now();
 }
 
-function isPaidRole(role?: string): boolean {
-    return role === 'basic' || role === 'pro';
-}
-
 export async function hasPaidOrGraceAccess(uid: string): Promise<boolean> {
     try {
         const userRecord = await admin.auth().getUser(uid);
         const role = userRecord.customClaims?.['stripeRole'] as string | undefined;
         const gracePeriodUntil = userRecord.customClaims?.['gracePeriodUntil'] as number | undefined;
-        if (isPaidRole(role) || isGracePeriodActive(gracePeriodUntil)) {
+        if (role === 'pro' || isGracePeriodActive(gracePeriodUntil)) {
             return true;
         }
     } catch (error: any) {
@@ -740,15 +736,10 @@ export async function hasPaidOrGraceAccess(uid: string): Promise<boolean> {
     const activeSubscriptionSnapshot = await admin.firestore()
         .collection(`customers/${uid}/subscriptions`)
         .where('status', 'in', ['active', 'trialing'])
-        .orderBy('created', 'desc')
-        .limit(1)
         .get();
 
-    if (!activeSubscriptionSnapshot.empty) {
-        const role = activeSubscriptionSnapshot.docs[0].data()?.role as string | undefined;
-        if (isPaidRole(role)) {
-            return true;
-        }
+    if (activeSubscriptionSnapshot.docs.some(doc => doc.data().role === 'pro')) {
+        return true;
     }
 
     const systemDoc = await admin.firestore().doc(`users/${uid}/system/status`).get();

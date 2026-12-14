@@ -245,14 +245,14 @@ describe('admin subscription gift callables', () => {
         });
         db.store.set('customers/target-user/subscriptions/sub_basic', {
             status: 'active',
-            role: 'basic',
+            role: 'pro',
             created: unixSeconds('2026-08-01T00:00:00Z'),
         });
         mockFirestore.mockReturnValue(db);
         mockAuthGetUser.mockImplementation(async (uid: string) => ({
             uid,
             email: `${uid}@example.com`,
-            customClaims: uid === 'admin-target' ? { admin: true, stripeRole: 'pro' } : { stripeRole: 'basic' },
+            customClaims: uid === 'admin-target' ? { admin: true, stripeRole: 'pro' } : { stripeRole: 'pro' },
         }));
         mockDeletionGuard.mockResolvedValue({ userExists: true, deletionInProgress: false, shouldSkip: false });
         mockTransactionDeletionGuard.mockResolvedValue({ userExists: true, deletionInProgress: false, shouldSkip: false });
@@ -300,7 +300,7 @@ describe('admin subscription gift callables', () => {
         expect(response).toEqual(expect.objectContaining({
             uid: 'target-user',
             subscriptionId: 'sub_basic',
-            role: 'basic',
+            role: 'pro',
             cadence: 'monthly',
             status: 'active',
             currentAccessEnd: '2026-09-30T12:00:00.000Z',
@@ -339,7 +339,7 @@ describe('admin subscription gift callables', () => {
             uid: 'target-user',
             email: 'target-user@example.com',
             disabled: true,
-            customClaims: { stripeRole: 'basic' },
+            customClaims: { stripeRole: 'pro' },
         });
 
         await expect(previewGift(callableRequest({ uid: 'target-user', months: 1 })))
@@ -452,7 +452,7 @@ describe('admin subscription gift callables', () => {
 
     it('rejects conflicting current-subscription plan roles', async () => {
         currentSubscription = buildSubscription({
-            metadata: { ...currentSubscription.metadata, role: 'pro' },
+            metadata: { ...currentSubscription.metadata, role: 'basic' },
         });
 
         await expect(previewGift(callableRequest({ uid: 'target-user', months: 1 })))
@@ -465,11 +465,11 @@ describe('admin subscription gift callables', () => {
             created: unixSeconds('2026-08-01T00:00:00Z'),
         });
         currentSubscription = buildSubscription({
-            metadata: { ...currentSubscription.metadata, firebaseRole: 'basic' },
+            metadata: { ...currentSubscription.metadata, firebaseRole: 'pro' },
         });
 
         await expect(previewGift(callableRequest({ uid: 'target-user', months: 1 })))
-            .resolves.toMatchObject({ role: 'basic' });
+            .resolves.toMatchObject({ role: 'pro' });
     });
 
     it('rejects a subscription that does not belong to the target linked Stripe customer', async () => {
@@ -878,13 +878,13 @@ describe('admin subscription gift callables', () => {
         currentSubscription = buildSubscription({ status: 'canceled' });
         db.store.set('customers/target-user/subscriptions/sub_basic', {
             status: 'canceled',
-            role: 'basic',
+            role: 'pro',
         });
         mockAuthGetUser.mockImplementation(async (uid: string) => ({
             uid,
             email: `${uid}@example.com`,
             disabled: uid === 'target-user',
-            customClaims: { stripeRole: 'basic' },
+            customClaims: { stripeRole: 'pro' },
         }));
 
         const retried = await grantGift(request);
@@ -1043,7 +1043,7 @@ describe('admin subscription gift callables', () => {
             uid,
             email: `${uid}@example.com`,
             disabled: uid === 'target-user',
-            customClaims: { stripeRole: 'basic' },
+            customClaims: { stripeRole: 'pro' },
         }));
 
         await expect(grantGift(request)).rejects.toMatchObject({
@@ -1165,7 +1165,7 @@ describe('admin subscription gift callables', () => {
             reason: 'Service recovery credit',
             notifyUser: true,
             previewVersion: preview.previewVersion,
-            role: 'basic',
+            role: 'pro',
             cadence: 'monthly',
             status: 'needs_review',
             previousAccessEnd: '2026-09-30T12:00:00.000Z',
@@ -1194,13 +1194,13 @@ describe('admin subscription gift callables', () => {
         currentSubscription = buildSubscription({ status: 'canceled' });
         db.store.set('customers/target-user/subscriptions/sub_basic', {
             status: 'canceled',
-            role: 'basic',
+            role: 'pro',
         });
         mockAuthGetUser.mockImplementation(async (uid: string) => ({
             uid,
             email: `${uid}@example.com`,
             disabled: uid === 'target-user',
-            customClaims: { stripeRole: 'basic' },
+            customClaims: { stripeRole: 'pro' },
         }));
         const stripeClientReadsBeforeRecovery = mockGetAdminBillingStripe.mock.calls.length;
 
@@ -1444,7 +1444,7 @@ describe('admin subscription gift callables', () => {
         mockAuthGetUser.mockImplementation(async (uid: string) => ({
             uid,
             email: undefined,
-            customClaims: { stripeRole: 'basic' },
+            customClaims: { stripeRole: 'pro' },
         }));
 
         const request = callableRequest({

@@ -426,6 +426,21 @@ describe('onSubscriptionUpdated', () => {
             expect(mockCheckAndSendEmails).not.toHaveBeenCalled();
         });
 
+        it.each(['active', 'canceled'])('preserves existing grace when a late Basic event reports %s', async status => {
+            const gracePeriodUntil = { toMillis: () => Date.now() + 60_000 };
+            setupUserExists(true, { gracePeriodUntil });
+            setupSubscriptionsQuery(true, [{ status: 'active', role: 'basic' }]);
+            mockReconcileClaims.mockResolvedValue({ role: 'free' });
+
+            await onSubscriptionUpdated(createMockEvent(
+                'user123', 'sub_basic', { status: 'active', role: 'basic' }, { status, role: 'basic' },
+            ));
+
+            expect(mockReconcileClaims).toHaveBeenCalledWith('user123');
+            expect(setSpy).not.toHaveBeenCalled();
+            expect(mockCheckAndSendEmails).not.toHaveBeenCalled();
+        });
+
         it('should NOT set gracePeriodUntil if already set', async () => {
             const uid = 'user123';
             const event = createMockEvent(uid, 'sub456');
@@ -537,7 +552,7 @@ describe('onSubscriptionUpdated', () => {
                 },
                 {
                     status: 'active',
-                    role: 'basic',
+                    role: 'pro',
                     cancel_at_period_end: true,
                     current_period_end: lastPeriodEnd,
                 },

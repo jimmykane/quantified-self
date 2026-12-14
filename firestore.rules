@@ -393,9 +393,6 @@ service cloud.firestore {
                 || isValidEventTagList(request.resource.data.benchmarkReviewTags));
           }
 
-          // RESTRICTED ACCESS: Must be owner AND have a valid role (Free, Basic, or PRO)
-          // TEMPORARILY DISABLED FOR TESTING - Re-enable when ready to enforce paywall
-          // allow read, write: if request.auth.uid == userID && isSubscribed();
           allow get: if isOwner() || isPublicEvent();
           allow list: if isOwner();
           allow create: if false;
@@ -910,7 +907,7 @@ service cloud.firestore {
       let policy = billingTrialPolicy();
       let metadata = product.get('metadata', {});
       let role = metadata.get('firebaseRole', metadata.get('role', ''));
-      let override = role == 'basic' ? policy.basicTrialDays : role == 'pro' ? policy.proTrialDays : null;
+      let override = role == 'pro' ? policy.proTrialDays : null;
       return override == null ? price.trialDays : override;
     }
     match /configuration/billingTrials {
@@ -920,7 +917,7 @@ service cloud.firestore {
         let audit = getAfter(/databases/$(database)/documents/configuration/billingTrials/history/$(string(d.revision))).data;
         return isAdmin() && !('impersonatedBy' in request.auth.token)
           && d.keys().hasOnly(['revision', 'basicTrialDays', 'proTrialDays', 'updatedAt'])
-          && d.basicTrialDays in [null, 0, 7, 14, 30] && d.proTrialDays in [null, 0, 7, 14, 30]
+          && d.basicTrialDays == previous.basicTrialDays && d.proTrialDays in [null, 0, 7, 14, 30]
           && d.revision is int && d.revision == previous.revision + 1 && d.revision <= 9007199254740991
           && d.updatedAt == request.time
           && audit.revision == d.revision && audit.updatedBy == request.auth.uid && audit.updatedAt == request.time

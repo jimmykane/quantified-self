@@ -7,8 +7,6 @@
             Confirming your membership
           } @else if (assignedRole === 'pro') {
             Welcome to Pro!
-          } @else if (assignedRole === 'basic') {
-            Basic membership confirmed
           } @else {
             Membership still syncing
           }
@@ -34,19 +32,10 @@
           @if (onboardingResume) {
             <p class="description">Your membership is ready. Continue setup to complete your account.</p>
           } @else {
-          @switch (assignedRole) {
-            @case ('pro') {
-              <p class="description">
-                Your Pro access is ready. Connect Garmin, Suunto, COROS or Wahoo to import activities automatically.
-              </p>
-              <p class="description">Choose a provider and review its permissions in Connections.</p>
-            }
-            @case ('basic') {
-              <p class="description">
-                Your membership is ready. Open Dashboard to review your activities or upload a file.
-              </p>
-            }
-          }
+            <p class="description">
+              Your Pro access is ready. Connect Garmin, Suunto, COROS or Wahoo to import activities automatically.
+            </p>
+            <p class="description">Choose a provider and review its permissions in Connections.</p>
           }
           <p class="description">Review your next payment date, renewal terms, and invoices in Membership.</p>
         } @else {
@@ -64,10 +53,6 @@
       } @else if (assignedRole === 'pro') {
       <button mat-flat-button class="qs-mat-primary" routerLink="/services" [queryParams]="syncSetup ? { setup: 'sync' } : null">
         Open Connections
-      </button>
-      } @else if (assignedRole === 'basic') {
-      <button mat-flat-button class="qs-mat-primary" routerLink="/dashboard">
-        Go to Dashboard
       </button>
       } @else {
       <button mat-flat-button class="qs-mat-primary" routerLink="/subscriptions" [queryParams]="syncSetup ? { setup: 'sync' } : null" [disabled]="isRefreshing">

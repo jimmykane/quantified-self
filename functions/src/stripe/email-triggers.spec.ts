@@ -187,14 +187,14 @@ describe('checkAndSendSubscriptionEmails', () => {
             'user1',
             'sub-trial',
             undefined,
-            { status: 'trialing', role: 'basic' },
+            { status: 'trialing', role: 'pro' },
             'evt-trial'
         );
 
         expect(setSpy).toHaveBeenCalledWith(expect.objectContaining({
             template: expect.objectContaining({
                 name: 'welcome_email',
-                data: expect.objectContaining({ is_trial: true, role: 'Basic' })
+                data: expect.objectContaining({ is_trial: true, role: 'Pro' })
             })
         }));
     });
@@ -227,34 +227,12 @@ describe('checkAndSendSubscriptionEmails', () => {
         }));
     });
 
-    it('should queue DOWNGRADE email when role hierarchy decreases', async () => {
-        const uid = 'user1';
-        const subId = 'sub1';
-        const before = { status: 'active', role: 'pro' };
-        const after = { status: 'active', role: 'basic' };
-        const eventId = 'evt3';
+    it('does not queue a membership email for a late Basic update', async () => {
+        await checkAndSendSubscriptionEmails(
+            'user1', 'sub1', { status: 'active', role: 'pro' }, { status: 'active', role: 'basic' }, 'evt3',
+        );
 
-        await checkAndSendSubscriptionEmails(uid, subId, before, after, eventId);
-
-        expect(docSpy).toHaveBeenCalledWith(`downgrade_${eventId}`);
-        expect(setSpy).toHaveBeenCalledWith(expect.objectContaining({
-            uid,
-            from: 'Quantified Self <hello@quantified-self.io>',
-            replyTo: 'support@quantified-self.io',
-            template: {
-                name: 'subscription_downgrade',
-                data: expect.objectContaining({
-                    new_role: 'Basic',
-                    old_role: 'Pro',
-                    activity_description: 'Up to 1,000 activities',
-                    route_description: 'Up to 100 saved routes',
-                    ai_insights_description: '50 Assistant requests per billing period',
-                    device_sync_will_end: true,
-                    membership_url: 'https://quantified-self.io/pricing'
-                })
-            },
-            expireAt: expect.any(Object)
-        }));
+        expect(setSpy).not.toHaveBeenCalled();
     });
 
     it('should skip a role-change email when another subscription still defines the membership', async () => {
@@ -359,7 +337,7 @@ describe('checkAndSendSubscriptionEmails', () => {
         const after = { status: 'active', role: 'pro', cancel_at_period_end: true, current_period_end: timestamp };
         const continuing = {
             status: 'active',
-            role: 'basic',
+            role: 'pro',
             cancel_at_period_end: false,
             current_period_end: timestamp,
         };
@@ -394,7 +372,7 @@ describe('checkAndSendSubscriptionEmails', () => {
         };
         const laterSubscription = {
             status: 'active',
-            role: 'basic',
+            role: 'pro',
             cancel_at_period_end: true,
             current_period_end: laterTimestamp,
         };
@@ -417,7 +395,7 @@ describe('checkAndSendSubscriptionEmails', () => {
             template: expect.objectContaining({
                 name: 'subscription_cancellation',
                 data: expect.objectContaining({
-                    role: 'Basic',
+                    role: 'Pro',
                     expiration_date: '1 February 2026',
                     grace_period_end: '3 March 2026',
                     device_sync_will_end: true,
@@ -638,7 +616,7 @@ describe('checkAndSendSubscriptionEmails', () => {
         const uid = 'user_vip';
         const subId = 'sub_vip';
         const before = { status: 'active', role: 'hidden_vip' };
-        const after = { status: 'active', role: 'basic' };
+        const after = { status: 'active', role: 'pro' };
         const eventId = 'evt_fallback_1';
 
         await checkAndSendSubscriptionEmails(uid, subId, before, after, eventId);
@@ -648,7 +626,7 @@ describe('checkAndSendSubscriptionEmails', () => {
                 name: 'subscription_downgrade',
                 data: expect.objectContaining({
                     old_role: 'hidden_vip', // Fallback!
-                    new_role: 'Basic'
+                    new_role: 'Pro'
                 })
             })
         }));

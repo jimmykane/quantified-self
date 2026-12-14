@@ -603,7 +603,7 @@ Review Privacy, Data Availability, and Terms & Subscription separately. Analytic
 
 With **Analyze my training**, accept the required policies and select **Choose a plan**. Select **Continue with Starter** to open Dashboard and upload your first activity for free, or choose Pro. If you already have paid access, you go straight to Dashboard.
 
-**Sync between services** takes Starter members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. If Membership shows a paid upgrade, select **Upgrade to Pro** to review it in the Stripe billing portal. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
+**Sync between services** takes Starter members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
 
 The sync guides' **Start Setup** action opens Connections. If sign-in or onboarding is required, complete it to resume setup. Sync setup offers Pro plan selection if you do not already have Pro access; existing Pro members continue to Connections. Provider connections require Pro. Opening setup does not connect a provider or enable automatic sync; you choose those actions in Connections.
 
@@ -1288,7 +1288,7 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
     summary: 'Understand activity limits, Pro features, and what happens when a plan changes.',
     content: `## Can I manage billing if I can't sign in?
 
-If you can't sign in to Quantified Self, [open the Stripe billing portal](https://billing.stripe.com/p/login/3cI7sLf5ObXy84o8OqcIE00). Enter the email address used for your subscription. Stripe emails you a login link so you can manage your subscription, payment details, and invoices without signing in to Quantified Self.
+If you can't sign in to Quantified Self, [open the Stripe billing portal](https://billing.stripe.com/p/login/3cI7sLf5ObXy84o8OqcIE00). Enter the email address used for your subscription. Stripe emails you a login link so you can manage your subscription, payment details, and invoices without signing in to Quantified Self. Use the same portal to find invoices for a past Basic membership.
 
 If the email does not arrive, check spam or junk and confirm you used your billing email address. Contact [support](${SUPPORT_MAILTO}) if you still cannot access billing or no longer have access to that email address.
 
@@ -1333,7 +1333,7 @@ Starter is free. Pro is the only paid plan offered in the app, with monthly and 
 
 ## Billing basics
 
-- Existing paid memberships continue on their current terms. Open **Membership** to see your plan and its limits. Select **Manage & Change Plan** for invoices, payment methods, cancellation, and available plan changes.
+- Open **Membership** to see your plan and its limits. Select **Manage & Change Plan** for invoices, payment methods, cancellation, and available plan changes.
 - The public pricing page shows Pro first. Use **Monthly** or **Yearly** to choose billing, and **Compare all features** to expand the full plan details. Yearly prices show the full yearly total.
 
 - Selecting a Pro offer on the public pricing page keeps that billing option through sign-in and account setup. It is shown first with **Your selection** on the subscription page.
@@ -1363,7 +1363,7 @@ Administrators can use **Admin → Billing policy** to set the Pro introductory 
 
 ## Complimentary extensions
 
-Support may occasionally add complimentary calendar months to an existing paid membership as a thank-you or service credit. The time is added after the later of the current paid period or an existing trial. It postpones the next renewal date, or the final access date if cancellation is already scheduled, without changing the plan, creating a charge or proration, or turning automatic renewal back on.
+Support may occasionally add complimentary calendar months to an existing paid Pro membership as a thank-you or service credit. The time is added after the later of the current paid period or an existing trial. It postpones the next renewal date, or the final access date if cancellation is already scheduled, without changing the plan, creating a charge or proration, or turning automatic renewal back on.
 
 During gifted time, the subscription page shows **Complimentary extension** instead of an ordinary trial label. The optional notification email states the plan, gifted time, and new access date; internal admin notes are never included.
 

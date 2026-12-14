@@ -549,7 +549,7 @@ describe('mergeEvents', () => {
     ).toBe(false);
   });
 
-  it('should enforce free/basic upload limits and bypass for pro/grace', async () => {
+  it('enforces Starter upload limits and bypasses them for Pro or grace', async () => {
     hoisted.state.eventCount = USAGE_LIMITS.free;
 
     await expect(mergeEvents({
@@ -559,7 +559,7 @@ describe('mergeEvents', () => {
     } as any)).rejects.toMatchObject({ code: 'resource-exhausted' });
 
     hoisted.mockHasBasicAccess.mockResolvedValue(true);
-    hoisted.state.eventCount = USAGE_LIMITS.basic;
+    hoisted.state.eventCount = USAGE_LIMITS.free;
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },

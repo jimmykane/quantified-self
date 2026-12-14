@@ -14,7 +14,6 @@ import {
   ALLOWED_CORS_ORIGINS,
   ENFORCE_APP_CHECK,
   assertEventWriteUserActive,
-  hasBasicAccess,
   hasProAccess,
   setEventDocumentIfUserActive,
 } from '../utils';
@@ -424,9 +423,6 @@ async function assertComparisonWriteAllowedForUser(userID: string): Promise<void
 async function resolveUploadLimitForUser(userID: string): Promise<number | null> {
   if (await hasProAccess(userID)) {
     return null;
-  }
-  if (await hasBasicAccess(userID)) {
-    return USAGE_LIMITS.basic;
   }
   return USAGE_LIMITS.free;
 }

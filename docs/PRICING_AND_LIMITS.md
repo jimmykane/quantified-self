@@ -11,13 +11,11 @@ This document outlines the pricing structure, usage limits, and enforcement poli
 
 Stripe supplies the current Pro prices. When a Pro trial is available, eligible members provide a reusable payment method at Checkout. There is no subscription charge during the free trial. The selected subscription renews after the trial unless the member cancels before it ends. Checkout confirms the price and first payment date.
 
-## Existing Basic memberships
+## Complimentary Pro and past Basic memberships
 
-The app no longer offers Basic to new members. Current members keep their access, renewals, and any trial or gift terms. They can manage payments, invoices, and cancellation in the Stripe portal or choose a paid upgrade to Pro there.
+Complimentary Pro grants keep their original expiry and provide Pro access without automatic billing. At expiry, Starter limits apply unless the member has purchased Pro. The Stripe billing portal still shows invoices for past Basic memberships.
 
-The `basic` role includes up to 1,000 activities, 100 saved routes, and 50 Assistant requests per billing period. Provider sync requires Pro.
-
-Track the live Stripe cutoff in [#1099](https://github.com/jimmykane/quantified-self/issues/1099) and see [Closing Basic to new sales](stripe-billing.md#closing-basic-to-new-sales) for the procedure and [Payment methods for new Pro trials](stripe-billing.md#payment-methods-for-new-pro-trials) for offer and trial policy. Limits for each role are defined in [`shared/limits.ts`](../shared/limits.ts).
+See [Retired Basic records](stripe-billing.md#retired-basic-records) for support guidance and [Payment methods for new Pro trials](stripe-billing.md#payment-methods-for-new-pro-trials) for offer and trial policy. Live role limits are defined in [`shared/limits.ts`](../shared/limits.ts).
 
 ## Limits Enforcement
 

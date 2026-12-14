@@ -59,7 +59,7 @@ describe('AdminUserOverviewComponent', () => {
         const text = (fixture.nativeElement as HTMLElement).textContent || '';
 
         expect(analytics.refreshAll).toHaveBeenCalledOnce();
-        expect(component.kpiCards()).toHaveLength(21);
+        expect(component.kpiCards()).toHaveLength(20);
         expect(text).toContain('Marketing Opt-ins');
         expect(text).toContain('Service Connected');
         expect(text).toContain('MCP Connected');

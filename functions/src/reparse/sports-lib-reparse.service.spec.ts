@@ -383,9 +383,10 @@ describe('sports-lib-reparse.service', () => {
         });
     });
 
-    it('hasPaidOrGraceAccess should return true for basic claim', async () => {
+    it('does not reparse from retired Basic claims or legacy active subscriptions', async () => {
         hoisted.mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'basic' } });
-        await expect(hasPaidOrGraceAccess('u1')).resolves.toBe(true);
+        hoisted.mockCollection.mockReturnValue(makeCollectionQuery([{ data: () => ({ role: 'basic' }) }]));
+        await expect(hasPaidOrGraceAccess('u1')).resolves.toBe(false);
     });
 
     it('resolveTargetSportsLibVersion should return hardcoded target version', () => {

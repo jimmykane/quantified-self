@@ -95,7 +95,7 @@ describe('UserProfileVerificationService', () => {
 
   it.each([
     { hasSubscribedOnce: true },
-    { stripeRole: 'basic' },
+    { stripeRole: 'basic', hasSubscribedOnce: true },
     { stripeRole: 'pro' },
     { admin: true },
     { isPro: true },
@@ -106,8 +106,8 @@ describe('UserProfileVerificationService', () => {
     expect(sdk.getDoc).not.toHaveBeenCalled();
   });
 
-  it('verifies missing onboarding history even when the legal document is present', async () => {
-    const incomplete = { uid: 'u1', ...agreements, stripeRole: 'free' } as AppUserInterface;
+  it.each(['free', 'basic'])('verifies missing onboarding history for %s when agreements are present', async stripeRole => {
+    const incomplete = { uid: 'u1', ...agreements, stripeRole } as AppUserInterface;
     const profile = await service.verifyIfIncomplete('u1', incomplete);
     expect(profile?.onboardingCompleted).toBe(true);
     expect(sdk.getDoc).toHaveBeenCalledTimes(4);

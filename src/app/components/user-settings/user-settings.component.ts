@@ -275,10 +275,6 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     return AppUserUtilities.isProUser(this.user, this.isAdminUser);
   }
 
-  get isBasicUser(): boolean {
-    return AppUserUtilities.isBasicUser(this.user);
-  }
-
   get canEditBrandText(): boolean {
     return AppUserUtilities.hasPaidAccessUser(this.user, this.isAdminUser);
   }
@@ -915,7 +911,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     const weight = this.weightUnitOptions.find(option => option.value === value.weightUnitsToUse)?.label;
     const metrics = Array.isArray(value.dataTypesToUse) ? value.dataTypesToUse.length : 0;
     const map = Object.entries(this.mapTypes).find(([, type]) => type === value.mapType)?.[0]?.replace(/([a-z])([A-Z])/g, '$1 $2');
-    const plan = this.isProUser ? 'Pro plan' : this.isBasicUser ? 'Basic plan' : 'Free plan';
+    const plan = this.isProUser ? 'Pro plan' : 'Starter plan';
     this.selectedUnitPreset = resolveUnitSetupPreset({
       distanceUnits: value.distanceUnitsToUse,
       elevationUnits: value.elevationUnitsToUse,
@@ -988,7 +984,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
     // Check if user has an active paid subscription
     const stripeRole = (this.user as any).stripeRole;
-    const hasActiveSubscription = stripeRole === 'pro' || stripeRole === 'basic';
+    const hasActiveSubscription = stripeRole === 'pro';
 
     this.hapticsService.selection();
     const dialogRef = this.dialog.open(DeleteAccountDialogComponent, {

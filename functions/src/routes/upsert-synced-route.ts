@@ -9,7 +9,7 @@ import { AppRouteInterface, FirestoreRouteJSON, OriginalRouteFileMetaData } from
 import { ROUTE_USAGE_LIMITS } from '../../../shared/limits';
 import { RouteSourceMetadata } from '../../../shared/route-provenance';
 import { buildFirestoreRoutePayload, OriginalRouteFile } from '../shared/route-writer';
-import { hasBasicAccess, hasProAccess } from '../utils';
+import { hasProAccess } from '../utils';
 import {
     getUserDeletionGuardStateInTransaction,
     UserDeletionGuardReadError,
@@ -81,9 +81,6 @@ function getRouteQuotaCounterPath(userID: string): string {
 async function resolveRouteUploadLimitForUser(userID: string, hasProRouteSyncAccess: boolean): Promise<number | null> {
     if (hasProRouteSyncAccess) {
         return null;
-    }
-    if (await hasBasicAccess(userID)) {
-        return ROUTE_USAGE_LIMITS.basic;
     }
     return ROUTE_USAGE_LIMITS.free;
 }

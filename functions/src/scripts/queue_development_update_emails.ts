@@ -11,6 +11,7 @@ const CSV_FILE_PATH = path.join(__dirname, '../../users_export.csv');
 const MAIL_COLLECTION = 'mail';
 const TRACKING_COLLECTION = 'development_update_email_tracking';
 const TEMPLATE_NAME = 'development_update';
+const HISTORICAL_BASIC_ACTIVITY_LIMIT = 1000;
 
 interface CsvUser {
     email: string;
@@ -153,7 +154,7 @@ export async function queueSingleEmail(
                     first_name: user.firstName,
                     last_name: user.lastName,
                     free_limit: String(USAGE_LIMITS.free),
-                    basic_limit: String(USAGE_LIMITS.basic)
+                    basic_limit: String(HISTORICAL_BASIC_ACTIVITY_LIMIT)
                 }
             },
             expireAt: getExpireAtTimestamp(TTL_CONFIG.MAIL_IN_DAYS)
@@ -232,7 +233,7 @@ async function queueEmails() {
         const namePart = fullName ? ` (${fullName})` : '';
         console.log(
             `${index + 1}. ${user.email}${namePart} [csvIndex=${user.originalIndex}] ` +
-            `-> template data: first_name="${user.firstName}", last_name="${user.lastName}", free_limit="${USAGE_LIMITS.free}", basic_limit="${USAGE_LIMITS.basic}"`
+            `-> template data: first_name="${user.firstName}", last_name="${user.lastName}", free_limit="${USAGE_LIMITS.free}", basic_limit="${HISTORICAL_BASIC_ACTIVITY_LIMIT}"`
         );
     });
 
