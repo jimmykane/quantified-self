@@ -2908,6 +2908,8 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('older saved activities can still be sent');
     expect(serviceConnectionsSection?.content).toContain('COROS FIT activity uploads in Services are asynchronous and use per-file status');
     expect(serviceConnectionsSection?.content).toContain('Background activity delivery retries a confirmed COROS processing failure');
+    expect(serviceConnectionsSection?.content).toContain('Automatic sync may retry an eligible single-session activity once as **Generic**');
+    expect(serviceConnectionsSection?.content).toContain('This fallback does not apply to manual sends or direct uploads');
     expect(serviceConnectionsSection?.content).toContain('Pending uploads are checked without sending the file again');
     expect(serviceConnectionsSection?.content).toContain('An explicit unsupported-file rejection is not retried');
     expect(serviceConnectionsSection?.content).toContain('short provider upload pacing');

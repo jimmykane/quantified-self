@@ -14,11 +14,12 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 920px;
+  /* border-box: add the side padding so the content column matches the other focused pages. */
+  max-width: calc(var(--qs-page-width-focused) + 2 * var(--space-6));
   height: 100%;
   min-height: 0;
   margin: 0 auto;
-  padding: 18px 24px calc(16px + env(safe-area-inset-bottom));
+  padding: var(--space-6) var(--space-6) calc(16px + env(safe-area-inset-bottom));
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -27,7 +28,7 @@
   display: grid;
   flex: 0 0 auto;
   gap: 2px;
-  padding: 0 4px 8px;
+  padding: 0 0 var(--space-2);
 }
 
 .assistant-header-row,
@@ -52,8 +53,9 @@ p {
 }
 
 h1 {
-  font: var(--mat-sys-headline-medium);
+  font: var(--mat-sys-headline-small);
   font-weight: 600;
+  line-height: 1.2;
 }
 
 .assistant-header-actions {
@@ -633,11 +635,6 @@ h1 {
 
   .assistant-header {
     padding-inline: 2px;
-  }
-
-  h1 {
-    font: var(--mat-sys-headline-small);
-    font-weight: 600;
   }
 
   .assistant-empty-state {
