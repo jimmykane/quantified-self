@@ -576,11 +576,11 @@ and saves on selection. Theme writes are ordered for the signed-in account. The 
 the app toolbar shows theme and form saves. Sections and form controls stay editable during saves, and edits made after
 submission stay in the draft. A saved regional format waits for a clean draft before reloading. Save changes blocks
 duplicate submits, and account deletion waits for saves to settle. The overview is inert during account deletion.
-The sticky Save changes bar appears only while the form is dirty or saving and applies edited fields across sections. It remains
-available across section switches, uses the theme surface and safe-area padding, and reports failures without discarding edits.
+The sticky Save changes bar appears while the form is dirty or saving and briefly confirms a successful save. It applies
+edited fields across sections, remains available across section switches, and uses the theme surface and safe-area padding.
+Save failures appear in the same bar and keep the draft available for retry.
 On phones the footer surface spans the viewport, with the status and the label-only button aligned to the Settings gutters.
 Long statuses wrap above the action when they need more space. The desktop footer stays within the Settings column.
-Save notifications appear above the footer so an immediate retry or another edit can use the button.
 The settings write merges edited fields to preserve other preferences saved concurrently. Presets edit their full unit bundle,
 and coupled fields such as event chart line continuity are saved together.
 Pristine implicit submits are ignored. Section summaries follow staged form values (including disabled consent fields),
@@ -1638,6 +1638,22 @@ ignored for column layouts and defaults to false. The Health metric explorer use
 beside the metric list, with a minimum plot height for multi-row grids. Mobile, Highlights, and public previews
 retain their existing chart heights. The existing ECharts host observes the resized plot; no manual resize loop or
 extra padding is needed.
+
+### Event Details chart export
+
+Event Details opts its interactive chart panels into the export toolbar. The chart builder captures its range, unit
+formatters, series visibility, legend and selection at the user action. The export service redraws the plot at a
+fixed size and composes the heading and legend from the same captured data for PNG and SVG. Reuse the chart builders
+and unit formatters when adding chart types. The toolbar also handles the existing right-click action on activity
+charts.
+
+The PNG is rendered on demand at 2× and reused by the preview, clipboard fallback, download and native file share.
+Start the clipboard write from the gesture using a promised PNG. Load the ECharts SVG renderer on request and use
+vector text and paths for the exported plot and labels. Keep ECharts instances, raster buffers and object URLs
+scoped to the operation or preview lifecycle. Chart exports run in the browser against the data already loaded.
+
+The beta and production total-script caps are 15.44 MB to account for the on-demand SVG renderer and export UI.
+The initial script cap is 1,474 kB and the total-script warning threshold is 13,000 kB.
 
 ### Event chart gaps and zoom
 

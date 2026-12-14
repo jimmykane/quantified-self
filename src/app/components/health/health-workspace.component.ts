@@ -572,6 +572,15 @@ export class HealthWorkspaceComponent {
       )
       : emptyMetricView();
   });
+  readonly selectedHrvStabilityWindow = computed(() => {
+    const window = this.selectedWindow();
+    if (window.metric !== HEALTH_METRIC_IDS.HeartRateVariability || this.metricSourcesLoading()) return null;
+    return {
+      ...window,
+      readComplete: this.selectedHealthLoad()?.result.pageInfo.sourceRecordAggregateComplete === true
+        && this.selectedSleepStatus() === 'ready',
+    };
+  });
   readonly selectedHrvContextWindow = computed(() => {
     const visibleStartDayMs = Date.parse(`${this.selectedWindow().startDate}T00:00:00.000Z`);
     return {

@@ -9,8 +9,8 @@
 section.grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-  padding: var(--header-stats-padding, 8px 0);
+  gap: var(--space-3);
+  padding: var(--header-stats-padding, var(--space-2) 0);
   align-items: stretch;
 }
 
@@ -20,17 +20,17 @@ section.grid {
   flex-direction: row;
   align-items: flex-start;
   justify-content: flex-start;
-  padding: 10px 12px;
+  padding: 10px var(--space-3);
   min-width: 0;
   box-sizing: border-box;
   align-self: stretch;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background-color: var(--mat-sys-surface-container-low);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all var(--motion-duration-medium) var(--motion-easing-standard);
   text-align: left;
   text-align: left;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .stat-info-icon {
@@ -61,7 +61,7 @@ section.grid {
   align-items: center;
   justify-content: center;
   align-self: flex-start;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .stat-content {
@@ -100,10 +100,10 @@ section.grid {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: 0.65rem;
   line-height: 1.1;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   opacity: 0.8;
   width: 100%;
   font-family: 'Barlow Condensed', sans-serif;
@@ -124,7 +124,7 @@ section.grid {
 .stat-values-stack {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   width: 100%;
 }
 
@@ -140,7 +140,7 @@ section.grid {
 .stat-values-compact {
   display: grid;
   grid-template-rows: auto auto;
-  row-gap: 2px;
+  row-gap: var(--space-0-5);
   width: 100%;
 }
 
@@ -151,7 +151,7 @@ section.grid {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  column-gap: 2px;
+  column-gap: var(--space-0-5);
 }
 
 .stat-values-row {
@@ -206,7 +206,7 @@ section.grid {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: 0.62rem;
   line-height: 1.05;
   width: 100%;
@@ -216,7 +216,7 @@ section.grid {
 
 .stat-delta-row,
 .stat-percent-row {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .stat-delta-row {
@@ -259,7 +259,7 @@ section.grid {
 section.condensed {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   padding: var(--header-stats-padding, 0);
 }
 
@@ -290,14 +290,14 @@ section.condensed {
   section.grid {
     grid-template-columns: repeat(2, 1fr);
     /* Force 2 columns on mobile */
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .stat-item {
     --stat-side-prefix-left: -19px;
-    padding: 8px 10px;
+    padding: var(--space-2) 10px;
     gap: 11px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
 
   }
 

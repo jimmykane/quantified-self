@@ -6,7 +6,7 @@
     display: flex;
     align-items: center;
     margin-bottom: 1.5rem;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
 }
 
 .qs-search-field {

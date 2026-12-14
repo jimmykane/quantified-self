@@ -71,6 +71,42 @@ export function resolveHrvPersonalRangeTone(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export interface HrvStability {
+  windowDays: 7 | 30;
+  observedNights: number;
+  percent: number | null;
+}
+
+/** Describe the variation of one comparable nightly series over calendar dates. */
+export function calculateHrvStability(
+  observations: readonly PersonalMetricRangeObservation[],
+  endDate: string,
+  endTimeMs: number,
+  windowDays: HrvStability['windowDays'],
+): HrvStability {
+  const endDay = Date.parse(`${endDate}T00:00:00Z`);
+  const result: HrvStability = { windowDays, observedNights: 0, percent: null };
+  if (!Number.isFinite(endDay) || !Number.isFinite(endTimeMs)) return result;
+
+  const startDate = new Date(endDay - (windowDays - 1) * DAY_MS).toISOString().slice(0, 10);
+  const nights = collapsePersonalMetricObservationsByCalendarDate(observations.filter(observation =>
+    /^\d{4}-\d{2}-\d{2}$/.test(observation.calendarDate)
+      && observation.calendarDate >= startDate
+      && observation.calendarDate <= endDate
+      && observation.timestampMs <= endTimeMs
+      && observation.value > 0));
+  result.observedNights = nights.length;
+  const minimumNights = windowDays === 7 ? HRV_PERSONAL_RANGE_OPTIONS.currentMinimumObservationDays : 10;
+  if (nights.length < minimumNights) return result;
+
+  const values = nights.map(night => night.value);
+  const mean = average(values);
+  const standardDeviation = Math.sqrt(average(values.map(value => (value - mean) ** 2)));
+  const percent = 100 * standardDeviation / mean;
+  if (Number.isFinite(percent)) result.percent = percent;
+  return result;
+}
+
 /** Daily baseline independent of current readings; optional observation instants align chart colors and shading. */
 export function calculatePersonalMetricRangeTimeline(
   observations: readonly PersonalMetricRangeObservation[], startTimeMs: number, endTimeMs: number,

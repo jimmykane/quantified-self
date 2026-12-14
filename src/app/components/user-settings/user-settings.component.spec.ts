@@ -362,27 +362,42 @@ describe('UserSettingsComponent', () => {
         expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(4);
     });
 
-    it('keeps an accessible save error and staged choices for retry, then hides Save after success', async () => {
+    it('reports failure and retry success in the footer without opening a snackbar', async () => {
         await renderSettings();
-        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
-        update.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
-        const name = component.userSettingsFormGroup.get('displayName');
-        name.setValue('Retry name'); name.markAsDirty();
-        await component.onSubmit(new Event('submit')); fixture.detectChanges();
-        const status = fixture.nativeElement.querySelector('.settings-save-status');
-        expect(status.getAttribute('role')).toBe('alert');
-        expect(status.textContent).toContain('Try again');
-        expect(snackBarMock.open).toHaveBeenLastCalledWith('Could not update user', undefined,
-            expect.objectContaining({ verticalPosition: 'top' }));
-        expect(name.value).toBe('Retry name');
-        expect(name.dirty).toBe(true);
-        await component.onSubmit(new Event('submit')); fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('.settings-save-bar')).toBeNull();
-        expect(component.errorSaving).toBeNull();
-        expect(snackBarMock.open).toHaveBeenLastCalledWith('Settings saved.', undefined,
-            expect.objectContaining({ verticalPosition: 'top' }));
-        expect(hapticsServiceMock.error).toHaveBeenCalledOnce();
-        expect(hapticsServiceMock.success).toHaveBeenCalledOnce();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
+            update.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
+            const name = component.userSettingsFormGroup.get('displayName');
+            name.setValue('Retry name');
+            name.markAsDirty();
+            await component.onSubmit(new Event('submit'));
+            fixture.detectChanges();
+            const footer = fixture.nativeElement.querySelector('.settings-save-bar');
+            const status = footer.querySelector('.settings-save-status');
+            const save = footer.querySelector('button');
+            expect(status.getAttribute('role')).toBe('alert');
+            expect(status.textContent).toContain('Try again');
+            expect(save.disabled).toBe(false);
+            expect(name.value).toBe('Retry name');
+            expect(name.dirty).toBe(true);
+
+            await component.onSubmit(new Event('submit'));
+            fixture.detectChanges();
+            expect(component.errorSaving).toBeNull();
+            expect(status.getAttribute('role')).toBe('status');
+            expect(status.textContent).toContain('Settings saved.');
+            expect(save.disabled).toBe(true);
+            expect(snackBarMock.open).not.toHaveBeenCalled();
+            expect(hapticsServiceMock.error).toHaveBeenCalledOnce();
+            expect(hapticsServiceMock.success).toHaveBeenCalledOnce();
+
+            vi.advanceTimersByTime(2000);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('.settings-save-bar')).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('defaults comparison line patterns off and emits one selection haptic for accepted toggle changes', async () => {
@@ -867,7 +882,7 @@ describe('UserSettingsComponent', () => {
         const styles = readFileSync(resolve(process.cwd(), 'src/app/components/user-settings/user-settings.component.scss'), 'utf8');
         const overviewColumns = Array.from(styles.matchAll(/\.settings-overview\s*\{([^}]*)\}/g))
             .flatMap(rule => Array.from(rule[1].matchAll(/grid-template-columns:\s*([^;]+);/g), match => match[1]));
-        expect(styles).toContain('max-width: 800px');
+        expect(styles).toContain('max-width: var(--qs-page-width-focused)');
         expect(overviewColumns).toEqual(['minmax(0, 1fr)']);
         expect(styles).toContain('position: sticky');
         expect(styles).not.toContain('position: fixed');
@@ -1568,7 +1583,7 @@ describe('UserSettingsComponent', () => {
     });
 
     it('reports when a saved regional format cannot be cached by the browser', async () => {
-        await createSettings();
+        await renderSettings();
         const userService = TestBed.inject(AppUserService);
         vi.spyOn(userService, 'updateUserProperties').mockResolvedValue(true as any);
         localeServiceMock.cachePreference.mockReturnValue('storage-unavailable');
@@ -1576,12 +1591,13 @@ describe('UserSettingsComponent', () => {
 
         component.userSettingsFormGroup.get('formatLocale').markAsDirty();
         await component.onSubmit(new Event('submit'));
+        fixture.detectChanges();
 
-        expect(snackBarMock.open).toHaveBeenCalledWith(
+        const status = fixture.nativeElement.querySelector('.settings-save-status');
+        expect(status.textContent).toContain(
             'Settings saved, but this browser could not apply the regional format.',
-            undefined,
-            { duration: 5000, verticalPosition: 'top' },
         );
+        expect(snackBarMock.open).not.toHaveBeenCalled();
         expect(hapticsServiceMock.warning).toHaveBeenCalledOnce();
         expect(hapticsServiceMock.success).not.toHaveBeenCalled();
         expect(localeServiceMock.reload).not.toHaveBeenCalled();

@@ -50,6 +50,9 @@
             </dl> }
             <p class="health-hrv-attribution">{{ hrv.latestText ? '7-day average and personal range calculated by QS.' : 'Personal range calculated by QS.' }}</p>
           }
+          @if (chart.hrvStabilityText; as stability) {
+            <p class="health-chart-evidence">{{ stability }}</p>
+          }
           <p class="health-chart-coverage">@if (chart.hrvSummary) { Nightly readings · }{{ model.series.coverageText }}</p>
         }
         <app-health-metric-series-chart
@@ -74,6 +77,9 @@
         </button>
         <div class="health-chart-details" [id]="'health-chart-details-' + model.series.id" [hidden]="!expandedDetails().has(model.series.id)">
           <p>{{ chart.recordingDescription }}</p>
+          @if (chart.hrvStabilityText) {
+            <p>HRV stability measures how much your overnight HRV varies from night to night. A lower percentage means more consistent readings.</p>
+          }
           @if (readingNotice()) { <p>{{ readingNotice() }}</p> }
           <p>{{ model.evidenceText }}</p>
           <p>{{ model.series.freshnessText }}</p>

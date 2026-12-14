@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { it } from 'vitest';
 import { waitFor, withAngularBrowser } from '../../../../../tools/angular-browser-test.mjs';
@@ -193,3 +196,198 @@ it('zooms with a mouse or a finger and restores linked ranges after Previous in 
     console.info(`${version} verified desktop and mobile drag zoom, immediate Previous, and interrupted touch pans`);
   });
 }, 180000);
+
+it('exports the same fixed-size chart and vector download from desktop and phone layouts', async () => {
+  const downloadDirectory = await mkdtemp(join(tmpdir(), 'qs-chart-download-'));
+  try {
+    await verifyChartExports(downloadDirectory);
+  } finally {
+    await rm(downloadDirectory, { recursive: true, force: true });
+  }
+}, 180000);
+
+async function verifyChartExports(downloadDirectory: string): Promise<void> {
+  await withAngularBrowser(new URL('./event-card-chart.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version, errors }) => {
+    const chart = `ng.getComponent(document.querySelector('${root}'))`;
+    const panelActions = `${panel}:has(h3) app-event-chart-export-actions`;
+    const preview = 'app-event-chart-export-preview';
+    const png = `${preview} img`;
+    let phone = false;
+
+    await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDirectory });
+
+    async function click(selector: string, label?: string) {
+      const point = await waitFor(() => evaluate(`(() => {
+        const elements = [...document.querySelectorAll(${JSON.stringify(selector)})];
+        const target = ${label ? `elements.find(element => element.textContent.trim() === ${JSON.stringify(label)})` : 'elements[0]'};
+        if (!target || target.disabled) return null;
+        const overlay = target.closest('mat-bottom-sheet-container, mat-dialog-container');
+        if (overlay?.getAnimations().some(animation => animation.playState === 'running')) return null;
+        target.scrollIntoView({ block: 'center' });
+        const rect = target.getBoundingClientRect();
+        const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        return target.contains(document.elementFromPoint(point.x, point.y)) ? point : null;
+      })()`), label || selector);
+      if (phone) {
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+        }
+      }
+    }
+
+    async function open(mobile: boolean) {
+      phone = mobile;
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: mobile ? 320 : 1280, height: 980, mobile, deviceScaleFactor: mobile ? 3 : 1,
+      });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
+      await send('Page.navigate', { url: url + '?export' });
+      await waitFor(() => evaluate(`(() => {
+        const el = document.querySelector('${panelActions}');
+        return el && !!ng.getComponent(el.closest('${panel}')).chartHost.getChart()
+          && !${chart}.isLoading && !!${chart}.xDomain;
+      })()`), 'the synthetic four-hour comparison');
+      await evaluate(`(() => {
+        const controls = ng.getComponent(document.querySelector('${panelActions}'));
+        const loader = controls.renderer.loader;
+        const init = loader.init.bind(loader);
+        const dispose = loader.dispose.bind(loader);
+        window.exportRenderCounts = { started: 0, disposed: 0 };
+        const operations = new Set();
+        loader.init = async (container, theme, options) => {
+          const chart = await init(container, theme, options);
+          if (!container.isConnected && chart) {
+            operations.add(chart);
+            window.exportRenderCounts.started++;
+          }
+          return chart;
+        };
+        loader.dispose = chart => {
+          if (operations.delete(chart)) window.exportRenderCounts.disposed++;
+          dispose(chart);
+        };
+      })()`);
+    }
+
+    async function imageDimensions() {
+      return waitFor(() => evaluate(`(() => {
+        const img = document.querySelector('${png}');
+        return img?.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : null;
+      })()`), 'the generated PNG preview');
+    }
+
+    async function captureDownload(format: 'PNG' | 'SVG') {
+      await click(`${preview} button`, `Download ${format}`);
+      const filename = await waitFor(async () => (await readdir(downloadDirectory))
+        .find(name => name.endsWith('.' + format.toLowerCase())), `the ${format} download`);
+      return readFile(join(downloadDirectory, filename));
+    }
+
+    await send('Browser.grantPermissions', {
+      origin: new URL(url).origin, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+    });
+    await open(false);
+    assert.equal(await evaluate('document.body.dataset.exportHaptic'), undefined);
+    const startedAt = performance.now();
+    await click(`${panelActions} [aria-label="Copy chart"]`);
+    await waitFor(() => evaluate(`document.body.textContent.includes('Chart image copied')`), 'a successful clipboard write');
+    const desktopCopyMs = Math.round(performance.now() - startedAt);
+    assert.equal(await evaluate('document.body.dataset.exportHaptic'), 'success');
+    assert.equal(await evaluate(`(async () => {
+      const items = await navigator.clipboard.read();
+      const png = await items.find(item => item.types.includes('image/png')).getType('image/png');
+      return new DataView(await png.arrayBuffer()).getUint32(16);
+    })()`), 2400);
+
+    const exportButton = `${panelActions} [aria-label="Export chart"]`;
+    await waitFor(() => evaluate(`!document.querySelector('${exportButton}').disabled`), 'the copy operation to finish');
+    assert.equal(await evaluate(`(() => {
+      const button = document.querySelector('${exportButton}');
+      button.focus();
+      return document.activeElement === button;
+    })()`), true);
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r',
+    });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    const wide = await imageDimensions();
+    assert.equal(wide.width, 2400);
+    const svg = (await captureDownload('SVG')).toString('utf8');
+    assert.match(svg, /viewBox="0 0 1200 /);
+    assert.match(svg, /<path /);
+    assert.match(svg, /OHR/);
+    assert.match(svg, /Flex/);
+    assert.doesNotMatch(svg, /<image[\s>]/);
+    await click(`${preview} button`, 'Close');
+    await waitFor(() => evaluate(`!document.querySelector('${preview}')`), 'the preview to close');
+    assert.deepEqual(await evaluate('window.exportRenderCounts'), { started: 3, disposed: 3 });
+
+    await open(true);
+    const zoom = await evaluate(`(() => {
+      const domain = ${chart}.xDomain;
+      const span = domain.end - domain.start;
+      return { start: domain.start + span / 4, end: domain.start + span / 2 };
+    })()`);
+    await evaluate(`${chart}.onZoomRangeChange(${JSON.stringify(zoom)})`);
+    await waitFor(async () => sameRange(await evaluate(`${chart}.zoomRange`), zoom), 'the selected climb');
+    await evaluate(`Object.defineProperties(navigator, {
+      clipboard: {
+        value: { write: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
+        configurable: true,
+      },
+      canShare: { value: data => data.files[0]?.type === 'image/png', configurable: true },
+      share: {
+        value: () => {
+          document.body.dataset.shareOpened = 'true';
+          return Promise.reject(new DOMException('Canceled', 'AbortError'));
+        },
+        configurable: true,
+      },
+    })`);
+    assert.deepEqual(await evaluate('window.exportRenderCounts'), { started: 0, disposed: 0 });
+    const phoneStartedAt = performance.now();
+    await click(`${panelActions} [aria-label="Copy chart"]`);
+    assert.deepEqual(await imageDimensions(), wide);
+    const phonePreviewMs = Math.round(performance.now() - phoneStartedAt);
+    assert.equal(await evaluate(`!!document.querySelector('mat-bottom-sheet-container ${preview}')`), true);
+    assert.equal(await evaluate(`document.querySelector('${preview}').textContent.includes('Clipboard unavailable')`), true);
+    assert.equal(await evaluate('document.body.dataset.exportHaptic'), 'error');
+    await evaluate(`[...document.querySelectorAll('${preview} button')]
+      .find(button => button.textContent.trim() === 'Share PNG').click()`);
+    await waitFor(() => evaluate('document.body.dataset.shareOpened === "true"'), 'the mocked share target');
+    assert.equal(await evaluate(`document.querySelector('${preview}').textContent.includes('Could not share')`), false);
+    const download = await captureDownload('PNG');
+    assert.equal(download.subarray(1, 4).toString('ascii'), 'PNG');
+    assert.equal(download.readUInt32BE(16), 2400);
+    assert.equal(await evaluate(`document.querySelector('mat-bottom-sheet-container').getBoundingClientRect().right <= innerWidth`), true);
+    assert.ok(sameRange(await evaluate(`${chart}.zoomRange`), zoom));
+    assert.deepEqual(await evaluate('window.exportRenderCounts'), { started: 1, disposed: 1 });
+    await click(`${preview} button`, 'Close');
+    await waitFor(() => evaluate(`!document.querySelector('${preview}')`), 'the phone preview to close');
+    await evaluate(`(() => {
+      const controls = ng.getComponent(document.querySelector('${panelActions}'));
+      document.body.dataset.exportErrors = '0';
+      controls.renderer.render = (_, format) => format === 'png'
+        ? Promise.reject(new Error('Synthetic PNG failure'))
+        : new Promise((_, reject) => {
+          window.finishSvg = () => reject(new Error('Synthetic SVG failure'));
+        });
+    })()`);
+    await click(`${panelActions} [aria-label="Copy chart"]`);
+    await waitFor(() => evaluate(`document.querySelector('${preview}')?.textContent.includes('Could not prepare the chart image')`),
+      'the PNG rendering error to offer retry');
+    assert.equal(await evaluate('document.body.dataset.exportErrors'), '1');
+    assert.equal(await evaluate(`document.querySelector('${preview}').textContent.includes('Clipboard unavailable')`), false);
+
+    await click(`${preview} button`, 'Download SVG');
+    assert.equal(await evaluate(`[...document.querySelectorAll('${preview} button')].find(button => button.textContent.trim() === 'Retry').disabled`), true);
+    await evaluate('window.finishSvg()');
+    await waitFor(() => evaluate(`[...document.querySelectorAll('${preview} button')]
+      .some(button => button.textContent.trim() === 'Retry' && !button.disabled)`), 'retry to be available again');
+    assert.deepEqual(errors, []);
+    console.info(`${version} verified 2,400 px PNG and vector SVG with 4 h of synthetic data. Desktop copy ${desktopCopyMs} ms. 320 px viewport fallback preview ${phonePreviewMs} ms.`);
+  });
+}

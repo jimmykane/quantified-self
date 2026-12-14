@@ -47,6 +47,8 @@ interface AngularBuildOptions {
 }
 
 interface AngularBuildConfiguration {
+  browser?: string;
+  fileReplacements?: Array<{ replace: string; with: string }>;
   outputHashing?: string;
   budgets?: Array<{ type: string; maximumWarning?: string; maximumError?: string }>;
   optimization?: boolean | {
@@ -790,8 +792,19 @@ describe('Firebase Hosting configuration', () => {
   it.each(['production', 'beta'])('bounds total scripts with matching release budgets for %s', configuration => {
     const budgets = angularConfig.projects['track-tools'].architect.build.configurations[configuration].budgets;
     expect(budgets?.find(budget => budget.type === 'allScript')).toEqual({
-      type: 'allScript', maximumWarning: '13000kb', maximumError: '15.38mb',
+      type: 'allScript', maximumWarning: '13000kb', maximumError: '15.44mb',
     });
+  });
+
+  it('replaces the native activity share initializer only for web Hosting builds', () => {
+    const builds = angularConfig.projects['track-tools'].architect.build.configurations;
+    const nativeModule = 'src/app/firebase/android-native-shell.ts';
+    const replacement = { replace: nativeModule, with: 'src/app/firebase/android-native-shell.hosting.ts' };
+    for (const configuration of ['production', 'beta']) {
+      expect(builds[configuration].fileReplacements).toContainEqual(replacement);
+    }
+    expect(builds['android-beta'].browser).toBe('src/main.android.ts');
+    expect(builds['android-beta'].fileReplacements?.some(file => file.replace === nativeModule)).toBe(false);
   });
 
   it.each(['production', 'beta'])('bounds the sports-lib 23.5 startup output for %s', configuration => {

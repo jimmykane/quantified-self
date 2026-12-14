@@ -11,7 +11,7 @@
 .policies-hero {
     // background: white; /* REMOVED */
     // background: linear-gradient(135deg, #3f51b5 0%, #5c6bc0 100%);
-    background: linear-gradient(135deg, var(--mat-sys-primary, #3f51b5) 0%, var(--mat-sys-secondary, #5c6bc0) 100%);
+    background: linear-gradient(135deg, var(--mat-sys-primary) 0%, var(--mat-sys-secondary) 100%);
     color: white;
     /* Keep white text on primary gradient background */
     padding: 3rem 1rem;
@@ -71,26 +71,22 @@
     gap: 0.5rem;
     padding: 0.625rem 0.875rem;
     border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     color: inherit;
     text-decoration: none;
-    transition: background-color 120ms ease, border-color 120ms ease;
+    transition: background-color var(--motion-duration-short) ease, border-color var(--motion-duration-short) ease;
 }
 
 .policy-anchor-link:hover {
-    background: rgba(0, 0, 0, 0.03);
+    background: var(--mat-sys-surface-container-low);
     border-color: var(--mat-sys-outline);
-}
-
-:host-context(.dark-theme) .policy-anchor-link:hover {
-    background: rgba(255, 255, 255, 0.06);
 }
 
 .policy-anchor-link mat-icon {
     font-size: 18px;
     width: 18px;
     height: 18px;
-    color: var(--mat-sys-primary, #3f51b5);
+    color: var(--mat-sys-primary);
 }
 
 .policy-topic-intro {
@@ -155,18 +151,14 @@
 }
 
 .policy-avatar {
-    background-color: rgba(0, 0, 0, 0.05); // Neutral
-    color: var(--mat-sys-primary, #3f51b5);
-    border-radius: 50%;
+    background-color: var(--mat-sys-surface-container); // Neutral
+    color: var(--mat-sys-primary);
+    border-radius: var(--radius-circle);
     display: flex;
     align-items: center;
     justify-content: center;
     width: 40px;
     height: 40px;
-}
-
-:host-context(.dark-theme) .policy-avatar {
-    background-color: rgba(255, 255, 255, 0.1);
 }
 
 mat-card-header {
@@ -202,7 +194,7 @@ mat-card-content p {
     color: inherit; // Inherit from mat-card for theme compatibility
 
     a {
-        color: var(--mat-sys-primary, #3f51b5);
+        color: var(--mat-sys-primary);
         text-decoration: underline;
     }
 
@@ -217,7 +209,7 @@ mat-card-content p {
 }
 
 :host-context(.dark-theme) .policy-content-item a {
-    color: var(--mat-sys-tertiary, #bb86fc);
+    color: var(--mat-sys-tertiary);
 }
 
 @include bp.max-768 {

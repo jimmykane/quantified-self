@@ -19,7 +19,7 @@
 
 .share-progress {
     height: 3px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
 }
 
 .icon-button-square {
@@ -42,8 +42,8 @@
 
 .benchmark-share-export {
     background: var(--mat-sys-surface);
-    border-radius: 12px;
-    padding: 16px;
+    border-radius: var(--radius-md);
+    padding: var(--space-4);
 }
 
 .benchmark-watermark {
@@ -88,7 +88,7 @@
     }
 
     .benchmark-share-export {
-        padding: 12px;
+        padding: var(--space-3);
     }
 
     .benchmark-watermark {

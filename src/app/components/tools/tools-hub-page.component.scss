@@ -83,7 +83,7 @@ h2 {
 .tool-card {
   display: grid;
   grid-template-rows: auto 1fr auto;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 

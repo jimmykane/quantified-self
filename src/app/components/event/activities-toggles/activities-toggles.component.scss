@@ -9,7 +9,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
 }
 
@@ -29,7 +29,7 @@
   color: var(--mat-sys-on-surface);
   border-radius: 10px !important;
   height: auto !important;
-  padding: 4px 12px !important;
+  padding: var(--space-1) var(--space-3) !important;
   min-width: 140px;
   flex: 0 0 auto;
 }
@@ -104,8 +104,8 @@
   flex-direction: column;
   align-items: flex-start;
   align-self: stretch;
-  gap: 2px;
-  padding: 4px 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
   width: 100%;
 }
 
@@ -127,14 +127,14 @@
   color: var(--mat-sys-on-surface-variant);
   opacity: 0.8;
   font-style: italic;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .chip-device-row {
   display: flex;
   align-items: center;
   width: 100%;
-  gap: 2px;
+  gap: var(--space-0-5);
   overflow: visible;
 }
 

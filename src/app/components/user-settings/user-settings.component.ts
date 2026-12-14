@@ -100,6 +100,8 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   public consentToDelete: boolean;
   public errorDeleting;
   public errorSaving: string | null = null;
+  public readonly saveNotice = signal<string | null>(null);
+  private saveNoticeTimer?: ReturnType<typeof setTimeout>;
   public activeSection: SettingsSectionId | null = null;
   public readonly customUnitsExpanded = signal(false);
   public readonly sectionSummaries = signal<Partial<Record<SettingsSectionId, string>>>({});
@@ -309,6 +311,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   ngOnDestroy(): void {
     this.routeSubscription?.unsubscribe();
     this.formSubscription?.unsubscribe();
+    this.clearSaveNotice();
   }
 
 
@@ -448,12 +451,16 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         this.localeReloadPending = false;
         this.themeSaved = false;
         this.themeSaveError = false;
+        this.clearSaveNotice();
       }
       this.userSettingsFormGroup = savedForm;
       this.initializedUserUID = this.user.uid;
       this.formSubscription = savedForm.valueChanges.subscribe(() => {
         savedForm.get('eventLineGapSeconds').updateValueAndValidity({ emitEvent: false });
-        if (!this.isSaving) this.errorSaving = null;
+        if (!this.isSaving) {
+          this.errorSaving = null;
+          this.clearSaveNotice();
+        }
         this.refreshSectionSummaries();
       });
     }
@@ -674,6 +681,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
     this.isSaving = true;
     this.errorSaving = null;
+    this.clearSaveNotice();
     const form = this.userSettingsFormGroup;
     const submitted = Object.values(form.controls)
       .filter(control => control.enabled && control.dirty)
@@ -805,30 +813,23 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
       if (localeSyncResult === 'storage-unavailable') {
         this.localeReloadPending = false;
-        this.snackBar.open('Settings saved, but this browser could not apply the regional format.', undefined, {
-          duration: 5000,
-          verticalPosition: 'top',
-        });
+        this.showSaveNotice('Settings saved, but this browser could not apply the regional format.', 5000);
         this.hapticsService.warning();
         return;
       }
 
-      this.snackBar.open(
-        this.localeReloadPending
-          ? (form.dirty ? 'Settings saved. Save your remaining edits to apply the regional format.' : 'Settings saved. Applying regional format…')
-          : 'Settings saved.',
-        undefined,
-        { duration: 2000, verticalPosition: 'top' },
-      );
+      let notice = form.dirty ? 'Settings saved. New edits still need saving.' : 'Settings saved.';
+      if (this.localeReloadPending) {
+        notice = form.dirty
+          ? 'Settings saved. Save your remaining edits to apply the regional format.'
+          : 'Settings saved. Applying regional format…';
+      }
+      this.showSaveNotice(notice);
       this.hapticsService.success();
     } catch (e) {
       this.logger.error('[UserSettingsComponent] onSubmit FAILED. Error details:', e);
       if (this.destroyRef.destroyed || this.userSettingsFormGroup !== form) return;
       this.errorSaving = 'Changes could not be saved. Try again.';
-      this.snackBar.open('Could not update user', undefined, {
-        duration: 2000,
-        verticalPosition: 'top',
-      });
       this.hapticsService.error();
     } finally {
       this.isSaving = false;
@@ -836,6 +837,18 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       finishProgress();
       this.reloadLocaleWhenReady();
     }
+  }
+
+  private showSaveNotice(message: string, duration = 2000): void {
+    this.clearSaveNotice();
+    this.saveNotice.set(message);
+    this.saveNoticeTimer = setTimeout(() => this.clearSaveNotice(), duration);
+  }
+
+  private clearSaveNotice(): void {
+    clearTimeout(this.saveNoticeTimer);
+    this.saveNoticeTimer = undefined;
+    this.saveNotice.set(null);
   }
 
   validateAllFormFields(formGroup: UntypedFormGroup) {

@@ -1,4 +1,5 @@
-import { ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
+import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY } from '../shared/activity-identity-conflict';
+import { syntheticProviderFit } from '../../test-utils/provider-summary-recording';
 import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -429,6 +430,20 @@ describe('processWahooWorkoutQueueItem', () => {
     mocks.setEvent.mockRejectedValueOnce(error);
     await processWahooWorkoutQueueItem(queueItem);
     expect(mocks.failRevision).toHaveBeenCalledWith(queueItem, expect.any(String), error);
+  });
+
+  it('passes the original FIT and a review for the claimed Wahoo account to its failure transition', async () => {
+    const bytes = syntheticProviderFit();
+    const error = new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY);
+    mocks.downloadFIT.mockResolvedValueOnce(bytes);
+    mocks.setEvent.mockRejectedValueOnce(error);
+    await processWahooWorkoutQueueItem(queueItem);
+    expect(mocks.setEvent.mock.calls[0][8]).toMatchObject({ identityConflictSource: { bytes, format: 'fit' } });
+    expect(mocks.failRevision).toHaveBeenCalledExactlyOnceWith(queueItem, expect.any(String), error, expect.objectContaining({
+      uid: queueItem.firebaseUserID, fields: expect.objectContaining({ reviewReason: POSSIBLE_DUPLICATE_SUMMARY, reviewCaptureFormat: 'fit' }),
+    }));
+    expect(mocks.completeRevision).not.toHaveBeenCalled();
+    expect(mocks.retainWahooTrainingCompletion).not.toHaveBeenCalled();
   });
 
   it('sanitizes signed provider URLs before persisting retry errors', async () => {

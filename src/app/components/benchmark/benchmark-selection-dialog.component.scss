@@ -78,7 +78,7 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.2rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.7rem;
   font-weight: 600;
   line-height: 1;
@@ -107,7 +107,7 @@
 mat-list-option {
   margin-bottom: 0.5rem;
   padding: 0.5rem 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .selection-hint {
@@ -116,7 +116,7 @@ mat-list-option {
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   margin-top: 1rem;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -140,7 +140,7 @@ mat-list-option {
   flex-direction: column;
   align-items: center;
   padding: 0.75rem 1rem;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   min-width: 140px;
   text-align: center;
   border: 1px solid var(--role-color, var(--mat-sys-outline-variant));
@@ -189,7 +189,7 @@ mat-list-option {
 }
 
 .auto-align-note {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   font-size: 0.85em;
   opacity: 0.8;
 }

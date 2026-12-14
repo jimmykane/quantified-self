@@ -1,0 +1,59 @@
+@use 'breakpoints' as bp;
+
+/* ==========================================================================
+   Shared design tokens
+   Spacing, radius, motion, elevation and text-size primitives for every
+   component stylesheet. Colour and Material type roles stay on --mat-sys-*
+   and the app's --qs-theme-* / --qs-status-* overrides in styles.scss.
+   Plan and naming: docs/design-system.md
+   ========================================================================== */
+
+:root {
+  /* Spacing: 4px scale. 2px and 20px are kept as in-use half steps. */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Radius. Cards and glass panels keep --qs-glass-panel-radius (20px) in _panels.scss. */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+
+  /* Motion */
+  --motion-duration-short: 120ms;
+  --motion-duration-medium: 200ms;
+  --motion-easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Page widths. Focused pages (Settings, Connections, Assistant) share one centred column. */
+  --qs-page-width-focused: 800px;
+
+  /* Elevation beyond the flat card and overlay tokens in _panels.scss */
+  --qs-header-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+
+  /* Text: compact UI ladder shared from the Training workspace, one step smaller on phones. */
+  --qs-font-numeric: 'Barlow Condensed', sans-serif;
+  --qs-text-base: 15px;
+  --qs-text-body: 14px;
+  --qs-text-caption: 13px;
+  --qs-text-micro: 12px;
+  --qs-text-fine: 11px;
+}
+
+@media (max-width: bp.$bp-max-640) {
+  :root {
+    --qs-text-base: 14px;
+    --qs-text-body: 13px;
+    --qs-text-caption: 12px;
+    --qs-text-micro: 11px;
+    --qs-text-fine: 10px;
+  }
+}

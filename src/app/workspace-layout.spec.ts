@@ -20,7 +20,7 @@ describe('workspace layout', () => {
   it('defines a common 1440px, border-box route shell', () => {
     const styles = readFileSync(resolve(root, 'src/styles.scss'), 'utf8');
 
-    expect(styles).toMatch(/\.qs-workspace-page\s*\{[\s\S]*?box-sizing: border-box;[\s\S]*?width: 100%;[\s\S]*?max-width: var\(--qs-workspace-max-width\);[\s\S]*?padding: 24px var\(--qs-workspace-inline-padding\) 48px;/);
+    expect(styles).toMatch(/\.qs-workspace-page\s*\{[\s\S]*?box-sizing: border-box;[\s\S]*?width: 100%;[\s\S]*?max-width: var\(--qs-workspace-max-width\);[\s\S]*?padding: var\(--space-6\) var\(--qs-workspace-inline-padding\) var\(--space-12\);/);
     expect(styles).toContain('--qs-workspace-max-width: 1440px;');
     expect(styles).toContain('--qs-workspace-inline-padding: clamp(16px, 3vw, 40px);');
   });
@@ -28,7 +28,7 @@ describe('workspace layout', () => {
   it('uses compact workspace spacing at narrow widths and in short landscape viewports', () => {
     const styles = readFileSync(resolve(root, 'src/styles.scss'), 'utf8');
 
-    expect(styles).toMatch(/@media \(max-width: 720px\), \(max-width: bp\.\$bp-small-max\) and \(max-height: 480px\) and \(orientation: landscape\)\s*\{\s*\.qs-workspace-page\s*\{\s*padding-top: 12px;\s*padding-inline: 12px;/);
+    expect(styles).toMatch(/@media \(max-width: 720px\), \(max-width: bp\.\$bp-small-max\) and \(max-height: 480px\) and \(orientation: landscape\)\s*\{\s*\.qs-workspace-page\s*\{\s*padding-top: var\(--space-3\);\s*padding-inline: var\(--space-3\);/);
   });
 
   it.each(workspaceRoots)('uses the shared shell for %s', (_name, file, className) => {

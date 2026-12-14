@@ -75,6 +75,7 @@
                 @if (fullscreenPending()) { <mat-spinner diameter="24"></mat-spinner> } @else { <mat-icon>{{ poincareFullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon> }
               </button>
             }
+            <app-event-chart-export-actions [capture]="capturePoincareForExport"></app-event-chart-export-actions>
             </div>
           </div>
           @if (poincareFullscreen()) {
@@ -102,9 +103,19 @@
           @if (poincareSampled()) { <p class="rr-note">Dense points are sampled for display across each recording. Pair counts and saved statistics remain complete.</p> }
           </section>
         } @else {
-        <div class="rr-plot-heading"><h3>R–R intervals</h3><div class="rr-marker-legend"><span><i [style.backgroundColor]="artifactColor()"></i>Artifact</span><span><i class="rr-ectopic-key"></i>Suspected pair</span></div></div>
+        <div class="rr-plot-heading">
+          <h3>R–R intervals</h3>
+          <div class="rr-marker-legend"><span><i [style.backgroundColor]="artifactColor()"></i>Artifact</span><span><i class="rr-ectopic-key"></i>Suspected pair</span></div>
+          <app-event-chart-export-actions [capture]="captureIntervalsForExport"></app-event-chart-export-actions>
+        </div>
         <div #rrChart class="rr-chart" role="img" aria-label="R–R intervals by elapsed time and recording, with artifact dots and suspected ectopic-pair rings"></div>
-        <div class="rr-plot-heading"><h3>DFA α1</h3><span class="rr-secondary">Guides 0.75 and 0.50</span></div>
+        <div class="rr-plot-heading">
+          <h3>DFA α1</h3>
+          <span class="rr-secondary">Guides 0.75 and 0.50</span>
+          @if (hasDFA()) {
+          <app-event-chart-export-actions [capture]="captureDfaForExport"></app-event-chart-export-actions>
+          }
+        </div>
         <div #dfaChart class="rr-chart rr-dfa-chart" role="img" aria-label="Rolling DFA alpha one by elapsed time and recording; unavailable windows remain gaps"></div>
         @if (!hasDFA()) { <p class="rr-note">No complete, sufficiently clean DFA windows are available.</p> }
         <p class="rr-note">Elapsed time from the first plotted recording; original start offsets and gaps are preserved. Statistics describe each full recording.</p>

@@ -148,13 +148,19 @@ keep their continuation/status-only guards; no monitoring resources, thresholds 
 
 COROS's #600 upload-copy mappings use these same workers, destination labels and committed outcomes.
 This includes Fitness Equipment / Strength Training (`4/20`) to Training / Strength Training (`10/20`).
-Coverage is unchanged when Snorkeling, Diving, Ice Skating, Indoor Rowing, Strength Training and single-session
+Coverage is unchanged when Snorkeling, Diving, Ice Skating, Mobility, Indoor Rowing, Strength Training and single-session
 Multisport permit GPS-less files and Fishing uses the existing GPS Cardio conversion; Sailing and
 Fishing retain their GPS requirement. Other fitness sub-types and true multi-session
 recordings remain outside these fallbacks. A mapping INFO is not provider acceptance or delivery. Confirm
 status `2` and the guarded success write, not the preparation log or task ACK.
 Already accepted uploads remain status-only; this change adds no probe, metric or
 alert-policy dimension and does not authorize replaying old failed records.
+
+### COROS automatic Generic fallback (#1135)
+
+Coverage is **covered/unchanged**. The COROS worker commits the Generic selection as an existing `retry`, not `provider_pending` or `delivered`. A future due marker keeps the restart out of eligible backlog without treating it as an accepted upload. Accepted Generic attempts reuse the existing status-only `provider_pending` and overdue-poll checks. Only guarded finalization can emit `delivered`; terminal failures and uncertainty retain the existing DLQ/reconciliation outcomes. The dispatcher, probes, queue/lease and retry limits, monitoring filters, labels, charts and alert thresholds do not change.
+
+The best-effort `[COROSActivityUpload] Generic fallback.` INFO has only a version, bounded original FIT sport/sub-sport codes, a fixed rejection class and a fixed result (`selected`, `delivered`, `duplicate`, `rejected`, `reconciliation_required` or `failed`). It contains no account, workout, request/upload or file identifiers, locations, hashes, credentials or provider response bodies. It is not a new metric or alert and does not change the separate original-category WARNING. `selected` is authorization for a queued retry, not a provider acknowledgement or proof of delivery. Use the existing operational signals and the [separate release and rollback checks](coros-integration.md#automatic-generic-retry-after-confirmed-processing-failure-1135).
 
 COROS's outgoing zero-byte Event `data` / Lap `total_cycles` definition repair has
 the same **covered/unchanged** monitoring scope. Its count-only INFO log describes
@@ -212,8 +218,9 @@ distinct workouts. A warning can remain open after the upload recovers.
 Google's log-metric labels are not supported in documentation templates, so the
 email uses documented `log.extracted_label` variables, not `metric.label` guesses.
 The notification includes both codes and investigation/count-dashboard links.
-Review a representative original and verify a mapping before adding one; no blanket
-Generic fallback is enabled. Existing delivery/retry/DLQ policies remain unchanged.
+Review a representative original and verify a mapping before adding one; this diagnostic
+does not select a fallback. The separately guarded #1135 path uses exact terminal
+evidence, not a sport alert. Existing delivery/retry/DLQ policies remain unchanged.
 
 Coverage is **extended** by one metric, one policy and one dashboard chart. Unit and
 offline provisioning tests cover field bounds/privacy, asynchronous original-code

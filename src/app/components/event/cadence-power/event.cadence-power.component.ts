@@ -1,3 +1,5 @@
+import { EventChartExportActionsComponent } from '../chart-export/event-chart-export-actions.component';
+import { applyChartExportLegend, type ChartExportSnapshot } from '../../../services/event-chart-export.service';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   AfterViewInit,
@@ -56,13 +58,14 @@ const CADENCE_SYMBOLS = ['circle', 'diamond', 'triangle', 'rect', 'roundRect'];
   styleUrls: ['./event.cadence-power.component.css', '../performance-charts/performance-chart-header.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [NgTemplateOutlet],
+  imports: [EventChartExportActionsComponent, NgTemplateOutlet],
 })
 export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activities: ActivityInterface[] = [];
   @Input() darkTheme = false;
   @Input() useAnimations = false;
   @Input() isMerge = false;
+  @Input() chartExportEnabled = false;
   @Input() headerActions: TemplateRef<unknown> | null = null;
   @Input() mobileTapFeedbackOptions?: EChartsMobileTapFeedbackOptions | null;
 
@@ -141,8 +144,24 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     this.chartHost.scheduleResize();
   }
 
-  private buildChartOption(cadencePowerSeries: PerformanceCurveCadencePowerSeries[]): ChartOption {
-    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, this.isMobile);
+  readonly captureChartForExport = (): ChartExportSnapshot | null => {
+    const chart = this.chartHost.getChart();
+    if (!chart) return null;
+    const series = this.performanceCurveDataService.buildCadencePowerSeries(this.activities, {
+      isMerge: this.isMerge,
+      maxPointsPerSeries: 1500,
+    });
+    if (!series.length) return null;
+    const option = this.buildChartOption(series, false);
+    return {
+      title: 'Cadence vs Power',
+      darkTheme: this.darkTheme,
+      option: applyChartExportLegend(option, chart),
+    };
+  };
+
+  private buildChartOption(cadencePowerSeries: PerformanceCurveCadencePowerSeries[], isMobile = this.isMobile): ChartOption {
+    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const darkTheme = chartStyle.darkTheme;
     const textColor = chartStyle.textColor;
     const axisColor = chartStyle.axisColor;
@@ -164,7 +183,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     const cadencePoints = cadencePowerSeries.flatMap((seriesEntry) => seriesEntry.points);
     const cadenceValues = cadencePoints.map((point) => point.cadence);
     const powerValues = cadencePoints.map((point) => point.power);
-    const cadenceAxisConfig = this.buildCadenceAxisConfig(cadenceValues);
+    const cadenceAxisConfig = this.buildCadenceAxisConfig(cadenceValues, isMobile);
     const [powerMin, powerMax] = calculateEventEChartsAxisRange(powerValues, {
       minFloor: 0,
       fallbackMin: 100,
@@ -185,7 +204,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
           cadence: point.cadence,
           power: point.power,
           density: point.density,
-          symbolSize: this.resolveCadencePointSymbolSize(point.density),
+          symbolSize: this.resolveCadencePointSymbolSize(point.density, isMobile),
           itemStyle: {
             color: this.getCadencePointColor(baseColor, point.density, darkTheme),
           },
@@ -217,14 +236,14 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
         textStyle: {
           color: textColor,
           fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
-          fontSize: this.isMobile ? 12 : 13,
+          fontSize: isMobile ? 12 : 13,
         },
       },
       grid: {
         left: 0,
-        right: this.isMobile ? 6 : 4,
+        right: isMobile ? 6 : 4,
         top: singleActivity ? 0 : 18,
-        bottom: this.isMobile ? 8 : 4,
+        bottom: isMobile ? 8 : 4,
         outerBoundsMode: 'same',
         outerBoundsContain: 'axisLabel',
       },
@@ -235,7 +254,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
         interval: cadenceAxisConfig.interval,
         name: 'Cadence',
         nameLocation: 'middle',
-        nameGap: this.isMobile ? 26 : 30,
+        nameGap: isMobile ? 26 : 30,
         nameTextStyle: {
           color: textColor,
           fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
@@ -258,7 +277,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
         max: powerMax,
         name: 'Power',
         nameLocation: 'middle',
-        nameGap: this.isMobile ? 34 : 40,
+        nameGap: isMobile ? 34 : 40,
         nameTextStyle: {
           color: textColor,
           fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
@@ -276,9 +295,9 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
       },
       tooltip: {
         trigger: 'item',
-        triggerOn: resolveEChartsTooltipTriggerOn(true, this.isMobile),
+        triggerOn: resolveEChartsTooltipTriggerOn(true, isMobile),
         renderMode: 'html',
-        ...resolveEChartsTooltipSurfaceConfig(this.isMobile),
+        ...resolveEChartsTooltipSurfaceConfig(isMobile),
         extraCssText: tooltipExtraCssText,
         backgroundColor: chartStyle.tooltipBackgroundColor,
         borderColor: chartStyle.tooltipBorderColor,
@@ -345,9 +364,9 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     return toFiniteEventEChartsNumber(value[index]);
   }
 
-  private resolveCadencePointSymbolSize(density: number): number {
+  private resolveCadencePointSymbolSize(density: number, isMobile = this.isMobile): number {
     const resolvedDensity = Number.isFinite(density) ? density : 0.2;
-    return this.isMobile
+    return isMobile
       ? 3 + resolvedDensity * 2.5
       : 4 + resolvedDensity * 3.5;
   }
@@ -406,7 +425,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     };
   }
 
-  private buildCadenceAxisConfig(values: number[]): { min: number; max: number; interval: number } {
+  private buildCadenceAxisConfig(values: number[], isMobile = this.isMobile): { min: number; max: number; interval: number } {
     const validValues = values.filter((value) => Number.isFinite(value));
     if (!validValues.length) {
       return { min: 60, max: 110, interval: 10 };
@@ -422,7 +441,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     }
 
     const range = snappedMax - snappedMin;
-    const targetTicks = this.isMobile ? 6 : 10;
+    const targetTicks = isMobile ? 6 : 10;
     const baseInterval = Math.max(5, Math.ceil((range / targetTicks) / 5) * 5);
     const interval = this.selectCadenceInterval(range, Math.min(20, baseInterval), targetTicks);
 

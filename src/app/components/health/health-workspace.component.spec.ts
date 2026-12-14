@@ -71,6 +71,7 @@ import {
 } from '../../helpers/health-workspace.helper';
 import { ServiceSourceIconComponent } from '../event-summary/service-source-icon/service-source-icon.component';
 import { HealthMetricChartComponent } from './health-metric-chart.component';
+import type { HrvStabilityChartWindow } from '../../helpers/hrv-stability.helper';
 import { HealthWorkspaceComponent } from './health-workspace.component';
 import { HealthCategoryOverviewComponent } from './health-category-overview.component';
 import { EventEmitter, Output } from '@angular/core';
@@ -171,6 +172,7 @@ class HealthMetricChartStubComponent {
   @Input() darkTheme = false;
   @Input() unitSettings: UserUnitSettingsInterface | null = null;
   @Input() chartStatuses: Readonly<Record<string, unknown>> = {};
+  @Input() stabilityWindow: HrvStabilityChartWindow | null = null;
 }
 
 const testNowMs = Date.UTC(2026, 8, 14, 12);
@@ -1658,6 +1660,24 @@ describe('HealthWorkspaceComponent', () => {
       observationDayCount: 60, normalRange: expect.any(Object),
     });
     expect(component.selectedHrvChartStatuses()[series[0].id].pointStatuses.every(point => point.normalRange !== null)).toBe(true);
+  });
+
+  it('passes incomplete nightly HRV reads through to the detail chart', async () => {
+    await createComponent(undefined, '30d', {}, HEALTH_METRIC_IDS.HeartRateVariability);
+    const chart = fixture.debugElement.query(By.directive(HealthMetricChartStubComponent))
+      .componentInstance as HealthMetricChartStubComponent;
+    expect(chart.stabilityWindow?.readComplete).toBe(true);
+
+    const load = component.selectedHealthLoad()!;
+    component.selectedHealthLoad.set({
+      ...load,
+      limitReached: 'source_records',
+      result: { ...load.result, pageInfo: { ...load.result.pageInfo, sourceRecordAggregateComplete: false } },
+    });
+    fixture.detectChanges();
+
+    expect(chart.series.length).toBeGreaterThan(0);
+    expect(chart.stabilityWindow?.readComplete).toBe(false);
   });
 
   it('restores account preferences and records metric switches in the URL while keeping the range account-owned', async () => {

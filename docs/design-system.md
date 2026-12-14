@@ -1,0 +1,190 @@
+# Design system and design tokens
+
+The goal: a redesign mostly means changing token values, not editing hundreds of component stylesheets. This page
+records where the styles stand today, the token layer we are moving to, and the order of the migration.
+
+The visual reference is the **Quantified Self design system** artifact on claude.ai
+(`https://claude.ai/artifact/4qKJuB7qMswTVrkD3ZYt2v`, private to the owner until shared). It is built from this
+repository at `develop@857962558`. Its token names match the CSS custom properties in the code, so designs made from
+it use the same variables as the app. Code stays the source of truth: when a token changes here, refresh the artifact.
+
+## Current state (audit, 2026-12-12)
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Colour | Mostly tokenized | ~2,600 `var(--mat-sys-*)` uses. M3 palettes in `src/styles/_theme-colors-{light,dark}.scss`; app overrides in the `:root` and `.dark-theme` blocks of `src/styles.scss`; `--mat-sys-primary` aliases `--qs-theme-primary`. |
+| Colour leaks | Small | ~80 hex and ~110 `rgba()` literals in `src/app/**/*.scss` (18 files contain hex). |
+| Typography | Partly tokenized | ~600 uses of `--mat-sys-{body,title,label,headline}-*`, but there are still many raw sizes (`18px` ×54, `20px` ×45, `0.78rem`, `0.82rem`, …) and off-scale weights (650, 750, 550). |
+| Spacing | Not tokenized | ~5,600 `px` literals. The most common gaps are 8, 12, 16, 4, 10, 6 and 2px, mixed with rem equivalents. |
+| Radius | Not tokenized | 8px ×52, 12px ×48, 999px ×36, 16px ×22, plus 10/14/6px outliers. Only the glass panel (`--qs-glass-panel-radius`) and overlay sections have tokens. |
+| Elevation | Mostly flat | `--qs-card-shadow: none` and `--qs-overlay-shadow`, plus a few literal shadows (`.app-header-card` and others). |
+| Motion | Not tokenized | `0.2s ease` ×19, plus 120/140/160/180ms variants. |
+| Feature-local token sets | Drifting | `--training-inter-*`, `--training-card-*`, `--plan-calendar-*`, `--calendar-*`, `--hero-*` and `--summary-*` are defined in their own components. |
+
+## Target token layer
+
+Add `src/styles/_tokens.scss`, loaded once from `src/styles.scss` before any component styles. It emits plain CSS
+custom properties on `:root` and `.dark-theme` only: no mixins, no utility classes. These are the names (all
+values in the artifact):
+
+- **Colour:** keep `--mat-sys-*` as the UI colour API. App semantics stay in `--qs-theme-*`, `--qs-status-*`,
+  `--qs-overlay-*` and `--qs-glass-panel-*`.
+- **Sport colours:** these are owned by TypeScript in `src/app/services/color/app.activity-type-group.colors.ts`,
+  because ECharts and maps consume them as strings. That map has more groups than the CSS (walking, mountain biking,
+  skating, aerial, motorized, adaptive). The `--gradient-*` variables in `src/styles.scss` currently have no
+  consumers. Don't add a second copy of the sport colours in CSS: either remove the dead gradients or generate them
+  from the TypeScript map.
+- **Spacing:** `--space-0-5` (2px), `--space-1` (4), `--space-2` (8), `--space-3` (12), `--space-4` (16), `--space-5`
+  (20), `--space-6` (24), `--space-8` (32), `--space-12` (48). The 6px and 10px steps are off-scale: fold them into
+  neighbours as each area migrates.
+- **Radius:** `--radius-xs` (4), `--radius-sm` (8), `--radius-md` (12), `--radius-lg` (16), `--qs-glass-panel-radius`
+  (20), `--radius-pill` (999px), `--radius-circle` (50%).
+- **Elevation:** `--qs-card-shadow`, `--qs-overlay-shadow`, `--qs-header-card-shadow`.
+- **Motion:** `--motion-duration-short` (120ms), `--motion-duration-medium` (200ms), `--motion-easing-standard`
+  (`cubic-bezier(0.4, 0, 0.2, 1)`). The design-system artifact has no motion family, so these are documented in its
+  README only.
+- **Type:** keep the `--mat-sys-*` type roles. Promote the Training ladder to shared `--qs-text-{base,body,caption,micro,fine}`
+  sizes (15/14/13/12/11px, one step smaller on phones). Set numerals through `--qs-font-numeric` (Barlow Condensed).
+
+Feature-local variables may remain for layout values that belong to one component (chart canvas heights, calendar
+column gaps), but they must reference the shared tokens rather than literals.
+
+## Migration order
+
+Each step is a separate, reviewable change that must not shift visible pixels unless the step says so. Verify each in
+light and dark, at 320px, phone and desktop widths (see the [verification matrix](../.agent/rules/verify-changes-with-tests.md)).
+
+1. **Add `_tokens.scss`** with the values above and wire it into `src/styles.scss`. No consumers yet, no visual change.
+   *Done.* `src/styles/_tokens.scss` is loaded before the shared partials, and the compiled global CSS gained only the
+   new `:root` block. `src/styles/tokens.spec.ts` (Node project) pins the names, values, the phone text step at
+   `$bp-max-640` and the load order. When a token is added or changed, update that spec and this page together.
+2. **Shared styles first:** convert `src/styles.scss` and `src/styles/*.scss` (panels, forms, segmented buttons, table
+   controls, search, dashboard charts) to the tokens.
+   *Done for exact matches.* Spacing properties (`gap`, `padding*`, `margin*`), `border-radius` and `transition` now use
+   tokens wherever the literal px, percentage or duration equals a token. After substituting token values, the compiled
+   global CSS and the CSS of every component that uses `_table-controls` or `_table-filters` are identical to before
+   (the only textual difference is `0.2s` → `200ms`). Left as literals on purpose: rem values (they scale with the
+   user's font size, unlike px tokens), off-scale px (6, 10, 14, 40px), the 20px segmented-group radius, negative
+   margins and values inside Sass math. Fold those only in a change that accepts a visual difference.
+3. **Colour leaks:** replace the remaining hex and `rgba()` literals in `src/app` with `--mat-sys-*` or `--qs-*`.
+   This includes the dark-theme `rgba(255, 255, 255, 0.1)` borders, which equal `--mat-sys-outline-variant`.
+   *Done for neutrals and broken references* (11 component stylesheets):
+   - **No visual change:** unused fallbacks in `var(--mat-sys-*, <literal>)` were dropped, because every
+     `--mat-sys-*` colour is always defined. Light/dark literal pairs that equal one token now use that token.
+   - **Dark-mode fixes:** `--qs-secondary-text-color`, `--qs-border-color`, `--warn-color` and `--mat-sys-state-hover`
+     were never defined, so their black-alpha fallbacks rendered in both themes (dark Routes text and borders were
+     near-invisible). They now use `--mat-sys-on-surface-variant`, `--mat-sys-outline-variant`, `--mat-sys-error` and
+     `--mat-sys-surface-container-low`.
+   - **Bug fix:** `rgba(var(--mat-sys-*-rgb), a)` tints in admin queue stats and the changelog never rendered (no `-rgb`
+     variables exist). They are now `color-mix(in srgb, var(--mat-sys-*) a%, transparent)`, so those badges and
+     header tints appear for the first time.
+   - **Small shifts:** admin text greys (#333, #666, #6b7280 and white at .6–.9) use `--mat-sys-on-surface` or
+     `-variant`; hairlines at .05–.12 use `--mat-sys-outline-variant`; tints at .02–.1 use the surface-container steps.
+     A computed-style A/B of the public Policies and Pricing pages showed only the dark Policies avatar moving from
+     .10 to .08 alpha.
+
+   Intentionally left as literals: the benchmark grade scale (#11dd55/#4caf50/#ffaa00/#ff3333), partner brand colours
+   (Google, Facebook), Pro and Basic badge gradients, pricing tier accents (#607d8b/#9e9e9e/#3f51b5), the
+   grace-period banner's warning palette, `#000` in masks, shadows, white icons on coloured route badges, the opaque
+   route-detail sticky table header, and muted `#999`/.4–.5 text (there is no disabled-text token yet). Each of these
+   needs a design decision, not a mechanical swap.
+4. **Feature areas, one per change:** Training, Calendar, Dashboard and event views, Settings, then public pages.
+   Fold the local token sets into the shared ones.
+   *Training done* (`src/app/components/training/` and `shared/training-summary/`, 15 stylesheets).
+   - Inside the workspace `:host`, `--training-inter-*-font-size` and `--training-numeric-font-family` are now aliases
+     of `--qs-text-*` and `--qs-font-numeric`. The workspace's own 640px phone override was removed, because the
+     shared tokens step down at the same breakpoint.
+   - 198 exact-match spacing, radius and transition literals use tokens. After substituting token values, the compiled
+     CSS is identical, apart from one simplification: `var(--mat-sys-corner-full, 999px)` → `var(--radius-pill)`.
+     `--mat-sys-corner-full` is never defined, so the 999px fallback was always what rendered.
+   - Not changed: `--training-card-*` sizes (rem, Training-specific), the public explorer preview's fixed
+     `--training-*` values (it has no phone step), and the literal fallbacks in `var(--training-inter-*, <px>)` used by
+     shared summary components outside Training. Switching those fallbacks to `--qs-text-*` would add the phone step
+     on other pages, which is a visual change.
+   - MCP impact: none. This is a style-only change with no stored data, user actions, routes, MCP tools or public
+     contracts involved.
+
+   *Calendar done* (`src/app/components/calendar/**` and `plans/plan-schedule-calendar`, 14 stylesheets).
+   - 158 exact-match spacing, radius and transition literals use tokens.
+   - `--calendar-volume-stats-column-gap` now points at `--space-2` (day details) and `--space-3` (volume list).
+   - After substituting token values, all 13 compiled stylesheets are byte-identical to before.
+   - `--plan-calendar-weekend-tint` stays: it's a mix percentage, not a token.
+   - MCP impact: none. This is style-only, with no planning data, actions or contracts involved.
+
+   *Dashboard and event views done.*
+   - Scope: 25 stylesheets under `dashboard/`, `summaries/`, `charts/`, `header-stats/`, `event/`, `event-table/`,
+     `event-search/`, `event-summary/`, `event-actions/` and `event-tags/`.
+   - 200 exact-match spacing, radius and transition literals use tokens, some inside fallbacks of local variables such
+     as `--event-section-header-padding`.
+   - After substituting token values, the compiled CSS is identical. The only textual differences are `0.2s` →
+     `200ms`.
+   - The public homepage dashboard preview waits for the public-pages step.
+
+   *Settings done.*
+   - Scope: the `user`, `user-settings`, `push-notification-settings` and `notification-device-controls` stylesheets,
+     plus the Training load and workout power settings panels.
+   - 59 exact-match literals use tokens. After substituting token values, the compiled CSS is byte-identical.
+   - MCP impact: none. This is style-only, with no settings data, actions or contracts involved.
+
+   *Public pages done* (plus the benchmark report).
+   - Scope: 38 stylesheets under `home/`, `public-seo/`, `public-footer/`, `public-pricing/`, `pricing/`, `policies/`,
+     `features/`, `help/`, `whats-new/`, `not-found/`, `maintenance/`, `login/`, `tools/` and `benchmark/`.
+   - 266 exact-match literals use tokens. After substituting token values, the compiled CSS is identical. The only
+     textual differences are `0.2s` → `200ms`.
+   - No public copy, routes, metadata or sitemap entries changed, so the SEO and prerender contracts are unaffected.
+   - Component styles grow slightly, because `var(--space-3)` is longer than `12px`. They are only under the 6kb
+     `anyComponentStyle` warning budget, which many files already exceed, and there is no error budget for component
+     styles.
+
+   Remaining literals after step 4 are the deliberate exceptions listed above (rem values, off-scale px, Sass math,
+   design-decision colours) and any area outside these folders. Find them with
+   `grep -rnE "\b(2|4|8|12|16|20|24|32|48)px\b" src/app --include='*.scss'`.
+5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
+   rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
+   *Done* as a ratchet, without a new dependency. `src/styles/design-token-guardrail.spec.ts` (Node project, runs with
+   the ordinary frontend unit tests in CI) counts two things per stylesheet under `src/app`, `src/styles` and
+   `src/styles.scss`:
+   - **Literals a token already covers:** spacing values of 2/4/8/12/16/20/24/32/48px, radii of 4/8/12/16/999px and
+     50%, and transition durations of 0.2s/200ms/120ms.
+   - **Hardcoded colours:** hex values and `rgb()`/`rgba()` with numbers.
+
+   It ignores comments, custom-property declarations, negative values and Sass math or interpolation. The counts are
+   compared with `src/styles/design-token-baseline.json`:
+   - A file that goes above its baseline fails, so new code must use tokens.
+   - A file that goes below fails until the baseline is lowered, so improvements are locked in.
+   - Migrated files are at 0 literals, so in practice they can't regress.
+
+   After deliberately removing literals, or adding an approved exception, regenerate the baseline with
+   `UPDATE_DESIGN_TOKEN_BASELINE=1 npx vitest run --project=helpers-node src/styles/design-token-guardrail.spec.ts`,
+   and review the JSON diff in the PR.
+
+   Starting baseline (2026-12-13): 172 files, 1,447 token-covered literals and 439 colours. Most remaining literals are
+   in areas not yet migrated (Plans, Assistant, Services, Onboarding, admin and the plain `.css` component files),
+   and many colours are the palette definitions in `src/styles/_theme-colors-*.scss` and `src/styles.scss`.
+   **Bundle budget.** Angular compiles component styles into each component's JavaScript, so they count toward the
+   `allScript` budget, not a style budget. A token reference is longer than the literal it replaces (for example
+   `var(--space-3)` instead of `12px`), and minification keeps both, so step 4 added about 11 kB of unminified
+   component CSS. The beta build measured 4.90 kB above the former 15.38 MB total-script cap, so the matching
+   beta/production `allScript` error caps are now 15.39 MB. The 1474 kB initial cap and the warning caps are unchanged.
+   Later migrations of other areas will add bytes in the same way. Measure them with a beta build before pushing.
+6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
+   Mock it up in the design-system artifact first.
+
+## Page layout: focused pages
+
+Settings, Connections (`/services`) and Assistant use one centred column, `--qs-page-width-focused` (800px), with 24px (`--space-6`) top spacing and the shared page title style: `--mat-sys-headline-small`, weight 600, line height 1.2, matching `<app-page-header>`. Before this, the three pages used 800, 760 and 920px columns and 24, 32 and 28px titles, so the title jumped between them.
+
+- Settings uses `<app-page-header>` directly.
+- Connections keeps its own header element because its subtitle is long and `<app-page-header>` keeps subtitles on one line, but it copies the same title and subtitle styles.
+- Assistant keeps its header row with actions; only the column width, top spacing and title size changed.
+- Workspace pages (Training, Activities, Calendar, Dashboard) already share the `qs-workspace-page` shell and are unchanged. Public pages (Help, Integrations, Tools) are a separate decision.
+
+New focused pages should use `max-width: var(--qs-page-width-focused); margin: 0 auto;` and `<app-page-header>`.
+
+## Known contrast gaps (kept as-is for now)
+
+- White on `--qs-theme-primary` in light (#2196f3) is 3.1:1. That passes only for large or bold text.
+- `--mat-sys-on-primary` in dark (#163440 on #607d8b) is 3.0:1. Prefer `--qs-theme-on-primary` on dark primary fills.
+- `--mat-sys-outline-variant` is about 1.3:1 and is decorative only. Use `--mat-sys-outline` for control boundaries.
+
+Decide fixes for these as part of step 6, not during a token-only migration.

@@ -7,7 +7,7 @@
 
 .benchmark-dialog-content {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   width: 100%;
   min-width: 0;
   min-height: 0;
@@ -28,13 +28,13 @@
 .dialog-controls {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .dialog-field {
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -57,7 +57,7 @@
 
 .event-picker {
   display: grid;
-  gap: 24px;
+  gap: var(--space-6);
   min-width: 0;
 }
 
@@ -69,7 +69,7 @@
 .event-picker-section {
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -77,7 +77,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .event-picker-heading > div {
@@ -105,7 +105,7 @@
   display: grid;
   grid-template-columns: 1fr;
   align-items: end;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .event-date-filter {
@@ -114,7 +114,7 @@
 
 .event-sort-control {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -129,7 +129,7 @@
 
 .event-eligibility-note {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   color: var(--mat-sys-on-surface-variant);
   font-size: 12px;
   line-height: 1.35;
@@ -167,8 +167,8 @@
 
 .event-option {
   min-width: 0;
-  padding-inline: 8px;
-  border-radius: 8px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
 }
 
 .event-option-selected {
@@ -178,7 +178,7 @@
 .event-selection-preview {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 12px;
+  gap: var(--space-3);
   color: var(--mat-sys-on-surface);
   font-size: 13px;
   line-height: 1.35;
@@ -187,7 +187,7 @@
 .event-selection-block {
   display: grid;
   align-content: start;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -213,12 +213,12 @@
 
 .event-suggestions-status mat-spinner {
   flex: 0 0 22px;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .event-suggestions-status-copy {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .event-suggestions-status-copy p {
@@ -250,7 +250,7 @@ mat-dialog-actions mat-spinner {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 72px;
 }
 
@@ -261,7 +261,7 @@ mat-dialog-actions mat-spinner {
 @media (max-width: 680px) {
   .dialog-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .dialog-field .benchmark-segmented-control {
@@ -299,7 +299,7 @@ mat-dialog-actions mat-spinner {
   mat-dialog-actions {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 0 8px;
+    gap: 0 var(--space-2);
     justify-content: stretch;
   }
 

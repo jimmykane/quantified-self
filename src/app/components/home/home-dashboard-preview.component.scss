@@ -64,7 +64,7 @@
   height: 58px;
   overflow: hidden;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--mat-sys-surface-container-lowest);
 }
 
@@ -89,7 +89,7 @@
   height: 180px;
   overflow: hidden;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--mat-sys-surface-container-lowest);
 }
 
@@ -145,7 +145,7 @@
   place-items: center;
   box-sizing: border-box;
   border: 2px solid var(--cluster-stroke);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 
 .dashboard-preview__cluster {
@@ -208,7 +208,7 @@
   position: absolute;
   right: 0.45rem;
   bottom: 0.35rem;
-  padding-top: 2px;
+  padding-top: var(--space-0-5);
   border-top: 2px solid var(--mat-sys-on-surface-variant);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.55rem;

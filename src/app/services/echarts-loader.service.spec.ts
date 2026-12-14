@@ -32,6 +32,7 @@ const echartsModulesMock = vi.hoisted(() => ({
   dataZoomComponent: { component: 'dataZoom' },
   brushComponent: { component: 'brush' },
   canvasRenderer: { renderer: 'canvas' },
+  svgRenderer: { renderer: 'svg' },
   labelLayout: { feature: 'labelLayout' },
 }));
 
@@ -69,6 +70,7 @@ vi.mock('echarts/components', () => ({
 
 vi.mock('echarts/renderers', () => ({
   CanvasRenderer: echartsModulesMock.canvasRenderer,
+  SVGRenderer: echartsModulesMock.svgRenderer,
 }));
 
 vi.mock('echarts/features', () => ({
@@ -235,6 +237,19 @@ describe('EChartsLoaderService', () => {
       useDirtyRect: false,
     });
     expect(initialized).toBe(chart);
+  });
+
+  it('registers SVG only when requested and shares registration between exports', async () => {
+    const container = document.createElement('div');
+    const options = { renderer: 'svg', ssr: true, width: 1200, height: 480 } as const;
+
+    await service.load();
+    expect(echartsCoreMock.use).toHaveBeenCalledTimes(1);
+
+    await Promise.all([service.init(container, 'dark', options), service.init(container, undefined, options)]);
+    expect(echartsCoreMock.use).toHaveBeenCalledTimes(2);
+    expect(echartsCoreMock.use).toHaveBeenLastCalledWith(echartsModulesMock.svgRenderer);
+    expect(echartsCoreMock.init).toHaveBeenCalledWith(container, 'dark', { useDirtyRect: false, ...options });
   });
 
   it('should initialize chart instance with default app theme when theme is not provided', async () => {

@@ -22,12 +22,14 @@ npm run firebase -- emulators:start --project demo-qs-mobile \
   --export-on-exit="$state_dir/firebase"
 ```
 
-In another Node 22 terminal, create a synthetic account and upload the sample GPX route.
+In another Node 22 terminal, create a synthetic account and upload the sample GPX route. The optional
+`--login-file` flag saves the sign-in details to a new private file outside any checkout. Choose a fresh
+filename if you seed a second account.
 
 ```sh
 state_dir="$HOME/.local/share/quantified-self/android-poc"
 umask 077
-node tools/android/seed.mjs --smoke > "$state_dir/demo-login.txt"
+node tools/android/seed.mjs --smoke --login-file "$state_dir/demo-login.txt"
 npm run firebase -- emulators:export "$state_dir/firebase" --project demo-qs-mobile --config firebase.android-demo.json --force
 ```
 
@@ -217,7 +219,15 @@ This command uses `~/.config/quantified-self/android-release/release.env` for th
 
 The command uses the phone's installed version code to choose a higher one, with `QS_RELEASE_VERSION_CODE` as a minimum. It verifies the APK locally, updates the existing installation in place, verifies the installed version, and opens it. If more than one device is connected, add `-- --device <serial>`. Use the separate distribution build for a first install or an APK intended for testers.
 
-The existing Firebase app registration and signing certificate are reused on each update. The branded startup screen shows device verification in progress. If verification fails or startup stalls, the same surface shows **Retry**. The app attempts verification again and resumes a valid saved sign-in session when verification succeeds.
+The existing Firebase app registration and signing certificate are reused on each update. One branded startup screen
+stays visible through device verification, session restore, and the first route render. The metrics appear after a brief
+wait, followed by **Starting Quantified Self…** on slower launches. If verification, account loading, or the first
+route fails during startup, the screen shows **Retry** below the same wordmark. Retrying starts verification again
+and the app resumes a valid saved sign-in session.
+
+The Android entry point moves the initial screen outside the Angular root before bootstrapping. The shell renders
+account and route recovery inside that screen and removes it when the first route is ready. The metrics stay
+attached throughout pending startup so their animation clock continues across bootstrap.
 
 ## Build a signed distribution APK
 
@@ -282,6 +292,24 @@ For the first hosted build, verify Google sign-in, session restore, Dashboard, A
 and a protected deployed Functions request. Email and provider callbacks need App Links associations for the
 distribution package and signer. Android's notification self-test also requires the backend to recognize the
 distribution Firebase app ID. Track the Play signing and upload work in the [Play release ticket draft](android-play-release-ticket.md).
+
+## Verify the signed APK before distribution
+
+Run the smoke test on a physical Android phone before distributing a signed APK. Start with the previous
+signed release installed and a test account signed in. Use `android:update` for routine local update testing.
+For distribution, test the exact APK you plan to upload or share. Build it from a clean checkout with a
+version code above the last distributed build. The distribution build accepts `--install --device <serial>`
+to test the APK it creates. If the candidate already exists, [verify its signature and version](#pr-apks-and-play-release)
+and install it with `adb -s <serial> install -r <path-to-apk>` to preserve the saved session.
+
+1. Confirm the upgrade succeeds in place and the app opens. Fully close the app and reopen it from the launcher.
+2. Confirm device verification completes and the app restores the signed-in session.
+3. While online, load Dashboard, open Activities, and open an existing activity with a chart.
+4. If the release changes App Links, Back navigation, or push notifications, exercise the affected path too.
+
+Record the Git commit, version code and APK SHA-256 from `android-build/artifacts/distribution/build.json`,
+the Android version, and the pass or fail result of each step in the release verification notes. If a check fails,
+resolve it before distributing the APK. Repeat the smoke on any rebuilt candidate.
 
 ## PR APKs and Play release
 

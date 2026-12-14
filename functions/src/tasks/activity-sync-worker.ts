@@ -9,7 +9,7 @@ import {
 } from '../shared/queue-config';
 import { enqueueActivitySyncTask, getActivitySyncTaskId } from '../shared/cloud-tasks';
 import { QueueResult } from '../queue-utils';
-import { ACTIVITY_SYNC_QUEUE_COLLECTION_NAME } from '../activity-sync/constants';
+import { ACTIVITY_SYNC_QUEUE_COLLECTION_NAME, isPendingCOROSGenericActivityUpload } from '../activity-sync/constants';
 import { ActivitySyncQueueItemInterface } from '../queue/queue-item.interface';
 import { processActivitySyncQueueItem } from '../activity-sync/process-queue-item';
 import { isQueueItemDeletedForUserCleanup } from '../queue/cleanup-tombstone';
@@ -79,11 +79,12 @@ function getScheduledExpectedProviderStatusPollAtMs(
     nowMs = Date.now(),
     currentTaskId?: string,
 ): number | null {
-    if (!hasExpectedProviderStatusPollResumeState(queueItem) && queueItem.destinationServiceName !== ServiceNames.WahooAPI) {
+    const genericRestart = isPendingCOROSGenericActivityUpload(queueItem);
+    if (!hasExpectedProviderStatusPollResumeState(queueItem) && queueItem.destinationServiceName !== ServiceNames.WahooAPI && !genericRestart) {
         return null;
     }
     const scheduledAtMs = getScheduledProviderStatusPollAtMs(queueItem, nowMs);
-    if (scheduledAtMs !== null && currentTaskId && queueItem.destinationServiceName === ServiceNames.WahooAPI) {
+    if (scheduledAtMs !== null && currentTaskId && (queueItem.destinationServiceName === ServiceNames.WahooAPI || genericRestart)) {
         // A different delivery can safely restore even a near-due quota task.
         // The scheduled task itself must process, never deduplicate against
         // its own active name and acknowledge away its only remaining work.
@@ -136,17 +137,21 @@ async function enqueuePendingProviderStatusPoll(
     const pollDelaySeconds = scheduledAtMs !== null
         ? Math.max(1, Math.ceil((scheduledAtMs - nowMs) / 1000))
         : getProviderStatusPollDelaySeconds(queueItem, nowMs);
-    if (queueItem.destinationServiceName === ServiceNames.WahooAPI
+    const genericRestart = isPendingCOROSGenericActivityUpload(queueItem);
+    if ((queueItem.destinationServiceName === ServiceNames.WahooAPI || genericRestart)
         && options.currentTaskId === getActivitySyncTaskId(queueItemId, scheduledAtMs ?? nowMs)) {
         // A duplicate of this active task is not a durable follow-up. Retain
         // transport recovery, including when expiry clamps the next deadline.
-        throw new Error('Wahoo activity handoff cannot acknowledge its own active task.');
+        throw new Error(`${providerLabel} activity handoff cannot acknowledge its own active task.`);
     }
     const taskEnqueued = await enqueueActivitySyncTask(
         queueItemId,
         scheduledAtMs ?? nowMs,
         pollDelaySeconds,
     );
+    if (genericRestart) {
+        return;
+    }
     logger.info(queueItem.destinationServiceName === ServiceNames.WahooAPI
         ? '[ActivitySyncTaskWorker] Wahoo activity work is deferred; retry is scheduled.'
         : `[ActivitySyncTaskWorker] ${providerLabel} activity upload is still processing; status poll is scheduled.`, {
@@ -288,11 +293,12 @@ export const processActivitySyncTask = onTaskDispatched({
                     // A quota rejection committed a future dispatch marker. Ack
                     // only after its delayed task is present; transport retries
                     // will reuse that marker and deterministic task name.
-                    const scheduledAtMs = processingQueueItem.destinationServiceName === ServiceNames.WahooAPI
+                    const genericRestart = isPendingCOROSGenericActivityUpload(processingQueueItem);
+                    const scheduledAtMs = processingQueueItem.destinationServiceName === ServiceNames.WahooAPI || genericRestart
                         ? getScheduledProviderStatusPollAtMs(processingQueueItem) : null;
                     if (scheduledAtMs !== null) {
-                        await enqueuePendingProviderStatusPoll(processingQueueItem, queueItemId, { currentTaskId: request.id, scheduledAtMs, rateLimited: true });
-                        outcome = 'deferred';
+                        await enqueuePendingProviderStatusPoll(processingQueueItem, queueItemId, { currentTaskId: request.id, scheduledAtMs, rateLimited: !genericRestart });
+                        outcome = genericRestart ? 'retry' : 'deferred';
                         break;
                     }
                     outcome = 'retry';

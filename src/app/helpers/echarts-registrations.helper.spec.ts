@@ -5,9 +5,10 @@ import {
   GraphicComponent, GridComponent, TooltipComponent, LegendComponent, TitleComponent, AxisPointerComponent,
   MarkLineComponent, MarkPointComponent, MarkAreaComponent, VisualMapComponent, ToolboxComponent, DataZoomComponent, BrushComponent,
 } from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
+import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import { LabelLayout } from 'echarts/features';
 import { registerEChartsModules } from './echarts-registrations.helper';
+import { registerEChartsSvgRenderer } from './echarts-svg-renderer.helper';
 
 describe('lazy ECharts named registrations', () => {
   it('registers charts, components, the renderer and label layout without a DOM', () => {
@@ -20,6 +21,11 @@ describe('lazy ECharts named registrations', () => {
       MarkLineComponent, MarkPointComponent, MarkAreaComponent, VisualMapComponent, ToolboxComponent, DataZoomComponent, BrushComponent,
       CanvasRenderer, LabelLayout,
     ]);
+  });
+  it('registers only the SVG renderer on the export path', () => {
+    const use = vi.fn();
+    registerEChartsSvgRenderer({ use });
+    expect(use).toHaveBeenCalledExactlyOnceWith(SVGRenderer);
   });
   it('propagates registration errors so the loader can retry instead of caching a partial result', () => {
     const failure = new Error('registration failed');

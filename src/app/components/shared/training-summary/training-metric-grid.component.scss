@@ -15,22 +15,22 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 20px;
+  padding: var(--space-5);
   border-left: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
 }
 
 .training-metric-grid--workspace > div {
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
 }
 
 // Keep plots aligned within a row when a metric explanation wraps on phones.
 .training-metric-grid app-metric-history-chart {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: var(--space-2);
 }
 
 .training-metric-grid--workspace app-metric-history-chart {
-  padding-top: 4px;
+  padding-top: var(--space-1);
 }
 
 .training-metric-grid > div:nth-child(4n + 1) {

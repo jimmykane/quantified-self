@@ -16,8 +16,8 @@
   min-height: 44px;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
 }
 
 .calendar-day-back {
@@ -53,7 +53,7 @@
   grid-template-columns: 48px minmax(0, 1fr) auto 48px;
   min-height: 52px;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin-bottom: 0;
   border-top: 1px solid var(--mat-sys-outline-variant);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
@@ -82,7 +82,7 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
   height: 68px;
   align-items: stretch;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .calendar-period-summary mat-divider {
@@ -96,8 +96,8 @@
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 16px;
+  gap: var(--space-0-5);
+  padding: var(--space-2) var(--space-4);
   text-align: center;
 }
 
@@ -138,7 +138,7 @@
 
 .calendar-progress-slot {
   height: 4px;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .calendar-progress-slot mat-progress-bar {
@@ -168,7 +168,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-medium);
   letter-spacing: 0;
@@ -176,7 +176,7 @@
 
 .calendar-status--error {
   justify-content: flex-start;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--mat-sys-error);
   border-radius: 6px;
   background: var(--mat-sys-error-container);
@@ -188,8 +188,8 @@
 }
 
 .calendar-family-volume {
-  margin-top: 24px;
-  padding-top: 20px;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -197,14 +197,14 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .calendar-family-volume-title-row {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .calendar-family-volume-title-row h2 {
@@ -242,7 +242,7 @@
 }
 
 .calendar-family-volume > app-activity-calendar-volume-list {
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 @media (max-width: 720px) {
@@ -254,7 +254,7 @@
 
   .calendar-period-navigation {
     grid-template-columns: 42px minmax(0, 1fr) 42px 42px;
-    gap: 4px;
+    gap: var(--space-1);
   }
 
   .calendar-period-navigation h2 {
@@ -282,7 +282,7 @@
 
   .calendar-period-summary-metric {
     gap: 1px;
-    padding: 6px 4px;
+    padding: 6px var(--space-1);
   }
 
   .calendar-period-summary-label {
@@ -312,7 +312,7 @@
 
 @media (max-width: 420px) {
   .calendar-view-option {
-    gap: 4px;
+    gap: var(--space-1);
   }
 
   .calendar-view-option mat-icon {
@@ -333,12 +333,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
   align-items: start;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .calendar-day-layout > app-activity-calendar-grid { min-width: 0; }
 .calendar-selected-day {
   min-width: 0;
-  padding: 16px;
+  padding: var(--space-4);
 }
 @media (max-width: 900px) {
   .calendar-day-layout { grid-template-columns: minmax(0, 1fr); }
@@ -351,15 +351,15 @@
   .calendar-progress-slot, .calendar-status, .calendar-status-announcement { order: 1; }
   .calendar-day-layout { order: 2; }
   .calendar-period-summary { order: 3; }
-  app-calendar-month-totals { order: 3; margin-top: 8px; }
-  .calendar-period-navigation { min-height: 44px; margin-bottom: 8px; border: 0; grid-template-columns: 44px minmax(0, 1fr) auto 44px; }
+  app-calendar-month-totals { order: 3; margin-top: var(--space-2); }
+  .calendar-period-navigation { min-height: 44px; margin-bottom: var(--space-2); border: 0; grid-template-columns: 44px minmax(0, 1fr) auto 44px; }
   .calendar-period-navigation h2 { font: var(--mat-sys-title-medium); }
   .calendar-today-button--desktop { min-height: 36px; }
-  .calendar-period-summary { height: 52px; margin: 8px 0 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+  .calendar-period-summary { height: 52px; margin: var(--space-2) 0 0; border-top: 1px solid var(--mat-sys-outline-variant); }
   .calendar-period-summary-value { font-size: 19px; }
   .calendar-progress-slot { margin-bottom: 0; }
   .calendar-day-layout { position: relative; grid-template-columns: minmax(0, 1.55fr) minmax(250px, .85fr); align-items: stretch; }
-  .calendar-selected-day { position: absolute; grid-column: 2; grid-row: 1; inset: 0; min-height: 0; padding: 0 0 0 16px; border: 0; border-left: 1px solid var(--mat-sys-outline-variant); border-radius: 0; background: transparent; box-shadow: none; }
+  .calendar-selected-day { position: absolute; grid-column: 2; grid-row: 1; inset: 0; min-height: 0; padding: 0 0 0 var(--space-4); border: 0; border-left: 1px solid var(--mat-sys-outline-variant); border-radius: 0; background: transparent; box-shadow: none; }
 }
 
 @media (max-width: 900px) {

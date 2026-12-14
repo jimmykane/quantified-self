@@ -29,11 +29,7 @@ mat-toolbar-row {
 }
 
 mat-toolbar-row:hover {
-  background-color: rgba(0, 0, 0, 0.03);
-}
-
-:host-context(.dark-theme) mat-toolbar-row:hover {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: var(--mat-sys-surface-container-low);
 }
 
 .mat-toolbar {
@@ -234,11 +230,7 @@ button[mat-list-item].sidenav-action {
 }
 
 mat-list-item:not(.theme-toggle-item):hover {
-  background-color: var(--mat-sys-state-hover, rgba(0, 0, 0, 0.04)) !important;
-}
-
-:host-context(.dark-theme) mat-list-item:not(.theme-toggle-item):hover {
-  background-color: var(--mat-sys-state-hover, rgba(255, 255, 255, 0.06)) !important;
+  background-color: var(--mat-sys-surface-container-low) !important;
 }
 
 /* Active State - Full width with accent border */
@@ -315,7 +307,7 @@ mat-list-item:not(.theme-toggle-item):hover mat-icon {
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--mat-sys-surface-container);
   margin-right: 12px;
   margin-left: 4px;
   transition: background-color 0.2s ease;
@@ -328,9 +320,6 @@ mat-list-item:not(.theme-toggle-item):hover mat-icon {
   font-size: 20px;
 }
 
-:host-context(.dark-theme) .icon-container {
-  background: rgba(255, 255, 255, 0.08);
-}
 
 /* ==========================================================================
    Special Elements
@@ -392,11 +381,7 @@ mat-list-item:not(.theme-toggle-item):hover mat-icon {
 }
 
 .theme-toggle-group mat-button-toggle:hover:not(.mat-button-toggle-checked) {
-  background-color: var(--mat-sys-state-hover, rgba(0, 0, 0, 0.04));
-}
-
-:host-context(.dark-theme) .theme-toggle-group mat-button-toggle:hover:not(.mat-button-toggle-checked) {
-  background-color: var(--mat-sys-state-hover, rgba(255, 255, 255, 0.06));
+  background-color: var(--mat-sys-surface-container-low);
 }
 
 .theme-toggle-option {
@@ -463,7 +448,7 @@ mat-divider {
 .sidenav-footer {
   margin-top: 16px;
   padding: 12px 8px;
-  border-top: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.08));
+  border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 :host-context(.dark-theme) .sidenav-footer {
@@ -501,7 +486,7 @@ mat-divider {
 .sidenav-footer-links button:hover,
 .sidenav-footer-links a[mat-icon-button]:hover {
   opacity: 1;
-  background-color: var(--mat-sys-surface-container-high, rgba(0, 0, 0, 0.06));
+  background-color: var(--mat-sys-surface-container-high);
 }
 
 :host-context(.dark-theme) .sidenav-footer-links button:hover,
