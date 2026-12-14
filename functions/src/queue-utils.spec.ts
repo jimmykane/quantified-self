@@ -8,6 +8,7 @@ import { PROVIDER_MAX_RETRY_COUNT } from './shared/queue-config';
 import { TTL_CONFIG } from './shared/ttl-config';
 import { withHistoryExecution } from './connection-history/context';
 import { HistoryLifecycleChangedError, type HistoryExecution } from './connection-history/execution';
+import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY, POSSIBLE_DUPLICATE_SUMMARY_MESSAGE } from './shared/activity-identity-conflict';
 
 // Hoisted Firestore mocks
 const hoisted = vi.hoisted(() => {
@@ -325,6 +326,33 @@ describe('queue-utils', () => {
     });
 
     describe('moveToDeadLetterQueue', () => {
+        it('leaves a replacement Garmin job to its current owner when deletion denies a summary review', async () => {
+            const queueItem = {
+                id: 'synthetic-job', firebaseUserID: 'previous-owner', dateCreated: 1, queueRevision: 'old-revision',
+                ref: { parent: { id: 'garminAPIActivityQueue' }, id: 'synthetic-job' },
+            } as unknown as GarminAPIActivityQueueItemInterface;
+            hoisted.transaction.get.mockResolvedValue({
+                exists: true,
+                data: () => ({ ...queueItem, firebaseUserID: 'current-owner', queueRevision: 'new-revision' }),
+            });
+            hoisted.getUserDeletionGuardStateInTransaction.mockResolvedValueOnce({
+                userExists: true, deletionInProgress: true, shouldSkip: true,
+            });
+            const capture = vi.fn();
+            const error = new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY);
+            await expect(moveToDeadLetterQueue(queueItem, error, undefined, error.code, {
+                uid: 'previous-owner',
+                fields: { error: POSSIBLE_DUPLICATE_SUMMARY_MESSAGE, reviewReason: POSSIBLE_DUPLICATE_SUMMARY,
+                    reviewCaptureId: 'opaque-capture', reviewCaptureFormat: 'fit' },
+                capture,
+            })).resolves.toBe(QueueResult.Processed);
+
+            expect(hoisted.cleanupQueueItemAfterUserDeletionGuard).not.toHaveBeenCalled();
+            expect(hoisted.transaction.set).not.toHaveBeenCalled();
+            expect(hoisted.transaction.delete).not.toHaveBeenCalled();
+            expect(capture).not.toHaveBeenCalled();
+        });
+
         it.each(['batch', 'bulkWriter'])('retains a Garmin workout callback and the failed-job TTL with %s', async writer => {
             const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
             const queueItem = {

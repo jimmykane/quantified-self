@@ -29,11 +29,26 @@ describe('provider summary-only evidence', () => {
     const corrupt = Buffer.from(valid);
     corrupt[corrupt.length - 1] ^= 0xff;
     for (const bytes of [syntheticProviderFit({ sessions: 2 }), syntheticProviderFit({ sport: 18 }),
-      syntheticProviderFit({ sport: 253 }), syntheticProviderFit({ unknownMessage: true }),
+      syntheticProviderFit({ sport: 253 }), syntheticProviderFit({ subSport: 253 }), syntheticProviderFit({ unknownMessage: true }),
       valid.subarray(0, -2), Buffer.concat([valid, valid]), corrupt]) {
       expect(readProviderSummaryStart({ bytes, format: 'fit' })).toBeUndefined();
     }
   });
+
+  it.each(['2023-02-31T22:13:20.000Z', '2023-11-14T24:00:00.000Z',
+    '2023-11-14T22:13:20.0001Z', '2023-11-14T22:13:20.000+14:30'])(
+    'keeps the ordinary review outcome for a malformed or unrepresentable TCX timestamp %s', timestamp => {
+      const iso = new Date(SYNTHETIC_START).toISOString();
+      const bytes = Buffer.from(syntheticProviderTcx().toString().replaceAll(iso, timestamp));
+      expect(readProviderSummaryStart({ bytes, format: 'tcx' })).toBeUndefined();
+    });
+
+  it.each(['2023-11-14T22:13:20.0000Z', '2023-11-14T17:13:20-05:00'])(
+    'accepts an alternative TCX timestamp representation of the exact source start %s', timestamp => {
+      const iso = new Date(SYNTHETIC_START).toISOString();
+      const bytes = Buffer.from(syntheticProviderTcx().toString().replace('<Id>' + iso, '<Id>' + timestamp));
+      expect(readProviderSummaryStart({ bytes, format: 'tcx' })).toBe(SYNTHETIC_START);
+    });
 
   it('recognizes the original start in a TCX lap summary and rejects trackpoint or opaque extension evidence', async () => {
     const bytes = syntheticProviderTcx();

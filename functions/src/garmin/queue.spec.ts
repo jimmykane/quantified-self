@@ -1456,6 +1456,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 } as Awaited<ReturnType<typeof EventImporterTCX.getFromXML>>);
                 const error = new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY);
                 mockSetEvent.mockRejectedValueOnce(error);
+                mockSkipVerifiedProviderFITCopy.mockRejectedValueOnce(new Error('Retained original unavailable'));
                 await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe('MOVED_TO_DLQ');
                 expect(mockSetEvent.mock.calls[0][8]).toEqual({ identityConflictSource: { bytes, format } });
                 expect(mockMoveToDeadLetterQueue).toHaveBeenCalledExactlyOnceWith(queueItem, error, undefined, error.code,
@@ -1466,6 +1467,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 expect(() => matches({ ...queueItem, callbackURL: 'https://example.invalid/replacement' }))
                     .toThrow('Garmin queue payload changed during identity review.');
                 expect(mockUploadDebugFile).not.toHaveBeenCalled();
+                expect(mockSkipVerifiedProviderFITCopy).not.toHaveBeenCalled();
                 expect(mockEnqueueActivitySyncJobsForImportedEvent).not.toHaveBeenCalled();
             });
 

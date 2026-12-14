@@ -15,7 +15,10 @@ vi.mock('firebase-admin', () => ({
   }),
   storage: () => ({ bucket: mocks.bucket }),
 }));
-vi.mock('../service-token-store', () => ({ getServiceTokenRootDocumentRef: mocks.tokenRoot }));
+vi.mock('../service-token-store', async importOriginal => ({
+  ...await importOriginal<typeof import('../service-token-store')>(),
+  getServiceTokenRootDocumentRef: mocks.tokenRoot,
+}));
 vi.mock('firebase-functions/logger', () => ({ warn: mocks.warn }));
 
 describe('provider conflict capture', () => {
@@ -93,7 +96,9 @@ describe('provider conflict capture', () => {
     expect(mocks.runTransaction).not.toHaveBeenCalled();
   });
 
-  it.each(['active', 'replacement', 'disconnect pending', 'unavailable connection', 'wrong account', 'missing token'])(
+  it.each(['active', 'active projected account', 'replacement', 'disconnect pending', 'explicit disconnect',
+    'expired explicit disconnect', 'removed projected account', 'different projected account',
+    'unavailable connection', 'wrong account', 'missing token'])(
     'revalidates the download token immediately before capture for an %s', async scenario => {
       results.set(root.path, { activeOAuthCredentialGeneration: 'generation-1' });
       results.set(accountRef.path, { ...credential });
@@ -103,6 +108,13 @@ describe('provider conflict capture', () => {
         results.get(accountRef.path)!.tokenCredentialGeneration = 'generation-2';
       }
       if (scenario === 'disconnect pending') results.get(root.path)!.disconnectState = 'disconnect_pending';
+      if (scenario === 'explicit disconnect' || scenario === 'expired explicit disconnect') {
+        Object.assign(results.get(root.path)!, { disconnectOperationGeneration: 'operation',
+          disconnectOperationLeaseExpiresAt: Date.now() + (scenario === 'explicit disconnect' ? 60_000 : -60_000) });
+      }
+      if (scenario === 'active projected account') results.get(meta.path)!.connectionAccounts = [{ providerUserId: 'account' }];
+      if (scenario === 'removed projected account') results.get(meta.path)!.connectionAccounts = [];
+      if (scenario === 'different projected account') results.get(meta.path)!.connectionAccounts = [{ providerUserId: 'another-account' }];
       if (scenario === 'unavailable connection') results.get(meta.path)!.connectionState = 'reconnect_required';
       if (scenario === 'wrong account') results.get(meta.path)!.providerUserId = 'another-account';
       if (scenario === 'missing token') results.delete(accountRef.path);
@@ -110,7 +122,7 @@ describe('provider conflict capture', () => {
         { ref: accountRef, data: () => credential } as Parameters<typeof authorizeProviderConflictToken>[4]);
       const { capture } = prepare('fit', vi.fn(authorize));
       await capture();
-      expect(mocks.save).toHaveBeenCalledTimes(scenario === 'active' ? 1 : 0);
+      expect(mocks.save).toHaveBeenCalledTimes(scenario === 'active' || scenario === 'active projected account' ? 1 : 0);
     });
 
   it('absorbs duplicate creation and keeps a storage failure separate from the durable review', async () => {

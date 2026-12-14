@@ -395,6 +395,7 @@ interface QueueItemTransitionIfCurrentUserActiveParams {
     logPrefix: string;
     actionDescription: string;
     isCurrent: (queueItem: Record<string, unknown>) => boolean;
+    cleanupOnDeletedUser?: boolean;
 }
 
 async function runQueueItemTransitionIfCurrentUserActive(
@@ -439,7 +440,8 @@ async function runQueueItemTransitionIfCurrentUserActive(
         return QueueItemUserGuardedUpdateResult.Updated;
     });
 
-    if (transitionResult === QueueItemUserGuardedUpdateResult.SkippedDeletedUser) {
+    if (transitionResult === QueueItemUserGuardedUpdateResult.SkippedDeletedUser
+        && params.cleanupOnDeletedUser !== false) {
         await cleanupQueueItemAfterUserDeletionGuard({
             queueItemDocument: queueItemRef,
             queueItemId: params.queueItem.id,
@@ -488,6 +490,8 @@ export async function moveToDeadLetterQueueIfCurrentUserActive(
         const transitionResult = await runQueueItemTransitionIfCurrentUserActive({
             ...params,
             actionDescription: 'DLQ move',
+            // A replacement may reuse the queue ID. Account cleanup checks current ownership.
+            cleanupOnDeletedUser: !params.review,
         }, async (transaction, currentQueueItem) => {
             await params.onBeforeMoveInTransaction?.(transaction, currentQueueItem);
             transaction.set(failedDocRef, failedItem);

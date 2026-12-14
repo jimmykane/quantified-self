@@ -2049,7 +2049,8 @@ Independent recording identity is tracked separately in [#1028](https://github.c
 The additional inspection runs on the conflict path and reads at most 1 MiB of incoming source bytes. FIT evidence
 requires a complete, CRC-validated single-session activity with recognized summary messages. FIT Records can contain
 indoor sensor data even when there are no coordinates. TCX evidence uses a single activity with standard lap summaries
-and no trackpoints or opaque extensions. A GPX workout requires timed trackpoints. Sampled, mixed, invalid and
+and no trackpoints or opaque extensions. Its start must be calendar-valid and representable exactly in milliseconds.
+A GPX workout requires timed trackpoints. Sampled, mixed, invalid and
 unrecognized source evidence keeps the ordinary conflict label, including transport payloads that cannot prove a single
 complete file.
 
@@ -2057,7 +2058,8 @@ Open the authorized failed job for `reviewReason`, `reviewCaptureId` and `review
 `error` also feeds the existing Admin Queue Monitor error grouping. Inspect exact object metadata at
 `activityIdentityConflict/<reviewCaptureId>.<reviewCaptureFormat>` in the private debug bucket. The worker attempts
 the upload only after the owner-pinned job's guarded move commits, then rechecks the exact failed job, the absence
-of live work at that queue ID, account deletion and the provider credential. Unpinned legacy jobs use the ordinary
+of live work at that queue ID, account deletion and the provider credential. An explicit disconnect fence or an
+account removed from the provider's recorded account list prevents capture. Unpinned legacy jobs use the ordinary
 review flow. The capture uses the original file bytes, including FIT on Garmin's GPX-to-FIT fallback. The object
 name contains an opaque ID and the format. Only private object metadata identifies the owner. Create-if-absent
 storage protects an existing copy and its age. A failed or denied capture leaves the failed job available for review.

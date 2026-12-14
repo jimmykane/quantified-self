@@ -1,5 +1,5 @@
 import { fitTimestampToUnixMilliseconds, readFitMessages, readFitUnsignedField, type FitRawMessage } from 'fit-file-parser/raw';
-import { getFitSportName } from 'fit-file-parser/profile';
+import { getFitSportName, getFitSubSportName } from 'fit-file-parser/profile';
 import { XmlDOMParser } from './xml-parser';
 
 export interface ProviderWorkoutConflictSource {
@@ -33,10 +33,13 @@ function fitSummaryStart(bytes: Buffer): number | undefined {
   const sport = fitField(session, 5, 0, 1);
   const elapsed = fitField(session, 7, 6, 4);
   const timer = fitField(session, 8, 6, 4);
+  const subSportField = session.fields.find(field => field.fieldNumber === 6);
+  const subSport = readFitUnsignedField(subSportField, 0, 1, session.littleEndian);
   // Sport 18 is multisport and 254 is the all-sports sentinel.
   if (start === undefined || session.timestamp === undefined || session.timestamp <= start
     || elapsed === undefined || timer === undefined || timer <= 0 || timer > elapsed
-    || !getFitSportName(sport) || sport === 18 || sport === 254) return;
+    || !getFitSportName(sport) || sport === 18 || sport === 254
+    || (subSportField && (!getFitSubSportName(subSport) || subSport === 254))) return;
   return fitTimestampToUnixMilliseconds(start);
 }
 
@@ -45,7 +48,14 @@ function children(element: Element): Element[] {
 }
 
 function tcxTimestamp(value: string | null): number {
-  if (!value || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)) return NaN;
+  if (!value) return NaN;
+  const match = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/.exec(value);
+  if (!match) return NaN;
+  const [, localDateTime, fraction = ''] = match;
+  const calendarTime = new Date(`${localDateTime}Z`);
+  // Date.parse can roll invalid calendar dates forward and truncate fractions.
+  if (!Number.isFinite(+calendarTime) || calendarTime.toISOString().slice(0, 19) !== localDateTime
+    || /[1-9]/.test(fraction.slice(3))) return NaN;
   return Date.parse(value);
 }
 

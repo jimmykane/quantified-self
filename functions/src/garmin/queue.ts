@@ -573,22 +573,25 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       });
     }
     if (isActivityIdentityConflict(e)) {
+      const review = createProviderConflictReview(e, conflictSource, attemptedQueueItem, firebaseUserID,
+        authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI, attemptedQueueItem.userID, 'userID', tokenQuerySnapshots.docs[0]));
+      // Positive summary evidence excludes the GPS records required by the retained FIT copy check.
+      if (review) {
+        return moveToDeadLetterQueue(attemptedQueueItem, e, bulkWriter, e.code, review, current => {
+          // A webhook can refresh the payload without advancing the row revision.
+          // Retry the same delivery so the refreshed row keeps its dispatch.
+          if (!hasSameGarminActivityFilePayload(current, attemptedQueueItem)) {
+            throw new Error('Garmin queue payload changed during identity review.');
+          }
+          return true;
+        });
+      }
       if (importedEventID) {
         const copy = await skipVerifiedProviderFITCopy(queueItem, firebaseUserID, importedEventID,
           parsedFromFIT ? result : result.toString('utf8'));
         if (copy !== null) return copy;
       }
-      const review = createProviderConflictReview(e, conflictSource, queueItem, firebaseUserID,
-        authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI, queueItem.userID, 'userID', tokenQuerySnapshots.docs[0]));
-      return review ? moveToDeadLetterQueue(attemptedQueueItem, e, bulkWriter, e.code, review, current => {
-        // A webhook can refresh the payload without advancing the row revision.
-        // Retry the same delivery so the refreshed row keeps its dispatch.
-        if (!hasSameGarminActivityFilePayload(current, attemptedQueueItem)) {
-          throw new Error('Garmin queue payload changed during identity review.');
-        }
-        return true;
-      })
-        : moveToDeadLetterQueue(queueItem, e, bulkWriter, e.code);
+      return moveToDeadLetterQueue(queueItem, e, bulkWriter, e.code);
     }
     logger.error(e);
     if (isEventWriteSkippedForDeletedUserError(e)) {

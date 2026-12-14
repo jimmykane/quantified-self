@@ -8,9 +8,11 @@ export function syntheticProviderFit(options: {
   startMs?: number;
   sessions?: number;
   sport?: number;
+  subSport?: number;
   unknownMessage?: boolean;
 } = {}): Buffer {
-  const { sampled = false, startMs = SYNTHETIC_START, sessions = 1, sport = sampled ? 4 : 0, unknownMessage = false } = options;
+  const { sampled = false, startMs = SYNTHETIC_START, sessions = 1, sport = sampled ? 4 : 0,
+    subSport = sport === 4 ? 15 : 0, unknownMessage = false } = options;
   const encoder = new FitEncoder();
   const start = FitEncoder.toFitTimestamp(new Date(startMs));
   const field = (number: number, size: number, baseType: FitBaseType, value: number) => ({ number, size, baseType, value });
@@ -26,7 +28,7 @@ export function syntheticProviderFit(options: {
     const legStart = start + index * 3600;
     encoder.writeMessage(18, [
       time(253, legStart + 3600), time(2, legStart), time(7, 3_600_000), time(8, 3_600_000),
-      field(5, 1, FitBaseType.Enum, sport), field(6, 1, FitBaseType.Enum, sport === 4 ? 15 : 0),
+      field(5, 1, FitBaseType.Enum, sport), field(6, 1, FitBaseType.Enum, subSport),
     ]);
   }
   encoder.writeMessage(34, [

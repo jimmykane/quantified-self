@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import type { ServiceNames } from '@sports-alliance/sports-lib';
-import { isServiceUnavailableForSyncConnection } from '../../../shared/service-connection';
+import { isServiceUnavailableForSyncConnection, serviceConnectionAccountsFromMeta } from '../../../shared/service-connection';
 import { assertHistoryWrite } from '../connection-history/context';
 import { saveDebugCaptureIfAbsent } from '../debug-utils';
 import { isServiceDisconnectPendingData } from '../service-disconnect-pending-state';
-import { getServiceTokenRootDocumentRef } from '../service-token-store';
+import { doesServiceDisconnectOperationPermitTokenUse, getServiceTokenRootDocumentRef } from '../service-token-store';
 import { POSSIBLE_DUPLICATE_SUMMARY, POSSIBLE_DUPLICATE_SUMMARY_MESSAGE, type ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
 import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
@@ -76,13 +76,17 @@ export function authorizeProviderConflictToken(
     if (usedToken.ref.parent.path !== rootRef.collection('tokens').path) return false;
     const metaRef = rootRef.firestore.doc(`users/${uid}/meta/${service}`);
     const [root, token, meta] = await transaction.getAll(rootRef, usedToken.ref, metaRef);
+    const rootData = root.data();
     const data = token.data();
     const connection = meta.data();
     const original = usedToken.data();
     return !!data && data.serviceName === service && data[providerIdField] === providerUserId
-      && !isServiceUnavailableForSyncConnection(connection) && !isServiceDisconnectPendingData(root.data())
+      && !isServiceUnavailableForSyncConnection(connection) && !isServiceDisconnectPendingData(rootData)
+      && doesServiceDisconnectOperationPermitTokenUse(rootData, undefined)
       && (!connection?.providerUserId || connection.providerUserId === providerUserId)
-      && doesOAuthCredentialGenerationAuthorizeToken(root.data(), data.tokenCredentialGeneration)
+      && (!Array.isArray(connection?.connectionAccounts)
+        || serviceConnectionAccountsFromMeta(connection).some(account => account?.providerUserId === providerUserId))
+      && doesOAuthCredentialGenerationAuthorizeToken(rootData, data.tokenCredentialGeneration)
       && data.tokenCredentialGeneration === original.tokenCredentialGeneration
       && ((typeof data.tokenCredentialGeneration === 'string' && data.tokenCredentialGeneration.trim().length > 0)
         || (Number.isFinite(data.dateCreated) && data.dateCreated === original.dateCreated));
