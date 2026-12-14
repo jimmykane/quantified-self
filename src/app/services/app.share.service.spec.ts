@@ -175,8 +175,13 @@ describe('AppShareService', () => {
       configurable: true,
       value: { write: clipboardWrite },
     });
-    globalThis.ClipboardItem = vi.fn(function (this: { items: Record<string, Promise<Blob>> }, items: Record<string, Promise<Blob>>) {
+    const getType = vi.fn();
+    globalThis.ClipboardItem = vi.fn(function (
+      this: { items: Record<string, Promise<Blob>>; getType: typeof getType },
+      items: Record<string, Promise<Blob>>,
+    ) {
       this.items = items;
+      this.getType = getType.mockImplementation((type: string) => items[type]);
     }) as unknown as typeof ClipboardItem;
 
     await service.copyElementImageToClipboard(source, {
@@ -189,6 +194,7 @@ describe('AppShareService', () => {
     const clipboardItemPayload = (globalThis.ClipboardItem as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(typeof clipboardItemPayload['image/png']?.then).toBe('function');
     expect(clipboardWrite).toHaveBeenCalledTimes(1);
+    expect(getType).toHaveBeenCalledWith('image/png');
     expect(mocks.toBlob).toHaveBeenCalledWith(
       expect.objectContaining({
         classList: expect.objectContaining({

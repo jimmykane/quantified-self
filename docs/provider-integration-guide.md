@@ -2038,6 +2038,33 @@ Before asking a user for a failed import/upload original, check the separate dia
 `garmin`. Capture is best effort and not every failure reaches it; check `[DebugUpload]` logs and object metadata
 before claiming a file is available. Debug objects are not retained activity originals or successful imports.
 
+#### Possible duplicate workout summaries
+
+Garmin, Suunto, COROS and Wahoo activity imports can give an existing `ACTIVITY_IDENTITY_CONFLICT` the
+review reason `possible_duplicate_summary` and the operator label **Possible duplicate — saved workout preserved**.
+The source binding guard must already have rejected the match. The incoming file must independently establish one
+recorded activity without samples and its original start must exactly equal the saved activity's original start.
+The saved event must have one retained original and one activity. This is a review outcome and authorizes no replay.
+Independent recording identity is tracked separately in [#1028](https://github.com/jimmykane/quantified-self/issues/1028).
+
+The additional inspection runs on the conflict path and reads at most 1 MiB of incoming source bytes. FIT evidence
+requires a complete, CRC-validated single-session activity with recognized summary messages. FIT Records can contain
+indoor sensor data even when there are no coordinates. TCX evidence uses a single activity with standard lap summaries
+and no trackpoints or opaque extensions. Its start must be calendar-valid and representable exactly in milliseconds.
+A GPX workout requires timed trackpoints. Sampled, mixed, invalid and
+unrecognized source evidence keeps the ordinary conflict label, including transport payloads that cannot prove a single
+complete file.
+
+Open the authorized failed job for `reviewReason`, `reviewCaptureId` and `reviewCaptureFormat`. Its human-readable
+`error` also feeds the existing Admin Queue Monitor error grouping. Inspect exact object metadata at
+`activityIdentityConflict/<reviewCaptureId>.<reviewCaptureFormat>` in the private debug bucket. The worker attempts
+the upload only after the owner-pinned job's guarded move commits, then rechecks the exact failed job, the absence
+of live work at that queue ID, account deletion and the provider credential. An explicit disconnect fence or an
+account removed from the provider's recorded account list prevents capture. Unpinned legacy jobs use the ordinary
+review flow. The capture uses the original file bytes, including FIT on Garmin's GPX-to-FIT fallback. The object
+name contains an opaque ID and the format. Only private object metadata identifies the owner. Create-if-absent
+storage protects an existing copy and its age. A failed or denied capture leaves the failed job available for review.
+
 Manual archive uploads through `uploadActivity` capture unexpected parser failures, including `EVENT_EMPTY_ERROR`,
 under `manualUpload/<firebaseUserID>/<payloadSha256>.<extension>`. Match the verified `userID` and `payloadSha256`
 from `[uploadActivity] Activity parsing failed`. The stored bytes are the original bounded HTTP body, preserving
@@ -2109,7 +2136,8 @@ are outside `[RouteQueue]` worker/outcome metrics and do not add queue retries, 
 `storage.debug-lifecycle.json` defines native Cloud Storage deletion eligibility at object age 14 days for the entire
 **diagnostic bucket only**. The shared helper is called by Garmin activity import failures (`garmin/`), the common
 Suunto/COROS activity import failure path (`Suunto app/`, `COROS API/`), manual archive parser failures (`manualUpload/`),
-and Send activities recording validation (`activitySend/`). Wahoo uses a separate import worker. The bucket-level
+Send activities recording validation (`activitySend/`), and qualified identity conflicts from the four activity
+workers (`activityIdentityConflict/`). The bucket-level
 rule covers every debug prefix without adding provider-specific code, a scheduler, or Firestore TTL.
 It never applies to normal retained originals or the Send activities temporary copies in other buckets.
 

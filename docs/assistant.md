@@ -99,13 +99,15 @@ The callable surface consists of:
   usage ledger.
 - `getAssistantConversation`: reads the current server-owned conversation and the opaque request ID of any active
   pending turn for the signed-in user.
+- `cancelAssistantChat`: stops the exact pending request for the signed-in user, with the current conversation ID
+  when the browser knows it. Returns `stopped`, `completed`, or `superseded`. Checks the same user-deletion guard as chat writes.
 - `resetAssistantConversation`: replaces the active conversation generation with an explicit location-access mode so an
   older in-flight response cannot restore cleared content or cross a consent boundary.
 - `applyAssistantTrainingProposal`: the deployed compatibility name for applying or dismissing the one current bounded
   Training or content proposal after an explicit user action; Gemini never receives or invokes this callable. Content
   proposals still execute through the existing MCP mutation services rather than a parallel callable or write path.
 
-All five require Firebase Authentication and App Check. Before a chat turn can reserve quota or send data to Gemini,
+All six require Firebase Authentication and App Check. Before a chat turn can reserve quota or send data to Gemini,
 the backend also verifies the required privacy, data, and Terms agreements in the server-authoritative legal document.
 Firestore rules deny browser access to `users/{uid}/assistantConversations/active`.
 
@@ -657,6 +659,19 @@ completed answer, the page restores the exact tab-scoped question to the compose
 ready to send again instead of presenting it as an unknown previous request. This prevents another tab's same-text turn
 from being mistaken for the current request.
 
+**Stop response** clears the matching pending lease without replacing the conversation or changing earlier proposals.
+The stop transaction and completion transaction compete for that lease. If completion committed first, the page
+loads the saved reply. Otherwise the stop keeps the question, response, and any proposals from that turn out of the
+conversation. The private sibling document `assistantConversations/chat-cancellations` holds up to 64 opaque request
+IDs for five minutes under the collection's existing TTL policy. Its receipts fence a delayed registration and
+make retries safe. The running callable watches its lease, signals Gemini to abort, and skips further model and tool
+work. Lease checks use a direct read while the watch is starting or unavailable. External work already accepted
+can finish. Unused quota reservations are released, while billable attempts follow the existing quota rules. When
+a reservation holds the last available message after Stop, the page rechecks the allowance for a bounded period.
+An uncertain stop stays in the account-bound tab record and is retried as a stop after reload. The open page also
+checks the turn status and recovers any reply that was saved. If the turn is no longer pending and the stop could
+not be confirmed, the page shows that uncertainty and restores any local question as an editable draft.
+
 Text, compact evidence, and any bounded visual payload share the same conversation document and lifecycle; visuals do
 not create a separate cache or longer-lived location record. Each completed turn refreshes `expireAt` to seven days.
 The transcript retains at most six completed turns; if individually valid evidence and visual payloads would exceed the
@@ -687,6 +702,9 @@ deliberately remains indexed because the admin fallback orders historical usage 
 subscription period is available.
 
 ## Operations and rollout
+
+Deploy the updated `assistantChat` and new `cancelAssistantChat` Functions before exposing **Stop response** in
+Hosting. Cancellation uses the existing Firestore rules and Assistant TTL policy.
 
 Deploy the Firestore rules and single-field index exemptions before exposing the feature, then roll out the four
 Assistant backend callables before the frontend route. The legacy AI Insights callable, legacy snapshot prompt parser,

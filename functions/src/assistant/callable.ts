@@ -16,6 +16,8 @@ import {
   type AssistantQuotaStatusResponse,
   type ApplyAssistantTrainingProposalRequest,
   type ApplyAssistantTrainingProposalResponse,
+  type CancelAssistantChatRequest,
+  type CancelAssistantChatResponse,
   type GetAssistantConversationResponse,
   type ResetAssistantConversationRequest,
   type ResetAssistantConversationResponse,
@@ -102,6 +104,7 @@ export interface AssistantCallableDependencies {
     assertContentWriteAccess?: (kind: 'activity_tags' | 'timeline_notes' | 'measurements' | 'reflections' | 'thresholds') => Promise<void>;
     history: AssistantMessage[];
     onBillableAttempt: () => Promise<void>;
+    abortSignal: AbortSignal;
   }) => Promise<AssistantRuntimeResult>;
   createId: () => string;
   now: () => Date;
@@ -316,6 +319,12 @@ function mapConversationStoreError(error: AssistantConversationStoreError): Http
   if (error.code === 'request_id_conflict') {
     return new HttpsError('invalid-argument', error.message);
   }
+  if (error.code === 'turn_cancelled') {
+    return new HttpsError('cancelled', error.message);
+  }
+  if (error.code === 'cancellation_limit') {
+    return new HttpsError('resource-exhausted', error.message);
+  }
   return new HttpsError(
     'aborted',
     'The conversation changed. Reload it and try again.',
@@ -406,6 +415,7 @@ async function answerWithGroundedRetry(
     try {
       return await answer(input);
     } catch (error) {
+      input.abortSignal.throwIfAborted();
       if (attempt >= ASSISTANT_GROUNDED_ANSWER_ATTEMPT_LIMIT
         || !canRetry()
         || !isRetryableGroundedAnswerError(error)) {
@@ -469,10 +479,13 @@ export async function runAssistantChat(
 
   let reservation: AssistantQuotaReservation | null = null;
   let begunTurn: BegunAssistantTurn | null = null;
+  const controller = new AbortController();
+  let turnObserver: ReturnType<AssistantConversationStore['observeTurn']> | undefined;
   let finalizedQuota: AssistantQuotaStatusResponse | null = null;
   let billableAttemptStarted = false;
   let finalizeQuotaPromise: Promise<AssistantQuotaStatusResponse> | null = null;
   const markBillableAttempt = async (): Promise<void> => {
+    await turnObserver?.assertActive();
     if (!reservation && !finalizedQuota) {
       throw new Error('Assistant quota reservation was unavailable at the billable-work boundary.');
     }
@@ -620,6 +633,7 @@ export async function runAssistantChat(
       };
     }
     begunTurn = turnStart;
+    turnObserver = dependencies.conversationStore.observeTurn(uid, begunTurn, controller);
     const notesConversationId = begunTurn.conversationId;
     const timelineNotesEnabled = begunTurn.timelineNotesEnabled === true;
     const activityTagChangesEnabled = begunTurn.activityTagChangesEnabled === true;
@@ -647,6 +661,7 @@ export async function runAssistantChat(
       || trainingDeliveryEnabled !== (input.trainingDeliveryEnabled === true)) {
       throw new AssistantConversationStoreError('conversation_changed', 'The Assistant data-access setting changed.');
     }
+    await turnObserver.assertActive();
     const result = await answerWithGroundedRetry(dependencies.answer, {
       uid,
       appBaseUrl: resolveAssistantAppBaseUrl(context),
@@ -700,7 +715,9 @@ export async function runAssistantChat(
       } } : {}),
       history: begunTurn.history,
       onBillableAttempt: markBillableAttempt,
+      abortSignal: controller.signal,
     }, () => finalizeQuotaPromise === null || finalizedQuota !== null);
+    await turnObserver.assertActive();
     // Finalize before committing the answer. The reservation holds capacity
     // throughout grounded work, but a pending Training build can still be
     // released without a compensating refund transaction.
@@ -751,7 +768,7 @@ export async function runAssistantChat(
       pendingRequestId: null,
     };
   } catch (error) {
-    let failure = error;
+    let failure: unknown = controller.signal.aborted ? controller.signal.reason : error;
     if (!(error instanceof AssistantTrainingMetricsPreparingError)
       && billableAttemptStarted
       && reservation
@@ -780,10 +797,19 @@ export async function runAssistantChat(
         });
       }
     }
-    if (error instanceof AssistantTrainingMetricsPreparingError) {
+    if (failure instanceof AssistantConversationStoreError && failure.code === 'turn_lost') {
+      try {
+        if (await dependencies.conversationStore.isTurnCancelled(uid, input.requestId)) {
+          failure = new AssistantConversationStoreError('turn_cancelled', 'The Assistant response was stopped.');
+        }
+      } catch {
+        // The lost-lease error remains authoritative if cancellation lookup fails.
+      }
+    }
+    if (failure instanceof AssistantTrainingMetricsPreparingError) {
       throw new HttpsError('unavailable', 'Training metrics are still preparing. Try again shortly.', {
         reason: 'training_metrics_preparing',
-        retryAfterSeconds: error.retryAfterSeconds,
+        retryAfterSeconds: failure.retryAfterSeconds,
       });
     }
     const mappedError = mapAssistantError(failure);
@@ -797,6 +823,32 @@ export async function runAssistantChat(
       });
     }
     throw mappedError;
+  } finally {
+    turnObserver?.dispose();
+  }
+}
+
+export async function runCancelAssistantChat(
+  value: unknown,
+  context: AssistantCallableContext | undefined,
+  conversationStore: AssistantConversationStore = assistantConversationStore,
+): Promise<CancelAssistantChatResponse> {
+  const uid = requireAuthenticatedUid(context);
+  const { requestId, conversationId } = asRecord(value) as Partial<CancelAssistantChatRequest>;
+  if (!isValidAssistantRequestId(requestId)) {
+    throw new HttpsError('invalid-argument', 'A valid Assistant requestId is required.');
+  }
+  if (conversationId !== undefined
+    && (typeof conversationId !== 'string' || !conversationId.trim() || conversationId.length > 120)) {
+    throw new HttpsError('invalid-argument', 'conversationId must contain 1 to 120 characters.');
+  }
+  try {
+    return await conversationStore.cancelTurn(uid, {
+      requestId,
+      ...(conversationId ? { conversationId: conversationId.trim() } : {}),
+    });
+  } catch (error) {
+    throw mapAssistantError(error);
   }
 }
 
@@ -1110,6 +1162,19 @@ export const ASSISTANT_CALLABLE_OPTIONS = {
 export const assistantChat = onCall(
   ASSISTANT_CALLABLE_OPTIONS,
   request => runAssistantChat(request.data, request),
+);
+
+export const CANCEL_ASSISTANT_CHAT_OPTIONS = {
+  region: FUNCTIONS_MANIFEST.cancelAssistantChat.region,
+  cors: ALLOWED_CORS_ORIGINS,
+  enforceAppCheck: true,
+  memory: '512MiB' as const,
+  timeoutSeconds: 15,
+};
+
+export const cancelAssistantChat = onCall(
+  CANCEL_ASSISTANT_CHAT_OPTIONS,
+  request => runCancelAssistantChat(request.data, request),
 );
 
 export const getAssistantQuotaStatus = onCall({

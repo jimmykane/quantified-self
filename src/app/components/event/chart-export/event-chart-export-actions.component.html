@@ -1,0 +1,13 @@
+<button mat-icon-button type="button" class="qs-action-menu-icon-button"
+  aria-label="Copy chart" matTooltip="Copy chart" [disabled]="busy()" [attr.aria-busy]="busy()"
+  (click)="copy()">
+  @if (busy()) {
+  <mat-spinner diameter="22" aria-label="Preparing image"></mat-spinner>
+  } @else {
+  <mat-icon aria-hidden="true">content_copy</mat-icon>
+  }
+</button>
+<button mat-icon-button type="button" class="qs-action-menu-icon-button"
+  aria-label="Export chart" matTooltip="Export chart" [disabled]="busy()" (click)="exportChart()">
+  <mat-icon aria-hidden="true">ios_share</mat-icon>
+</button>

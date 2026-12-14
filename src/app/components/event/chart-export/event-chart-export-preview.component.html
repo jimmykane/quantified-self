@@ -1,0 +1,29 @@
+<h2 mat-dialog-title>Export chart</h2>
+<mat-dialog-content class="export-content">
+  @if (imageUrl(); as url) {
+  <img [src]="url" [alt]="data.snapshot.title">
+  } @else if (preparing()) {
+  <div class="export-progress" role="status">
+    <mat-spinner diameter="22" aria-hidden="true"></mat-spinner>
+    <span>Preparing image…</span>
+  </div>
+  }
+  @if (status()) {
+  <p class="export-status" role="status">{{ status() }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions class="export-actions" align="end">
+  <button mat-button type="button" (click)="close()">Close</button>
+  @if (!preparing()) {
+  <button mat-button type="button" [disabled]="busy()" (click)="download('svg')">Download SVG</button>
+  }
+  @if (image()) {
+  <button mat-button type="button" [disabled]="busy()" (click)="download('png')">Download PNG</button>
+  @if (canShare()) {
+  <button mat-button type="button" [disabled]="busy()" (click)="share()">Share PNG</button>
+  }
+  <button mat-flat-button type="button" class="qs-mat-primary" [disabled]="busy()" (click)="copy()">Copy PNG</button>
+  } @else if (!preparing()) {
+  <button mat-button type="button" [disabled]="busy()" (click)="retry()">Retry</button>
+  }
+</mat-dialog-actions>

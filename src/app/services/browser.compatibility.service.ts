@@ -91,6 +91,13 @@ export class BrowserCompatibilityService {
         }
     }
 
+    public canShareFile(file: File): boolean {
+        try {
+            const navigator = this.windowService.windowRef.navigator;
+            return typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }) === true;
+        } catch { return false; }
+    }
+
     public checkWebCryptoSupport(): boolean {
         return typeof globalThis.crypto?.subtle?.digest === 'function';
     }

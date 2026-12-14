@@ -1,6 +1,6 @@
 <div class="intensity-zones-container" [class.intensity-zones-selectable]="allowMetricSelection">
   @if (showHeader) {
-  <div class="chart-intro" [class.chart-intro-with-actions]="headerActions || allowMetricSelection">
+  <div class="chart-intro" [class.chart-intro-export]="chartExportEnabled" [class.chart-intro-with-actions]="headerActions || allowMetricSelection || chartExportEnabled">
     <div class="chart-intro-copy">
     <div class="chart-title">Intensity Zones</div>
     <div class="chart-description">Distribution of time spent across active intensity zones.</div>
@@ -14,6 +14,9 @@
     </button>
     }
     <ng-container [ngTemplateOutlet]="headerActions"></ng-container>
+    @if (chartExportEnabled && selectedMetricCount) {
+    <app-event-chart-export-actions [capture]="captureChartForExport"></app-event-chart-export-actions>
+    }
   </div>
   }
   @if (allowMetricSelection) {

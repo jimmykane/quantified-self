@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
-import { DataAscent, DataDescent, ServiceNames, EventImporterJSON, type EventInterface } from '@sports-alliance/sports-lib';
+import { DataAscent, DataDescent, ServiceNames, EventImporterFIT, EventImporterJSON, type EventInterface } from '@sports-alliance/sports-lib';
+import { SYNTHETIC_START, syntheticProviderFit } from '../../test-utils/provider-summary-recording';
+import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY } from './activity-identity-conflict';
 import { EventWriter, type FirestoreAdapter } from './event-writer';
 import { prepareImportedEventWrite, prepareReparsedEventWrite, preserveImportedActivityEdits, preserveImportedEventEdits } from './import-preservation';
 
@@ -220,6 +222,69 @@ describe('shared import preservation', () => {
     [ServiceNames.COROSAPI]: { serviceName: ServiceNames.COROSAPI, serviceOpenId: 'account', serviceWorkoutID: 'workout', serviceWorkoutComponentKey: 'root' },
     [ServiceNames.WahooAPI]: { serviceName: ServiceNames.WahooAPI, serviceUserID: 'account', serviceWorkoutID: 'workout' },
   };
+
+  async function parseFit(bytes: Buffer) {
+    const parsed = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(bytes).buffer);
+    parsed.setID('event');
+    parsed.getFirstActivity().setID('incoming-id');
+    return parsed;
+  }
+
+  async function saveSampledWorkout() {
+    const sampled = (await parseFit(syntheticProviderFit({ sampled: true }))).getFirstActivity();
+    state.parent = { notes: 'Saved edits', originalFiles: [{ path: 'users/owner/events/event/original.fit', generation: '7' }] };
+    state.metadata = { controls: { 'saved-id': { override: 42 } } };
+    state.activities.set('saved-id', { ...sampled.toJSON(), creator: { name: 'Edited device' },
+      startDate: new Date(+sampled.startDate + 1000), endDate: sampled.endDate,
+      sourceIdentity: { version: 1, activityId: 'saved-id', startMs: +sampled.startDate,
+        endMs: +sampled.endDate, importedType: sampled.type } });
+  }
+
+  it.each(Object.keys(recordingProviders))('labels a Generic summary conflicting with the saved Crosstrainer for %s', async service => {
+    await saveSampledWorkout();
+    const bytes = syntheticProviderFit();
+    const parsed = await parseFit(bytes);
+    const before = structuredClone({ parent: state.parent, activities: [...state.activities], metadata: state.metadata });
+    const setDoc = vi.fn(), uploadFile = vi.fn(), log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const writer = new EventWriter({ setDoc, createBlob: data => data, generateID: () => 'unexpected',
+      prepareTrainingLoad: event => prepareImportedEventWrite('owner', event, authorize, recordingProviders[service], { bytes, format: 'fit' }),
+    }, { uploadFile }, undefined, log);
+    await expect(writer.writeAllEventData('owner', parsed, { data: bytes, extension: 'fit', startDate: parsed.startDate }))
+      .rejects.toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT', reviewReason: POSSIBLE_DUPLICATE_SUMMARY });
+    expect({ parent: state.parent, activities: [...state.activities], metadata: state.metadata }).toEqual(before);
+    expect(parsed.getFirstActivity().getID()).toBe('incoming-id');
+    expect(setDoc).not.toHaveBeenCalled();
+    expect(uploadFile).not.toHaveBeenCalled();
+    expect(state.commit).not.toHaveBeenCalled();
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it.each(['different start', 'sampled indoor', 'multiple saved legs', 'unknown saved source', 'merged source'])(
+    'keeps the ordinary conflict when evidence shows %s', async scenario => {
+      await saveSampledWorkout();
+      const startMs = scenario === 'different start' ? SYNTHETIC_START + 1000 : SYNTHETIC_START;
+      const bytes = syntheticProviderFit({ startMs, sampled: scenario === 'sampled indoor', sport: 0 });
+      if (scenario === 'multiple saved legs') store('another-leg', activity(1));
+      if (scenario === 'unknown saved source') state.activities.get('saved-id')!.sourceIdentity = { startMs };
+      if (scenario === 'merged source') state.parent.isMerge = true;
+      const parsed = await parseFit(bytes);
+      const result = await prepareImportedEventWrite('owner', parsed, authorize, recordingProviders[ServiceNames.GarminAPI],
+        { bytes, format: 'fit' }).catch(error => error);
+      expect(result).toBeInstanceOf(ActivityIdentityConflictError);
+      expect(result.reviewReason).toBeUndefined();
+    });
+
+  it('lets an independent recording use its own event and performs the usual transaction reads', async () => {
+    state.parentExists = false;
+    const bytes = syntheticProviderFit({ startMs: SYNTHETIC_START + 5_000 });
+    const parsed = await parseFit(bytes);
+    await expect(prepareImportedEventWrite('owner', parsed, authorize, recordingProviders[ServiceNames.GarminAPI],
+      { bytes, format: 'fit' })).resolves.toBeTypeOf('function');
+    expect(state.get).toHaveBeenCalledTimes(3);
+    expect(state.commit).toHaveBeenCalledOnce();
+    expect(parsed.getFirstActivity().getID()).toBe('incoming-id');
+  });
+
   it.each(Object.keys(recordingProviders).flatMap(source => Object.keys(recordingProviders)
     .filter(incoming => incoming !== source).map(incoming => ({ source, incoming }))))(
     'verifies retained $source provenance before skipping a conflicting $incoming recording', async ({ source, incoming }) => {

@@ -1,10 +1,11 @@
-import { ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
+import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY, POSSIBLE_DUPLICATE_SUMMARY_MESSAGE } from '../shared/activity-identity-conflict';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import type { WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
 import { withHistoryExecution } from '../connection-history/context';
 import { HistoryLifecycleChangedError, type HistoryExecution } from '../connection-history/execution';
-import { recordImportCompletion } from '../queue/import-monitoring';
+import { recordImportCommit, recordImportCompletion } from '../queue/import-monitoring';
+import type { ProviderConflictReview } from '../queue/provider-conflict-capture';
 import { QueueResult } from '../queue-utils';
 vi.mock('../queue/import-monitoring', () => ({ recordImportCommit: vi.fn(), recordImportCompletion: vi.fn() }));
 
@@ -158,6 +159,49 @@ describe('upsertWahooWorkoutQueueItem', () => {
     expect(mocks.transactionDelete).toHaveBeenCalledWith(mocks.ref);
     expect(mocks.transactionUpdate).not.toHaveBeenCalled();
   });
+
+  it.each(['current', 'stale revision', 'other worker', 'changed account', 'refreshed file URL', 'deletion'])(
+    'fences the Wahoo summary review and committed observation for a %s job', async scenario => {
+      const item = { ...input, ref: mocks.ref, queueRevision: 'review-revision', processed: false,
+        processingOwner: 'worker-1', processingRevision: input.summaryUpdatedAt,
+        processingLeaseExpiresAt: Date.now() + 60_000 } as WahooAPIWorkoutQueueItemInterface;
+      const current = { ...item };
+      if (scenario === 'stale revision') current.queueRevision = 'new-revision';
+      if (scenario === 'other worker') current.processingOwner = 'worker-2';
+      if (scenario === 'changed account') current.wahooUserID = 'other-account';
+      if (scenario === 'refreshed file URL') current.FITFileURI = 'https://example.invalid/replacement';
+      if (scenario === 'deletion') mocks.deletionGuard.mockResolvedValueOnce({ shouldSkip: true });
+      mocks.transactionGet.mockResolvedValue({ exists: true, data: () => current });
+
+      const review: ProviderConflictReview = {
+        uid: item.firebaseUserID!,
+        fields: { error: POSSIBLE_DUPLICATE_SUMMARY_MESSAGE, reviewReason: POSSIBLE_DUPLICATE_SUMMARY,
+          reviewCaptureId: 'opaque-capture', reviewCaptureFormat: 'fit' },
+        capture: vi.fn(async () => {
+          expect(recordImportCommit).toHaveBeenCalledExactlyOnceWith('wahooAPIWorkoutQueue', 'dead_lettered');
+        }),
+      };
+      const result = await failWahooWorkoutQueueRevision(item, 'worker-1', new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY), review);
+      if (scenario === 'current') {
+        expect(result).toBe(QueueResult.MovedToDLQ);
+        expect(mocks.transactionSet).toHaveBeenCalledExactlyOnceWith(mocks.failedRef, expect.objectContaining({
+          context: 'ACTIVITY_IDENTITY_CONFLICT', ...review.fields,
+        }));
+        expect(mocks.transactionDelete).toHaveBeenCalledExactlyOnceWith(mocks.ref);
+        expect(review.capture).toHaveBeenCalledExactlyOnceWith(mocks.ref, mocks.failedRef);
+      } else {
+        expect(result).toBe(scenario === 'refreshed file URL' ? QueueResult.Failed : QueueResult.Processed);
+        if (scenario === 'refreshed file URL') {
+          expect(mocks.transactionUpdate).toHaveBeenCalledExactlyOnceWith(mocks.ref, {
+            processingOwner: 'delete-sentinel', processingRevision: 'delete-sentinel', processingLeaseExpiresAt: 'delete-sentinel',
+          });
+        }
+        expect(mocks.transactionSet).not.toHaveBeenCalled();
+        expect(mocks.transactionDelete).not.toHaveBeenCalled();
+        expect(recordImportCommit).not.toHaveBeenCalled();
+        expect(review.capture).not.toHaveBeenCalled();
+      }
+    });
 
   it.each([9, 18, 19])('applies the 20-failure budget to the current claimed revision at %i', async retryCount => {
     const item = { ...input, ref: mocks.ref, retryCount, totalRetryCount: retryCount,

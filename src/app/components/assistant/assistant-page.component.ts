@@ -34,6 +34,8 @@ import {
   type AssistantMessage,
   type AssistantTrainingProposalPreview,
   type AssistantVisual,
+  type CancelAssistantChatResponse,
+  type GetAssistantConversationResponse,
 } from '@shared/assistant.types';
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { ASSISTANT_CREATE_PLAN_PROMPT } from '@shared/assistant.prompts';
@@ -74,6 +76,8 @@ interface RememberedAssistantRequestId {
   storageVersion: typeof ASSISTANT_PENDING_REQUEST_STORAGE_VERSION;
   uid: string;
   requestId: string;
+  conversationId?: string;
+  cancelRequestedAtMs?: number;
 }
 
 interface AssistantPendingRequest extends AssistantChatRequest, RememberedAssistantRequestId {
@@ -197,6 +201,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private readonly conversationEnd = viewChild<ElementRef<HTMLElement>>('conversationEnd');
   private readonly retryRequest = signal<AssistantPendingRequest | null>(null);
   private readonly pendingRequestId = signal<string | null>(null);
+  private readonly pendingStopRequest = signal<RememberedAssistantRequestId | null>(null);
+  private sendAttempt = 0;
+  private lastStoppedRequestId: string | null = null;
+  private stopQuotaRefresh = 0;
+  private stopQuotaTimer?: ReturnType<typeof setTimeout>;
   private pendingPollTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingPollIntervalMs = ASSISTANT_PENDING_INITIAL_POLL_INTERVAL_MS;
   private pendingRecoveryDeadlineMs = 0;
@@ -283,6 +292,13 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   readonly quota = signal<AssistantQuotaStatus | null>(null);
   readonly loadingConversation = signal(true);
   readonly sending = signal(false);
+  readonly stopping = signal(false);
+  readonly responseStatus = signal<string | null>(null);
+  readonly stopResponseAvailable = computed(() => this.sending() && !!this.pendingRequestId());
+  readonly composerActionLabel = computed(() => this.stopping() ? 'Stopping response'
+    : this.pendingStopRequest() ? 'Retry Stop'
+    : this.stopResponseAvailable() ? 'Stop response'
+    : this.sending() ? 'Sending message' : 'Send message');
   readonly resetting = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly conversationLoadError = signal<string | null>(null);
@@ -341,6 +357,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.viewOwnerUid = initializingUid ?? null;
     const rememberedRequest = this.readRememberedPendingRequest();
     let requestToResume: AssistantPendingRequest | null = null;
+    let requestToStop: RememberedAssistantRequestId | null = null;
+    const rememberedStop = rememberedRequest && 'cancelRequestedAtMs' in rememberedRequest
+      && rememberedRequest.cancelRequestedAtMs !== undefined ? rememberedRequest : null;
     const [conversationResult, quotaResult] = await Promise.allSettled([
       this.assistantService.getConversationState(),
       this.quotaService.loadQuotaStatus(),
@@ -372,6 +391,18 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       if (rememberedRequest
         && this.hasCompletedRequest(state.conversation, rememberedRequest.requestId)) {
         this.clearRememberedPendingRequest(rememberedRequest.requestId);
+      } else if (rememberedStop) {
+        if (state.pendingRequestId === rememberedStop.requestId
+          || Date.now() - (rememberedStop.cancelRequestedAtMs ?? 0) <= ASSISTANT_PENDING_RECOVERY_TIMEOUT_MS) {
+          if (this.isResumablePendingRequest(rememberedStop)) this.restorePendingUserMessage(rememberedStop);
+          requestToStop = rememberedStop;
+        } else {
+          this.clearRememberedPendingRequest(rememberedStop.requestId);
+          if (this.isResumablePendingRequest(rememberedStop)) {
+            this.promptControl.setValue(rememberedStop.message);
+          }
+          if (state.pendingRequestId) this.startPendingResponseRecovery(state.pendingRequestId);
+        }
       } else if (state.pendingRequestId) {
         if (rememberedRequest?.requestId === state.pendingRequestId
           && this.isResumablePendingRequest(rememberedRequest)) {
@@ -394,6 +425,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       } else {
         this.clearRememberedPendingRequest();
       }
+    } else if (rememberedStop) {
+      this.conversationLoadError.set(this.assistantService.getErrorMessage(conversationResult.reason));
     } else if (rememberedRequest
       && this.isRetryablePendingStateError(conversationResult.reason)) {
       if (this.isResumablePendingRequest(rememberedRequest)
@@ -426,6 +459,12 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.promptControl.setValue(requestToResume.message);
       void this.sendMessage();
     }
+    if (requestToStop) {
+      this.pendingStopRequest.set(requestToStop);
+      this.pendingRequestId.set(requestToStop.requestId);
+      this.sending.set(true);
+      void this.stopResponse(false);
+    }
     if (!this.isEmpty()) {
       this.scrollToConversationEnd();
     }
@@ -434,6 +473,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.cancelPendingResponsePoll();
+    this.cancelStopQuotaRefresh();
   }
 
   useStarterPrompt(prompt: string): void {
@@ -597,8 +637,13 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     }
     const currentUid = this.viewOwnerUid ?? '';
     if (!this.canApplyAccountResult(currentUid)) return;
+    const sendAttempt = ++this.sendAttempt;
+    const current = () => this.sendAttempt === sendAttempt && this.canApplyAccountResult(currentUid);
+    this.cancelStopQuotaRefresh();
+    this.lastStoppedRequestId = null;
     this.hapticsService.selection();
     this.errorMessage.set(null);
+    this.responseStatus.set(null);
     this.sending.set(true);
     const activeConversation = this.conversation();
     const hadConversationMessages = this.messages().length > 0;
@@ -674,7 +719,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           ? { conversationId: request.conversationId }
           : {}),
       });
-      if (!this.canApplyAccountResult(currentUid)) return;
+      if (!current()) return;
       this.conversation.set(response.conversation);
       this.pendingTrainingProposal.set(response.pendingTrainingProposal ?? null);
       this.pendingContentProposal.set(response.pendingContentProposal ?? null);
@@ -689,12 +734,17 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         this.hapticsService.success();
       }
     } catch (error) {
-      if (!this.canApplyAccountResult(currentUid)) return;
+      if (!current()) return;
+      if (error instanceof AssistantError && error.code === 'TURN_CANCELLED') {
+        this.finishStoppedResponse(request.requestId, 'stopped');
+        await this.refreshQuotaAfterStop(currentUid);
+        return;
+      }
       let refreshedConversation: AssistantConversation | null | undefined;
       let refreshedPendingRequestId: string | null | undefined;
       try {
         const refreshedState = await this.assistantService.getConversationState();
-        if (!this.canApplyAccountResult(currentUid)) return;
+        if (!current()) return;
         refreshedConversation = refreshedState.conversation;
         refreshedPendingRequestId = refreshedState.pendingRequestId;
         this.locationAccess.set(refreshedState.locationAccess ?? 'coordinate_free');
@@ -713,7 +763,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       } catch {
         // Preserve the original send failure when reconciliation is unavailable.
       }
-      if (!this.canApplyAccountResult(currentUid)) return;
+      if (!current()) return;
       if (refreshedConversation && this.isCompletedTurnRecovery(
         activeConversation,
         refreshedConversation,
@@ -759,15 +809,15 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       }
       try {
         const quota = await this.quotaService.loadQuotaStatus();
-        if (!this.canApplyAccountResult(currentUid)) return;
+        if (!current()) return;
         this.quota.set(quota);
       } catch {
-        if (!this.canApplyAccountResult(currentUid)) return;
+        if (!current()) return;
         // Do not present a potentially stale allowance after a failed attempt.
         this.quota.set(null);
       }
     } finally {
-      if (this.canApplyAccountResult(currentUid) && this.pendingRequestId() !== request.requestId) {
+      if (current() && this.pendingRequestId() !== request.requestId) {
         this.pendingUserMessage.set(null);
         this.sending.set(false);
         if (this.isEmpty()) {
@@ -775,8 +825,119 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         } else {
           this.scrollToConversationEnd();
         }
+      } else if (this.sendAttempt !== sendAttempt && this.lastStoppedRequestId === request.requestId
+        && this.canApplyAccountResult(currentUid)) {
+        await this.refreshQuotaAfterStop(currentUid);
       }
     }
+  }
+
+  async stopResponse(withFeedback = true): Promise<void> {
+    const requestId = this.pendingRequestId();
+    const uid = this.viewOwnerUid;
+    if (!requestId || !uid || !this.stopResponseAvailable() || this.stopping() || !this.canApplyAccountResult(uid)) return;
+    const stored = this.readRememberedPendingRequest();
+    const previousStop = this.pendingStopRequest();
+    const conversationId = previousStop?.conversationId ?? this.conversation()?.conversationId;
+    const stopRequest: RememberedAssistantRequestId = previousStop ?? {
+      ...(stored?.requestId === requestId ? stored : {}),
+      storageVersion: ASSISTANT_PENDING_REQUEST_STORAGE_VERSION,
+      uid,
+      requestId,
+      ...(conversationId ? { conversationId } : {}),
+      cancelRequestedAtMs: Date.now(),
+    };
+    const sendAttempt = ++this.sendAttempt;
+    const current = () => this.sendAttempt === sendAttempt && this.pendingRequestId() === requestId
+      && this.canApplyAccountResult(uid);
+    this.cancelStopQuotaRefresh();
+    this.rememberPendingRequest(stopRequest);
+    this.pendingStopRequest.set(stopRequest);
+    this.cancelPendingResponsePoll();
+    this.errorMessage.set(null);
+    this.responseStatus.set('Stopping response…');
+    this.stopping.set(true);
+    if (withFeedback) this.hapticsService.selection();
+
+    try {
+      const result = await this.assistantService.cancelMessage({
+        requestId,
+        ...(stopRequest.conversationId ? { conversationId: stopRequest.conversationId } : {}),
+      });
+      if (!current()) return;
+      if (result.status !== 'stopped') {
+        const state = await this.assistantService.getConversationState();
+        if (!current()) return;
+        this.applyRecoveredConversationState(state);
+        this.finishStoppedResponse(requestId, result.status, state.pendingRequestId);
+      } else {
+        this.finishStoppedResponse(requestId, 'stopped');
+        if (withFeedback) this.hapticsService.success();
+      }
+      await this.refreshQuotaAfterStop(uid);
+    } catch {
+      if (!current()) return;
+      this.responseStatus.set(null);
+      this.errorMessage.set('The stop could not be confirmed. Choose Retry Stop.');
+      this.startPendingResponseRecovery(requestId, true);
+      if (withFeedback) this.hapticsService.error();
+    } finally {
+      if (this.sendAttempt === sendAttempt && this.canApplyAccountResult(uid)) this.stopping.set(false);
+    }
+  }
+
+  private cancelStopQuotaRefresh(): void {
+    this.stopQuotaRefresh++;
+    clearTimeout(this.stopQuotaTimer);
+  }
+
+  private async refreshQuotaAfterStop(
+    uid: string,
+    deadline = Date.now() + ASSISTANT_PENDING_RECOVERY_TIMEOUT_MS,
+  ): Promise<void> {
+    this.cancelStopQuotaRefresh();
+    const refresh = this.stopQuotaRefresh;
+    const sendAttempt = this.sendAttempt;
+    const quota = await this.quotaService.loadQuotaStatus();
+    if (refresh !== this.stopQuotaRefresh || sendAttempt !== this.sendAttempt || !this.canApplyAccountResult(uid)) return;
+    this.quota.set(quota);
+    if (quota?.isEligible && quota.remainingCount === 0 && quota.activeRequestCount > 0) {
+      if (Date.now() >= deadline) {
+        this.quota.set(null);
+        return;
+      }
+      this.stopQuotaTimer = setTimeout(() => {
+        void this.refreshQuotaAfterStop(uid, deadline);
+      }, ASSISTANT_PENDING_MAX_POLL_INTERVAL_MS);
+    }
+  }
+
+  private finishStoppedResponse(
+    requestId: string,
+    status: CancelAssistantChatResponse['status'] | 'unconfirmed',
+    nextRequestId?: string | null,
+  ): void {
+    const pendingText = this.pendingUserMessage()?.text;
+    this.lastStoppedRequestId = status === 'stopped' ? requestId : null;
+    this.cancelPendingResponsePoll();
+    this.pendingStopRequest.set(null);
+    this.clearRememberedPendingRequest(requestId);
+    this.retryRequest.set(null);
+    this.pendingRequestId.set(null);
+    this.pendingUserMessage.set(null);
+    this.sending.set(false);
+    this.stopping.set(false);
+    this.errorMessage.set(null);
+    const messages = {
+      stopped: 'Response stopped.',
+      completed: 'The response already finished.',
+      superseded: 'The conversation changed.',
+      unconfirmed: 'The stop could not be confirmed.',
+    };
+    this.responseStatus.set(messages[status]);
+    if (status !== 'completed' && pendingText && !this.promptControl.value) this.promptControl.setValue(pendingText);
+    if (status === 'completed') this.scrollToConversationEnd();
+    if (nextRequestId && nextRequestId !== requestId) this.startPendingResponseRecovery(nextRequestId);
   }
 
   async resetConversation(): Promise<void> {
@@ -943,6 +1104,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.hapticsService.selection();
     this.resetting.set(true);
     this.errorMessage.set(null);
+    this.responseStatus.set(null);
+    this.lastStoppedRequestId = null;
     try {
       const conversation = await this.assistantService.resetConversation(
         locationAccess, timelineNotesEnabled, this.conversation()?.conversationId ?? null, trainingPlansEnabled,
@@ -1063,31 +1226,22 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   }
 
   private async pollPendingResponse(requestId: string): Promise<void> {
-    if (this.destroyed || this.pendingRequestId() !== requestId) {
-      return;
-    }
     const currentUid = this.pendingOwnerUid;
-    if (!this.canApplyAccountResult(currentUid)) return;
+    const sendAttempt = this.sendAttempt;
+    const recoveringStop = this.pendingStopRequest()?.requestId === requestId;
+    const current = () => this.sendAttempt === sendAttempt && this.pendingRequestId() === requestId && !this.stopping()
+      && this.canApplyAccountResult(currentUid);
+    if (!currentUid || !current()) return;
     try {
       const state = await this.assistantService.getConversationState();
-      if (!this.canApplyAccountResult(currentUid)) return;
-      if (this.destroyed || this.pendingRequestId() !== requestId) {
-        return;
-      }
-      this.conversation.set(state.conversation);
-      this.locationAccess.set(state.locationAccess ?? 'coordinate_free');
-      this.timelineNotesEnabled.set(state.timelineNotesEnabled === true);
-      this.trainingThresholdsEnabled.set(state.trainingThresholdsEnabled === true);
-      this.activityTagChangesEnabled.set(state.activityTagChangesEnabled === true);
-      this.timelineNoteChangesEnabled.set(state.timelineNoteChangesEnabled === true);
-      this.measurementChangesEnabled.set(state.conversation ? state.measurementChangesEnabled === true : true);
-      if (state.conversation) this.reflectionChangesEnabled.set(state.reflectionChangesEnabled === true);
-      this.trainingPlansEnabled.set(state.trainingPlansEnabled === true);
-      this.trainingPlanChangesEnabled.set(state.trainingPlanChangesEnabled === true);
-      this.trainingDeliveryEnabled.set(state.trainingDeliveryEnabled === true);
-      this.pendingTrainingProposal.set(state.pendingTrainingProposal ?? null);
-      this.pendingContentProposal.set(state.pendingContentProposal ?? null);
+      if (!current()) return;
+      this.applyRecoveredConversationState(state);
       if (this.hasCompletedRequest(state.conversation, requestId)) {
+        if (recoveringStop) {
+          this.finishStoppedResponse(requestId, 'completed', state.pendingRequestId);
+          await this.refreshQuotaAfterStop(currentUid);
+          return;
+        }
         this.retryRequest.set(null);
         this.errorMessage.set(null);
         this.hapticsService.success();
@@ -1098,6 +1252,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         this.pendingRegistrationDeadlineMs = 0;
       } else if (state.pendingRequestId !== null
         || Date.now() >= this.pendingRegistrationDeadlineMs) {
+        if (recoveringStop) {
+          this.finishStoppedResponse(requestId, 'unconfirmed', state.pendingRequestId);
+          await this.refreshQuotaAfterStop(currentUid);
+          return;
+        }
         this.errorMessage.set(
           this.pendingUserMessage()
             ? 'The Assistant could not answer this question. It is ready below to send again.'
@@ -1108,8 +1267,14 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         return;
       }
     } catch (error) {
-      if (!this.canApplyAccountResult(currentUid)) return;
+      if (!current()) return;
       if (!this.isRetryablePendingStateError(error)) {
+        if (recoveringStop) {
+          this.finishStoppedResponse(requestId, 'unconfirmed');
+          this.errorMessage.set(this.assistantService.getErrorMessage(error));
+          await this.refreshQuotaAfterStop(currentUid);
+          return;
+        }
         this.errorMessage.set(this.assistantService.getErrorMessage(error));
         this.hapticsService.error();
         await this.finishPendingResponseRecovery(requestId);
@@ -1117,10 +1282,13 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       }
       // A transient status-read failure is retried within the bounded turn lease.
     }
-    if (this.destroyed || this.pendingRequestId() !== requestId) {
-      return;
-    }
+    if (!current()) return;
     if (Date.now() >= this.pendingRecoveryDeadlineMs) {
+      if (recoveringStop) {
+        this.finishStoppedResponse(requestId, 'unconfirmed');
+        await this.refreshQuotaAfterStop(currentUid);
+        return;
+      }
       this.errorMessage.set(
         'The Assistant response is taking too long. Please try again.',
       );
@@ -1131,11 +1299,29 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.schedulePendingResponsePoll(requestId);
   }
 
+  private applyRecoveredConversationState(state: GetAssistantConversationResponse): void {
+    this.conversation.set(state.conversation);
+    this.locationAccess.set(state.locationAccess ?? 'coordinate_free');
+    this.timelineNotesEnabled.set(state.timelineNotesEnabled === true);
+    this.trainingThresholdsEnabled.set(state.trainingThresholdsEnabled === true);
+    this.activityTagChangesEnabled.set(state.activityTagChangesEnabled === true);
+    this.timelineNoteChangesEnabled.set(state.timelineNoteChangesEnabled === true);
+    this.measurementChangesEnabled.set(state.conversation ? state.measurementChangesEnabled === true : true);
+    if (state.conversation) this.reflectionChangesEnabled.set(state.reflectionChangesEnabled === true);
+    this.trainingPlansEnabled.set(state.trainingPlansEnabled === true);
+    this.trainingPlanChangesEnabled.set(state.trainingPlanChangesEnabled === true);
+    this.trainingDeliveryEnabled.set(state.trainingDeliveryEnabled === true);
+    this.pendingTrainingProposal.set(state.pendingTrainingProposal ?? null);
+    this.pendingContentProposal.set(state.pendingContentProposal ?? null);
+  }
+
   private async finishPendingResponseRecovery(requestId: string): Promise<void> {
     if (this.pendingRequestId() !== requestId) {
       return;
     }
     const currentUid = this.pendingOwnerUid;
+    const sendAttempt = this.sendAttempt;
+    const current = () => this.sendAttempt === sendAttempt && this.canApplyAccountResult(currentUid);
     if (!this.canApplyAccountResult(currentUid)) return;
     const pendingText = this.pendingUserMessage()?.text;
     this.cancelPendingResponsePoll();
@@ -1148,10 +1334,10 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     }
     try {
       const quota = await this.quotaService.loadQuotaStatus();
-      if (!this.canApplyAccountResult(currentUid)) return;
+      if (!current()) return;
       this.quota.set(quota);
     } catch {
-      if (!this.canApplyAccountResult(currentUid)) return;
+      if (!current()) return;
       this.quota.set(null);
     }
     if (this.isEmpty()) {
@@ -1178,6 +1364,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   }
 
   private clearAccountView(): void {
+    this.cancelStopQuotaRefresh();
     this.planRequest.set(null);
     this.planRequestSession = null;
     this.cancelPendingResponsePoll();
@@ -1201,14 +1388,18 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.quota.set(null);
     this.retryRequest.set(null);
     this.pendingRequestId.set(null);
+    this.pendingStopRequest.set(null);
+    this.lastStoppedRequestId = null;
     this.pendingOwnerUid = null;
     this.pendingUserMessage.set(null);
     this.promptControl.setValue('');
     this.activeMapKey.set(null);
     this.expandedMap.set(false);
     this.errorMessage.set(null);
+    this.responseStatus.set(null);
     this.conversationLoadError.set(null);
     this.sending.set(false);
+    this.stopping.set(false);
     this.resetting.set(false);
   }
 
@@ -1227,7 +1418,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     return !(error instanceof AssistantError) || error.code === 'UNAVAILABLE';
   }
 
-  private rememberPendingRequest(request: AssistantPendingRequest): void {
+  private rememberPendingRequest(request: RememberedAssistantRequestId): void {
     if (!request.uid) {
       return;
     }
@@ -1296,6 +1487,21 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         uid: data.uid,
         requestId: data.requestId,
       };
+      const conversationId = typeof data.conversationId === 'string' ? data.conversationId.trim() : data.conversationId;
+      if (conversationId !== undefined
+        && (typeof conversationId !== 'string' || !conversationId || conversationId.length > 120)) {
+        this.clearRememberedPendingRequest();
+        return null;
+      }
+      if (conversationId) rememberedRequestId.conversationId = conversationId;
+      if (data.cancelRequestedAtMs !== undefined) {
+        if (!Number.isSafeInteger(data.cancelRequestedAtMs) || data.cancelRequestedAtMs <= 0
+          || data.cancelRequestedAtMs > Date.now() + ASSISTANT_PENDING_REQUEST_FUTURE_SKEW_MS) {
+          this.clearRememberedPendingRequest();
+          return null;
+        }
+        rememberedRequestId.cancelRequestedAtMs = data.cancelRequestedAtMs;
+      }
       if (!('message' in data)) {
         return rememberedRequestId;
       }
@@ -1351,18 +1557,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         this.clearRememberedPendingRequest();
         return null;
       }
-      const conversationId = typeof data.conversationId === 'string'
-        ? data.conversationId.trim()
-        : data.conversationId;
       if (!message
         || message.length > ASSISTANT_MAX_MESSAGE_CHARS
         || !this.isValidTimeZone(timeZone)
         || !Number.isFinite(data.submittedAtMs)
-        || Number(data.submittedAtMs) <= 0
-        || (conversationId !== undefined
-          && (typeof conversationId !== 'string'
-            || !conversationId
-            || conversationId.length > 120))) {
+        || Number(data.submittedAtMs) <= 0) {
         this.clearRememberedPendingRequest();
         return null;
       }
@@ -1381,7 +1580,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         ...(data.trainingPlanChangesEnabled ? { trainingPlanChangesEnabled: true } : {}),
         ...(data.trainingDeliveryEnabled ? { trainingDeliveryEnabled: true } : {}),
         submittedAtMs: Number(data.submittedAtMs),
-        ...(conversationId ? { conversationId } : {}),
       };
     } catch {
       // Treat unavailable browser storage as no locally pending request.

@@ -1,3 +1,5 @@
+import { EventChartExportActionsComponent } from '../chart-export/event-chart-export-actions.component';
+import { applyChartExportLegend, type ChartExportSnapshot } from '../../../services/event-chart-export.service';
 import { dashboardChartFrameGrid } from '../../../helpers/dashboard-chart-layout.helper';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -59,7 +61,7 @@ type ChartOption = Parameters<EChartsType['setOption']>[0];
   styleUrls: ['./event.intensity-zones.component.css', '../performance-charts/performance-chart-header.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatMenuModule],
+  imports: [EventChartExportActionsComponent, NgTemplateOutlet, MatButtonModule, MatIconModule, MatMenuModule],
 })
 export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activities: StatsClassInterface[] = [];
@@ -68,6 +70,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
   @Input() orientation: 'horizontal' | 'vertical' = 'horizontal';
   @Input() showHeader = true;
   @Input() allowMetricSelection = false;
+  @Input() chartExportEnabled = false;
   @Input() headerActions: TemplateRef<unknown> | null = null;
   @Input() mobileTapFeedbackOptions?: EChartsMobileTapFeedbackOptions | null;
 
@@ -195,14 +198,30 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
   }
 
   private updateChart(): void {
-    const data = this.canChooseMetrics
-      ? { ...this.chartData, series: this.chartData.series.filter(series => !this.hiddenMetricTypes.has(series.type)) }
-      : this.chartData;
-    this.chartHost.setOption(this.buildChartOption(data), ECHARTS_CARTESIAN_MERGE_UPDATE_SETTINGS);
+    this.chartHost.setOption(this.buildChartOption(this.visibleChartData(this.chartData)), ECHARTS_CARTESIAN_MERGE_UPDATE_SETTINGS);
   }
 
-  private buildChartOption(data: IntensityZonesEChartsData): ChartOption {
-    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, this.isMobile);
+  private visibleChartData(data: IntensityZonesEChartsData): IntensityZonesEChartsData {
+    if (!this.canChooseMetrics) return data;
+    return { ...data, series: data.series.filter(series => !this.hiddenMetricTypes.has(series.type)) };
+  }
+
+  readonly captureChartForExport = (): ChartExportSnapshot | null => {
+    const chart = this.chartHost.getChart();
+    if (!chart) return null;
+    const data = this.visibleChartData(convertIntensityZonesStatsToEchartsData(this.activities, false));
+    if (!data.series.length) return null;
+    const option = this.buildChartOption(data, false);
+    return {
+      title: 'Intensity Zones',
+      darkTheme: this.darkTheme,
+      option: applyChartExportLegend(option, chart),
+      legend: this.metricOptions.filter(metric => metric.selected),
+    };
+  };
+
+  private buildChartOption(data: IntensityZonesEChartsData, isMobile = this.isMobile): ChartOption {
+    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const darkTheme = chartStyle.darkTheme;
     const textColor = chartStyle.textColor;
     const gridLineColor = chartStyle.gridColor;
@@ -355,9 +374,9 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
       },
       tooltip: {
         trigger: 'item',
-        triggerOn: resolveEChartsTooltipTriggerOn(true, this.isMobile),
+        triggerOn: resolveEChartsTooltipTriggerOn(true, isMobile),
         renderMode: 'html',
-        ...resolveEChartsTooltipSurfaceConfig(this.isMobile),
+        ...resolveEChartsTooltipSurfaceConfig(isMobile),
         extraCssText: tooltipExtraCssText,
         backgroundColor: chartStyle.tooltipBackgroundColor,
         borderColor: chartStyle.tooltipBorderColor,

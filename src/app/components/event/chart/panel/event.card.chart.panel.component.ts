@@ -1,3 +1,5 @@
+import { EventChartExportActionsComponent } from '../../chart-export/event-chart-export-actions.component';
+import { CHART_EXPORT_PLOT_WIDTH, type ChartExportSnapshot } from '../../../../services/event-chart-export.service';
 import {
   AfterViewInit,
   ChangeDetectorRef,
@@ -288,6 +290,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   @Input() hasPreviousZoom = false;
   @Input() userUnitSettings: UserUnitSettingsInterface | null = null;
   @Input() previewMode = false;
+  @Input() chartExportEnabled = false;
   @Input() previewInteractions = false;
   @Input() mobileTapFeedbackOptions?: EChartsMobileTapFeedbackOptions | null;
   @Input() showGradeLegend = true;
@@ -303,6 +306,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   @Output() resetChartState = new EventEmitter<void>();
 
   @ViewChild('chartDiv', { static: true }) chartDiv!: ElementRef<HTMLDivElement>;
+  @ViewChild(EventChartExportActionsComponent) private chartExportActions?: EventChartExportActionsComponent;
   @ViewChild('panelRoot', { static: true }) panelRoot!: ElementRef<HTMLElement>;
 
   public rangeStats: EventPanelRangeStat[] = [];
@@ -385,7 +389,11 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       if (typeof (event as Event & { stopImmediatePropagation?: () => void }).stopImmediatePropagation === 'function') {
         (event as Event & { stopImmediatePropagation: () => void }).stopImmediatePropagation();
       }
-      void this.copyPanelImageToClipboard();
+      if (this.chartExportActions) {
+        void this.chartExportActions.copy();
+      } else {
+        void this.copyPanelImageToClipboard();
+      }
       return;
     }
 
@@ -877,11 +885,43 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     this.cdr.markForCheck();
   }
 
-  private buildOption(): ChartOption {
+  readonly captureChartForExport = (): ChartExportSnapshot | null => {
+    const panel = this.panel;
+    if (!panel?.series.length || !this.chartHost.getChart()) return null;
+
+    const range = this.getActiveSelectionRange();
+    const details: string[] = [];
+    if (this.powerIs3s) details.push('3s average');
+    if (this.swimTimelineLanes().length) details.push('Swim and rest timeline · Gaps: unavailable');
+    if (range) {
+      details.push([this.selectedRangeStartLabel, this.selectedRangeEndLabel].join(' → '));
+      if (this.hasCommittedSelection) {
+        for (const stat of this.rangeStats) {
+          const values = stat.entries.map(entry => `${entry.label} ${entry.value}`).join(' · ');
+          details.push(this.showActivityNamesInTooltip ? `${stat.activityName} · ${values}` : values);
+        }
+      }
+    }
+
+    return {
+      title: panel.unit ? `${panel.displayName} (${panel.unit})` : panel.displayName,
+      darkTheme: this.darkTheme,
+      option: this.buildOption(true),
+      legend: [...this.seriesLegendItems, ...this.gradeLegendItems, ...this.zoneLegendItems],
+      details,
+      selection: range ? [range.start, range.end] : undefined,
+    };
+  };
+
+  private buildOption(exporting = false): ChartOption {
+    const isMobile = !exporting && this.isMobile;
+    const axisType = this.xAxisType;
+    const unitSettings = this.userUnitSettings;
+    const includeDateForTime = this.showDateOnTimeAxis;
     const panel = this.panel as EventChartPanelModel;
     const hoverTooltipEnabled = this.isHoverTooltipEnabled();
     const interactionEnabled = this.interactionsEnabled;
-    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, this.isMobile);
+    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const textColor = chartStyle.textColor;
     const axisLabelColor = textColor;
     const axisColor = this.darkTheme ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.28)';
@@ -890,7 +930,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const tooltipBackgroundColor = chartStyle.tooltipBackgroundColor;
     const tooltipBorderColor = chartStyle.tooltipBorderColor;
     const domain = this.getActiveDomain();
-    const restoredZoomRange = this.getStoredZoomRange();
+    const restoredZoomRange = this.getStoredZoomRange() ?? (exporting ? this.getVisibleXAxisRange() : null);
     const visibleRange = restoredZoomRange ?? this.getVisibleXAxisRange();
     const overlayPanel = this.getActiveOverlayPanel();
     // Native clipping retains connected endpoints through narrow zooms.
@@ -918,11 +958,11 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       ? (yAxisConfig.inverse ? 'end' : 'start')
       : this.areaFillOrigin;
     const tooltipSurfaceConfig = this.buildTooltipSurfaceConfig();
-    const tooltipTriggerOn = resolveEChartsTooltipTriggerOn(hoverTooltipEnabled && interactionEnabled, this.isMobile);
+    const tooltipTriggerOn = resolveEChartsTooltipTriggerOn(hoverTooltipEnabled && interactionEnabled, isMobile);
     const activityIDs = new Set(panel.series.map(series => series.activityID));
     const swimTimelineLanes = this.showSwimLengths && this.xAxisType !== XAxisTypes.Distance
       ? buildSwimTimelineLanes(this.swimLengthMarkers.filter(marker => activityIDs.has(marker.activityID)), this.darkTheme) : [];
-    this.swimTimelineLanes.set(swimTimelineLanes);
+    if (!exporting) this.swimTimelineLanes.set(swimTimelineLanes);
     const timelineHeight = swimTimelineLanes.length * SWIM_TIMELINE_LANE_HEIGHT;
 
     const seriesOptions: Array<ChartLineSeriesOption | CustomSeriesOption> = [];
@@ -984,7 +1024,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       if (useZoneColors) {
         seriesVisualMaps.push(this.buildZoneVisualMapOption(series, seriesIndex));
       }
-      if (this.powerIs3s) seriesOptions.push(this.powerWhiskers(series, visibleRange));
+      if (this.powerIs3s) seriesOptions.push(this.powerWhiskers(series, visibleRange, exporting ? CHART_EXPORT_PLOT_WIDTH : undefined));
     });
 
     if (seriesOptions[0]?.type === 'line') {
@@ -1013,6 +1053,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       gridColor,
       position: 'left',
       showSplitLine: true,
+      axisLabelMargin: isMobile ? 8 : 10,
     });
     const yAxisOption = overlayPanel && overlayYAxisConfig
       ? [
@@ -1024,6 +1065,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
           gridColor,
           position: 'right',
           showSplitLine: false,
+          axisLabelMargin: isMobile ? 8 : 10,
         })
       ]
       : primaryYAxisOption;
@@ -1077,8 +1119,8 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       },
       brush: this.buildBrushOption(chartStyle),
       xAxis: {
-        ...(buildEventCanonicalXAxisScaleOptions(this.xAxisType, domain, this.isMobile) || {}),
-        type: this.xAxisType === XAxisTypes.Time ? 'time' : 'value',
+        ...(buildEventCanonicalXAxisScaleOptions(axisType, exporting ? visibleRange : domain, isMobile) || {}),
+        type: axisType === XAxisTypes.Time ? 'time' : 'value',
         min: domain.start,
         max: domain.end,
         axisLine: {
@@ -1095,11 +1137,11 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
           fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
           fontSize: axisLabelFontSize,
           hideOverlap: true,
-          margin: this.isMobile ? 10 : 12,
+          margin: isMobile ? 10 : 12,
           formatter: (value: number) => formatEventXAxisValue(
             Number(value),
-            this.xAxisType,
-            { includeDateForTime: this.showDateOnTimeAxis, unitSettings: this.userUnitSettings }
+            axisType,
+            { includeDateForTime, unitSettings }
           )
         }
       },
@@ -1172,8 +1214,8 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     };
   }
 
-  private powerWhiskers(series: EventChartPanelSeries, range: EventChartRange): CustomSeriesOption {
-    const width = this.chartHost.getChart()?.getWidth?.() || this.chartDiv?.nativeElement?.clientWidth || 360;
+  private powerWhiskers(series: EventChartPanelSeries, range: EventChartRange, width?: number): CustomSeriesOption {
+    width ??= this.chartHost.getChart()?.getWidth?.() || this.chartDiv?.nativeElement?.clientWidth || 360;
     const points = buildEventPowerWhiskers(series, this.powerProjection(series), range, Math.max(1, width - 64));
     const color = this.showActivityNamesInTooltip ? series.color : buildEventEChartsVisualTokens(this.darkTheme, this.isMobile).textColor;
     return buildEventPowerWhiskerOption(series.id, points, color);
@@ -1204,9 +1246,11 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       gridColor: string;
       position: 'left' | 'right';
       showSplitLine: boolean;
+      axisLabelMargin: number;
     }
   ): Record<string, unknown> {
     const includeTickUnit = hasEventChartValueDependentUnit(panel.dataType);
+    const unitSettings = this.userUnitSettings;
     return {
       type: 'value',
       position: options.position,
@@ -1235,8 +1279,8 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         color: options.axisLabelColor,
         fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
         fontSize: options.axisLabelFontSize,
-        margin: this.isMobile ? 8 : 10,
-        formatter: (value: number) => this.formatDataValue(panel.dataType, value, includeTickUnit)
+        margin: options.axisLabelMargin,
+        formatter: (value: number) => this.formatDataValue(panel.dataType, value, includeTickUnit, unitSettings)
       }
     };
   }
@@ -2736,12 +2780,17 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     );
   }
 
-  private formatDataValue(streamType: string, value: number, includeUnit = true): string {
+  private formatDataValue(
+    streamType: string,
+    value: number,
+    includeUnit = true,
+    unitSettings = this.userUnitSettings,
+  ): string {
     if (!Number.isFinite(value)) {
       return '--';
     }
 
-    const cacheKey = `${streamType}|${includeUnit ? 1 : 0}|${value}|${JSON.stringify(this.userUnitSettings || {})}`;
+    const cacheKey = `${streamType}|${includeUnit ? 1 : 0}|${value}|${JSON.stringify(unitSettings || {})}`;
     const cachedValue = this.formattedValueCache.get(cacheKey);
     if (cachedValue !== undefined) {
       return cachedValue;
@@ -2749,8 +2798,8 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     let formattedValue: string;
     try {
-      const unitAwareDisplay = this.userUnitSettings
-        ? resolveUnitAwareDisplayFromValue(streamType, value, this.userUnitSettings, {
+      const unitAwareDisplay = unitSettings
+        ? resolveUnitAwareDisplayFromValue(streamType, value, unitSettings, {
           stripRepeatedUnit: true,
           preferredType: streamType,
         })
