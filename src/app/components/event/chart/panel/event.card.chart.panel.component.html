@@ -3,7 +3,8 @@
   @if (panel) {
   <header class="event-chart-panel__header">
     <div class="event-chart-panel__heading">
-      <div class="event-chart-panel__title-row" [class.event-chart-panel__title-row--power]="!previewMode && canSmoothPower">
+      <div class="event-chart-panel__title-row" [class.event-chart-panel__title-row--export]="chartExportEnabled"
+        [class.event-chart-panel__title-row--power]="!previewMode && canSmoothPower">
         <div class="event-chart-panel__title">
           <h3>{{ panel?.displayName }}</h3>
           @if (panel?.unit) {
@@ -63,6 +64,9 @@
           (click)="onFullscreenToggle()">
           <mat-icon>{{ fullscreenIcon }}</mat-icon>
         </button>
+        }
+        @if (chartExportEnabled) {
+        <app-event-chart-export-actions [capture]="captureChartForExport"></app-event-chart-export-actions>
         }
         </div>
         }

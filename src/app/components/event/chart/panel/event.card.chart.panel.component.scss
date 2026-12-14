@@ -45,6 +45,11 @@
   flex-wrap: wrap;
 }
 
+.event-chart-panel__title-row--export .event-chart-panel__title {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
 .event-chart-panel__power-view {
   flex: 0 0 auto;
 }

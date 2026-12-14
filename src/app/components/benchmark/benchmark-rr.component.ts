@@ -1,3 +1,10 @@
+import { EventChartExportActionsComponent } from '../event/chart-export/event-chart-export-actions.component';
+import {
+  CHART_EXPORT_PLOT_WIDTH,
+  CHART_EXPORT_SQUARE_HEIGHT,
+  type ChartExportLegendItem,
+  type ChartExportSnapshot,
+} from '../../services/event-chart-export.service';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Input, OnChanges, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import type { ActivityInterface, RRAnalysis, UserUnitSettingsInterface } from '@sports-alliance/sports-lib';
@@ -40,7 +47,7 @@ interface RRSource {
   styleUrls: ['./benchmark-rr.component.scss'],
   host: { '[class.benchmark-rr-collapsed]': 'visible() && !expanded()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MaterialModule, SharedModule, AppChartSharedModule],
+  imports: [CommonModule, MaterialModule, SharedModule, AppChartSharedModule, EventChartExportActionsComponent],
   providers: [BenchmarkRRAnalysisService],
 })
 export class BenchmarkRRComponent implements OnChanges, OnDestroy {
@@ -341,6 +348,57 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
       logPrefix: '[BenchmarkRR]', enableMobileTapFeedback: true,
       mobileTapFeedbackOptions: DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS,
       onContainerResize: () => this.scheduleCharts() });
+  }
+
+  readonly captureIntervalsForExport = (): ChartExportSnapshot | null => this.captureChartForExport('rr');
+  readonly captureDfaForExport = (): ChartExportSnapshot | null => this.captureChartForExport('dfa');
+  readonly capturePoincareForExport = (): ChartExportSnapshot | null => this.captureChartForExport('poincare');
+
+  private captureChartForExport(kind: 'rr' | 'dfa' | 'poincare'): ChartExportSnapshot | null {
+    const recordings = this.chartRecordings();
+    if (this.status() !== 'ready' || !recordings.length) return null;
+
+    const darkTheme = this.darkTheme;
+    const poincare = kind === 'poincare';
+    const input = {
+      recordings,
+      excludeFlagged: this.excludeFlagged(),
+      darkTheme,
+      artifactColor: this.artifactColor(),
+      width: CHART_EXPORT_PLOT_WIDTH,
+      unitSettings: this.units(),
+    };
+    const legend: ChartExportLegendItem[] = recordings.map(recording => ({
+      label: recording.label,
+      color: recording.color,
+      lineStyle: recording.lineStyle,
+      symbol: poincare ? RR_POINCARE_SYMBOLS[recording.lineStyle].symbol : undefined,
+    }));
+    const details: string[] = [];
+    if (kind === 'dfa') details.push('Guides 0.75 and 0.50');
+    if (input.excludeFlagged) {
+      details.push('Flagged intervals excluded');
+    } else if (kind === 'rr' || poincare) {
+      legend.push(
+        { label: 'Artifact', color: input.artifactColor, symbol: poincare ? 'cross' : 'circle' },
+        { label: 'Suspected pair', color: darkTheme ? '#eeeeee' : '#181c22', symbol: 'ring' },
+      );
+    }
+    const option = poincare
+      ? buildRRPoincareChartOptions({ ...input, height: CHART_EXPORT_SQUARE_HEIGHT }).option
+      : buildBenchmarkRRChartOptions({ ...input, zoom: this.zoomRange() })[kind];
+    if (kind === 'rr' && Array.isArray(option['dataZoom'])) {
+      option['dataZoom'] = option['dataZoom'].map(zoom => zoom.type === 'slider' ? { ...zoom, show: false } : zoom);
+    }
+    const titles = { rr: 'R–R intervals', dfa: 'DFA α1', poincare: 'Poincaré plot' };
+    return {
+      title: titles[kind],
+      darkTheme,
+      option,
+      legend,
+      details,
+      plotHeight: poincare ? CHART_EXPORT_SQUARE_HEIGHT : undefined,
+    };
   }
 
   private scheduleCharts(): void {

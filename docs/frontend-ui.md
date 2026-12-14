@@ -1639,6 +1639,19 @@ beside the metric list, with a minimum plot height for multi-row grids. Mobile, 
 retain their existing chart heights. The existing ECharts host observes the resized plot; no manual resize loop or
 extra padding is needed.
 
+### Event Details chart export
+
+Event Details opts its interactive chart panels into the export toolbar. The chart builder captures its range, unit
+formatters, series visibility, legend and selection at the user action. The export service redraws the plot at a
+fixed size and composes the heading and legend from the same captured data for PNG and SVG. Reuse the chart builders
+and unit formatters when adding chart types. The toolbar also handles the existing right-click action on activity
+charts.
+
+The PNG is rendered on demand at 2× and reused by the preview, clipboard fallback, download and native file share.
+Start the clipboard write from the gesture using a promised PNG. Load the ECharts SVG renderer on request and use
+vector text and paths for the exported plot and labels. Keep ECharts instances, raster buffers and object URLs
+scoped to the operation or preview lifecycle. Chart exports run in the browser against the data already loaded.
+
 ### Event chart gaps and zoom
 
 Event Details **Chart options → Line continuity** and **Settings → Charts → Event chart line continuity**

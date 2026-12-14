@@ -33,16 +33,18 @@ export class AppShareService {
   ) { }
 
   async copyElementImageToClipboard(element: HTMLElement, options: ShareElementImageOptions = {}): Promise<void> {
+    await this.copyPngToClipboard(() => this.renderElementAsImageBlob(element, options));
+  }
+
+  async copyPngToClipboard(render: () => Promise<Blob>): Promise<void> {
     return this.zone.runOutsideAngular(async () => {
       if (!this.browserCompatibilityService.checkClipboardImageWriteSupport()) {
         throw new Error('Image clipboard copy is not supported by this browser.');
       }
 
-      const imageBlobPromise = this.renderElementAsImageBlob(element, options);
-      const item = new ClipboardItem({
-        'image/png': imageBlobPromise,
-      });
-
+      // Start the write within the gesture while the image is still rendering.
+      const image = render();
+      const item = new ClipboardItem({ 'image/png': image });
       await navigator.clipboard.write([item]);
     });
   }
