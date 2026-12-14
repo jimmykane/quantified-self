@@ -685,7 +685,7 @@ describe('AdminMarketingComponent', () => {
     expect(root.querySelector('[aria-label="Campaign email body"]')?.getAttribute('contenteditable')).toBe('true');
     expect(root.querySelector<HTMLInputElement>('input[maxlength="80"]')?.disabled).toBe(false);
     expect(Array.from(root.querySelectorAll<HTMLInputElement>('.plans input, input[type="date"]')).map(input => input.disabled))
-      .toEqual([true, true, true, true, true]);
+      .toEqual([true, true, true, true]);
     expect(root.querySelector('.test-send input[type="email"]')).not.toBeNull();
     expect(action('Save changes').disabled).toBe(true);
     expect(action('Resume').disabled).toBe(false);

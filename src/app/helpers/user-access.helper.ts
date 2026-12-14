@@ -43,16 +43,7 @@ export class AppUserAccess {
     }
 
     /**
-     * Returns true if the user is a Basic subscriber.
-     */
-    public static isBasicUser(user: User | null): boolean {
-        if (!user) return false;
-        const stripeRole = (user as any).stripeRole;
-        return stripeRole === 'basic';
-    }
-
-    /**
-     * Returns true if the user has any kind of paid access (Basic or Pro) or is in a Grace Period.
+     * Returns true if the user has Pro access or is in a Grace Period.
      * Also returns true for admins.
      */
     public static hasPaidAccessUser(user: AppUserInterface | User | null, isAdmin: boolean = false): boolean {
@@ -60,7 +51,7 @@ export class AppUserAccess {
         if (isAdmin) return true;
         const stripeRole = (user as any).stripeRole;
         const isProFlag = (user as any).isPro === true;
-        return stripeRole === 'basic' || stripeRole === 'pro' || isProFlag || AppUserAccess.isGracePeriodActive(user);
+        return stripeRole === 'pro' || isProFlag || AppUserAccess.isGracePeriodActive(user);
     }
 
 }

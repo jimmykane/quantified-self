@@ -348,8 +348,8 @@ describe('AdminDashboardComponent', () => {
         expect(text).toContain('enabled, non-admin accounts');
         expect(text).toContain('sign-in or ID token refresh');
         expect(text).toContain('Monthly 18 · Yearly 11 · Unknown 1');
-        expect(text).toContain('Monthly 22 · Yearly 3');
-        expect(text).toContain('split into Free, Basic, and Pro');
+        expect(text).not.toContain('Monthly 22 · Yearly 3');
+        expect(text).toContain('split into Free and paid Pro');
         expect(text).toContain('Paid totals also show monthly and yearly subscription cadence');
         expect(text).toContain('aggregate snapshots without user identifiers');
         expect(text).toContain('Collecting daily history');

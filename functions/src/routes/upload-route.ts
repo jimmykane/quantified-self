@@ -11,7 +11,7 @@ import {
   FirestoreRouteJSON,
   OriginalRouteFileMetaData,
 } from '../../../shared/app-route.interface';
-import { ALLOWED_CORS_ORIGINS, ENFORCE_APP_CHECK, hasBasicAccess, hasProAccess } from '../utils';
+import { ALLOWED_CORS_ORIGINS, ENFORCE_APP_CHECK, hasProAccess } from '../utils';
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import { buildFirestoreRoutePayload, OriginalRouteFile } from '../shared/route-writer';
 import { ROUTE_PROCESSING_HTTPS_RUNTIME_OPTIONS, MAX_ROUTE_UPLOAD_BYTES } from '../shared/route-processing-config';
@@ -129,9 +129,6 @@ async function verifyAppCheckHeader(appCheckHeader?: string): Promise<void> {
 async function resolveUploadLimitForUser(userID: string): Promise<number | null> {
   if (await hasProAccess(userID)) {
     return null;
-  }
-  if (await hasBasicAccess(userID)) {
-    return ROUTE_USAGE_LIMITS.basic;
   }
   return ROUTE_USAGE_LIMITS.free;
 }

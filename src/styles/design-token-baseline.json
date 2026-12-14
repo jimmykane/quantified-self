@@ -393,7 +393,7 @@
   },
   "src/app/components/pricing/pricing.component.scss": {
     "tokens": 0,
-    "colours": 10
+    "colours": 8
   },
   "src/app/components/routes/route-chart/route-chart.component.scss": {
     "tokens": 2,
@@ -544,8 +544,8 @@
     "colours": 0
   },
   "src/app/components/sidenav/sidenav.component.scss": {
-    "tokens": 58,
-    "colours": 15
+    "tokens": 55,
+    "colours": 12
   },
   "src/app/components/summaries/dashboard-chart-library/dashboard-chart-library.component.css": {
     "tokens": 35,

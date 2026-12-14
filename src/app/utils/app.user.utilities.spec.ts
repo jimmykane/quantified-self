@@ -170,35 +170,14 @@ describe('AppUserUtilities', () => {
         });
     });
 
-    describe('isBasicUser', () => {
-        it('should return false for null user', () => {
-            expect(AppUserUtilities.isBasicUser(null)).toBe(false);
-        });
-
-        it('should return true if stripeRole is basic', () => {
-            const user = { ...mockUser, stripeRole: 'basic' };
-            expect(AppUserUtilities.isBasicUser(user)).toBe(true);
-        });
-
-        it('should return false if stripeRole is pro', () => {
-            const user = { ...mockUser, stripeRole: 'pro' };
-            expect(AppUserUtilities.isBasicUser(user)).toBe(false);
-        });
-
-        it('should return false if stripeRole is free', () => {
-            const user = { ...mockUser, stripeRole: 'free' };
-            expect(AppUserUtilities.isBasicUser(user)).toBe(false);
-        });
-    });
-
     describe('hasPaidAccessUser', () => {
         it('should return false for null user', () => {
             expect(AppUserUtilities.hasPaidAccessUser(null)).toBe(false);
         });
 
-        it('should return true for basic user', () => {
+        it('does not grant paid access for a stale Basic role', () => {
             const user = { ...mockUser, stripeRole: 'basic' };
-            expect(AppUserUtilities.hasPaidAccessUser(user)).toBe(true);
+            expect(AppUserUtilities.hasPaidAccessUser(user)).toBe(false);
         });
 
         it('should return true for pro user', () => {

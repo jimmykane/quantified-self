@@ -58,7 +58,7 @@ export function getRoleDisplayName(role: string): string {
 }
 
 export function buildEmailPlanDetails(role: string): EmailPlanDetails {
-    if (role !== 'free' && role !== 'basic' && role !== 'pro') {
+    if (role !== 'free' && role !== 'pro') {
         return {
             plan_details_available: false,
             activity_description: '',

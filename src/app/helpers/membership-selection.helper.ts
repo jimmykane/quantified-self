@@ -51,7 +51,7 @@ export function prioritizeMembershipSelection(products: StripeProduct[], request
   const selectedPriceId = membershipPriceId(requestedPriceId);
   const selectedProduct = selectedPriceId ? products.find(product => (
     product.active
-    && ['basic', 'pro'].includes(product.metadata?.role ?? product.role)
+    && (product.metadata?.role ?? product.role) === 'pro'
     && product.prices?.some(price => price.id === selectedPriceId && price.active
       && price.type === 'recurring' && typeof price.unit_amount === 'number' && price.unit_amount > 0)
   )) : undefined;

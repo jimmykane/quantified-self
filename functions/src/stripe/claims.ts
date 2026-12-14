@@ -1,3 +1,4 @@
+import { withoutRetiredBasicRole } from '../../../shared/complimentary-pro';
 /**
  * @fileoverview Stripe Claims Management Module
  *
@@ -205,8 +206,8 @@ async function findAndLinkStripeCustomer(
                 : priceItem.price.product.id;
             if (!await mayLink()) return { found: false };
             const product = await stripe.products.retrieve(productId);
-            const role = product.metadata?.firebaseRole || product.metadata?.role;
-            if (role !== 'free' && role !== 'basic' && role !== 'pro') {
+            const role = withoutRetiredBasicRole(product.metadata?.firebaseRole || product.metadata?.role);
+            if (role !== 'free' && role !== 'pro') {
                 continue;
             }
 
@@ -399,13 +400,10 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
     // Check for any active or trialing subscription
     const snapshot = await subscriptionsRef
         .where('status', 'in', ['active', 'trialing'])
-        .orderBy('created', 'desc')
-        .limit(1)
         .get();
 
     if (!snapshot.empty) {
-        const subData = snapshot.docs[0].data();
-        role = subData.role || 'free';
+        role = snapshot.docs.some(doc => doc.data().role === 'pro') ? 'pro' : 'free';
         logger.info(`[reconcileClaims] Local subscription found for ${uid}. Role: ${role}`);
     } else {
         // Fallback: Recover the server-bound customer, or match a verified email.

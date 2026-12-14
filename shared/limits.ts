@@ -1,18 +1,15 @@
 export const USAGE_LIMITS = {
     free: 100,
-    basic: 1000,
 } as const;
 
 export type LimitedSubscriptionRole = keyof typeof USAGE_LIMITS;
 
 export const ROUTE_USAGE_LIMITS = {
     free: 10,
-    basic: 100,
 } as const satisfies Record<LimitedSubscriptionRole, number>;
 
 export const ASSISTANT_REQUEST_LIMITS = {
     free: 20,
-    basic: 50,
     pro: 100,
 } as const;
 
@@ -49,7 +46,7 @@ export function getRouteUsageLimitForRole(role: string): number | null {
 }
 
 export function getAssistantRequestLimitForRole(role: string): number {
-    if (role === 'free' || role === 'basic' || role === 'pro') {
+    if (role === 'free' || role === 'pro') {
         return ASSISTANT_REQUEST_LIMITS[role];
     }
 

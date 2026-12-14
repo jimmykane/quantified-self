@@ -62,7 +62,7 @@ Entrypoint verification compares each isolated handler's endpoint and trigger me
 ## Admin introductory trial policy
 
 **Admin → Billing policy** (`/admin/billing`) controls Pro introductory offers across monthly and yearly billing.
-Available settings are **Off**, **7**, **14**, or **30 days**. The legacy Basic field remains in the policy and its audit history.
+Available settings are **Off**, **7**, **14**, or **30 days**. The legacy Basic field stays fixed at its last value for compatibility with the policy and its audit history.
 **Use price settings** preserves each active price's existing `trial_days` metadata; the initial absent policy
 uses that behavior.
 
@@ -134,7 +134,7 @@ Public pricing, authenticated pricing/onboarding, provider offers, the pricing F
 
 ### Verification and rollout
 
-Before release, verify in an isolated Stripe sandbox/test mode: monthly and yearly Pro trial Checkout cannot complete without an eligible payment method; completion retains a reusable method and creates a settled zero-value trial invoice; first renewal succeeds using a test clock; cancellation before trial end prevents renewal; declines/authentication failures retain the existing recovery behavior; promotions (including 100% discounts), tax, existing Basic memberships, returning members, gifts and existing no-card trials retain the intended terms. Run `seed`, `checkout trial subscription --trial` and `verify trial` with the local test driver for a synthetic Pro card-required trial. Add `--yearly` and use a different label to test the annual offer. New trial fixtures have test-clock customers so their first renewal and cancellation can be exercised without waiting a week. The driver identifies a retried trial from the immutable original request, checks required collection and a saved payment method, and requires the invoice to be paid with both amount due and amount paid equal to zero. A zero paid amount alone can indicate an unpaid invoice. Offline verifier tests reject those false positives; mocked tests do not substitute for actual Stripe test-mode evidence.
+Before release, verify in an isolated Stripe sandbox/test mode: monthly and yearly Pro trial Checkout cannot complete without an eligible payment method; completion retains a reusable method and creates a settled zero-value trial invoice; first renewal succeeds using a test clock; cancellation before trial end prevents renewal; declines/authentication failures retain the existing recovery behavior; promotions (including 100% discounts), tax, returning members, gifts and existing no-card trials retain the intended terms. Run `seed`, `checkout trial subscription --trial` and `verify trial` with the local test driver for a synthetic Pro card-required trial. Add `--yearly` and use a different label to test the annual offer. New trial fixtures have test-clock customers so their first renewal and cancellation can be exercised without waiting a week. The driver identifies a retried trial from the immutable original request, checks required collection and a saved payment method, and requires the invoice to be paid with both amount due and amount paid equal to zero. A zero paid amount alone can indicate an unpaid invoice. Offline verifier tests reject those false positives; mocked tests do not substitute for actual Stripe test-mode evidence.
 
 Separately inspect [Stripe's trial messaging settings](https://dashboard.stripe.com/settings/billing/automatic) and cancellation links before release. Stripe's [trial compliance guidance](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance) requires trial-end notification; hosted reminders must be enabled and verified by an authorized operator, or an existing compliant notification path verified. When enabled, Stripe sends reminders seven days before trial end (immediately for shorter trials); sandbox mode does not send these emails. This code does not enable email settings, add a mail sender, or establish that live reminders are configured. No new messaging permission is inferred.
 
@@ -172,8 +172,7 @@ Starter signup stays free. New recurring checkout requires a trusted Stripe Pro 
 server-written product and price documents, and the worker independently checks the Stripe price and product before it
 can create or return any subscription Checkout Session, including a retry or reused session. Product metadata determines
 the entitlement. Each role field present on a price must agree with Pro. The request contract and one-time payment path
-are unchanged. Existing Basic subscriptions retain renewals, trial or gift terms, feature access, and billing management.
-A member can opt into a paid Pro upgrade from the existing portal. A later Pro checkout can reconcile a retired reservation
+are unchanged. Until the migration, Basic subscriptions kept their existing terms and the portal supported paid Pro upgrades. A later Pro checkout can reconcile a retired reservation
 when Stripe returns exactly one session with the original operation key and trusted customer. The worker keeps the old
 session ID in the journal and follows the existing expiry or completed-subscription checks. Missing, ambiguous or
 foreign results keep the reservation in place for review.
@@ -220,8 +219,8 @@ activation evidence are tracked separately in [#921](https://github.com/jimmykan
 
 ## Complimentary Pro migration
 
-[#1095](https://github.com/jimmykane/quantified-self/issues/1095) moves verified active and trialing Basic members
-to complimentary Pro after the Stripe sales cutoff. Include supported gifts and scheduled cancellations.
+[#1095](https://github.com/jimmykane/quantified-self/issues/1095) moved verified active and trialing Basic members
+to complimentary Pro after the Stripe sales cutoff. The following procedure records how the migration was performed. Include supported gifts and scheduled cancellations.
 Review past-due accounts after their existing payment retries. Exclude canceled or expired Basic history.
 Existing paid Pro subscriptions keep their terms.
 
@@ -244,7 +243,7 @@ node tools/stripe-billing/retire-basic.mjs --project=quantified-self-io --stripe
 Set `STRIPE_BILLING_KEY` explicitly using the operator credential for the intended Stripe account. It needs the
 read permissions for the migration preflight and Subscription write permission only for execution. For the
 isolated sandbox use `--local --project=demo-stripe-billing` with the documented external test profile. The
-repeatable synthetic rehearsal runs with the existing billing emulator launcher.
+repeatable synthetic rehearsal runs with the existing billing emulator launcher from the migration release that still supports active Basic fixtures.
 
 ```sh
 npm run billing:local -- exec 'node tools/stripe-billing/test-basic-retirement.mjs'
@@ -268,9 +267,15 @@ You can choose to buy Pro in Membership.
 
 Review the notice and member-specific dates before approving delivery.
 
+## Retired Basic records
+
+Starter and Pro are the live tiers. Existing complimentary Pro grants and grace periods retain their recorded end dates. During an existing Basic grace period, Assistant uses the last paid period and its remaining allowance. Once grace ends, Starter limits apply unless another entitlement is active.
+
+For a past Basic membership, use the Stripe customer linked under `customers/{uid}` to find the original subscription and invoices. Members can use the hosted Stripe billing portal with their billing email. For a migrated account, compare `users/{uid}/billingMigrations/basicToPro` with `users/{uid}/system/status` to confirm the migration outcome and grant expiry. Retain the original subscription, gift audit, and historical dashboard records. Late Basic events can update billing history. Effective access comes from current Pro billing, an active grant, or an existing grace period.
+
 ## Existing subscription policy
 
-Only active/trialing subscriptions provide a paid claim. `past_due` enters the existing 30-day grace path, so payment recovery does not masquerade as an active subscription. A recovered active subscription clears grace; terminal cancellation retains the existing cleanup/notification behavior. Stripe's live retry schedule remains an independently verified account setting.
+Only active or trialing Pro subscriptions provide a paid claim. `past_due` enters the existing 30-day grace path, so payment recovery does not masquerade as an active subscription. A recovered active subscription clears grace; terminal cancellation retains the existing cleanup/notification behavior. Stripe's live retry schedule remains an independently verified account setting.
 
 Admin gifts retain the existing 1–12 UTC calendar month validation, month-end clamping and Stripe trial limit. They preserve prices, tax and scheduled cancellation; ordinary period-end cancellation also accepts Stripe’s derived `cancel_at` when it equals the item period end. Unsupported schedules, custom fixed cancellation timestamps, pending updates and flexible billing fail closed. Their own persisted operation and idempotency key remain unchanged. Renewal calculation continues using `discounts[]` and item period ends under the pinned API.
 

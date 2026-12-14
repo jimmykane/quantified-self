@@ -24,7 +24,6 @@ import { StripeRole } from '../../models/stripe-role.model';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { User } from '@sports-alliance/sports-lib';
 import { UpcomingRenewalAmountResult } from '@shared/stripe-renewal';
-import { ASSISTANT_REQUEST_LIMITS, ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '@shared/limits';
 
 import { environment } from '../../../environments/environment';
 
@@ -67,14 +66,8 @@ interface SubscriptionSummary {
 })
 export class PricingComponent implements OnInit, OnDestroy {
     readonly dailyWorkoutBenefit = DAILY_WORKOUT_PRO_BENEFIT;
-    readonly basicLimits = {
-        activities: USAGE_LIMITS.basic,
-        routes: ROUTE_USAGE_LIMITS.basic,
-        assistantRequests: ASSISTANT_REQUEST_LIMITS.basic,
-    };
     readonly planFeatures = new Map<string, PlanFeature[]>([
         ['free', buildPlanFeatures('free')],
-        ['basic', buildPlanFeatures('basic')],
         ['pro', buildPlanFeatures('pro', DAILY_WORKOUT_PRO_BENEFIT)],
     ]);
     @Input() isOnboarding = false;
@@ -449,7 +442,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     shouldShowYearlySwitchHint(product: StripeProduct, price: StripePrice): boolean {
         const role = product.metadata?.['role'];
-        if (role !== 'basic' && role !== 'pro') {
+        if (role !== 'pro') {
             return false;
         }
 
@@ -475,7 +468,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const role = product.metadata?.['role'];
-        if (role !== 'basic' && role !== 'pro') {
+        if (role !== 'pro') {
             return null;
         }
 
@@ -532,9 +525,9 @@ export class PricingComponent implements OnInit, OnDestroy {
         this.haptics.selection();
 
         // Double-Billing Protection:
-        // If user already has a Paid Role (Basic/Pro), they CANNOT checkout again.
+        // Members with an existing subscription manage it through the billing portal.
         // They must manage/swap their existing subscription via the Portal.
-        if (this.currentRole === 'pro' || this.currentRole === 'basic') {
+        if (this.currentRole === 'pro') {
             this.loadingPriceId = priceId;
             await this.manageSubscription();
             if (!this.isLoading) {
@@ -587,12 +580,10 @@ export class PricingComponent implements OnInit, OnDestroy {
         if (this.onboardingBusy || this.isLoading || this.destroyed) return;
         if (this.complimentaryProUntil) {
             this.haptics.selection();
-        } else if (this.currentRole === 'pro' || this.currentRole === 'basic') {
-            const isPro = this.currentRole === 'pro';
+        } else if (this.currentRole === 'pro') {
             const htmlMessage = `You will be redirected to our secure billing portal where you can manage your plan and payment methods.<br><br>` +
                 `<strong>Important:</strong> If you cancel, you will keep your features through the current billing period and for a 30-day grace period after it ends. ` +
-                (isPro ? `After that, your device sync will be disconnected, and your new plan limits will apply to future uploads. Existing activities are not automatically deleted.` :
-                    `After that, your new plan limits will apply to future uploads. Existing activities are not automatically deleted.`);
+                `After that, your device sync will be disconnected, and your new plan limits will apply to future uploads. Existing activities are not automatically deleted.`;
 
             const confirmed = await firstValueFrom(
                 this.dialog.open(ConfirmationDialogComponent, {
@@ -620,48 +611,6 @@ export class PricingComponent implements OnInit, OnDestroy {
                 this.logger.error('Error managing subscription:', error);
             }
             alert(error instanceof CheckoutStartError ? error.message : 'Failed to redirect to subscription management. Please try again.');
-            this.setLoadingState(false);
-        }
-    }
-
-    async changePlanAndBilling() {
-        if (this.onboardingBusy || this.isLoading || this.destroyed) return;
-        if (this.currentRole !== 'basic' && this.currentRole !== 'pro') {
-            await this.manageSubscription();
-            return;
-        }
-
-        const changeDescription = this.currentRole === 'basic'
-            ? 'manage your subscription or choose a paid Pro upgrade'
-            : 'manage your Pro subscription or change its billing interval';
-
-        const confirmed = await firstValueFrom(
-            this.dialog.open(ConfirmationDialogComponent, {
-                data: {
-                    title: 'Change Plan & Billing',
-                    message: `You will be redirected to our secure billing portal where you can ${changeDescription}.`,
-                    confirmText: 'Open Billing Portal',
-                    cancelText: 'Cancel'
-                }
-            }).afterClosed()
-        );
-
-        if (!confirmed || this.onboardingBusy || this.destroyed) {
-            return;
-        }
-
-        this.haptics.selection();
-        this.analyticsService.logManageSubscription();
-        this.setLoadingState(true);
-        try {
-            if (this.syncSetup()) await this.paymentService.manageSubscriptions(undefined, 'sync');
-            else await this.paymentService.manageSubscriptions();
-        } catch (error) {
-            this.haptics.error();
-            if (!(error instanceof CheckoutStartError)) {
-                this.logger.error('Error redirecting to plan/billing change flow:', error);
-            }
-            alert(error instanceof CheckoutStartError ? error.message : 'Failed to open billing portal. Please try again.');
             this.setLoadingState(false);
         }
     }
@@ -730,10 +679,13 @@ export class PricingComponent implements OnInit, OnDestroy {
     }
 
     private showSubscriptionRestoredDialog(role: string): void {
+        const restored = role === 'pro';
         this.dialog.open(ConfirmationDialogComponent, {
             data: {
-                title: 'Subscription Restored!',
-                message: `We found your existing ${role} subscription and linked it to your account. No need to subscribe again!`,
+                title: restored ? 'Subscription Restored!' : 'Membership checked',
+                message: restored
+                    ? 'We found your existing Pro subscription and linked it to your account. No need to subscribe again!'
+                    : 'No active paid Pro subscription was found. Check Membership for your current access.',
                 confirmText: 'OK'
             }
         });

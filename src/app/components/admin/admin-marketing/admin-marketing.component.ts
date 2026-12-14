@@ -31,7 +31,7 @@ import { firstValueFrom } from 'rxjs';
 
 function emptyDraft(): MarketingCampaignDraft {
   return { name: '', subject: '', senderName: DEFAULT_MARKETING_SENDER_NAME, content: { type: 'doc', content: [{ type: 'paragraph', content: [] }] },
-    cta: null, filters: { plans: ['free', 'basic', 'pro'], signupFrom: null, signupTo: null }, schedule: null };
+    cta: null, filters: { plans: ['free', 'pro'], signupFrom: null, signupTo: null }, schedule: null };
 }
 function deleteLabel(campaign: MarketingCampaignView | null): string {
   return campaign?.status === 'deleting' ? 'Retry deletion' : campaign?.status === 'draft' ? 'Delete draft' : 'Delete campaign';
@@ -82,7 +82,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
   previewBusy = false;
   previewError = '';
   activePreview: 'desktop' | 'phone' | 'text' = 'desktop';
-  readonly plans: MarketingPlan[] = ['free', 'basic', 'pro'];
+  readonly plans: MarketingPlan[] = ['free', 'pro'];
   private readonly localTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   timeZones = [...new Set(['UTC', this.localTimeZone, ...BrowserCompatibilityService.getSupportedTimeZones()])].sort();
   scheduleMode: 'now' | 'daily' = 'now';

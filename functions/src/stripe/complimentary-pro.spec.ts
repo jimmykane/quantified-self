@@ -15,7 +15,7 @@ describe('complimentary Pro entitlement', () => {
         expect(roleWithComplimentaryPro('free', status, 999)).toBe('pro');
         expect(roleWithComplimentaryPro('basic', status, 1000)).toBe('free');
         expect(roleWithComplimentaryPro('pro', status, 1000)).toBe('pro');
-        expect(roleWithComplimentaryPro('basic', {}, 1000)).toBe('basic');
+        expect(roleWithComplimentaryPro('basic', {}, 1000)).toBe('free');
         expect(roleWithComplimentaryPro('free', { complimentaryProUntil: '5000' }, 1000)).toBe('free');
     });
 });

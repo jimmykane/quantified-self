@@ -17,7 +17,6 @@ import {
   ALLOWED_CORS_ORIGINS,
   assertEventWriteUserActive,
   enforceAppCheck,
-  hasBasicAccess,
   hasProAccess,
   setEventDocumentIfUserActive,
 } from '../utils';
@@ -484,9 +483,6 @@ async function finalizeMergedEventMetadata(userID: string, eventID: string, merg
 async function resolveUploadLimitForUser(userID: string): Promise<number | null> {
   if (await hasProAccess(userID)) {
     return null;
-  }
-  if (await hasBasicAccess(userID)) {
-    return USAGE_LIMITS.basic;
   }
   return USAGE_LIMITS.free;
 }

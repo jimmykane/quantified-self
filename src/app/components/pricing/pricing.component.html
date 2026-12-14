@@ -16,8 +16,8 @@
     <a mat-button routerLink="/dashboard">Use QS without sync</a>
   </div>
   } @else {
-  <h1>{{ currentRole === 'pro' || currentRole === 'basic' ? 'Your Subscription' : 'Choose Your Plan' }}</h1>
-  @if (currentRole !== 'pro' && currentRole !== 'basic') {
+  <h1>{{ currentRole === 'pro' ? 'Your Subscription' : 'Choose Your Plan' }}</h1>
+  @if (currentRole !== 'pro') {
   <p class="pricing-intro">Analysis, training plans, workouts, and manual uploads are included with Starter. AI workout generation uses your shared Assistant allowance. Pro also includes an opt-in daily workout suggestion, separately from that allowance, alongside connected provider services.</p>
   }
   }
@@ -41,20 +41,20 @@
         @if (basicRetirementCompleted) {
           <p>Your account returns to free Starter when access ends.</p>
         } @else {
-          <p>Your Basic billing change is being confirmed.</p>
+          <p>Your billing change is being confirmed.</p>
         }
         <button mat-stroked-button (click)="manageSubscription()" [disabled]="isLoading || onboardingBusy">View billing history</button>
       </mat-card-content>
     </mat-card>
   </div>
-  } @else if (currentRole === 'pro' || currentRole === 'basic') {
+  } @else if (currentRole === 'pro') {
   <div class="manage-subscription-container">
-    <mat-card class="product-card subscription-card qs-glass-card-panel" [class.pro-card]="currentRole === 'pro'" [class.basic-card]="currentRole === 'basic'">
+    <mat-card class="product-card subscription-card qs-glass-card-panel pro-card">
       <div class="manage-header">
         <div class="manage-heading">
           <div class="manage-kicker">Membership overview</div>
           <div class="manage-title">
-            {{ currentRole === 'pro' ? 'Pro Membership' : 'Basic Membership' }}
+            Pro Membership
             @if (subscriptionSummary$ | async; as summary) {
             <span class="manage-title-cadence">{{ summary.billingCadenceDisplay }}</span>
             }
@@ -75,17 +75,10 @@
         }
       </div>
       <mat-card-content class="manage-content">
-        @if (currentRole === 'pro') {
         <div class="manage-description">
           <p class="manage-description-main">{{ dailyWorkoutBenefit }}. Opt in from Dashboard Today; it is separate from your Assistant allowance. Your membership also supports independent development.</p>
           <p class="manage-description-help">Use the billing portal to change your payment method, update your plan, or cancel anytime.</p>
         </div>
-        } @else {
-        <div class="manage-description">
-          <p class="manage-description-main">Your membership includes up to {{ basicLimits.activities | number }} activities and {{ basicLimits.routes | number }} saved routes. You get {{ basicLimits.assistantRequests | number }} Assistant requests per billing period.</p>
-          <p class="manage-description-help">Use the billing portal to view invoices, change your payment method, or cancel.</p>
-        </div>
-        }
 
         @if (subscriptionSummary$ | async; as summary) {
         <div class="subscription-meta-grid">
@@ -130,16 +123,7 @@
 
         <div class="price-section manage-actions">
           <p class="manage-actions-help">Manage billing securely to update your payment method, invoices, and subscription status.</p>
-          <p class="manage-switch-hint">{{ currentRole === 'basic' ? 'You can choose a paid Pro upgrade in the billing portal.' : 'Change between monthly and yearly Pro billing in the billing portal.' }}</p>
-          @if (currentRole === 'basic') {
-          <button mat-flat-button class="qs-mat-primary" (click)="changePlanAndBilling()" [disabled]="isLoading || onboardingBusy">
-            @if (isLoading) {
-            <mat-spinner diameter="20"></mat-spinner>
-            } @else {
-            {{ syncSetup() ? 'Upgrade to Pro' : 'Manage & Change Plan' }}
-            }
-          </button>
-          } @else {
+          <p class="manage-switch-hint">Change between monthly and yearly Pro billing in the billing portal.</p>
           <button mat-flat-button class="qs-mat-primary" (click)="manageSubscription()" [disabled]="isLoading || onboardingBusy">
             @if (isLoading) {
             <mat-spinner diameter="20"></mat-spinner>
@@ -147,7 +131,6 @@
             Manage & Change Plan
             }
           </button>
-          }
         </div>
       </mat-card-content>
     </mat-card>

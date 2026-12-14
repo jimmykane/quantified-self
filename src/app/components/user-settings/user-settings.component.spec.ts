@@ -1236,12 +1236,12 @@ describe('UserSettingsComponent', () => {
         expect(component.userSettingsFormGroup.get('brandText').value).toBe('');
     });
 
-    it('should allow brandText editing for basic and pro users and disable for free users', async () => {
+    it('allows brand text editing for Pro and treats stale Basic as Starter', async () => {
         await createSettings();
         (component.user as any).stripeRole = 'basic';
         component.ngOnChanges();
-        expect(component.canEditBrandText).toBe(true);
-        expect(component.userSettingsFormGroup.get('brandText').disabled).toBe(false);
+        expect(component.canEditBrandText).toBe(false);
+        expect(component.userSettingsFormGroup.get('brandText').disabled).toBe(true);
 
         (component.user as any).stripeRole = 'pro';
         component.ngOnChanges();

@@ -29,7 +29,7 @@ export function parseBillingTrialPolicy(value: unknown): BillingTrialPolicy {
 }
 
 export function resolveBillingTrialDays(policy: BillingTrialPolicy, role: string | null | undefined, metadataDays: unknown): number {
-  const override = role === 'basic' ? policy.basicTrialDays : role === 'pro' ? policy.proTrialDays : null;
+  const override = role === 'pro' ? policy.proTrialDays : null;
   if (override !== null) return override;
   if (typeof metadataDays !== 'string' || !/^[1-9]\d*$/.test(metadataDays.trim())) return 0;
   const days = Number(metadataDays);

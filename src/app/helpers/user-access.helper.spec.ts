@@ -11,20 +11,19 @@ describe('account access policy', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each([
-    [null, false, false, false, false],
-    [profile({}), false, false, false, false],
-    [profile({ stripeRole: 'basic' }), false, false, true, true],
-    [profile({ stripeRole: 'pro' }), false, true, false, true],
-    [profile({ isPro: true }), false, true, false, true],
-    [profile({ isPro: 'true', stripeRole: 'unknown' }), false, false, false, false],
-    [profile({}), true, true, false, true],
-    [null, true, false, false, false],
-    [profile({ stripeRole: 'basic', gracePeriodUntil: now + 1 }), false, true, true, true],
-    [profile({ gracePeriodUntil: now }), false, false, false, false],
-    [profile({ gracePeriodUntil: now - 1 }), false, false, false, false],
-  ])('preserves Pro, Basic and paid access for %j (admin %j)', (user, admin, pro, basic, paid) => {
+    [null, false, false, false],
+    [profile({}), false, false, false],
+    [profile({ stripeRole: 'basic' }), false, false, false],
+    [profile({ stripeRole: 'pro' }), false, true, true],
+    [profile({ isPro: true }), false, true, true],
+    [profile({ isPro: 'true', stripeRole: 'unknown' }), false, false, false],
+    [profile({}), true, true, true],
+    [null, true, false, false],
+    [profile({ stripeRole: 'basic', gracePeriodUntil: now + 1 }), false, true, true],
+    [profile({ gracePeriodUntil: now }), false, false, false],
+    [profile({ gracePeriodUntil: now - 1 }), false, false, false],
+  ])('preserves Pro and paid access for %j (admin %j)', (user, admin, pro, paid) => {
     expect(AppUserAccess.hasProAccess(user, admin)).toBe(pro);
-    expect(AppUserAccess.isBasicUser(user)).toBe(basic);
     expect(AppUserAccess.hasPaidAccessUser(user, admin)).toBe(paid);
   });
 
