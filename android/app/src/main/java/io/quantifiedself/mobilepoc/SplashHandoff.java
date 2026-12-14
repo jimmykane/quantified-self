@@ -11,19 +11,22 @@ final class SplashHandoff {
     private SplashHandoff() {}
 
     /**
-     * Android centres the splash icon on the whole screen, while the WebView sits between the system bars. The web
-     * mark moves by half the difference so both are drawn in the same place.
+     * Android centres the splash icon in the whole window, while the WebView may leave gaps for the system bars. The
+     * web mark moves by half the difference so both are drawn in the same place.
      */
-    static float shiftCssPx(int topInsetPx, int bottomInsetPx, float density) {
+    static float shiftCssPx(int topGapPx, int bottomGapPx, float density) {
         if (density <= 0) return 0;
-        return (bottomInsetPx - topInsetPx) / 2f / density;
+        return (bottomGapPx - topGapPx) / 2f / density;
     }
 
-    /** Sets the shift and reports whether the boot screen's mark image is ready to paint. */
+    /**
+     * Sets the shift and reports whether the boot screen's mark image is ready to paint. Not ready until
+     * theme-init.js has created the image, so an early call keeps polling instead of releasing the splash.
+     */
     static String script(float shiftCssPx) {
         return String.format(Locale.ROOT,
             "(function(){if(document.body)document.body.style.setProperty('--qs-android-splash-shift','%.2fpx');"
-                + "return !window.qsBootMark||window.qsBootMark.complete;})()",
+                + "return !!window.qsBootMark&&window.qsBootMark.complete;})()",
             shiftCssPx);
     }
 }

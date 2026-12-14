@@ -10,10 +10,7 @@ import android.webkit.WebBackForwardList;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
-import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -100,9 +97,12 @@ public abstract class WebBackActivity extends BridgeActivity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 if (!keepSplash) return;
-                WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
-                Insets bars = insets == null ? Insets.NONE : insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                float shift = SplashHandoff.shiftCssPx(bars.top, bars.bottom, getResources().getDisplayMetrics().density);
+                // Measure the WebView's gaps in the window rather than reading insets: Capacitor may pad it for
+                // system bars and cutouts, or pass the insets through and draw it full screen.
+                int[] location = new int[2];
+                view.getLocationInWindow(location);
+                int bottomGap = view.getRootView().getHeight() - location[1] - view.getHeight();
+                float shift = SplashHandoff.shiftCssPx(location[1], bottomGap, getResources().getDisplayMetrics().density);
                 waitForBootMark(view, SplashHandoff.script(shift));
             }
         });

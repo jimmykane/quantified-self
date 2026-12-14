@@ -21,6 +21,7 @@ public class SplashHandoffTest {
     public void scriptSetsTheShiftWithADotDecimalAndChecksTheMark() {
         String script = SplashHandoff.script(-13.9f);
         assertEquals(true, script.contains("'--qs-android-splash-shift','-13.90px'"));
-        assertEquals(true, script.contains("window.qsBootMark.complete"));
+        // Not ready before theme-init.js has created the image.
+        assertEquals(true, script.contains("return !!window.qsBootMark&&window.qsBootMark.complete;"));
     }
 }
