@@ -167,7 +167,7 @@ h3 {
 
 @media (max-width: 480px) {
   .assistant-explore-content {
-    padding: 4px 12px calc(20px + env(safe-area-inset-bottom));
+    padding: 4px 12px calc(20px + var(--qs-safe-bottom));
   }
 
   .assistant-explore-prompts {

@@ -538,7 +538,7 @@
   bottom: 0;
   z-index: 2;
   gap: 8px;
-  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  padding: 12px 0 max(12px, var(--qs-safe-bottom));
   // Match the app shell; back its translucent light surface so scrolled fields cannot bleed through.
   background: linear-gradient(var(--mat-sys-surface), var(--mat-sys-surface)),
     var(--mat-sys-surface-container-lowest);

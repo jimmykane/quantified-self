@@ -181,6 +181,15 @@ Settings, Connections (`/services`) and Assistant use one centred column, `--qs-
 
 New focused pages should use `max-width: var(--qs-page-width-focused); margin: 0 auto;` and `<app-page-header>`.
 
+## Safe areas and tap size (mobile apps)
+
+`src/styles/_tokens.scss` defines `--qs-safe-top`, `--qs-safe-right`, `--qs-safe-bottom` and `--qs-safe-left` from `env(safe-area-inset-*, 0px)`, plus `--qs-tap-min` (48px, the Material touch target).
+
+- **Where the safe areas apply:** the shell header (top and sides; skipped below the grace-period banner, which takes the top inset itself), the banner, the page scroll area (sides and bottom), the main side menu (bottom and left), and the bottom sheets and sticky bars that already used `env(safe-area-inset-bottom)`.
+- **Why nothing moves today:** `env()` reports 0 until the page sets `viewport-fit=cover` in its viewport meta, and the Android app shell already pads its WebView natively. The iOS app shell will add `viewport-fit=cover`; check the web build on iPhone Safari in landscape when it does, because side insets then apply there too.
+- **New fixed or sticky UI** should pad with these tokens instead of raw `env()`.
+- **Tap size:** custom tap targets use `min-height: var(--qs-tap-min)` (10 existing 48px targets moved over). Material buttons already provide a 48px touch area.
+
 ## Known contrast gaps (kept as-is for now)
 
 - White on `--qs-theme-primary` in light (#2196f3) is 3.1:1. That passes only for large or bold text.

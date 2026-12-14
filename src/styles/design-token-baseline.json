@@ -64,7 +64,7 @@
     "colours": 3
   },
   "src/app/components/app-shell-header/app-shell-header.component.scss": {
-    "tokens": 16,
+    "tokens": 13,
     "colours": 0
   },
   "src/app/components/assistant/assistant-explore-bottom-sheet.component.scss": {
@@ -232,7 +232,7 @@
     "colours": 0
   },
   "src/app/components/grace-period-banner/grace-period-banner.component.scss": {
-    "tokens": 5,
+    "tokens": 3,
     "colours": 16
   },
   "src/app/components/health/health-metric-chart.component.scss": {

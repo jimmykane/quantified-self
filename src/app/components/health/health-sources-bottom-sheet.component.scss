@@ -23,7 +23,7 @@
 .health-source-choice {
   --mat-checkbox-touch-target-display: block;
   display: block;
-  min-height: 48px;
+  min-height: var(--qs-tap-min);
   padding-block: 0.35rem;
 }
 
@@ -65,5 +65,5 @@
   gap: 0.5rem;
   justify-content: flex-end;
   padding-top: 0.75rem;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--qs-safe-bottom);
 }

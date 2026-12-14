@@ -19,7 +19,7 @@
   height: 100%;
   min-height: 0;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-6) calc(16px + env(safe-area-inset-bottom));
+  padding: var(--space-6) var(--space-6) calc(16px + var(--qs-safe-bottom));
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -624,7 +624,7 @@ h1 {
 
 @media (max-width: 720px) {
   .assistant-page {
-    padding: 12px 12px calc(10px + env(safe-area-inset-bottom));
+    padding: 12px 12px calc(10px + var(--qs-safe-bottom));
   }
 
   .assistant-header {
