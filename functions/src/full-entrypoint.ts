@@ -157,6 +157,7 @@ export { reprocessRoute } from './routes/reprocess-route';
 export { mergeEvents } from './events/merge-events';
 export {
   assistantChat,
+  cancelAssistantChat,
   getAssistantQuotaStatus,
   getAssistantConversation,
   resetAssistantConversation,

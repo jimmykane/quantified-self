@@ -176,6 +176,15 @@ export interface AssistantChatRequest {
   conversationId?: string;
 }
 
+export interface CancelAssistantChatRequest {
+  requestId: string;
+  conversationId?: string;
+}
+
+export interface CancelAssistantChatResponse {
+  status: 'stopped' | 'completed' | 'superseded';
+}
+
 export type AssistantContentProposalKind =
   | 'apply_training_threshold_change'
   | 'save_workout_reflection'

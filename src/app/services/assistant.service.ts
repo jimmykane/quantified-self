@@ -10,6 +10,8 @@ import {
   type ApplyAssistantContentProposalResponse,
   type ApplyAssistantTrainingProposalRequest,
   type ApplyAssistantTrainingProposalResponse,
+  type CancelAssistantChatRequest,
+  type CancelAssistantChatResponse,
   type GetAssistantConversationResponse,
   type ResetAssistantConversationRequest,
   type ResetAssistantConversationResponse,
@@ -32,6 +34,7 @@ export type AssistantErrorCode =
   | 'PERMISSION_DENIED'
   | 'RESOURCE_EXHAUSTED'
   | 'TURN_IN_PROGRESS'
+  | 'TURN_CANCELLED'
   | 'CONVERSATION_CHANGED'
   | 'UNAVAILABLE'
   | 'TRAINING_METRICS_PREPARING'
@@ -100,6 +103,22 @@ export class AssistantService {
       if (error instanceof AssistantError) {
         throw error;
       }
+      throw this.mapFunctionError(error);
+    }
+  }
+
+  async cancelMessage(request: CancelAssistantChatRequest): Promise<CancelAssistantChatResponse> {
+    try {
+      const { data } = await this.callWithAuthenticationRetry<CancelAssistantChatRequest, CancelAssistantChatResponse>(
+        'cancelAssistantChat',
+        request,
+      );
+      if (data?.status !== 'stopped' && data?.status !== 'completed' && data?.status !== 'superseded') {
+        throw new AssistantError('INTERNAL', 'The Assistant returned an invalid stop response.');
+      }
+      return data;
+    } catch (error) {
+      if (error instanceof AssistantError) throw error;
       throw this.mapFunctionError(error);
     }
   }
@@ -312,6 +331,8 @@ export class AssistantService {
         return 'Your Assistant allowance is used for this period. You can still connect your own AI client through MCP.';
       case 'TURN_IN_PROGRESS':
         return 'Another Assistant response is still in progress. Wait for it to finish and try again.';
+      case 'TURN_CANCELLED':
+        return 'Response stopped.';
       case 'CONVERSATION_CHANGED':
         return 'The conversation changed in another tab. Reload it and try again.';
       case 'UNAVAILABLE':
@@ -355,6 +376,9 @@ export class AssistantService {
         return new AssistantError('TURN_IN_PROGRESS', message || 'Assistant response in progress.', error);
       }
       return new AssistantError('CONVERSATION_CHANGED', message || 'Conversation changed.', error);
+    }
+    if (code.includes('cancelled')) {
+      return new AssistantError('TURN_CANCELLED', message || 'Response stopped.', error);
     }
     if (code.includes('unavailable')) {
       const reason = `${(error as { details?: { reason?: unknown } } | null)?.details?.reason || ''}`;

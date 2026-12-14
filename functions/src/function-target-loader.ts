@@ -217,6 +217,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   addWahooAPIHistoryToQueue: () => module.require('./wahoo/history-to-queue') as FunctionModule,
   generateDayWorkout: () => module.require('./assistant/day-workout-callable') as FunctionModule,
   assistantChat: () => module.require('./assistant/callable') as FunctionModule,
+  cancelAssistantChat: () => module.require('./assistant/callable') as FunctionModule,
   backfillActivitySyncRoute: () => module.require('./activity-sync/backfill') as FunctionModule,
   backfillCorosAPISleep: () => module.require('./sleep/backfill') as FunctionModule,
   backfillGarminAPIActivities: () => module.require('./garmin/backfill') as FunctionModule,

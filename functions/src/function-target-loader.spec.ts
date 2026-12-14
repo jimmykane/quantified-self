@@ -146,6 +146,7 @@ describe('function target loader', () => {
       'addWahooAPIHistoryToQueue',
       'generateDayWorkout',
       'assistantChat',
+      'cancelAssistantChat',
       'backfillActivitySyncRoute',
       'backfillCorosAPISleep',
       'backfillGarminAPIActivities',

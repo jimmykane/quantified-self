@@ -103,6 +103,15 @@ describe('AssistantService', () => {
     });
   });
 
+  it('sends an exact Stop request and accepts only known completion states', async () => {
+    const request = { requestId, conversationId: 'conversation-1' };
+    functionsService.call.mockResolvedValue({ data: { status: 'stopped' } });
+    await expect(service.cancelMessage(request)).resolves.toEqual({ status: 'stopped' });
+    expect(functionsService.call).toHaveBeenLastCalledWith('cancelAssistantChat', request);
+    functionsService.call.mockResolvedValue({ data: { status: 'unknown' } });
+    await expect(service.cancelMessage(request)).rejects.toMatchObject({ code: 'INTERNAL' });
+  });
+
   it('requires matching notes consent in replies and confirms it before enabling a reset chat', async () => {
     const request = { requestId, message: 'Read my notes', timeZone: 'UTC', locationAccess: 'coordinate_free' as const,
       timelineNotesEnabled: true };
