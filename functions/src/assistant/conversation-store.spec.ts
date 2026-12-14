@@ -29,7 +29,7 @@ interface FakeSnapshot {
   data: () => Record<string, unknown> | undefined;
 }
 
-function createFirestoreHarness() {
+function createFirestoreHarness(watch?: 'silent' | 'throws') {
   const documents = new Map<string, Record<string, unknown>>();
   const listeners = new Map<string, Set<(snapshot: FakeSnapshot) => void>>();
   const snapshotFor = (path: string): FakeSnapshot => ({
@@ -43,6 +43,8 @@ function createFirestoreHarness() {
     }),
     get: async () => snapshotFor(path),
     onSnapshot: listener => {
+      if (watch === 'silent') return () => {};
+      if (watch === 'throws') throw new Error('Watch unavailable');
       const current = listeners.get(path) ?? new Set();
       current.add(listener);
       listeners.set(path, current);
@@ -132,8 +134,8 @@ function requireStartedTurn(turn: AssistantTurnStart): BegunAssistantTurn {
 }
 
 describe('Assistant conversation store', () => {
-  function cancellationHarness() {
-    const harness = createFirestoreHarness();
+  function cancellationHarness(watch?: 'silent' | 'throws') {
+    const harness = createFirestoreHarness(watch);
     let time = Date.parse('2026-08-03T12:00:00Z');
     let sequence = 0;
     const store = createAssistantConversationStore({
@@ -216,6 +218,19 @@ describe('Assistant conversation store', () => {
       .resolves.toEqual({ status: 'superseded' });
     expect(documents.has('users/owner/assistantConversations/chat-cancellations')).toBe(false);
     expect((await store.getActiveConversationState('owner')).pendingRequestId).toBe(nextRequestId);
+  });
+
+  it.each(['silent', 'throws'] as const)('checks the lease directly when the Firestore watch is %s', async watch => {
+    const { store } = cancellationHarness(watch);
+    const requestId = 'cancel-with-watch-unavailable';
+    const turn = requireStartedTurn(await store.beginTurn('owner', undefined, requestId));
+    const controller = new AbortController();
+    const observer = store.observeTurn('owner', turn, controller);
+    await expect(observer.assertActive()).resolves.toBeUndefined();
+    await store.cancelTurn('owner', { requestId });
+    await expect(observer.assertActive()).rejects.toMatchObject({ code: 'turn_lost' });
+    expect(controller.signal.aborted).toBe(true);
+    expect(() => observer.dispose()).not.toThrow();
   });
 
   it('keeps threshold access opt-in, binds retries and refuses a stale chat after reset', async () => {

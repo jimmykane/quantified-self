@@ -205,6 +205,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private sendAttempt = 0;
   private lastStoppedRequestId: string | null = null;
   private stopQuotaRefresh = 0;
+  private stopQuotaTimer?: ReturnType<typeof setTimeout>;
   private pendingPollTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingPollIntervalMs = ASSISTANT_PENDING_INITIAL_POLL_INTERVAL_MS;
   private pendingRecoveryDeadlineMs = 0;
@@ -472,6 +473,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.cancelPendingResponsePoll();
+    this.cancelStopQuotaRefresh();
   }
 
   useStarterPrompt(prompt: string): void {
@@ -637,6 +639,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (!this.canApplyAccountResult(currentUid)) return;
     const sendAttempt = ++this.sendAttempt;
     const current = () => this.sendAttempt === sendAttempt && this.canApplyAccountResult(currentUid);
+    this.cancelStopQuotaRefresh();
     this.lastStoppedRequestId = null;
     this.hapticsService.selection();
     this.errorMessage.set(null);
@@ -847,6 +850,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     const sendAttempt = ++this.sendAttempt;
     const current = () => this.sendAttempt === sendAttempt && this.pendingRequestId() === requestId
       && this.canApplyAccountResult(uid);
+    this.cancelStopQuotaRefresh();
     this.rememberPendingRequest(stopRequest);
     this.pendingStopRequest.set(stopRequest);
     this.cancelPendingResponsePoll();
@@ -865,9 +869,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         const state = await this.assistantService.getConversationState();
         if (!current()) return;
         this.applyRecoveredConversationState(state);
-        this.finishStoppedResponse(requestId, result.status);
-        if (result.status === 'completed') this.scrollToConversationEnd();
-        if (state.pendingRequestId) this.startPendingResponseRecovery(state.pendingRequestId);
+        this.finishStoppedResponse(requestId, result.status, state.pendingRequestId);
       } else {
         this.finishStoppedResponse(requestId, 'stopped');
         if (withFeedback) this.hapticsService.success();
@@ -877,22 +879,44 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       if (!current()) return;
       this.responseStatus.set(null);
       this.errorMessage.set('The stop could not be confirmed. Choose Retry Stop.');
+      this.startPendingResponseRecovery(requestId, true);
       if (withFeedback) this.hapticsService.error();
     } finally {
       if (this.sendAttempt === sendAttempt && this.canApplyAccountResult(uid)) this.stopping.set(false);
     }
   }
 
-  private async refreshQuotaAfterStop(uid: string): Promise<void> {
-    const refresh = ++this.stopQuotaRefresh;
+  private cancelStopQuotaRefresh(): void {
+    this.stopQuotaRefresh++;
+    clearTimeout(this.stopQuotaTimer);
+  }
+
+  private async refreshQuotaAfterStop(
+    uid: string,
+    deadline = Date.now() + ASSISTANT_PENDING_RECOVERY_TIMEOUT_MS,
+  ): Promise<void> {
+    this.cancelStopQuotaRefresh();
+    const refresh = this.stopQuotaRefresh;
     const sendAttempt = this.sendAttempt;
     const quota = await this.quotaService.loadQuotaStatus();
-    if (refresh === this.stopQuotaRefresh && sendAttempt === this.sendAttempt && this.canApplyAccountResult(uid)) {
-      this.quota.set(quota);
+    if (refresh !== this.stopQuotaRefresh || sendAttempt !== this.sendAttempt || !this.canApplyAccountResult(uid)) return;
+    this.quota.set(quota);
+    if (quota?.isEligible && quota.remainingCount === 0 && quota.activeRequestCount > 0) {
+      if (Date.now() >= deadline) {
+        this.quota.set(null);
+        return;
+      }
+      this.stopQuotaTimer = setTimeout(() => {
+        void this.refreshQuotaAfterStop(uid, deadline);
+      }, ASSISTANT_PENDING_MAX_POLL_INTERVAL_MS);
     }
   }
 
-  private finishStoppedResponse(requestId: string, status: CancelAssistantChatResponse['status']): void {
+  private finishStoppedResponse(
+    requestId: string,
+    status: CancelAssistantChatResponse['status'] | 'unconfirmed',
+    nextRequestId?: string | null,
+  ): void {
     const pendingText = this.pendingUserMessage()?.text;
     this.lastStoppedRequestId = status === 'stopped' ? requestId : null;
     this.cancelPendingResponsePoll();
@@ -908,9 +932,12 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       stopped: 'Response stopped.',
       completed: 'The response already finished.',
       superseded: 'The conversation changed.',
+      unconfirmed: 'The stop could not be confirmed.',
     };
     this.responseStatus.set(messages[status]);
     if (status !== 'completed' && pendingText && !this.promptControl.value) this.promptControl.setValue(pendingText);
+    if (status === 'completed') this.scrollToConversationEnd();
+    if (nextRequestId && nextRequestId !== requestId) this.startPendingResponseRecovery(nextRequestId);
   }
 
   async resetConversation(): Promise<void> {
@@ -1200,14 +1227,21 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
 
   private async pollPendingResponse(requestId: string): Promise<void> {
     const currentUid = this.pendingOwnerUid;
-    const current = () => this.pendingRequestId() === requestId && !this.pendingStopRequest()
+    const sendAttempt = this.sendAttempt;
+    const recoveringStop = this.pendingStopRequest()?.requestId === requestId;
+    const current = () => this.sendAttempt === sendAttempt && this.pendingRequestId() === requestId && !this.stopping()
       && this.canApplyAccountResult(currentUid);
-    if (!current()) return;
+    if (!currentUid || !current()) return;
     try {
       const state = await this.assistantService.getConversationState();
       if (!current()) return;
       this.applyRecoveredConversationState(state);
       if (this.hasCompletedRequest(state.conversation, requestId)) {
+        if (recoveringStop) {
+          this.finishStoppedResponse(requestId, 'completed', state.pendingRequestId);
+          await this.refreshQuotaAfterStop(currentUid);
+          return;
+        }
         this.retryRequest.set(null);
         this.errorMessage.set(null);
         this.hapticsService.success();
@@ -1218,6 +1252,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         this.pendingRegistrationDeadlineMs = 0;
       } else if (state.pendingRequestId !== null
         || Date.now() >= this.pendingRegistrationDeadlineMs) {
+        if (recoveringStop) {
+          this.finishStoppedResponse(requestId, 'unconfirmed', state.pendingRequestId);
+          await this.refreshQuotaAfterStop(currentUid);
+          return;
+        }
         this.errorMessage.set(
           this.pendingUserMessage()
             ? 'The Assistant could not answer this question. It is ready below to send again.'
@@ -1230,6 +1269,12 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     } catch (error) {
       if (!current()) return;
       if (!this.isRetryablePendingStateError(error)) {
+        if (recoveringStop) {
+          this.finishStoppedResponse(requestId, 'unconfirmed');
+          this.errorMessage.set(this.assistantService.getErrorMessage(error));
+          await this.refreshQuotaAfterStop(currentUid);
+          return;
+        }
         this.errorMessage.set(this.assistantService.getErrorMessage(error));
         this.hapticsService.error();
         await this.finishPendingResponseRecovery(requestId);
@@ -1239,6 +1284,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     }
     if (!current()) return;
     if (Date.now() >= this.pendingRecoveryDeadlineMs) {
+      if (recoveringStop) {
+        this.finishStoppedResponse(requestId, 'unconfirmed');
+        await this.refreshQuotaAfterStop(currentUid);
+        return;
+      }
       this.errorMessage.set(
         'The Assistant response is taking too long. Please try again.',
       );
@@ -1314,6 +1364,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   }
 
   private clearAccountView(): void {
+    this.cancelStopQuotaRefresh();
     this.planRequest.set(null);
     this.planRequestSession = null;
     this.cancelPendingResponsePoll();

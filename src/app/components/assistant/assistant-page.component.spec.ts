@@ -991,6 +991,81 @@ describe('AssistantPageComponent', () => {
     expect(assistantService.sendMessage).not.toHaveBeenCalled();
   });
 
+  it('recovers a saved reply after losing the Stop response', async () => {
+    vi.useFakeTimers();
+    try {
+      assistantService.sendMessage.mockImplementationOnce(() => new Promise(() => {}));
+      assistantService.cancelMessage.mockRejectedValueOnce(new Error('Offline'));
+      component.promptControl.setValue('Compare my recent rides');
+      void component.sendMessage();
+      const requestId = assistantService.sendMessage.mock.calls[0][0].requestId;
+      const conversation = { ...chatResponse.conversation, messages: [
+        { ...chatResponse.conversation.messages[0], id: requestId },
+        chatResponse.conversation.messages[1],
+      ] };
+      assistantService.getConversationState.mockResolvedValueOnce({ conversation, pendingRequestId: null });
+      await component.stopResponse();
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(component.conversation()).toEqual(conversation);
+      expect(component.sending()).toBe(false);
+      expect(component.responseStatus()).toBe('The response already finished.');
+      expect(component.promptControl.value).toBe('');
+      expect(assistantService.sendMessage).toHaveBeenCalledOnce();
+      expect(assistantService.cancelMessage).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('restores the draft after an unconfirmed early Stop if the turn never registers', async () => {
+    vi.useFakeTimers();
+    try {
+      assistantService.sendMessage.mockImplementationOnce(() => new Promise(() => {}));
+      assistantService.cancelMessage.mockRejectedValueOnce(new Error('Offline'));
+      component.promptControl.setValue('Compare my recent rides');
+      void component.sendMessage();
+      await component.stopResponse();
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(component.sending()).toBe(true);
+      expect(component.composerActionLabel()).toBe('Retry Stop');
+
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(component.sending()).toBe(false);
+      expect(component.promptControl.value).toBe('Compare my recent rides');
+      expect(component.responseStatus()).toBe('The stop could not be confirmed.');
+      expect(sessionStorage.getItem('quantified-self.assistant.pending-request-id')).toBeNull();
+      expect(assistantService.sendMessage).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rechecks the last reserved allowance across a new chat after stopping a recovered turn', async () => {
+    vi.useFakeTimers();
+    try {
+      assistantService.getConversationState.mockResolvedValueOnce({
+        conversation: chatResponse.conversation,
+        pendingRequestId: 'assistant-stop-last-reservation',
+      });
+      await component.ngOnInit();
+      quotaService.loadQuotaStatus
+        .mockResolvedValueOnce({ ...chatResponse.quota, activeRequestCount: 1, successfulRequestCount: 19, remainingCount: 0 })
+        .mockResolvedValueOnce({ ...chatResponse.quota, activeRequestCount: 0, successfulRequestCount: 19, remainingCount: 1 });
+      await component.stopResponse();
+      expect(component.quotaPreventsSend()).toBe(true);
+
+      await component.resetConversation();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(component.quota()?.remainingCount).toBe(1);
+      expect(component.quotaPreventsSend()).toBe(false);
+      expect(assistantService.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refreshes the allowance again when the stopped callable releases its quota reservation', async () => {
     let finishSend: (error: Error) => void;
     assistantService.sendMessage.mockImplementationOnce(() => new Promise((_resolve, reject) => {

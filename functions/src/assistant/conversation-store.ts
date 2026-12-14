@@ -739,33 +739,30 @@ export function createAssistantConversationStore(
 
     observeTurn: (uid, turn, controller) => {
       const ref = getConversationRef(dependencies.db(), uid);
-      let watchFailed = false;
+      let watchReady = false;
       const checkSnapshot = (snapshot: FirebaseFirestore.DocumentSnapshot) => {
         const data = snapshot.data();
         if (data?.conversationId !== turn.conversationId || data.pendingTurn?.id !== turn.turnId) {
           controller.abort(new AssistantConversationStoreError('turn_lost', 'The Assistant turn ended.'));
         }
       };
-      let unsubscribe: () => void;
-      const ready = new Promise<void>(resolve => {
+      let unsubscribe: (() => void) | undefined;
+      try {
         unsubscribe = ref.onSnapshot(snapshot => {
+          watchReady = true;
           checkSnapshot(snapshot);
-          resolve();
         }, () => {
-          watchFailed = true;
-          resolve();
+          watchReady = false;
         });
-      });
+      } catch {
+        // A watch that cannot start leaves lease checks on the direct read path.
+      }
       return {
         assertActive: async () => {
-          await ready;
+          if (!watchReady && !controller.signal.aborted) checkSnapshot(await ref.get());
           controller.signal.throwIfAborted();
-          if (watchFailed) {
-            checkSnapshot(await ref.get());
-            controller.signal.throwIfAborted();
-          }
         },
-        dispose: () => unsubscribe(),
+        dispose: () => unsubscribe?.(),
       };
     },
 

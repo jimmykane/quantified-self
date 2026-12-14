@@ -665,9 +665,12 @@ loads the saved reply. Otherwise the stop keeps the question, response, and any 
 conversation. The private sibling document `assistantConversations/chat-cancellations` holds up to 64 opaque request
 IDs for five minutes under the collection's existing TTL policy. Its receipts fence a delayed registration and
 make retries safe. The running callable watches its lease, signals Gemini to abort, and skips further model and tool
-work. External work already accepted can finish. Unused quota reservations are released, while billable attempts
-follow the existing quota rules. An uncertain stop stays in the account-bound tab record and is retried as a stop
-after reload. Confirmed stops restore the question as an editable draft when the tab has its text.
+work. Lease checks use a direct read while the watch is starting or unavailable. External work already accepted
+can finish. Unused quota reservations are released, while billable attempts follow the existing quota rules. When
+a reservation holds the last available message after Stop, the page rechecks the allowance for a bounded period.
+An uncertain stop stays in the account-bound tab record and is retried as a stop after reload. The open page also
+checks the turn status and recovers any reply that was saved. If the turn is no longer pending and the stop could
+not be confirmed, the page shows that uncertainty and restores any local question as an editable draft.
 
 Text, compact evidence, and any bounded visual payload share the same conversation document and lifecycle; visuals do
 not create a separate cache or longer-lived location record. Each completed turn refreshes `expireAt` to seven days.
