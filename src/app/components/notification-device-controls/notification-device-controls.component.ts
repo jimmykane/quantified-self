@@ -21,7 +21,6 @@ type DeviceAction = 'enable' | 'disable' | 'test' | 'refresh' | 'activity';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationDeviceControlsComponent {
-  readonly showTest = input(false);
   readonly deviceListBusy = input(false);
   readonly actionFinished = output<void>();
   readonly android = inject(ANDROID_NOTIFICATION_DEVICE);
@@ -87,7 +86,7 @@ export class NotificationDeviceControlsComponent {
     switch (action) {
       case 'enable': return this.push.canEnable();
       case 'disable': return this.push.canDisable();
-      case 'test': return this.showTest() && this.push.canTest();
+      case 'test': return this.push.canTest();
       case 'refresh': return this.canRefresh();
       case 'activity': return this.canEnableActivitySync();
     }

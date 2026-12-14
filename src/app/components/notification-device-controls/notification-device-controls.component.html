@@ -19,16 +19,13 @@
       </span>
     </button>
   }
-  @if (showTest()) {
-    <button mat-stroked-button type="button" [disabled]="!push.canTest() || busy()" (click)="act('test')">
-      <span class="notification-button-content">@if (operation() === 'test') { <mat-spinner diameter="20" aria-label="Sending test notification" /> } @else { <mat-icon aria-hidden="true">send</mat-icon> }<span>Send test notification</span></span>
-    </button>
-  }
+  <button mat-stroked-button type="button" [disabled]="!push.canTest() || busy()" (click)="act('test')">
+    <span class="notification-button-content">@if (operation() === 'test') { <mat-spinner diameter="20" aria-label="Sending test notification" /> } @else { <mat-icon aria-hidden="true">send</mat-icon> }<span>Send test notification</span></span>
+  </button>
   @if (canRefresh() || operation() === 'refresh') {
     <button mat-button type="button" [disabled]="busy()" (click)="act('refresh')">
       {{ operation() === 'refresh' ? 'Checking…' : 'Retry' }}
     </button>
   }
-  <ng-content />
 </div>
 @if (push.message() && push.message() !== status()) { <p role="status" aria-live="polite">{{ push.message() }}</p> }
