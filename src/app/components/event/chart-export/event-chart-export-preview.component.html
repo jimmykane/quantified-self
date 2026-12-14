@@ -24,6 +24,6 @@
   }
   <button mat-flat-button type="button" class="qs-mat-primary" [disabled]="busy()" (click)="copy()">Copy PNG</button>
   } @else if (!preparing()) {
-  <button mat-button type="button" (click)="retry()">Retry</button>
+  <button mat-button type="button" [disabled]="busy()" (click)="retry()">Retry</button>
   }
 </mat-dialog-actions>

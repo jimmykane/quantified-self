@@ -80,7 +80,11 @@ const user = { uid: 'browser-test', settings: { chartSettings: settings() } } as
     { provide: AppHapticsService, useValue: {
       selection() { document.body.dataset['exportHaptic'] = 'selection'; },
       success() { document.body.dataset['exportHaptic'] = 'success'; },
-      error() { document.body.dataset['exportHaptic'] = 'error'; },
+      error() {
+        document.body.dataset['exportHaptic'] = 'error';
+        const count = Number(document.body.dataset['exportErrors'] || 0);
+        document.body.dataset['exportErrors'] = String(count + 1);
+      },
     } },
     { provide: AppUserSettingsQueryService, useValue: { chartSettings: settings, unitSettings: signal(getDefaultUserUnitSettings()) } },
     { provide: AppEventColorService, useValue: { getActivityColor: () => panels[0].series[0].color } },

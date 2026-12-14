@@ -1652,6 +1652,9 @@ Start the clipboard write from the gesture using a promised PNG. Load the EChart
 vector text and paths for the exported plot and labels. Keep ECharts instances, raster buffers and object URLs
 scoped to the operation or preview lifecycle. Chart exports run in the browser against the data already loaded.
 
+The beta and production total-script caps are 15.44 MB to account for the on-demand SVG renderer and export UI.
+The initial script cap is 1,474 kB and the total-script warning threshold is 13,000 kB.
+
 ### Event chart gaps and zoom
 
 Event Details **Chart options → Line continuity** and **Settings → Charts → Event chart line continuity**

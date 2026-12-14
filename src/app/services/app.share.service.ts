@@ -45,6 +45,8 @@ export class AppShareService {
       // Start the write within the gesture while the image is still rendering.
       const image = render();
       const item = new ClipboardItem({ 'image/png': image });
+      // A rejected write can leave the browser's own representation promise unread.
+      void item.getType('image/png').catch(() => undefined);
       await navigator.clipboard.write([item]);
     });
   }

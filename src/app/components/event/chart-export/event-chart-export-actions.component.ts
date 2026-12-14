@@ -53,7 +53,6 @@ export class EventChartExportActionsComponent {
         this.snackBar.open('Chart image copied', 'Dismiss', { duration: 2500 });
       } catch {
         if (this.destroyRef.destroyed) return;
-        this.haptics.error();
         this.openPreview({ snapshot, png, clipboardFailed: true });
       }
     } catch {

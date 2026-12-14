@@ -39,10 +39,10 @@ export class EventChartExportPreviewComponent implements OnDestroy {
   readonly canShare = signal(false);
   readonly preparing = signal(true);
   readonly busy = signal(false);
-  readonly status = signal(this.data.clipboardFailed ? 'Clipboard unavailable. Download the PNG to save it.' : '');
+  readonly status = signal('');
 
   constructor() {
-    void this.prepare(this.data.png);
+    void this.prepare(this.data.png, this.data.clipboardFailed);
   }
 
   ngOnDestroy(): void {
@@ -52,7 +52,7 @@ export class EventChartExportPreviewComponent implements OnDestroy {
   }
 
   retry(): void {
-    if (this.preparing()) return;
+    if (this.preparing() || this.busy()) return;
     this.haptics.selection();
     this.status.set('');
     void this.prepare();
@@ -116,7 +116,7 @@ export class EventChartExportPreviewComponent implements OnDestroy {
     }
   }
 
-  private async prepare(png?: Promise<Blob>): Promise<void> {
+  private async prepare(png?: Promise<Blob>, clipboardFailed = false): Promise<void> {
     this.preparing.set(true);
     try {
       const blob = await (png ?? this.renderer.render(this.data.snapshot, 'png'));
@@ -125,6 +125,7 @@ export class EventChartExportPreviewComponent implements OnDestroy {
       this.imageUrl.set(URL.createObjectURL(blob));
       this.image.set(file);
       this.canShare.set(this.compatibility.canShareFile(file));
+      if (clipboardFailed) this.reportError('Clipboard unavailable. Download the PNG to save it.');
     } catch {
       this.reportError('Could not prepare the chart image. Try again.');
     } finally {

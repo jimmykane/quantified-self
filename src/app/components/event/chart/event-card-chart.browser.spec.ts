@@ -365,6 +365,28 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
     assert.equal(await evaluate(`document.querySelector('mat-bottom-sheet-container').getBoundingClientRect().right <= innerWidth`), true);
     assert.ok(sameRange(await evaluate(`${chart}.zoomRange`), zoom));
     assert.deepEqual(await evaluate('window.exportRenderCounts'), { started: 1, disposed: 1 });
+    await click(`${preview} button`, 'Close');
+    await waitFor(() => evaluate(`!document.querySelector('${preview}')`), 'the phone preview to close');
+    await evaluate(`(() => {
+      const controls = ng.getComponent(document.querySelector('${panelActions}'));
+      document.body.dataset.exportErrors = '0';
+      controls.renderer.render = (_, format) => format === 'png'
+        ? Promise.reject(new Error('Synthetic PNG failure'))
+        : new Promise((_, reject) => {
+          window.finishSvg = () => reject(new Error('Synthetic SVG failure'));
+        });
+    })()`);
+    await click(`${panelActions} [aria-label="Copy chart"]`);
+    await waitFor(() => evaluate(`document.querySelector('${preview}')?.textContent.includes('Could not prepare the chart image')`),
+      'the PNG rendering error to offer retry');
+    assert.equal(await evaluate('document.body.dataset.exportErrors'), '1');
+    assert.equal(await evaluate(`document.querySelector('${preview}').textContent.includes('Clipboard unavailable')`), false);
+
+    await click(`${preview} button`, 'Download SVG');
+    assert.equal(await evaluate(`[...document.querySelectorAll('${preview} button')].find(button => button.textContent.trim() === 'Retry').disabled`), true);
+    await evaluate('window.finishSvg()');
+    await waitFor(() => evaluate(`[...document.querySelectorAll('${preview} button')]
+      .some(button => button.textContent.trim() === 'Retry' && !button.disabled)`), 'retry to be available again');
     assert.deepEqual(errors, []);
     console.info(`${version} verified 2,400 px PNG and vector SVG with 4 h of synthetic data. Desktop copy ${desktopCopyMs} ms. 320 px viewport fallback preview ${phonePreviewMs} ms.`);
   });
