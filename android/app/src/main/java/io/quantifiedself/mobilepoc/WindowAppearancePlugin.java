@@ -29,6 +29,20 @@ public class WindowAppearancePlugin extends Plugin {
         });
     }
 
+    @PluginMethod
+    public void setNightMode(PluginCall call) {
+        String mode = AppNightMode.normalize(call.getString("mode"));
+        if (mode == null) {
+            call.reject("Expected system, light or dark");
+            return;
+        }
+
+        getBridge().executeOnMainThread(() -> {
+            AppNightMode.set(getContext(), mode);
+            call.resolve();
+        });
+    }
+
     @Override
     protected void handleOnConfigurationChanged(Configuration newConfig) {
         super.handleOnConfigurationChanged(newConfig);

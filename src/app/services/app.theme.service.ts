@@ -5,7 +5,7 @@ import { AppThemes, User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { AppUserService } from './app.user.service';
 import { AppAuthService } from '../authentication/app.auth.service';
-import { isAndroidWebView, updateAndroidWindowAppearance } from '../helpers/android-webview.helper';
+import { isAndroidWebView, updateAndroidNightMode, updateAndroidWindowAppearance } from '../helpers/android-webview.helper';
 import {
   AppThemePreference,
   isAppThemePreference,
@@ -45,6 +45,7 @@ export class AppThemeService implements OnDestroy {
 
   private user: User | null = null;
   private themeWrites?: { confirmed: AppThemePreference; latest?: Promise<void> };
+  private androidNightMode?: AppThemePreference;
 
   constructor(
     private userService: AppUserService,
@@ -140,6 +141,11 @@ export class AppThemeService implements OnDestroy {
 
     if (saveToStorage) {
       localStorage.setItem(this.LOCAL_STORAGE_KEY, themePreference);
+    }
+
+    if (this.androidNightMode !== themePreference && isAndroidWebView(window)) {
+      this.androidNightMode = themePreference;
+      updateAndroidNightMode(window, themePreference);
     }
   }
 

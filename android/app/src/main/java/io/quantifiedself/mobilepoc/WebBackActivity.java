@@ -1,5 +1,6 @@
 package io.quantifiedself.mobilepoc;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -24,6 +25,13 @@ public abstract class WebBackActivity extends BridgeActivity {
     private WorkspaceLaunchSource workspaceLaunch;
     private final Handler splashTimer = new Handler(Looper.getMainLooper());
     private boolean keepSplash = true;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        // Android 12+ keeps the app's own night mode; older versions need it before AppCompat attaches.
+        AppNightMode.applySavedBeforeAndroid12(base);
+        super.attachBaseContext(base);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
