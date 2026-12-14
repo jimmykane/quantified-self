@@ -165,7 +165,8 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    `allScript` budget, not a style budget. A token reference is longer than the literal it replaces (for example
    `var(--space-3)` instead of `12px`), and minification keeps both, so step 4 added about 11 kB of unminified
    component CSS. The beta build measured 4.90 kB above the former 15.38 MB total-script cap, so the matching
-   beta/production `allScript` error caps are now 15.39 MB. The 1474 kB initial cap and the warning caps are unchanged.
+   beta/production `allScript` error caps were raised to 15.39 MB at that stage. On 2026-12-14, the maintainer
+   temporarily raised both total-script error caps to 20 MB. The 1474 kB initial cap and the warning caps are unchanged.
    Later migrations of other areas will add bytes in the same way. Measure them with a beta build before pushing.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
    Mock it up in the design-system artifact first.
