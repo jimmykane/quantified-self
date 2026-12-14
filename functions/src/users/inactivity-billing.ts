@@ -3,7 +3,12 @@ import type Stripe from 'stripe';
 import type { Firestore, Transaction, DocumentSnapshot, Query, QuerySnapshot } from 'firebase-admin/firestore';
 import { isTerminalSubscription, timestampMillis } from './inactivity-policy';
 
-export interface InactivityBilling { eligible: boolean; customerId: string | null; revision: string }
+export interface InactivityBilling {
+    eligible: boolean;
+    customerId: string | null;
+    revision: string;
+    compatibleRevisions: readonly string[];
+}
 
 /** All queries are bounded; an incomplete history is a hold, never evidence of Free. */
 export async function readInactivityBilling(db: Firestore, uid: string, now: number, tx?: Transaction): Promise<InactivityBilling> {
@@ -21,10 +26,10 @@ export async function readInactivityBilling(db: Firestore, uid: string, now: num
     const b = account.get('customerId');
     const validId = (value: unknown): value is string => typeof value === 'string' && /^cus_[A-Za-z0-9]+$/.test(value);
     const customerId = validId(a) ? a : validId(b) ? b : null;
-    const grace = ['gracePeriodUntil', 'scheduledGracePeriodUntil', 'complimentaryProUntil'].some(key => {
-        const value = status.get(key);
-        return value !== undefined && value !== null && (timestampMillis(value) === null || timestampMillis(value)! > now);
-    });
+    const legacyGrace = ['gracePeriodUntil', 'scheduledGracePeriodUntil'].map(key => status.get(key) ?? null);
+    const complimentaryProUntil = status.get('complimentaryProUntil') ?? null;
+    const grace = [...legacyGrace, complimentaryProUntil];
+    const hasGrace = grace.some(value => value !== null && (timestampMillis(value) === null || timestampMillis(value)! > now));
     const history = user.get('hasSubscribedOnce') === true || subscriptions.size > 0;
     const activeCheckout = account.get('activeCheckout');
     let operation: DocumentSnapshot | undefined;
@@ -35,21 +40,24 @@ export async function readInactivityBilling(db: Firestore, uid: string, now: num
     const snapshots = [customer, account, gift, ...subscriptions.docs, ...checkouts.docs, ...jobs.docs, ...(operation ? [operation] : [])];
     // Daily claims reconciliation updates claimsUpdatedAt even for unchanged Free
     // accounts. Only entitlement fields from system/status can reset this notice.
-    const revision = createHash('sha256').update(JSON.stringify({
-        grace: ['gracePeriodUntil', 'scheduledGracePeriodUntil', 'complimentaryProUntil'].map(key => status.get(key) ?? null),
-        documents: snapshots.map(s => [s.ref.path, s.updateTime?.seconds ?? null, s.updateTime?.nanoseconds ?? null])
-            .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
-    })).digest('hex');
+    const documents = snapshots.map(s => [s.ref.path, s.updateTime?.seconds ?? null, s.updateTime?.nanoseconds ?? null])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    const fingerprint = (entitlements: unknown[]) => createHash('sha256')
+        .update(JSON.stringify({ grace: entitlements, documents })).digest('hex');
+    const revision = fingerprint(grace);
+    // Older warnings omitted complimentary Pro from the fingerprint. Accept that format
+    // only when the field is empty and the original entitlement and document evidence matches.
+    const compatibleRevisions = complimentaryProUntil === null ? [revision, fingerprint(legacyGrace)] : [revision];
     const eligible = user.exists && control.get('owner') === 'native' && timestampMillis(control.get('nativeSince')) !== null
         && timestampMillis(control.get('nativeSince'))! <= now
-        && !grace && !account.get('deleting') && jobs.empty
+        && !hasGrace && !account.get('deleting') && jobs.empty
         && subscriptions.size < 101 && subscriptions.docs.every(s => isTerminalSubscription(s.get('status')))
         && checkouts.size < 101 && checkouts.docs.every(s => typeof s.get('sessionId') === 'string')
         && (!gift.exists || gift.get('status') === 'idle')
         && (a === undefined || validId(a)) && (b === undefined || validId(b)) && (!a || !b || a === b)
         && (!history || !!customerId)
         && (!activeCheckout || !!operation && (operation.get('rejected') === true || typeof operation.get('result.id') === 'string'));
-    return { eligible, customerId, revision };
+    return { eligible, customerId, revision, compatibleRevisions };
 }
 
 /** Read only. Never recover/link a customer or change claims during retention checks. */
