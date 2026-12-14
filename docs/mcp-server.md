@@ -1313,8 +1313,9 @@ omitted; otherwise `state` must be 1–512 visible ASCII characters and is echoe
 The token endpoint accepts UTF-8 `application/x-www-form-urlencoded` request bodies only and rejects repeated
 parameters.
 
-Token exchanges emit one `[MCP OAuth] Token request served` INFO event on success, or one `Token request rejected`
-event at WARNING for expected OAuth rejections and ERROR for server failures. Fields are limited to a coarse
+Token exchanges emit one `[MCP OAuth] Token request served` INFO event on success. A rejected token request emits one
+`[MCP OAuth] Token request rejected` event at INFO for refreshes on inactive connections, WARNING for other OAuth
+rejections, or ERROR for server failures. Fields are limited to a coarse
 `clientFamily`, allowlisted `grantType`, `resourceStatus` (matches, mismatch, missing/invalid or not parsed), handler
 `elapsedMs`, HTTP status and, on failure, the OAuth error code and a fixed internal reason. Refresh reuse has the
 explicit `refresh_token_reuse` reason and `connectionRevoked: true` only after the revocation transaction commits;

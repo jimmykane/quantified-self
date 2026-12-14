@@ -149,6 +149,24 @@ describe('MCP Function protocol compatibility', () => {
     expectPrivateTokenLogs();
   });
 
+  it('logs inactive connection refreshes at INFO with the same OAuth rejection', async () => {
+    exchangeRefreshToken.mockRejectedValueOnce(new McpOAuthError(
+      'invalid_grant', 'The MCP connection is no longer active.', 400, 'inactive_connection',
+    ));
+    const response = await tokenRequest();
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: 'invalid_grant', error_description: 'The MCP connection is no longer active.',
+    });
+    expect(info).toHaveBeenCalledExactlyOnceWith('[MCP OAuth] Token request rejected', {
+      clientFamily: 'grok', grantType: 'refresh_token', resourceStatus: 'matches', elapsedMs: expect.any(Number),
+      statusCode: 400, errorCode: 'invalid_grant', reason: 'inactive_connection', connectionRevoked: false,
+    });
+    expect(warn).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
+    expectPrivateTokenLogs();
+  });
+
   it('reports a revoked refresh-reuse grant without exposing the error message or credentials', async () => {
     exchangeRefreshToken.mockRejectedValueOnce(new McpOAuthError(
       'invalid_grant', 'private-error-canary', 400, 'refresh_token_reuse',
