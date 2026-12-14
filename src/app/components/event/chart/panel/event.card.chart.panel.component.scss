@@ -47,7 +47,7 @@
 
 .event-chart-panel__title-row--export .event-chart-panel__title {
   flex-wrap: wrap;
-  row-gap: 2px;
+  row-gap: var(--space-0-5);
 }
 
 .event-chart-panel__power-view {
