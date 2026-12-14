@@ -15,6 +15,8 @@ import type { TimelineNoteChartContext } from '../../../helpers/timeline-notes-c
 import { buildDashboardHealthContext, filterDashboardHealthEvidence, DashboardHealthContext, DashboardHealthEvidence } from '../../../helpers/dashboard-health-context.helper';
 import { HEALTH_WORKSPACE_SAMPLE_RANGE, localCalendarDate, navigateHealthWorkspaceWindow, resolveHealthWorkspaceWindow } from '../../../helpers/health-workspace.helper';
 import { DashboardHealthService } from '../../../services/dashboard-health.service';
+import { DashboardRefresh } from '../../dashboard/dashboard-refresh';
+import { watchDashboardRead } from '../../dashboard/dashboard-refresh-read';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { HealthMetricSeriesChartComponent } from '../../health/health-metric-series-chart.component';
 import { ChartsSleepTrendComponent } from '../sleep-trend/charts.sleep-trend.component';
@@ -62,6 +64,7 @@ export class DashboardHealthChartComponent {
     private readonly initialSource = signal<string | null>(null);
     private readonly retry = signal(0);
     private readonly data = inject(DashboardHealthService);
+    private readonly dashboardRefresh = inject(DashboardRefresh, { optional: true });
     private readonly haptics = inject(AppHapticsService);
     private readonly element = inject(ElementRef<HTMLElement>);
     private readonly destroy = inject(DestroyRef);
@@ -162,23 +165,34 @@ export class DashboardHealthChartComponent {
                 }
                 this.loading.set(true);
                 this.error.set(false);
-                const subscription = this.data.watch(user.uid, settings, endDate, priority, () => {
+                const live$ = this.data.watch(user.uid, settings, endDate, priority, () => {
                     if (version === this.version) {
                         this.loading.set(true);
                         this.error.set(false);
                     }
-                }).subscribe({
+                });
+                const onError = () => {
+                    if (version === this.version) {
+                        this.error.set(true);
+                        this.loading.set(false);
+                        this.readFailed.emit();
+                    }
+                };
+                const source$ = this.dashboardRefresh && !this.preview() && !this.overview()
+                    ? watchDashboardRead<DashboardHealthEvidence | null>(this.dashboardRefresh, user.uid, 'Tiles', live$, async attempt => {
+                        const evidence = await this.data.refresh(user.uid, settings, endDate, priority, attempt.signal);
+                        return evidence.errors.length || evidence.health?.limitReached || evidence.history?.limitReached || evidence.activities?.complete === false
+                            ? { status: 'failed' } : { status: 'fresh', value: evidence };
+                    }, () => { onError(); return undefined; })
+                    : live$;
+                const subscription = source$.subscribe({
                     next: evidence => {
                         if (version !== this.version)
                             return;
                         this.evidence = evidence;
                         this.updateContext(true);
                         this.loading.set(false);
-                    }, error: () => { if (version === this.version) {
-                        this.error.set(true);
-                        this.loading.set(false);
-                        this.readFailed.emit();
-                    } },
+                    }, error: onError,
                 });
                 onCleanup(() => subscription.unsubscribe());
             });

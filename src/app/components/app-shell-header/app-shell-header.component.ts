@@ -52,8 +52,8 @@ export class AppShellHeaderComponent {
   readonly sidenavOpen = input(false);
   readonly unreadWhatsNewCount = input(0);
   readonly isUpdateAvailable = input(false);
-  readonly notificationsLabel = computed(() => [
-    'View updates and notification settings',
+  readonly updatesLabel = computed(() => [
+    'View updates',
     this.unreadWhatsNewCount() > 0 ? 'Unread release notes' : '',
     this.isUpdateAvailable() ? 'App update available. Reload to update' : '',
   ].filter(Boolean).join('. '));
@@ -85,7 +85,7 @@ export class AppShellHeaderComponent {
     });
   }
 
-  openNotifications(): void {
+  openUpdates(): void {
     this.haptics.selection();
     this.whatsNewClick.emit();
   }

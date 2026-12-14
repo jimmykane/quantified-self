@@ -107,6 +107,7 @@ describe('AppShellHeaderComponent', () => {
     expect(releaseBadge.position).toBe('above after');
     expect(releaseBadge.size).toBe('medium');
     const label = fixture.nativeElement.querySelector('button[aria-label^="View updates"]').getAttribute('aria-label');
+    expect(label).not.toContain('notification settings');
     expect(label.includes('Unread release notes')).toBe(unread > 0);
     expect(label.includes('App update available')).toBe(update);
     expect(haptics.selection).not.toHaveBeenCalled();

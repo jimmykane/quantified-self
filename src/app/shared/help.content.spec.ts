@@ -148,6 +148,9 @@ describe('help.content', () => {
     expect(copy).toContain('Each new grouped activity alert can notify you again even if the previous one is still visible');
     expect(copy).toContain('Your browser and OS control banners, sound and vibration');
     expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
+    expect(copy).toContain('Opening **Updates** marks them as read.');
+    expect(copy).toContain('Open **Settings → Notifications** and select **Enable on this device**.');
+    expect(copy).not.toContain('Updates & notifications');
     for (const phrase of ['Morning check-in** is on by default', 'first device you use with notifications enabled saves its time zone',
       '**Good morning** alert', 'between 05:00 and noon', 'one per local date',
       'at least 20 hours', 'Tap the alert to see Readiness in Dashboard Today',
@@ -2658,6 +2661,15 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('KPI detail rows');
     expect(gettingStartedSection?.content).toContain('freshness date');
     expect(gettingStartedSection?.content).toContain('metric-specific');
+  });
+
+  it('documents how to refresh the Dashboard and recover when data cannot be confirmed', () => {
+    const dashboard = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+    expect(dashboard).toContain('**Dashboard options → Refresh Dashboard**');
+    expect(dashboard).toContain('pull down from the top of your Dashboard');
+    expect(dashboard).toContain('saved data for Today, your tiles, and the selected activity range');
+    expect(dashboard).toContain('does not start a provider import');
+    expect(dashboard).toContain('select **Retry** to check again');
   });
 
   it('should document mobile dashboard haptic feedback behavior and fallback', () => {

@@ -1,8 +1,8 @@
 import type { EventRead } from '@shared/event-read';
-import { Component, DestroyRef, HostListener, OnDestroy, OnInit, afterNextRender, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnDestroy, OnInit, afterNextRender, inject, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppEventService } from '../../services/app.event.service';
-import { combineLatest, from, merge, of, Subject } from 'rxjs';
+import { combineLatest, defer, from, merge, of, Subject } from 'rxjs';
 
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -66,12 +66,20 @@ import { SLEEP_PROVIDERS, SleepSyncState } from '@shared/sleep';
 import { getEventTags } from '@shared/event-tags';
 import { GARMIN_SLEEP_BACKFILL_REQUIRED_PERMISSIONS } from '@shared/sleep-backfill';
 import type { ConnectionHistoryStatusProjection } from '@shared/connection-history';
+import { DashboardRefresh } from './dashboard-refresh';
+import { readDashboardEventSummaries, watchDashboardRead } from './dashboard-refresh-read';
+import { bindDashboardPullToRefresh } from './dashboard-pull-to-refresh';
 
 
 @Component({
   selector: 'app-dashboard',
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss'],
+  providers: [{ provide: DashboardRefresh, useFactory: () => {
+    const auth = inject(AppAuthService);
+    return new DashboardRefresh(undefined, uid => auth.currentUser?.uid === uid);
+  } }],
+  host: { '[attr.data-dashboard-refresh-enabled]': 'canRefreshDashboard ? "" : null' },
   standalone: false
 })
 
@@ -141,6 +149,27 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private windowService = inject(AppWindowService);
   private hapticsService = inject(AppHapticsService);
   private sleepService = inject(AppSleepService);
+  readonly dashboardRefresh = inject(DashboardRefresh);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly zone = inject(NgZone);
+  private readonly authUid = signal<string | null>(null);
+  readonly refreshMessage = computed(() => {
+    const { status, areas } = this.dashboardRefresh.state();
+    switch (status) {
+      case 'idle': return '';
+      case 'pending': return 'Refreshing Dashboard…';
+      case 'fresh': return 'Dashboard refreshed.';
+      case 'cached': return `Could not confirm fresh data for ${areas.join(', ')}. Cached data may be out of date.`;
+      case 'offline': return 'You’re offline. Reconnect to refresh the Dashboard.';
+      case 'timeout': return `Refresh timed out${areas.length ? ` for ${areas.join(', ')}` : ''}.`;
+      case 'partial': return `Could not refresh ${areas.join(', ')}.`;
+    }
+  });
+  readonly showRefreshRetry = computed(() => ['offline', 'cached', 'partial', 'timeout'].includes(this.dashboardRefresh.state().status));
+
+  get canRefreshDashboard(): boolean {
+    return !!this.user?.uid && !this.user.impersonatedBy && this.authUid() === this.user.uid && this.isOwnerDashboard(this.user);
+  }
 
 
   constructor(public authService: AppAuthService,
@@ -150,10 +179,42 @@ export class DashboardComponent implements OnInit, OnDestroy {
     protected route: ActivatedRoute,
     private snackBar: MatSnackBar) {
     watchPrivatePageSession();
+    this.authService.authState$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(session => {
+      this.authUid.set(session?.uid ?? null);
+      this.syncRefreshOwner();
+    });
     this.refreshEventTableDates();
     afterNextRender(() => {
       const clock = globalThis.setInterval(() => this.refreshEventTableDates(), 60_000);
       this.destroyRef.onDestroy(() => globalThis.clearInterval(clock));
+      const dashboard = this.host.nativeElement;
+      const scroller = dashboard.closest<HTMLElement>('mat-sidenav-content');
+      if (!scroller) return;
+      const unbind = this.zone.runOutsideAngular(() => bindDashboardPullToRefresh(scroller, dashboard,
+        () => this.canRefreshDashboard && this.dashboardRefresh.state().status !== 'pending'
+          && !scroller.parentElement?.querySelector('.mat-drawer-backdrop.mat-drawer-shown')
+          && !dashboard.ownerDocument.querySelector('.cdk-overlay-backdrop, .cdk-overlay-pane [role="dialog"]'),
+        () => this.zone.run(() => this.refreshDashboard()),
+      ));
+      this.destroyRef.onDestroy(unbind);
+    });
+  }
+
+  private syncRefreshOwner(): void {
+    this.dashboardRefresh.setOwner(this.canRefreshDashboard ? this.user.uid : null);
+  }
+
+  refreshDashboard(): void {
+    if (!this.canRefreshDashboard || this.authService.currentUser?.uid !== this.user.uid) return;
+    const uid = this.user.uid;
+    const run = this.dashboardRefresh.start(this.host.nativeElement.ownerDocument.defaultView?.navigator.onLine !== false);
+    if (!run) return;
+    this.hapticsService.selection();
+    void run.then(() => {
+      if (this.destroyRef.destroyed || !this.canRefreshDashboard || this.authService.currentUser?.uid !== uid) return;
+      const status = this.dashboardRefresh.state().status;
+      if (status === 'fresh') this.hapticsService.success();
+      else if (this.showRefreshRetry()) this.hapticsService.error();
     });
   }
 
@@ -228,6 +289,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.hasMergedEvents = false;
       }
       this.user = user;
+      this.syncRefreshOwner();
       this.isInitialized = true;
       this.activityLoadError = false;
 
@@ -238,7 +300,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.startOfTheWeek = user.settings.unitSettings.startOfTheWeek;
 
       const limit = 0; // @todo double check this how it relates
-      const where = [];
+      const where: { fieldPath: string; opStr: WhereFilterOp; value: string | number }[] = [];
       const includeMergedEvents = eventTableFilters.includeMergedEvents !== false;
       if (this.searchTerm) {
         where.push({
@@ -267,14 +329,22 @@ export class DashboardComponent implements OnInit, OnDestroy {
       }
 
       // Use the live listener but ensure we don't emit redundant data if it matches what we already have
-      return this.eventService
-        .getEventSummariesBy(this.targetUser ? this.targetUser : user, where, 'startDate', false, limit)
-        .pipe(
+      const args = [this.targetUser || user, where, 'startDate', false, limit] as const;
+      const live$ = defer(() => this.eventService.getEventSummariesBy(...args)).pipe(map(events => ({ events, failed: false })));
+      return watchDashboardRead<{ events: EventRead[]; failed: boolean }>(
+        this.isOwnerDashboard(user) ? this.dashboardRefresh : null, user.uid, 'Activities', live$,
+        async attempt => {
+          const result = await readDashboardEventSummaries(attempt, this.eventService, args[0], where);
+          return result.status === 'fresh' ? { status: 'fresh', value: { events: result.value, failed: false } } : result;
+        }, error => {
+          this.logger.warn('[DashboardComponent] Could not load activities', error);
+          return { events: [], failed: true };
+        }).pipe(
           // Snapshot once: later edits also mutate the objects retained by the previous emission.
-          map((events: EventRead[]) => ({ events, key: this.buildEventsIdentityKey(events) })),
+          map(({ events, failed }) => ({ events, failed, key: `${failed}:${this.buildEventsIdentityKey(events)}` })),
           distinctUntilChanged((previous, current) => previous.key === current.key),
           tap(({ events }) => this.trackEventsListenerEmission(events)),
-          map(({ events: eventsArray }) => {
+          map(({ events: eventsArray, failed }) => {
             const filterStart = performance.now();
             let filteredEvents = eventsArray;
             if (!includeMergedEvents) {
@@ -287,7 +357,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
                 activityTypeFilters: 0,
                 resultCount: filteredEvents.length,
               });
-              return filteredEvents;
+              return { events: filteredEvents, user, failed };
             }
             const result = filteredEvents.filter(event => eventMatchesDashboardActivityTypes(event, eventTableActivityTypes));
             this.logPerf('events_filtering', filterStart, {
@@ -295,9 +365,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
               activityTypeFilters: eventTableActivityTypes.length,
               resultCount: result.length,
             });
-            return result;
+            return { events: result, user, failed };
           }),
-          map(events => ({ events, user, failed: false })),
+
           catchError(error => {
             this.logger.warn('[DashboardComponent] Could not load activities', error);
             return of({ events: [], user, failed: true });
@@ -311,6 +381,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.activityLoadError = eventsAndUser.failed;
       if (eventsAndUser.failed) this.hasMergedEvents = false;
       this.user = eventsAndUser.user;
+      this.syncRefreshOwner();
       this.isLoading = false;
       this.isInitialized = true;
       if (this.user && this.isOwnerDashboard(this.user) && this.events.length > 0) {
@@ -817,6 +888,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.dashboardRefresh.setOwner(null);
     this.manualSearchTrigger$.complete();
   }
 

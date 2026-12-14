@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { SharedModule } from '../../modules/shared.module';
 import { AppPushService } from '../../services/app.push.service';
 import { AppNotificationInvitationService } from '../../services/app.notification-invitation.service';
@@ -6,18 +6,16 @@ import { AppNotificationPreferencesService } from '../../services/app.notificati
 import { AppRemoteConfigService } from '../../services/app.remote-config.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import type { DashboardActionPromptViewModel } from '../../helpers/dashboard-action-prompt.helper';
-import { ANDROID_NOTIFICATION_DEVICE, NotificationDeviceControlsComponent } from '../notification-device-controls/notification-device-controls.component';
+import { ANDROID_NOTIFICATION_DEVICE } from '../notification-device-controls/notification-device-controls.component';
 import { AndroidNotificationService } from '../../services/android-notification.service';
 
 @Component({
-  selector: 'app-notification-offer', standalone: true, imports: [SharedModule, NotificationDeviceControlsComponent],
+  selector: 'app-notification-offer', standalone: true, imports: [SharedModule],
   templateUrl: './notification-offer.component.html', styleUrl: './notification-offer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationOfferComponent {
-  readonly placement = input<'dashboard' | 'tray'>('tray');
   readonly ownerUid = input<string | null>(null);
-  readonly navigated = output<void>();
   private readonly android = inject(ANDROID_NOTIFICATION_DEVICE);
   private readonly push = this.android ? inject(AndroidNotificationService) : inject(AppPushService);
   readonly invitation = inject(AppNotificationInvitationService);
@@ -33,7 +31,6 @@ export class NotificationOfferComponent {
     if (!uid) return false;
     const state = this.push.state();
     if (state === 'impersonating' || state === 'signed-out') return false;
-    if (this.placement() === 'tray') return true;
     if (this.ownerUid() !== uid) return false;
     // Permission and registration state can change before this gesture finishes. Keep
     // its progress/error visible even when the device is no longer eligible for an invitation.
@@ -86,5 +83,5 @@ export class NotificationOfferComponent {
     }
     if (!this.destroy.destroyed && this.workingFor() === uid) this.workingFor.set(null);
   }
-  manage(): void { this.haptics.selection(); this.navigated.emit(); }
+  manage(): void { this.haptics.selection(); }
 }

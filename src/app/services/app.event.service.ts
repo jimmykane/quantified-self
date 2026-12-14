@@ -47,6 +47,7 @@ import { OriginalFileDownloadSource } from './app.original-file-download.service
 import { getActivityCreatorNameCarryover } from '@shared/activity-creator-name';
 
 export interface GetEventsOnceOptions {
+  confirmFreshness?: boolean;
   preferCache?: boolean;
   warmServer?: boolean;
   seedLiveQuery?: boolean;
@@ -755,7 +756,7 @@ export class AppEventService implements OnDestroy {
       .pipe(map(result => ({ ...result, events: this.requireFullEvents(result.events) })));
   }
 
-  public getEventSummariesOnceByWithMeta(user: User, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField = 'startDate', asc = false, limitCount = 10, options: GetEventsOnceOptions = {}): Observable<GetEventSummariesOnceResult> {
+  public getEventSummariesOnceByWithMeta(user: Pick<User, 'uid'>, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField = 'startDate', asc = false, limitCount = 10, options: GetEventsOnceOptions = {}): Observable<GetEventSummariesOnceResult> {
     return this.getEventReadsOnceByWithMeta(user, whereClauses, orderByField, asc, limitCount, options, true);
   }
 
@@ -764,7 +765,7 @@ export class AppEventService implements OnDestroy {
   }
 
   private getEventReadsOnceByWithMeta(
-    user: User,
+    user: Pick<User, 'uid'>,
     whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [],
     orderByField: string = 'startDate',
     asc: boolean = false,
@@ -790,7 +791,7 @@ export class AppEventService implements OnDestroy {
     });
 
     if (!preferCache) {
-      return from(this.fetchEventsOnceFromServer(q, user.uid, queryStart, queryKey, seedLiveQuery, summary));
+      return from(this.fetchEventsOnceFromServer(q, user.uid, queryStart, queryKey, seedLiveQuery, summary, options.confirmFreshness));
     }
 
     return from(this.fetchEventsOnceCacheFirst(q, user.uid, queryStart, warmServer, queryKey, seedLiveQuery, summary));
@@ -1758,8 +1759,12 @@ export class AppEventService implements OnDestroy {
     queryKey: string,
     seedLiveQuery: boolean,
     summary = false,
+    confirmFreshness = false,
   ): Promise<GetEventSummariesOnceResult> {
     const querySnapshot = await getDocs(q);
+    if (confirmFreshness && (querySnapshot.metadata?.fromCache !== false || querySnapshot.metadata?.hasPendingWrites !== false)) {
+      return { events: [], source: 'cache' };
+    }
     this.logger.info('[perf] app_event_service_get_events_once_get_docs', {
       durationMs: Number((performance.now() - queryStart).toFixed(2)),
       snapshots: querySnapshot?.size || 0,
@@ -2258,7 +2263,7 @@ export class AppEventService implements OnDestroy {
       }));
   }
 
-  private getEventQueryForUser(user: User, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField: string = 'startDate', asc: boolean = false, limitCount: number = 10, startAfterDoc?: any, endBeforeDoc?: any) {
+  private getEventQueryForUser(user: Pick<User, 'uid'>, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField: string = 'startDate', asc: boolean = false, limitCount: number = 10, startAfterDoc?: any, endBeforeDoc?: any) {
     const eventsRef = collection(this.firestore, `users/${user.uid}/events`);
     const constraints: any[] = [];
 
