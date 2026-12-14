@@ -2,6 +2,8 @@ package io.quantifiedself.mobilepoc;
 
 import android.app.UiModeManager;
 import android.content.Context;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.os.Build;
 import androidx.appcompat.app.AppCompatDelegate;
 
@@ -44,6 +46,18 @@ final class AppNightMode {
             UiModeManager uiModeManager = context.getSystemService(UiModeManager.class);
             if (uiModeManager != null) uiModeManager.setApplicationNightMode(uiModeManagerMode(mode));
         }
+    }
+
+    /**
+     * Whether the phone itself is in dark mode. The app's own resources report the forced per-app mode on Android
+     * 12+, and the WebView's prefers-color-scheme can follow that, so the web app asks here when it follows System.
+     */
+    static boolean isSystemDark() {
+        return isNight(Resources.getSystem().getConfiguration().uiMode);
+    }
+
+    static boolean isNight(int uiMode) {
+        return (uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
     /** Before Android 12, applies the saved mode; call before the activity attaches its context. */

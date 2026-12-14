@@ -129,6 +129,38 @@ describe('AppThemeService', () => {
         }
     });
 
+    it('follows the phone reported by Android when switching back to System', async () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const nativePromise = vi.fn(async (_plugin: string, method: string) =>
+            method === 'setNightMode' ? { systemDark: true } : undefined);
+        vi.stubGlobal('Capacitor', { nativePromise });
+        try {
+            service.setAppTheme(AppThemes.Normal);
+            // The WebView still reports the forced light mode.
+            mockMediaQueryList.matches = false;
+            await service.setPreferredTheme(SYSTEM_THEME_PREFERENCE);
+            await vi.waitFor(() => expect(service.appTheme()).toBe(AppThemes.Dark));
+            expect(document.body.classList.contains('dark-theme')).toBe(true);
+        } finally {
+            vi.unstubAllGlobals();
+            platform.mockRestore();
+        }
+    });
+
+    it('keeps an explicit theme when Android reports the phone setting', async () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const nativePromise = vi.fn(async () => ({ systemDark: true }));
+        vi.stubGlobal('Capacitor', { nativePromise });
+        try {
+            service.setAppTheme(AppThemes.Normal);
+            await new Promise(resolve => setTimeout(resolve));
+            expect(service.appTheme()).toBe(AppThemes.Normal);
+        } finally {
+            vi.unstubAllGlobals();
+            platform.mockRestore();
+        }
+    });
+
     it('does not call Android night mode outside the Android app', () => {
         const nativePromise = vi.fn().mockResolvedValue(undefined);
         vi.stubGlobal('Capacitor', { nativePromise });

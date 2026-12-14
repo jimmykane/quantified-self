@@ -145,7 +145,11 @@ export class AppThemeService implements OnDestroy {
 
     if (this.androidNightMode !== themePreference && isAndroidWebView(window)) {
       this.androidNightMode = themePreference;
-      updateAndroidNightMode(window, themePreference);
+      void updateAndroidNightMode(window, themePreference).then(systemDark => {
+        // After a forced Light or Dark, the WebView may still report that mode; trust the phone's own setting.
+        if (systemDark === undefined || this.themePreferenceSubject.getValue() !== SYSTEM_THEME_PREFERENCE) return;
+        this.applyThemeState(systemDark ? AppThemes.Dark : AppThemes.Normal, true);
+      });
     }
   }
 

@@ -71,8 +71,21 @@ const ANDROID_NIGHT_MODES: Record<AppThemePreference, 'system' | 'light' | 'dark
   Dark: 'dark',
 };
 
-/** Lets Android draw the next launch's native splash in the theme chosen in the app. */
-export function updateAndroidNightMode(window: AndroidBridgeWindow, preference: AppThemePreference): void {
-  void window.Capacitor?.nativePromise?.('WindowAppearance', 'setNightMode', { mode: ANDROID_NIGHT_MODES[preference] })
-    .catch(() => undefined);
+/**
+ * Lets Android draw the next launch's native splash in the theme chosen in the app. Resolves whether the phone
+ * itself is dark, since the WebView's prefers-color-scheme can report the app's forced mode instead.
+ */
+export async function updateAndroidNightMode(
+  window: AndroidBridgeWindow,
+  preference: AppThemePreference,
+): Promise<boolean | undefined> {
+  const nativePromise = window.Capacitor?.nativePromise;
+  if (!nativePromise) return undefined;
+  try {
+    const result = await nativePromise('WindowAppearance', 'setNightMode', { mode: ANDROID_NIGHT_MODES[preference] });
+    const systemDark = (result as { systemDark?: unknown } | undefined)?.systemDark;
+    return typeof systemDark === 'boolean' ? systemDark : undefined;
+  } catch {
+    return undefined;
+  }
 }

@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.view.View;
 import android.view.Window;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -39,7 +40,9 @@ public class WindowAppearancePlugin extends Plugin {
 
         getBridge().executeOnMainThread(() -> {
             AppNightMode.set(getContext(), mode);
-            call.resolve();
+            JSObject result = new JSObject();
+            result.put("systemDark", AppNightMode.isSystemDark());
+            call.resolve(result);
         });
     }
 
