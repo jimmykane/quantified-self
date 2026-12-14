@@ -84,12 +84,20 @@ describe('catalog trial offer projection', () => {
   const products = [{ id: 'basic', metadata: { firebaseRole: 'basic' }, prices: [
     { id: 'monthly', type: 'recurring', metadata: { trial_days: '30' } },
     { id: 'yearly', type: 'recurring', metadata: { trial_days: '30' } },
-  ] }, { id: 'pro', metadata: { firebaseRole: 'pro' }, prices: [{ id: 'pro', type: 'recurring', metadata: { trial_days: '30' } }] }] as StripeProduct[];
-  it('overrides every cadence independently, preserving the input', () => {
-    const result = applyBillingTrialPolicy(products, { revision: 1, basicTrialDays: 0, proTrialDays: 14 });
-    expect(result[0].prices.map(price => price.metadata.trial_days)).toEqual(['0', '0']);
-    expect(result[1].prices[0]).toMatchObject({ trial_period_days: 14, trialPolicyRevision: 1, metadata: { trial_days: '14' } });
-    expect(products[0].prices[0].metadata.trial_days).toBe('30');
+  ] }, { id: 'pro', metadata: { firebaseRole: 'pro' }, prices: [
+    { id: 'pro_monthly', type: 'recurring', interval: 'month', metadata: { trial_days: '30' } },
+    { id: 'pro_yearly', type: 'recurring', interval: 'year', metadata: { trial_days: '7' } },
+  ] }] as StripeProduct[];
+
+  it('applies the Pro override to both cadences and ignores the legacy Basic override', () => {
+    const [basic, pro] = applyBillingTrialPolicy(products, { revision: 1, basicTrialDays: 0, proTrialDays: 14 });
+
+    expect(basic.prices.map(price => price.metadata.trial_days)).toEqual(['30', '30']);
+    expect(pro.prices).toMatchObject([
+      { id: 'pro_monthly', trial_period_days: 14, trialPolicyRevision: 1, metadata: { trial_days: '14' } },
+      { id: 'pro_yearly', trial_period_days: 14, trialPolicyRevision: 1, metadata: { trial_days: '14' } },
+    ]);
+    expect(products[1].prices.map(price => price.metadata.trial_days)).toEqual(['30', '7']);
   });
   it('never advertises deployment-time trials before live policy resolution', () => {
     expect(withoutIntroductoryTrialOffers(products).flatMap(product => product.prices).every(price => price.metadata.trial_days === '0' && price.trial_period_days === null)).toBe(true);
