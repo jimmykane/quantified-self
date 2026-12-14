@@ -51,6 +51,9 @@ mat-sidenav-content {
 }
 
 .app-shell-scroll-content {
+  padding-right: var(--qs-safe-right);
+  padding-bottom: var(--qs-safe-bottom);
+  padding-left: var(--qs-safe-left);
   transition: padding-top 180ms ease;
 }
 

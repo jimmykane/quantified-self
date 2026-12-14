@@ -455,7 +455,7 @@
     bottom: 0;
     z-index: 21;
     margin-top: var(--space-6);
-    padding-block: var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
+    padding-block: var(--space-3) max(var(--space-3), var(--qs-safe-bottom));
     border-top: 1px solid var(--mat-sys-outline-variant);
     background: var(--qs-overlay-surface, var(--mat-sys-surface));
 }
@@ -512,7 +512,7 @@
     }
 
     .settings-section-trigger {
-        min-height: 48px;
+        min-height: var(--qs-tap-min);
         padding-block: 10px;
     }
 
@@ -582,7 +582,7 @@
         padding-inline: var(--settings-gutter);
 
         button {
-            min-height: 48px;
+            min-height: var(--qs-tap-min);
         }
     }
 

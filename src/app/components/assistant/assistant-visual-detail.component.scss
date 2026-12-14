@@ -72,6 +72,6 @@ header p {
     width: 100%;
     min-height: min(88dvh, 760px);
     max-height: 88dvh;
-    padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+    padding: 16px 14px calc(16px + var(--qs-safe-bottom));
   }
 }

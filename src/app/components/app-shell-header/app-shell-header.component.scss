@@ -34,8 +34,8 @@
   flex-wrap: nowrap;
   justify-content: flex-end;
   box-sizing: border-box;
-  /* Standard toolbar height */
-  padding: 8px 16px;
+  /* Standard toolbar height; safe-area tokens are 0 outside the iOS app shell. */
+  padding: calc(var(--space-2) + var(--qs-safe-top)) calc(var(--space-4) + var(--qs-safe-right)) var(--space-2) calc(var(--space-4) + var(--qs-safe-left));
   background-color: var(--mat-sys-surface-container-lowest);
   box-shadow: 0 2px 4px color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
   /* Subtle shadow for depth */
@@ -48,6 +48,11 @@
   overflow: visible !important;
   transition: top 180ms ease, transform 180ms ease;
   will-change: top, transform;
+}
+
+:host-context(.has-banner) .custom-header {
+  /* The banner above already clears the top safe area. */
+  padding-top: var(--space-2);
 }
 
 :host(.app-shell-header--hidden) .custom-header {
@@ -230,7 +235,7 @@ nav button.hamburger-link {
 }
 
 @include bp.max-480 {
-  .custom-header { padding-inline: 8px; }
+  .custom-header { padding-right: calc(var(--space-2) + var(--qs-safe-right)); padding-left: calc(var(--space-2) + var(--qs-safe-left)); }
   nav button.hamburger-link { margin-right: 4px; }
   nav button.brand-link { margin-inline-start: 4px; }
 }

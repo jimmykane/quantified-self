@@ -334,6 +334,13 @@ mat-sidenav,
   }
 }
 
+/* The app's main side menu clears the home indicator and a landscape notch; 0 outside the iOS app shell. */
+.app-sidenav-container > mat-sidenav .mat-drawer-inner-container {
+  box-sizing: border-box;
+  padding-bottom: var(--qs-safe-bottom);
+  padding-left: var(--qs-safe-left);
+}
+
 /* Global Card Title - Standardized Typography */
 mat-table {
   width: 100%;
@@ -1221,5 +1228,5 @@ tr.mat-row:focus,
 .android-provider-return a {
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
+  min-height: var(--qs-tap-min);
 }

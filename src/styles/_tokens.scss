@@ -33,6 +33,16 @@
   --motion-duration-medium: 200ms;
   --motion-easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
 
+  /* Safe areas: the device's notch, status bar and home indicator. env() reports 0 until the page opts
+     in with viewport-fit=cover (the iOS app shell), and the Android shell already pads its WebView. */
+  --qs-safe-top: env(safe-area-inset-top, 0px);
+  --qs-safe-right: env(safe-area-inset-right, 0px);
+  --qs-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --qs-safe-left: env(safe-area-inset-left, 0px);
+
+  /* Touch: minimum tap target (Material 48dp). */
+  --qs-tap-min: 48px;
+
   /* Page widths. Focused pages (Settings, Connections, Assistant) share one centred column. */
   --qs-page-width-focused: 800px;
 

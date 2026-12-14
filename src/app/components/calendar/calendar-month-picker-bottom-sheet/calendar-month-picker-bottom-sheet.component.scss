@@ -19,6 +19,6 @@
   min-height: 0;
   flex: 1 1 auto;
   padding: 0;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--qs-safe-bottom);
   overflow-y: auto;
 }

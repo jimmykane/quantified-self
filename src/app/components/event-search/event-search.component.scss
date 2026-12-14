@@ -33,7 +33,7 @@ app-loading-overlay.search-overlay {
 
 /* Ensure Search Button aligns well */
 .search-button {
-  min-height: 48px;
+  min-height: var(--qs-tap-min);
   /* border: 0; -- Default material button has no border usually, keeping safety if needed but prefer standard */
 }
 

@@ -51,7 +51,7 @@ mat-card-content:last-child { padding-bottom: 0; }
   .plan-faq { width: 100%; max-width: 820px; margin: 36px auto 0; }
   .plan-faq article { border-bottom: 1px solid var(--mat-sys-outline-variant); }
   .plan-faq h3 { margin: 0; }
-  .plan-faq button { width: 100%; min-height: 48px; height: auto; padding: var(--space-3) 0; text-align: left; white-space: normal; display: block; }
+  .plan-faq button { width: 100%; min-height: var(--qs-tap-min); height: auto; padding: var(--space-3) 0; text-align: left; white-space: normal; display: block; }
   .faq-action-content { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
   .faq-action-content mat-icon { flex-shrink: 0; }
   .plan-faq article p, .membership-help { font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); margin: 0 0 var(--space-4); }
