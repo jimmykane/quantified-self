@@ -1,0 +1,29 @@
+package io.quantifiedself.mobilepoc;
+
+import java.util.Locale;
+
+/** Lines up the web boot screen's mark with the native splash icon before the splash is released. */
+final class SplashHandoff {
+    /** Longest time the native splash waits for the web boot screen. */
+    static final long MAX_WAIT_MS = 3000;
+    static final long POLL_MS = 50;
+
+    private SplashHandoff() {}
+
+    /**
+     * Android centres the splash icon on the whole screen, while the WebView sits between the system bars. The web
+     * mark moves by half the difference so both are drawn in the same place.
+     */
+    static float shiftCssPx(int topInsetPx, int bottomInsetPx, float density) {
+        if (density <= 0) return 0;
+        return (bottomInsetPx - topInsetPx) / 2f / density;
+    }
+
+    /** Sets the shift and reports whether the boot screen's mark image is ready to paint. */
+    static String script(float shiftCssPx) {
+        return String.format(Locale.ROOT,
+            "(function(){if(document.body)document.body.style.setProperty('--qs-android-splash-shift','%.2fpx');"
+                + "return !window.qsBootMark||window.qsBootMark.complete;})()",
+            shiftCssPx);
+    }
+}

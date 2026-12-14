@@ -103,7 +103,7 @@ Use the demo account to check both screen edges and the on-screen three-button B
 
 ### Window appearance
 
-Capacitor applies the native system bar and display cutout insets to the packaged WebView. The native splash and startup window use the same light or dark surface based on Android's theme. Once the web app loads, its theme sets the native window background and the system bar icon style so the space around the WebView matches the app in portrait and landscape. Check both orientations with light and dark app themes. [Capacitor System Bars](https://capacitorjs.com/docs/apis/system-bars)
+Capacitor applies the native system bar and display cutout insets to the packaged WebView. The native splash and startup window use the same light or dark surface based on Android's theme. The splash shows the mountain mark (`qs_splash_icon`, the launcher artwork with a 21% inset) on that surface and stays up until the web boot screen has painted the same mark, at most 3 seconds. `theme-init.js` adds `qs-android-app` and preloads `assets/logos/app/logo-mark.png` in the packaged WebView only. `WebBackActivity` sets `--qs-android-splash-shift`, half the difference between the bottom and top system bars, so the web mark lands exactly where the native icon was. There are no legacy `splash.png` images; keep the two copies of the artwork identical. Once the web app loads, its theme sets the native window background and the system bar icon style so the space around the WebView matches the app in portrait and landscape. Check both orientations with light and dark app themes. [Capacitor System Bars](https://capacitorjs.com/docs/apis/system-bars)
 
 ## Build and provision the beta APK
 
