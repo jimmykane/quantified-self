@@ -665,7 +665,7 @@ describe('uploadRoute', () => {
     }));
   });
 
-  it('allows basic users up to the route-specific basic limit', async () => {
+  it('keeps stale Basic claims at the Starter route limit', async () => {
     hoisted.mockHasBasicAccess.mockResolvedValue(true);
     hoisted.mockTransactionGet.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
@@ -673,7 +673,7 @@ describe('uploadRoute', () => {
         return guardSnapshot;
       }
       if (ref.path.endsWith('/metaData/routeQuota')) {
-        return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.basic - 1 });
+        return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.free - 1 });
       }
       return makeSnapshot(false);
     });
@@ -683,8 +683,8 @@ describe('uploadRoute', () => {
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
-      uploadLimit: ROUTE_USAGE_LIMITS.basic,
-      uploadCountAfterWrite: ROUTE_USAGE_LIMITS.basic,
+      uploadLimit: ROUTE_USAGE_LIMITS.free,
+      uploadCountAfterWrite: ROUTE_USAGE_LIMITS.free,
     }));
   });
 

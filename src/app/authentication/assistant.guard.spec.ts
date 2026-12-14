@@ -58,7 +58,7 @@ describe('assistantGuard', () => {
     expect(result).toBe(true);
   });
 
-  it('should allow access for a basic user', async () => {
+  it('allows Starter Assistant access with a legacy Basic claim', async () => {
     authServiceStub.user$ = of({
       uid: '123',
       stripeRole: 'basic',

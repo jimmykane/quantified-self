@@ -821,9 +821,9 @@ describe('uploadActivity', () => {
     }));
   });
 
-  it('should allow basic users up to basic tier limit', async () => {
+  it('keeps stale Basic claims at the Starter limit', async () => {
     hoisted.mockHasBasicAccess.mockResolvedValueOnce(true);
-    hoisted.mockEventsCountGet.mockResolvedValueOnce({ data: () => ({ count: USAGE_LIMITS.basic - 1 }) });
+    hoisted.mockEventsCountGet.mockResolvedValueOnce({ data: () => ({ count: USAGE_LIMITS.free - 1 }) });
 
     const response = makeResponse();
     await invokeUploadActivity(makeRequest({
@@ -832,8 +832,8 @@ describe('uploadActivity', () => {
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
-      uploadLimit: USAGE_LIMITS.basic,
-      uploadCountAfterWrite: USAGE_LIMITS.basic,
+      uploadLimit: USAGE_LIMITS.free,
+      uploadCountAfterWrite: USAGE_LIMITS.free,
     }));
   });
 

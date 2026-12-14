@@ -138,18 +138,16 @@ async function getUserEntitlementState(uid: string): Promise<{
         admin.firestore().doc(`users/${uid}/system/status`).get(),
         admin.firestore().collection(`customers/${uid}/subscriptions`)
             .where('status', 'in', ['active', 'trialing'])
-            .orderBy('created', 'desc')
-            .limit(1)
             .get()
     ]);
 
     const systemData = systemDoc.data();
     const gracePeriodUntil = systemData?.gracePeriodUntil as FirebaseFirestore.Timestamp | undefined;
-    const subscription = activeSubSnapshot.empty ? null : activeSubSnapshot.docs[0].data();
+    const hasActiveSubscription = !activeSubSnapshot.empty && activeSubSnapshot.docs.some(doc => doc.data().role === 'pro');
 
     return {
-        activeRole: roleWithComplimentaryPro(subscription?.role ?? 'free', systemData),
-        hasActiveSubscription: !activeSubSnapshot.empty,
+        activeRole: roleWithComplimentaryPro(hasActiveSubscription ? 'pro' : 'free', systemData),
+        hasActiveSubscription,
         retiredBasic: systemData?.basicRetirementCompleted === true,
         gracePeriodUntil
     };

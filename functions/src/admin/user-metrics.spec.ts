@@ -74,17 +74,17 @@ describe('admin user metrics subscription provenance', () => {
         ]);
 
         expect(summary).toEqual({
-            pro: 1,
-            basic: 1,
-            monthlyPaid: 0,
-            yearlyPaid: 1,
+            pro: 2,
+            basic: 0,
+            monthlyPaid: 1,
+            yearlyPaid: 0,
             subscriptionCadence: {
-                pro: { monthly: 0, yearly: 0, unknown: 1 },
-                basic: { monthly: 0, yearly: 1, unknown: 0 },
+                pro: { monthly: 1, yearly: 0, unknown: 1 },
+                basic: { monthly: 0, yearly: 0, unknown: 0 },
             },
             cancelScheduled: 2,
             ignoredNonCanonicalDocuments: 1,
-            duplicateCanonicalDocuments: 1,
+            duplicateCanonicalDocuments: 0,
         });
     });
 
@@ -101,16 +101,16 @@ describe('admin user metrics subscription provenance', () => {
             subscriptionDocument(
                 'customers/user-1/subscriptions/sub-b',
                 {
-                    role: 'basic',
+                    role: 'pro',
                     created: 1_800_000_000,
                     items: [{ plan: { interval: 'year' } }],
                 },
             ),
         ]);
 
-        expect(summary.pro).toBe(0);
-        expect(summary.basic).toBe(1);
-        expect(summary.subscriptionCadence.basic.yearly).toBe(1);
+        expect(summary.pro).toBe(1);
+        expect(summary.basic).toBe(0);
+        expect(summary.subscriptionCadence.pro.yearly).toBe(1);
     });
 
     it('does not let an unrecognized-role document mask a qualifying paid entitlement', () => {

@@ -1,13 +1,18 @@
 package io.quantifiedself.mobilepoc;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.WebBackForwardList;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 /** Connects committed Android Back to the packaged app's overlays and WebView history. */
 public abstract class WebBackActivity extends BridgeActivity {
@@ -15,6 +20,15 @@ public abstract class WebBackActivity extends BridgeActivity {
     private boolean overlayOpen;
     private boolean checkingWebBack;
     private WorkspaceLaunchSource workspaceLaunch;
+    private final Handler splashTimer = new Handler(Looper.getMainLooper());
+    private boolean keepSplash = true;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        // Android 12+ keeps the app's own night mode; older versions need it before AppCompat attaches.
+        AppNightMode.applySavedBeforeAndroid12(base);
+        super.attachBaseContext(base);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -22,7 +36,10 @@ public abstract class WebBackActivity extends BridgeActivity {
         workspaceLaunch = new WorkspaceLaunchSource(isLauncher(launch), isExplicitLink(launch));
         registerPlugin(WebBackPlugin.class);
         registerPlugin(WindowAppearancePlugin.class);
+        // Before super.onCreate: the splash reads the launch theme, which Capacitor then replaces.
+        SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(() -> keepSplash);
         super.onCreate(savedInstanceState);
+        holdSplashUntilBootScreen();
         workspaceLaunch.finishActivityCreation();
         EdgeToEdge.enable(this);
         webBack = new OnBackPressedCallback(false) {
@@ -61,6 +78,56 @@ public abstract class WebBackActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, webBack);
+    }
+
+    @Override
+    public void onDestroy() {
+        releaseSplash();
+        super.onDestroy();
+    }
+
+    /** Keeps the native splash until the web boot screen shows the same mark in the same place. */
+    private void holdSplashUntilBootScreen() {
+        splashTimer.postDelayed(this::releaseSplash, SplashHandoff.MAX_WAIT_MS);
+        if (bridge == null) {
+            releaseSplash();
+            return;
+        }
+        bridge.addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                if (!keepSplash) return;
+                // Measure the WebView's gaps in the window rather than reading insets: Capacitor may pad it for
+                // system bars and cutouts, or pass the insets through and draw it full screen.
+                int[] location = new int[2];
+                view.getLocationInWindow(location);
+                int bottomGap = view.getRootView().getHeight() - location[1] - view.getHeight();
+                float shift = SplashHandoff.shiftCssPx(location[1], bottomGap, getResources().getDisplayMetrics().density);
+                waitForBootMark(view, SplashHandoff.script(shift));
+            }
+        });
+    }
+
+    private void waitForBootMark(WebView webView, String script) {
+        webView.evaluateJavascript(script, ready -> {
+            if (!keepSplash || isFinishing() || isDestroyed()) return;
+            if (!"true".equals(ready)) {
+                splashTimer.postDelayed(() -> waitForBootMark(webView, script), SplashHandoff.POLL_MS);
+                return;
+            }
+            // Release once the WebView has drawn the shifted mark.
+            webView.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long requestId) {
+                    releaseSplash();
+                }
+            });
+        });
+    }
+
+    private void releaseSplash() {
+        keepSplash = false;
+        splashTimer.removeCallbacksAndMessages(null);
     }
 
     @Override

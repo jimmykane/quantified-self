@@ -106,12 +106,6 @@
       z-index: 2;
     }
 
-    /* Basic Card - Subtle */
-    &.basic-card {
-      border-top: 6px solid #607d8b;
-      /* Blue-grey for Basic */
-    }
-
     /* Free Card - Neutral */
     &.free-card {
       border-top: 6px solid #9e9e9e;
@@ -345,10 +339,6 @@
   .current-plan-highlight {
     border: 2px solid var(--mat-sys-primary);
     position: relative;
-
-    &.basic-card {
-      border-top: 6px solid #607d8b;
-    }
 
     &.pro-card {
       border-top: 6px solid var(--mat-sys-primary);
@@ -1049,7 +1039,6 @@
       }
     }
 
-    &.basic-card .plan-price-section,
     &.pro-card .plan-price-section {
       display: flex;
       flex-direction: column;

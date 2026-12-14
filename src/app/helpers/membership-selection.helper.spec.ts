@@ -44,6 +44,13 @@ describe('membership selection', () => {
     expect(products).toEqual(before);
   });
 
+  it('rejects a retired Basic selection even if a cached price is still marked active', () => {
+    const products = [product('basic'), product('pro')];
+    expect(prioritizeMembershipSelection(products, 'price_basic_month')).toEqual({
+      products, selectedPriceId: null, selectionUnavailable: true,
+    });
+  });
+
   it('keeps the normal catalog when no choice was made', () => {
     const products = [product('free'), product('pro')];
     expect(prioritizeMembershipSelection(products, null)).toEqual({ products, selectedPriceId: null, selectionUnavailable: false });

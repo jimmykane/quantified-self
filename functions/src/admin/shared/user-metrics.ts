@@ -5,7 +5,6 @@ import {
     ACTIVE_SUBSCRIPTION_STATUSES,
     SUBSCRIPTION_INTERVAL_MONTH,
     SUBSCRIPTION_INTERVAL_YEAR,
-    SUBSCRIPTION_ROLE_BASIC,
     SUBSCRIPTION_ROLE_PRO,
 } from './subscription.constants';
 import { toEpochMillis } from './date.utils';
@@ -169,7 +168,7 @@ function resolveActivePaidSubscriptions(
         if (data.cancel_at_period_end === true) {
             cancelScheduled += 1;
         }
-        if (data.role !== SUBSCRIPTION_ROLE_PRO && data.role !== SUBSCRIPTION_ROLE_BASIC) {
+        if (data.role !== SUBSCRIPTION_ROLE_PRO) {
             return;
         }
 
@@ -190,8 +189,7 @@ function resolveActivePaidSubscriptions(
         }
     });
 
-    let pro = 0;
-    let basic = 0;
+    const pro = latestSubscriptionByOwner.size;
     let monthlyPaid = 0;
     let yearlyPaid = 0;
     const planByOwner = new Map<string, ActivePaidPlan>();
@@ -201,16 +199,8 @@ function resolveActivePaidSubscriptions(
     };
 
     latestSubscriptionByOwner.forEach(({ data }, ownerId) => {
-        const plan: ActivePaidPlan = data.role === SUBSCRIPTION_ROLE_PRO ? 'pro' : 'basic';
-        planByOwner.set(ownerId, plan);
-        const tierCadence = data.role === SUBSCRIPTION_ROLE_PRO
-            ? subscriptionCadence.pro
-            : subscriptionCadence.basic;
-        if (data.role === SUBSCRIPTION_ROLE_PRO) {
-            pro += 1;
-        } else {
-            basic += 1;
-        }
+        planByOwner.set(ownerId, 'pro');
+        const tierCadence = subscriptionCadence.pro;
 
         const interval = resolveSubscriptionInterval(data);
         if (interval === SUBSCRIPTION_INTERVAL_MONTH) {
@@ -227,7 +217,7 @@ function resolveActivePaidSubscriptions(
     return {
         summary: {
             pro,
-            basic,
+            basic: 0,
             monthlyPaid,
             yearlyPaid,
             subscriptionCadence,

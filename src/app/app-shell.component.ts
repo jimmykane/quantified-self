@@ -122,7 +122,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
       return false;
     }
     // Requirement: Hide sidenav/toolbar if user has NO product (undefined role) AND is on pricing page
-    // If they have 'free', 'basic', or 'pro', they are good.
+    // A resolved subscription role means the user has completed plan selection.
     // Constraint removed: Free tier users (no role) should still see nav on pricing page
     // if (this.currentUserSignal() && this.currentUrlSignal().includes('pricing')) {
     //   const stripeRole = this.currentUserSignal()?.stripeRole;

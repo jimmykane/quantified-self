@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android masks the splash icon to a circle of two thirds its 288dp size. The 21% inset keeps the 167dp-wide
+     mountain inside it; the web boot screen draws the same artwork 168px wide in the same place. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/qs_launcher_logo"
+    android:inset="21%" />

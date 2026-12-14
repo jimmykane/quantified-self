@@ -110,6 +110,36 @@ describe('AppThemeService', () => {
         }
     });
 
+    it('tells Android the chosen theme once per change so the next native splash matches', async () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const nativePromise = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal('Capacitor', { nativePromise });
+        const nightModeCalls = () => nativePromise.mock.calls.filter(([, method]) => method === 'setNightMode');
+        try {
+            service.setAppTheme(AppThemes.Dark);
+            service.setAppTheme(AppThemes.Dark);
+            expect(nightModeCalls()).toEqual([['WindowAppearance', 'setNightMode', { mode: 'dark' }]]);
+
+            nativePromise.mockClear();
+            service.setAppTheme(AppThemes.Normal);
+            expect(nightModeCalls()).toEqual([['WindowAppearance', 'setNightMode', { mode: 'light' }]]);
+        } finally {
+            vi.unstubAllGlobals();
+            platform.mockRestore();
+        }
+    });
+
+    it('does not call Android night mode outside the Android app', () => {
+        const nativePromise = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal('Capacitor', { nativePromise });
+        try {
+            service.setAppTheme(AppThemes.Dark);
+            expect(nativePromise).not.toHaveBeenCalled();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     describe('system theme detection', () => {
         it('should default to system theme (dark) when no preference is stored', async () => {
             // This test verifies that the service correctly reads system preference

@@ -8,6 +8,7 @@ import type { UpcomingRenewalAmountResult } from '../../../shared/stripe-renewal
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 
 type SubscriptionDocument = {
+    role?: unknown;
     id?: unknown;
     subscription?: unknown;
     stripeSubscriptionId?: unknown;
@@ -263,6 +264,7 @@ export const getUpcomingRenewalAmount = onCall({
         const candidates: SubscriptionCandidate[] = subscriptionsSnapshot.docs
             .map((subscriptionDoc) => {
                 const subscriptionData = subscriptionDoc.data() as SubscriptionDocument;
+                if (subscriptionData.role === 'basic') return null;
                 const subscriptionId = resolveSubscriptionId(subscriptionDoc.id, subscriptionData);
                 if (!subscriptionId) {
                     return null;

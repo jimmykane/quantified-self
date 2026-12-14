@@ -71,7 +71,7 @@ describe('admin user KPI helper', () => {
         const cards = buildAdminUserKpiCards('dashboard', buildStats(), growthTrend, subscriptionTrend);
 
         expect(cards.map(card => card.id)).toEqual([
-            'active-24h', 'active-7d', 'active-30d', 'total-users', 'pro-users', 'basic-users',
+            'active-24h', 'active-7d', 'active-30d', 'total-users', 'pro-users',
             'onboarded-users', 'marketing-consent', 'any-connected-users', 'scheduled-cancel',
             'growth-12m', 'subscription-net-12m',
         ]);
@@ -80,13 +80,12 @@ describe('admin user KPI helper', () => {
     it('builds the complete user analytics profile', () => {
         const cards = buildAdminUserKpiCards('full', buildStats(), growthTrend, subscriptionTrend);
 
-        expect(cards).toHaveLength(21);
+        expect(cards).toHaveLength(20);
         expect(cards.find(card => card.id === 'active-7d')).toMatchObject({
             value: 40,
             subtitle: 'Sign-in or ID token refresh · 80% of 30-day active',
             breakdown: [
-                { label: 'Free', value: 24 },
-                { label: 'Basic', value: 10 },
+                { label: 'Free', value: 34 },
                 { label: 'Pro', value: 6 },
             ],
         });
@@ -122,7 +121,7 @@ describe('admin user KPI helper', () => {
         const stats = buildStats({ authActivity: undefined, connections: undefined, marketingConsent: null });
         const cards = buildAdminUserKpiCards('full', stats, null, null);
 
-        expect(cards).toHaveLength(21);
+        expect(cards).toHaveLength(20);
         expect(cards.find(card => card.id === 'active-24h')?.value).toBeNull();
         expect(cards.find(card => card.id === 'marketing-consent')).toMatchObject({
             value: null,

@@ -109,7 +109,7 @@ export class PaymentSuccessComponent implements OnInit {
   }
 
   private isPaidSubscriptionPlan(role: unknown): role is SubscriptionPlan {
-    return role === 'basic' || role === 'pro';
+    return role === 'pro';
   }
 
   private async logSubscriptionStarted(plan: SubscriptionPlan): Promise<void> {

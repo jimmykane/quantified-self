@@ -251,6 +251,9 @@ export const onSubscriptionUpdated = onDocumentWritten({
         }
     }
 
+    // Historical Basic events still reconcile claims but cannot start or alter grace.
+    if (changed?.role === 'basic') return;
+
     const subscriptionsRef = firestore.collection(`customers/${uid}/subscriptions`);
     const activeSubscriptionsQuery = subscriptionsRef
         .where('status', 'in', ['active', 'trialing']);
@@ -280,9 +283,11 @@ export const onSubscriptionUpdated = onDocumentWritten({
                 : { status: 'skip-missing-user' as const };
         }
 
-        if (!latestActiveSnapshot.empty) {
+        const currentSubscriptions = latestActiveSnapshot.empty
+            ? [] : latestActiveSnapshot.docs.filter(doc => doc.data().role !== 'basic');
+        if (currentSubscriptions.length > 0) {
             const scheduledGracePeriodUntil = getCanonicalEndingSubscription(
-                latestActiveSnapshot.docs,
+                currentSubscriptions,
             )?.scheduledGracePeriodUntil || null;
             transaction.set(systemStatusRef, {
                 gracePeriodUntil: FieldValue.delete(),

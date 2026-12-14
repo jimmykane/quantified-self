@@ -99,10 +99,10 @@ describe('getUserCount Cloud Function', () => {
             count: 150,
             total: 150,
             pro: 50,
-            basic: 50,
-            free: 50,
+            basic: 0,
+            free: 100,
             monthlyPaid: 45,
-            yearlyPaid: 5,
+            yearlyPaid: 0,
             onboardingCompleted: 40,
             events: expect.objectContaining({
                 total: 1_000_000,

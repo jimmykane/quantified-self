@@ -31,6 +31,29 @@
   padding-block-start: var(--qs-startup-brand-top);
 }
 
+.qs-app-boot-mark {
+  display: none;
+}
+
+// Packaged Android app: the native splash icon's artwork, size and position, so the handoff is invisible.
+// WebBackActivity sets --qs-android-splash-shift for the system bars around the WebView.
+.qs-android-app {
+  --qs-startup-brand-top: max(var(--space-6), calc(50vh - 84px + var(--qs-android-splash-shift, 0px)));
+  --qs-startup-brand-top: max(var(--space-6), calc(50dvh - 84px + var(--qs-android-splash-shift, 0px)));
+
+  .qs-app-boot-mark {
+    display: block;
+    inline-size: 168px;
+    block-size: 168px;
+    margin-block-end: var(--space-2);
+    background: url('/assets/logos/app/logo-mark.png') center / contain no-repeat;
+  }
+
+  .qs-startup-metrics {
+    inset-block-start: calc(var(--qs-startup-brand-top) + 6rem + 176px);
+  }
+}
+
 .qs-android-startup-overlay {
   position: fixed;
   inset: 0;

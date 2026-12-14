@@ -12,10 +12,13 @@ export function hasComplimentaryPro(status: ComplimentaryProStatus | null | unde
     return expiry !== undefined && expiry > now;
 }
 
+export function withoutRetiredBasicRole<Role>(role: Role): Role | 'free' {
+    return role === 'basic' ? 'free' : role;
+}
+
 export function roleWithComplimentaryPro<Role>(role: Role, status: ComplimentaryProStatus | null | undefined, now = Date.now()): Role | 'pro' | 'free' {
     if (hasComplimentaryPro(status, now)) return 'pro';
-    if (role === 'basic' && status?.basicRetirementCompleted === true) return 'free';
-    return role;
+    return withoutRetiredBasicRole(role);
 }
 
 export function basicRetirementExpiry(migrationTime: number, accessEnd: number): number {

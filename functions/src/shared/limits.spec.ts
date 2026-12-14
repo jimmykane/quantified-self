@@ -11,18 +11,9 @@ import {
 } from '../../../shared/limits';
 
 describe('USAGE_LIMITS', () => {
-    it('should define positive increasing limits for limited roles', () => {
-        expect(USAGE_LIMITS.free).toBeGreaterThan(0);
-        expect(USAGE_LIMITS.basic).toBeGreaterThan(USAGE_LIMITS.free);
-    });
-
-    it('should not have more than expected keys', () => {
-        expect(Object.keys(USAGE_LIMITS)).toHaveLength(2);
-    });
-
     it('should resolve limits explicitly for supported roles', () => {
         expect(getUsageLimitForRole('free')).toBe(USAGE_LIMITS.free);
-        expect(getUsageLimitForRole('basic')).toBe(USAGE_LIMITS.basic);
+        expect(() => getUsageLimitForRole('basic')).toThrow('Unsupported subscription role');
         expect(getUsageLimitForRole('pro')).toBeNull();
     });
 
@@ -33,17 +24,15 @@ describe('USAGE_LIMITS', () => {
     it('should define route-specific limits without changing activity limits', () => {
         expect(USAGE_LIMITS).toEqual({
             free: 100,
-            basic: 1000,
         });
         expect(ROUTE_USAGE_LIMITS).toEqual({
             free: 10,
-            basic: 100,
         });
     });
 
     it('should resolve route limits explicitly for supported roles', () => {
         expect(getRouteUsageLimitForRole('free')).toBe(ROUTE_USAGE_LIMITS.free);
-        expect(getRouteUsageLimitForRole('basic')).toBe(ROUTE_USAGE_LIMITS.basic);
+        expect(() => getRouteUsageLimitForRole('basic')).toThrow('Unsupported subscription role');
         expect(getRouteUsageLimitForRole('pro')).toBeNull();
     });
 
@@ -54,13 +43,10 @@ describe('USAGE_LIMITS', () => {
     it('should resolve Assistant limits explicitly for supported roles', () => {
         expect(ASSISTANT_REQUEST_LIMITS).toEqual({
             free: 20,
-            basic: 50,
             pro: 100,
         });
         expect(getAssistantRequestLimitForRole('free')).toBe(ASSISTANT_REQUEST_LIMITS.free);
-        expect(getAssistantRequestLimitForRole('basic')).toBe(ASSISTANT_REQUEST_LIMITS.basic);
-        expect(getAssistantRequestLimitForRole('pro')).toBe(ASSISTANT_REQUEST_LIMITS.pro);
-        expect(getAssistantRequestLimitForRole('basic')).toBe(ASSISTANT_REQUEST_LIMITS.basic);
+        expect(() => getAssistantRequestLimitForRole('basic')).toThrow('Unsupported subscription role');
         expect(getAssistantRequestLimitForRole('pro')).toBe(ASSISTANT_REQUEST_LIMITS.pro);
     });
 

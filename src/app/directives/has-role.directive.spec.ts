@@ -1,18 +1,16 @@
-import { Component, DebugElement } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { Component, signal, type WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HasRoleDirective } from './has-role.directive';
 import { AppUserService } from '../services/app.user.service';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-import { signal } from '@angular/core';
 import { LoggerService } from '../services/logger.service';
 import { Firestore } from 'app/firebase/firestore';
 
 @Component({
     standalone: true,
     template: `
-    <div class="basic-content" *appHasRole="'basic'">Basic Content</div>
     <div class="pro-content" *appHasRole="'pro'">Pro Content</div>
   `,
     imports: [HasRoleDirective]
@@ -21,11 +19,10 @@ class HasRoleTestComponent { }
 
 describe('HasRoleDirective', () => {
     let fixture: ComponentFixture<HasRoleTestComponent>;
-    let userServiceStub: { hasPaidAccessSignal: any, isProSignal: any };
+    let userServiceStub: { isProSignal: WritableSignal<boolean> };
 
     beforeEach(async () => {
         userServiceStub = {
-            hasPaidAccessSignal: signal(false),
             isProSignal: signal(false)
         };
 
@@ -43,42 +40,27 @@ describe('HasRoleDirective', () => {
         fixture = TestBed.createComponent(HasRoleTestComponent);
     });
 
-    it('should display basic content for Basic user', async () => {
-        userServiceStub.hasPaidAccessSignal.set(true);
-        userServiceStub.isProSignal.set(false);
-
-        fixture.detectChanges();
-
-        const basicEl = fixture.debugElement.query(By.css('.basic-content'));
-        const proEl = fixture.debugElement.query(By.css('.pro-content'));
-
-        expect(basicEl).toBeTruthy();
-        expect(proEl).toBeNull();
-    });
-
-    it('should display all content for Pro user', async () => {
-        userServiceStub.hasPaidAccessSignal.set(true);
+    it('shows content for a Pro user', () => {
         userServiceStub.isProSignal.set(true);
-
         fixture.detectChanges();
 
-        const basicEl = fixture.debugElement.query(By.css('.basic-content'));
-        const proEl = fixture.debugElement.query(By.css('.pro-content'));
-
-        expect(basicEl).toBeTruthy(); // Pro satisfies 'basic' requirement too
-        expect(proEl).toBeTruthy();
+        expect(fixture.debugElement.query(By.css('.pro-content'))).toBeTruthy();
     });
 
-    it('should hide all content for Free user', async () => {
-        userServiceStub.hasPaidAccessSignal.set(false);
-        userServiceStub.isProSignal.set(false);
-
+    it('hides Pro content for a Starter user', () => {
         fixture.detectChanges();
 
-        const basicEl = fixture.debugElement.query(By.css('.basic-content'));
-        const proEl = fixture.debugElement.query(By.css('.pro-content'));
+        expect(fixture.debugElement.query(By.css('.pro-content'))).toBeNull();
+    });
 
-        expect(basicEl).toBeNull();
-        expect(proEl).toBeNull();
+    it('removes Pro content when access ends', () => {
+        userServiceStub.isProSignal.set(true);
+        fixture.detectChanges();
+        expect(fixture.debugElement.query(By.css('.pro-content'))).toBeTruthy();
+
+        userServiceStub.isProSignal.set(false);
+        fixture.detectChanges();
+
+        expect(fixture.debugElement.query(By.css('.pro-content'))).toBeNull();
     });
 });

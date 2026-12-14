@@ -410,15 +410,15 @@ describe('utils', () => {
                 await expect(checkEventUsageLimit('user1')).rejects.toThrow();
             });
 
-            it('should enforce the configured limit for basic users', async () => {
+            it('should enforce the Starter limit for stale Basic claims', async () => {
                 mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'basic' } });
                 const { checkEventUsageLimit } = await getUtils();
-                const basicLimit = USAGE_LIMITS.basic;
+                const starterLimit = USAGE_LIMITS.free;
 
-                mockCountGet.mockResolvedValueOnce({ data: () => ({ count: basicLimit - 1 }) });
+                mockCountGet.mockResolvedValueOnce({ data: () => ({ count: starterLimit - 1 }) });
                 await expect(checkEventUsageLimit('user1')).resolves.not.toThrow();
 
-                mockCountGet.mockResolvedValueOnce({ data: () => ({ count: basicLimit }) });
+                mockCountGet.mockResolvedValueOnce({ data: () => ({ count: starterLimit }) });
                 await expect(checkEventUsageLimit('user1')).rejects.toThrow();
             });
 
@@ -523,33 +523,6 @@ describe('utils', () => {
             });
         });
 
-        describe('hasBasicAccess', () => {
-            it('should return true for basic users', async () => {
-                mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'basic' } });
-                const { hasBasicAccess } = await getUtils();
-                await expect(hasBasicAccess('user1')).resolves.toBe(true);
-            });
-
-            it('should return true for users in active grace period', async () => {
-                const futureDate = Date.now() + 60000;
-                mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'free', gracePeriodUntil: futureDate } });
-                const { hasBasicAccess } = await getUtils();
-                await expect(hasBasicAccess('user1')).resolves.toBe(true);
-            });
-
-            it('should return false for free users without grace period', async () => {
-                mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'free' } });
-                const { hasBasicAccess } = await getUtils();
-                await expect(hasBasicAccess('user1')).resolves.toBe(false);
-            });
-
-            it('should return false for pro users without grace period', async () => {
-                mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
-                const { hasBasicAccess } = await getUtils();
-                await expect(hasBasicAccess('user1')).resolves.toBe(false);
-            });
-        });
-
         describe('getUserRoleAndGracePeriod', () => {
             it('should return pro for pro users', async () => {
                 mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
@@ -557,10 +530,10 @@ describe('utils', () => {
                 await expect(getUserRoleAndGracePeriod('user1')).resolves.toEqual({ role: 'pro', gracePeriodUntil: undefined });
             });
 
-            it('should return basic for basic users', async () => {
+            it('normalizes a stale Basic claim to Starter', async () => {
                 mockGetUser.mockResolvedValue({ customClaims: { stripeRole: 'basic' } });
                 const { getUserRoleAndGracePeriod } = await getUtils();
-                await expect(getUserRoleAndGracePeriod('user1')).resolves.toEqual({ role: 'basic', gracePeriodUntil: undefined });
+                await expect(getUserRoleAndGracePeriod('user1')).resolves.toEqual({ role: 'free', gracePeriodUntil: undefined });
             });
 
             it('should return free for free users', async () => {

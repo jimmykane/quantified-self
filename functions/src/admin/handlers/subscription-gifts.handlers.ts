@@ -317,7 +317,7 @@ async function loadGiftTarget(
     }
     const currentSubscriptionIds = await listCurrentCustomerSubscriptionIds(stripe, linkedCustomerId);
     if (currentSubscriptionIds.length === 0) {
-        throw new HttpsError('failed-precondition', 'The target must have one active or trialing Basic or Pro subscription.');
+        throw new HttpsError('failed-precondition', 'The target must have one active or trialing Pro subscription.');
     }
     if (currentSubscriptionIds.length !== 1) {
         throw new HttpsError('failed-precondition', 'The target has multiple current subscriptions and requires manual review.');
@@ -340,7 +340,7 @@ async function loadGiftTarget(
             return null;
         }
         const role = resolveGiftRole(local, subscription);
-        if (!role || (subscription.status !== 'active' && subscription.status !== 'trialing')) {
+        if (role !== 'pro' || (subscription.status !== 'active' && subscription.status !== 'trialing')) {
             return null;
         }
         return { subscription, role };
@@ -350,7 +350,7 @@ async function loadGiftTarget(
     ));
 
     if (subscriptionsSnapshot.size === 0 || paidCandidates.length === 0) {
-        throw new HttpsError('failed-precondition', 'The target must have one active or trialing Basic or Pro subscription.');
+        throw new HttpsError('failed-precondition', 'The target must have one active or trialing Pro subscription.');
     }
     if (subscriptionsSnapshot.size !== 1 || paidCandidates.length !== 1) {
         throw new HttpsError('failed-precondition', 'The target has multiple current subscriptions and requires manual review.');

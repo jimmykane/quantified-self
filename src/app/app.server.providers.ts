@@ -53,7 +53,6 @@ class ServerUserService {
   readonly stripeRoleSignal = signal(null).asReadonly();
   readonly isAdminSignal = signal(false).asReadonly();
   readonly isProSignal = signal(false).asReadonly();
-  readonly isBasicSignal = signal(false).asReadonly();
   readonly isGracePeriodActiveSignal = signal(false).asReadonly();
   readonly hasPaidAccessSignal = signal(false).asReadonly();
   readonly hasProAccessSignal = signal(false).asReadonly();

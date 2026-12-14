@@ -4,6 +4,7 @@ declare global {
 }
 
 import type { AndroidWorkspaceLaunch } from './android-workspace-resume.helper';
+import type { AppThemePreference } from '../models/app-theme-preference.type';
 
 /** An identity-only marker in Angular navigation extras; never serialized to a URL or browser history. */
 export class AndroidWorkspaceRestoreNavigation {}
@@ -61,5 +62,17 @@ export function updateAndroidWindowAppearance(window: AndroidBridgeWindow, dark:
   // Updating the Android icon appearance can restore the theme's default window background.
   void bridge.nativePromise('SystemBars', 'setStyle', { style: dark ? 'DARK' : 'LIGHT' })
     .then(() => bridge.nativePromise('WindowAppearance', 'setBackground', { color }))
+    .catch(() => undefined);
+}
+
+const ANDROID_NIGHT_MODES: Record<AppThemePreference, 'system' | 'light' | 'dark'> = {
+  System: 'system',
+  Normal: 'light',
+  Dark: 'dark',
+};
+
+/** Lets Android draw the next launch's native splash in the theme chosen in the app. */
+export function updateAndroidNightMode(window: AndroidBridgeWindow, preference: AppThemePreference): void {
+  void window.Capacitor?.nativePromise?.('WindowAppearance', 'setNightMode', { mode: ANDROID_NIGHT_MODES[preference] })
     .catch(() => undefined);
 }

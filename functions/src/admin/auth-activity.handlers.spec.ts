@@ -123,8 +123,8 @@ describe('getUserCount authentication activity', () => {
             last30Days: 7,
             computedAt: now.toISOString(),
             byPlan: {
-                free: { last24Hours: 1, last7Days: 3, last30Days: 5 },
-                basic: { last24Hours: 0, last7Days: 1, last30Days: 1 },
+                free: { last24Hours: 1, last7Days: 4, last30Days: 6 },
+                basic: { last24Hours: 0, last7Days: 0, last30Days: 0 },
                 pro: { last24Hours: 1, last7Days: 1, last30Days: 1 },
             },
         });
