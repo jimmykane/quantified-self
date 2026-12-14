@@ -103,6 +103,7 @@ describe('AssistantPageComponent', () => {
   const assistantService = {
     getConversationState: vi.fn(),
     sendMessage: vi.fn(),
+    cancelMessage: vi.fn(),
     resetConversation: vi.fn(),
     applyTrainingProposal: vi.fn(),
     applyContentProposal: vi.fn(),
@@ -142,6 +143,7 @@ describe('AssistantPageComponent', () => {
       pendingRequestId: null,
     });
     assistantService.sendMessage.mockReset().mockResolvedValue(chatResponse);
+    assistantService.cancelMessage.mockReset().mockResolvedValue({ status: 'stopped' });
     assistantService.resetConversation.mockReset().mockResolvedValue({
       ...chatResponse.conversation,
       messages: [],
@@ -855,7 +857,7 @@ describe('AssistantPageComponent', () => {
     openSpy.mockRestore();
   });
 
-  it('keeps a disabled Material spinner send action while a response is in progress', () => {
+  it('keeps the composer icon and pending spinner aligned in their shared control', () => {
     let sendButton = fixture.nativeElement.querySelector(
       '.composer-submit',
     ) as HTMLButtonElement;
@@ -894,6 +896,134 @@ describe('AssistantPageComponent', () => {
     expect(styles).toMatch(/\.composer-submit-content\s*{[^}]*place-items:\s*center;/s);
     expect(styles).not.toMatch(/\.composer-sending\s*{/s);
     expect(styles).toMatch(/\.assistant-icon-action\s*>\s*mat-spinner\s*{[^}]*pointer-events:\s*none;/s);
+  });
+
+  it('stops the current reply, restores its draft, and ignores a late result during the next send', async () => {
+    let finishFirstSend: (response: AssistantChatResponse) => void;
+    let finishNextSend: (response: AssistantChatResponse) => void;
+    assistantService.sendMessage
+      .mockImplementationOnce(() => new Promise(resolve => { finishFirstSend = resolve; }))
+      .mockImplementationOnce(() => new Promise(resolve => { finishNextSend = resolve; }));
+    component.conversation.set(chatResponse.conversation);
+    component.pendingTrainingProposal.set(trainingProposal);
+    component.promptControl.setValue('Compare my recent rides');
+    const firstSend = component.sendMessage();
+    fixture.detectChanges();
+
+    const stop = fixture.nativeElement.querySelector('button[aria-label="Stop response"]') as HTMLButtonElement;
+    expect(stop.type).toBe('button');
+    expect(stop.disabled).toBe(false);
+    expect(stop.querySelector('mat-icon')?.textContent).toBe('stop');
+    const requestId = assistantService.sendMessage.mock.calls[0][0].requestId;
+    await component.stopResponse();
+    expect(assistantService.cancelMessage).toHaveBeenCalledExactlyOnceWith({
+      requestId,
+      conversationId: chatResponse.conversation.conversationId,
+    });
+    expect(component.conversation()).toEqual(chatResponse.conversation);
+    expect(component.pendingTrainingProposal()).toEqual(trainingProposal);
+    expect(component.promptControl.value).toBe('Compare my recent rides');
+    expect(component.responseStatus()).toBe('Response stopped.');
+    expect(hapticsService.selection).toHaveBeenCalledTimes(2);
+    expect(hapticsService.success).toHaveBeenCalledOnce();
+    expect(hapticsService.error).not.toHaveBeenCalled();
+
+    const nextSend = component.sendMessage();
+    const nextRequestId = assistantService.sendMessage.mock.calls[1][0].requestId;
+    expect(nextRequestId).not.toBe(requestId);
+    finishFirstSend!({ ...chatResponse, conversation: { ...chatResponse.conversation, messages: [] } });
+    await firstSend;
+    expect(component.conversation()).toEqual(chatResponse.conversation);
+    expect(component.pendingUserMessage()?.id).toBe(nextRequestId);
+    expect(component.sending()).toBe(true);
+    finishNextSend!(chatResponse);
+    await nextSend;
+  });
+
+  it('keeps the stop intent after an uncertain result and recovers it after reload without resending', async () => {
+    assistantService.sendMessage.mockImplementationOnce(() => new Promise(() => {}));
+    assistantService.cancelMessage.mockRejectedValueOnce(new Error('Offline'));
+    component.promptControl.setValue('What did I train this week?');
+    void component.sendMessage();
+    const requestId = assistantService.sendMessage.mock.calls[0][0].requestId;
+    await component.stopResponse();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Retry Stop"]')).toBeTruthy();
+    expect(component.errorMessage()).toContain('could not be confirmed');
+    expect(hapticsService.error).toHaveBeenCalledOnce();
+    expect(JSON.parse(sessionStorage.getItem('quantified-self.assistant.pending-request-id')!)).toMatchObject({
+      requestId, cancelRequestedAtMs: expect.any(Number),
+    });
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(AssistantPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(assistantService.cancelMessage).toHaveBeenCalledTimes(2);
+    expect(assistantService.sendMessage).toHaveBeenCalledOnce();
+    expect(component.promptControl.value).toBe('What did I train this week?');
+    expect(component.sending()).toBe(false);
+    expect(sessionStorage.getItem('quantified-self.assistant.pending-request-id')).toBeNull();
+  });
+
+  it('offers Stop for a recovered server turn and displays a reply that already completed', async () => {
+    const requestId = 'assistant-recovered-stop-0001';
+    const conversation = chatResponse.conversation;
+    assistantService.getConversationState.mockResolvedValueOnce({
+      conversation, pendingRequestId: requestId, locationAccess: 'coordinate_free',
+    });
+    await component.ngOnInit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Stop response"]')).toBeTruthy();
+    assistantService.cancelMessage.mockResolvedValueOnce({ status: 'completed' });
+    const saved = { ...conversation, messages: [
+      { ...conversation.messages[0], id: requestId },
+      conversation.messages[1],
+    ] };
+    assistantService.getConversationState.mockResolvedValueOnce({
+      conversation: saved, pendingRequestId: null, locationAccess: 'coordinate_free',
+    });
+    await component.stopResponse();
+    expect(component.conversation()).toEqual(saved);
+    expect(component.promptControl.value).toBe('');
+    expect(component.responseStatus()).toBe('The response already finished.');
+    expect(assistantService.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the allowance again when the stopped callable releases its quota reservation', async () => {
+    let finishSend: (error: Error) => void;
+    assistantService.sendMessage.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+      finishSend = reject;
+    }));
+    component.promptControl.setValue('Compare my recent rides');
+    const send = component.sendMessage();
+    quotaService.loadQuotaStatus.mockResolvedValueOnce({ ...chatResponse.quota, remainingCount: 0 });
+    await component.stopResponse();
+    expect(component.quota()?.remainingCount).toBe(0);
+
+    finishSend!(new AssistantError('TURN_CANCELLED', 'Stopped.'));
+    await send;
+    expect(component.quota()).toEqual(chatResponse.quota);
+    expect(component.promptControl.value).toBe('Compare my recent rides');
+  });
+
+  it('ignores a Stop confirmation received after the signed-in account changes', async () => {
+    let confirmStop: (result: { status: 'stopped' }) => void;
+    assistantService.sendMessage.mockImplementationOnce(() => new Promise(() => {}));
+    assistantService.cancelMessage.mockImplementationOnce(() => new Promise(resolve => { confirmStop = resolve; }));
+    component.promptControl.setValue('Question from the previous account');
+    void component.sendMessage();
+    const stop = component.stopResponse();
+    auth.currentUser = { uid: 'another-account' };
+    await component.ngOnInit();
+    confirmStop!({ status: 'stopped' });
+    await stop;
+    expect(component.promptControl.value).toBe('');
+    expect(component.responseStatus()).toBeNull();
+    expect(component.errorMessage()).toBeNull();
+    expect(component.sending()).toBe(false);
+    expect(hapticsService.success).not.toHaveBeenCalled();
   });
 
   it('keeps the new chat spinner outside the disabled icon button while resetting', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { GenkitError } from 'genkit';
 import * as logger from 'firebase-functions/logger';
 import { z } from 'zod';
 import { createAssistantRuntime, generateAssistantModelAnswer } from './runtime';
@@ -15,10 +16,12 @@ import { AssistantTrainingMetricsPreparingError } from './mcp-session';
 import {
   APPLY_ASSISTANT_TRAINING_PROPOSAL_OPTIONS,
   ASSISTANT_CALLABLE_OPTIONS,
+  CANCEL_ASSISTANT_CHAT_OPTIONS,
   RESET_ASSISTANT_CONVERSATION_OPTIONS,
   assertAssistantLegalAccess,
   resolveAssistantAppBaseUrl,
   runAssistantChat,
+  runCancelAssistantChat,
   runApplyAssistantContentProposal,
   runApplyAssistantTrainingProposal,
   runGetAssistantConversation,
@@ -70,6 +73,9 @@ function createDependencies() {
       locationAccess: 'coordinate_free',
     }),
     findRequestState: vi.fn().mockResolvedValue(null),
+    cancelTurn: vi.fn().mockResolvedValue({ status: 'stopped' }),
+    isTurnCancelled: vi.fn().mockResolvedValue(false),
+    observeTurn: vi.fn().mockReturnValue({ assertActive: vi.fn().mockResolvedValue(undefined), dispose: vi.fn() }),
     beginTurn: vi.fn().mockResolvedValue({
       kind: 'started',
       conversationId: 'conversation-1',
@@ -130,6 +136,60 @@ const context = {
 };
 
 describe('Assistant callable', () => {
+  it('requires Auth and App Check for Stop and derives the owner from Auth', async () => {
+    const { store } = createDependencies();
+    const request = { requestId: REQUEST_ID, conversationId: 'conversation-1', uid: 'another-owner' };
+    await expect(runCancelAssistantChat(request, undefined, store)).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(runCancelAssistantChat(request, { auth: context.auth }, store))
+      .rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(runCancelAssistantChat({ requestId: 'bad' }, context, store))
+      .rejects.toMatchObject({ code: 'invalid-argument' });
+    expect(store.cancelTurn).not.toHaveBeenCalled();
+    await expect(runCancelAssistantChat(request, context, store)).resolves.toEqual({ status: 'stopped' });
+    expect(store.cancelTurn).toHaveBeenCalledWith('user-1', { requestId: REQUEST_ID, conversationId: 'conversation-1' });
+    expect(CANCEL_ASSISTANT_CHAT_OPTIONS).toMatchObject({
+      region: 'europe-west2', enforceAppCheck: true, memory: '512MiB', timeoutSeconds: 15,
+    });
+  });
+
+  it('does not reserve quota or start a model call for a request stopped before registration', async () => {
+    const { dependencies, store } = createDependencies();
+    vi.mocked(store.findRequestState).mockRejectedValue(new AssistantConversationStoreError('turn_cancelled', 'Stopped.'));
+    await expect(runAssistantChat({ requestId: REQUEST_ID, message: 'Question', timeZone: 'UTC' },
+      context, dependencies)).rejects.toMatchObject({ code: 'cancelled' });
+    expect(dependencies.reserveQuota).not.toHaveBeenCalled();
+    expect(dependencies.answer).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('aborts the run without saving or retrying after Stop (billable=%s)', async billable => {
+    const { dependencies, store, reservation } = createDependencies();
+    const dispose = vi.fn();
+    let controller: AbortController;
+    vi.mocked(store.observeTurn).mockImplementation((_uid, _turn, signalController) => {
+      controller = signalController;
+      return { assertActive: async () => controller.signal.throwIfAborted(), dispose };
+    });
+    vi.mocked(store.isTurnCancelled).mockResolvedValue(true);
+    vi.mocked(dependencies.answer).mockImplementationOnce(async input => {
+      if (billable) await input.onBillableAttempt();
+      controller.abort(new AssistantConversationStoreError('turn_lost', 'Ended.'));
+      expect(input.abortSignal.aborted).toBe(true);
+      throw new GenkitError({ status: 'UNAVAILABLE', message: 'Provider disconnected.' });
+    });
+    await expect(runAssistantChat({ requestId: REQUEST_ID, message: 'Question', timeZone: 'UTC' },
+      context, dependencies)).rejects.toMatchObject({ code: 'cancelled' });
+    expect(dependencies.answer).toHaveBeenCalledOnce();
+    expect(store.completeTurn).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledOnce();
+    if (billable) {
+      expect(dependencies.finalizeQuota).toHaveBeenCalledExactlyOnceWith(reservation);
+      expect(dependencies.releaseQuota).not.toHaveBeenCalled();
+    } else {
+      expect(dependencies.releaseQuota).toHaveBeenCalledExactlyOnceWith(reservation);
+      expect(dependencies.finalizeQuota).not.toHaveBeenCalled();
+    }
+  });
+
   it.each(['apply_training_changes', 'private-user@example.test/tool-payload'])(
     'logs rejected model calls on both attempts without raw model data: %s', async requested => {
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);

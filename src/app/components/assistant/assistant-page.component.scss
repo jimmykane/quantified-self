@@ -500,6 +500,12 @@ h1 {
   opacity: 1;
 }
 
+.assistant-response-status {
+  margin: 0 0 6px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
 .composer-submit {
   position: relative;
   display: grid;

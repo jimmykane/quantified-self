@@ -13,7 +13,7 @@ import type { ManualHealthMeasurementFields } from '../../../shared/manual-healt
 import { ActivityTypes, DataDuration } from '@sports-alliance/sports-lib';
 import { STRENGTH_WORKOUT_SPORT_ALIASES_V1 } from '../../../shared/strength-workout';
 import { TRAINING_PLAN_NEXT_STEPS_GUIDANCE, TRAINING_PRESCRIPTION_AUTHORING_GUIDANCE, TRAINING_PRESCRIPTION_VERIFICATION_GUIDANCE, TRAINING_STRENGTH_READ_GUIDANCE, TRAINING_STRENGTH_WRITE_GUIDANCE } from '../shared/training-authoring-guidance';
-import { z } from 'genkit';
+import { GenkitError, z } from 'genkit';
 import { ZodError as McpSchemaError } from 'zod';
 import { retry } from 'genkit/model/middleware';
 import * as logger from 'firebase-functions/logger';
@@ -200,6 +200,7 @@ export interface AssistantModelGenerationInput {
    * cost. The callable supplies an idempotent implementation.
    */
   onBillableAttempt: () => Promise<void>;
+  abortSignal?: AbortSignal;
 }
 
 export interface AssistantRuntimeResult {
@@ -1277,6 +1278,20 @@ export function getAssistantRuntimeErrorReason(error: unknown): string | null {
 }
 
 export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generateAnswer'] = async (input) => {
+  const { abortSignal } = input;
+  const retryModel = retry(ASSISTANT_MODEL_RETRY_OPTIONS);
+  const retryUnlessAborted: typeof retryModel = (request, next) => retryModel(request, async attempt => {
+    try {
+      abortSignal?.throwIfAborted();
+      return await next(attempt);
+    } catch (error) {
+      if (abortSignal?.aborted) {
+        throw new GenkitError({ status: 'CANCELLED', message: 'The Assistant turn ended.' });
+      }
+      throw error;
+    }
+  });
+  const generationOptions = { abortSignal, use: [retryUnlessAborted] };
   const dailyWorkoutChangeRequested = input.dailyWorkoutContext !== undefined
     && canPreviewDailyWorkout(input.prompt, input.dailyWorkoutContext)
     && input.tools.some(tool => (TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name));
@@ -1378,7 +1393,7 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
     config: {
       maxOutputTokens: ASSISTANT_INITIAL_MODEL_MAX_OUTPUT_TOKENS,
     },
-    use: [retry(ASSISTANT_MODEL_RETRY_OPTIONS)],
+    ...generationOptions,
   });
   if (initialResponse.toolRequests.length === 0 && !input.dailyWorkoutContext) {
     throw new Error('The Assistant model did not select a grounding tool.');
@@ -1422,7 +1437,7 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
           config: {
             maxOutputTokens: ASSISTANT_RESPONSE_MODEL_MAX_OUTPUT_TOKENS,
           },
-          use: [retry(ASSISTANT_MODEL_RETRY_OPTIONS)],
+          ...generationOptions,
         });
         continue;
       }
@@ -1502,7 +1517,7 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
       config: {
         maxOutputTokens: ASSISTANT_RESPONSE_MODEL_MAX_OUTPUT_TOKENS,
       },
-      use: [retry(ASSISTANT_MODEL_RETRY_OPTIONS)],
+      ...generationOptions,
     });
   }
   if (response.toolRequests.length > 0) {
@@ -1581,7 +1596,9 @@ export function createAssistantRuntime(
       assertContentWriteAccess?: (kind: 'activity_tags' | 'timeline_notes' | 'measurements' | 'reflections' | 'thresholds') => Promise<void>;
       history: AssistantMessage[];
       onBillableAttempt?: () => Promise<void>;
+      abortSignal?: AbortSignal;
     }): Promise<AssistantRuntimeResult> => {
+      input.abortSignal?.throwIfAborted();
       const locationAccess = input.locationAccess ?? 'coordinate_free';
       const dailyWorkoutRequested = requestsDailyWorkoutContext(input.prompt, input.history);
       const promptWorkflow = dailyWorkoutRequested ? null : findAssistantPromptWorkflow(input.prompt);
@@ -1799,7 +1816,9 @@ export function createAssistantRuntime(
                   || !input.assertTrainingWriteAccess) throw new Error('Training change access is unavailable.');
                 await input.assertTrainingWriteAccess();
               }
+              input.abortSignal?.throwIfAborted();
               result = await session.callTool(tool.name, resolvedToolInput);
+              input.abortSignal?.throwIfAborted();
               if (tool.name === 'get_training_thresholds' || tool.name === 'preview_training_threshold_change')
                 await input.assertContentWriteAccess!('thresholds');
               if (tool.name === 'preview_training_threshold_change') {
@@ -1969,7 +1988,9 @@ export function createAssistantRuntime(
           workflow,
           dailyWorkoutContext,
           onBillableAttempt: input.onBillableAttempt ?? (async () => undefined),
+          abortSignal: input.abortSignal,
         });
+        input.abortSignal?.throwIfAborted();
         const generated = typeof generatedResult === 'string'
           ? {
               answer: generatedResult,

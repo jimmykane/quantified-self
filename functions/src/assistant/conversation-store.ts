@@ -13,6 +13,8 @@ import {
   type AssistantContentProposalPreview,
   type AssistantTrainingProposalPreview,
   type ApplyAssistantTrainingProposalResponse,
+  type CancelAssistantChatRequest,
+  type CancelAssistantChatResponse,
 } from '../../../shared/assistant.types';
 import { isAssistantContentProposal, isAssistantTrainingProposal, validateAssistantConversation } from '../../../shared/assistant-response.contract';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
@@ -20,6 +22,9 @@ import { TTL_CONFIG } from '../shared/ttl-config';
 
 const ASSISTANT_CONVERSATION_COLLECTION = 'assistantConversations';
 const ASSISTANT_ACTIVE_CONVERSATION_DOC = 'active';
+const ASSISTANT_CHAT_CANCELLATIONS_DOC = 'chat-cancellations';
+const ASSISTANT_CANCELLATION_TTL_MS = 5 * 60 * 1_000;
+const ASSISTANT_MAX_CANCELLATIONS = 64;
 const ASSISTANT_CONVERSATION_RETENTION_MS = TTL_CONFIG.ASSISTANT_CONVERSATIONS_IN_DAYS
   * 24 * 60 * 60 * 1_000;
 const ASSISTANT_PENDING_TURN_TTL_MS = 4 * 60 * 1_000;
@@ -33,6 +38,16 @@ interface AssistantPendingTurn {
   requestId: string | null;
   requestFingerprint: string | null;
   expiresAtMs: number;
+}
+
+interface AssistantCancellationReceipt {
+  requestId: string;
+  expiresAtMs: number;
+}
+
+interface AssistantTurnObserver {
+  assertActive: () => Promise<void>;
+  dispose: () => void;
 }
 
 export interface AssistantActiveConversationState {
@@ -131,6 +146,8 @@ export type AssistantConversationStoreErrorCode =
   | 'conversation_changed'
   | 'request_id_conflict'
   | 'turn_in_progress'
+  | 'turn_cancelled'
+  | 'cancellation_limit'
   | 'turn_lost';
 
 export class AssistantConversationStoreError extends Error {
@@ -152,6 +169,9 @@ export interface AssistantConversationStore {
     requestId: string,
     requestFingerprint: string,
   ) => Promise<AssistantRequestState | null>;
+  cancelTurn: (uid: string, request: CancelAssistantChatRequest) => Promise<CancelAssistantChatResponse>;
+  isTurnCancelled: (uid: string, requestId: string) => Promise<boolean>;
+  observeTurn: (uid: string, turn: BegunAssistantTurn, controller: AbortController) => AssistantTurnObserver;
   beginTurn: (
     uid: string,
     expectedConversationId?: string,
@@ -550,12 +570,36 @@ function findRequestStateInConversation(
 function getConversationRef(
   db: FirebaseFirestore.Firestore,
   uid: string,
+  docId = ASSISTANT_ACTIVE_CONVERSATION_DOC,
 ): FirebaseFirestore.DocumentReference {
   return db
     .collection('users')
     .doc(uid)
     .collection(ASSISTANT_CONVERSATION_COLLECTION)
-    .doc(ASSISTANT_ACTIVE_CONVERSATION_DOC);
+    .doc(docId);
+}
+
+function activeCancellationReceipts(
+  snapshot: FirebaseFirestore.DocumentSnapshot,
+  nowMs: number,
+): AssistantCancellationReceipt[] {
+  const receipts: unknown = snapshot.data()?.receipts;
+  if (!Array.isArray(receipts)) return [];
+  return receipts.filter((receipt): receipt is AssistantCancellationReceipt => (
+    isValidAssistantRequestId(receipt?.requestId)
+    && Number.isSafeInteger(receipt?.expiresAtMs)
+    && receipt.expiresAtMs > nowMs
+  ));
+}
+
+function assertRequestNotCancelled(
+  snapshot: FirebaseFirestore.DocumentSnapshot,
+  requestId: string,
+  nowMs: number,
+): void {
+  if (activeCancellationReceipts(snapshot, nowMs).some(receipt => receipt.requestId === requestId)) {
+    throw new AssistantConversationStoreError('turn_cancelled', 'The Assistant response was stopped.');
+  }
 }
 
 async function assertUserCanPersist(
@@ -651,6 +695,80 @@ export function createAssistantConversationStore(
 
     getActiveConversationState,
 
+    cancelTurn: async (uid, { requestId, conversationId }) => {
+      const db = dependencies.db();
+      const conversationRef = getConversationRef(db, uid);
+      const cancellationsRef = getConversationRef(db, uid, ASSISTANT_CHAT_CANCELLATIONS_DOC);
+      return db.runTransaction(async transaction => {
+        const nowMs = dependencies.now().getTime();
+        await assertUserCanPersist(dependencies, db, transaction, uid, nowMs);
+        const snapshot = await transaction.get(conversationRef);
+        const conversation = parseStoredConversation(snapshot.data(), nowMs);
+        const activeConversation = conversation && conversation.expireAt.toMillis() > nowMs ? conversation : null;
+        if (conversationId && conversationId !== activeConversation?.conversationId) {
+          return { status: 'superseded' };
+        }
+        if (activeConversation && findReplayReceipt(activeConversation, requestId)) {
+          return { status: 'completed' };
+        }
+
+        const cancellations = await transaction.get(cancellationsRef);
+        const receipts = activeCancellationReceipts(cancellations, nowMs);
+        if (!receipts.some(receipt => receipt.requestId === requestId)) {
+          if (receipts.length >= ASSISTANT_MAX_CANCELLATIONS) {
+            throw new AssistantConversationStoreError('cancellation_limit', 'Too many recent Assistant stops. Try again shortly.');
+          }
+          const expiresAtMs = nowMs + ASSISTANT_CANCELLATION_TTL_MS;
+          transaction.set(cancellationsRef, {
+            receipts: [...receipts, { requestId, expiresAtMs }],
+            expireAt: Timestamp.fromMillis(expiresAtMs),
+          });
+        }
+        if (activeConversation?.pendingTurn?.requestId === requestId) {
+          transaction.update(conversationRef, { pendingTurn: null });
+        }
+        return { status: 'stopped' };
+      });
+    },
+
+    isTurnCancelled: async (uid, requestId) => {
+      const snapshot = await getConversationRef(dependencies.db(), uid, ASSISTANT_CHAT_CANCELLATIONS_DOC).get();
+      return activeCancellationReceipts(snapshot, dependencies.now().getTime())
+        .some(receipt => receipt.requestId === requestId);
+    },
+
+    observeTurn: (uid, turn, controller) => {
+      const ref = getConversationRef(dependencies.db(), uid);
+      let watchFailed = false;
+      const checkSnapshot = (snapshot: FirebaseFirestore.DocumentSnapshot) => {
+        const data = snapshot.data();
+        if (data?.conversationId !== turn.conversationId || data.pendingTurn?.id !== turn.turnId) {
+          controller.abort(new AssistantConversationStoreError('turn_lost', 'The Assistant turn ended.'));
+        }
+      };
+      let unsubscribe: () => void;
+      const ready = new Promise<void>(resolve => {
+        unsubscribe = ref.onSnapshot(snapshot => {
+          checkSnapshot(snapshot);
+          resolve();
+        }, () => {
+          watchFailed = true;
+          resolve();
+        });
+      });
+      return {
+        assertActive: async () => {
+          await ready;
+          controller.signal.throwIfAborted();
+          if (watchFailed) {
+            checkSnapshot(await ref.get());
+            controller.signal.throwIfAborted();
+          }
+        },
+        dispose: () => unsubscribe(),
+      };
+    },
+
     findRequestState: async (
       uid,
       expectedConversationId,
@@ -674,18 +792,17 @@ export function createAssistantConversationStore(
         const conversation = snapshot.exists
           ? parseStoredConversation(snapshot.data(), nowMs)
           : null;
-        if (!conversation
-          || conversation.expireAt.toMillis() <= nowMs
-          || (expectedConversationId
-            && expectedConversationId !== conversation.conversationId)) {
-          return null;
+        if (conversation && conversation.expireAt.toMillis() > nowMs
+          && (!expectedConversationId || expectedConversationId === conversation.conversationId)) {
+          const requestState = findRequestStateInConversation(conversation, requestId, requestFingerprint, nowMs);
+          if (requestState) return requestState;
         }
-        return findRequestStateInConversation(
-          conversation,
+        assertRequestNotCancelled(
+          await transaction.get(getConversationRef(db, uid, ASSISTANT_CHAT_CANCELLATIONS_DOC)),
           requestId,
-          requestFingerprint,
           nowMs,
         );
+        return null;
       });
     },
 
@@ -753,6 +870,11 @@ export function createAssistantConversationStore(
           if (requestState) {
             return requestState;
           }
+          assertRequestNotCancelled(
+            await transaction.get(getConversationRef(db, uid, ASSISTANT_CHAT_CANCELLATIONS_DOC)),
+            requestId,
+            nowMs,
+          );
         }
         if (conversation.pendingTurn
           && conversation.pendingTurn.expiresAtMs > nowMs) {

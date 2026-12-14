@@ -3451,6 +3451,37 @@ describe('Assistant runtime', () => {
     expect(invalidArgumentNext).toHaveBeenCalledOnce();
   });
 
+  it('passes the signal to the Gemini transport and skips its retry after an abort', async () => {
+    const controller = new AbortController();
+    const provider = vi.fn(async () => {
+      controller.abort();
+      throw new GenkitError({ status: 'UNAVAILABLE', message: 'Provider disconnected.' });
+    });
+    const generate = vi.spyOn(assistantGenkit, 'generate').mockImplementationOnce(async options => {
+      expect(options).toMatchObject({ abortSignal: controller.signal });
+      const { use } = options as {
+        use: Array<(request: unknown, next: () => Promise<unknown>) => Promise<unknown>>;
+      };
+      return await use[0]({}, provider) as never;
+    });
+    try {
+      await expect(generateAssistantModelAnswer({
+        currentTime: '2026-08-03T12:00:00.000Z',
+        timeZone: 'UTC',
+        prompt: 'Question',
+        history: [],
+        mcpInstructions: '',
+        tools: [],
+        workflow: null,
+        abortSignal: controller.signal,
+        onBillableAttempt: async () => {},
+      })).rejects.toMatchObject({ status: 'CANCELLED' });
+      expect(provider).toHaveBeenCalledOnce();
+    } finally {
+      generate.mockRestore();
+    }
+  });
+
   it.each(ASSISTANT_PROMPT_EXAMPLES)(
     'grounds the published $id example through every declared workflow tool',
     async (example) => {

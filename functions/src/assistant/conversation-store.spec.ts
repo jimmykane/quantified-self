@@ -21,6 +21,7 @@ interface FakeDocumentReference {
     doc: (id: string) => FakeDocumentReference;
   };
   get: () => Promise<FakeSnapshot>;
+  onSnapshot: (listener: (snapshot: FakeSnapshot) => void) => () => void;
 }
 
 interface FakeSnapshot {
@@ -30,6 +31,7 @@ interface FakeSnapshot {
 
 function createFirestoreHarness() {
   const documents = new Map<string, Record<string, unknown>>();
+  const listeners = new Map<string, Set<(snapshot: FakeSnapshot) => void>>();
   const snapshotFor = (path: string): FakeSnapshot => ({
     exists: documents.has(path),
     data: () => documents.get(path),
@@ -40,14 +42,23 @@ function createFirestoreHarness() {
       doc: (id: string) => documentRef(`${path}/${name}/${id}`),
     }),
     get: async () => snapshotFor(path),
+    onSnapshot: listener => {
+      const current = listeners.get(path) ?? new Set();
+      current.add(listener);
+      listeners.set(path, current);
+      listener(snapshotFor(path));
+      return () => { current.delete(listener); };
+    },
   });
   const transaction = {
     get: async (ref: FakeDocumentReference) => snapshotFor(ref.path),
     set: (ref: FakeDocumentReference, data: Record<string, unknown>) => {
       documents.set(ref.path, data);
+      listeners.get(ref.path)?.forEach(listener => listener(snapshotFor(ref.path)));
     },
     update: (ref: FakeDocumentReference, data: Record<string, unknown>) => {
       documents.set(ref.path, { ...(documents.get(ref.path) ?? {}), ...data });
+      listeners.get(ref.path)?.forEach(listener => listener(snapshotFor(ref.path)));
     },
   };
   const db = {
@@ -121,6 +132,92 @@ function requireStartedTurn(turn: AssistantTurnStart): BegunAssistantTurn {
 }
 
 describe('Assistant conversation store', () => {
+  function cancellationHarness() {
+    const harness = createFirestoreHarness();
+    let time = Date.parse('2026-08-03T12:00:00Z');
+    let sequence = 0;
+    const store = createAssistantConversationStore({
+      db: () => harness.db as never,
+      getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }),
+      now: () => new Date(time),
+      createId: () => `id-${++sequence}`,
+    });
+    return { ...harness, store, advanceTime: (ms: number) => { time += ms; } };
+  }
+
+  it('records an early stop without creating a chat and rejects delayed registration for only that owner', async () => {
+    const { store, documents, advanceTime } = cancellationHarness();
+    const requestId = 'early-stop-request-001';
+    const fingerprint = createAssistantRequestFingerprint(requestId, 'Question');
+    await expect(store.cancelTurn('owner', { requestId })).resolves.toEqual({ status: 'stopped' });
+    const receipt = documents.get('users/owner/assistantConversations/chat-cancellations');
+    expect(documents.has('users/owner/assistantConversations/active')).toBe(false);
+    await expect(store.findRequestState('owner', undefined, requestId, fingerprint))
+      .rejects.toMatchObject({ code: 'turn_cancelled' });
+    await expect(store.beginTurn('owner', undefined, requestId, fingerprint))
+      .rejects.toMatchObject({ code: 'turn_cancelled' });
+    await expect(store.beginTurn('another-owner', undefined, requestId, fingerprint))
+      .resolves.toMatchObject({ kind: 'started' });
+
+    advanceTime(60_000);
+    await expect(store.cancelTurn('owner', { requestId })).resolves.toEqual({ status: 'stopped' });
+    expect(documents.get('users/owner/assistantConversations/chat-cancellations')).toEqual(receipt);
+    advanceTime(4 * 60_000);
+    await expect(store.beginTurn('owner', undefined, requestId, fingerprint))
+      .resolves.toMatchObject({ kind: 'started' });
+  });
+
+  it('aborts the watched lease and preserves the earlier chat when Stop wins', async () => {
+    const { store } = cancellationHarness();
+    const firstRequestId = 'completed-request-001';
+    const firstQuestion = message(firstRequestId, 'user', 'Earlier question');
+    const firstReply = message('reply-1', 'assistant', 'Earlier answer');
+    const firstTurn = requireStartedTurn(await store.beginTurn('owner', undefined, firstRequestId,
+      createAssistantRequestFingerprint(firstRequestId, firstQuestion.text, 'precise_activity'), 'precise_activity'));
+    await store.completeTurn('owner', firstTurn, firstQuestion, firstReply);
+
+    const requestId = 'cancel-second-request-001';
+    const conversationId = firstTurn.conversationId;
+    const turn = requireStartedTurn(await store.beginTurn('owner', conversationId, requestId,
+      createAssistantRequestFingerprint(requestId, 'Question', 'precise_activity'), 'precise_activity'));
+    const controller = new AbortController();
+    const observer = store.observeTurn('owner', turn, controller);
+    await observer.assertActive();
+
+    await expect(store.cancelTurn('owner', { requestId, conversationId })).resolves.toEqual({ status: 'stopped' });
+    await expect(observer.assertActive()).rejects.toMatchObject({ code: 'turn_lost' });
+    observer.dispose();
+    await expect(store.completeTurn('owner', turn, message(requestId, 'user', 'Question'), firstReply))
+      .rejects.toMatchObject({ code: 'turn_lost' });
+    const nextRequestId = 'next-fresh-request-001';
+    await store.beginTurn('owner', conversationId, nextRequestId, undefined, 'precise_activity');
+    await store.cancelTurn('owner', { requestId, conversationId });
+    await store.releaseTurn('owner', turn);
+    expect(await store.getActiveConversationState('owner')).toMatchObject({
+      conversation: { conversationId, messages: [firstQuestion, firstReply] },
+      locationAccess: 'precise_activity',
+      pendingRequestId: nextRequestId,
+    });
+  });
+
+  it('reports the saved reply when completion wins and leaves a replacement conversation alone', async () => {
+    const { store, documents } = cancellationHarness();
+    const requestId = 'completed-before-stop-001';
+    const turn = requireStartedTurn(await store.beginTurn('owner', undefined, requestId,
+      createAssistantRequestFingerprint(requestId, 'Question')));
+    await store.completeTurn('owner', turn, message(requestId, 'user', 'Question'),
+      message('answer', 'assistant', 'Answer'));
+    await expect(store.cancelTurn('owner', { requestId, conversationId: turn.conversationId }))
+      .resolves.toEqual({ status: 'completed' });
+    const replacement = await store.resetConversation('owner');
+    const nextRequestId = 'replacement-request-001';
+    await store.beginTurn('owner', replacement.conversationId, nextRequestId);
+    await expect(store.cancelTurn('owner', { requestId, conversationId: turn.conversationId }))
+      .resolves.toEqual({ status: 'superseded' });
+    expect(documents.has('users/owner/assistantConversations/chat-cancellations')).toBe(false);
+    expect((await store.getActiveConversationState('owner')).pendingRequestId).toBe(nextRequestId);
+  });
+
   it('keeps threshold access opt-in, binds retries and refuses a stale chat after reset', async () => {
     const harness = createFirestoreHarness(); let sequence = 0;
     const store = createAssistantConversationStore({ db: () => harness.db as never,

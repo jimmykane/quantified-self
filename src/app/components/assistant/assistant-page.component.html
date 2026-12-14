@@ -187,7 +187,7 @@
           </article>
         }
 
-        @if (sending()) {
+        @if (sending() && !stopping()) {
           <article class="message message-assistant assistant-thinking" aria-live="polite">
             <div class="message-role">
               <mat-icon aria-hidden="true">auto_awesome</mat-icon>
@@ -327,6 +327,11 @@
       }
 
       <footer class="assistant-composer-dock">
+        <div role="status">
+          @if (responseStatus(); as status) {
+            <p class="assistant-response-status">{{ status }}</p>
+          }
+        </div>
         @if (errorMessage()) {
           <section class="assistant-error" role="alert">
             <mat-icon>error_outline</mat-icon>
@@ -343,14 +348,20 @@
               [maxlength]="maxMessageChars" [formControl]="promptControl" [readonly]="sending() || resetting() || proposalActionInProgress()"
               [placeholder]="composerPlaceholder" (keydown)="handleComposerKeydown($event)"></textarea>
             <span class="assistant-icon-action">
-              <button mat-icon-button class="composer-submit" type="submit"
-                [disabled]="sending() || resetting() || proposalActionInProgress() || quotaPreventsSend() || promptControl.invalid"
-                [attr.aria-label]="sending() ? 'Sending message' : 'Send message'">
+              <button mat-icon-button class="composer-submit" [type]="stopResponseAvailable() ? 'button' : 'submit'"
+                [disabled]="!stopResponseAvailable() && (sending() || resetting() || proposalActionInProgress() || quotaPreventsSend() || promptControl.invalid)"
+                [attr.aria-disabled]="stopping() ? 'true' : null"
+                [attr.aria-label]="composerActionLabel()"
+                [matTooltip]="stopResponseAvailable() ? composerActionLabel() : ''"
+                (click)="stopResponse()">
                 <span class="composer-submit-content">
-                  @if (!sending()) { <mat-icon>arrow_upward</mat-icon> }
+                  @if (stopResponseAvailable() && !stopping()) { <mat-icon>stop</mat-icon> }
+                  @else if (!sending()) { <mat-icon>arrow_upward</mat-icon> }
                 </span>
               </button>
-              @if (sending()) { <mat-spinner diameter="20" aria-hidden="true"></mat-spinner> }
+              @if (stopping() || (sending() && !stopResponseAvailable())) {
+                <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
+              }
             </span>
           </form>
           <div class="composer-footer">
