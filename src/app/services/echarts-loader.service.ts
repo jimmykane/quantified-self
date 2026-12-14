@@ -39,6 +39,7 @@ export { ECHARTS_GLOBAL_FONT_FAMILY } from '../helpers/echarts-theme.helper';
 })
 export class EChartsLoaderService {
   private loader: Promise<EChartsCoreModule> | null = null;
+  private svgRenderer: Promise<void> | null = null;
   private cachedCore: EChartsCoreModule | null = null;
   private viewportResizeSubscribers = new Set<() => void>();
   private viewportListenersBound = false;
@@ -109,6 +110,15 @@ export class EChartsLoaderService {
     }
 
     const echarts = await this.load();
+    if (options?.renderer === 'svg') {
+      this.svgRenderer ??= import('../helpers/echarts-svg-renderer.helper')
+        .then(({ registerEChartsSvgRenderer }) => registerEChartsSvgRenderer(echarts))
+        .catch(error => {
+          this.svgRenderer = null;
+          throw error;
+        });
+      await this.svgRenderer;
+    }
     const resolvedTheme = this.resolveThemeName(theme);
     const initOptions = this.buildSafeInitOptions(container, options);
     return this.zone.runOutsideAngular(() => echarts.init(container, resolvedTheme, initOptions));
