@@ -8,6 +8,7 @@ export const EMULATOR_SUITES = {
     'src/web-push/training-send.emulator.spec.ts',
     'src/web-push/delivery.emulator.spec.ts',
     'src/activity-sync/wahoo-cooldown.emulator.spec.ts',
+    'src/activity-sync/coros-generic-restart.emulator.spec.ts',
     'src/activity-send/activity-send.emulator.spec.ts',
     'src/training-plans/delivery/monitoring.emulator.spec.ts',
     'src/training-plans/delivery/delivery.emulator.spec.ts',

@@ -430,6 +430,52 @@ describe('COROS asynchronous activity uploads', () => {
     });
   });
 
+  it('does not confirm a terminal failure from a non-scalar success result', async () => {
+    mocks.get.mockResolvedValueOnce(JSON.stringify({ result: ['0000'], data: [{ uploadId: '42', status: -1 }] }));
+    await expect(getCOROSActivityUploadStatus('test-user-id', '42', 'open-id-1', { requireUniqueStatusResult: true })).rejects.toMatchObject({
+      disposition: 'permanent', retryMode: 'none', code: 'invalid-provider-response', providerOperationId: '42',
+    });
+    expect(logger.warn).not.toHaveBeenCalledWith('[COROSActivityUpload] Processing failed.', expect.anything());
+  });
+
+  it('does not confirm a terminal failure from an ambiguous multi-result status response', async () => {
+    mocks.get.mockResolvedValueOnce(JSON.stringify({ result: '0000', data: [
+      { uploadId: '42', status: -1 }, { uploadId: '42', status: 2 },
+    ] }));
+    await expect(getCOROSActivityUploadStatus('test-user-id', '42', 'open-id-1', { requireUniqueStatusResult: true })).rejects.toMatchObject({
+      disposition: 'permanent', retryMode: 'none', code: 'invalid-provider-response', providerOperationId: '42',
+    });
+    expect(logger.warn).not.toHaveBeenCalledWith('[COROSActivityUpload] Processing failed.', expect.anything());
+  });
+
+  it.each([{ code: 'ETIMEDOUT' }, { statusCode: 408 }, { statusCode: 503 }])(
+    'does not authorize replay after an uncertain Generic multipart POST: %j', async details => {
+      mocks.post.mockRejectedValueOnce(Object.assign(new Error('PRIVATE'), details));
+      await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
+        expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true,
+      })).rejects.toMatchObject({ disposition: 'permanent', retryMode: 'none',
+        dlqContext: 'DESTINATION_PROVIDER_OUTCOME_UNKNOWN' });
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('keeps a definite HTTP 429 as a bounded same-account retry for Generic', async () => {
+    mocks.post.mockRejectedValueOnce(Object.assign(new Error('PRIVATE'), { statusCode: 429 }));
+    await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true,
+    })).rejects.toMatchObject({ disposition: 'retryable', retryMode: 'restart',
+      statusCode: 429, providerUserId: 'open-id-1' });
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a malformed Generic upload reply as uncertain, not as a definite rejection', async () => {
+    mocks.post.mockResolvedValueOnce(JSON.stringify({ result: ['0000'], data: [{ uploadId: '42' }] }));
+    await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true,
+    })).rejects.toMatchObject({ disposition: 'permanent', retryMode: 'none',
+      dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE' });
+  });
+
   it.each([1, 2, 99, 'PRIVATE', [-1]])('does not emit a sport-failure alert for non-failed or malformed status %s', async status => {
     vi.mocked(logger.warn).mockClear();
     mocks.get.mockResolvedValueOnce(JSON.stringify({ result: '0000', data: [{ uploadId: '42', status }] }));
@@ -460,6 +506,19 @@ describe('COROS asynchronous activity uploads', () => {
       expectedProviderUserId: 'open-id-1',
     })).rejects.toMatchObject({ disposition: 'auth_required', providerUserId: 'open-id-1' });
     expect(mocks.getActiveCOROSTokenSnapshot).toHaveBeenCalledWith('test-user-id', 'open-id-1');
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it('does not send Generic with a stale credential generation after same-account reconnect', async () => {
+    const snapshot = (generation: string) => ({ ...tokenSnapshot(), data: () => ({ tokenCredentialGeneration: generation }) });
+    mocks.getActiveCOROSTokenSnapshot.mockResolvedValue(snapshot('original-generation'));
+    const beforeProviderRequest = vi.fn(async () => {
+      mocks.getActiveCOROSTokenSnapshot.mockResolvedValue(snapshot('changed-generation'));
+    });
+    await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderRequest,
+    })).rejects.toMatchObject({ disposition: 'auth_required', providerUserId: 'open-id-1' });
+    expect(beforeProviderRequest).toHaveBeenCalledTimes(1);
     expect(mocks.post).not.toHaveBeenCalled();
   });
 
