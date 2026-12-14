@@ -67,7 +67,7 @@
 
       <section class="event-chart-shell__panels">
         @for (panelView of chartPanelViews; track panelView.panel.dataType) {
-        <app-event-card-chart-panel [panel]="panelView.panel" [overlayPanel]="panelView.overlayPanel"
+        <app-event-card-chart-panel [panel]="panelView.panel" [overlayPanel]="panelView.overlayPanel" [chartExportEnabled]="true"
           [overlayOptions]="panelView.overlayOptions" [selectedOverlayDataType]="panelView.selectedOverlayDataType"
           [overlayPickerDisabled]="!user"
           [xAxisType]="renderedXAxisType" [darkTheme]="darkTheme"

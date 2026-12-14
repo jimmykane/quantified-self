@@ -320,6 +320,33 @@ describe('processActivitySyncTask', () => {
     await expect(invokeWorker({ data: { queueItemId: 'queue-item-1' } })).resolves.toBeUndefined();
   });
 
+  it('hands off the committed Generic restart to the same delayed task on redelivery', async () => {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      const due = now + 900_000;
+      const row = { processed: false, userID: 'user-1', destinationServiceName: 'corosAPI',
+        destinationRestartProviderUserID: 'pinned', corosUploadVariant: 'generic_v1', dispatchedToCloudTask: due,
+        destinationUploadID: null, destinationProviderUserID: null };
+      mockProcessActivitySyncQueueItem.mockImplementationOnce(async item => {
+        Object.assign(item, row);
+        return 'RETRY_INCREMENTED';
+      });
+      mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
+        ...row, destinationUploadID: '42', destinationProviderUserID: 'pinned',
+        corosUploadVariant: 'original_v1', dispatchedToCloudTask: null,
+      }) }).mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({ ...row }) });
+      mockEnqueueActivitySyncTask.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      await invokeWorker({ id: 'old-task', data: { queueItemId: 'queue-item-1' } });
+      await invokeWorker({ id: 'old-task', data: { queueItemId: 'queue-item-1' } });
+      expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledTimes(1);
+      expect(mockEnqueueActivitySyncTask.mock.calls).toEqual(Array(2).fill(['queue-item-1', due, 900]));
+      expect(mockLoggerInfo).not.toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ outcome: 'provider_pending' }));
+    } finally {
+      vi.mocked(Date.now).mockRestore();
+    }
+  });
+
   it('schedules a pending COROS status poll and completes at info level', async () => {
     const nowMs = 1_700_000_000_000;
     const dateNowSpy = vi.spyOn(Date, 'now').mockReturnValue(nowMs);

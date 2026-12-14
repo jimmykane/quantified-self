@@ -267,6 +267,28 @@ describe('benchmark R–R panel', () => {
     panel.onChartViewChange('poincare');expect(haptics.selection).toHaveBeenCalledTimes(2);
   });
 
+  it('captures Poincaré at a fixed square plot geometry and preserves recording and marker keys', async () => {
+    const context = await render('ordinary', [recording('Strap', true)]);
+    await context.openCharts();
+    await openPoincare(context);
+    const chartCount = context.charts.length;
+
+    const snapshot = context.panel.capturePoincareForExport();
+    expect(snapshot?.option['grid']).toMatchObject({ width: 580, height: 580 });
+    expect(snapshot?.legend).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Strap', symbol: 'circle' }),
+      expect.objectContaining({ label: 'Artifact', symbol: 'cross' }),
+      expect.objectContaining({ label: 'Suspected pair', symbol: 'ring' }),
+    ]));
+
+    context.panel.onExcludeFlagged(true);
+    const filtered = context.panel.capturePoincareForExport();
+    expect(filtered?.details).toContain('Flagged intervals excluded');
+    expect(filtered?.legend?.map(item => item.label)).toEqual(['Strap']);
+    expect(context.charts).toHaveLength(chartCount);
+    expect(context.worker.analyze).toHaveBeenCalledOnce();
+  });
+
   it('preserves timeline zoom across view switches without recalculating beats', async () => {
     const context=await render();await context.openCharts();
     context.charts[0].dispatchAction({type:'dataZoom',start:20,end:80});

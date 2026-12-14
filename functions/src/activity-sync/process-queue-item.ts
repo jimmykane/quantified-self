@@ -1,5 +1,6 @@
 import { readTemporarySendFile } from '../activity-send/temporary-source';
 import * as admin from 'firebase-admin';
+import { createHash } from 'node:crypto';
 import { isSendWindowOpen } from '../activity-send/policy';
 import { FieldValue } from 'firebase-admin/firestore';
 import { manualReconciliationRetention, missingQueueExpiryFields, TTL_CONFIG } from '../shared/ttl-config';
@@ -25,7 +26,7 @@ import {
     type QueueManualReconciliationState,
     updateToProcessed,
 } from '../queue-utils';
-import { ActivityDeliverySource, ActivitySyncRouteId, getActivityDeliveryRoute } from '../../../shared/activity-sync-routes';
+import { ACTIVITY_SYNC_ROUTE_IDS, ActivityDeliverySource, ActivitySyncRouteId, getActivityDeliveryRoute } from '../../../shared/activity-sync-routes';
 import {
     HISTORICAL_FIT_MAX_BYTES,
     HistoricalOriginalIneligibleError,
@@ -71,11 +72,12 @@ import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME } from '../wahoo/constants';
 import { isWahooReconnectRequiredError } from '../wahoo/refresh-recovery';
 import { getWahooRateLimitCooldownSeconds, WAHOO_RATE_LIMIT_MAX_RESET_SECONDS } from '../wahoo/rate-limit';
 import { getCOROSActivityUploadStatus, uploadActivityFileToCOROS } from '../coros/activities';
-import { prepareCOROSActivityFITUpload, readCOROSActivityFITCategory } from '../coros/activity-fit';
+import { createCOROSGenericRetryFIT, logCOROSGenericActivityFallback, prepareCOROSActivityFITUpload, readCOROSActivityFITCategory } from '../coros/activity-fit';
 import { getActiveCOROSTokenSnapshot } from '../coros/account';
 import { hasProAccess } from '../utils';
 import { getActivitySyncRouteAllowlistConfigError, isActivitySyncRouteUserAllowlisted } from './allowlist';
 import { shouldSkipQueueWorkForDeletedUser } from '../queue/user-deletion-skip';
+import { ProviderPendingDisconnectError } from '../shared/provider-pending-disconnect-error';
 import {
     QueueItemUserGuardedUpdateResult,
     updateQueueItemIfUserActive,
@@ -93,6 +95,30 @@ import {
 } from '../queue/sync-route-eligibility';
 import { getCloudTaskRetryBackoffSeconds, PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
 import { activityDeliveryFailureOutcome, recordActivityDeliveryCommit, recordActivityDeliveryCompletion } from './monitoring';
+
+// Roll back selection only: persisted Generic attempts and their polls remain understood.
+const COROS_GENERIC_FALLBACK_SELECTION_ENABLED = true;
+const COROS_FALLBACK_ROUTES = new Map([
+    [ServiceNames.GarminAPI, ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI],
+    [ServiceNames.SuuntoApp, ACTIVITY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI],
+    [ServiceNames.WahooAPI, ACTIVITY_SYNC_ROUTE_IDS.WahooAPI_to_COROSAPI],
+]);
+
+function isAutomaticCOROSDelivery(item: ActivitySyncQueueItemInterface): boolean {
+    return item.destinationServiceName === ServiceNames.COROSAPI
+        && (item.deliveryMode === undefined || item.deliveryMode === 'automatic')
+        && item.manual === false && !item.sendBatchID && !item.sendRowID && item.sourceServiceName !== 'manualUpload'
+        && COROS_FALLBACK_ROUTES.get(item.sourceServiceName) === item.routeId;
+}
+
+function originalFITSHA256(fit: Buffer): string {
+    return createHash('sha256').update(fit).digest('hex');
+}
+
+function isCOROSProcessingFailure(error: ProviderOperationError): boolean {
+    return error.serviceName === ServiceNames.COROSAPI && error.operation === 'activity_upload_status'
+        && error.code === 'provider-processing-failed' && error.providerStatus === -1;
+}
 
 function toExtension(path?: string, extension?: string): string {
     if (extension && typeof extension === 'string' && extension.trim().length > 0) {
@@ -596,11 +622,22 @@ async function uploadToDestination(
                     queueItem.userID,
                     queueItem.destinationUploadID,
                     queueItem.destinationProviderUserID,
-                    { queueItemRef: queueItem.ref, ...(queueItem.corosSourceFIT ? { sourceFIT: queueItem.corosSourceFIT } : {}) },
+                    {
+                        queueItemRef: queueItem.ref,
+                        ...(queueItem.corosSourceFIT ? { sourceFIT: queueItem.corosSourceFIT } : {}),
+                        ...(queueItem.corosUploadVariant && isAutomaticCOROSDelivery(queueItem) ? { requireUniqueStatusResult: true } : {}),
+                    },
                 );
             }
             if (!fileBuffer) {
                 throw new Error('COROS activity upload is missing its source file.');
+            }
+            if (queueItem.corosUploadVariant === 'generic_v1') {
+                return uploadActivityFileToCOROS(queueItem.userID, fileBuffer, {
+                    expectedProviderUserId: queueItem.destinationRestartProviderUserID,
+                    beforeProviderRequest: () => assertCOROSGenericSendCurrent(queueItem),
+                    reconcileUncertainPost: true,
+                });
             }
             return (queueItem.destinationRestartProviderUserID || queueItem.destinationPinnedProviderUserID)
                 ? uploadActivityFileToCOROS(queueItem.userID, fileBuffer, {
@@ -733,12 +770,27 @@ function isSameActivitySyncQueueItem(
     currentQueueItem: Record<string, unknown>,
     queueItem: ActivitySyncQueueItemInterface,
 ): boolean {
+    const currentOriginal = currentQueueItem.originalFile as Partial<ActivitySyncQueueItemInterface['originalFile']> | undefined;
     return currentQueueItem.dateCreated === queueItem.dateCreated
         && currentQueueItem.userID === queueItem.userID
         && currentQueueItem.eventID === queueItem.eventID
         && currentQueueItem.routeId === queueItem.routeId
         && currentQueueItem.sourceServiceName === queueItem.sourceServiceName
         && currentQueueItem.destinationServiceName === queueItem.destinationServiceName
+        && currentQueueItem.corosUploadVariant === queueItem.corosUploadVariant
+        && currentQueueItem.corosOriginalFITSHA256 === queueItem.corosOriginalFITSHA256
+        && (!queueItem.corosUploadVariant || (
+            currentQueueItem.manual === queueItem.manual
+            && currentQueueItem.deliveryMode === queueItem.deliveryMode
+            && currentQueueItem.sendBatchID === queueItem.sendBatchID
+            && currentQueueItem.sendRowID === queueItem.sendRowID
+            && currentQueueItem.destinationPinnedProviderUserID === queueItem.destinationPinnedProviderUserID
+            && currentQueueItem.retryCount === queueItem.retryCount
+            && currentQueueItem.sourceActivityID === queueItem.sourceActivityID
+            && currentOriginal?.path === queueItem.originalFile?.path
+            && currentOriginal?.bucket === queueItem.originalFile?.bucket
+            && currentOriginal?.generation === queueItem.originalFile?.generation
+        ))
         && areEquivalentOptionalStrings(
             currentQueueItem.destinationRestartProviderUserID,
             queueItem.destinationRestartProviderUserID,
@@ -802,6 +854,33 @@ function isSameActivitySyncProviderState(
             expectedQueueItem.destinationUploadContinuation,
         )
         && isSameActivitySyncQueueItem(currentQueueItem, expectedQueueItem);
+}
+
+/** Additional final checks apply only to the non-idempotent fallback POST. */
+async function assertCOROSGenericSendCurrent(item: ActivitySyncQueueItemInterface): Promise<void> {
+    const source = item.sourceServiceName as ServiceNames; // The selected variant requires an automatic route.
+    const [sourceMeta, enabled, pro] = await Promise.all([
+        getServiceConnectionMeta(item.userID, source),
+        isActivitySyncRouteEnabledForUser(item.userID, item.routeId as ActivitySyncRouteId),
+        hasProAccess(item.userID),
+    ]);
+    if (isDisconnectPendingServiceConnection(sourceMeta)) {
+        throw new ProviderPendingDisconnectError(item.userID, source, 'before_coros_generic_post');
+    }
+    if (isServiceUnavailableForSyncConnection(sourceMeta) || !enabled || !pro) {
+        throw new ProviderOperationError({
+            serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init', disposition: 'permanent',
+            code: 'failed-precondition', message: 'Automatic activity delivery is no longer authorized.',
+            dlqContext: 'COROS_ACTIVITY_FALLBACK_AUTHORITY_CHANGED',
+        });
+    }
+    const current = (await item.ref!.get()).data();
+    if (!current || !isSameActivitySyncProviderState(current, item)) {
+        throw new ProviderOperationError({
+            serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init', disposition: 'permanent',
+            code: 'stale-provider-claim', message: 'The COROS fallback claim is no longer current.',
+        });
+    }
 }
 
 class UnclaimedActivitySyncQueueItemError extends Error {
@@ -952,6 +1031,7 @@ function getActivitySyncManualReconciliationState(
     if (
         !queueItem.destinationUploadID
         && !ACTIVITY_SYNC_MANUAL_RECONCILIATION_CONTEXTS.has(`${context || ''}`)
+        && !(queueItem.corosUploadVariant === 'generic_v1' && context === 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE')
     ) {
         return undefined;
     }
@@ -1035,6 +1115,15 @@ async function moveActivitySyncQueueItemToDlqIfCurrent(
     if (result === QueueResult.MovedToDLQ) {
         recordActivityDeliveryCommit(failedQueueItem, 'dead_lettered');
         if (manualReconciliation) recordActivityDeliveryCommit(failedQueueItem, 'manual_reconciliation');
+        if (failedQueueItem.corosUploadVariant === 'generic_v1') {
+            if (isProviderOperationError(error) && isCOROSProcessingFailure(error)
+                && hasMatchingPersistedDestinationUpload(failedQueueItem, error.providerOperationId!, error.providerUserId)) {
+                logCOROSGenericActivityFallback(failedQueueItem.corosSourceFIT, 'rejected');
+            } else {
+                logCOROSGenericActivityFallback(failedQueueItem.corosSourceFIT,
+                    manualReconciliation ? 'reconciliation_required' : 'failed', manualReconciliation ? 'uncertain' : 'other');
+            }
+        }
     }
     return result;
 }
@@ -1046,6 +1135,7 @@ async function increaseActivitySyncRetryCountIfCurrent(
     maxRetryDlqContext?: string,
     retryDispatchMarkerAtMs?: (nextRetryCount: number) => number | null,
     observedProviderPending = false,
+    corosRestartAccount?: string,
 ): Promise<QueueResult.MovedToDLQ | QueueResult.RetryIncremented | QueueResult.Processed | QueueResult.Failed> {
     const manualReconciliation = getActivitySyncManualReconciliationState(queueItem, maxRetryDlqContext);
     // Automatic sends are not pinned at admission. Keep an unaccepted Suunto
@@ -1071,12 +1161,35 @@ async function increaseActivitySyncRetryCountIfCurrent(
         manualReconciliation,
         retryDispatchMarkerAtMs,
         destinationRestartProviderUserID,
+        ...(corosRestartAccount ? { additionalRetryData: {
+            corosUploadVariant: 'generic_v1',
+            destinationUploadID: null,
+            destinationProviderUserID: null,
+            destinationRestartProviderUserID: corosRestartAccount,
+            destinationWorkoutKey: null,
+            destinationInfoCode: null,
+            destinationUploadContinuation: null,
+        } } : {}),
     });
     if (result === QueueResult.MovedToDLQ) {
         recordActivityDeliveryCommit(queueItem, 'dead_lettered');
         if (manualReconciliation) recordActivityDeliveryCommit(queueItem, 'manual_reconciliation');
+        if (queueItem.corosUploadVariant === 'generic_v1') {
+            logCOROSGenericActivityFallback(queueItem.corosSourceFIT,
+                manualReconciliation ? 'reconciliation_required' : 'failed', manualReconciliation ? 'uncertain' : 'other');
+        }
     } else if (result === QueueResult.RetryIncremented) {
         if (destinationRestartProviderUserID) queueItem.destinationRestartProviderUserID = destinationRestartProviderUserID;
+        if (corosRestartAccount) {
+            queueItem.corosUploadVariant = 'generic_v1';
+            queueItem.destinationUploadID = null;
+            queueItem.destinationProviderUserID = null;
+            queueItem.destinationRestartProviderUserID = corosRestartAccount;
+            queueItem.destinationWorkoutKey = undefined;
+            queueItem.destinationInfoCode = undefined;
+            queueItem.destinationUploadContinuation = null;
+            logCOROSGenericActivityFallback(queueItem.corosSourceFIT, 'selected');
+        }
         const quotaWait = queueItem.destinationServiceName === ServiceNames.WahooAPI && !!retryDispatchMarkerAtMs
             && (asErrorLike(error).code === 'resource-exhausted' || asErrorLike(error).statusCode === 429);
         recordActivityDeliveryCommit(queueItem, observedProviderPending || error instanceof ProviderOperationError && isExpectedActivityUploadPending(error) ? 'provider_pending'
@@ -1102,6 +1215,8 @@ function buildUnresolvedDestinationProviderOperationError(
 async function markDestinationProviderOperationInFlight(
     queueItem: ActivitySyncQueueItemInterface,
     expectedWahooWorkoutType: ExpectedWahooWorkoutTypeResolution,
+    corosOriginalDigest?: string | null,
+    corosSourceFIT?: ActivitySyncQueueItemInterface['corosSourceFIT'],
 ): Promise<boolean> {
     if (!queueItem.ref) {
         throw new Error('Destination provider operation cannot start without a queue document reference.');
@@ -1112,6 +1227,11 @@ async function markDestinationProviderOperationInFlight(
         updateData: {
             dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER,
             providerOperationStartedAt,
+            ...(corosOriginalDigest !== undefined ? {
+                corosUploadVariant: corosOriginalDigest ? 'original_v1' : null,
+                corosOriginalFITSHA256: corosOriginalDigest,
+                ...(corosOriginalDigest && corosSourceFIT ? { corosSourceFIT } : {}),
+            } : {}),
             ...(expectedWahooWorkoutType.persistedWorkoutTypeId !== undefined
                 ? { destinationExpectedWorkoutTypeID: expectedWahooWorkoutType.persistedWorkoutTypeId }
                 : {}),
@@ -1124,6 +1244,11 @@ async function markDestinationProviderOperationInFlight(
     }
     queueItem.dispatchedToCloudTask = PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER;
     queueItem.providerOperationStartedAt = providerOperationStartedAt;
+    if (corosOriginalDigest !== undefined) {
+        queueItem.corosUploadVariant = corosOriginalDigest ? 'original_v1' : null;
+        queueItem.corosOriginalFITSHA256 = corosOriginalDigest;
+        if (corosOriginalDigest && corosSourceFIT) queueItem.corosSourceFIT = corosSourceFIT;
+    }
     if (expectedWahooWorkoutType.persistedWorkoutTypeId !== undefined) {
         queueItem.destinationExpectedWorkoutTypeID = expectedWahooWorkoutType.persistedWorkoutTypeId;
     }
@@ -1235,7 +1360,13 @@ async function finalizeActivitySyncQueueItemIfCurrent(
         if (updateResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
             logger.info(`[ActivitySync] Queue item ${queueItem.id} was already advanced or replaced; skipping stale ${actionDescription}.`);
         }
-        if (updateResult === QueueItemUserGuardedUpdateResult.Updated) recordActivityDeliveryCompletion(queueItem, additionalData);
+        if (updateResult === QueueItemUserGuardedUpdateResult.Updated) {
+            recordActivityDeliveryCompletion(queueItem, additionalData);
+            if (queueItem.corosUploadVariant === 'generic_v1' && additionalData.resultStatus === 'success') {
+                logCOROSGenericActivityFallback(queueItem.corosSourceFIT,
+                    additionalData.destinationInfoCode === 'ALREADY_EXISTS' ? 'duplicate' : 'delivered');
+            }
+        }
         return QueueResult.Processed;
     } catch (error) {
         logger.error(`[ActivitySync] Could not complete ${actionDescription} for queue item ${queueItem.id}.`, error);
@@ -1928,10 +2059,20 @@ export async function processActivitySyncQueueItem(
             : undefined;
         // Accepted operations keep their original receipt and status-only resume.
         // New uploads/restarts fingerprint the same converted copy they actually send.
-        const fileBuffer = originalFileBuffer && queueItem.destinationServiceName === ServiceNames.COROSAPI
-            && !hasPersistedDestinationUpload(queueItem)
-            ? prepareCOROSActivityFITUpload(originalFileBuffer)
-            : originalFileBuffer;
+        const freshCOROSSend = queueItem.destinationServiceName === ServiceNames.COROSAPI
+            && !hasPersistedDestinationUpload(queueItem);
+        let fileBuffer = originalFileBuffer;
+        if (freshCOROSSend && originalFileBuffer) {
+            if (queueItem.corosUploadVariant === 'generic_v1') {
+                const generic = isAutomaticCOROSDelivery(queueItem) && queueItem.destinationRestartProviderUserID
+                    && originalFITSHA256(originalFileBuffer) === queueItem.corosOriginalFITSHA256
+                    && createCOROSGenericRetryFIT(originalFileBuffer);
+                if (!generic) throw new Error('The saved original no longer matches the selected COROS fallback.');
+                fileBuffer = generic;
+            } else {
+                fileBuffer = prepareCOROSActivityFITUpload(originalFileBuffer);
+            }
+        }
         if (await shouldSkipQueueWorkForDeletedUser(
             queueItem.userID,
             queueItem.destinationServiceName,
@@ -1948,10 +2089,18 @@ export async function processActivitySyncQueueItem(
         }
 
         const expectedWahooWorkoutType = await ensureExpectedWahooWorkoutTypeBeforeProviderUpload(queueItem);
+        const corosOriginalDigest = freshCOROSSend && queueItem.corosUploadVariant !== 'generic_v1'
+            ? COROS_GENERIC_FALLBACK_SELECTION_ENABLED && isAutomaticCOROSDelivery(queueItem)
+                && corosSourceFIT?.sport != null && originalFileBuffer && fileBuffer === originalFileBuffer
+                ? originalFITSHA256(originalFileBuffer)
+                : queueItem.corosUploadVariant === 'original_v1' ? null : undefined
+            : undefined;
 
         const operationMarked = await markDestinationProviderOperationInFlight(
             queueItem,
             expectedWahooWorkoutType,
+            corosOriginalDigest,
+            corosSourceFIT,
         );
         if (!operationMarked) {
             return QueueResult.AcknowledgedStale;
@@ -2081,6 +2230,10 @@ export async function processActivitySyncQueueItem(
     } catch (error) {
         if (error instanceof UnclaimedActivitySyncQueueItemError) {
             throw error;
+        }
+        if (duringDestinationUpload && queueItem.corosUploadVariant === 'generic_v1'
+            && isProviderOperationError(error) && error.code === 'stale-provider-claim') {
+            return QueueResult.AcknowledgedStale;
         }
 
         // A failed cooldown read/marker write is a task transport failure, not
@@ -2313,7 +2466,8 @@ export async function processActivitySyncQueueItem(
                 queueItem,
                 bulkWriter,
                 routeMeta,
-                queueItem.destinationServiceName,
+                queueItem.corosUploadVariant === 'generic_v1' && error instanceof ProviderPendingDisconnectError
+                    ? error.serviceName : queueItem.destinationServiceName,
                 duringDestinationUpload,
             );
         }
@@ -2330,6 +2484,7 @@ export async function processActivitySyncQueueItem(
         const retryDispatchMarkerAtMs = wahooRateLimitRetryAtMs !== null ? () => wahooRateLimitRetryAtMs : undefined;
 
         if (duringDestinationUpload && isProviderOperationError(actionableError) && actionableError.disposition === 'retryable') {
+            let corosRestartAccount: string | undefined;
             if (actionableError.retryMode === 'resume') {
                 const persistedResumeState = hasPersistedDestinationUpload(queueItem);
                 const providerOperationId = actionableError.providerOperationId
@@ -2424,7 +2579,46 @@ export async function processActivitySyncQueueItem(
                 // At exhaustion retain the failed COROS upload IDs for DLQ reconciliation.
                 const corosRetryExhausted = queueItem.destinationServiceName === ServiceNames.COROSAPI
                     && (queueItem.retryCount || 0) + 1 >= PROVIDER_MAX_RETRY_COUNT;
-                if (!corosRetryExhausted) {
+                if (queueItem.destinationServiceName === ServiceNames.COROSAPI && queueItem.corosUploadVariant
+                    && hasPersistedDestinationUpload(queueItem)) {
+                    const account = queueItem.destinationProviderUserID!;
+                    const exactFailure = isCOROSProcessingFailure(actionableError)
+                        && actionableError.providerOperationId === queueItem.destinationUploadID
+                        && actionableError.providerUserId === account
+                        && (!queueItem.destinationRestartProviderUserID || queueItem.destinationRestartProviderUserID === account)
+                        && (!queueItem.destinationPinnedProviderUserID || queueItem.destinationPinnedProviderUserID === account);
+                    if (!exactFailure || queueItem.corosUploadVariant === 'generic_v1') {
+                        await safelyWriteMetadata(() => setActivitySyncFailedMetadata({ ...routeMeta, error: metadataError }));
+                        return moveActivitySyncQueueItemToDlqIfCurrent(queueItem, normalizedError, bulkWriter, actionableError.dlqContext);
+                    }
+                    if (COROS_GENERIC_FALLBACK_SELECTION_ENABLED && !corosRetryExhausted
+                        && queueItem.corosUploadVariant === 'original_v1' && queueItem.corosOriginalFITSHA256
+                        && isAutomaticCOROSDelivery(queueItem)) {
+                        let original: Buffer;
+                        try {
+                            original = await downloadOriginalFile(queueItem);
+                        } catch (readError) {
+                            const sourceError = new Error('Could not read the recorded original for the COROS fallback.');
+                            if (isStorageObjectMissing(readError)) {
+                                await safelyWriteMetadata(() => setActivitySyncFailedMetadata({ ...routeMeta, error: toActivitySyncMetadataError(sourceError) }));
+                                return moveActivitySyncQueueItemToDlqIfCurrent(queueItem, sourceError, bulkWriter, 'COROS_ACTIVITY_FALLBACK_SOURCE_MISSING');
+                            }
+                            await safelyWriteMetadata(() => setActivitySyncRetryingMetadata({ ...routeMeta, error: toActivitySyncMetadataError(sourceError) }));
+                            const readRetry = await increaseActivitySyncRetryCountIfCurrent(queueItem, sourceError, bulkWriter, 'COROS_ACTIVITY_FALLBACK_SOURCE_UNAVAILABLE');
+                            if (readRetry === QueueResult.MovedToDLQ) {
+                                await safelyWriteMetadata(() => setActivitySyncFailedMetadata({ ...routeMeta, error: toActivitySyncMetadataError(sourceError) }));
+                            }
+                            return readRetry;
+                        }
+                        if (originalFITSHA256(original) !== queueItem.corosOriginalFITSHA256) {
+                            const sourceError = new Error('The saved original no longer matches the failed COROS upload.');
+                            await safelyWriteMetadata(() => setActivitySyncFailedMetadata({ ...routeMeta, error: toActivitySyncMetadataError(sourceError) }));
+                            return moveActivitySyncQueueItemToDlqIfCurrent(queueItem, sourceError, bulkWriter, 'COROS_ACTIVITY_FALLBACK_SOURCE_CHANGED');
+                        }
+                        if (createCOROSGenericRetryFIT(original)) corosRestartAccount = account;
+                    }
+                }
+                if (!corosRestartAccount && !corosRetryExhausted) {
                     const cleared = await clearPendingDestinationUploadForRestart(queueItem);
                     if (!cleared) {
                         return QueueResult.Processed;
@@ -2435,13 +2629,20 @@ export async function processActivitySyncQueueItem(
                 ...routeMeta,
                 error: metadataError,
             }));
+            const genericRateLimit = queueItem.corosUploadVariant === 'generic_v1' && !hasPersistedDestinationUpload(queueItem)
+                && actionableError.operation === 'activity_upload_init' && actionableError.statusCode === 429;
+            const retryStartedAtMs = Date.now();
+            const delayedRetry = corosRestartAccount || genericRateLimit
+                ? (nextRetryCount: number) => retryStartedAtMs + 1000 * getCloudTaskRetryBackoffSeconds(nextRetryCount)
+                : retryDispatchMarkerAtMs;
             const retryResult = await increaseActivitySyncRetryCountIfCurrent(
                 queueItem,
                 normalizedError,
                 bulkWriter,
                 actionableError.dlqContext || 'DESTINATION_PROVIDER_RETRY_EXHAUSTED',
-                retryDispatchMarkerAtMs,
+                delayedRetry,
                 observedProviderPending,
+                corosRestartAccount,
             );
             if (retryResult === QueueResult.MovedToDLQ) {
                 await safelyWriteMetadata(() => setActivitySyncFailedMetadata({

@@ -1,3 +1,4 @@
+import { applyChartExportLegend, type ChartExportSnapshot } from '../../../services/event-chart-export.service';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -63,6 +64,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
   @Input() darkTheme = false;
   @Input() useAnimations = false;
   @Input() isMerge = false;
+  @Input() chartExportEnabled = false;
   @Input() headerActions: TemplateRef<unknown> | null = null;
 
   @ViewChild('chartDiv', { static: true }) chartDiv!: ElementRef<HTMLDivElement>;
@@ -138,8 +140,21 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
     this.chartHost.scheduleResize();
   }
 
-  private buildChartOption(powerSeries: PowerCurveChartSeries[]): ChartOption {
-    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, this.isMobile);
+  readonly captureChartForExport = (): ChartExportSnapshot | null => {
+    const chart = this.chartHost.getChart();
+    if (!chart) return null;
+    const series = this.performanceCurveDataService.buildPowerCurveSeries(this.activities, { isMerge: this.isMerge });
+    if (!series.length) return null;
+    const option = this.buildChartOption(series, false);
+    return {
+      title: 'Power Curve',
+      darkTheme: this.darkTheme,
+      option: applyChartExportLegend(option, chart),
+    };
+  };
+
+  private buildChartOption(powerSeries: PowerCurveChartSeries[], isMobile = this.isMobile): ChartOption {
+    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const textColor = chartStyle.textColor;
     const axisColor = chartStyle.axisColor;
     const axisLabelFontSize = chartStyle.axisLabelFontSize;
@@ -157,12 +172,12 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
     }
 
     const singleActivity = powerSeries.length <= 1;
-    const maxSymbolPoints = this.isMobile ? 140 : 240;
+    const maxSymbolPoints = isMobile ? 140 : 240;
     const powerPoints = powerSeries.flatMap((seriesEntry) => seriesEntry.points);
     const xDurations = [...new Set(powerPoints.map((point) => point.duration))]
       .sort((left, right) => left - right);
     const visibleDurationLabels = buildPowerCurveVisibleDurationLabelSet(xDurations, {
-      isMobile: this.isMobile,
+      isMobile: isMobile,
       chartWidth: this.chartDiv?.nativeElement?.clientWidth ?? 0,
     });
     const powerValues = powerPoints.map((point) => point.power);
@@ -195,7 +210,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
         }),
         showSymbol: seriesEntry.points.length <= maxSymbolPoints,
         symbol: 'circle',
-        symbolSize: this.isMobile ? 4.5 : 5.5,
+        symbolSize: isMobile ? 4.5 : 5.5,
         smooth: powerSeries.length > 1 ? 0.16 : 0.24,
         clip: false,
         lineStyle: {
@@ -214,7 +229,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
       if (markerData.length > 0) {
         lineSeries['markPoint'] = {
           symbol: 'circle',
-          symbolSize: this.isMobile ? 8 : 10,
+          symbolSize: isMobile ? 8 : 10,
           itemStyle: {
             color: '#ffffff',
             borderColor: baseColor,
@@ -224,7 +239,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
             show: true,
             formatter: (params: { data?: { label?: string } }) => `${params.data?.label ?? ''}`,
             color: textColor,
-            fontSize: this.isMobile ? 10 : 11,
+            fontSize: isMobile ? 10 : 11,
             fontWeight: 600,
             offset: [0, -12],
           },
@@ -250,14 +265,14 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
         textStyle: {
           color: textColor,
           fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
-          fontSize: this.isMobile ? 12 : 13,
+          fontSize: isMobile ? 12 : 13,
         },
       },
       grid: {
         left: 0,
         right: 0,
         top: singleActivity ? 0 : 18,
-        bottom: this.isMobile ? 14 : 8,
+        bottom: isMobile ? 14 : 8,
         outerBoundsMode: 'same',
         outerBoundsContain: 'axisLabel',
       },
@@ -273,12 +288,12 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
         axisLabel: {
           interval: 0,
           hideOverlap: true,
-          rotate: this.isMobile ? 58 : 42,
+          rotate: isMobile ? 58 : 42,
           fontSize: axisLabelFontSize,
           color: textColor,
           formatter: (value: string | number) => {
             const duration = toFiniteEventEChartsNumber(value) ?? 0;
-            if (this.isMobile && !visibleDurationLabels.has(duration)) {
+            if (isMobile && !visibleDurationLabels.has(duration)) {
               return '';
             }
             return formatPowerCurveDurationLabel(duration);
@@ -291,7 +306,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
         max: powerMax,
         name: 'Power (W)',
         nameLocation: 'middle',
-        nameGap: this.isMobile ? 36 : 44,
+        nameGap: isMobile ? 36 : 44,
         nameTextStyle: {
           color: textColor,
           fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
@@ -308,10 +323,10 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
         },
       },
       tooltip: {
-        trigger: this.isMobile ? 'axis' : 'item',
-        triggerOn: resolveEChartsTooltipTriggerOn(true, this.isMobile),
-        alwaysShowContent: this.isMobile,
-        axisPointer: this.isMobile
+        trigger: isMobile ? 'axis' : 'item',
+        triggerOn: resolveEChartsTooltipTriggerOn(true, isMobile),
+        alwaysShowContent: isMobile,
+        axisPointer: isMobile
           ? {
             type: 'line',
             snap: true,
@@ -327,7 +342,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
           }
           : undefined,
         renderMode: 'html',
-        ...resolveEChartsTooltipSurfaceConfig(this.isMobile),
+        ...resolveEChartsTooltipSurfaceConfig(isMobile),
         extraCssText: tooltipExtraCssText,
         backgroundColor: chartStyle.tooltipBackgroundColor,
         borderColor: chartStyle.tooltipBorderColor,

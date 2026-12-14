@@ -76,7 +76,7 @@
     "colours": 0
   },
   "src/app/components/assistant/assistant-page.component.scss": {
-    "tokens": 50,
+    "tokens": 47,
     "colours": 0
   },
   "src/app/components/assistant/assistant-visual-detail.component.scss": {
@@ -440,7 +440,7 @@
     "colours": 0
   },
   "src/app/components/services/services.component.scss": {
-    "tokens": 51,
+    "tokens": 49,
     "colours": 0
   },
   "src/app/components/shared/activity-filter-picker/activity-filter-picker.component.scss": {

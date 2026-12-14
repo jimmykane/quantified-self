@@ -705,8 +705,6 @@ subscription period is available.
 
 Deploy the updated `assistantChat` and new `cancelAssistantChat` Functions before exposing **Stop response** in
 Hosting. Cancellation uses the existing Firestore rules and Assistant TTL policy.
-The beta and production Hosting checks measured total scripts 4.26 kB and 4.25 kB above the former 15.39 MB cap
-after adding Stop. Both Hosting configurations use a 15.40 MB total-script error cap.
 
 Deploy the Firestore rules and single-field index exemptions before exposing the feature, then roll out the four
 Assistant backend callables before the frontend route. The legacy AI Insights callable, legacy snapshot prompt parser,

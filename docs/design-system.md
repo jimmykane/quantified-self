@@ -170,6 +170,17 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
    Mock it up in the design-system artifact first.
 
+## Page layout: focused pages
+
+Settings, Connections (`/services`) and Assistant use one centred column, `--qs-page-width-focused` (800px), with 24px (`--space-6`) top spacing and the shared page title style: `--mat-sys-headline-small`, weight 600, line height 1.2, matching `<app-page-header>`. Before this, the three pages used 800, 760 and 920px columns and 24, 32 and 28px titles, so the title jumped between them.
+
+- Settings uses `<app-page-header>` directly.
+- Connections keeps its own header element because its subtitle is long and `<app-page-header>` keeps subtitles on one line, but it copies the same title and subtitle styles.
+- Assistant keeps its header row with actions; only the column width, top spacing and title size changed.
+- Workspace pages (Training, Activities, Calendar, Dashboard) already share the `qs-workspace-page` shell and are unchanged. Public pages (Help, Integrations, Tools) are a separate decision.
+
+New focused pages should use `max-width: var(--qs-page-width-focused); margin: 0 auto;` and `<app-page-header>`.
+
 ## Known contrast gaps (kept as-is for now)
 
 - White on `--qs-theme-primary` in light (#2196f3) is 3.1:1. That passes only for large or bold text.

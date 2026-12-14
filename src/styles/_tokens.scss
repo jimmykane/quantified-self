@@ -33,6 +33,9 @@
   --motion-duration-medium: 200ms;
   --motion-easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
 
+  /* Page widths. Focused pages (Settings, Connections, Assistant) share one centred column. */
+  --qs-page-width-focused: 800px;
+
   /* Elevation beyond the flat card and overlay tokens in _panels.scss */
   --qs-header-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 

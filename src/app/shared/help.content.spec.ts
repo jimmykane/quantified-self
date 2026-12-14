@@ -2503,7 +2503,9 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('**Settings → Charts → Event chart line continuity**');
     expect(gettingStartedSection?.content).toContain('missing measurements stay missing in tooltips and statistics');
     expect(gettingStartedSection?.content).toContain('Power **3s** still requires complete sample windows');
-    expect(gettingStartedSection?.content).toContain('Right-clicking an event chart copies a themed image of the full chart panel');
+    expect(gettingStartedSection?.content).toContain('Use **Copy chart** in an Event Details chart header to copy a high-resolution PNG');
+    expect(gettingStartedSection?.content).toContain('you can also right-click an activity chart');
+    expect(gettingStartedSection?.content).toContain('**Download PNG**, **Download SVG**, and **Share PNG**');
     expect(gettingStartedSection?.content).toContain('**Show Swim Lengths** chart option');
     expect(gettingStartedSection?.content).toContain('**Swim / rest timeline**');
     expect(gettingStartedSection?.content).toContain('**Show in charts**');
@@ -2908,6 +2910,8 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('older saved activities can still be sent');
     expect(serviceConnectionsSection?.content).toContain('COROS FIT activity uploads in Services are asynchronous and use per-file status');
     expect(serviceConnectionsSection?.content).toContain('Background activity delivery retries a confirmed COROS processing failure');
+    expect(serviceConnectionsSection?.content).toContain('Automatic sync may retry an eligible single-session activity once as **Generic**');
+    expect(serviceConnectionsSection?.content).toContain('This fallback does not apply to manual sends or direct uploads');
     expect(serviceConnectionsSection?.content).toContain('Pending uploads are checked without sending the file again');
     expect(serviceConnectionsSection?.content).toContain('An explicit unsupported-file rejection is not retried');
     expect(serviceConnectionsSection?.content).toContain('short provider upload pacing');
