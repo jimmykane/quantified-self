@@ -1,4 +1,5 @@
-import { ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
+import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY } from '../shared/activity-identity-conflict';
+import { syntheticProviderFit, syntheticProviderTcx } from '../../test-utils/provider-summary-recording';
 import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -740,7 +741,8 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 expect.any(Object),
                 undefined,
                 undefined,
-                undefined
+                undefined,
+                { identityConflictSource: { bytes: expect.any(ArrayBuffer), format: 'fit' } },
             );
             expect(mockResolveProviderImportEventID).toHaveBeenCalledWith({
                 userID: firebaseUserID,
@@ -1436,6 +1438,36 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             expect(mockUploadDebugFile).not.toHaveBeenCalled();
             expect(mockIncreaseRetryCountForQueueItem).not.toHaveBeenCalled();
         });
+
+        it.each([['FIT', 'fit'], ['TCX', 'tcx'], ['GPX', 'fit']] as const)(
+            'hands off the exact %s download as %s on a qualified identity conflict', async (fileType, format) => {
+                const bytes = format === 'fit' ? syntheticProviderFit() : syntheticProviderTcx();
+                const { EventImporterGPX, EventImporterTCX } = await import('@sports-alliance/sports-lib');
+                queueItem.activityFileType = fileType;
+                queueItem.firebaseUserID = firebaseUserID;
+                if (fileType === 'GPX') {
+                    vi.mocked(EventImporterGPX.getFromString).mockRejectedValueOnce(new Error('Invalid GPX'));
+                    mockRequestGet.mockResolvedValueOnce(Buffer.from('<gpx/>')).mockResolvedValueOnce(bytes);
+                } else {
+                    mockRequestGet.mockResolvedValueOnce(bytes);
+                }
+                if (fileType === 'TCX') vi.mocked(EventImporterTCX.getFromXML).mockResolvedValueOnce({
+                    startDate: new Date('2023-11-14T22:13:20.000Z'),
+                } as Awaited<ReturnType<typeof EventImporterTCX.getFromXML>>);
+                const error = new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY);
+                mockSetEvent.mockRejectedValueOnce(error);
+                await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe('MOVED_TO_DLQ');
+                expect(mockSetEvent.mock.calls[0][8]).toEqual({ identityConflictSource: { bytes, format } });
+                expect(mockMoveToDeadLetterQueue).toHaveBeenCalledExactlyOnceWith(queueItem, error, undefined, error.code,
+                    expect.objectContaining({ fields: expect.objectContaining({ reviewReason: POSSIBLE_DUPLICATE_SUMMARY, reviewCaptureFormat: format }) }),
+                    expect.any(Function));
+                const matches = mockMoveToDeadLetterQueue.mock.calls[0][5];
+                expect(matches(queueItem)).toBe(true);
+                expect(() => matches({ ...queueItem, callbackURL: 'https://example.invalid/replacement' }))
+                    .toThrow('Garmin queue payload changed during identity review.');
+                expect(mockUploadDebugFile).not.toHaveBeenCalled();
+                expect(mockEnqueueActivitySyncJobsForImportedEvent).not.toHaveBeenCalled();
+            });
 
         it.each(['PROCESSED', 'FAILED'])('uses the guarded FIT-copy outcome %s without a second terminal write', async outcome => {
             mockSetEvent.mockRejectedValueOnce(new ActivityIdentityConflictError());

@@ -280,3 +280,15 @@ HTTP delivery or error log. The fixed failure context is diagnostic only; no ide
 error is added as a metric label. Existing actionable backlog-age, worker/dispatch failure and unknown-telemetry
 checks remain applicable. No monitoring resources, retry schedules or probes change. A review conflict preserves the
 saved recording and Training controls; inspect the authorized originals before any separately approved recovery.
+
+`possible_duplicate_summary` uses that same committed outcome and alert coverage across all four providers.
+The reason and the capture reference live in the existing admin-only failed job. The fixed error text appears in
+the existing Queue Monitor error grouping. The follow-up debug upload can fail independently of the committed
+outcome. Its warning contains fixed text and the existing import metric filters ignore it. No provider payload,
+capture reference, filename or credential enters telemetry. See the [provider capture procedure](provider-integration-guide.md#possible-duplicate-workout-summaries).
+
+Local verification covers the shared source test, the four worker paths, concurrent dead letters and the capture
+authorization and create-if-absent storage checks. Help, public imports, Training and MCP contracts keep their
+existing behavior. Live checks after a separately approved `processWorkoutTask` deployment include the next
+naturally occurring qualified conflict, its committed outcome, and authorized readback of capture metadata and
+the debug bucket's retention policy.

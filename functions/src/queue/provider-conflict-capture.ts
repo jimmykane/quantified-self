@@ -1,0 +1,90 @@
+import { randomUUID } from 'node:crypto';
+import * as admin from 'firebase-admin';
+import * as logger from 'firebase-functions/logger';
+import type { ServiceNames } from '@sports-alliance/sports-lib';
+import { isServiceUnavailableForSyncConnection } from '../../../shared/service-connection';
+import { assertHistoryWrite } from '../connection-history/context';
+import { saveDebugCaptureIfAbsent } from '../debug-utils';
+import { isServiceDisconnectPendingData } from '../service-disconnect-pending-state';
+import { getServiceTokenRootDocumentRef } from '../service-token-store';
+import { POSSIBLE_DUPLICATE_SUMMARY, POSSIBLE_DUPLICATE_SUMMARY_MESSAGE, type ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
+import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
+import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
+import { doesOAuthCredentialGenerationAuthorizeToken } from '../token-refresh-coordinator';
+import type { QueueItemInterface } from './queue-item.interface';
+
+type CaptureAuthorization = (transaction: admin.firestore.Transaction) => Promise<boolean>;
+
+export interface ProviderConflictReview {
+  uid: string;
+  fields: {
+    error: typeof POSSIBLE_DUPLICATE_SUMMARY_MESSAGE;
+    reviewReason: typeof POSSIBLE_DUPLICATE_SUMMARY;
+    reviewCaptureId: string;
+    reviewCaptureFormat: ProviderWorkoutConflictSource['format'];
+  };
+  capture(queueRef: admin.firestore.DocumentReference, failedRef: admin.firestore.DocumentReference): Promise<void>;
+}
+
+export function createProviderConflictReview(
+  error: ActivityIdentityConflictError, source: ProviderWorkoutConflictSource | undefined,
+  queueItem: QueueItemInterface, uid: string, authorize: CaptureAuthorization,
+): ProviderConflictReview | undefined {
+  // An unpinned legacy job can resolve through more than one local account.
+  if (error.reviewReason !== POSSIBLE_DUPLICATE_SUMMARY || !source || !uid || queueItem.firebaseUserID !== uid) return;
+  const captureId = randomUUID();
+  return {
+    uid,
+    fields: {
+      error: POSSIBLE_DUPLICATE_SUMMARY_MESSAGE,
+      reviewReason: POSSIBLE_DUPLICATE_SUMMARY,
+      reviewCaptureId: captureId,
+      reviewCaptureFormat: source.format,
+    },
+    async capture(queueRef, failedRef) {
+      try {
+        const db = admin.firestore();
+        const authorized = await db.runTransaction(async transaction => {
+          await assertHistoryWrite(transaction);
+          const deletion = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
+          if (deletion.shouldSkip) return false;
+          const [live, failed] = await transaction.getAll(queueRef, failedRef);
+          const data = failed.data();
+          return !live.exists && data?.firebaseUserID === uid
+            && data.originalCollection === queueRef.parent.id && data.context === error.code
+            && data.reviewCaptureId === captureId && data.reviewReason === POSSIBLE_DUPLICATE_SUMMARY
+            && data.reviewCaptureFormat === source.format && await authorize(transaction);
+        });
+        if (authorized) {
+          await saveDebugCaptureIfAbsent(`activityIdentityConflict/${captureId}.${source.format}`, source.bytes, uid);
+        }
+      } catch {
+        // The committed failed job remains reviewable even if authorization or Storage fails.
+        try { logger.warn('[DebugUpload] Provider identity conflict capture unavailable.'); } catch { /* Best effort. */ }
+      }
+    },
+  };
+}
+
+/** Recheck the exact token used by a Garmin, Suunto, or COROS download. */
+export function authorizeProviderConflictToken(
+  uid: string, service: ServiceNames, providerUserId: string, providerIdField: 'userID' | 'userName' | 'openId',
+  usedToken: admin.firestore.QueryDocumentSnapshot,
+): CaptureAuthorization {
+  return async transaction => {
+    const rootRef = getServiceTokenRootDocumentRef(uid, service);
+    if (usedToken.ref.parent.path !== rootRef.collection('tokens').path) return false;
+    const metaRef = rootRef.firestore.doc(`users/${uid}/meta/${service}`);
+    const [root, token, meta] = await transaction.getAll(rootRef, usedToken.ref, metaRef);
+    const data = token.data();
+    const connection = meta.data();
+    const original = usedToken.data();
+    return !!data && data.serviceName === service && data[providerIdField] === providerUserId
+      && !isServiceUnavailableForSyncConnection(connection) && !isServiceDisconnectPendingData(root.data())
+      && (!connection?.providerUserId || connection.providerUserId === providerUserId)
+      && doesOAuthCredentialGenerationAuthorizeToken(root.data(), data.tokenCredentialGeneration)
+      && data.tokenCredentialGeneration === original.tokenCredentialGeneration
+      && ((typeof data.tokenCredentialGeneration === 'string' && data.tokenCredentialGeneration.trim().length > 0)
+        || (Number.isFinite(data.dateCreated) && data.dateCreated === original.dateCreated));
+  };
+}
