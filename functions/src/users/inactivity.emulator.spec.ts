@@ -139,6 +139,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
             state: 'warned', generation: accepted.generation, mailId: accepted.mailId, billingRevision: accepted.billingRevision,
             acceptedAt: accepted.acceptedAt, deleteAfter: accepted.deleteAfter,
         });
+        expect(await process()).toBe('waiting');
         const mail = await db.collection('mail').where('uid', '==', uid).get();
         expect(mail.docs.map(doc => doc.get('template.name')).sort()).toEqual([INACTIVITY_REMINDER_TEMPLATE, INACTIVITY_TEMPLATE]);
         now = accepted.deleteAfter.toMillis() - 1;
@@ -163,6 +164,41 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(await process()).toBe('cancelled');
         expect((await episode.get()).get('reminderMailId')).toBeUndefined();
         expect((await config().get()).get('warnings')).toBe(1);
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+    });
+    it.each([
+        ['legacy', 'reminder'],
+        ['current', 'reminder'],
+        ['legacy', 'deletion'],
+        ['current', 'deletion'],
+    ] as const)('rechecks changed billing evidence for a %s notice before %s', async (format, action) => {
+        if (action === 'reminder') await reminderWindow(); else await dueWarning();
+        const episode = inactivityRef(db, uid);
+        const marker = db.doc(`userDeletionTombstones/${uid}`);
+        if (format === 'legacy') await episode.update({ billingRevision: billingFingerprintFixture([null, null]) });
+        const warning = (await episode.get()).data()!;
+        // An expired grant changes the fingerprint without changing current eligibility.
+        const recordGrant = () => db.doc(`users/${uid}/system/status`).set({ complimentaryProUntil: now - 1 });
+        if (action === 'reminder') {
+            stripe.customers.list.mockImplementationOnce(async () => {
+                await recordGrant();
+                return { data: [], has_more: false };
+            });
+            expect(await process()).toBe('skipped');
+            expect((await episode.get()).data()).toMatchObject({ state: 'warned', deleteAfter: warning.deleteAfter });
+        } else {
+            auth.getUser.mockImplementation(async () => {
+                if ((await marker.get()).get('authDeleteStatus') === 'prepared') await recordGrant();
+                return authUser;
+            });
+        }
+        expect(await process()).toBe('cancelled');
+        expect((await readInactivityBilling(db, uid, now)).eligible).toBe(true);
+        expect((await episode.get()).data()).toMatchObject({
+            state: 'cancelled', generation: warning.generation, deleteAfter: warning.deleteAfter,
+        });
+        expect((await db.collection('mail').where('uid', '==', uid).get()).size).toBe(1);
+        expect((await marker.get()).exists).toBe(false);
         expect(auth.deleteUser).not.toHaveBeenCalled();
     });
     it('holds active or malformed complimentary Pro grants and permits a fresh warning at expiry', async () => {
