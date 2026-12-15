@@ -38,6 +38,7 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 
 Use the [maintainer workflows](docs/agent-workflows.md) and check the [Git and release effects](docs/agent-workflows.md#git-and-release-effects) before a base-branch or release action. A push or merge into `develop` can deploy beta Hosting, and one into `main` can deploy production Hosting. Confirm explicit approval for the affected Hosting target before the Git action.
 
+- Before every commit, run `npm run lint:anti-slop` from the repository root. Fix findings in your changes and rerun the check. See [anti-slop checks](docs/ci-testing.md#anti-slop-checks) for setup and scope.
 - After verified implementation changes, stage only this task's paths and create an unsigned commit (`git commit --no-gpg-sign`) unless signing is requested. Use the dominant intent prefix `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, or `docs:`.
 - For requested fixes on a worktree branch with an open PR, push the verified commits to that PR branch, update its verification notes as needed, and confirm the remote PR head matches. Honor an explicit instruction against pushing. Otherwise, a push needs an explicit request. Force-pushes, merges and base-branch pushes need separate authorization from routine same-PR follow-through.
 - Add newly created issues, epics and subissues to the **Quantified Self IO** GitHub Project (user `jimmykane`, project 2) and verify membership. Preserve existing status unless the user or agreed workflow authorizes changing it.
