@@ -19,8 +19,8 @@ const pages = {
     description: 'Search read-only MCP tools for activities, routes, sleep and training. Check the permissions each tool needs and try examples in the playground.',
   },
   docs: {
-    title: 'Connect an MCP client and chart workout data | Quantified Self',
-    description: 'Connect a client to Quantified Self over Streamable HTTP, request OAuth permissions and plot heart rate and power from a sample workout in JavaScript.',
+    title: 'Chart workout data with MCP | Quantified Self',
+    description: 'Plot heart rate and power from a sample workout using MCP and JavaScript. Try the public playground or request an invitation for production access.',
   },
 };
 

@@ -375,45 +375,41 @@
             <header>
               <h1>Developer quickstart</h1>
               <p class="lede">
-                Connect an MCP client, select a workout and plot heart rate and power in your application.
+                Use the public playground to plot heart rate and power from a sample workout. No account required.
               </p>
-              <a class="btn primary" href="#playground" data-preset="chart">Try the sample</a>
+              <a class="btn outline" href="#playground" data-preset="chart">Try the sample</a>
             </header>
             <section class="guide-step">
-              <h2>1. Connect your client</h2>
+              <h2>Production access</h2>
               <div>
                 <p>
-                  Use Streamable HTTP with the following resource URL. The server accepts MCP requests over
-                  HTTP POST and returns JSON.
+                  Partner integrations are available by invitation only. We share connection details and
+                  setup instructions with approved teams during onboarding.
                 </p>
-                <button class="endpoint" data-copy="endpoint" aria-label="Copy MCP endpoint">
-                  <code>https://quantified-self.io/mcp</code><i>content_copy</i>
-                </button>
-                <p>
-                  For your own client, publish an HTTPS Client ID Metadata Document with the redirect URLs
-                  your application uses. Discover the authorization server through
-                  <code>/.well-known/oauth-protected-resource/mcp</code> on the same origin.
-                </p>
+                <a
+                  class="btn primary"
+                  href="mailto:contact@quantified-self.io?subject=Invitation%20request%20for%20the%20MCP%20partner%20pilot"
+                  >Request an invite <i>north_east</i></a
+                >
               </div>
             </section>
             <section class="guide-step">
-              <h2>2. Ask for permission</h2>
+              <h2>1. Check permissions</h2>
               <div>
                 <p>
-                  Use the OAuth authorization code flow with PKCE S256. Set <code>resource</code> to the exact
-                  MCP URL above. Request <code>activity-details:read</code> for this example. The athlete
-                  signs in to Quantified Self and chooses what to share.
+                  This example requires <code>activity-details:read</code>. In the playground, use
+                  Permissions to see what happens when you remove that permission.
                 </p>
                 <p>
-                  After exchanging the code, use the access token with your MCP client and check
-                  <code>tools/list</code>. If a permission is missing, explain which feature needs it and let
-                  the athlete decide whether to reconnect.
+                  In production, each athlete chooses what to share. Check <code>tools/list</code> for
+                  available tools. If a permission is missing, explain which feature needs it and let the
+                  athlete decide whether to reconnect.
                 </p>
                 <button class="link" data-privacy>Review permissions</button>
               </div>
             </section>
             <section class="guide-step">
-              <h2>3. Request a series</h2>
+              <h2>2. Request a series</h2>
               <div>
                 <p>
                   Call <code>list_activities</code> and select a workout. Use
@@ -436,7 +432,7 @@
               </div>
             </section>
             <section class="guide-step">
-              <h2>4. Draw the chart</h2>
+              <h2>3. Draw the chart</h2>
               <div>
                 <p>
                   Quantified Self returns data. Your client controls the chart. For each series, pair each
@@ -470,19 +466,15 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
               </div>
             </section>
             <section class="guide-step">
-              <h2>5. Handle disconnection</h2>
+              <h2>4. Handle disconnection</h2>
               <div>
                 <p>
                   Athletes can revoke access under Connections → MCP. When someone disconnects in your
-                  application, call <code>/oauth/revoke</code> from your server and stop requests for that
-                  connection. A new connection requires fresh consent.
+                  application, revoke the grant and stop requests for that connection. A new connection
+                  requires fresh consent.
                 </p>
-                <a
-                  class="link"
-                  href="https://github.com/jimmykane/quantified-self/blob/develop/docs/mcp-server.md"
-                  rel="noopener noreferrer"
-                  target="_blank"
-                  >Full server reference <i>north_east</i></a
+                <a class="link" href="#partners" data-concept="partners"
+                  >Partner integration <i>arrow_forward</i></a
                 >
               </div>
             </section>

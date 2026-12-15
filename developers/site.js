@@ -176,12 +176,12 @@ function stage(n) {
     {
       rows: [
         [
-          'Register the client',
-          'Publish your client metadata and redirect URIs over HTTPS.',
-          'Validate the client metadata and the requested redirect URI.',
+          'Partner onboarding',
+          'Request an invitation and describe the data your product needs.',
+          'Share connection details and setup instructions with approved teams.',
         ],
         [
-          'Request access',
+          'Request user consent',
           'Start OAuth with PKCE and request the scopes your integration needs.',
           'Show the user which data your application wants to read.',
         ],
@@ -226,7 +226,7 @@ function stage(n) {
         ],
         [
           'Invalidate access',
-          'Revoke the current grant via <code>/oauth/revoke</code> when disconnecting in your product.',
+          'Revoke the current grant when a user disconnects in your product.',
           'Reject new requests that use revoked credentials. Other clients keep their own grants.',
         ],
         [
@@ -347,9 +347,6 @@ async function copy(which) {
   let str;
 
   switch (which) {
-    case 'endpoint':
-      str = 'https://quantified-self.io/mcp';
-      break;
     case 'example':
       str = exampleJson;
       break;
@@ -371,10 +368,10 @@ async function copy(which) {
 
   try {
     await navigator.clipboard.writeText(str);
-    notify(which === 'endpoint' ? 'Endpoint copied' : which === 'mapping' ? 'Code copied' : 'JSON copied');
+    notify(which === 'mapping' ? 'Code copied' : 'JSON copied');
   } catch {
     dialog(
-      which === 'endpoint' ? 'Copy endpoint' : 'Copy sample',
+      'Copy sample',
       '<p>Copy this selection using your browser.</p><textarea id="select-copy" readonly aria-label="Text to copy"></textarea>',
     );
     $('#select-copy').value = str;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -23,6 +23,12 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
   t.after(() => rmSync(output, { recursive: true, force: true }));
   buildDevelopers(output);
   const read = file => readFileSync(join(output, file), 'utf8');
+
+  // Inactive views ship in templates and copy actions live in the JavaScript.
+  for (const file of readdirSync(output).filter(name => /\.(html|js)$/.test(name))) {
+    assert.doesNotMatch(read(file), /quantified-self\.io\/mcp|oauth-protected-resource\/mcp|docs\/mcp-server\.md/, file);
+  }
+
   const urls = ['/', '/playground', '/partners', '/catalog', '/docs'].map(path => origin + path);
   const sitemap = new JSDOM(read('sitemap.xml'), { contentType: 'text/xml' });
   t.after(() => sitemap.window.close());
@@ -64,6 +70,13 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
 
     if (path === 'playground') assert.ok(get('#table:not([hidden]) tr'));
 
+    if (path === 'docs') {
+      assert.match(description, /invitation.*production access/i);
+      assert.match(get('#docs').textContent, /by invitation only/);
+      assert.equal(get('[data-copy="endpoint"]'), null);
+      assert.equal(get('#docs [data-preset="chart"]').href, origin + '/playground');
+    }
+
     window.close();
   }
 
@@ -104,10 +117,23 @@ test('partner invitations open email while the playground stays public', t => {
   assert.equal(invite.pathname, address);
   assert.match(invite.searchParams.get('subject'), /invitation.*MCP partner pilot/i);
   assert.equal(get('#partners .actions a[href*="subject="]').href, invite.href);
+  assert.equal(get('#docs a[href^="mailto:"]').href, invite.href);
   assert.equal(get('#partners .actions a.link').textContent, address);
   assert.equal(get('.bar a[href^="mailto:"]').href, 'mailto:' + address);
 
   get('#platform .actions [data-concept="playground"]').click();
+  assert.equal(get('#playground').hidden, false);
+  assert.equal(get('#run').disabled, false);
+});
+
+test('the quickstart offers a public sample and explains partner approval separately from athlete consent', t => {
+  const get = portalPage(t, 'docs');
+  get('#docs [data-concept="partners"]').click();
+  get('#partners [data-stage="0"]').click();
+  assert.match(get('#stage').textContent, /approved teams/);
+  assert.match(get('#stage').textContent, /Each user approves/);
+  get('.navlinks [data-concept="docs"]').click();
+  get('#docs [data-preset="chart"]').click();
   assert.equal(get('#playground').hidden, false);
   assert.equal(get('#run').disabled, false);
 });

@@ -1029,8 +1029,7 @@ a.link:hover {
   text-underline-offset: 4px;
   text-decoration-color: currentColor;
 }
-.icon i,
-.endpoint i {
+.icon i {
   color: var(--dim);
 }
 h1,
@@ -1136,21 +1135,6 @@ footer button {
 .intro .actions .link {
   font-size: 14px;
   color: var(--ink);
-}
-.endpoint {
-  margin-top: 24px;
-  gap: 10px;
-  min-height: 32px;
-  color: var(--muted);
-}
-.endpoint code {
-  font-size: 13px;
-}
-.endpoint i {
-  font-size: 15px;
-}
-.endpoint:hover {
-  color: var(--active);
 }
 .specimen {
   --pad: 22px;
@@ -1587,9 +1571,6 @@ dialog .actions {
   }
   .intro .actions {
     gap: 22px;
-  }
-  .endpoint {
-    margin-top: 12px;
   }
   .coverage {
     padding: 32px 0;
@@ -2203,14 +2184,6 @@ footer a:hover,
 .guide-step p + p {
   margin-top: 14px;
 }
-.guide-step .endpoint {
-  margin: 12px 0 14px;
-  padding: 0 12px;
-  min-height: 40px;
-  background: var(--base);
-  color: var(--ink);
-  max-width: 100%;
-}
 .guide-step .link {
   margin-top: 8px;
   text-decoration: underline;
@@ -2371,13 +2344,6 @@ footer a:hover,
     --pad: 12px;
   }
   .code-example pre {
-    font-size: 12px;
-  }
-  .guide-step .endpoint {
-    padding: 0 8px;
-    gap: 8px;
-  }
-  .guide-step .endpoint code {
     font-size: 12px;
   }
   .inventory tbody th code {

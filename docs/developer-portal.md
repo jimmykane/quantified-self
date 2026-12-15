@@ -4,10 +4,12 @@
 [public MCP endpoint](mcp-server.md) stay on `quantified-self.io`. The portal serves static HTML at
 `/`, `/playground`, `/partners`, `/catalog` and `/docs`. Old links such as `/#docs` still work through
 client-side navigation. There are no server rewrites, login or API calls.
-The partner pilot is invite only. The playground, catalog and docs stay public. **Request an invite**
-opens an email draft to `contact@quantified-self.io` with a pilot-specific subject. The Partners page
-also shows the address for visitors who use webmail. The portal does not collect applications or
-change MCP authorization.
+The playground, catalog and sample code are public. Production partner access is by invitation.
+Share connection details and setup instructions with approved teams during onboarding. Keep the
+consumer endpoint and setup links out of the portal, including its client scripts and search metadata.
+**Request an invite** opens an email draft to `contact@quantified-self.io` with a pilot-specific subject.
+The Partners page also shows the address for visitors who use webmail. This invitation flow does
+not enforce access on the MCP server or change the permissions each athlete grants.
 
 ## Local verification
 
