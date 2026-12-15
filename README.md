@@ -185,6 +185,7 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Frontend tests in watch mode | `npm test` | Keeps Vitest running |
 | Frontend coverage | `npm run test-coverage` | Writes the coverage report locally |
 | Frontend lint | `npm run lint` | Angular ESLint |
+| [Anti-slop](docs/ci-testing.md#anti-slop-checks) | `npm run lint:anti-slop` | New and changed JavaScript and TypeScript across the repository, plus the full developer portal |
 | Firestore and Storage Rules tests | `npm run test:rules` | Uses the isolated `demo-test` emulator project |
 | Local browser smoke | `npm run test:e2e:web` | [Synthetic sign-in, GPX upload, and tag persistence](docs/ci-testing.md#local-browser-smoke) |
 | Frontend build | `npm run build` | Compiles with authenticated public Firestore snapshots |
@@ -307,6 +308,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [MCP-backed built-in Assistant](docs/assistant.md)
 - [Activity Calendar architecture and maintenance](docs/activity-calendar.md)
 - [MCP server](docs/mcp-server.md)
+- [Developer portal and static Hosting](docs/developer-portal.md)
 - [Event merge idempotency and recovery](docs/event-merge-idempotency.md)
 - [Pricing and usage limits](docs/PRICING_AND_LIMITS.md)
 

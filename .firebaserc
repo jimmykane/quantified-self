@@ -10,6 +10,9 @@
         ],
         "beta": [
           "quantified-self-io-beta"
+        ],
+        "developers": [
+          "quantified-self-io-developers"
         ]
       },
       "storage": {
@@ -19,6 +22,11 @@
       }
     },
     "demo-test": {
+      "hosting": {
+        "developers": [
+          "demo-test-developers"
+        ]
+      },
       "storage": {
         "production": [
           "demo-test.appspot.com"
