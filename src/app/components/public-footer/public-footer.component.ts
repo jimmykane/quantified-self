@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { AppHapticsService } from '../../services/app.haptics.service';
 import { QUANTIFIED_SELF_OPERATOR } from '../../shared/company-contact';
 import {
   QUANTIFIED_SELF_LICENSE_ID,
@@ -16,6 +17,7 @@ import { QUANTIFIED_SELF_STATUS_PAGE_URL } from '../../shared/status-page-url';
   standalone: false,
 })
 export class PublicFooterComponent {
+  private readonly haptics = inject(AppHapticsService);
   public readonly currentYear = new Date().getFullYear();
   public readonly operator = QUANTIFIED_SELF_OPERATOR;
   public readonly supportEmail = environment.supportEmail;
@@ -26,4 +28,8 @@ export class PublicFooterComponent {
   public readonly sourceCodeUrl = QUANTIFIED_SELF_SOURCE_URL;
   public readonly licenseUrl = QUANTIFIED_SELF_LICENSE_URL;
   public readonly statusPageUrl = QUANTIFIED_SELF_STATUS_PAGE_URL;
+
+  protected onDevelopersClick(): void {
+    this.haptics.selection();
+  }
 }

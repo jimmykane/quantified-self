@@ -269,9 +269,10 @@ a GitHub release. Functions deployment remains available through the separate `D
 which tests a commit contained in `main` before deploying Functions. Firestore rules/indexes and Storage rules require
 a separately approved manual deployment.
 
-The [developer portal](developer-portal.md#hosting) has its own workflow. Pushing portal files or
-`firebase.developers.json` to `main` runs the shared gate again for that workflow and can publish
-the `developers` Hosting target. The workflow also supports manual runs from `main`. Confirm approval
+The [developer portal](developer-portal.md#hosting) has its own workflow. Pushing changes to
+`developers/**`, `tools/build-developers.mjs` or `firebase.developers.json` to `main` runs the shared
+gate again for that workflow. It then builds the static site and can publish the `developers`
+Hosting target. The workflow also supports manual runs from `main`. Confirm approval
 for both affected Hosting sites before a release that includes portal changes.
 
 ### Hosting ticket tracking

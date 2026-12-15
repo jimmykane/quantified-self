@@ -525,6 +525,14 @@ describe('Firebase Hosting configuration', () => {
     expect(sitemapUrls().sort()).toEqual(expectedUrls);
   });
 
+  it('keeps the developer subdomain on its own Hosting target with its own crawl policy and sitemap', () => {
+    const { hosting } = JSON.parse(readFileSync(resolve(__dirname, '../firebase.developers.json'), 'utf8'));
+    expect(hosting.target).toBe('developers');
+    expect(firebaseConfig.hosting.map(site => site.target)).not.toContain(hosting.target);
+    expect(sitemapXml).not.toContain('developers.quantified-self.io');
+    expect(robotsTxt).not.toContain('developers.quantified-self.io');
+  });
+
   it('records the GPX comparison copy update in sitemap', () => {
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools/compare`)).toBe('2026-11-20');
   });

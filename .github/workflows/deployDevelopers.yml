@@ -6,6 +6,7 @@ on:
     paths:
       - 'developers/**'
       - 'firebase.developers.json'
+      - 'tools/build-developers.mjs'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +38,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install portal build dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Generate static developer pages
+        run: npm run build:developers
 
       - name: Install Firebase Tools
         run: npm run firebase:tools

@@ -2,7 +2,6 @@ const $ = (q) => document.querySelector(q),
   all = (q) => [...document.querySelectorAll(q)];
 
 const root = document.documentElement;
-const views = ['platform', 'playground', 'partners', 'catalog', 'docs'];
 const read = 'activity-details:read';
 
 const tools = {

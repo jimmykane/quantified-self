@@ -468,12 +468,16 @@ test('anti-slop checks the whole feature branch and always includes the portal',
 test('developer portal deploys only its static site from a tested main commit', () => {
   const portal = workflow('deployDevelopers.yml');
   assert.deepEqual(Object.keys(portal.on).sort(), ['push', 'workflow_dispatch']);
-  assert.deepEqual(portal.on.push, { branches: ['main'], paths: ['developers/**', 'firebase.developers.json'] });
+  assert.deepEqual(portal.on.push, {
+    branches: ['main'], paths: ['developers/**', 'firebase.developers.json', 'tools/build-developers.mjs'],
+  });
   assert.equal(portal.jobs.test.if, "github.ref == 'refs/heads/main'");
   const deploy = portal.jobs.deploy;
   assert.equal(deploy.environment, 'production-hosting');
   const commands = deploy.steps.flatMap(step => step.run ? [step.run] : []);
   assert.deepEqual(commands, [
+    'npm ci --ignore-scripts --no-audit --no-fund',
+    'npm run build:developers',
     'npm run firebase:tools',
     'npm run firebase -- deploy --project quantified-self-io --config firebase.developers.json --only hosting:developers',
   ]);
@@ -482,7 +486,9 @@ test('developer portal deploys only its static site from a tested main commit', 
   const targets = JSON.parse(readFileSync(resolve(root, '.firebaserc'), 'utf8')).targets['quantified-self-io'].hosting;
   assert.deepEqual(Object.keys(config), ['hosting']);
   assert.equal(config.hosting.target, 'developers');
-  assert.equal(config.hosting.public, 'developers');
+  assert.equal(config.hosting.public, 'dist/developers');
+  assert.equal(config.hosting.cleanUrls, true);
+  assert.equal(config.hosting.trailingSlash, false);
   assert.equal(config.hosting.rewrites, undefined);
   assert.deepEqual(targets.developers, ['quantified-self-io-developers']);
   assert.ok(![...targets.production, ...targets.beta].includes(targets.developers[0]));

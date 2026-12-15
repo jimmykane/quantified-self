@@ -283,6 +283,25 @@ function renderTable() {
     '</div>';
 }
 
+function loadChartLibrary() {
+  if ($('#chart-library')) return;
+  const script = document.createElement('script');
+  script.id = 'chart-library';
+  script.src = 'assets/echarts.min.js';
+  script.onload = draw;
+
+  script.onerror = () => {
+    script.remove();
+
+    if (concept !== 'playground' || format !== 'chart' || draft || response.denied) return;
+    format = 'table';
+    renderResult();
+    notify('Chart unavailable. Showing the data table.');
+  };
+
+  document.head.append(script);
+}
+
 function draw() {
   if (
     concept !== 'playground' ||
@@ -296,6 +315,8 @@ function draw() {
   const box = $('#graph');
 
   if (!box.clientWidth) return;
+
+  if (!window.echarts) return loadChartLibrary();
 
   if (!chart) chart = echarts.init(box, null, { renderer: 'svg' });
 

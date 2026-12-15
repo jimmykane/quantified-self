@@ -113,7 +113,9 @@ function filterTools() {
 
 const categories = [...new Set(catalog.map((t) => t.category))].sort();
 
-for (const label of categories) $('#category').add(new Option(label, label));
+if ($('#category').options.length === 1) {
+  for (const label of categories) $('#category').add(new Option(label, label));
+}
 
 $('#query').oninput = filterTools;
 
@@ -307,7 +309,7 @@ function paint() {
 }
 
 function show(next) {
-  concept = views.includes(next) ? next : views[0];
+  concept = next;
 
   if (concept === 'platform') landingSample('request');
 
@@ -317,18 +319,17 @@ function show(next) {
     if (el.dataset.concept === concept) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
   });
-  document.title =
-    'Quantified Self for Developers · ' + $('.bar a[data-concept="' + concept + '"]:not(.brand)').textContent;
+  updateMetadata(concept);
 
   if (modal.open) modal.close();
 
   if (concept === 'playground' && !response) load('chart');
-  $('#site').scrollTo(0, 0);
+  $('#site').scrollTop = 0;
   paint();
 }
 
 function go(next) {
-  if (location.hash !== '#' + next) history.pushState(null, '', '#' + next);
+  if (concept !== next) history.pushState(null, '', pageUrl(next));
   show(next);
   const heading = $('#' + concept + ' h1');
   heading.tabIndex = -1;
@@ -449,7 +450,7 @@ document.addEventListener('click', (event) => {
   if ('copy' in d) copy(d.copy);
 });
 
-window.addEventListener('popstate', () => show(location.hash.slice(1)));
+window.addEventListener('popstate', () => show(currentView()));
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
@@ -459,9 +460,9 @@ stage(1);
 
 $('#guide-call').innerHTML = highlight(chartCall);
 
-show(location.hash.slice(1));
+show(currentView());
 
-document.fonts.ready.then(draw);
+document.fonts?.ready.then(draw);
 
 let resizing;
 

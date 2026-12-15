@@ -1,7 +1,9 @@
 {
   "hosting": {
     "target": "developers",
-    "public": "developers",
+    "public": "dist/developers",
+    "cleanUrls": true,
+    "trailingSlash": false,
     "ignore": ["**/.*", "**/node_modules/**"],
     "headers": [
       {

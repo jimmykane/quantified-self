@@ -849,6 +849,7 @@ i {
   text-transform: none;
   font-feature-settings: 'liga';
   width: 1em;
+  overflow: clip;
   flex-shrink: 0;
   display: inline-block;
 }

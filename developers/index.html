@@ -3,30 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta
-      name="description"
-      content="Try Quantified Self MCP with sample workouts in the public playground. Request an invitation to the partner pilot to build a fitness data integration."
-    />
+    <meta name="description" />
     <link rel="canonical" href="https://developers.quantified-self.io/" />
-    <meta property="og:title" content="Quantified Self MCP · Invite-only partner pilot" />
-    <meta
-      property="og:description"
-      content="Explore sample workouts in the public playground and request an invitation for your team."
-    />
+    <meta property="og:site_name" content="Quantified Self for Developers" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" />
+    <meta property="og:description" />
+    <meta property="og:url" />
+    <meta property="og:image" content="https://developers.quantified-self.io/assets/social.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Quantified Self for Developers — Fitness data via MCP" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json"></script>
     <meta name="color-scheme" content="light dark" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
     />
-    <title>Quantified Self for Developers · Platform</title>
+    <title>Quantified Self for Developers</title>
     <link rel="icon" href="assets/logo.svg" />
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
-    <noscript
-      >Enable JavaScript to run the sample queries. The partner pilot is invite only. Email
-      <a href="mailto:contact@quantified-self.io">contact@quantified-self.io</a> to request an invitation.</noscript
-    >
+    <noscript>
+      Enable JavaScript to run queries and filter tools. You can still browse the
+      <a href="#catalog">tool catalog</a> and <a href="#docs">developer guide</a>.
+    </noscript>
     <div id="site">
       <header class="shell">
         <nav class="wrap bar" aria-label="Developer site">
@@ -502,7 +505,7 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
       <div id="dialog-body"></div>
     </dialog>
     <div role="status" id="status" hidden></div>
-    <script defer src="assets/echarts.min.js"></script>
+    <script defer src="pages.js"></script>
     <script defer src="samples.js"></script>
     <script defer src="playground.js"></script>
     <script defer src="catalog.js"></script>

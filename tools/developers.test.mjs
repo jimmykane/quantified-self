@@ -1,38 +1,101 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { runInContext } from 'node:vm';
 import { JSDOM } from 'jsdom';
+import { buildDevelopers, renderPage } from './build-developers.mjs';
 
-const portal = new URL('../developers/', import.meta.url);
+const origin = 'https://developers.quantified-self.io';
 
 function portalPage(t, view = 'playground') {
-  const page = new JSDOM(readFileSync(new URL('index.html', portal)), {
-    url: `https://developers.quantified-self.io/#${view}`,
-    runScripts: 'outside-only',
-  });
-
-  const { window } = page;
-  const { document } = window;
-  const get = selector => document.querySelector(selector);
+  const { window } = renderPage(origin + '/#' + view);
   t.after(() => window.close());
-
-  // jsdom has no layout, font loading or modal dialog implementation.
-  window.TextEncoder = TextEncoder;
-  document.fonts = { ready: Promise.resolve() };
-  get('#site').scrollTo = () => {};
-
+  const get = selector => window.document.querySelector(selector);
   get('#dialog').showModal = () => get('#dialog').setAttribute('open', '');
   get('#dialog').close = () => get('#dialog').removeAttribute('open');
 
-  for (const script of document.scripts) {
-    const filename = script.getAttribute('src');
-    const source = readFileSync(new URL(filename, portal), 'utf8');
-    runInContext(source, page.getInternalVMContext(), { filename });
-  }
-
   return get;
 }
+
+test('the sitemap lists exactly the five crawlable, self-canonical pages served without JavaScript', t => {
+  const output = mkdtempSync(join(tmpdir(), 'qs-developers-'));
+  t.after(() => rmSync(output, { recursive: true, force: true }));
+  buildDevelopers(output);
+  const read = file => readFileSync(join(output, file), 'utf8');
+  const urls = ['/', '/playground', '/partners', '/catalog', '/docs'].map(path => origin + path);
+  const sitemap = new JSDOM(read('sitemap.xml'), { contentType: 'text/xml' });
+  t.after(() => sitemap.window.close());
+  assert.deepEqual(Array.from(sitemap.window.document.querySelectorAll('url > loc'), el => el.textContent), urls);
+  assert.equal(read('robots.txt').trim(), 'User-agent: *\nAllow: /\n\nSitemap: ' + origin + '/sitemap.xml');
+  const image = readFileSync(join(output, 'assets/social.png'));
+  assert.equal(image.readUInt32BE(16), 1200);
+  assert.equal(image.readUInt32BE(20), 630);
+
+  const titles = new Set();
+  const descriptions = new Set();
+
+  for (const url of urls) {
+    const path = new URL(url).pathname.slice(1);
+    const { window } = new JSDOM(read((path || 'index') + '.html'), { url });
+    const { document } = window;
+    const get = selector => document.querySelector(selector);
+    const description = get('meta[name=description]').content;
+    assert.ok(description && document.title);
+    titles.add(document.title);
+    descriptions.add(description);
+    assert.equal(get('link[rel=canonical]').href, url);
+    assert.equal(get('meta[property="og:url"]').content, url);
+    assert.equal(get('meta[property="og:title"]').content, document.title);
+    assert.equal(get('meta[property="og:description"]').content, description);
+    assert.equal(get('meta[property="og:image"]').content, origin + '/assets/social.png');
+    assert.equal(get('meta[name="twitter:card"]').content, 'summary_large_image');
+    assert.equal(JSON.parse(get('script[type="application/ld+json"]').textContent).url, url);
+    assert.equal(document.querySelectorAll('h1').length, 1);
+    assert.ok(get('#' + (path || 'platform') + ':not([hidden]) h1'));
+    assert.equal(get('header a[aria-current=page]').href, url);
+    assert.deepEqual(Array.from(document.querySelectorAll('header a[data-concept]:not(.brand)'), el => el.href), urls);
+    assert.equal(get('script[src*="echarts"],meta[name="robots"][content*="noindex"]'), null);
+
+    if (path === 'catalog') {
+      assert.equal(document.querySelectorAll('#inventory-rows tr').length, 83);
+      assert.match(get('#inventory-rows').textContent, /get_activity_chart_data/);
+    }
+
+    if (path === 'playground') assert.ok(get('#table:not([hidden]) tr'));
+
+    window.close();
+  }
+
+  assert.equal(titles.size, urls.length);
+  assert.equal(descriptions.size, urls.length);
+
+  const { window } = renderPage(origin + '/?ref=pilot#catalog', read('index.html'));
+  t.after(() => window.close());
+  const { document } = window;
+  assert.equal(window.location.href, origin + '/catalog?ref=pilot');
+  assert.equal(document.querySelectorAll('#inventory-rows tr').length, 83);
+  document.querySelector('header a[data-concept=docs]').click();
+  assert.equal(window.location.href, origin + '/docs');
+  assert.equal(document.querySelector('link[rel=canonical]').href, window.location.href);
+  assert.ok(!document.querySelector('#docs').hidden);
+});
+
+test('a failed chart download falls back to a usable table and can be retried', t => {
+  const get = portalPage(t);
+  const graph = get('#graph');
+  Object.defineProperty(graph, 'clientWidth', { value: 420 });
+  get('#run').click();
+  const script = get('#chart-library');
+  assert.equal(script.src, origin + '/assets/echarts.min.js');
+  script.onerror();
+  assert.ok(graph.hidden);
+  assert.ok(!get('#table').hidden);
+  assert.ok(get('#table tr'));
+  get('[data-format=chart]').click();
+  assert.ok(get('#chart-library'));
+  assert.notEqual(get('#chart-library'), script);
+});
 
 test('partner invitations open email while the playground stays public', t => {
   const get = portalPage(t, 'platform');
