@@ -42,13 +42,6 @@
   --space-8: 32px;
   --mat-sys-shadow: #000000;
 }
-.dark-theme {
-  --mat-sys-error: #ffb4ab;
-  --mat-sys-inverse-on-surface: #2f3031;
-  --mat-sys-inverse-surface: #e3e2e3;
-  --mat-sys-surface-container-lowest: #0d0e0f;
-  --mat-sys-shadow: #000000;
-}
 
 dialog {
   max-width: min(100% - 24px, 560px);
@@ -184,11 +177,6 @@ dialog code {
 }
 .bench-heading {
   margin-bottom: var(--space-6);
-}
-.bench-heading h1 {
-  font-size: clamp(28px, 2.6vw, 36px);
-  letter-spacing: -0.04em;
-  font-weight: 500;
 }
 .sandbox-actions {
   gap: var(--space-6);
@@ -758,25 +746,6 @@ html {
   font: 400 16px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
 }
-html.dark-theme {
-  color-scheme: dark;
-  --surface: #101316;
-  --card: #14181c;
-  --base: #191e23;
-  --soft: #272f37;
-  --edge: #30373e;
-  --border: #48515b;
-  --title: #f3f5f7;
-  --ink: #e3e7ec;
-  --muted: #b1bac4;
-  --dim: #a2abb5;
-  --rule: #c7cfd7;
-  --active: #e1e6eb;
-  --cta: #e1e6eb;
-  --on-cta: #14191e;
-  --series: #81a2b9;
-  --focus: #9abbd7;
-}
 body,
 h1,
 h2,
@@ -871,7 +840,6 @@ pre {
 }
 .bar,
 .navlinks,
-.views,
 .logos,
 .actions,
 .dialog-head,
@@ -884,8 +852,8 @@ pre {
   gap: var(--space-4);
 }
 .bar {
-  min-height: 68px;
-  gap: var(--space-5);
+  min-height: 64px;
+  gap: var(--space-8);
 }
 .brand {
   gap: 10px;
@@ -910,19 +878,11 @@ pre {
   padding-left: 12px;
   margin-left: 2px;
 }
-.views,
 .navlinks {
-  gap: clamp(18px, 2.4vw, 36px);
+  gap: clamp(18px, 2vw, 32px);
   align-self: stretch;
+  margin-left: var(--space-4);
 }
-.views {
-  margin-left: clamp(10px, 2.7vw, 50px);
-}
-.navlinks {
-  margin-left: auto;
-  gap: 24px;
-}
-.views a,
 .navlinks a {
   position: relative;
   font-size: 14px;
@@ -932,10 +892,10 @@ pre {
   height: 100%;
   gap: 5px;
 }
-.views a[aria-current='page'] {
+.navlinks a[aria-current='page'] {
   color: var(--ink);
 }
-.views a[aria-current='page']::after {
+.navlinks a[aria-current='page']::after {
   content: '';
   position: absolute;
   inset: auto 0 -1px;
@@ -945,8 +905,7 @@ pre {
 #dialog-body a i {
   font-size: 15px;
 }
-.navlinks a:hover,
-.views a:hover {
+.navlinks a:hover {
   color: var(--active);
 }
 .icon {
@@ -988,6 +947,7 @@ pre {
   background: color-mix(in srgb, var(--cta) 84%, var(--surface));
 }
 .shell .btn {
+  margin-left: auto;
   min-height: 36px;
   font-size: 13px;
   padding: 0 15px;
@@ -1009,6 +969,8 @@ pre {
   font-size: 13px;
 }
 .link[data-privacy],
+.intro .link,
+.specimen-base .link,
 .partner-head .link,
 td .link,
 .drill .link,
@@ -1035,29 +997,30 @@ h3 {
   font-weight: 500;
 }
 h1 {
-  font-size: clamp(40px, 4.2vw, 59px);
-  letter-spacing: -0.051em;
+  font-size: clamp(28px, 3.2vw, 38px);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
 }
 h2 {
-  font-size: 26px;
-  letter-spacing: -0.035em;
+  font-size: 22px;
+  letter-spacing: -0.025em;
 }
 h3 {
   font-size: 16px;
   letter-spacing: -0.018em;
 }
 .lede {
-  margin-top: 22px;
-  font-size: clamp(16px, 1.3vw, 18px);
-  line-height: 1.57;
+  margin-top: var(--space-4);
+  font-size: 16px;
+  line-height: 1.6;
   color: var(--muted);
   letter-spacing: -0.008em;
   text-wrap: pretty;
 }
 .actions {
-  gap: 26px;
+  gap: var(--space-2) var(--space-5);
   flex-wrap: wrap;
-  margin-top: 30px;
+  margin-top: var(--space-5);
 }
 .dialog-head,
 .heading-row,
@@ -1151,43 +1114,34 @@ footer i {
     display: grid !important;
   }
 }
-.mast {
-  background: var(--base);
-  border-bottom: 1px solid var(--edge);
-}
 .mast-grid {
   display: grid;
   grid-template-columns: 48fr 52fr;
   gap: clamp(36px, 6.6vw, 112px);
   align-items: center;
-  padding: clamp(44px, 4.6vw, 68px) 0;
+  padding-block: clamp(32px, 3.5vw, 48px);
 }
 .intro,
 .specimen {
   min-width: 0;
 }
-.intro h1 {
-  white-space: nowrap;
-}
 .intro .lede {
   max-width: 31rem;
 }
-.intro .actions .link {
+.availability {
+  margin-top: var(--space-6);
   font-size: 14px;
-  color: var(--ink);
 }
 .specimen {
-  --pad: 22px;
+  --pad: var(--space-5);
   border: 1px solid var(--edge);
-  background: var(--surface);
 }
 #snippet {
-  font: 400 13px/1.68 var(--mono);
+  font: 400 13px/1.6 var(--mono);
+  background: var(--base);
   color: var(--muted);
-  white-space: pre-wrap;
-  min-height: 241px;
-  height: 241px;
-  padding: 20px var(--pad);
+  height: calc(9lh + 2 * var(--space-4));
+  padding: var(--space-4) var(--pad);
   overflow: auto;
   scrollbar-width: thin;
   tab-size: 2;
@@ -1207,14 +1161,11 @@ footer i {
   font-size: 12px;
   font-weight: 500;
 }
-.specimen-base .link i {
-  font-size: 15px;
-}
 .coverage {
-  padding: 42px 0 56px;
+  padding-bottom: var(--space-12);
 }
 .heading-row {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-4);
 }
 table.coverage-table,
 table.matrix {
@@ -1277,7 +1228,7 @@ table.matrix {
   text-align: right;
 }
 .partner {
-  padding: clamp(42px, 4.5vw, 72px) 0 0;
+  padding-top: clamp(32px, 3.5vw, 48px);
 }
 .partner-head {
   display: grid;
@@ -1285,17 +1236,8 @@ table.matrix {
   gap: clamp(40px, 7vw, 116px);
   align-items: center;
 }
-.partner-head h1 {
-  font-size: clamp(40px, 3.8vw, 52px);
-}
 .partner-head .lede {
   max-width: 35rem;
-  font-size: 17px;
-  margin-top: 18px;
-}
-.partner-head .actions {
-  margin-top: 24px;
-  gap: 8px 20px;
 }
 .partner-head .link {
   user-select: all;
@@ -1436,18 +1378,8 @@ dialog .actions {
   .bar {
     gap: 16px;
   }
-  .navlinks {
-    gap: 16px;
-  }
-  .views {
-    gap: 22px;
-    margin-left: 10px;
-  }
   .mast-grid {
     gap: 4vw;
-  }
-  .intro .actions {
-    gap: 18px;
   }
   .work {
     --pad: 14px;
@@ -1481,22 +1413,9 @@ dialog .actions {
   }
 }
 @media (max-width: 1080px) {
-  .division {
-    display: none;
-  }
-  .bar {
-    gap: 14px;
-  }
-  .views {
-    margin-left: 20px;
-  }
-  .intro .btn {
-    font-size: 13px;
-    gap: 12px;
-    padding: 0 12px;
-  }
-  .intro .actions .link {
-    font-size: 13px;
+  .navlinks {
+    margin-left: 0;
+    gap: var(--space-4);
   }
   .partner-head {
     gap: 5vw;
@@ -1512,16 +1431,8 @@ dialog .actions {
   #menu {
     display: inline-flex;
   }
-  .views {
-    margin-right: auto;
-    gap: 18px;
-    margin-left: 0;
-  }
   .bar {
-    gap: 10px;
-  }
-  .brand {
-    margin-right: auto;
+    gap: var(--space-2);
   }
   .bar .btn {
     padding-inline: 10px;
@@ -1565,26 +1476,11 @@ dialog .actions {
   .mast-grid {
     gap: 28px;
   }
-  .intro .actions {
-    gap: 12px;
-    margin-top: 22px;
-  }
-  .intro h1 {
-    font-size: 4.5vw;
-  }
   .specimen {
     --pad: 14px;
   }
   #snippet {
     font-size: 12px;
-    min-height: 230px;
-    height: 230px;
-  }
-  .partner-head h1 {
-    font-size: 37px;
-  }
-  .partner-head .lede {
-    font-size: 16px;
   }
   .logos img {
     width: 75px;
@@ -1594,6 +1490,29 @@ dialog .actions {
   }
   .matrix tbody tr > :nth-child(2) {
     padding-right: 24px;
+  }
+}
+@media (max-width: 959px) and (scripting: none) {
+  .shell {
+    position: static;
+  }
+  .bar {
+    flex-wrap: wrap;
+    padding-block: var(--space-3);
+  }
+  #menu {
+    display: none;
+  }
+  .navlinks {
+    display: grid;
+    order: 1;
+    width: 100%;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-1);
+  }
+  .navlinks a {
+    min-height: 36px;
+    font-size: 13px;
   }
 }
 @media (max-width: 840px) {
@@ -1613,25 +1532,14 @@ dialog .actions {
     padding-block: 36px;
     gap: 24px;
   }
-  .intro h1,
-  .partner-head h1 {
-    font-size: clamp(28px, 8.35vw, 44px);
-  }
   .intro .lede {
-    margin-top: 16px;
     max-width: 36rem;
   }
-  .intro .actions {
-    gap: 22px;
+  .availability {
+    margin-top: var(--space-4);
   }
   .coverage {
-    padding: 32px 0;
-  }
-  .heading-row {
-    margin-bottom: 16px;
-  }
-  .heading-row h2 {
-    font-size: 23px;
+    padding-bottom: var(--space-8);
   }
   table.coverage-table,
   table.matrix,
@@ -1698,9 +1606,6 @@ dialog .actions {
   .matrix-foot .link {
     margin-top: 8px;
   }
-  .bar .btn i {
-    display: none;
-  }
   .lifecycle .tabs {
     gap: 22px;
   }
@@ -1754,17 +1659,8 @@ dialog .actions {
     grid-template-columns: minmax(0, 1fr);
     gap: 30px;
   }
-  .partner-head .lede {
-    margin-top: 16px;
-  }
-  .partner-head .actions {
-    margin-top: 20px;
-  }
   .facts div {
     padding: 11px 0;
-  }
-  .partner {
-    padding-top: 36px;
   }
   .source-row {
     flex-direction: column;
@@ -1820,29 +1716,13 @@ dialog .actions {
     gap: var(--space-4);
   }
   .bar {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    gap: 0 6px;
-    grid-template-rows: 55px 43px;
-  }
-  .views {
-    grid-row: 2;
-    grid-column: 1;
-    margin: 0;
-    gap: clamp(12px, 5vw, 38px);
+    min-height: 56px;
   }
   .bar .btn {
-    grid-row: 2;
-    grid-column: 2/-1;
-    justify-self: end;
     min-height: 32px;
     font-size: 12px;
   }
-  .views a {
-    font-size: 13px;
-  }
   .division {
-    display: block;
     font-size: 12px;
     padding-left: 9px;
   }
@@ -1854,13 +1734,9 @@ dialog .actions {
     width: 29px;
     height: 22px;
   }
-  .tool-meta,
-  .outputs {
-    scroll-margin-top: 99px;
-  }
   .partner,
   .mast-grid {
-    padding-top: 30px;
+    padding-top: var(--space-6);
   }
   .lifecycle {
     margin-top: 22px;
@@ -1875,9 +1751,6 @@ dialog .actions {
   }
   .bench {
     padding-top: 24px;
-  }
-  .bench-heading h1 {
-    font-size: 27px;
   }
   .sandbox-actions {
     width: 100%;
@@ -1927,18 +1800,11 @@ dialog .actions {
   }
   #snippet {
     font-size: 11.5px;
-    height: 230px;
-    padding: 14px var(--pad);
+    height: calc(10lh + 2 * var(--space-4));
   }
   .specimen-base,
   .specimen-base .link {
     font-size: 11px;
-  }
-  .intro .actions {
-    gap: 14px;
-  }
-  .intro .primary {
-    gap: 8px;
   }
   .heading-row {
     gap: 10px;
@@ -1971,17 +1837,6 @@ dialog .actions {
   .division {
     display: none;
   }
-  .intro .actions {
-    gap: 12px;
-  }
-  .intro .actions .link,
-  .intro .btn {
-    font-size: 12px;
-    gap: 5px;
-  }
-  .intro .btn {
-    padding-inline: 9px;
-  }
   .lifecycle .tabs button {
     font-size: 12px;
   }
@@ -1993,10 +1848,7 @@ dialog .actions {
   }
   #snippet {
     font-size: 11px;
-    height: 238px;
-  }
-  .specimen-base .link {
-    gap: 3px;
+    height: calc(11lh + 2 * var(--space-4));
   }
   .work {
     --pad: 12px;
@@ -2023,24 +1875,12 @@ dialog .actions {
   }
 }
 @media (max-width: 345px) {
-  .intro .actions {
-    gap: 2px 10px;
-  }
-  .specimen-base .link i {
-    display: none;
-  }
   .lifecycle .tabs button,
   .heading-row .link {
     font-size: 11px;
   }
   .lifecycle .tabs {
     gap: 4px;
-  }
-  .views {
-    justify-content: space-between;
-  }
-  .views a {
-    font-size: 12px;
   }
   .value {
     font-size: 15px;
@@ -2054,16 +1894,6 @@ dialog .actions {
 }
 
 /* Navigation and reference pages. */
-.navlinks a[aria-current='page'] {
-  color: var(--ink);
-}
-.navlinks a[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: var(--rule);
-}
 .navlist a[aria-current='page'] {
   text-decoration: underline;
   text-underline-offset: 5px;
@@ -2077,25 +1907,16 @@ footer a:hover,
   object-fit: contain;
   opacity: 0.67;
 }
-.dark-theme .logos img {
-  filter: grayscale(1) brightness(0) invert(1);
-  opacity: 0.76;
-}
 #catalog,
 #docs,
 #security {
   min-width: 0;
 }
 .reference {
-  padding: clamp(34px, 4.2vw, 60px) 0;
-}
-.reference h1 {
-  font-size: clamp(32px, 3.8vw, 52px);
+  padding-block: clamp(32px, 3.5vw, 48px);
 }
 .reference .lede {
   max-width: 680px;
-  margin-top: 16px;
-  font-size: 17px;
 }
 .reference p code {
   color: var(--ink);
@@ -2229,8 +2050,8 @@ footer a:hover,
 .quickstart header {
   margin-bottom: 40px;
 }
-.quickstart .btn {
-  margin-top: 24px;
+.quickstart header .btn {
+  margin-top: var(--space-5);
 }
 .guide-step {
   display: grid;
@@ -2258,8 +2079,10 @@ footer a:hover,
 .guide-step p + p {
   margin-top: 14px;
 }
+.guide-step p + .link {
+  margin-top: var(--space-2);
+}
 .guide-step .link {
-  margin-top: 8px;
   text-decoration: underline;
   text-underline-offset: 4px;
   text-decoration-color: var(--border);
@@ -2394,10 +2217,7 @@ footer a:hover,
 }
 @media (max-width: 600px) {
   .reference {
-    padding: 30px 0;
-  }
-  .reference .lede {
-    font-size: 16px;
+    padding-block: var(--space-6);
   }
   .catalog-filters {
     grid-template-columns: minmax(0, 1fr) auto;

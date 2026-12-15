@@ -19,7 +19,7 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json"></script>
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
@@ -45,62 +45,56 @@
             ><span class="division">Developers</span></a
           >
 
-          <div class="views">
-            <a data-concept="platform" href="#platform" aria-current="page">Platform</a>
+          <div class="navlinks">
+            <a data-concept="platform" href="#platform" aria-current="page">Overview</a>
             <a data-concept="playground" href="#playground">Playground</a>
             <a data-concept="partners" href="#partners">Partners</a>
-          </div>
-          <div class="navlinks">
             <a data-concept="catalog" href="#catalog">Tool catalog</a>
             <a data-concept="docs" href="#docs">Docs</a>
             <a data-concept="security" href="#security">Security</a>
           </div>
-          <button class="icon" id="theme" aria-label="Toggle dark mode"><i>dark_mode</i></button>
-          <a class="btn outline" href="mailto:partners@quantified-self.io"><i>mail</i>Contact</a>
-          <button id="menu" class="icon" aria-label="Open menu"><i>menu</i></button>
+          <a class="btn outline" href="mailto:partners@quantified-self.io">Contact</a>
+          <button id="menu" class="icon" aria-label="Open menu" aria-haspopup="dialog"><i>menu</i></button>
         </nav>
       </header>
       <main>
         <section class="concept" id="platform" aria-label="Platform overview">
-          <div class="mast">
-            <div class="wrap mast-grid">
-              <div class="intro">
-                <h1>Fitness data via MCP</h1>
-                <p class="lede">
-                  Query workouts, training metrics and sleep data with each user’s consent.
-                  Production access is by invitation only.
-                </p>
-                <div class="actions">
-                  <a
-                    class="btn primary"
-                    href="mailto:partners@quantified-self.io?subject=MCP%20production%20access%20request"
-                    >Request access <i>north_east</i></a
-                  >
-                  <a class="link" href="#playground" data-concept="playground"
-                    >Open playground <i>arrow_forward</i></a
-                  >
-                </div>
+          <div class="wrap mast-grid">
+            <div class="intro">
+              <h1>Fitness data via MCP</h1>
+              <p class="lede">
+                Use the Model Context Protocol to read workouts, training metrics and sleep data
+                with each athlete’s permission.
+              </p>
+              <p class="availability">Production access is by invitation only.</p>
+              <div class="actions">
+                <a
+                  class="btn primary"
+                  href="mailto:partners@quantified-self.io?subject=MCP%20production%20access%20request"
+                  >Request access</a
+                >
+                <a class="link" href="#docs" data-concept="docs">Quickstart</a>
               </div>
-              <div class="specimen" aria-label="Sample MCP call">
-                <div class="section-head">
-                  <div class="tabs">
-                    <button data-sample="request" aria-pressed="true">Request</button
-                    ><button data-sample="response" aria-pressed="false">Response</button>
-                  </div>
-                  <button
-                    class="icon"
-                    data-copy="example"
-                    title="Copy tool parameters"
-                    aria-label="Copy tool parameters"
-                  >
-                    <i>content_copy</i>
-                  </button>
+            </div>
+            <div class="specimen" aria-label="Sample MCP call">
+              <div class="section-head">
+                <div class="tabs">
+                  <button data-sample="request" aria-pressed="true">Request</button
+                  ><button data-sample="response" aria-pressed="false">Response</button>
                 </div>
-                <pre id="snippet" tabindex="0" aria-label="Example JSON"></pre>
-                <div class="specimen-base">
-                  <span id="example-label">Sample activity</span
-                  ><button class="link" data-preset="chart">Run in playground <i>arrow_forward</i></button>
-                </div>
+                <button
+                  class="icon"
+                  data-copy="example"
+                  title="Copy tool parameters"
+                  aria-label="Copy tool parameters"
+                >
+                  <i>content_copy</i>
+                </button>
+              </div>
+              <pre id="snippet" tabindex="0" aria-label="Example JSON"></pre>
+              <div class="specimen-base">
+                <span id="example-label">Sample tool call</span>
+                <a class="link" href="#playground" data-preset="chart">Run in playground</a>
               </div>
             </div>
           </div>
@@ -166,7 +160,7 @@
         <section class="concept" id="playground" aria-label="Interactive MCP playground" hidden>
           <div class="wrap bench">
             <div class="bench-heading">
-              <div><h1>MCP playground</h1></div>
+              <h1>MCP playground</h1>
               <div class="sandbox-actions">
                 <span class="sandbox">Synthetic data</span
                 ><button class="btn outline" id="manage"><span id="access-label">Permissions</span></button>
@@ -273,14 +267,14 @@
               <div>
                 <h1>Partner integrations</h1>
                 <p class="lede">
-                  Quantified Self provides fitness data from multiple providers in a common format.
-                  When requesting access, describe your product and the data your integration needs.
+                  Integrate activity data from Garmin, Suunto, COROS and Wahoo through one MCP connection.
+                  To request an invitation, tell us about your product and the data you need.
                 </p>
                 <div class="actions">
                   <a
                     class="btn primary"
                     href="mailto:partners@quantified-self.io?subject=MCP%20production%20access%20request"
-                    >Request access <i>north_east</i></a
+                    >Request access</a
                   >
                   <a class="link" href="mailto:partners@quantified-self.io">partners@quantified-self.io</a>
                 </div>
@@ -386,20 +380,6 @@
               <a class="btn outline" href="#playground" data-preset="chart">Try the sample</a>
             </header>
             <section class="guide-step">
-              <h2>Production access</h2>
-              <div>
-                <p>
-                  Production access is by invitation only. Approved teams receive connection details
-                  and setup instructions during onboarding.
-                </p>
-                <a
-                  class="btn primary"
-                  href="mailto:partners@quantified-self.io?subject=MCP%20production%20access%20request"
-                  >Request access <i>north_east</i></a
-                >
-              </div>
-            </section>
-            <section class="guide-step">
               <h2>1. Check permissions</h2>
               <div>
                 <p>
@@ -479,9 +459,23 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
                   application, revoke the grant and stop requests for that connection. A new connection
                   requires fresh consent.
                 </p>
-                <a class="link" href="#partners" data-concept="partners"
-                  >Partner integrations <i>arrow_forward</i></a
-                >
+              </div>
+            </section>
+            <section class="guide-step">
+              <h2>Production access</h2>
+              <div>
+                <p>
+                  Production access is by invitation only. Approved teams receive connection details
+                  and setup instructions during onboarding.
+                </p>
+                <div class="actions">
+                  <a
+                    class="btn primary"
+                    href="mailto:partners@quantified-self.io?subject=MCP%20production%20access%20request"
+                    >Request access</a
+                  >
+                  <a class="link" href="#partners" data-concept="partners">Partner integrations</a>
+                </div>
               </div>
             </section>
           </div>

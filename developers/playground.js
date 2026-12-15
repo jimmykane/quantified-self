@@ -105,7 +105,6 @@ const metrics = {
 };
 
 let concept = 'platform',
-  theme = null,
   chart,
   tool = 'chart',
   params = defaults('chart'),
@@ -122,7 +121,6 @@ const css = (k) =>
     .getPropertyValue('--' + k)
     .trim();
 
-const dark = () => root.classList.contains('dark-theme');
 const color = (k) => (k === 'heart_rate' ? css('ink') : css('series'));
 
 function traceAt(a, t, m) {

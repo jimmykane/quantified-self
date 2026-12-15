@@ -75,6 +75,8 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
     const { window } = new JSDOM(read((path || 'index') + '.html'), { url });
     const { document } = window;
     const get = selector => document.querySelector(selector);
+    assert.equal(get('meta[name="color-scheme"]').content, 'light');
+    assert.equal(get('#theme, html.dark-theme'), null);
     const description = get('meta[name=description]').content;
     assert.ok(description && document.title);
     titles.add(document.title);
@@ -131,6 +133,33 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
   assert.equal(window.location.href, origin + '/docs');
   assert.equal(document.querySelector('link[rel=canonical]').href, window.location.href);
   assert.ok(!document.querySelector('#docs').hidden);
+});
+
+test('opening the playground keeps the light theme and preserves the last query on return', t => {
+  const get = portalPage(t, 'platform');
+  const open = view => get(`header a[data-concept="${view}"]`).click();
+  open('playground');
+  assert.equal(get('html.dark-theme'), null);
+  get('[data-num="60"]').click();
+  get('#run').click();
+  get('[data-format=json]').click();
+  open('docs');
+  open('playground');
+  assert.equal(get('html.dark-theme'), null);
+  assert.equal(get('#json').hidden, false);
+  assert.equal(JSON.parse(get('#result').textContent).series[0].values.length, 60);
+});
+
+test('the mobile menu exposes every page and marks the current one after navigation', t => {
+  const get = portalPage(t, 'platform');
+  const document = get('#menu').ownerDocument;
+  get('#menu').click();
+  assert.equal(document.querySelectorAll('.navlist a[data-concept]').length, 6);
+  get('.navlist a[data-concept=docs]').click();
+  assert.ok(!get('#dialog').open);
+  assert.ok(!get('#docs').hidden);
+  get('#menu').click();
+  assert.equal(get('.navlist a[aria-current=page]').dataset.concept, 'docs');
 });
 
 test('business details expand in place and the footer links to the security page', t => {
@@ -199,8 +228,11 @@ test('partner invitations open email while the playground stays public', t => {
   assert.equal(get('#partners .actions a.link').textContent, address);
   assert.equal(get('.bar a[href^="mailto:"]').href, 'mailto:' + address);
 
-  get('#platform .actions [data-concept="playground"]').click();
+  const example = get('#platform a[data-preset="chart"]');
+  assert.equal(example.href, origin + '/playground');
+  example.click();
   assert.equal(get('#playground').hidden, false);
+  assert.equal(get('#tool-name').textContent, 'get_activity_chart_data');
   assert.equal(get('#run').disabled, false);
 });
 

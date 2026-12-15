@@ -63,11 +63,6 @@ modal.onclick = (e) => {
   }
 };
 
-$('#theme').onclick = () => {
-  theme = !dark();
-  paint();
-};
-
 $('#menu').onclick = () =>
   dialog(
     'Developers',
@@ -311,14 +306,6 @@ function landingSample(kind) {
   all('[data-sample]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sample === kind)));
 }
 
-function paint() {
-  root.classList.toggle('dark-theme', theme ?? concept === 'playground');
-  $('#theme').innerHTML = symbol(dark() ? 'light_mode' : 'dark_mode');
-  $('#theme').ariaLabel = 'Switch to ' + (dark() ? 'light' : 'dark') + ' theme';
-
-  if (concept === 'playground') renderResult();
-}
-
 function show(next) {
   concept = next;
 
@@ -326,7 +313,7 @@ function show(next) {
 
   if (concept === 'catalog') filterTools();
   all('.concept').forEach((el) => (el.hidden = el.id !== concept));
-  all('.views a, .navlinks a').forEach((el) => {
+  all('.navlinks a').forEach((el) => {
     if (el.dataset.concept === concept) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
   });
@@ -334,9 +321,12 @@ function show(next) {
 
   if (modal.open) modal.close();
 
-  if (concept === 'playground' && !response) load('chart');
+  if (concept === 'playground') {
+    if (response) renderResult();
+    else load('chart');
+  }
+
   $('#site').scrollTop = 0;
-  paint();
 }
 
 function go(next) {
