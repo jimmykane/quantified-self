@@ -3,7 +3,10 @@
 `developers/` is the complete static site for `developers.quantified-self.io`. The app and its
 [public MCP endpoint](mcp-server.md) stay on `quantified-self.io`. The portal uses hash links, so
 `/#playground` and `/#docs` load the same HTML. There are no server rewrites, login or API calls.
-Opening the contact link starts an email draft.
+The partner pilot is invite only. The playground, catalog and docs stay public. **Request an invite**
+opens an email draft to `contact@quantified-self.io` with a pilot-specific subject. The Partners page
+also shows the address for visitors who use webmail. The portal does not collect applications or
+change MCP authorization.
 
 ## Local verification
 

@@ -6,9 +6,9 @@ import { JSDOM } from 'jsdom';
 
 const portal = new URL('../developers/', import.meta.url);
 
-function playground(t) {
+function portalPage(t, view = 'playground') {
   const page = new JSDOM(readFileSync(new URL('index.html', portal)), {
-    url: 'https://developers.quantified-self.io/#playground',
+    url: `https://developers.quantified-self.io/#${view}`,
     runScripts: 'outside-only',
   });
 
@@ -34,8 +34,23 @@ function playground(t) {
   return get;
 }
 
+test('partner invitations open email while the playground stays public', t => {
+  const get = portalPage(t, 'platform');
+  const address = 'contact@quantified-self.io';
+  const invite = new URL(get('#platform .actions a[href^="mailto:"]').href);
+  assert.equal(invite.pathname, address);
+  assert.match(invite.searchParams.get('subject'), /invitation.*MCP partner pilot/i);
+  assert.equal(get('#partners .actions a[href*="subject="]').href, invite.href);
+  assert.equal(get('#partners .actions a.link').textContent, address);
+  assert.equal(get('.bar a[href^="mailto:"]').href, 'mailto:' + address);
+
+  get('#platform .actions [data-concept="playground"]').click();
+  assert.equal(get('#playground').hidden, false);
+  assert.equal(get('#run').disabled, false);
+});
+
 test('developer portal keeps the workout average stable at every chart resolution', t => {
-  const get = playground(t);
+  const get = portalPage(t);
   const summary = get('#summary').textContent;
 
   for (const points of [60, 120, 240]) {
@@ -54,7 +69,7 @@ test('developer portal keeps the workout average stable at every chart resolutio
 });
 
 test('changing grants preserves drafts and immediately hides revoked results', t => {
-  const get = playground(t);
+  const get = portalPage(t);
 
   function toggleGrant(scope) {
     get('#manage').click();
@@ -80,7 +95,7 @@ test('changing grants preserves drafts and immediately hides revoked results', t
 });
 
 test('drilling from a lap row preserves the selected workout and stream', t => {
-  const get = playground(t);
+  const get = portalPage(t);
   const activity = get('#field-id');
   activity.value = '1';
   activity.dispatchEvent(new activity.ownerDocument.defaultView.Event('change', { bubbles: true }));

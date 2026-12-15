@@ -1013,7 +1013,7 @@ footer button:hover {
   font-size: 13px;
 }
 .link[data-privacy],
-.link[data-partner],
+.partner-head .link,
 td .link,
 .drill .link,
 .matrix-foot .link {
@@ -1103,6 +1103,28 @@ footer button {
 .intro,
 .specimen {
   min-width: 0;
+}
+.pilot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  color: var(--active);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+.pilot i {
+  font-size: 16px;
+}
+.pilot span {
+  margin-left: 5px;
+  border-left: 1px solid var(--border);
+  padding-left: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  line-height: 1.15;
 }
 .intro h1 {
   white-space: nowrap;
@@ -1246,9 +1268,12 @@ table.matrix {
   font-size: 17px;
   margin-top: 18px;
 }
-.partner-head .btn {
+.partner-head .actions {
   margin-top: 24px;
-  min-height: 42px;
+  gap: 8px 20px;
+}
+.partner-head .link {
+  user-select: all;
 }
 .facts {
   border-top: 1px solid var(--border);
@@ -1639,11 +1664,8 @@ dialog .actions {
   .matrix-foot .link {
     margin-top: 8px;
   }
-  .bar .btn {
+  .bar .btn i {
     display: none;
-  }
-  .views {
-    margin-right: 6vw;
   }
   .lifecycle .tabs {
     gap: 22px;
@@ -1708,7 +1730,7 @@ dialog .actions {
   .partner-head .lede {
     margin-top: 16px;
   }
-  .partner-head .btn {
+  .partner-head .actions {
     margin-top: 20px;
   }
   .facts div {
@@ -1747,9 +1769,20 @@ dialog .actions {
   }
   .views {
     grid-row: 2;
-    grid-column: 1/-1;
+    grid-column: 1;
     margin: 0;
-    gap: clamp(17px, 7vw, 38px);
+    gap: clamp(12px, 5vw, 38px);
+  }
+  .bar .btn {
+    grid-row: 2;
+    grid-column: 2/-1;
+    justify-self: end;
+    min-height: 32px;
+    font-size: 12px;
+  }
+  .pilot {
+    margin-bottom: 14px;
+    font-size: 11px;
   }
   .views a {
     font-size: 13px;
