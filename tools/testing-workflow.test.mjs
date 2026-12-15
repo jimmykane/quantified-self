@@ -324,7 +324,7 @@ test('independent jobs retain every validation and Rules check without weakening
   }
   const validationCommands = ['credentials:test', 'test:emulator-coverage', 'test:delivery-shards', 'test:workflows', 'test:agent-docs',
     'test:training-monitoring', 'test:import-monitoring', 'test:health-sleep-monitoring',
-    'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint'];
+    'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint', 'lint:anti-slop'];
   const runs = shared.jobs.unit_tests.steps.flatMap(step => step.run?.split('\n').map(line => line.trim()) ?? []);
   for (const command of validationCommands) assert.ok(runs.includes(`npm run ${command}`), command);
   assert.ok(runs.includes('npm --prefix tools/quantified-self-plugin test'));
@@ -445,6 +445,31 @@ test('beta and main remain push-only and all deployments depend on the reusable 
   assert.deepEqual(workflow('buildAndDeployMain.yml').on.push.branches, ['main']);
   assert.equal(workflow('buildAndDeployBeta.yml').on.pull_request, undefined);
   assert.equal(workflow('buildAndDeployMain.yml').on.pull_request, undefined);
+});
+
+test('developer portal lint includes owned scripts and rejects an anti-slop violation', t => {
+  const lint = (...args) => spawnSync('npm', ['run', '--silent', 'lint:anti-slop', '--', ...args], {
+    cwd: root, encoding: 'utf8',
+  });
+
+  const selection = lint('--debug=files');
+  assert.equal(selection.status, 0, selection.stderr);
+  const files = selection.stdout.trim().split(/\r?\n/).map(file => file.replaceAll('\\', '/'));
+  assert.ok(files.includes('developers/playground.js'));
+  assert.ok(files.includes('tools/developers.test.mjs'));
+  assert.ok(!files.includes('developers/assets/echarts.min.js'));
+  assert.ok(files.every(file => file.startsWith('developers/') || file === 'tools/developers.test.mjs'));
+
+  const temp = mkdtempSync(resolve(tmpdir(), 'qs-portal-lint-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const fixture = resolve(temp, 'invalid.js');
+  writeFileSync(fixture, 'export const params = enabled => ({ ...(enabled ? { limit: 5 } : {}) });\n');
+
+  const result = lint('--format', 'json', fixture);
+  assert.equal(result.status, 1, result.stderr);
+  const { diagnostics } = JSON.parse(result.stdout);
+  assert.ok(diagnostics.some(item => item.filename.endsWith('invalid.js')
+    && item.code === 'anti-slop(no-conditional-empty-object-spread)' && item.severity === 'error'));
 });
 
 test('developer portal deploys only its static site from a tested main commit', () => {

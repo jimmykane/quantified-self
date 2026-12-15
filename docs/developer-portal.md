@@ -15,8 +15,15 @@ npm run firebase -- emulators:start --project demo-test --config firebase.develo
 
 Open the URL printed by the emulator. Check that the workout averages stay fixed when the point
 limit changes, a denied permission hides the result, and selecting a lap retains the selected
-metrics. After `npm ci`, run `node --test tools/developers.test.mjs` for these regressions or
-`npm run test:workflows` to include the deployment checks.
+metrics. After `npm ci`, run `npm run lint:anti-slop` and `node --test tools/developers.test.mjs`.
+Run `npm run test:workflows` to include the deployment checks and verify that the linter rejects
+a known violation.
+
+The [portal lint configuration](../oxlint.portal.json) checks scripts in `developers/` and
+`tools/developers.test.mjs`. It excludes the bundled ECharts build. All 18 generic anti-slop
+rules and Oxlint's accumulating spread rule are errors. The command reports errors only because
+the page shares declarations across classic scripts, which can produce unused-variable warnings
+when checked file by file. Use `npm run lint:anti-slop -- --debug=files` to inspect coverage.
 
 ## Updating the site
 

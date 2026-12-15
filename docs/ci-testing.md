@@ -5,7 +5,7 @@ approved manual deployment workflows. Independent jobs run the same mandatory ch
 
 | Job | Required checks |
 | --- | --- |
-| `unit_tests` | Credentials, workflow/emulator coverage contracts, monitoring definitions, plugin validation and frontend lint |
+| `unit_tests` | Credentials, workflow/emulator coverage contracts, monitoring definitions, plugin validation, Angular lint and [developer portal lint](developer-portal.md#local-verification) |
 | `functions_tests` | Functions install/lint, the complete ordinary suite and SDK-backed Web Push monitoring checks |
 | `functions_build` | Functions build, entrypoint discovery overrides, secret bindings, Firebase manifest and MCP contract |
 | `functions_entrypoint_isolated` | Separate Functions build and a fresh-process check of every isolated entrypoint |
