@@ -1,6 +1,6 @@
 # History import on connection
 
-Eligible Pro users can leave **Import history from this service** selected when connecting or reconnecting Garmin, Suunto, COROS, or Wahoo. The adjacent range selector defaults to **30 days** and also offers provider-valid longer ranges:
+Eligible Pro users can leave **Import history from this service** selected when connecting or reconnecting Garmin, Suunto, COROS, or Wahoo. The range selector defaults to the provider’s maximum. Users can choose a shorter range or clear the checkbox before connecting.
 
 | Provider | Connection-history choices | Maximum choice |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Eligible Pro users can leave **Import history from this service** selected when 
 | COROS | 30 days, 60 days, maximum | Latest rolling 3 months |
 | Wahoo | 30 days, 90 days, 1 year, 2 years, maximum | All eligible retained FIT-backed workouts |
 
-The 30-day range contains the connection day and preceding 29 UTC calendar dates. Longer fixed-day ranges follow the same inclusive rule; calendar-year and provider-maximum choices preserve calendar boundaries. Every range ends at successful connection time with whole-second precision. The coordinator never continues earlier than the selected boundary, and there is no existing-user rollout. For new Suunto requests that explicitly include routes, the entire saved route library is imported independently of this date range. Outbound delivery settings remain separate.
+The app sends the selected preset explicitly, including `maximum` when the user leaves the default unchanged. The 30-day range contains the connection day and preceding 29 UTC calendar dates. Longer fixed-day ranges follow the same inclusive rule; calendar-year and provider-maximum choices preserve calendar boundaries. Every range ends at successful connection time with whole-second precision. The coordinator never continues earlier than the selected boundary, and there is no existing-user rollout. For new Suunto requests that explicitly include routes, the entire saved route library is imported independently of this date range. Outbound delivery settings remain separate.
 
 The checkbox uses the shared capability inventory for its description. Dashboard, Routes, and Wahoo permission shortcuts navigate to Connections with the provider selected and reconnect controls visible. They do not begin OAuth. Omitted history consent from an older client means false. Suunto route inclusion also requires the additive `importRouteHistory` flag; a pre-route client or already-staged run retains its original activities/Sleep/Health scope.
 
@@ -707,4 +707,4 @@ The natural 13:15 UTC recovery tick emitted complete, untruncated idle observati
 
 This completes the deployment, activation and live readback evidence for #847. No manual scheduler invocation, provider call, test email, fault injection, Hosting deployment or data/resource deletion was used. Future tuning, cloud changes and operational tests still require their own explicit approval. Help and MCP/Assistant behavior and wire contracts remain unchanged.
 
-This implements #681 with an explicit selected boundary. Thirty days remains the preselected default; users can choose a longer provider-valid range, including the provider maximum where supported. The run never expands its snapshot or automatically continues earlier than the chosen range.
+The default for #681 is a frontend choice. The existing coordinator accepts `maximum` for all four providers and keeps each run within its original range. Longer imports may require more batches. Monitoring coverage is unchanged because the same workers report progress, failures and overdue work independently of the selected range.

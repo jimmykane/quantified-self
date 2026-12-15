@@ -2,7 +2,9 @@ import { SERVICE_CONNECTION_STATES } from './service-connection';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 
 export type HistoryResource = 'activities' | 'sleep' | 'health' | 'routes';
-export const CONNECTION_HISTORY_DEFAULT_RANGE = '30_days' as const;
+
+export const CONNECTION_HISTORY_DEFAULT_RANGE = 'maximum' as const;
+
 export type ConnectionHistoryRangePreset = '30_days' | '60_days' | '90_days' | '1_year' | '2_years' | 'maximum';
 /** Custom dates belong to manual imports, never to OAuth range selection. */
 export type HistoryImportRange = ConnectionHistoryRangePreset | 'custom';
@@ -111,7 +113,8 @@ export function parseImportRecentHistory(value: unknown): boolean {
   return value;
 }
 export function parseImportHistoryRange(value: unknown, service: ServiceNames): ConnectionHistoryRangePreset {
-  if (value === undefined) return CONNECTION_HISTORY_DEFAULT_RANGE;
+  // Clients and pending connections that predate range selection only requested 30 days.
+  if (value === undefined) return '30_days';
   if (typeof value !== 'string' || !historyRangeOptions(service).some(option => option.value === value)) {
     throw new Error(`importHistoryRange is not valid for ${service}.`);
   }
