@@ -62,13 +62,17 @@ Run `npm run lint:anti-slop` after `npm ci` with Node 22. The required `unit_tes
 command alongside the existing ESLint checks. The [Oxlint configuration](../oxlint.anti-slop.json)
 enforces all 18 generic anti-slop rules and `oxc/no-accumulating-spread` as errors.
 
+Oxlint loads the [bundled rules](../.agent/skills/install-anti-slop/assets/anti-slop/index.ts)
+directly. Updating the skill can change CI behavior. Review changes to its assets as lint
+changes and run `npm run test:workflows` before merging. No installer step is needed.
+
 - New JavaScript and TypeScript files get a full check across the app, Functions, shared code,
   tools, tests, scripts and root configuration. Local checks include non-ignored untracked files.
 - For existing files, the runner checks the complete file and reports errors overlapping added
   or edited lines. Spacing checks use the start of the statement. Git-detected renames retain
   their history. Syntax and tool failures still block CI.
 - The [developer portal](developer-portal.md#local-verification) and its regression tests always
-  get a full check. The bundled ECharts build, agent assets and vendored lint plugin are excluded.
+  get a full check. The bundled ECharts build and agent assets are excluded from lint inputs.
 
 The default comparison uses the common ancestor of `HEAD` and `origin/develop`. In CI, fork PRs
 use the PR base SHA and pushes to `develop` or `main` use the previous tip. A missing comparison

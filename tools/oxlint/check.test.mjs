@@ -75,8 +75,7 @@ test('the entire branch, staged and untracked scripts are checked without lintin
   write('scripts/new.js', violation);
   write('vitest.config.ts', violation);
   write('developers/assets/echarts.min.js', violation);
-  write('.agent/skills/example.ts', violation);
-  write('tools/oxlint/anti-slop/example.ts', violation);
+  write('.agent/skills/install-anti-slop/assets/anti-slop/example.ts', violation);
   const result = lint(base);
   assert.equal(result.status, 1, result.stderr);
 

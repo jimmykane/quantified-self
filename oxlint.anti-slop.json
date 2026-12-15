@@ -3,7 +3,7 @@
   "jsPlugins": [
     {
       "name": "anti-slop",
-      "specifier": "./tools/oxlint/anti-slop/index.ts"
+      "specifier": "./.agent/skills/install-anti-slop/assets/anti-slop/index.ts"
     }
   ],
   "ignorePatterns": [
@@ -18,7 +18,6 @@
     ".pi/**",
     ".roo/**",
     ".windsurf/**",
-    "tools/oxlint/anti-slop/**",
     "developers/assets/echarts.min.js"
   ],
   "rules": {
