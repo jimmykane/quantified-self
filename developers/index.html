@@ -13,7 +13,10 @@
     <meta property="og:image" content="https://developers.quantified-self.io/assets/social.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Quantified Self for Developers — Fitness data via MCP" />
+    <meta
+      property="og:image:alt"
+      content="Quantified Self for Developers — Fitness data via MCP, with a sample request for heart rate and power."
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json"></script>
     <meta name="color-scheme" content="light dark" />
@@ -61,17 +64,16 @@
           <div class="mast">
             <div class="wrap mast-grid">
               <div class="intro">
-                <p class="pilot"><i>lock</i> Partner pilot <span>Invite only</span></p>
                 <h1>Fitness data via MCP</h1>
                 <p class="lede">
-                  Bring workouts, training metrics and sleep data into your app with each user’s permission.
-                  Try a sample query in the public playground.
+                  Query workouts, training metrics and sleep data with each user’s consent.
+                  Production access is by invitation only.
                 </p>
                 <div class="actions">
                   <a
                     class="btn primary"
-                    href="mailto:contact@quantified-self.io?subject=Invitation%20request%20for%20the%20MCP%20partner%20pilot"
-                    >Request an invite <i>north_east</i></a
+                    href="mailto:contact@quantified-self.io?subject=MCP%20production%20access%20request"
+                    >Request access <i>north_east</i></a
                   >
                   <a class="link" href="#playground" data-concept="playground"
                     >Open playground <i>arrow_forward</i></a
@@ -264,26 +266,29 @@
           </div>
         </section>
 
-        <section class="concept" id="partners" aria-label="Partner integration" hidden>
+        <section class="concept" id="partners" aria-label="Partner integrations" hidden>
           <div class="wrap partner">
             <div class="partner-head">
               <div>
-                <p class="pilot"><i>lock</i> Partner pilot <span>Invite only</span></p>
-                <h1>Partner integration</h1>
+                <h1>Partner integrations</h1>
                 <p class="lede">
-                  Quantified Self normalizes fitness data across providers. Your team builds the interface.
-                  To request an invitation, tell us about your product and the data you need.
+                  Quantified Self provides fitness data from multiple providers in a common format.
+                  When requesting access, describe your product and the data your integration needs.
                 </p>
                 <div class="actions">
                   <a
                     class="btn primary"
-                    href="mailto:contact@quantified-self.io?subject=Invitation%20request%20for%20the%20MCP%20partner%20pilot"
-                    >Request an invite <i>north_east</i></a
+                    href="mailto:contact@quantified-self.io?subject=MCP%20production%20access%20request"
+                    >Request access <i>north_east</i></a
                   >
                   <a class="link" href="mailto:contact@quantified-self.io">contact@quantified-self.io</a>
                 </div>
               </div>
               <dl class="facts">
+                <div>
+                  <dt>Production access</dt>
+                  <dd>By invitation only</dd>
+                </div>
                 <div>
                   <dt>Transport</dt>
                   <dd>Streamable HTTP</dd>
@@ -293,11 +298,11 @@
                   <dd>OAuth with PKCE</dd>
                 </div>
                 <div>
-                  <dt>Pilot access</dt>
+                  <dt>Permissions</dt>
                   <dd>Read-only, per user</dd>
                 </div>
                 <div>
-                  <dt>Response</dt>
+                  <dt>Response format</dt>
                   <dd>Structured JSON</dd>
                 </div>
               </dl>
@@ -383,13 +388,13 @@
               <h2>Production access</h2>
               <div>
                 <p>
-                  Partner integrations are available by invitation only. We share connection details and
-                  setup instructions with approved teams during onboarding.
+                  Production access is by invitation only. Approved teams receive connection details
+                  and setup instructions during onboarding.
                 </p>
                 <a
                   class="btn primary"
-                  href="mailto:contact@quantified-self.io?subject=Invitation%20request%20for%20the%20MCP%20partner%20pilot"
-                  >Request an invite <i>north_east</i></a
+                  href="mailto:contact@quantified-self.io?subject=MCP%20production%20access%20request"
+                  >Request access <i>north_east</i></a
                 >
               </div>
             </section>
@@ -474,7 +479,7 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
                   requires fresh consent.
                 </p>
                 <a class="link" href="#partners" data-concept="partners"
-                  >Partner integration <i>arrow_forward</i></a
+                  >Partner integrations <i>arrow_forward</i></a
                 >
               </div>
             </section>
@@ -484,7 +489,7 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
       <footer>
         <div class="wrap">
           <span><a href="https://quantified-self.io/">Quantified Self.io</a> &nbsp; / &nbsp; Developers</span
-          ><span>Partner pilot by invitation only. Provider availability depends on approval.</span
+          ><span>Data availability depends on provider approval and user consent.</span
           ><button data-privacy>Data permissions</button>
         </div>
       </footer>

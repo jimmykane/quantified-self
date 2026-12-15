@@ -177,7 +177,7 @@ function stage(n) {
       rows: [
         [
           'Partner onboarding',
-          'Request an invitation and describe the data your product needs.',
+          'Request production access and specify the data your product needs.',
           'Share connection details and setup instructions with approved teams.',
         ],
         [

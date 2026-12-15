@@ -83,10 +83,10 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
   assert.equal(titles.size, urls.length);
   assert.equal(descriptions.size, urls.length);
 
-  const { window } = renderPage(origin + '/?ref=pilot#catalog', read('index.html'));
+  const { window } = renderPage(origin + '/?ref=partners#catalog', read('index.html'));
   t.after(() => window.close());
   const { document } = window;
-  assert.equal(window.location.href, origin + '/catalog?ref=pilot');
+  assert.equal(window.location.href, origin + '/catalog?ref=partners');
   assert.equal(document.querySelectorAll('#inventory-rows tr').length, 83);
   document.querySelector('header a[data-concept=docs]').click();
   assert.equal(window.location.href, origin + '/docs');
@@ -115,9 +115,15 @@ test('partner invitations open email while the playground stays public', t => {
   const address = 'contact@quantified-self.io';
   const invite = new URL(get('#platform .actions a[href^="mailto:"]').href);
   assert.equal(invite.pathname, address);
-  assert.match(invite.searchParams.get('subject'), /invitation.*MCP partner pilot/i);
-  assert.equal(get('#partners .actions a[href*="subject="]').href, invite.href);
-  assert.equal(get('#docs a[href^="mailto:"]').href, invite.href);
+  assert.equal(invite.searchParams.get('subject'), 'MCP production access request');
+
+  for (const section of ['#platform', '#partners', '#docs']) {
+    const request = get(section + ' a[href*="subject="]');
+    assert.equal(request.href, invite.href);
+    assert.match(request.textContent, /Request access/);
+    assert.match(get(section).textContent, /by invitation only/i);
+  }
+
   assert.equal(get('#partners .actions a.link').textContent, address);
   assert.equal(get('.bar a[href^="mailto:"]').href, 'mailto:' + address);
 

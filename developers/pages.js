@@ -4,7 +4,7 @@ const portalOrigin = 'https://developers.quantified-self.io';
 const pages = {
   platform: {
     title: 'Fitness data via MCP | Quantified Self for Developers',
-    description: 'Explore workouts, training metrics and sleep data with the Quantified Self MCP server. Try the public playground or request an invite to the partner pilot.',
+    description: 'Query workouts, training metrics and sleep data through MCP with each user’s consent. Try the public playground or request production access.',
   },
   playground: {
     title: 'Fitness MCP playground | Quantified Self',
@@ -12,7 +12,7 @@ const pages = {
   },
   partners: {
     title: 'MCP partner integrations | Quantified Self',
-    description: 'Learn how the invite-only partner pilot works, from user consent to reading fitness data and revoking access. Request an invitation for your team.',
+    description: 'Review how MCP integrations handle user consent, fitness data requests and revocation. Production access is by invitation only.',
   },
   catalog: {
     title: 'MCP tool catalog and permissions | Quantified Self',

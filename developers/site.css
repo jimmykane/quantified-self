@@ -1104,28 +1104,6 @@ footer button {
 .specimen {
   min-width: 0;
 }
-.pilot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 18px;
-  color: var(--active);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
-}
-.pilot i {
-  font-size: 16px;
-}
-.pilot span {
-  margin-left: 5px;
-  border-left: 1px solid var(--border);
-  padding-left: 13px;
-  color: var(--muted);
-  font-weight: 500;
-  line-height: 1.15;
-}
 .intro h1 {
   white-space: nowrap;
 }
@@ -1266,7 +1244,8 @@ table.matrix {
 }
 .facts div {
   display: grid;
-  grid-template-columns: 43fr 57fr;
+  grid-template-columns: minmax(9em, 43fr) 57fr;
+  column-gap: var(--space-4);
   padding: 14px 0;
   border-bottom: 1px solid var(--edge);
 }
@@ -1761,10 +1740,6 @@ dialog .actions {
     justify-self: end;
     min-height: 32px;
     font-size: 12px;
-  }
-  .pilot {
-    margin-bottom: 14px;
-    font-size: 11px;
   }
   .views a {
     font-size: 13px;
