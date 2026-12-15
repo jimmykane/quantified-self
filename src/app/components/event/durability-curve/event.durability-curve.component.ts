@@ -1,5 +1,3 @@
-import { EventChartExportActionsComponent } from '../chart-export/event-chart-export-actions.component';
-import { applyChartExportLegend, type ChartExportSnapshot } from '../../../services/event-chart-export.service';
 import {
   AfterViewInit,
   ChangeDetectorRef,
@@ -74,7 +72,7 @@ interface EventDurabilitySummaryViewModel {
   styleUrls: ['./event.durability-curve.component.css', '../performance-charts/performance-chart-header.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [EventChartExportActionsComponent, SharedModule],
+  imports: [SharedModule],
 })
 export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activities: ActivityInterface[] = [];
@@ -82,7 +80,6 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
   @Input() useAnimations = false;
   @Input() isMerge = false;
   @Input() previewMode = false;
-  @Input() chartExportEnabled = false;
   @Input() headerActions: TemplateRef<unknown> | null = null;
   @Input() mobileTapFeedbackOptions?: EChartsMobileTapFeedbackOptions | null;
 
@@ -187,24 +184,11 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     return { renderSeries: data.renderSeries, activitySummaries: data.activitySummaries, markers };
   }
 
-  readonly captureChartForExport = (): ChartExportSnapshot | null => {
-    const chart = this.chartHost.getChart();
-    if (!chart) return null;
-    const data = this.buildRenderData(false);
-    if (!data.renderSeries.length) return null;
-    const option = this.buildChartOption(data.renderSeries, data.markers, false);
-    return {
-      title: 'Durability',
-      darkTheme: this.darkTheme,
-      option: applyChartExportLegend(option, chart),
-    };
-  };
-
   private buildChartOption(
     durabilitySeries: PerformanceCurveDurabilitySeries[],
     bestEffortMarkers: PerformanceCurveBestEffortMarker[],
-    isMobile = this.isMobile,
   ): ChartOption {
+    const isMobile = this.isMobile;
     const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const textColor = chartStyle.textColor;
     const axisColor = chartStyle.axisColor;

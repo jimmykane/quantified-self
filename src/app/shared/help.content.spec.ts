@@ -2507,7 +2507,8 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('**Settings → Charts → Event chart line continuity**');
     expect(gettingStartedSection?.content).toContain('missing measurements stay missing in tooltips and statistics');
     expect(gettingStartedSection?.content).toContain('Power **3s** still requires complete sample windows');
-    expect(gettingStartedSection?.content).toContain('Use **Copy chart** in an Event Details chart header to copy a high-resolution PNG');
+    expect(gettingStartedSection?.content).toContain('Use **Download image** in the headers of activity, Dive Profile, and R–R & HRV charts to open the export preview');
+    expect(gettingStartedSection?.content).toContain('Use **Copy PNG** in the preview');
     expect(gettingStartedSection?.content).toContain('you can also right-click an activity chart');
     expect(gettingStartedSection?.content).toContain('**Download PNG**, **Download SVG**, and **Share PNG**');
     expect(gettingStartedSection?.content).toContain('**Show Swim Lengths** chart option');

@@ -1,13 +1,10 @@
 <div class="power-curve-container">
-  <div class="chart-intro" [class.chart-intro-export]="chartExportEnabled" [class.chart-intro-with-actions]="headerActions || chartExportEnabled">
+  <div class="chart-intro" [class.chart-intro-with-actions]="headerActions">
     <div class="chart-intro-copy">
     <div class="chart-title">Power Curve</div>
     <div class="chart-description">Best power you can hold for each duration.</div>
     </div>
     <ng-container [ngTemplateOutlet]="headerActions"></ng-container>
-    @if (chartExportEnabled) {
-    <app-event-chart-export-actions [capture]="captureChartForExport"></app-event-chart-export-actions>
-    }
   </div>
   <div class="power-curve-chart" #chartDiv [style.min-width.%]="100"></div>
 </div>

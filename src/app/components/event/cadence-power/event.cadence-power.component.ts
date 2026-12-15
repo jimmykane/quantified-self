@@ -1,5 +1,3 @@
-import { EventChartExportActionsComponent } from '../chart-export/event-chart-export-actions.component';
-import { applyChartExportLegend, type ChartExportSnapshot } from '../../../services/event-chart-export.service';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   AfterViewInit,
@@ -58,14 +56,13 @@ const CADENCE_SYMBOLS = ['circle', 'diamond', 'triangle', 'rect', 'roundRect'];
   styleUrls: ['./event.cadence-power.component.css', '../performance-charts/performance-chart-header.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [EventChartExportActionsComponent, NgTemplateOutlet],
+  imports: [NgTemplateOutlet],
 })
 export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activities: ActivityInterface[] = [];
   @Input() darkTheme = false;
   @Input() useAnimations = false;
   @Input() isMerge = false;
-  @Input() chartExportEnabled = false;
   @Input() headerActions: TemplateRef<unknown> | null = null;
   @Input() mobileTapFeedbackOptions?: EChartsMobileTapFeedbackOptions | null;
 
@@ -144,23 +141,8 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     this.chartHost.scheduleResize();
   }
 
-  readonly captureChartForExport = (): ChartExportSnapshot | null => {
-    const chart = this.chartHost.getChart();
-    if (!chart) return null;
-    const series = this.performanceCurveDataService.buildCadencePowerSeries(this.activities, {
-      isMerge: this.isMerge,
-      maxPointsPerSeries: 1500,
-    });
-    if (!series.length) return null;
-    const option = this.buildChartOption(series, false);
-    return {
-      title: 'Cadence vs Power',
-      darkTheme: this.darkTheme,
-      option: applyChartExportLegend(option, chart),
-    };
-  };
-
-  private buildChartOption(cadencePowerSeries: PerformanceCurveCadencePowerSeries[], isMobile = this.isMobile): ChartOption {
+  private buildChartOption(cadencePowerSeries: PerformanceCurveCadencePowerSeries[]): ChartOption {
+    const isMobile = this.isMobile;
     const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const darkTheme = chartStyle.darkTheme;
     const textColor = chartStyle.textColor;

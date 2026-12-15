@@ -62,22 +62,22 @@
     @switch (activeTab) {
     @case ('intensity') {
     <app-event-intensity-zones [activities]="activities" [useAnimations]="useAnimations" [darkTheme]="darkTheme" [allowMetricSelection]="true"
-      [headerActions]="shouldShowTabs ? null : disclosure" [chartExportEnabled]="true">
+      [headerActions]="shouldShowTabs ? null : disclosure">
     </app-event-intensity-zones>
     }
     @case ('powerCurve') {
     <app-event-power-curve [activities]="activities" [useAnimations]="useAnimations" [darkTheme]="darkTheme"
-      [isMerge]="isMerge" [headerActions]="shouldShowTabs ? null : disclosure" [chartExportEnabled]="true">
+      [isMerge]="isMerge" [headerActions]="shouldShowTabs ? null : disclosure">
     </app-event-power-curve>
     }
     @case ('durability') {
     <app-event-durability-curve [activities]="activities" [useAnimations]="useAnimations" [darkTheme]="darkTheme"
-      [isMerge]="isMerge" [headerActions]="shouldShowTabs ? null : disclosure" [chartExportEnabled]="true">
+      [isMerge]="isMerge" [headerActions]="shouldShowTabs ? null : disclosure">
     </app-event-durability-curve>
     }
     @case ('cadencePower') {
     <app-event-cadence-power [activities]="activities" [useAnimations]="useAnimations" [darkTheme]="darkTheme"
-      [isMerge]="isMerge" [headerActions]="shouldShowTabs ? null : disclosure" [chartExportEnabled]="true">
+      [isMerge]="isMerge" [headerActions]="shouldShowTabs ? null : disclosure">
     </app-event-cadence-power>
     }
     }

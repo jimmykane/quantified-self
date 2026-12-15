@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, NgZone, inject } from '@angular/core';
-import type { EChartsCoreOption, EChartsType } from 'echarts/core';
+import type { EChartsCoreOption } from 'echarts/core';
 import { deviceChartLineType } from '../helpers/device-chart-appearance.helper';
 import { resolveEChartsThemeName } from '../helpers/echarts-theme.helper';
 import { EChartsLoaderService } from './echarts-loader.service';
@@ -78,18 +78,6 @@ function wrapExportText(context: CanvasRenderingContext2D, text: string, width: 
   }
   if (line) lines.push(line);
   return lines;
-}
-
-/** Preserve legend visibility when an interactive ECharts chart is redrawn for export. */
-export function applyChartExportLegend(
-  option: EChartsCoreOption,
-  chart: EChartsType | null,
-): EChartsCoreOption {
-  const liveLegend = chart?.getOption()?.['legend'];
-  const selected = Array.isArray(liveLegend) ? liveLegend[0]?.selected : null;
-  const legend = option['legend'];
-  if (!selected || !legend || typeof legend !== 'object' || Array.isArray(legend)) return option;
-  return { ...option, legend: { ...legend, selected } };
 }
 
 @Injectable({ providedIn: 'root' })

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppShareService } from '../../../services/app.share.service';
@@ -22,11 +22,8 @@ export interface ChartExportPreviewData {
   styleUrl: './event-chart-export-preview.component.scss',
 })
 export class EventChartExportPreviewComponent implements OnDestroy {
-  private readonly dialogRef = inject(MatDialogRef<EventChartExportPreviewComponent>, { optional: true });
-  private readonly sheetRef = inject(MatBottomSheetRef<EventChartExportPreviewComponent>, { optional: true });
-  private readonly dialogData = inject<ChartExportPreviewData>(MAT_DIALOG_DATA, { optional: true });
-  private readonly sheetData = inject<ChartExportPreviewData>(MAT_BOTTOM_SHEET_DATA, { optional: true });
-  readonly data = this.dialogData ?? this.sheetData!;
+  private readonly sheetRef = inject(MatBottomSheetRef<EventChartExportPreviewComponent>);
+  readonly data = inject<ChartExportPreviewData>(MAT_BOTTOM_SHEET_DATA);
 
   private readonly renderer = inject(EventChartExportService);
   private readonly haptics = inject(AppHapticsService);
@@ -60,8 +57,7 @@ export class EventChartExportPreviewComponent implements OnDestroy {
 
   close(): void {
     this.haptics.selection();
-    this.dialogRef?.close();
-    this.sheetRef?.dismiss();
+    this.sheetRef.dismiss();
   }
 
   async copy(): Promise<void> {

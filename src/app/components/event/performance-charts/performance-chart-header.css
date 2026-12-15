@@ -1,5 +1,6 @@
 .chart-intro.chart-intro-with-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   text-align: start;
@@ -13,8 +14,4 @@
 
 .chart-intro-with-actions .chart-title-row {
   justify-content: flex-start;
-}
-
-.chart-intro.chart-intro-export {
-  flex-wrap: wrap;
 }

@@ -1,5 +1,3 @@
-import { EventChartExportActionsComponent } from '../chart-export/event-chart-export-actions.component';
-import { applyChartExportLegend, type ChartExportSnapshot } from '../../../services/event-chart-export.service';
 import { dashboardChartFrameGrid } from '../../../helpers/dashboard-chart-layout.helper';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -61,7 +59,7 @@ type ChartOption = Parameters<EChartsType['setOption']>[0];
   styleUrls: ['./event.intensity-zones.component.css', '../performance-charts/performance-chart-header.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [EventChartExportActionsComponent, NgTemplateOutlet, MatButtonModule, MatIconModule, MatMenuModule],
+  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatMenuModule],
 })
 export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activities: StatsClassInterface[] = [];
@@ -70,7 +68,6 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
   @Input() orientation: 'horizontal' | 'vertical' = 'horizontal';
   @Input() showHeader = true;
   @Input() allowMetricSelection = false;
-  @Input() chartExportEnabled = false;
   @Input() headerActions: TemplateRef<unknown> | null = null;
   @Input() mobileTapFeedbackOptions?: EChartsMobileTapFeedbackOptions | null;
 
@@ -206,21 +203,8 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     return { ...data, series: data.series.filter(series => !this.hiddenMetricTypes.has(series.type)) };
   }
 
-  readonly captureChartForExport = (): ChartExportSnapshot | null => {
-    const chart = this.chartHost.getChart();
-    if (!chart) return null;
-    const data = this.visibleChartData(convertIntensityZonesStatsToEchartsData(this.activities, false));
-    if (!data.series.length) return null;
-    const option = this.buildChartOption(data, false);
-    return {
-      title: 'Intensity Zones',
-      darkTheme: this.darkTheme,
-      option: applyChartExportLegend(option, chart),
-      legend: this.metricOptions.filter(metric => metric.selected),
-    };
-  };
-
-  private buildChartOption(data: IntensityZonesEChartsData, isMobile = this.isMobile): ChartOption {
+  private buildChartOption(data: IntensityZonesEChartsData): ChartOption {
+    const isMobile = this.isMobile;
     const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const darkTheme = chartStyle.darkTheme;
     const textColor = chartStyle.textColor;

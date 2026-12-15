@@ -1,13 +1,9 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { AppBreakpoints } from '../../../constants/breakpoints';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppShareService } from '../../../services/app.share.service';
 import { EventChartExportService, type ChartExportSnapshot } from '../../../services/event-chart-export.service';
@@ -16,7 +12,7 @@ import { EventChartExportPreviewComponent, type ChartExportPreviewData } from '.
 @Component({
   selector: 'app-event-chart-export-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule],
+  imports: [MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './event-chart-export-actions.component.html',
   styleUrl: './event-chart-export-actions.component.scss',
 })
@@ -29,8 +25,6 @@ export class EventChartExportActionsComponent {
   private readonly share = inject(AppShareService);
   private readonly haptics = inject(AppHapticsService);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly breakpoint = inject(BreakpointObserver);
-  private readonly dialog = inject(MatDialog);
   private readonly sheet = inject(MatBottomSheet);
 
   async copy(): Promise<void> {
@@ -80,15 +74,6 @@ export class EventChartExportActionsComponent {
   }
 
   private openPreview(data: ChartExportPreviewData): void {
-    if (this.breakpoint.isMatched(AppBreakpoints.XSmall)) {
-      this.sheet.open(EventChartExportPreviewComponent, { data, ariaLabel: 'Export chart' });
-      return;
-    }
-    this.dialog.open(EventChartExportPreviewComponent, {
-      data,
-      ariaLabel: 'Export chart',
-      width: '840px',
-      maxWidth: 'calc(100vw - 32px)',
-    });
+    this.sheet.open(EventChartExportPreviewComponent, { data, ariaLabel: 'Export chart' });
   }
 }

@@ -210,18 +210,19 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
   await withAngularBrowser(new URL('./event-card-chart.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version, errors }) => {
     const chart = `ng.getComponent(document.querySelector('${root}'))`;
     const panelActions = `${panel}:has(h3) app-event-chart-export-actions`;
-    const preview = 'app-event-chart-export-preview';
+    const exportButton = `${panelActions} [aria-label="Download image"]`;
+    const preview = 'mat-bottom-sheet-container app-event-chart-export-preview';
     const png = `${preview} img`;
     let phone = false;
 
     await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDirectory });
 
-    async function click(selector: string, label?: string) {
+    async function click(selector: string, label?: string, button = 'left') {
       const point = await waitFor(() => evaluate(`(() => {
         const elements = [...document.querySelectorAll(${JSON.stringify(selector)})];
         const target = ${label ? `elements.find(element => element.textContent.trim() === ${JSON.stringify(label)})` : 'elements[0]'};
         if (!target || target.disabled) return null;
-        const overlay = target.closest('mat-bottom-sheet-container, mat-dialog-container');
+        const overlay = target.closest('mat-bottom-sheet-container');
         if (overlay?.getAnimations().some(animation => animation.playState === 'running')) return null;
         target.scrollIntoView({ block: 'center' });
         const rect = target.getBoundingClientRect();
@@ -233,7 +234,7 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
         await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       } else {
         for (const type of ['mousePressed', 'mouseReleased']) {
-          await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+          await send('Input.dispatchMouseEvent', { type, ...point, button, clickCount: 1 });
         }
       }
     }
@@ -250,6 +251,9 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
         return el && !!ng.getComponent(el.closest('${panel}')).chartHost.getChart()
           && !${chart}.isLoading && !!${chart}.xDomain;
       })()`), 'the synthetic four-hour comparison');
+      assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('${panelActions}'), actions =>
+        Array.from(actions.querySelectorAll('button'), button => button.getAttribute('aria-label'))
+      )`), [['Download image'], ['Download image']]);
       await evaluate(`(() => {
         const controls = ng.getComponent(document.querySelector('${panelActions}'));
         const loader = controls.renderer.loader;
@@ -292,7 +296,7 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
     await open(false);
     assert.equal(await evaluate('document.body.dataset.exportHaptic'), undefined);
     const startedAt = performance.now();
-    await click(`${panelActions} [aria-label="Copy chart"]`);
+    await click(`${panel}:has(h3) .event-chart-panel__chart`, undefined, 'right');
     await waitFor(() => evaluate(`document.body.textContent.includes('Chart image copied')`), 'a successful clipboard write');
     const desktopCopyMs = Math.round(performance.now() - startedAt);
     assert.equal(await evaluate('document.body.dataset.exportHaptic'), 'success');
@@ -302,7 +306,6 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
       return new DataView(await png.arrayBuffer()).getUint32(16);
     })()`), 2400);
 
-    const exportButton = `${panelActions} [aria-label="Export chart"]`;
     await waitFor(() => evaluate(`!document.querySelector('${exportButton}').disabled`), 'the copy operation to finish');
     assert.equal(await evaluate(`(() => {
       const button = document.querySelector('${exportButton}');
@@ -349,11 +352,12 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
     })`);
     assert.deepEqual(await evaluate('window.exportRenderCounts'), { started: 0, disposed: 0 });
     const phoneStartedAt = performance.now();
-    await click(`${panelActions} [aria-label="Copy chart"]`);
+    await click(exportButton);
     assert.deepEqual(await imageDimensions(), wide);
     const phonePreviewMs = Math.round(performance.now() - phoneStartedAt);
-    assert.equal(await evaluate(`!!document.querySelector('mat-bottom-sheet-container ${preview}')`), true);
-    assert.equal(await evaluate(`document.querySelector('${preview}').textContent.includes('Clipboard unavailable')`), true);
+    await click(`${preview} button`, 'Copy PNG');
+    await waitFor(() => evaluate(`document.querySelector('${preview}').textContent.includes('Clipboard unavailable')`),
+      'the clipboard error in the download sheet');
     assert.equal(await evaluate('document.body.dataset.exportHaptic'), 'error');
     await evaluate(`[...document.querySelectorAll('${preview} button')]
       .find(button => button.textContent.trim() === 'Share PNG').click()`);
@@ -376,7 +380,7 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
           window.finishSvg = () => reject(new Error('Synthetic SVG failure'));
         });
     })()`);
-    await click(`${panelActions} [aria-label="Copy chart"]`);
+    await click(exportButton);
     await waitFor(() => evaluate(`document.querySelector('${preview}')?.textContent.includes('Could not prepare the chart image')`),
       'the PNG rendering error to offer retry');
     assert.equal(await evaluate('document.body.dataset.exportErrors'), '1');
@@ -388,6 +392,6 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
     await waitFor(() => evaluate(`[...document.querySelectorAll('${preview} button')]
       .some(button => button.textContent.trim() === 'Retry' && !button.disabled)`), 'retry to be available again');
     assert.deepEqual(errors, []);
-    console.info(`${version} verified 2,400 px PNG and vector SVG with 4 h of synthetic data. Desktop copy ${desktopCopyMs} ms. 320 px viewport fallback preview ${phonePreviewMs} ms.`);
+    console.info(`${version} verified 2,400 px PNG and vector SVG with 4 h of synthetic data. Desktop right-click copy ${desktopCopyMs} ms. 320 px viewport download preview ${phonePreviewMs} ms.`);
   });
 }

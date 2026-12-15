@@ -1,4 +1,3 @@
-import { applyChartExportLegend, type ChartExportSnapshot } from '../../../services/event-chart-export.service';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -64,7 +63,6 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
   @Input() darkTheme = false;
   @Input() useAnimations = false;
   @Input() isMerge = false;
-  @Input() chartExportEnabled = false;
   @Input() headerActions: TemplateRef<unknown> | null = null;
 
   @ViewChild('chartDiv', { static: true }) chartDiv!: ElementRef<HTMLDivElement>;
@@ -140,20 +138,8 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
     this.chartHost.scheduleResize();
   }
 
-  readonly captureChartForExport = (): ChartExportSnapshot | null => {
-    const chart = this.chartHost.getChart();
-    if (!chart) return null;
-    const series = this.performanceCurveDataService.buildPowerCurveSeries(this.activities, { isMerge: this.isMerge });
-    if (!series.length) return null;
-    const option = this.buildChartOption(series, false);
-    return {
-      title: 'Power Curve',
-      darkTheme: this.darkTheme,
-      option: applyChartExportLegend(option, chart),
-    };
-  };
-
-  private buildChartOption(powerSeries: PowerCurveChartSeries[], isMobile = this.isMobile): ChartOption {
+  private buildChartOption(powerSeries: PowerCurveChartSeries[]): ChartOption {
+    const isMobile = this.isMobile;
     const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const textColor = chartStyle.textColor;
     const axisColor = chartStyle.axisColor;
