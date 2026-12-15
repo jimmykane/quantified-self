@@ -9,9 +9,13 @@ The installer copied the rules and helpers unchanged into `tools/oxlint/anti-slo
 This directory adds the skill's MIT license and this record. Keep the nested
 [ESLint Stylistic notices](vendor/eslint-stylistic/UPSTREAM.md) with the spacing rule.
 
-[The portal configuration](../../../oxlint.portal.json) loads `index.ts`. The optional
+[The repository configuration](../../../oxlint.anti-slop.json) loads `index.ts`. The optional
 `effect/index.ts` ships with the snapshot and is inactive. The parent package marks the
 plugin as an ES module for Node. Both Oxlint packages are pinned in the root dev dependencies.
+
+The [change filter](../check.mjs) extends the portal check to new and edited code across the
+repository. This scope change preserves the source snapshot, ignore patterns and rule severities.
+The [CLI tests](../check.test.mjs) cover accepted edits, rejected violations and missing Git history.
 
 For updates, follow the [vendored plugin update procedure](../../../.agent/skills/install-anti-slop/references/update.md)
 and record the new source snapshot and any local changes here.

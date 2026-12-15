@@ -44,7 +44,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint developer portal with anti-slop
+      - name: Lint changed code and the developer portal with anti-slop
+        env:
+          QS_ANTI_SLOP_BASE: ${{ github.event.pull_request.base.sha || ((github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && github.event.before) || 'origin/develop' }}
         run: npm run lint:anti-slop
 
       - name: Test external local credential paths and launchers

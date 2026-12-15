@@ -447,29 +447,22 @@ test('beta and main remain push-only and all deployments depend on the reusable 
   assert.equal(workflow('buildAndDeployMain.yml').on.pull_request, undefined);
 });
 
-test('developer portal lint includes owned scripts and rejects an anti-slop violation', t => {
-  const lint = (...args) => spawnSync('npm', ['run', '--silent', 'lint:anti-slop', '--', ...args], {
+test('anti-slop checks the whole feature branch and always includes the portal', () => {
+  const steps = shared.jobs.unit_tests.steps;
+  const lint = steps.find(step => step.run === 'npm run lint:anti-slop');
+  const policy = shared.jobs.frontend_plan.steps.find(step => step.run === 'npm run test:frontend-policy');
+  assert.equal(lint.env.QS_ANTI_SLOP_BASE, policy.env.QS_FRONTEND_TEST_POLICY_BASE);
+  assert.equal(steps.find(step => step.uses === 'actions/checkout@v4').with['fetch-depth'], 0);
+
+  const selection = spawnSync('npm', ['run', '--silent', 'lint:anti-slop', '--', '--base', 'HEAD', '--debug=files'], {
     cwd: root, encoding: 'utf8',
   });
 
-  const selection = lint('--debug=files');
   assert.equal(selection.status, 0, selection.stderr);
   const files = selection.stdout.trim().split(/\r?\n/).map(file => file.replaceAll('\\', '/'));
   assert.ok(files.includes('developers/playground.js'));
   assert.ok(files.includes('tools/developers.test.mjs'));
   assert.ok(!files.includes('developers/assets/echarts.min.js'));
-  assert.ok(files.every(file => file.startsWith('developers/') || file === 'tools/developers.test.mjs'));
-
-  const temp = mkdtempSync(resolve(tmpdir(), 'qs-portal-lint-'));
-  t.after(() => rmSync(temp, { recursive: true, force: true }));
-  const fixture = resolve(temp, 'invalid.js');
-  writeFileSync(fixture, 'export const params = enabled => ({ ...(enabled ? { limit: 5 } : {}) });\n');
-
-  const result = lint('--format', 'json', fixture);
-  assert.equal(result.status, 1, result.stderr);
-  const { diagnostics } = JSON.parse(result.stdout);
-  assert.ok(diagnostics.some(item => item.filename.endsWith('invalid.js')
-    && item.code === 'anti-slop(no-conditional-empty-object-spread)' && item.severity === 'error'));
 });
 
 test('developer portal deploys only its static site from a tested main commit', () => {

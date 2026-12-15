@@ -19,11 +19,10 @@ metrics. After `npm ci`, run `npm run lint:anti-slop` and `node --test tools/dev
 Run `npm run test:workflows` to include the deployment checks and verify that the linter rejects
 a known violation.
 
-The [portal lint configuration](../oxlint.portal.json) checks scripts in `developers/` and
-`tools/developers.test.mjs`. It excludes the bundled ECharts build. All 18 generic anti-slop
-rules and Oxlint's accumulating spread rule are errors. The command reports errors only because
-the page shares declarations across classic scripts, which can produce unused-variable warnings
-when checked file by file. Use `npm run lint:anti-slop -- --debug=files` to inspect coverage.
+The [repository anti-slop check](ci-testing.md#anti-slop-checks) always covers the full portal
+and `tools/developers.test.mjs`, excluding the bundled ECharts build. It reports errors only.
+Classic scripts share declarations across files, which can produce unused-variable warnings
+when checked individually.
 
 ## Updating the site
 
