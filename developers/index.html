@@ -486,11 +486,25 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
           </div>
         </section>
       </main>
-      <footer>
+      <footer aria-label="Company information">
         <div class="wrap">
-          <span><a href="https://quantified-self.io/">Quantified Self.io</a> &nbsp; / &nbsp; Developers</span
-          ><span>Data availability depends on provider approval and user consent.</span
-          ><button data-privacy>Data permissions</button>
+          <div class="company">
+            <address>
+              <a class="company-name" href="https://quantified-self.io/">Quantified Self IO</a>
+              <span>Kaloudi 15, 45500 Ioannina, Greece</span>
+              <a href="mailto:contact@quantified-self.io">contact@quantified-self.io</a>
+            </address>
+            <nav aria-label="Company links">
+              <a href="https://status.quantified-self.io">System status</a>
+              <a href="https://quantified-self.io/privacy">Privacy</a>
+              <a href="https://quantified-self.io/terms">Terms</a>
+              <a href="https://quantified-self.io/policies">Policies</a>
+            </nav>
+          </div>
+          <div class="access-note">
+            <p>Data availability depends on provider approval and user consent.</p>
+            <a href="https://quantified-self.io/policies#mcp-clients" data-privacy>Data permissions</a>
+          </div>
         </div>
       </footer>
     </div>

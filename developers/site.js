@@ -380,7 +380,7 @@ async function copy(which) {
 }
 
 document.addEventListener('click', (event) => {
-  const target = event.target.closest('button,a[data-concept],a[data-preset]');
+  const target = event.target.closest('button,a[data-concept],a[data-preset],a[data-privacy]');
 
   if (!target || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
 

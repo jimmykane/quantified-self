@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
+import { QUANTIFIED_SELF_OPERATOR } from '../src/app/shared/company-contact.ts';
+import { QUANTIFIED_SELF_STATUS_PAGE_URL } from '../src/app/shared/status-page-url.ts';
 import { buildDevelopers, renderPage } from './build-developers.mjs';
 
 const origin = 'https://developers.quantified-self.io';
@@ -16,6 +18,22 @@ function portalPage(t, view = 'playground') {
   get('#dialog').close = () => get('#dialog').removeAttribute('open');
 
   return get;
+}
+
+function checkCompanyFooter(footer) {
+  const site = 'https://quantified-self.io';
+  const company = footer.querySelector('.company-name');
+  assert.equal(company.href, site + '/');
+  assert.equal(company.textContent, QUANTIFIED_SELF_OPERATOR.brandName + ' IO');
+  assert.equal(footer.querySelector('address span').textContent, QUANTIFIED_SELF_OPERATOR.addressLines.join(', '));
+  assert.equal(footer.querySelector('address a[href^="mailto:"]').href, 'mailto:contact@quantified-self.io');
+  assert.deepEqual(Array.from(footer.querySelectorAll('nav a'), link => link.href), [
+    QUANTIFIED_SELF_STATUS_PAGE_URL + '/',
+    site + '/privacy',
+    site + '/terms',
+    site + '/policies',
+  ]);
+  assert.equal(footer.querySelector('[data-privacy]').href, site + '/policies#mcp-clients');
 }
 
 test('the sitemap lists exactly the five crawlable, self-canonical pages served without JavaScript', t => {
@@ -62,6 +80,7 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
     assert.equal(get('header a[aria-current=page]').href, url);
     assert.deepEqual(Array.from(document.querySelectorAll('header a[data-concept]:not(.brand)'), el => el.href), urls);
     assert.equal(get('script[src*="echarts"],meta[name="robots"][content*="noindex"]'), null);
+    checkCompanyFooter(get('footer'));
 
     if (path === 'catalog') {
       assert.equal(document.querySelectorAll('#inventory-rows tr').length, 83);
@@ -92,6 +111,20 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
   assert.equal(window.location.href, origin + '/docs');
   assert.equal(document.querySelector('link[rel=canonical]').href, window.location.href);
   assert.ok(!document.querySelector('#docs').hidden);
+});
+
+test('the footer opens the permissions dialog without navigating away from the playground', t => {
+  const get = portalPage(t);
+  const link = get('footer [data-privacy]');
+  const window = link.ownerDocument.defaultView;
+  const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+  link.dispatchEvent(click);
+  assert.ok(click.defaultPrevented);
+  assert.ok(get('#dialog').open);
+  assert.equal(get('#dialog-body a').href, link.href);
+  get('#close').click();
+  assert.ok(!get('#dialog').open);
+  assert.equal(window.location.pathname, '/playground');
 });
 
 test('a failed chart download falls back to a usable table and can be retried', t => {
