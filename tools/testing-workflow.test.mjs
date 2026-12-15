@@ -324,7 +324,7 @@ test('independent jobs retain every validation and Rules check without weakening
   }
   const validationCommands = ['credentials:test', 'test:emulator-coverage', 'test:delivery-shards', 'test:workflows', 'test:agent-docs',
     'test:training-monitoring', 'test:import-monitoring', 'test:health-sleep-monitoring',
-    'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint'];
+    'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint', 'lint:anti-slop'];
   const runs = shared.jobs.unit_tests.steps.flatMap(step => step.run?.split('\n').map(line => line.trim()) ?? []);
   for (const command of validationCommands) assert.ok(runs.includes(`npm run ${command}`), command);
   assert.ok(runs.includes('npm --prefix tools/quantified-self-plugin test'));
@@ -445,6 +445,24 @@ test('beta and main remain push-only and all deployments depend on the reusable 
   assert.deepEqual(workflow('buildAndDeployMain.yml').on.push.branches, ['main']);
   assert.equal(workflow('buildAndDeployBeta.yml').on.pull_request, undefined);
   assert.equal(workflow('buildAndDeployMain.yml').on.pull_request, undefined);
+});
+
+test('anti-slop checks the whole feature branch and always includes the portal', () => {
+  const steps = shared.jobs.unit_tests.steps;
+  const lint = steps.find(step => step.run === 'npm run lint:anti-slop');
+  const policy = shared.jobs.frontend_plan.steps.find(step => step.run === 'npm run test:frontend-policy');
+  assert.equal(lint.env.QS_ANTI_SLOP_BASE, policy.env.QS_FRONTEND_TEST_POLICY_BASE);
+  assert.equal(steps.find(step => step.uses === 'actions/checkout@v4').with['fetch-depth'], 0);
+
+  const selection = spawnSync('npm', ['run', '--silent', 'lint:anti-slop', '--', '--base', 'HEAD', '--debug=files'], {
+    cwd: root, encoding: 'utf8',
+  });
+
+  assert.equal(selection.status, 0, selection.stderr);
+  const files = selection.stdout.trim().split(/\r?\n/).map(file => file.replaceAll('\\', '/'));
+  assert.ok(files.includes('developers/playground.js'));
+  assert.ok(files.includes('tools/developers.test.mjs'));
+  assert.ok(!files.includes('developers/assets/echarts.min.js'));
 });
 
 test('developer portal deploys only its static site from a tested main commit', () => {

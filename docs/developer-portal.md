@@ -15,8 +15,14 @@ npm run firebase -- emulators:start --project demo-test --config firebase.develo
 
 Open the URL printed by the emulator. Check that the workout averages stay fixed when the point
 limit changes, a denied permission hides the result, and selecting a lap retains the selected
-metrics. After `npm ci`, run `node --test tools/developers.test.mjs` for these regressions or
-`npm run test:workflows` to include the deployment checks.
+metrics. After `npm ci`, run `npm run lint:anti-slop` and `node --test tools/developers.test.mjs`.
+Run `npm run test:workflows` to include the deployment checks and verify that the linter rejects
+a known violation.
+
+The [repository anti-slop check](ci-testing.md#anti-slop-checks) always covers the full portal
+and `tools/developers.test.mjs`, excluding the bundled ECharts build. It reports errors only.
+Classic scripts share declarations across files, which can produce unused-variable warnings
+when checked individually.
 
 ## Updating the site
 

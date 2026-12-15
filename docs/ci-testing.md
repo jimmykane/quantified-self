@@ -5,7 +5,7 @@ approved manual deployment workflows. Independent jobs run the same mandatory ch
 
 | Job | Required checks |
 | --- | --- |
-| `unit_tests` | Credentials, workflow/emulator coverage contracts, monitoring definitions, plugin validation and frontend lint |
+| `unit_tests` | Credentials, workflow/emulator coverage contracts, monitoring definitions, plugin validation, Angular lint and [anti-slop checks](#anti-slop-checks) |
 | `functions_tests` | Functions install/lint, the complete ordinary suite and SDK-backed Web Push monitoring checks |
 | `functions_build` | Functions build, entrypoint discovery overrides, secret bindings, Firebase manifest and MCP contract |
 | `functions_entrypoint_isolated` | Separate Functions build and a fresh-process check of every isolated entrypoint |
@@ -55,6 +55,30 @@ The previous serial job took about 32 minutes in [run 37779620977](https://githu
 Functions install/lint/tests/build/contracts took 14m38s and frontend tests took 14m19s. These observed step durations
 motivate running the suites concurrently; they do not establish a measured speedup for the split. Extra runners
 repeat dependency setup and consume concurrent runner capacity. Measure the full required gate after CI completes.
+
+## Anti-slop checks
+
+Run `npm run lint:anti-slop` after `npm ci` with Node 22. The required `unit_tests` job runs the same
+command alongside the existing ESLint checks. The [Oxlint configuration](../oxlint.anti-slop.json)
+enforces all 18 generic anti-slop rules and `oxc/no-accumulating-spread` as errors.
+
+Oxlint loads the [bundled rules](../.agent/skills/install-anti-slop/assets/anti-slop/index.ts)
+directly. Updating the skill can change CI behavior. Review changes to its assets as lint
+changes and run `npm run test:workflows` before merging. No installer step is needed.
+
+- New JavaScript and TypeScript files get a full check across the app, Functions, shared code,
+  tools, tests, scripts and root configuration. Local checks include non-ignored untracked files.
+- For existing files, the runner checks the complete file and reports errors overlapping added
+  or edited lines. Spacing checks use the start of the statement. Git-detected renames retain
+  their history. Syntax and tool failures still block CI.
+- The [developer portal](developer-portal.md#local-verification) and its regression tests always
+  get a full check. The bundled ECharts build and agent assets are excluded from lint inputs.
+
+The default comparison uses the common ancestor of `HEAD` and `origin/develop`. In CI, fork PRs
+use the PR base SHA and pushes to `develop` or `main` use the previous tip. A missing comparison
+revision fails the check. Fetch the required history and retry. To check just local edits plus
+the portal, run `npm run lint:anti-slop -- --base HEAD`. Add `--debug=files` after the npm
+separator to list selected paths without running the rules.
 
 ## Ordinary unit runner
 
