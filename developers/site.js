@@ -1,4 +1,15 @@
 const modal = $('#dialog');
+const businessToggle = $('#business-toggle');
+const businessDetails = $('#business-details');
+
+$('#year').textContent = new Date().getFullYear();
+
+businessToggle.onclick = () => {
+  businessDetails.hidden = !businessDetails.hidden;
+  businessToggle.setAttribute('aria-expanded', String(!businessDetails.hidden));
+
+  if (!businessDetails.hidden) businessDetails.scrollIntoView({ block: 'nearest' });
+};
 
 function dialog(title, content) {
   $('#dialog-title').textContent = title;

@@ -10,6 +10,7 @@ import { ASSISTANT_REQUEST_LIMITS, ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '@sha
 import { DAILY_WORKOUT_PRO_BENEFIT, WORKOUT_GENERATION_SECTION } from '../public-seo/workout-generation.content';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { QUANTIFIED_SELF_OPERATOR } from '../../shared/company-contact';
 import { getNumberFormatter } from '../../helpers/number-format.helper';
 import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
 import { PublicFeaturePreviewComponent } from '../public-seo/public-feature-preview.component';
@@ -69,6 +70,7 @@ export class HomeComponent implements OnInit {
   private nextHistoryEntry = 0;
   private currentFeatureFragment = '';
   private readonly featureScroll = afterEveryRender(() => this.flushFeatureScroll());
+  readonly brandName = QUANTIFIED_SELF_OPERATOR.brandName;
   readonly features = HOME_FEATURES;
   readonly heroMotionPaused = signal(false);
   readonly heroMotionSuspended = signal(true);

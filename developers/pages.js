@@ -22,6 +22,10 @@ const pages = {
     title: 'Chart workout data with MCP | Quantified Self',
     description: 'Plot heart rate and power from a sample workout using MCP and JavaScript. Try the public playground or request an invitation for production access.',
   },
+  security: {
+    title: 'MCP security and data handling | Quantified Self',
+    description: 'Review how Quantified Self handles OAuth permissions, EU data storage, access revocation and partner retention of fitness data.',
+  },
 };
 
 function pagePath(view) {

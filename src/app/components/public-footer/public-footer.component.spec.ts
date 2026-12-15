@@ -68,7 +68,7 @@ describe('PublicFooterComponent', () => {
       footer?.querySelector('a[href="https://github.com/jimmykane/quantified-self/blob/main/LICENSE"]'),
     ).toBeTruthy();
     expect(text).toContain('Help & support');
-    expect(text).toContain('Quantified Self IO');
+    expect(footer?.querySelector('.public-footer__operator')?.textContent).toBe('Quantified Self');
     expect(text).toContain('Kaloudi 15');
     expect(text).toContain('45500 Ioannina');
     expect(text).toContain('Greece');

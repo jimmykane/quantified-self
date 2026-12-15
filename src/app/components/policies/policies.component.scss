@@ -51,6 +51,11 @@
 
 .connected-services-section {
     margin-bottom: 1.5rem;
+}
+
+.connected-services-section,
+.connected-service-topic,
+.policy-card {
     scroll-margin-top: 96px;
 }
 
@@ -99,7 +104,6 @@
     padding-top: 1.5rem;
     margin-top: 1.5rem;
     border-top: 1px solid var(--mat-sys-outline-variant);
-    scroll-margin-top: 96px;
 }
 
 .connected-service-topic__header {

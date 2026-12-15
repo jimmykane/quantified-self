@@ -41,7 +41,7 @@
             href="#platform"
             data-concept="platform"
             aria-label="Quantified Self for Developers, platform overview"
-            ><img src="assets/logo.svg" alt="" /><b>Quantified Self<span>.io</span></b
+            ><img src="assets/logo.svg" alt="" /><b>Quantified Self</b
             ><span class="division">Developers</span></a
           >
 
@@ -53,9 +53,10 @@
           <div class="navlinks">
             <a data-concept="catalog" href="#catalog">Tool catalog</a>
             <a data-concept="docs" href="#docs">Docs</a>
+            <a data-concept="security" href="#security">Security</a>
           </div>
           <button class="icon" id="theme" aria-label="Toggle dark mode"><i>dark_mode</i></button>
-          <a class="btn outline" href="mailto:contact@quantified-self.io"><i>mail</i>Contact</a>
+          <a class="btn outline" href="mailto:partners@quantified-self.io"><i>mail</i>Contact</a>
           <button id="menu" class="icon" aria-label="Open menu"><i>menu</i></button>
         </nav>
       </header>
@@ -72,7 +73,7 @@
                 <div class="actions">
                   <a
                     class="btn primary"
-                    href="mailto:contact@quantified-self.io?subject=MCP%20production%20access%20request"
+                    href="mailto:partners@quantified-self.io?subject=MCP%20production%20access%20request"
                     >Request access <i>north_east</i></a
                   >
                   <a class="link" href="#playground" data-concept="playground"
@@ -278,10 +279,10 @@
                 <div class="actions">
                   <a
                     class="btn primary"
-                    href="mailto:contact@quantified-self.io?subject=MCP%20production%20access%20request"
+                    href="mailto:partners@quantified-self.io?subject=MCP%20production%20access%20request"
                     >Request access <i>north_east</i></a
                   >
-                  <a class="link" href="mailto:contact@quantified-self.io">contact@quantified-self.io</a>
+                  <a class="link" href="mailto:partners@quantified-self.io">partners@quantified-self.io</a>
                 </div>
               </div>
               <dl class="facts">
@@ -393,7 +394,7 @@
                 </p>
                 <a
                   class="btn primary"
-                  href="mailto:contact@quantified-self.io?subject=MCP%20production%20access%20request"
+                  href="mailto:partners@quantified-self.io?subject=MCP%20production%20access%20request"
                   >Request access <i>north_east</i></a
                 >
               </div>
@@ -485,23 +486,124 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
             </section>
           </div>
         </section>
+        <section class="concept" id="security" aria-label="Security and data handling" hidden>
+          <div class="wrap reference">
+            <div class="partner-head">
+              <div>
+                <h1>Security and data handling</h1>
+                <p class="lede">
+                  Production access is by invitation only. Before your application can read an athlete’s
+                  data, the athlete signs in to Quantified Self and chooses what to share.
+                </p>
+              </div>
+              <dl class="facts">
+                <div><dt>Authorization</dt><dd>OAuth with PKCE</dd></div>
+                <div><dt>Partner access</dt><dd>Read-only, per user</dd></div>
+                <div><dt>Cloud provider</dt><dd>Google Cloud</dd></div>
+                <div><dt>Data storage</dt><dd>European Union</dd></div>
+              </dl>
+            </div>
+            <section class="guide-step">
+              <h2>Permissions</h2>
+              <div>
+                <p>
+                  Request only the permissions your feature needs. For example, an athlete can share
+                  heart rate and power for a workout while keeping their sleep data and precise location private.
+                </p>
+                <p>
+                  Your application can check <code>tools/list</code> to see which tools are available
+                  for the connection. The playground uses synthetic data and runs in your browser.
+                </p>
+                <a class="link" href="#catalog" data-concept="catalog">Review tool permissions <i>arrow_forward</i></a>
+              </div>
+            </section>
+            <section class="guide-step">
+              <h2>Infrastructure</h2>
+              <div>
+                <p>
+                  Quantified Self stores application data and connected service records on Google Cloud
+                  in the European Union. Google encrypts this data at rest.
+                </p>
+                <p>
+                  Some features use other providers. When an authorized MCP client searches by place name,
+                  Quantified Self sends the place name and search area to Mapbox.
+                </p>
+                <a class="link" href="https://quantified-self.io/privacy#ai-and-third-party-processing"
+                  >Review service providers <i>north_east</i></a>
+              </div>
+            </section>
+            <section class="guide-step">
+              <h2>Revocation and retention</h2>
+              <div>
+                <p>
+                  Athletes can disconnect your application in Connections → MCP. Quantified Self
+                  immediately stops access for that connection. Reconnecting requires fresh consent.
+                </p>
+                <p>
+                  Revocation does not delete copies already sent to your application. Tell users where
+                  you process their data, how long you keep it and how they can request deletion.
+                </p>
+                <a class="link" href="https://quantified-self.io/policies#mcp-clients"
+                  >Read the MCP policy <i>north_east</i></a>
+              </div>
+            </section>
+            <section class="guide-step">
+              <h2>Partner inquiries</h2>
+              <div>
+                <p>
+                  For integration and security questions, contact
+                  <a href="mailto:partners@quantified-self.io">partners@quantified-self.io</a>.
+                  Send privacy and data requests to
+                  <a href="mailto:privacy@quantified-self.io">privacy@quantified-self.io</a>.
+                </p>
+              </div>
+            </section>
+          </div>
+        </section>
       </main>
       <footer aria-label="Company information">
         <div class="wrap">
-          <div class="company">
+          <div class="footer-columns">
             <address>
-              <a class="company-name" href="https://quantified-self.io/">Quantified Self IO</a>
-              <span>Kaloudi 15, 45500 Ioannina, Greece</span>
+              <a class="company-name" href="https://quantified-self.io/">Quantified Self</a>
+              <span>Ioannina, Greece</span>
               <a href="mailto:contact@quantified-self.io">contact@quantified-self.io</a>
             </address>
-            <nav aria-label="Company links">
+            <nav aria-labelledby="footer-developers">
+              <h2 id="footer-developers">Developers</h2>
+              <a href="#docs" data-concept="docs">Documentation</a>
+              <a href="#catalog" data-concept="catalog">Tool catalog</a>
+              <a href="#playground" data-concept="playground">Playground</a>
+            </nav>
+            <nav aria-labelledby="footer-company">
+              <h2 id="footer-company">Company</h2>
+              <a href="#partners" data-concept="partners">Partner integrations</a>
               <a href="https://status.quantified-self.io">System status</a>
+              <button id="business-toggle" aria-expanded="false" aria-controls="business-details">
+                Business details <i>expand_more</i>
+              </button>
+            </nav>
+            <nav aria-labelledby="footer-legal">
+              <h2 id="footer-legal">Legal</h2>
+              <a href="#security" data-concept="security">Security</a>
               <a href="https://quantified-self.io/privacy">Privacy</a>
               <a href="https://quantified-self.io/terms">Terms</a>
               <a href="https://quantified-self.io/policies">Policies</a>
             </nav>
           </div>
+          <div id="business-details" hidden>
+            <div>
+              <strong>Business operator</strong>
+              <a href="https://quantified-self.io/privacy#policy-gdpr">View operator information <i>north_east</i></a>
+            </div>
+            <address><strong>Business address</strong>Kaloudi 15, 45500 Ioannina, Greece</address>
+            <div>
+              <strong>Privacy inquiries</strong>
+              <a href="mailto:privacy@quantified-self.io">privacy@quantified-self.io</a>
+            </div>
+          </div>
           <div class="access-note">
+            <span>© <span id="year"></span> Quantified Self</span>
             <p>Data availability depends on provider approval and user consent.</p>
             <a href="https://quantified-self.io/policies#mcp-clients" data-privacy>Data permissions</a>
           </div>

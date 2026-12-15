@@ -89,8 +89,9 @@ describe('PoliciesComponent', () => {
     expect(sectionCopy).toContain('Firestore TTL then deletes it asynchronously');
   });
 
-  it('renders public controller and contact details', () => {
-    const sectionCopy = fixture.nativeElement.textContent as string;
+  it('renders public controller and contact details at the business details anchor', () => {
+    const section: HTMLElement = fixture.nativeElement.querySelector('#policy-gdpr');
+    const sectionCopy = section.textContent;
 
     expect(sectionCopy).toContain('Dimitrios Kanellopoulos');
     expect(sectionCopy).toContain('Kaloudi 15');

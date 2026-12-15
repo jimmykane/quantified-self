@@ -533,6 +533,14 @@ describe('Firebase Hosting configuration', () => {
     expect(robotsTxt).not.toContain('developers.quantified-self.io');
   });
 
+  it('keeps the portal’s business details link on the prerendered privacy page', () => {
+    const portal = readFileSync(resolve(__dirname, '../developers/index.html'), 'utf8');
+    expect(portal).toContain(`href="${siteOrigin}/privacy#policy-gdpr"`);
+    expect(PRERENDERED_PUBLIC_ROUTES).toContain('privacy');
+    expect(sitemapUrls()).toContain(`${siteOrigin}/privacy`);
+    expect(sitemapXml).not.toContain('/privacy#');
+  });
+
   it('records the GPX comparison copy update in sitemap', () => {
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools/compare`)).toBe('2026-11-20');
   });

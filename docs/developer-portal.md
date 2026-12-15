@@ -2,14 +2,22 @@
 
 `developers/` contains the source for `developers.quantified-self.io`. The app and its
 [public MCP endpoint](mcp-server.md) stay on `quantified-self.io`. The portal serves static HTML at
-`/`, `/playground`, `/partners`, `/catalog` and `/docs`. Old links such as `/#docs` still work through
+`/`, `/playground`, `/partners`, `/catalog`, `/docs` and `/security`. Old links such as `/#docs` still work through
 client-side navigation. There are no server rewrites, login or API calls.
 The playground, catalog and sample code are public. Production partner access is by invitation.
 Share connection details and setup instructions with approved teams during onboarding. Keep the
 consumer endpoint and setup links out of the portal, including its client scripts and search metadata.
-**Request access** opens an email draft to `contact@quantified-self.io` with the subject **MCP production access request**.
-The Partners page also shows the address for visitors who use webmail. This invitation flow does
+**Request access** opens an email draft to `partners@quantified-self.io` with the subject **MCP production access request**.
+The header contact link uses the same mailbox. The Partners page also shows the address for webmail users.
+The footer keeps `contact@quantified-self.io` for general questions and `privacy@quantified-self.io`
+for privacy requests. Mail aliases are managed outside Firebase Hosting. This invitation flow does
 not enforce access on the MCP server or change the permissions each athlete grants.
+
+The footer uses the **Quantified Self** brand. **Business details** shows the public address and links
+to the operator disclosure on `/privacy#policy-gdpr` on the main site. Keep the static contact information
+aligned with [the public operator record](../src/app/shared/company-contact.ts). When the MCP permission model
+or infrastructure changes, review `/security` against the [MCP contract](mcp-server.md) and
+[published policy content](../src/app/shared/policies.content.ts).
 
 ## Local verification
 
@@ -43,7 +51,7 @@ The shared preview image is `developers/assets/social.png` (1200 × 630).
 
 The main site's public footer links to the portal. The portal build creates its own `robots.txt`
 and `sitemap.xml` from the developer URLs. Keep the app's crawl files scoped to its own host.
-After releasing, check those files and the five URLs over HTTPS. Submit
+After releasing, check those files and the six URLs over HTTPS. Submit
 `https://developers.quantified-self.io/sitemap.xml` in the matching Search Console property
 and inspect the homepage and catalog to confirm what Google sees.
 

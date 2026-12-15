@@ -24,11 +24,22 @@ function checkCompanyFooter(footer) {
   const site = 'https://quantified-self.io';
   const company = footer.querySelector('.company-name');
   assert.equal(company.href, site + '/');
-  assert.equal(company.textContent, QUANTIFIED_SELF_OPERATOR.brandName + ' IO');
-  assert.equal(footer.querySelector('address span').textContent, QUANTIFIED_SELF_OPERATOR.addressLines.join(', '));
+  assert.equal(company.textContent, QUANTIFIED_SELF_OPERATOR.brandName);
+  assert.equal(footer.querySelector('address span').textContent, 'Ioannina, Greece');
   assert.equal(footer.querySelector('address a[href^="mailto:"]').href, 'mailto:contact@quantified-self.io');
+  assert.equal(footer.querySelector('#year').textContent, String(new Date().getFullYear()));
+  const details = footer.querySelector('#business-details');
+  assert.ok(details.querySelector('address').textContent.includes(QUANTIFIED_SELF_OPERATOR.addressLines.join(', ')));
+  assert.equal(details.querySelector('a').href, site + '/privacy#policy-gdpr');
+  assert.equal(details.querySelector('a[href^="mailto:"]').href, 'mailto:' + QUANTIFIED_SELF_OPERATOR.privacyEmail);
+  assert.ok(!footer.textContent.includes(QUANTIFIED_SELF_OPERATOR.name));
   assert.deepEqual(Array.from(footer.querySelectorAll('nav a'), link => link.href), [
+    origin + '/docs',
+    origin + '/catalog',
+    origin + '/playground',
+    origin + '/partners',
     QUANTIFIED_SELF_STATUS_PAGE_URL + '/',
+    origin + '/security',
     site + '/privacy',
     site + '/terms',
     site + '/policies',
@@ -36,7 +47,7 @@ function checkCompanyFooter(footer) {
   assert.equal(footer.querySelector('[data-privacy]').href, site + '/policies#mcp-clients');
 }
 
-test('the sitemap lists exactly the five crawlable, self-canonical pages served without JavaScript', t => {
+test('the sitemap lists exactly the crawlable, self-canonical pages served without JavaScript', t => {
   const output = mkdtempSync(join(tmpdir(), 'qs-developers-'));
   t.after(() => rmSync(output, { recursive: true, force: true }));
   buildDevelopers(output);
@@ -47,7 +58,7 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
     assert.doesNotMatch(read(file), /quantified-self\.io\/mcp|oauth-protected-resource\/mcp|docs\/mcp-server\.md/, file);
   }
 
-  const urls = ['/', '/playground', '/partners', '/catalog', '/docs'].map(path => origin + path);
+  const urls = ['/', '/playground', '/partners', '/catalog', '/docs', '/security'].map(path => origin + path);
   const sitemap = new JSDOM(read('sitemap.xml'), { contentType: 'text/xml' });
   t.after(() => sitemap.window.close());
   assert.deepEqual(Array.from(sitemap.window.document.querySelectorAll('url > loc'), el => el.textContent), urls);
@@ -78,6 +89,7 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
     assert.equal(document.querySelectorAll('h1').length, 1);
     assert.ok(get('#' + (path || 'platform') + ':not([hidden]) h1'));
     assert.equal(get('header a[aria-current=page]').href, url);
+    assert.equal(get('header .brand b').textContent, QUANTIFIED_SELF_OPERATOR.brandName);
     assert.deepEqual(Array.from(document.querySelectorAll('header a[data-concept]:not(.brand)'), el => el.href), urls);
     assert.equal(get('script[src*="echarts"],meta[name="robots"][content*="noindex"]'), null);
     checkCompanyFooter(get('footer'));
@@ -96,6 +108,14 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
       assert.equal(get('#docs [data-preset="chart"]').href, origin + '/playground');
     }
 
+    if (path === 'security') {
+      assert.match(get('#security').textContent, /Google Cloud/);
+      assert.match(get('#security').textContent, /Revocation and retention/);
+      assert.ok(get('#security a[href="https://quantified-self.io/privacy#ai-and-third-party-processing"]'));
+      assert.equal(get('#security a[data-concept="catalog"]').href, origin + '/catalog');
+      assert.equal(get('#security a[href^="mailto:partners"]').href, 'mailto:partners@quantified-self.io');
+    }
+
     window.close();
   }
 
@@ -111,6 +131,25 @@ test('the sitemap lists exactly the five crawlable, self-canonical pages served 
   assert.equal(window.location.href, origin + '/docs');
   assert.equal(document.querySelector('link[rel=canonical]').href, window.location.href);
   assert.ok(!document.querySelector('#docs').hidden);
+});
+
+test('business details expand in place and the footer links to the security page', t => {
+  const get = portalPage(t);
+  const toggle = get('#business-toggle');
+  const details = get('#' + toggle.getAttribute('aria-controls'));
+  details.scrollIntoView = () => {};
+
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.ok(details.hidden);
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.ok(!details.hidden);
+  toggle.click();
+  assert.ok(details.hidden);
+  get('footer [data-concept="security"]').click();
+  assert.ok(!get('#security').hidden);
+  assert.equal(get('link[rel="canonical"]').href, origin + '/security');
+  assert.equal(get('header a[aria-current=page]').dataset.concept, 'security');
 });
 
 test('the footer opens the permissions dialog without navigating away from the playground', t => {
@@ -145,7 +184,7 @@ test('a failed chart download falls back to a usable table and can be retried', 
 
 test('partner invitations open email while the playground stays public', t => {
   const get = portalPage(t, 'platform');
-  const address = 'contact@quantified-self.io';
+  const address = 'partners@quantified-self.io';
   const invite = new URL(get('#platform .actions a[href^="mailto:"]').href);
   assert.equal(invite.pathname, address);
   assert.equal(invite.searchParams.get('subject'), 'MCP production access request');
