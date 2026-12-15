@@ -2,7 +2,7 @@
 
 `developers/` contains the source for `developers.quantified-self.io`. The app and its
 [public MCP endpoint](mcp-server.md) stay on `quantified-self.io`. The portal serves static HTML at
-`/`, `/playground`, `/partners`, `/catalog`, `/docs` and `/security`. Old links such as `/#docs` still work through
+`/`, `/playground`, `/a2a`, `/partners`, `/catalog`, `/docs` and `/security`. Old links such as `/#docs` still work through
 client-side navigation. There are no server rewrites, login or API calls.
 The playground, catalog and sample code are public. Production partner access is by invitation.
 Share connection details and setup instructions with approved teams during onboarding. Keep the
@@ -18,6 +18,19 @@ to the operator disclosure on `/privacy#policy-gdpr` on the main site. Keep the 
 aligned with [the public operator record](../src/app/shared/company-contact.ts). When the MCP permission model
 or infrastructure changes, review `/security` against the [MCP contract](mcp-server.md) and
 [published policy content](../src/app/shared/policies.content.ts).
+
+## Agent-to-agent preview
+
+`/a2a` simulates a partner delegating a task. [agents.js](../developers/agents.js) uses the playground’s
+synthetic activity and lap samples to find a peak lap or compare the last two workouts in one sport.
+The preview runs locally without a model, account, agent endpoint or public Agent Card.
+Invitation requests use `partners@quantified-self.io` with a separate A2A subject.
+
+The downloadable example pairs an illustrative [A2A](https://a2a-protocol.org/latest/specification/)
+request with a task response. The report and structured data come from the same calculation. The chart
+uses the existing preformatted Sports Lib sample values. Keep these examples independent of live athlete data.
+Check that disabling `activity-details:read` in either demo removes the report and download and returns
+`TASK_STATE_AUTH_REQUIRED` without artifacts. Re-enable access to inspect the underlying samples in the MCP playground.
 
 ## Local verification
 
@@ -51,7 +64,7 @@ The shared preview image is `developers/assets/social.png` (1200 × 630).
 
 The main site's public footer links to the portal. The portal build creates its own `robots.txt`
 and `sitemap.xml` from the developer URLs. Keep the app's crawl files scoped to its own host.
-After releasing, check those files and the six URLs over HTTPS. Submit
+After releasing, check those files and the seven URLs over HTTPS. Submit
 `https://developers.quantified-self.io/sitemap.xml` in the matching Search Console property
 and inspect the homepage and catalog to confirm what Google sees.
 
@@ -60,7 +73,9 @@ and inspect the homepage and catalog to confirm what Google sees.
 Only put public files in `developers/`. Keep test fixtures
 synthetic. The playground renders charts locally from sample JSON and stores its history in memory.
 When the server contract changes, check the read-only tool names and grants in `catalog.js`, the
-six examples in `playground.js` and the guide in `index.html`. The catalog is a manual snapshot.
+six examples in `playground.js` and the guide in `index.html`. The build exports the same manual
+catalog snapshot to `/catalog.json` with scopes and conditional requirements. A partner’s authenticated
+`tools/list` response determines which tools it can use.
 
 The local chart library comes from `echarts/dist/echarts.common.min.js`. Inter and Material Symbols
 Rounded come from the corresponding `@fontsource` packages. Refresh `assets/licenses.txt` with

@@ -170,10 +170,15 @@ function grants() {
     const hadAccess = settings[scope];
     Object.keys(settings).forEach((k) => (settings[k] = e.target.elements.namedItem(k).checked));
     modal.close();
-    renderParams();
-    renderLibrary();
 
-    if (!draft && settings[scope] !== hadAccess) run(false);
+    if (response) {
+      renderParams();
+      renderLibrary();
+
+      if (!draft && settings[scope] !== hadAccess) run(false);
+    }
+
+    if (concept === 'a2a' || !settings[read]) renderAgentPreview();
   };
 }
 
@@ -312,6 +317,9 @@ function show(next) {
   if (concept === 'platform') landingSample('request');
 
   if (concept === 'catalog') filterTools();
+
+  if (concept === 'a2a') renderAgentPreview();
+
   all('.concept').forEach((el) => (el.hidden = el.id !== concept));
   all('.navlinks a').forEach((el) => {
     if (el.dataset.concept === concept) el.setAttribute('aria-current', 'page');
@@ -348,6 +356,9 @@ async function copy(which) {
   let str;
 
   switch (which) {
+    case 'agent':
+      str = $('.agent-output pre:not([hidden])').textContent;
+      break;
     case 'example':
       str = exampleJson;
       break;

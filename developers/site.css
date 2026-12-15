@@ -607,6 +607,151 @@ pre .num {
 }
 .below span {
   font-size: 13px;
+  margin-right: auto;
+  flex-wrap: wrap;
+}
+
+/* A2A preview */
+#a2a .lede {
+  max-width: 76ch;
+}
+.agent-workspace {
+  --pad: var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(290px, 30%) minmax(0, 1fr);
+  margin-top: var(--space-8);
+  border: 1px solid var(--border);
+}
+#agent-inputs {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--pad);
+  background: var(--base);
+  border-right: 1px solid var(--edge);
+}
+#agent-inputs h2 {
+  font-size: 16px;
+  letter-spacing: -0.015em;
+}
+#agent-inputs label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+#agent-inputs select {
+  display: block;
+  margin-top: var(--space-1);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  border-color: var(--border);
+  cursor: pointer;
+}
+#agent-prompt {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.agent-output {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  scroll-margin-top: 80px;
+}
+.agent-output pre {
+  padding: var(--pad);
+  height: 340px;
+  overflow: auto;
+  flex: 1 1 auto;
+  outline-offset: -2px;
+}
+#agent-report {
+  padding: var(--pad);
+  flex: 1;
+}
+#agent-finding {
+  font-size: 20px;
+  line-height: 1.4;
+}
+#agent-chart {
+  margin: 0;
+  padding: 0;
+}
+#agent-chart:not(:empty) {
+  display: grid;
+  gap: var(--space-4);
+  margin-block: var(--space-6);
+}
+#agent-chart li {
+  display: grid;
+  grid-template-columns: 4em 1fr 6em;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#agent-chart li > div {
+  background: var(--base);
+}
+#agent-chart span {
+  display: block;
+  height: var(--space-3);
+  background: var(--series);
+}
+#agent-chart .peak {
+  font-weight: 600;
+}
+#agent-chart .peak span {
+  background: var(--ink);
+}
+#agent-method {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.agent-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  flex-wrap: wrap;
+  border-top: 1px solid var(--edge);
+  padding: var(--space-1) var(--pad);
+}
+@media (max-width: 767px) {
+  .agent-workspace {
+    --pad: var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--space-5);
+  }
+  #agent-inputs {
+    border: 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  #agent-inputs select {
+    font-size: 16px;
+  }
+  #agent-chart li {
+    font-size: 12px;
+  }
+  .agent-output .tabs {
+    gap: var(--space-3);
+  }
+}
+@media (min-width: 390px) and (max-width: 767px) {
+  #agent-inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #agent-inputs > :is(h2, label:first-of-type, p, button) {
+    grid-column: 1 / -1;
+  }
+}
+@media (scripting: none) {
+  #agent-inputs :is(label, button),
+  .agent-output .section-head,
+  #agent-source,
+  #a2a [data-grants] {
+    display: none;
+  }
 }
 .table-scroll {
   overflow: auto;
@@ -969,6 +1114,10 @@ pre {
   font-size: 13px;
 }
 .link[data-privacy],
+.agent-links .link,
+.below .link,
+#catalog .heading-row .link,
+.intro .lede a,
 .intro .link,
 .specimen-base .link,
 .partner-head .link,
@@ -979,6 +1128,10 @@ td .link,
   text-decoration-color: var(--border);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
+}
+.intro .lede a {
+  display: inline;
+  color: var(--active);
 }
 button.link:hover,
 a.link:hover {
@@ -1416,6 +1569,9 @@ dialog .actions {
   .navlinks {
     margin-left: 0;
     gap: var(--space-4);
+  }
+  .navlinks a {
+    font-size: 13px;
   }
   .partner-head {
     gap: 5vw;
@@ -1911,6 +2067,10 @@ footer a:hover,
 #docs,
 #security {
   min-width: 0;
+}
+#catalog .heading-row {
+  flex-wrap: wrap;
+  row-gap: 0;
 }
 .reference {
   padding-block: clamp(32px, 3.5vw, 48px);

@@ -37,6 +37,7 @@ function checkCompanyFooter(footer) {
     origin + '/docs',
     origin + '/catalog',
     origin + '/playground',
+    origin + '/a2a',
     origin + '/partners',
     QUANTIFIED_SELF_STATUS_PAGE_URL + '/',
     origin + '/security',
@@ -54,11 +55,11 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
   const read = file => readFileSync(join(output, file), 'utf8');
 
   // Inactive views ship in templates and copy actions live in the JavaScript.
-  for (const file of readdirSync(output).filter(name => /\.(html|js)$/.test(name))) {
+  for (const file of readdirSync(output).filter(name => /\.(html|js|json)$/.test(name))) {
     assert.doesNotMatch(read(file), /quantified-self\.io\/mcp|oauth-protected-resource\/mcp|docs\/mcp-server\.md/, file);
   }
 
-  const urls = ['/', '/playground', '/partners', '/catalog', '/docs', '/security'].map(path => origin + path);
+  const urls = ['/', '/playground', '/a2a', '/partners', '/catalog', '/docs', '/security'].map(path => origin + path);
   const sitemap = new JSDOM(read('sitemap.xml'), { contentType: 'text/xml' });
   t.after(() => sitemap.window.close());
   assert.deepEqual(Array.from(sitemap.window.document.querySelectorAll('url > loc'), el => el.textContent), urls);
@@ -97,11 +98,27 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
     checkCompanyFooter(get('footer'));
 
     if (path === 'catalog') {
-      assert.equal(document.querySelectorAll('#inventory-rows tr').length, 83);
-      assert.match(get('#inventory-rows').textContent, /get_activity_chart_data/);
+      const { tools, agentPreview } = JSON.parse(read('catalog.json'));
+      assert.equal(tools.length, 83);
+      assert.equal(agentPreview, origin + '/a2a');
+      assert.equal(get('#catalog a[download]').href, origin + '/catalog.json');
+      const displayed = Array.from(document.querySelectorAll('#inventory-rows th code'), el => el.textContent);
+      assert.deepEqual(tools.map(tool => tool.name), displayed);
+      const chart = tools.find(tool => tool.name === 'get_activity_chart_data');
+      assert.deepEqual(chart.scopes, ['activity-details:read']);
+      assert.match(chart.condition, /activity-location:read/);
+      assert.equal(tools.filter(tool => tool.playgroundExample).length, 6);
     }
 
     if (path === 'playground') assert.ok(get('#table:not([hidden]) tr'));
+
+    if (path === 'a2a') {
+      assert.match(get('#a2a .lede').textContent, /simulation.*synthetic workouts/);
+      assert.match(get('#agent-finding').textContent, /Lap 3/);
+      assert.equal(document.querySelectorAll('#agent-chart li').length, 6);
+      assert.match(get('#a2a a[href^="mailto:"]').href, /^mailto:partners@quantified-self\.io\?subject=A2A/);
+      assert.match(get('#a2a').textContent, /by invitation only/);
+    }
 
     if (path === 'docs') {
       assert.match(description, /invitation.*production access/i);
@@ -154,12 +171,85 @@ test('the mobile menu exposes every page and marks the current one after navigat
   const get = portalPage(t, 'platform');
   const document = get('#menu').ownerDocument;
   get('#menu').click();
-  assert.equal(document.querySelectorAll('.navlist a[data-concept]').length, 6);
+  assert.equal(document.querySelectorAll('.navlist a[data-concept]').length, 7);
   get('.navlist a[data-concept=docs]').click();
   assert.ok(!get('#dialog').open);
   assert.ok(!get('#docs').hidden);
   get('#menu').click();
   assert.equal(get('.navlist a[aria-current=page]').dataset.concept, 'docs');
+});
+
+test('A2A reports and JSON use the same sample lap readings as the playground', t => {
+  const get = portalPage(t);
+  get('#playground a[data-concept=a2a]').click();
+  const request = JSON.parse(get('#agent-request').textContent);
+  assert.equal(request.message.parts[0].text, get('#agent-prompt').textContent);
+  get('[data-agent-view=response]').click();
+  assert.ok(!get('#agent-response').hidden);
+  const response = JSON.parse(get('#agent-response').textContent);
+  assert.equal(response.task.status.state, 'TASK_STATE_COMPLETED');
+  assert.equal(response.task.metadata.synthetic, true);
+  const [summary, chart] = response.task.artifacts[0].parts;
+  assert.equal(summary.text, get('#agent-finding').textContent);
+  assert.equal(chart.data.metric, 'power');
+  const download = JSON.parse(decodeURIComponent(get('#agent-download').href.split(',')[1]));
+  assert.deepEqual(download, { request, response });
+  get('#agent-source').click();
+  assert.ok(!get('#playground').hidden);
+  assert.equal(get('#tool-name').textContent, 'list_activity_laps');
+  get('[data-format=json]').click();
+  const { items } = JSON.parse(get('#result').textContent);
+  assert.deepEqual(chart.data.values.map(row => row.value), items.map(lap => lap.stats.averagePowerWatts));
+});
+
+test('changing the agent task clears stale output and compares the selected sport and metric', t => {
+  const get = portalPage(t, 'a2a');
+  const form = get('#agent-inputs');
+  const { Event } = form.ownerDocument.defaultView;
+  get('#agent-task').value = 'compare';
+  get('#agent-sport').value = 'Running';
+  form.dispatchEvent(new Event('change'));
+  assert.equal(get('#agent-chart').childElementCount, 0);
+  assert.equal(get('#agent-response').textContent, '');
+  assert.ok(!get('#agent-download').hasAttribute('href'));
+  get('#agent-inputs button').click();
+  assert.match(get('#agent-finding').textContent, /same in both/);
+  get('#agent-metric').value = 'heart_rate';
+  get('#agent-inputs button').click();
+  const { task } = JSON.parse(get('#agent-response').textContent);
+  const { data } = task.artifacts[0].parts[1];
+  assert.equal(data.sport, 'Running');
+  assert.equal(data.metric, 'heart_rate');
+  assert.equal(data.unit, 'beats_per_minute');
+  assert.deepEqual(data.values.map(row => row.value), [144, 145]);
+  assert.match(get('#agent-finding').textContent, /lower/);
+  get('#agent-source').click();
+  assert.equal(get('#field-sport').value, 'Running');
+});
+
+test('withdrawing simulated activity access removes A2A evidence and blocks subsequent tasks', t => {
+  const get = portalPage(t, 'a2a');
+
+  const toggle = () => {
+    get('#a2a [data-grants]').click();
+    get('input[name="activity-details:read"]').click();
+    get('.sim button').click();
+  };
+
+  toggle();
+  assert.equal(get('#agent-chart').childElementCount, 0);
+  assert.ok(!get('#agent-download').hasAttribute('href'));
+  get('#agent-inputs button').click();
+  const { task } = JSON.parse(get('#agent-response').textContent);
+  assert.equal(task.status.state, 'TASK_STATE_AUTH_REQUIRED');
+  assert.equal(task.artifacts, undefined);
+  assert.ok(get('.agent-links').hidden);
+  get('header [data-concept=playground]').click();
+  assert.equal(get('#state').textContent, 'Access denied');
+  get('header [data-concept=a2a]').click();
+  toggle();
+  assert.equal(get('#agent-chart').childElementCount, 6);
+  assert.ok(get('#agent-download').hasAttribute('href'));
 });
 
 test('business details expand in place and the footer links to the security page', t => {

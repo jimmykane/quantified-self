@@ -48,6 +48,7 @@
           <div class="navlinks">
             <a data-concept="platform" href="#platform" aria-current="page">Overview</a>
             <a data-concept="playground" href="#playground">Playground</a>
+            <a data-concept="a2a" href="#a2a">A2A preview</a>
             <a data-concept="partners" href="#partners">Partners</a>
             <a data-concept="catalog" href="#catalog">Tool catalog</a>
             <a data-concept="docs" href="#docs">Docs</a>
@@ -63,8 +64,8 @@
             <div class="intro">
               <h1>Fitness data via MCP</h1>
               <p class="lede">
-                Use the Model Context Protocol to read workouts, training metrics and sleep data
-                with each athlete’s permission.
+                Query workouts, training metrics and sleep data with each athlete’s permission.
+                To delegate the analysis, <a href="#a2a" data-concept="a2a">preview an agent-to-agent workflow</a>.
               </p>
               <p class="availability">Production access is by invitation only.</p>
               <div class="actions">
@@ -255,9 +256,84 @@
               </div>
             </div>
             <div class="below">
-              <span>Queries run locally. Charts are rendered from the JSON response.</span
-              ><button class="link" data-privacy>OAuth permissions</button>
+              <span>Queries run locally. Charts are rendered from the JSON response.</span>
+              <a class="link" href="#a2a" data-concept="a2a">Try an agent workflow</a>
+              <button class="link" data-privacy>OAuth permissions</button>
             </div>
+          </div>
+        </section>
+
+        <section class="concept" id="a2a" aria-label="Agent-to-agent preview" hidden>
+          <div class="wrap bench">
+            <h1>Agent-to-agent preview</h1>
+            <p class="lede">
+              See how your agent could request an analysis and receive a report with the supporting data.
+              This A2A simulation runs in your browser with synthetic workouts.
+            </p>
+            <div class="agent-workspace">
+              <form id="agent-inputs">
+                <h2>Partner request</h2>
+                <label>Task
+                  <select id="agent-task">
+                    <option value="peak">Find the highest lap average</option>
+                    <option value="compare">Compare two workouts</option>
+                  </select>
+                </label>
+                <label>Sport
+                  <select id="agent-sport">
+                    <option>Cycling</option>
+                    <option>Running</option>
+                  </select>
+                </label>
+                <label>Metric
+                  <select id="agent-metric">
+                    <option value="power">Power</option>
+                    <option value="heart_rate">Heart rate</option>
+                  </select>
+                </label>
+                <p id="agent-prompt"></p>
+                <button class="btn primary" type="submit">Run task</button>
+              </form>
+              <div class="agent-output">
+                <div class="section-head">
+                  <div class="tabs" aria-label="Agent exchange">
+                    <button data-agent-view="report" aria-pressed="true">Report</button>
+                    <button data-agent-view="request" aria-pressed="false">Request</button>
+                    <button data-agent-view="response" aria-pressed="false">Response</button>
+                  </div>
+                  <button class="icon" data-copy="agent" aria-label="Copy JSON" title="Copy JSON" hidden>
+                    <i>content_copy</i>
+                  </button>
+                </div>
+                <div id="agent-report">
+                  <h2 id="agent-finding" role="status"></h2>
+                  <ol id="agent-chart" aria-label="Average values"></ol>
+                  <p id="agent-method"></p>
+                </div>
+                <pre id="agent-request" aria-label="Sample A2A request JSON" tabindex="0" hidden></pre>
+                <pre id="agent-response" aria-label="Sample A2A response JSON" tabindex="0" hidden></pre>
+                <div class="agent-links">
+                  <button class="link" id="agent-source"></button>
+                  <a class="link" id="agent-download" download="a2a-example.json">Download JSON</a>
+                </div>
+              </div>
+            </div>
+            <div class="below">
+              <span>Required permission <code>activity-details:read</code></span>
+              <button class="link" data-grants>Change permissions</button>
+            </div>
+            <section class="guide-step">
+              <h2>Partner access</h2>
+              <div>
+                <p>
+                  This preview sends no requests to a live agent. Production access is by invitation only
+                  and requires the athlete’s consent. Tell us which task you’d like to delegate.
+                </p>
+                <a class="link" href="mailto:partners@quantified-self.io?subject=A2A%20partner%20invitation%20request"
+                  >Request an A2A invitation</a
+                >
+              </div>
+            </section>
           </div>
         </section>
 
@@ -328,7 +404,10 @@
         </section>
         <section class="concept" id="catalog" aria-label="Tool catalog" hidden>
           <div class="wrap reference">
-            <h1>Tool catalog</h1>
+            <div class="heading-row">
+              <h1>Tool catalog</h1>
+              <a class="link" href="catalog.json" download>Download catalog (JSON)</a>
+            </div>
             <p class="lede">
               Browse read-only operations by name, purpose or permission. Your client’s
               <code>tools/list</code> response shows which tools are available for the current connection.
@@ -568,6 +647,7 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
               <a href="#docs" data-concept="docs">Documentation</a>
               <a href="#catalog" data-concept="catalog">Tool catalog</a>
               <a href="#playground" data-concept="playground">Playground</a>
+              <a href="#a2a" data-concept="a2a">Agent workflows</a>
             </nav>
             <nav aria-labelledby="footer-company">
               <h2 id="footer-company">Company</h2>
@@ -617,6 +697,7 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
     <script defer src="playground.js"></script>
     <script defer src="catalog.js"></script>
     <script defer src="console.js"></script>
+    <script defer src="agents.js"></script>
     <script defer src="site.js"></script>
   </body>
 </html>

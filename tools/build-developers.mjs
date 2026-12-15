@@ -48,6 +48,25 @@ export function buildDevelopers(output) {
   const { document } = home.window;
   const scripts = Array.from(document.querySelectorAll('script[src]'), script => script.getAttribute('src'));
 
+  // Publish the same static reference as the table. Live availability depends on each connection.
+  const catalog = runInContext('catalog', home.getInternalVMContext());
+
+  const reference = {
+    description: 'Static MCP reference. Use tools/list to check availability for an authorized connection.',
+    documentation: origin + '/docs',
+    agentPreview: origin + '/a2a',
+    tools: catalog.map(({ name, category, description, scopes, condition, example }) => ({
+      name,
+      category,
+      description,
+      scopes,
+      condition,
+      playgroundExample: Boolean(example),
+    })),
+  };
+
+  writeFileSync(join(output, 'catalog.json'), JSON.stringify(reference, null, 2) + '\n');
+
   for (const file of ['site.css', ...scripts]) {
     copyFileSync(join(source, file), join(output, file));
   }

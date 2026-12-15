@@ -4,11 +4,15 @@ const portalOrigin = 'https://developers.quantified-self.io';
 const pages = {
   platform: {
     title: 'Fitness data via MCP | Quantified Self for Developers',
-    description: 'Query workouts, training metrics and sleep data through MCP with each user’s consent. Try the public playground or request production access.',
+    description: 'Query workouts, training metrics and sleep data through MCP with each user’s consent. Try the playground or preview agent-to-agent analysis.',
   },
   playground: {
     title: 'Fitness MCP playground | Quantified Self',
     description: 'Run sample MCP queries on synthetic workouts. Inspect JSON, chart heart rate and power, and test permissions without connecting an account.',
+  },
+  a2a: {
+    title: 'Agent-to-agent workout analysis preview | Quantified Self',
+    description: 'Try a simulated A2A workflow using sample workouts. Compare two activities or find a peak lap, then inspect the report and download the request and response.',
   },
   partners: {
     title: 'MCP partner integrations | Quantified Self',
