@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Explore fitness data with Quantified Self MCP. Browse read tools, try synthetic workouts in the playground and learn how to build a partner integration."
+    />
+    <link rel="canonical" href="https://developers.quantified-self.io/" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Quantified Self for Developers · Platform</title>
+    <link rel="icon" href="assets/logo.svg" />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <noscript
+      >Enable JavaScript to run the synthetic examples. Contact
+      <a href="mailto:contact@quantified-self.io">contact@quantified-self.io</a> for partner
+      inquiries.</noscript
+    >
+    <div id="site">
+      <header class="shell">
+        <nav class="wrap bar" aria-label="Developer site">
+          <a
+            class="brand"
+            href="#platform"
+            data-concept="platform"
+            aria-label="Quantified Self for Developers, platform overview"
+            ><img src="assets/logo.svg" alt="" /><b>Quantified Self<span>.io</span></b
+            ><span class="division">Developers</span></a
+          >
+
+          <div class="views">
+            <a data-concept="platform" href="#platform" aria-current="page">Platform</a>
+            <a data-concept="playground" href="#playground">Playground</a>
+            <a data-concept="partners" href="#partners">Partners</a>
+          </div>
+          <div class="navlinks">
+            <a data-concept="catalog" href="#catalog">Tool catalog</a>
+            <a data-concept="docs" href="#docs">Docs</a>
+          </div>
+          <button class="icon" id="theme" aria-label="Toggle dark mode"><i>dark_mode</i></button>
+          <a class="btn outline" href="mailto:contact@quantified-self.io">Contact</a>
+          <button id="menu" class="icon" aria-label="Open menu"><i>menu</i></button>
+        </nav>
+      </header>
+      <main>
+        <section class="concept" id="platform" aria-label="Platform overview">
+          <div class="mast">
+            <div class="wrap mast-grid">
+              <div class="intro">
+                <h1>Fitness data via MCP</h1>
+                <p class="lede">
+                  Query workouts, training metrics and sleep through a single endpoint. Each user authorizes
+                  the data your application can read.
+                </p>
+                <div class="actions">
+                  <a class="btn primary" href="#playground" data-concept="playground">Open playground</a
+                  ><a class="link" href="#partners" data-concept="partners" data-partner
+                    >Partner integration</a
+                  >
+                </div>
+                <button
+                  class="endpoint"
+                  data-copy="endpoint"
+                  title="Copy MCP endpoint"
+                  aria-label="Copy MCP endpoint https://quantified-self.io/mcp"
+                >
+                  <code>https://quantified-self.io/mcp</code><i>content_copy</i>
+                </button>
+              </div>
+              <div class="specimen" aria-label="Sample MCP call">
+                <div class="section-head">
+                  <div class="tabs">
+                    <button data-sample="request" aria-pressed="true">Request</button
+                    ><button data-sample="response" aria-pressed="false">Response</button>
+                  </div>
+                  <button
+                    class="icon"
+                    data-copy="example"
+                    title="Copy tool parameters"
+                    aria-label="Copy tool parameters"
+                  >
+                    <i>content_copy</i>
+                  </button>
+                </div>
+                <pre id="snippet" tabindex="0" aria-label="Example JSON"></pre>
+                <div class="specimen-base">
+                  <span id="example-label">Sample activity</span
+                  ><button class="link" data-preset="chart">Run in playground <i>arrow_forward</i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wrap coverage">
+            <div class="heading-row">
+              <h2>Data access</h2>
+              <button class="link" data-privacy>OAuth permissions</button>
+            </div>
+            <table class="coverage-table">
+              <thead>
+                <tr>
+                  <th>Dataset</th>
+                  <th>Returned data</th>
+                  <th>Required scope</th>
+                  <th>Example tool</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Activities</th>
+                  <td>Workout summaries, timing and distance</td>
+                  <td><code>activity-details:read</code></td>
+                  <td>
+                    <button class="link" data-preset="list" aria-label="Try list_activities">
+                      list_activities
+                    </button>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Activity streams</th>
+                  <td>Heart rate and power by time or distance</td>
+                  <td><code>activity-details:read</code></td>
+                  <td>
+                    <button class="link" data-preset="chart" aria-label="Try get_activity_chart_data">
+                      get_activity_chart_data
+                    </button>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Training metrics</th>
+                  <td>Totals and averages by date or sport</td>
+                  <td><code>metrics:read</code></td>
+                  <td>
+                    <button class="link" data-preset="metric" aria-label="Try query_metric">
+                      query_metric
+                    </button>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Sleep</th>
+                  <td>Sleep duration, scores and stages</td>
+                  <td><code>sleep:read</code></td>
+                  <td>
+                    <button class="link" data-preset="sleep" aria-label="Try query_sleep_summary">
+                      query_sleep_summary
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="concept" id="playground" aria-label="Interactive MCP playground" hidden>
+          <div class="wrap bench">
+            <div class="bench-heading">
+              <div><h1>MCP playground</h1></div>
+              <div class="sandbox-actions">
+                <span class="sandbox">Synthetic data</span
+                ><button class="btn outline" id="manage"><span id="access-label">Permissions</span></button>
+              </div>
+            </div>
+            <div class="console">
+              <aside>
+                <div class="rail-head"><strong>Tools</strong></div>
+                <div class="search">
+                  <i>search</i
+                  ><input
+                    id="find"
+                    type="search"
+                    aria-label="Search tools"
+                    placeholder="Search tools"
+                    autocomplete="off"
+                  />
+                </div>
+                <div id="library"></div>
+              </aside>
+              <div class="work">
+                <div class="tool-meta">
+                  <div>
+                    <h2 id="tool-name"></h2>
+                    <p id="description"></p>
+                  </div>
+                  <button id="scope" title="Configure simulated permissions"></button>
+                </div>
+                <div class="panels">
+                  <article class="inputs">
+                    <div class="section-head">
+                      <div class="tabs">
+                        <button data-input="form" aria-pressed="true">Parameters</button
+                        ><button data-input="json" aria-pressed="false">JSON</button>
+                      </div>
+                      <button
+                        class="icon"
+                        data-copy="request"
+                        aria-label="Copy request JSON"
+                        title="Copy request JSON"
+                      >
+                        <i>content_copy</i>
+                      </button>
+                    </div>
+                    <div class="fields" id="parameters"></div>
+                    <div class="codebox" id="request-box" hidden><pre id="request"></pre></div>
+                    <div class="run-bar">
+                      <button class="btn primary" id="run">Run query</button
+                      ><button
+                        class="btn outline"
+                        id="reset"
+                        title="Restore defaults"
+                        aria-label="Restore defaults"
+                      >
+                        <i>restart_alt</i>
+                      </button>
+                    </div>
+                  </article>
+                  <article class="outputs">
+                    <div class="section-head">
+                      <div class="tabs" aria-label="Result format">
+                        <button data-format="chart" aria-pressed="true">Chart</button
+                        ><button data-format="table" aria-pressed="false">Table</button
+                        ><button data-format="json" aria-pressed="false">JSON</button>
+                      </div>
+                      <button
+                        class="icon"
+                        data-copy="result"
+                        aria-label="Copy sample result JSON"
+                        title="Copy sample result JSON"
+                      >
+                        <i>content_copy</i>
+                      </button>
+                    </div>
+                    <div class="outlet">
+                      <div id="summary"></div>
+                      <div id="graph" class="chart" role="img" aria-label="Sample activity chart"></div>
+                      <div id="table" hidden></div>
+                      <div id="json" hidden>
+                        <small>Sample structuredContent</small>
+                        <pre id="result"></pre>
+                      </div>
+                      <div id="notice" hidden></div>
+                    </div>
+                    <div class="drill" id="drill"></div>
+                  </article>
+                </div>
+                <div class="response-bar">
+                  <div id="state" role="status"></div>
+                  <button class="link" id="history"><i>history</i>History <span id="count"></span></button>
+                </div>
+              </div>
+            </div>
+            <div class="below">
+              <span>Queries run locally. Charts are rendered from the JSON response.</span
+              ><button class="link" data-privacy>OAuth permissions</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="concept" id="partners" aria-label="Partner integration" hidden>
+          <div class="wrap partner">
+            <div class="partner-head">
+              <div>
+                <h1>Partner integration</h1>
+                <p class="lede">
+                  Quantified Self imports and normalizes fitness data. Your team connects an MCP client and
+                  builds the user interface.
+                </p>
+                <a class="btn primary" href="mailto:contact@quantified-self.io">Contact</a>
+              </div>
+              <dl class="facts">
+                <div>
+                  <dt>Transport</dt>
+                  <dd>Streamable HTTP</dd>
+                </div>
+                <div>
+                  <dt>Authorization</dt>
+                  <dd>OAuth with PKCE</dd>
+                </div>
+                <div>
+                  <dt>Pilot access</dt>
+                  <dd>Read-only, per user</dd>
+                </div>
+                <div>
+                  <dt>Response</dt>
+                  <dd>Structured JSON</dd>
+                </div>
+              </dl>
+            </div>
+            <div class="lifecycle">
+              <div class="tabs" aria-label="Integration workflow">
+                <button data-stage="0" aria-pressed="false">Authorization</button>
+                <button data-stage="1" aria-pressed="true">Data requests</button>
+                <button data-stage="2" aria-pressed="false">Revocation</button>
+              </div>
+              <div id="stage" aria-live="polite"></div>
+            </div>
+            <section class="source-row">
+              <h2>Activity sources in Quantified Self</h2>
+              <div class="logos">
+                <img class="garmin" src="assets/garmin.svg" alt="Garmin" /><img
+                  class="suunto"
+                  src="assets/suunto.svg"
+                  alt="Suunto"
+                /><img class="coros" src="assets/coros.svg" alt="COROS" /><img
+                  class="wahoo"
+                  src="assets/wahoo.svg"
+                  alt="Wahoo"
+                />
+              </div>
+            </section>
+          </div>
+        </section>
+        <section class="concept" id="catalog" aria-label="Tool catalog" hidden>
+          <div class="wrap reference">
+            <h1>Tool catalog</h1>
+            <p class="lede">
+              Browse read-only operations by name, purpose or permission. Your client’s
+              <code>tools/list</code> response shows which tools are available for the current connection.
+            </p>
+            <div class="catalog-filters">
+              <label class="catalog-search"
+                ><i>search</i
+                ><input
+                  id="query"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="Search tools or scopes"
+                  aria-label="Search tools or scopes"
+              /></label>
+              <select id="category" aria-label="Tool category">
+                <option value="">All categories</option>
+              </select>
+              <label class="run-filter"><input type="checkbox" id="runnable" /> Playground examples</label>
+              <span role="status" id="matches"></span>
+            </div>
+            <table class="inventory">
+              <thead>
+                <tr>
+                  <th>Tool</th>
+                  <th>Purpose</th>
+                  <th>Required permissions</th>
+                  <th><span class="sr">Playground</span></th>
+                </tr>
+              </thead>
+              <tbody id="inventory-rows"></tbody>
+            </table>
+            <div id="no-tools" hidden>
+              <p>No matching tools</p>
+              <button class="link" id="clear-filters">Clear filters</button>
+            </div>
+            <p class="reference-note">
+              Some reads are part of an editing workflow and require a write permission. The six playground
+              examples use simulated read permissions only.
+            </p>
+          </div>
+        </section>
+        <section class="concept" id="docs" aria-label="Developer quickstart" hidden>
+          <div class="wrap reference quickstart">
+            <header>
+              <h1>Developer quickstart</h1>
+              <p class="lede">
+                Connect an MCP client, select a workout and plot heart rate and power in your application.
+              </p>
+              <a class="btn primary" href="#playground" data-preset="chart">Try the sample</a>
+            </header>
+            <section class="guide-step">
+              <h2>1. Connect your client</h2>
+              <div>
+                <p>
+                  Use Streamable HTTP with the following resource URL. The server accepts MCP requests over
+                  HTTP POST and returns JSON.
+                </p>
+                <button class="endpoint" data-copy="endpoint" aria-label="Copy MCP endpoint">
+                  <code>https://quantified-self.io/mcp</code><i>content_copy</i>
+                </button>
+                <p>
+                  For your own client, publish an HTTPS Client ID Metadata Document with the redirect URLs
+                  your application uses. Discover the authorization server through
+                  <code>/.well-known/oauth-protected-resource/mcp</code> on the same origin.
+                </p>
+              </div>
+            </section>
+            <section class="guide-step">
+              <h2>2. Ask for permission</h2>
+              <div>
+                <p>
+                  Use the OAuth authorization code flow with PKCE S256. Set <code>resource</code> to the exact
+                  MCP URL above. Request <code>activity-details:read</code> for this example. The athlete
+                  signs in to Quantified Self and chooses what to share.
+                </p>
+                <p>
+                  After exchanging the code, use the access token with your MCP client and check
+                  <code>tools/list</code>. If a permission is missing, explain which feature needs it and let
+                  the athlete decide whether to reconnect.
+                </p>
+                <button class="link" data-privacy>Review permissions</button>
+              </div>
+            </section>
+            <section class="guide-step">
+              <h2>3. Request a series</h2>
+              <div>
+                <p>
+                  Call <code>list_activities</code> and select a workout. Use
+                  <code>list_activity_chart_metrics</code> to discover stream names and units. Replace the
+                  sample reference below with the <code>activityRef</code> returned for this connection.
+                </p>
+                <div class="code-example">
+                  <div class="section-head">
+                    <span>tools/call parameters</span
+                    ><button class="icon" data-copy="docs" aria-label="Copy tool parameters">
+                      <i>content_copy</i>
+                    </button>
+                  </div>
+                  <pre id="guide-call"></pre>
+                </div>
+                <p>
+                  Stream availability depends on the original recording. If a series is missing, display the
+                  available data or offer a different workout.
+                </p>
+              </div>
+            </section>
+            <section class="guide-step">
+              <h2>4. Draw the chart</h2>
+              <div>
+                <p>
+                  Quantified Self returns data. Your client controls the chart. For each series, pair each
+                  value with the entry at the same index in <code>xValues</code>. Label the axes with
+                  <code>xAxisUnit</code> and <code>canonicalUnit</code>.
+                </p>
+                <div class="code-example">
+                  <div class="section-head">
+                    <span>JavaScript · MCP tool result</span
+                    ><button class="icon" data-copy="mapping" aria-label="Copy chart example">
+                      <i>content_copy</i>
+                    </button>
+                  </div>
+                  <pre id="mapping">
+if (result.isError) throw new Error("Cannot read this workout");
+
+const { series, xAxisUnit } = result.structuredContent;
+const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
+  name: metric,
+  unit: canonicalUnit,
+  points: xValues.map((x, i) => [x, values[i]])
+}));</pre
+                  >
+                </div>
+                <p>
+                  Use the chart for an overview. Call <code>list_activity_laps</code> to select a lap, then
+                  <code>get_activity_samples</code> for an interval. Keep gaps as nulls. Follow
+                  <code>nextCursor</code> with the same filters until it returns null.
+                </p>
+                <a class="link" data-concept="catalog" href="#catalog">Browse the tool catalog</a>
+              </div>
+            </section>
+            <section class="guide-step">
+              <h2>5. Handle disconnection</h2>
+              <div>
+                <p>
+                  Athletes can revoke access under Connections → MCP. When someone disconnects in your
+                  application, call <code>/oauth/revoke</code> from your server and stop requests for that
+                  connection. A new connection requires fresh consent.
+                </p>
+                <a
+                  class="link"
+                  href="https://github.com/jimmykane/quantified-self/blob/develop/docs/mcp-server.md"
+                  rel="noopener noreferrer"
+                  target="_blank"
+                  >Full server reference <i>north_east</i></a
+                >
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+      <footer>
+        <div class="wrap">
+          <span><a href="https://quantified-self.io/">Quantified Self.io</a> &nbsp; / &nbsp; Developers</span
+          ><span>Partner pilot. Provider availability depends on approval.</span
+          ><button data-privacy>Data permissions</button>
+        </div>
+      </footer>
+    </div>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div class="dialog-head">
+        <h2 id="dialog-title"></h2>
+        <button class="icon" id="close" aria-label="Close"><i>close</i></button>
+      </div>
+      <div id="dialog-body"></div>
+    </dialog>
+    <div role="status" id="status" hidden></div>
+    <script defer src="assets/echarts.min.js"></script>
+    <script defer src="samples.js"></script>
+    <script defer src="playground.js"></script>
+    <script defer src="catalog.js"></script>
+    <script defer src="console.js"></script>
+    <script defer src="site.js"></script>
+  </body>
+</html>

@@ -307,6 +307,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [MCP-backed built-in Assistant](docs/assistant.md)
 - [Activity Calendar architecture and maintenance](docs/activity-calendar.md)
 - [MCP server](docs/mcp-server.md)
+- [Developer portal and static Hosting](docs/developer-portal.md)
 - [Event merge idempotency and recovery](docs/event-merge-idempotency.md)
 - [Pricing and usage limits](docs/PRICING_AND_LIMITS.md)
 
