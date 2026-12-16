@@ -798,6 +798,42 @@ bash scripts/test-setup-ttl.sh
 
 Also run the public Help/SEO content tests whenever capabilities, privacy, retention, or plan messaging changes.
 
+### Model output evaluation
+
+The [development evaluation runner](../tools/model-eval/cli.cjs) covers daily suggestions, manual workout generation,
+and Assistant chat with 24 synthetic cases. The Functions unit suite exercises production validators, MCP schemas,
+and scoring with predetermined model responses. A passing offline run establishes that the checks work. A live run
+uses the model configured in each selected source revision to collect answers for review.
+
+Run the offline checks and list the available cases from the evaluation checkout.
+
+```bash
+npm --prefix functions test -- src/assistant/model-eval.spec.ts
+node tools/model-eval/cli.cjs list
+```
+
+For a live comparison, install root and Functions dependencies in both clean, committed checkouts. Use a dedicated
+development Gemini key stored outside the repository as `QS_EVAL_GEMINI_API_KEY`. The following example loads that key
+from an external file and writes to a new private report directory. Set `EVAL_BASE_CHECKOUT` to the baseline checkout.
+
+```bash
+EVAL_REPORT_DIR="$(mktemp -d)"
+node --env-file="$HOME/.config/quantified-self/model-eval.env" tools/model-eval/cli.cjs run \
+  --live --all --repeat-high-risk --checkout "$EVAL_BASE_CHECKOUT" --out "$EVAL_REPORT_DIR/base.json"
+node --env-file="$HOME/.config/quantified-self/model-eval.env" tools/model-eval/cli.cjs run \
+  --live --all --repeat-high-risk --out "$EVAL_REPORT_DIR/candidate.json"
+node tools/model-eval/cli.cjs compare \
+  --base "$EVAL_REPORT_DIR/base.json" --candidate "$EVAL_REPORT_DIR/candidate.json" \
+  --out "$EVAL_REPORT_DIR/review.md" --key-out "$EVAL_REPORT_DIR/key.json"
+```
+
+Each run builds the selected revision. Omit `--repeat-high-risk` for one run per case or replace `--all` with
+`--case CASE_ID` for a smoke check. The runner writes its report even when an automated check fails. The comparison
+returns a failing exit status for a new automated regression. Review `review.md` before opening the answer key.
+A fabricated consequential fact or unsupported claim of an applied mutation blocks release review even when the
+automated checks pass. Include the revisions, fixture version, and reviewed findings when sharing a synthetic example
+in a PR. Assistant token usage is unavailable through the current runtime result.
+
 ## Deliberately deferred capabilities
 
 The initial version does not include streaming responses, multiple named conversations, proactive notifications,

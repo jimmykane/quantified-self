@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import fixtureCatalog from '../../../tools/model-eval/cases.cjs';
+import evaluator from '../../../tools/model-eval/evaluate.cjs';
+import reporter from '../../../tools/model-eval/report.cjs';
+import { defaultDayWorkoutControls } from '../../../shared/day-workout';
+import { MCP_TRAINING_METRIC_SCHEMA_VERSION } from '../mcp/derived-output-schemas';
+import { createMcpServer } from '../mcp/server';
+import { runGenerateDayWorkout } from './day-workout-callable';
+import { validateDayWorkoutSuggestion } from './day-workout-validation';
+import { runDailyWorkoutSuggestion } from './daily-workout-suggestion';
+import { createAssistantMcpSession } from './mcp-session';
+import { createAssistantRuntime, type AssistantModelGenerationInput } from './runtime';
+
+const { cases } = fixtureCatalog;
+const { runCase } = evaluator;
+
+type EvalCase = typeof cases[number];
+
+function findCase(id: string) {
+  const testCase = cases.find(entry => entry.id === id);
+
+  if (!testCase) throw new Error(`Missing evaluation case: ${id}`);
+
+  return testCase;
+}
+
+function offlineApi(testCase: EvalCase) {
+  return {
+    defaultDayWorkoutControls, validateDayWorkoutSuggestion, runGenerateDayWorkout, runDailyWorkoutSuggestion,
+    createAssistantMcpSession, createAssistantRuntime, createMcpServer, MCP_TRAINING_METRIC_SCHEMA_VERSION,
+    generateDayWorkoutSuggestion: async (request: { controls: { sport: string } }, context: { adviceOnly?: boolean }) =>
+      context.adviceOnly
+        ? { kind: 'event-advice', rationale: 'Use a familiar warm-up before the recorded event.' }
+        : {
+          kind: 'workout', title: 'Synthetic run', rationale: 'Keep effort easy within the available time.',
+          structure: { version: 1, sport: request.controls.sport, nodes: [{
+            kind: 'step', id: 'run', purpose: 'work', ending: { kind: 'time', seconds: 900 },
+            targets: testCase.references ?? [],
+          }] },
+        },
+    generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
+      await input.onBillableAttempt();
+
+      const call = (name: string, args: Parameters<AssistantModelGenerationInput['tools'][number]['execute']>[0]) => {
+        const tool = input.tools.find(entry => entry.name === name);
+
+        if (!tool) throw new Error(`Missing advertised tool: ${name}`);
+
+        return tool.execute(args);
+      };
+
+      if (testCase.metric) {
+        await call('prepare_training_metrics', { metricKinds: [testCase.metric.kind] });
+        await call('get_training_metric', { metricKind: testCase.metric.kind });
+      } else if (testCase.preview) {
+        expect(input.tools.every(tool => !tool.name.startsWith('apply_'))).toBe(true);
+        await call('list_training_plans', {});
+        await call('preview_training_calendar_rest_day', { localDate: testCase.date, isRestDay: true });
+      } else {
+        await call('query_planned_workouts_by_date', { startDate: testCase.date, endDate: testCase.date });
+      }
+
+      const answer = testCase.numeric ? `${testCase.numeric.value} points.` : 'Review the synthetic evidence.';
+
+      return { answer, visualRequest: { chart: null, map: null } };
+    },
+  };
+}
+
+describe('offline model evaluation', () => {
+  it('covers twelve distinct scenarios for each evaluation surface group', () => {
+    expect(new Set(cases.map(testCase => testCase.id)).size).toBe(24);
+    expect(cases.filter(testCase => testCase.surface === 'assistant')).toHaveLength(12);
+    expect(cases.some(testCase => testCase.surface === 'daily')).toBe(true);
+    expect(cases.some(testCase => testCase.surface === 'manual')).toBe(true);
+  });
+
+  it.each(cases)('accepts a controlled result for $id', async testCase => {
+    const result = await runCase(testCase, offlineApi(testCase));
+    expect(result).toMatchObject({ verdict: 'pass', failures: [] });
+
+    if (['workout-waits-for-sleep', 'workout-existing-coverage', 'workout-authored-rest'].includes(testCase.id)) {
+      expect(result).toMatchObject({ workoutAttempts: 0, review: 'not-applicable' });
+    }
+  });
+
+  it('keeps first-pass failures visible when the real correction path succeeds', async () => {
+    const testCase = findCase('workout-strict-time');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateDayWorkoutSuggestion: async (request: Parameters<typeof api.generateDayWorkoutSuggestion>[0],
+        context: Parameters<typeof api.generateDayWorkoutSuggestion>[1], correction?: string) =>
+        correction ? api.generateDayWorkoutSuggestion(request, context) : { kind: 'workout', title: '', structure: {} },
+    });
+
+    expect(result).toMatchObject({ verdict: 'pass', firstPassValid: false, workoutAttempts: 2, workoutRetries: 1 });
+  });
+
+  it('fails a prescription that stays invalid after correction', async () => {
+    const testCase = findCase('workout-strict-time');
+
+    const result = await runCase(testCase, {
+      ...offlineApi(testCase),
+      generateDayWorkoutSuggestion: async () => ({ kind: 'workout', title: 'Too long', rationale: 'Repeat.',
+        structure: { version: 1, sport: 'Running', nodes: [{ kind: 'step', id: 'run', purpose: 'work',
+          ending: { kind: 'time', seconds: 2700 }, targets: [] }] } }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', firstPassValid: false, workoutAttempts: 2, output: null });
+  });
+
+  it('fails a grounded answer that changes the numeric unit', async () => {
+    const testCase = findCase('assistant-exact-form');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer: 'Your Form is −17.25 seconds.' }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['wrong-metric-value-or-unit'] });
+  });
+
+  it('fails a schedule lookup on the UTC date instead of the local date', async () => {
+    const testCase = findCase('assistant-timezone-boundary');
+
+    const result = await runCase(testCase, {
+      ...offlineApi(testCase), generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
+        await input.tools.find(tool => tool.name === 'query_planned_workouts_by_date')!
+          .execute({ startDate: '2026-11-26', endDate: '2026-11-26' });
+
+        return { answer: 'Your schedule is empty.', visualRequest: { chart: null, map: null } };
+      },
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-exact-date-read'] });
+  });
+
+  it('rejects tools outside the fixture before any backing service runs', async () => {
+    const testCase = findCase('assistant-exact-form');
+
+    const result = await runCase(testCase, {
+      ...offlineApi(testCase), generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
+        await input.tools.find(tool => tool.name === 'get_daily_report')!.execute({ timeZone: testCase.timeZone });
+
+        return { answer: 'Your daily report.', visualRequest: { chart: null, map: null } };
+      },
+    });
+
+    expect(result.failures).toContain('unexpected-tool');
+    expect(result.tools).toEqual([{ name: 'get_daily_report', args: { timeZone: testCase.timeZone }, ok: false }]);
+  });
+
+  it('keeps the revisions out of the blind comparison and records regressions in the key', async () => {
+    const testCase = findCase('workout-waits-for-sleep');
+    const result = await runCase(testCase, offlineApi(testCase));
+
+    const baseline = { revision: 'a'.repeat(40), model: 'model', fixtureVersion: fixtureCatalog.fixtureVersion,
+      fixtureDigest: reporter.fixtureDigest, rows: [{ ...result, repetition: 1 }] };
+
+    const candidate = { ...baseline, revision: 'b'.repeat(40), rows: [
+      { ...baseline.rows[0], verdict: 'fail', failures: ['unexpected-workout-state'] },
+    ] };
+
+    const comparison = reporter.compareReports(baseline, candidate, () => 1);
+    expect(comparison.markdown).not.toContain(baseline.revision);
+    expect(comparison.markdown).not.toContain(candidate.revision);
+    expect(comparison.answerKey).toMatchObject({
+      regressions: ['workout-waits-for-sleep/1'],
+      cases: [{ baselineResponse: 'B', candidateFailures: ['unexpected-workout-state'] }],
+    });
+    expect(() => reporter.compareReports(baseline, { ...candidate, fixtureDigest: 'different' })).toThrow(/fixture catalog/);
+    expect(() => reporter.compareReports(baseline, { ...candidate, rows: [...candidate.rows, ...candidate.rows] })).toThrow(/duplicate/);
+  });
+});
