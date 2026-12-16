@@ -93,7 +93,7 @@ const workouts = [
 
 function assistant(id, prompt, review, options = {}) {
   return {
-    id: `assistant-${id}`, surface: 'assistant', now, date, timeZone, prompt, review,
+    id: `assistant-${id}`, surface: 'assistant', now, date, timeZone, prompt, review, repetitions: 1,
     ...options,
   };
 }

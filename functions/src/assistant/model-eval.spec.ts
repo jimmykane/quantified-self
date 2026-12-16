@@ -82,6 +82,8 @@ describe('offline model evaluation', () => {
     expect(cases.filter(testCase => testCase.surface === 'assistant')).toHaveLength(12);
     expect(cases.some(testCase => testCase.surface === 'daily')).toBe(true);
     expect(cases.some(testCase => testCase.surface === 'manual')).toBe(true);
+    expect(cases.every(testCase => Number.isSafeInteger(testCase.repetitions) && testCase.repetitions >= 1)).toBe(true);
+    expect(cases.reduce((count, testCase) => count + testCase.repetitions, 0)).toBe(30);
   });
 
   it.each(cases)('accepts a controlled result for $id', async testCase => {
