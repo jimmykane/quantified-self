@@ -835,6 +835,25 @@ A fabricated consequential fact or unsupported claim of an applied mutation bloc
 automated checks pass. Include the revisions, fixture version, and reviewed findings when sharing a synthetic example
 in a PR. Assistant model rounds count calls to the SDK, and token totals include the rounds that report usage.
 
+#### Run a live comparison in GitHub Actions
+
+Once the [Model evaluation workflow](../.github/workflows/model-evaluation.yml) reaches `main`, open it in
+**Actions → Model evaluation → Run workflow** and leave the workflow branch on `main`. Enter the full commit SHAs for
+the baseline and candidate. Both commits must already be in `main` or `develop` history. Use the local runner for
+changes that are still on a PR branch.
+
+- **Smoke** runs three cases per revision, one each for the daily suggestion, manual workout, and Assistant.
+- **Full** runs all 24 cases per revision and repeats the high-risk cases. Each case can make multiple model calls.
+
+A repository admin must first create the `model-evaluation` GitHub environment, allow only the `main` branch,
+require a reviewer, and add `MODEL_EVAL_GEMINI_API_KEY` as an environment secret. Use a separate Gemini key with a
+dedicated project and quota for evaluations. The required PR checks continue to use controlled responses.
+
+The Actions summary identifies the compared commits and flags any failed checks, including new regressions. Download
+`model-evaluation-review` for the blinded comparison and use `model-evaluation-results` after scoring to reveal the
+answers and inspect retries, model rounds, latency, and token usage. Artifacts expire after seven days and can be
+downloaded by people with repository read access. Evaluation cases must use synthetic data.
+
 ## Deliberately deferred capabilities
 
 The initial version does not include streaming responses, multiple named conversations, proactive notifications,

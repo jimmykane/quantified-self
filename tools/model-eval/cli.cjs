@@ -67,10 +67,30 @@ function loadApi(checkout) {
   };
 }
 
+function validateRunEnvironment(githubActions) {
+  if (process.env.K_SERVICE || process.env.FUNCTION_TARGET) {
+    throw new Error('Paid evaluations cannot run in a deployed service.');
+  }
+
+  if (githubActions) {
+    if (process.env.GITHUB_ACTIONS !== 'true' || process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch'
+      || process.env.GITHUB_REF !== 'refs/heads/main') {
+      throw new Error('Use --github-actions only from the manual Model evaluation workflow on main.');
+    }
+
+    return;
+  }
+
+  if (process.env.CI || process.env.GITHUB_ACTIONS) {
+    throw new Error('Run paid evaluations from a local development shell or the manual Model evaluation workflow.');
+  }
+}
+
 async function run(args) {
   const { values } = parseArgs({ args, options: {
     live: { type: 'boolean' }, all: { type: 'boolean' }, case: { type: 'string', multiple: true },
     checkout: { type: 'string' }, out: { type: 'string' }, 'repeat-high-risk': { type: 'boolean' },
+    'github-actions': { type: 'boolean' },
   } });
 
   if (!values.live || !values.out || Boolean(values.all) === Boolean(values.case?.length)) {
@@ -82,9 +102,7 @@ async function run(args) {
 
   if (!values.all && selected.length !== ids.size) throw new Error('Unknown evaluation case. Use list to find case IDs.');
 
-  if (process.env.CI || process.env.K_SERVICE || process.env.FUNCTION_TARGET) {
-    throw new Error('Run paid evaluations from a local development shell.');
-  }
+  validateRunEnvironment(values['github-actions']);
 
   const developmentKey = process.env.QS_EVAL_GEMINI_API_KEY;
 

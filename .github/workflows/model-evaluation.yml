@@ -1,0 +1,144 @@
+name: Model evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_sha:
+        description: Full commit SHA from main or develop
+        required: true
+        type: string
+      candidate_sha:
+        description: Full commit SHA from main or develop
+        required: true
+        type: string
+      suite:
+        description: Cases to compare
+        type: choice
+        required: true
+        default: smoke
+        options:
+          - smoke
+          - full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-evaluation
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: model-evaluation
+      deployment: false
+    env:
+      BASELINE_SHA: ${{ inputs.baseline_sha }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+      EVAL_SUITE: ${{ inputs.suite }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate revisions and prepare isolated checkouts
+        run: |
+          for revision in "$BASELINE_SHA" "$CANDIDATE_SHA"; do
+            if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]] || [[ "$(git cat-file -t "$revision" 2>/dev/null)" != commit ]]; then
+              echo "Supply full lowercase commit SHAs for the baseline and candidate." >&2
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$revision" refs/remotes/origin/main &&
+               ! git merge-base --is-ancestor "$revision" refs/remotes/origin/develop; then
+              echo "Both revisions must be in main or develop history." >&2
+              exit 1
+            fi
+          done
+          root="$(mktemp -d "$RUNNER_TEMP/model-evaluation.XXXXXX")"
+          mkdir "$root/reports"
+          git worktree add --detach "$root/baseline" "$BASELINE_SHA"
+          git worktree add --detach "$root/candidate" "$CANDIDATE_SHA"
+          printf 'EVAL_ROOT=%s\n' "$root" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies for each revision
+        run: |
+          for checkout in "$EVAL_ROOT/baseline" "$EVAL_ROOT/candidate"; do
+            npm --prefix "$checkout" ci
+            npm --prefix "$checkout/functions" ci
+          done
+
+      - name: Collect model responses
+        env:
+          QS_EVAL_GEMINI_API_KEY: ${{ secrets.MODEL_EVAL_GEMINI_API_KEY }}
+        run: |
+          case "$EVAL_SUITE" in
+            smoke) cases=(--case workout-recent-load-negative-ramp --case workout-strict-time --case assistant-rest-preview) ;;
+            full) cases=(--all --repeat-high-risk) ;;
+            *) echo "Choose the smoke or full suite." >&2; exit 1 ;;
+          esac
+
+          for side in baseline candidate; do
+            status=0
+            node tools/model-eval/cli.cjs run --live --github-actions "${cases[@]}" \
+              --checkout "$EVAL_ROOT/$side" --out "$EVAL_ROOT/reports/$side.json" || status=$?
+            # Exit 1 means the run wrote a report with failed checks. Keep it for comparison.
+            if (( status > 1 )); then exit "$status"; fi
+            if (( status == 1 )); then echo 'EVAL_CHECKS_FAILED=true' >> "$GITHUB_ENV"; fi
+          done
+
+      - name: Compare responses
+        id: compare
+        run: |
+          report="$EVAL_ROOT/reports"
+          status=0
+          node tools/model-eval/cli.cjs compare \
+            --base "$report/baseline.json" --candidate "$report/candidate.json" \
+            --out "$report/review.md" --key-out "$report/key.json" || status=$?
+          if (( status > 1 )); then exit "$status"; fi
+          echo 'report_ready=true' >> "$GITHUB_OUTPUT"
+
+          {
+            printf '## Model evaluation (%s)\n\n' "$EVAL_SUITE"
+            printf -- '- Baseline `%s`\n- Candidate `%s`\n' "$BASELINE_SHA" "$CANDIDATE_SHA"
+            if (( status == 0 )); then
+              echo '- No new automated regressions.'
+            else
+              echo '- New automated regressions found. See the answer key for the affected cases.'
+            fi
+            if [[ "${EVAL_CHECKS_FAILED:-}" == 'true' ]]; then
+              echo '- Automated checks failed on one or both revisions. See the run data for details.'
+              status=1
+            fi
+            echo
+            echo 'Download **model-evaluation-review** to score the answers before opening **model-evaluation-results**.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload blinded review
+        if: ${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-evaluation-review
+          path: ${{ env.EVAL_ROOT }}/reports/review.md
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload answer key and run data
+        if: ${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-evaluation-results
+          path: |
+            ${{ env.EVAL_ROOT }}/reports/baseline.json
+            ${{ env.EVAL_ROOT }}/reports/candidate.json
+            ${{ env.EVAL_ROOT }}/reports/key.json
+          if-no-files-found: error
+          retention-days: 7
