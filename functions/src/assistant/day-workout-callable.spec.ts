@@ -404,7 +404,7 @@ describe('generateDayWorkout callable', () => {
     expect(DAY_WORKOUT_SYSTEM).toContain('Above-range HRV is informational');
     expect(DAY_WORKOUT_SYSTEM).toContain('Do not reduce workout intensity or recommend rest solely because HRV is higher');
     expect(DAY_WORKOUT_SYSTEM).toContain('explicitly describe it as informational in a separate sentence');
-    expect(DAY_WORKOUT_SYSTEM).toContain('explain how the chosen duration relates to the observed weekday or sport duration');
+    expect(DAY_WORKOUT_SYSTEM).toContain('leave the actual duration and any typical-session figures to the server');
     expect(DAY_WORKOUT_SYSTEM).toContain('The seven-day ramp is the change in chronic training load (CTL) over a week');
     expect(DAY_WORKOUT_SYSTEM).toContain('A negative ramp alone is not evidence of recent fatigue and must never justify a recovery workout or rest');
     expect(DAY_WORKOUT_SYSTEM).toContain('If evidence.daily.recentLoad is present');
@@ -700,4 +700,29 @@ it('gives a strict timed workout its numeric cap and retries with the expanded o
     expect(result.kind).toBe('workout');
     expect(provider).toHaveBeenCalledTimes(2);
   } finally { generate.mockReset(); }
+});
+
+it.each([
+  [null, 'Usual duration is unknown for this sport.'],
+  [{ source: 'weekday', typicalDurationSeconds: 2400 }, 'Recorded sessions on this weekday typically last 40 min.'],
+])('grounds Auto timing in the recipe and recorded routine (%j)', async (durationBaseline, expected) => {
+  const deps = dependencies();
+  const autoRequest = { ...request, controls: defaultDayWorkoutControls('2026-10-28', 'UTC') };
+  vi.mocked(deps.context).mockResolvedValue({
+    evidence: { daily: { trainingRoutine: { durationBaseline } } },
+    usedContext: [], missingContext: [], previousStrength: [], references: [],
+  });
+  vi.mocked(deps.generate).mockResolvedValue({
+    kind: 'workout', title: 'Easy run',
+    rationale: 'Keep an easy effort. HRV above its usual range is informational. This workout is 30 minutes based on your typical routine.',
+    structure: { version: 1, sport: autoRequest.controls.sport, nodes: [
+      { kind: 'repeat', id: 'group', count: 2, steps: [
+        { kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds: 1500 }, targets: [] },
+      ] },
+    ] },
+  });
+
+  const result = await runGenerateDayWorkout(autoRequest, auth, deps);
+
+  expect(result.rationale).toBe(`Keep an easy effort. HRV above its usual range is informational. Planned duration is 50 min. ${expected}`);
 });

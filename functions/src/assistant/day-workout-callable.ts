@@ -5,6 +5,7 @@ import * as logger from 'firebase-functions/logger';
 import { z } from 'zod';
 import type { ModelMiddleware } from 'genkit/model';
 import { WORKOUT_STRUCTURE_MAX_NODES, WORKOUT_STRUCTURE_MAX_TARGETS_PER_STEP, WorkoutStructureValidationError } from '../../../shared/planned-workout';
+import { analyzeWorkoutStructureV1 } from '../../../shared/planned-workout-analysis';
 import { isStrengthWorkoutSportV1, StrengthWorkoutValidationError } from '../../../shared/strength-workout';
 import { TRAINING_RECIPE_WITH_POOL_SCHEMA, TRAINING_GARMIN_POWER_ZONE_TARGET_SCHEMA, TRAINING_STRENGTH_DRAFT_SCHEMA } from '../mcp/training-plans.schemas';
 import { parseGenerateDayWorkoutRequest, type GenerateDayWorkoutRequest, type GenerateDayWorkoutResponse } from '../../../shared/day-workout';
@@ -41,7 +42,7 @@ If you mention HRV above the top of its personal range, explicitly describe it a
 The seven-day ramp is the change in chronic training load (CTL) over a week. A negative ramp alone is not evidence of recent fatigue and must never justify a recovery workout or rest. If evidence.daily.recentLoad is present, weigh that completed UTC Training day's recorded TSS and Form before and after the day alongside current Form, sleep, HRV and other available recovery signals when choosing intensity. Use the supplied date if citing the day; do not infer local-day totals, session counts or overtraining from this summary. Explain the chosen effort in one short sentence using the signals that actually support it.
 Use the selected sport's recorded per-session duration/load where available to judge the proposed session. In Set minutes mode (durationMode manual or absent), available minutes are a time budget, not a requirement to fill it; explain a shorter/easier session or rest using the available recovery and training evidence. Briefly name the signals that materially affected the choice and any important missing evidence; do not claim an unavailable signal was considered or invent a usual-session baseline.
 Readiness is observed now, not a forecast for a future date. For a future workout, make intensity conditional on rechecking recovery closer to that day. Missing evidence is unknown, not zero, missed training or poor adherence. Weekday recording counts are descriptive only. When evidence.daily.trainingRoutine is present, use its selected-sport weekday frequency and typicalDurationSeconds as descriptive preference context. The window covers the previous 28 complete local days, excluding today. A matching recorded habit can guide the session's character and duration within any explicit manual time budget; it cannot change the selected sport/equipment/purpose or outweigh current recovery and existing scheduled sessions. status insufficient is too little evidence to call a routine, and null duration is unknown. Missing dates do not prove missed sessions, punctuality, gym attendance or adherence. Do not infer a usual start time or location.
-When controls.durationMode is auto there is no fixed minute budget. Choose duration using the selected sport's trainingRoutine.durationBaseline: prefer source weekday, otherwise source sport (the previous 28 complete local days). Treat this median as descriptive context, not a target to fill. Recovery, selected purpose, relevant goals, nearby scheduled sessions and enabled notes can justify shorter or longer training or rest. If the baseline is absent, choose conservatively from remaining enabled evidence and disclose that usual duration is unknown; never assume a fixed default budget. When a baseline is supplied and you recommend a workout, explain how the chosen duration relates to the observed weekday or sport duration and what justifies a difference. Auto endurance requires time endings throughout and a full total of 5 to 240 minutes including all repeats, warmup and cooldown. Auto strength keeps repetitions and must include an estimatedMinutes planning range within 5 to 240 minutes; the range’s minimum must cover all known timed work and rests. Do not claim current readiness predicts recovery on a future date.
+When controls.durationMode is auto there is no fixed minute budget. Choose duration using the selected sport's trainingRoutine.durationBaseline: prefer source weekday, otherwise source sport (the previous 28 complete local days). Treat this median as descriptive context, not a target to fill. Recovery, selected purpose, relevant goals, nearby scheduled sessions and enabled notes can justify shorter or longer training or rest. If the baseline is absent, choose conservatively from remaining enabled evidence; never assume a fixed default budget. For Auto endurance give the reason for the training effort in the rationale, and leave the actual duration and any typical-session figures to the server. Keep time totals out of the workout title. Auto endurance requires time endings throughout and a full total of 5 to 240 minutes including all repeats, warmup and cooldown. Auto strength keeps repetitions and must include an estimatedMinutes planning range within 5 to 240 minutes; the range’s minimum must cover all known timed work and rests. Do not claim current readiness predicts recovery on a future date.
 Use existing recording-level Feeling/RPE as context, never invent feedback or claim it was entered in QS. Ended notes are historical; upcoming notes are not current illness.
 Respect existing scheduled sessions and linked completions; a suggestion is an additional workout unless evidence.replacement explicitly identifies one existing session to replace. For a replacement, propose an alternative to that one session, not additional training on top of it; all other sessions still count. Rest advice never deletes or changes the saved workout. Rest may be appropriate. Purpose recovery requests a gentle alternative when reasonable.
 Return only JSON: {kind:'rest',rationale:string}, or {kind:'workout',title:string,rationale:string,structure:WorkoutStructureV1} for endurance. Endurance must omit strength and estimatedMinutes entirely, including null placeholders. Its duration is derived from the structure.
@@ -71,6 +72,49 @@ const generationStep = TRAINING_RECIPE_WITH_POOL_SCHEMA.shape.nodes.element.opti
 const nativeZoneGenerationStep = generationStep.extend({
   targets: z.array(TRAINING_GARMIN_POWER_ZONE_TARGET_SCHEMA.omit({ garminPowerAveragingSeconds: true })).max(1),
 });
+
+const recordedDuration = z.object({
+  trainingRoutine: z.object({ durationBaseline: z.object({
+    source: z.enum(['weekday', 'sport']),
+    typicalDurationSeconds: z.number().finite().positive(),
+  }) }),
+});
+
+function durationLabel(seconds: number): string {
+  const total = Math.round(seconds);
+  const minutes = Math.floor(total / 60);
+  const remainder = total % 60;
+
+  return remainder ? `${minutes} min ${remainder} sec` : `${minutes} min`;
+}
+
+function explainAutomaticDuration(suggestion: ValidatedDaySuggestion, request: GenerateDayWorkoutRequest,
+  evidence: DayWorkoutContext['evidence']): ValidatedDaySuggestion {
+  if (request.controls.durationMode !== 'auto' || !suggestion.draft || isStrengthWorkoutSportV1(request.controls.sport)) return suggestion;
+
+  const seconds = analyzeWorkoutStructureV1(suggestion.draft.structure).summary.duration.completeExactSeconds;
+
+  if (seconds === null) return suggestion;
+
+  const record = recordedDuration.safeParse(evidence.daily);
+  const baseline = record.data?.trainingRoutine.durationBaseline;
+  const planned = `Planned duration is ${durationLabel(seconds)}.`;
+
+  const routine = baseline
+    ? `Recorded sessions ${baseline.source === 'weekday' ? 'on this weekday' : 'in this sport'} typically last ${durationLabel(baseline.typicalDurationSeconds)}.`
+    : 'Usual duration is unknown for this sport.';
+  // The model can miscount repeats or claim an observed routine when the input contains none.
+
+  const effort = suggestion.rationale.split(/(?<=[.!?])\s+/u).filter(sentence => !(
+    /\b\d+(?:[.,]\d+)?[\s-]*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|m|h)\b/iu.test(sentence)
+    || /\b(?:duration|weekday)\b|\b(?:typical|usual|median) (?:\w+ ){0,2}(?:sessions?|workouts?|routine)\b/iu.test(sentence)
+  )).join(' ');
+
+  const facts = `${planned} ${routine}`;
+  const prefix = effort.slice(0, 1200 - facts.length - 1).trimEnd();
+
+  return { ...suggestion, rationale: prefix ? `${prefix} ${facts}` : facts };
+}
 
 export async function generateDayWorkoutSuggestion(request: GenerateDayWorkoutRequest, context: DayWorkoutContext,
   correction?: string, onUsage?: (usage: { inputTokens: number; outputTokens: number; thoughtsTokens: number; available: boolean }) => void): Promise<unknown> {
@@ -199,7 +243,8 @@ export async function generateValidatedDayWorkout(request: GenerateDayWorkoutReq
     try {
       const generated = await generate(request, evidence, correction);
       await assertActive();
-      const candidate = validateDayWorkoutSuggestion(generated, request.controls, evidence.previousStrength, evidence.references);
+      const validated = validateDayWorkoutSuggestion(generated, request.controls, evidence.previousStrength, evidence.references);
+      const candidate = explainAutomaticDuration(validated, request, evidence.evidence);
       if (providerFallback?.kind === 'workout' && candidate.kind === 'rest') {
         throw new DayWorkoutSuggestionValidationError('Provider formatting cannot replace a valid workout with rest.');
       }
