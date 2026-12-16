@@ -59,9 +59,23 @@ async function uploadRecording(account, name, start) {
 
 export async function checkAnalyzeJourney({ account, auth, db, providerFirst, url, click, awaitUi, visibleText, evaluate, send, signal }) {
   const uid = account.userId;
-  const provider = 'app-analyze-setup button[aria-label="Choose Garmin"]';
+  const name = providerFirst ? 'Garmin' : 'Suunto';
+  const service = providerFirst ? 'Garmin API' : 'Suunto app';
+  const progress = db.doc('users/' + uid + '/config/analyzeSetup');
+  const provider = 'app-analyze-setup button[aria-label="Choose ' + name + '"]';
   const trial = 'app-analyze-setup button.qs-mat-primary';
-  const connect = 'app-services-garmin button.qs-mat-primary';
+  const connect = 'app-services-' + name.toLowerCase() + ' button.qs-mat-primary';
+  // Every full-page return loses the navigation hint. Firebase Auth remains signed in.
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: 'sessionStorage.removeItem("qs.analyze-setup.v1")',
+  });
+
+  async function resumeOnDashboard(action) {
+    await send('Page.navigate', { url: new URL('dashboard', url).href });
+    await awaitUi(visibleText('.dashboard-no-activity .resume-setup', action), 'dashboard recovery: ' + action, 30000);
+    await click('.resume-setup', 'resume ' + action);
+  }
+
   await click('mat-radio-button[value=analyze] input', 'Analyze my training');
   await click('.onboarding-actions button.qs-mat-primary', 'Continue');
   await awaitUi(`(() => {
@@ -86,6 +100,16 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
     await awaitUi('!document.querySelector("app-analyze-setup .choices")', 'no provider step before checkout');
   }
 
+  await waitFor(async () => {
+    const saved = await progress.get();
+
+    return saved.get('stage') === 'offer' && (!providerFirst || saved.get('provider') === service);
+  }, 'persisted Analyze offer', 15000, signal);
+  await click('app-analyze-setup footer > button', 'doing this later');
+  await awaitUi(visibleText('.dashboard-no-activity .resume-setup', 'Review plans'), 'deferred setup reminder');
+  await resumeOnDashboard('Review plans');
+  await awaitUi(visibleText('#setup-title', providerFirst ? name : 'Bring in your workouts'), 'restoring the correct offer');
+
   async function checkout(cancel) {
     const days = providerFirst ? 14 : 7;
     await awaitUi('document.querySelectorAll("app-analyze-setup mat-radio-button").length === 2', 'both billing periods');
@@ -105,6 +129,10 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
       'a checkout request accepted by Firestore Rules', 30000, signal);
 
     const data = session.data();
+    const saved = await progress.get();
+    assert.equal(saved.get('stage'), 'checkout');
+    assert.equal(saved.get('priceId'), data.price);
+    assert.equal(saved.get('provider'), providerFirst ? service : null);
     assert.equal(data.price, providerFirst ? 'price_Year' : 'price_Month');
     assert.equal(data.trial_period_days, days);
     assert.equal(data.trial_policy_revision, 1);
@@ -126,25 +154,33 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   await awaitUi('location.pathname === "/services" && document.querySelector("app-analyze-setup") !== null',
     'automatic return to Connections', 35000);
 
-  if (!providerFirst) await click(provider, 'Garmin after checkout');
+  if (!providerFirst) await click(provider, 'Suunto after checkout');
   await awaitUi(visibleText('app-connection-history-option', '1 year'), 'one year of history');
-  await click(connect, 'Garmin connection');
+  await waitFor(async () => (await progress.get()).get('provider') === service, 'saved service', 15000, signal);
+  const history = 'app-connection-history-option input[type=checkbox]';
+  await click(history, 'opting out of past workouts');
+  await waitFor(async () => (await progress.get()).get('history') === false, 'saved history opt-out', 15000, signal);
+  await resumeOnDashboard('Connect ' + name);
+  await awaitUi(`document.querySelector('${history}')?.checked === false`, 'preserved history opt-out');
+  await click(history, 'opting back into past workouts');
+  await awaitUi(visibleText('app-connection-history-option', '1 year'), 'recovered history choice');
+  await click(connect, name + ' connection');
   const authorization = db.doc('demoAuthorizations/' + uid);
 
   // The callable can cold-start before the browser ever leaves Connections.
   await waitFor(async () => (await authorization.get()).get('declined') === providerFirst,
-    'the first Garmin authorization response', 35000, signal);
+    'the first ' + name + ' authorization response', 35000, signal);
 
   if (providerFirst) {
     await awaitUi(visibleText('mat-snack-bar-container', 'Access was declined'), 'provider denial');
     await click(connect, 'retrying after denial');
   }
 
-  const accountMeta = db.doc('users/' + uid + '/meta/Garmin API');
-  const accountProjection = { providerUserId: 'demo-provider', permissions: ['HEALTH_EXPORT'] };
-  await awaitUi(visibleText('app-first-workout', 'hasn’t reported'), 'unreported Garmin permissions', 30000);
+  const accountMeta = db.doc('users/' + uid + '/meta/' + service);
 
   if (providerFirst) {
+    const accountProjection = { providerUserId: 'demo-provider', permissions: ['HEALTH_EXPORT'] };
+    await awaitUi(visibleText('app-first-workout', 'hasn’t reported'), 'unreported Garmin permissions', 30000);
     await accountMeta.update({ connectionAccounts: [accountProjection] });
     await awaitUi(visibleText('app-first-workout', 'allow Activity Sync'), 'missing activity access');
     await awaitUi(visibleText('app-first-workout button', 'Manage in Garmin'), 'permission management');
@@ -152,16 +188,20 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
     await accountMeta.update({ connectionState: 'reconnect_required' });
     await awaitUi(visibleText(connect, 'Reconnect'), 'guided reconnect action');
     assert.equal(await evaluate('!!document.querySelector("app-first-workout")'), false);
+    await accountMeta.update({
+      connectionState: 'connected',
+      connectionAccounts: [{ ...accountProjection, permissions: ['ACTIVITY_EXPORT', 'HISTORICAL_DATA_EXPORT'] }],
+    });
   }
 
-  await accountMeta.update({
-    connectionState: 'connected',
-    connectionAccounts: [{ ...accountProjection, permissions: ['ACTIVITY_EXPORT', 'HISTORICAL_DATA_EXPORT'] }],
-  });
   await awaitUi(visibleText('app-first-workout', 'Waiting for your first activity'), 'waiting for a recording', 30000);
   assert.equal((await authorization.get()).get('declined'), false);
-  assert.equal((await db.doc('users/' + uid + '/meta/Garmin API').get()).get('connectionState'), 'connected');
+  assert.equal((await accountMeta.get()).get('connectionState'), 'connected');
   await awaitUi('location.search.includes("setup=analyze") && !/[?&](code|state|error|connect)=/.test(location.search)', 'clean return URL');
+  await waitFor(async () => (await progress.get()).get('stage') === 'connections', 'saved clean return', 15000, signal);
+  await resumeOnDashboard('View progress');
+  await awaitUi(visibleText('app-first-workout', 'Waiting for your first activity'), 'waiting after cold start');
+  assert.equal((await authorization.get()).get('completions'), 1);
   await click('app-first-workout button[aria-expanded]', 'sample workout');
   await awaitUi(visibleText('app-first-workout h2', 'Sample workout'), 'clearly labelled sample');
   const now = Date.now();

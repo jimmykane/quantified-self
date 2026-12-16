@@ -448,13 +448,15 @@ Two new accounts exercise the real Analyze assignment, one for each order of pro
 accepts the required policies, selects a plan, and writes the checkout request through the normal Firestore rules.
 The provider-first case cancels an annual checkout, retries it, declines Garmin access once, then reconnects.
 It checks the guidance for missing activity access and the Reconnect action when a saved account needs authorization.
-The plan-first case uses the monthly price. Both check the history default, sample and live activities, then reload
-and open the newest recording after an older one arrives.
+The plan-first case uses the monthly price and Suunto. Both remove the per-tab setup hint before every full-page return.
+They resume from an empty Dashboard before payment, before authorization and while waiting for the first workout.
+Both check the history default, a single authorization completion, sample and live activities, then reload and open
+the newest recording after an older one arrives.
 
 The demo supplies checkout responses and a Pro claim locally. The temporary Functions entrypoint substitutes customer
-linking and Garmin authorization. It checks the permission request and writes synthetic connection metadata.
+linking and Garmin and Suunto authorization. It checks the permission request and writes synthetic connection metadata.
 Generated recordings go through the real upload function, Storage and Firestore. This exercises the waiting screen
-and activity links without calling Stripe or Garmin, testing a provider's import queue, or emitting live analytics.
+and activity links without calling Stripe, Garmin or Suunto, testing a provider's import queue, or emitting live analytics.
 The runner prints the compilation, emulator startup, and browser times separately.
 
 The full smoke runs on demand. The existing CI workflow checks cover the runner's emulator boundaries and browser

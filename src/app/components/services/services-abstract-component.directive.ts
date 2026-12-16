@@ -72,6 +72,13 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   public selectedTabIndex = 0;
   public serviceNames = ServiceNames;
   public isConnecting = false;
+  setHistoryChoice(history: boolean, range: ConnectionHistoryRangePreset): void {
+    this.importRecentHistory = history;
+    this.importHistoryRange = range;
+
+    if (this.guidedSetup) void this.setup.update(this.user.uid, { history, range });
+  }
+
   public importRecentHistory = true;
   public importHistoryRange: ConnectionHistoryRangePreset = CONNECTION_HISTORY_DEFAULT_RANGE;
   public reconnectRequested = false;
@@ -363,9 +370,11 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       if (!isCurrentView()) return;
 
       if (this.guidedSetup) {
-        this.setup.update(this.user.uid, {
+        await this.setup.update(this.user.uid, {
           stage: 'authorizing', history: this.importRecentHistory, range: this.importHistoryRange,
         });
+
+        if (!isCurrentView()) return;
       }
       // Get the redirect url for the unsigned token created with the post
       this.windowService.windowRef.location.href = this.buildRedirectURIFromServiceToken(tokenAndURI);

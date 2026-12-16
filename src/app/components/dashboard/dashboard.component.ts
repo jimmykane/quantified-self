@@ -1,3 +1,5 @@
+import { AnalyzeSetupService } from '../../services/analyze-setup.service';
+import { getProviderDisplayName } from '@shared/provider-presentation';
 import type { EventRead } from '@shared/event-read';
 import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnDestroy, OnInit, afterNextRender, inject, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -928,6 +930,73 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
+  private readonly analyzeSetup = inject(AnalyzeSetupService);
+  private checkedSetupUid?: string;
+  resumingSetup = false;
+
+  get setupReminder() {
+    if (!this.showNoActivityDashboardState || !this.user || !this.isOwnerDashboard(this.user)) return null;
+    const setup = this.analyzeSetup.forOwner(this.user.uid);
+
+    if (!setup || !this.activityServiceConnectionState) return null;
+
+    const pro = AppUserUtilities.hasProAccess(this.user, this.user.admin === true);
+    const provider = setup.provider;
+    const name = provider && getProviderDisplayName(provider);
+    const connected = pro && provider && this.activityServiceConnectionState[provider];
+
+    if (this.hasActivityServiceConnection && !connected) return null;
+
+    if (connected) {
+      return {
+        title: `${name} connected`,
+        description: setup.history === false
+          ? 'Your next workout will appear here after you sync it.'
+          : 'Check import progress or explore a sample workout while you wait.',
+        action: setup.history === false ? 'View connection' : 'View progress',
+      };
+    }
+
+    return {
+      title: 'Finish setting up your training',
+      description: pro ? 'Connect your fitness service to bring in your workouts.' :
+        'Review your Pro options for automatic imports, or upload an activity for free.',
+      action: pro ? (name ? `Connect ${name}` : 'Choose a service') : 'Review plans',
+    };
+  }
+
+  async resumeSetup(): Promise<void> {
+    if (!this.setupReminder || this.resumingSetup) return;
+    const uid = this.user.uid;
+    const setup = this.analyzeSetup.forOwner(uid);
+
+    if (!setup || this.authService.currentUser?.uid !== uid) return;
+
+    this.hapticsService.selection();
+    this.resumingSetup = true;
+    const pro = AppUserUtilities.hasProAccess(this.user, this.user.admin === true);
+
+    try {
+      await this.analyzeSetup.update(uid, { stage: pro ? 'connections' : 'offer' });
+
+      if (this.destroyRef.destroyed || this.user?.uid !== uid || this.authService.currentUser?.uid !== uid
+        || !this.analyzeSetup.forOwner(uid)) return;
+      const queryParams = pro && setup.provider ? { setup: 'analyze', serviceName: setup.provider } : { setup: 'analyze' };
+
+      if (await this.router.navigate([pro ? '/services' : '/subscriptions'], { queryParams })) {
+        this.analyticsService.logAnalyzeSetup(uid, 'onboarding_analyze_resumed');
+      }
+    } finally {
+      this.resumingSetup = false;
+    }
+  }
+
+  dismissSetup(): void {
+    if (!this.setupReminder || this.resumingSetup) return;
+    this.hapticsService.selection();
+    void this.analyzeSetup.dismiss(this.user.uid);
+  }
+
   private watchNoActivityDashboardState(): void {
     this.authService.user$.pipe(
       switchMap((user: AppUserInterface | null) => {
@@ -963,6 +1032,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
       }
       this.hasAnyActivity = hasAnyActivity;
       this.syncDashboardActionPromptState();
+
+      if (hasAnyActivity === false && this.user && this.isOwnerDashboard(this.user) && this.checkedSetupUid !== this.user.uid) {
+        this.checkedSetupUid = this.user.uid;
+        void this.analyzeSetup.recover(this.user.uid);
+      }
     });
   }
 

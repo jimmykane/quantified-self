@@ -62,6 +62,6 @@ export class AnalyzeSetupComponent {
       if (!this.connected()) this.analytics.logAnalyzeSetup(uid, 'onboarding_setup_skipped');
     }
 
-    if (await this.router.navigate(['/dashboard']) && this.setup.forOwner(uid)) this.setup.clear();
+    if (await this.router.navigate(['/dashboard']) && uploaded) await this.setup.dismiss(uid);
   }
 }

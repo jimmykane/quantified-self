@@ -150,6 +150,9 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     selectBilling(id: string): void {
         this.billingChoice.set(id);
+        const guided = this.guided();
+
+        if (guided) void this.analyzeSetup.update(guided.user.uid, { priceId: id });
         this.haptics.selection();
     }
 
@@ -630,8 +633,13 @@ export class PricingComponent implements OnInit, OnDestroy {
             const resume = this.isOnboarding ? safeOnboardingResumeUrl(this.onboardingResumeUrl) : null;
             const guided = this.guided();
 
-            if (guided) this.analyzeSetup.update(guided.user.uid, { stage: 'checkout', priceId });
-            else if (this.analyzeSetup.forOwner(userWithRequiredPolicies.uid)) this.analyzeSetup.clear();
+            if (guided) {
+                await this.analyzeSetup.update(guided.user.uid, { stage: 'checkout', priceId });
+
+                if (this.destroyed || this.authService.currentUser?.uid !== guided.user.uid) return;
+            } else if (this.analyzeSetup.forOwner(userWithRequiredPolicies.uid)) {
+                this.analyzeSetup.clear();
+            }
             const successUrl = resume
                 ? `${this.windowService.currentDomain}/payment/success?onboarding=${encodeURIComponent(resume)}`
                 : guided ? `${this.windowService.currentDomain}/payment/success?setup=analyze`

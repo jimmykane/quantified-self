@@ -4,7 +4,19 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionCleanupService } from './auth-session-cleanup.service';
 import { AppWindowService } from './app.window.service';
-import { ANALYZE_SETUP_ENABLED, AnalyzeSetupService, analyzeHistoryRange, analyzeVariant } from './analyze-setup.service';
+import { ANALYZE_SETUP_ENABLED, ANALYZE_SETUP_STORE, type AnalyzeSetupStore, AnalyzeSetupService, analyzeHistoryRange, analyzeVariant } from './analyze-setup.service';
+
+function setupWithStorage() {
+  const store = {
+    read: vi.fn(),
+    write: vi.fn<AnalyzeSetupStore['write']>().mockResolvedValue(undefined),
+    remove: vi.fn(async () => undefined),
+  };
+
+  TestBed.overrideProvider(ANALYZE_SETUP_STORE, { useValue: store });
+
+  return { setup: TestBed.inject(AnalyzeSetupService), store };
+}
 
 describe('Analyze setup navigation', () => {
   afterEach(() => {
@@ -65,12 +77,57 @@ describe('Analyze setup navigation', () => {
     expect(setup.forOwner('account')).toBeNull();
     setup.begin('account');
     vi.advanceTimersByTime(86400000);
+    expect(setup.forOwner('account')).toBeTruthy();
+    vi.advanceTimersByTime(6 * 86400000);
     expect(setup.forOwner('account')).toBeNull();
     setup.begin('account');
     TestBed.resetTestingModule();
     TestBed.overrideProvider(ANALYZE_SETUP_ENABLED, { useValue: false });
     expect(TestBed.inject(AnalyzeSetupService).forOwner('account')).toBeNull();
     expect(TestBed.inject(AnalyzeSetupService).begin('account')).toBe(false);
+  });
+
+  it('resumes in a fresh tab, validates provider choices and forgets a dismissed recovery', async () => {
+    const { setup, store } = setupWithStorage();
+    setup.begin('account');
+    setup.select('account', ServiceNames.SuuntoApp);
+    await setup.update('account', { stage: 'authorizing', history: false, range: '90_days' });
+    const saved = store.write.mock.calls.at(-1)[1];
+    expect(saved).not.toHaveProperty('uid');
+    setup.clear();
+    store.read.mockResolvedValue(saved);
+    await setup.recover('account');
+    expect(store.read).toHaveBeenLastCalledWith('account');
+    expect(setup.forOwner('account')).toMatchObject({ provider: ServiceNames.SuuntoApp, history: false, range: '90_days' });
+    expect(setup.forOwner('other')).toBeNull();
+    await setup.dismiss('other');
+    expect(store.remove).not.toHaveBeenCalled();
+    await setup.dismiss('account');
+    expect(store.remove).toHaveBeenCalledOnce();
+    expect(setup.forOwner('account')).toBeNull();
+
+    for (const invalid of [{ provider: 'untrusted' }, { range: 'forever' }, { expires: Date.now() - 1 }, { stage: 'paid' }]) {
+      store.read.mockResolvedValueOnce({ ...saved, ...invalid });
+      await setup.recover('account');
+      expect(setup.forOwner('account')).toBeNull();
+    }
+  });
+
+  it('keeps offline choices and ignores late reads after sign-out or a newer selection', async () => {
+    const { setup, store } = setupWithStorage();
+    setup.begin('account');
+    store.read.mockRejectedValueOnce(new Error('offline'));
+    await setup.recover('account');
+    expect(setup.forOwner('account')?.stage).toBe('offer');
+    store.read.mockResolvedValue({ stage: 'offer', expires: Date.now() + 100000 });
+    const pending = setup.recover('account');
+    setup.select('account', ServiceNames.GarminAPI);
+    await pending;
+    expect(setup.forOwner('account')?.provider).toBe(ServiceNames.GarminAPI);
+    const late = setup.recover('account');
+    setup.clear();
+    await late;
+    expect(setup.forOwner('account')).toBeNull();
   });
 
   it('supports in-app navigation even with browser storage blocked', () => {

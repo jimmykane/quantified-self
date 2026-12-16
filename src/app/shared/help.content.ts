@@ -605,6 +605,8 @@ With **Analyze my training**, accept the required policies and select **Choose a
 
 Once Pro is confirmed, **Connections** opens with your chosen service or asks which one to use. If confirmation takes time, choose **Check access again**. Review the history range or turn history off, then connect and approve access with the provider. You can try again or change service if you decline access.
 
+If you leave setup, sign in with the same account on any device. For seven days, an empty **Dashboard** can take you back to your plan, your chosen service or your import progress. **Dismiss** hides the reminder across devices. If a service sign-in expires, choose **Connect** again to start a new sign-in.
+
 While you wait, you can explore a sample workout or leave the page. **Latest activities** shows up to three recorded workouts, newest by workout start. Open one as soon as it appears. Older activities may arrive later. The sample is separate from your records.
 
 **Sync between services** takes Starter members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.

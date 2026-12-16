@@ -119,7 +119,9 @@ export class PaymentSuccessComponent implements OnInit {
 
     if (this.analyze && this.isCurrentUser(user.uid) && this.setup.checkoutReturn(user.uid, this.route.snapshot.queryParamMap)) {
       if (hasPremiumClaim) {
-        this.setup.update(user.uid, { stage: 'connections' });
+        await this.setup.update(user.uid, { stage: 'connections' });
+
+        if (!this.isCurrentUser(user.uid)) return;
         const provider = this.analyze.provider;
 
         try {

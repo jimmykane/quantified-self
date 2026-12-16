@@ -225,7 +225,7 @@ export class AppAnalyticsService {
 
     logAnalyzeSetup(owner: string, event: 'onboarding_analyze_provider_first' | 'onboarding_analyze_plan_first'
         | 'onboarding_offer_viewed' | 'first_workout_available' | 'onboarding_checkout_returned'
-        | 'onboarding_access_pending' | 'onboarding_connect_failed' | 'onboarding_setup_skipped'): boolean {
+        | 'onboarding_access_pending' | 'onboarding_connect_failed' | 'onboarding_setup_skipped' | 'onboarding_analyze_resumed'): boolean {
         return !!owner && owner === this.consentingOwner && owner === this.authService.currentUser?.uid
             && this.logEvent(event);
     }
