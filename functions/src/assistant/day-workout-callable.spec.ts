@@ -670,3 +670,32 @@ it('sends Auto without a numeric budget or timing anchor and constrains its endu
     expect(schema).toContain('"time"'); expect(schema).not.toContain('"manual"'); expect(schema).not.toContain('"distance"');
   } finally { mock.mockReset(); }
 });
+
+it('gives a strict timed workout its numeric cap and retries with the expanded overage', async () => {
+  const strictRequest = { ...request, controls: { ...request.controls, minutes: 20, timing: 'strict' as const } };
+
+  const timed = (seconds: number) => JSON.stringify({
+    kind: 'workout', title: 'Easy run', rationale: 'Keep an easy effort.',
+    structure: { version: 1, sport: strictRequest.controls.sport, nodes: [
+      { kind: 'repeat', id: 'group', count: 2, steps: [
+        { kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds }, targets: [] },
+      ] },
+    ] },
+  });
+
+  const { generate, provider } = mockSdkOutputs(timed(750), timed(600));
+  const deps = dependencies();
+  deps.generate = generateDayWorkoutSuggestion;
+
+  try {
+    const result = await runGenerateDayWorkout(strictRequest, auth, deps);
+    // SAFETY: this mock receives the prompt and decoder supplied by generateDayWorkoutSuggestion.
+    const [first, retry] = generate.mock.calls.map(([options]) => options as { prompt: string; output: { jsonSchema: object } });
+    expect(JSON.parse(first.prompt).strictTiming.maximumTotalSeconds).toBe(1200);
+    expect(JSON.stringify(first.output.jsonSchema)).not.toContain('"distance"');
+    expect(JSON.parse(retry.prompt).correction).toContain('1500 seconds with repeats expanded');
+    expect(JSON.parse(retry.prompt).correction).toContain('1200 seconds');
+    expect(result.kind).toBe('workout');
+    expect(provider).toHaveBeenCalledTimes(2);
+  } finally { generate.mockReset(); }
+});

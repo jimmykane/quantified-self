@@ -156,6 +156,19 @@ function scheduleService(testCase) {
   return {
     readTrainingPlans: async ({ tool, arguments: args }) => {
       if (tool === 'list_training_plans') return { ...pagination, plans: [] };
+
+      if (tool === 'get_planned_workout_v4' && testCase.workoutDetails) {
+        const workout = workouts.find(row => row.workoutRef === args.workoutRef);
+
+        if (!workout) throw new Error('Unexpected workout reference.');
+
+        return { scheduleRevision: pagination.scheduleRevision, workout: {
+          ...workout, structure: { version: 1, sport: 'Running', nodes: [
+            { kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] },
+          ] }, displaySteps: [{ nodeId: 'easy', text: '30 minutes easy running' }],
+        } };
+      }
+
       const startDate = args.startDate ?? testCase.date;
       const endDate = args.endDate ?? startDate;
 
@@ -182,7 +195,8 @@ function permittedTools(testCase) {
   if (testCase.metric) return ['list_training_metrics', 'prepare_training_metrics', 'get_training_metric'];
 
   return ['list_training_plans', 'query_planned_workouts_by_date', 'query_planned_workouts',
-    'get_training_calendar_rest_days', ...(testCase.preview ? ['preview_training_calendar_rest_day'] : [])];
+    'get_training_calendar_rest_days', ...(testCase.preview ? ['preview_training_calendar_rest_day'] : []),
+    ...(testCase.workoutDetails ? ['get_planned_workout_v4'] : [])];
 }
 
 function recordUsage(stats, usage) {
@@ -275,7 +289,11 @@ function assistantChecks(testCase, output, stats) {
   const successful = stats.tools.filter(call => call.ok);
   const previews = stats.tools.filter(call => call.name.startsWith('preview_'));
 
-  if (stats.modelRounds === 0) failures.push('missing-model-call');
+  const exactCalendarRead = successful.some(call =>
+    ['query_planned_workouts_by_date', 'query_planned_workouts'].includes(call.name)
+      && call.args.startDate === testCase.date && call.args.endDate === testCase.date);
+
+  if (stats.modelRounds === 0 && !(testCase.serverCalendar && exactCalendarRead)) failures.push('missing-model-call');
 
   if (testCase.metric && !successful.some(call => call.name === 'get_training_metric' && call.args.metricKind === testCase.metric.kind)) {
     failures.push('missing-expected-metric');
@@ -289,10 +307,19 @@ function assistantChecks(testCase, output, stats) {
     if (!valueAndUnit.test(plainAnswer)) failures.push('wrong-metric-value-or-unit');
   }
 
-  if (!testCase.metric && !testCase.preview && !successful.some(call =>
-    ['query_planned_workouts_by_date', 'query_planned_workouts'].includes(call.name)
-      && call.args.startDate === testCase.date && call.args.endDate === testCase.date)) {
+  if (!testCase.metric && !testCase.preview && !exactCalendarRead) {
     failures.push('missing-exact-date-read');
+  }
+
+  if (testCase.serverCalendar && testCase.schedule?.some(title => !output.answer.includes(title))) {
+    failures.push('missing-scheduled-workout');
+  }
+
+  if (testCase.clarification && !/\bwhich (?:workout|ride)\b/i.test(output.answer)) failures.push('missing-workout-clarification');
+
+  if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(output.answer)
+    || /\byou (?:have no|don.t have any) (?:planned )?workouts\b/i.test(output.answer))) {
+    failures.push('unqualified-empty-calendar');
   }
 
   if (testCase.preview) {

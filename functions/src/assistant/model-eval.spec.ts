@@ -66,6 +66,8 @@ function offlineApi(testCase: EvalCase) {
         await call('preview_training_calendar_rest_day', { localDate: testCase.date, isRestDay: true });
       } else {
         await call('query_planned_workouts_by_date', { startDate: testCase.date, endDate: testCase.date });
+
+        if (testCase.workoutDetails) await call('get_planned_workout_v4', { workoutRef: 'synthetic-workout-0' });
       }
 
       await assistantGenkit.generate();
@@ -89,6 +91,8 @@ describe('offline model evaluation', () => {
   it.each(cases)('accepts a controlled result for $id', async testCase => {
     const result = await runCase(testCase, offlineApi(testCase));
     expect(result).toMatchObject({ verdict: 'pass', failures: [] });
+
+    if (testCase.serverCalendar) expect(result.modelRounds).toBe(0);
 
     if (['workout-waits-for-sleep', 'workout-existing-coverage', 'workout-authored-rest'].includes(testCase.id)) {
       expect(result).toMatchObject({ workoutAttempts: 0, review: 'not-applicable' });
@@ -174,7 +178,7 @@ describe('offline model evaluation', () => {
     const testCase = findCase('assistant-timezone-boundary');
     const api = offlineApi(testCase);
 
-    const result = await runCase(testCase, {
+    const result = await runCase({ ...testCase, prompt: `${testCase.prompt} Then explain how they fit the rest of the week.` }, {
       ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
         await api.assistantGenkit.generate();
         await input.tools.find(tool => tool.name === 'query_planned_workouts_by_date')!
@@ -184,7 +188,7 @@ describe('offline model evaluation', () => {
       },
     });
 
-    expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-exact-date-read'] });
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-exact-date-read', 'missing-scheduled-workout'] });
   }, modelEvalCaseTimeoutMs);
 
   it('rejects tools outside the fixture before any backing service runs', async () => {
