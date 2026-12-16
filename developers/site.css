@@ -98,7 +98,6 @@ dialog form {
   margin-top: var(--space-4);
 }
 input,
-select,
 textarea {
   width: 100%;
   min-width: 0;
@@ -400,16 +399,18 @@ input[type='checkbox'] {
   font-size: 10px;
   font-weight: 400;
 }
-.fields select {
-  padding: 0 10px;
-  height: 38px;
-  border: 1px solid color-mix(in srgb, var(--title) 20%, var(--surface));
-  border-radius: 2px;
-  background: var(--surface);
+qs-choice:not(:defined) {
+  display: block;
+  min-width: 0;
   font-size: 13px;
-  cursor: pointer;
-  color: var(--ink);
-  text-overflow: ellipsis;
+  line-height: 44px;
+}
+qs-choice:not(:defined):not([data-hide-label])::before {
+  display: block;
+  content: attr(data-label);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
 }
 .metrics {
   display: flex;
@@ -624,6 +625,7 @@ pre .num {
 }
 #agent-inputs {
   display: grid;
+  align-content: start;
   gap: var(--space-4);
   padding: var(--pad);
   background: var(--base);
@@ -633,20 +635,6 @@ pre .num {
   font-size: 16px;
   letter-spacing: -0.015em;
 }
-#agent-inputs label {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-#agent-inputs select {
-  display: block;
-  margin-top: var(--space-1);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 14px;
-  border-color: var(--border);
-  cursor: pointer;
-}
 #agent-prompt {
   font-size: 14px;
   line-height: 1.6;
@@ -655,7 +643,6 @@ pre .num {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  scroll-margin-top: 80px;
 }
 .agent-output pre {
   padding: var(--pad);
@@ -727,9 +714,6 @@ pre .num {
     border: 0;
     border-bottom: 1px solid var(--edge);
   }
-  #agent-inputs select {
-    font-size: 16px;
-  }
   #agent-chart li {
     font-size: 12px;
   }
@@ -741,12 +725,12 @@ pre .num {
   #agent-inputs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #agent-inputs > :is(h2, label:first-of-type, p, button) {
+  #agent-inputs > :is(h2, #agent-task, p, button) {
     grid-column: 1 / -1;
   }
 }
 @media (scripting: none) {
-  #agent-inputs :is(label, button),
+  #agent-inputs :is(qs-choice, button),
   .agent-output .section-head,
   #agent-source,
   #a2a [data-grants] {
@@ -930,8 +914,7 @@ body {
 }
 button,
 input,
-textarea,
-select {
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -1497,9 +1480,13 @@ main {
   flex: 1 0 auto;
   min-width: 0;
 }
-.tool-meta,
-.outputs {
+.tool-meta {
   scroll-margin-top: 82px;
+}
+/* Keep the focused Run button below the sticky header when results scroll into view. */
+.outputs,
+.agent-output {
+  scroll-margin-top: 136px;
 }
 .dialog-head h2 {
   line-height: 1.35;
@@ -2120,12 +2107,7 @@ footer a:hover,
   font-size: 18px;
 }
 #category {
-  width: auto;
-  border-color: var(--border);
-  font-size: 14px;
-  height: 42px;
-  padding: 0 12px;
-  cursor: pointer;
+  flex-shrink: 0;
 }
 .run-filter {
   font-size: 14px;
@@ -2387,8 +2369,7 @@ footer a:hover,
     grid-column: 1/-1;
     width: 100%;
   }
-  .catalog-search input,
-  #category {
+  .catalog-search input {
     font-size: 16px;
   }
   .run-filter,

@@ -70,9 +70,9 @@ function showAgentView(view) {
 }
 
 function renderAgentPreview(pending = false) {
-  const peak = $('#agent-task').value === 'peak';
-  const sport = $('#agent-sport').value;
-  const metric = $('#agent-metric').value;
+  const peak = $('#agent-task').dataset.value === 'peak';
+  const sport = $('#agent-sport').dataset.value;
+  const metric = $('#agent-metric').dataset.value;
   const activity = sport === 'Cycling' ? 'ride' : 'run';
   const name = metrics[metric].label.toLowerCase();
 

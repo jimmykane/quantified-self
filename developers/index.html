@@ -273,24 +273,18 @@
             <div class="agent-workspace">
               <form id="agent-inputs">
                 <h2>Partner request</h2>
-                <label>Task
-                  <select id="agent-task">
-                    <option value="peak">Find the highest lap average</option>
-                    <option value="compare">Compare two workouts</option>
-                  </select>
-                </label>
-                <label>Sport
-                  <select id="agent-sport">
-                    <option>Cycling</option>
-                    <option>Running</option>
-                  </select>
-                </label>
-                <label>Metric
-                  <select id="agent-metric">
-                    <option value="power">Power</option>
-                    <option value="heart_rate">Heart rate</option>
-                  </select>
-                </label>
+                <qs-choice id="agent-task" data-label="Task" data-value="peak">
+                  <span data-option="peak">Highest lap average</span>
+                  <span data-option="compare" hidden>Compare two workouts</span>
+                </qs-choice>
+                <qs-choice id="agent-sport" data-label="Sport" data-value="Cycling">
+                  <span data-option="Cycling">Cycling</span>
+                  <span data-option="Running" hidden>Running</span>
+                </qs-choice>
+                <qs-choice id="agent-metric" data-label="Metric" data-value="power">
+                  <span data-option="power">Power</span>
+                  <span data-option="heart_rate" hidden>Heart rate</span>
+                </qs-choice>
                 <p id="agent-prompt"></p>
                 <button class="btn primary" type="submit">Run task</button>
               </form>
@@ -422,9 +416,7 @@
                   placeholder="Search tools or scopes"
                   aria-label="Search tools or scopes"
               /></label>
-              <select id="category" aria-label="Tool category">
-                <option value="">All categories</option>
-              </select>
+              <qs-choice id="category" data-label="Tool category" data-hide-label data-value=""></qs-choice>
               <label class="run-filter"><input type="checkbox" id="runnable" /> Playground examples</label>
               <span role="status" id="matches"></span>
             </div>

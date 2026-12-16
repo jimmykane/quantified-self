@@ -237,6 +237,22 @@
           },
           "defaultConfiguration": ""
         },
+        "developer-menus": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "developers/menus.ts",
+            "tsConfig": "developers/tsconfig.json",
+            "styles": ["developers/menus.scss"],
+            "index": false,
+            "outputPath": { "base": "dist/developers/menus", "browser": "" },
+            "fileReplacements": [
+              {
+                "replace": "src/environments/environment.ts",
+                "with": "developers/environment.ts"
+              }
+            ]
+          }
+        },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
           "options": {

@@ -35,27 +35,18 @@ function renderLibrary() {
       .join('') || '<p>No matching tools</p>';
 }
 
-function selectField(name, label, options, full = false) {
-  return (
-    '<div class="' +
-    (full ? 'full' : '') +
-    '"><label for="field-' +
-    name +
-    '" class="field-label">' +
-    label +
-    '</label><select data-field="' +
-    name +
-    '" id="field-' +
-    name +
-    '">' +
-    options
-      .map(
-        ([id, text]) =>
-          '<option value="' + id + '" ' + (params[name] === id ? 'selected' : '') + '>' + text + '</option>',
-      )
-      .join('') +
-    '</select></div>'
-  );
+function choiceOptions(options, value) {
+  return options
+    .map(([key, text]) => `<span data-option="${key}"${value === key ? '' : ' hidden'}>${text}</span>`)
+    .join('');
+}
+
+function selectField(name, label, options) {
+  const value = params[name];
+
+  return `<qs-choice id="field-${name}" data-label="${label}" data-field="${name}" data-value="${value}">
+    ${choiceOptions(options, value)}
+  </qs-choice>`;
 }
 
 function segments(name, label, values) {
@@ -108,7 +99,6 @@ function renderParams() {
     'id',
     'Activity',
     list.map((row) => [row.id, row.sport + ' · ' + date(row.i) + ' · ' + row.distance.text]),
-    true,
   );
 
   const checks =
@@ -134,7 +124,6 @@ function renderParams() {
     'lap',
     'Sample window',
     lapsFor(a).map(([s, e], i) => [i, 'Lap ' + (i + 1) + ' · ' + elapsed(s) + ' – ' + elapsed(e)]),
-    true,
   );
 
   const zone = '<div><div class="field-label">Time zone</div><code>UTC</code></div>';
@@ -512,8 +501,10 @@ $('#parameters').onchange = (e) => {
     name = x.dataset.field;
 
   if (name) {
-    change(name, x.type === 'checkbox' ? x.checked : name === 'sport' ? x.value : Number(x.value));
-    $('[data-field="' + name + '"]').focus({ preventScroll: true });
+    const value = x.dataset.value;
+    change(name, x.type === 'checkbox' ? x.checked : name === 'sport' ? value : Number(value));
+    const field = $('[data-field="' + name + '"]');
+    (field.querySelector('button') || field).focus({ preventScroll: true });
   }
 };
 

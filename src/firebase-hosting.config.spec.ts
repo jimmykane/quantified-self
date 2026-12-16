@@ -412,7 +412,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
     // The Updates bell shows release notes and app updates. Device controls are in Settings.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-14');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-15');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -581,7 +581,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
     // The Updates bell shows release notes and app updates. Device controls are in Settings.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-14');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-15');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
@@ -680,7 +680,7 @@ describe('Firebase Hosting configuration', () => {
     // Settings help covers immediate theme saves and editing while the shared progress bar runs.
     // Help describes Android workspace navigation and Activity sharing.
     // The Updates bell shows release notes and app updates. Device controls are in Settings.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-14');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-15');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');
     // Retention copy identifies protected paid access without naming plans.

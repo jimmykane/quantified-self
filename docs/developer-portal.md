@@ -42,6 +42,15 @@ npm run firebase -- emulators:start --project demo-test --config firebase.develo
 ```
 
 Rebuild after editing the portal or running the Angular build, which replaces `dist/`.
+The build includes a separate `developer-menus` Angular target. The playground, A2A preview
+and catalog load its files from `/menus/` on first use. [The menu adapter](../developers/menus.ts)
+mounts the app’s `CompactSelectComponent` on each `qs-choice`. Static HTML shows the
+selected value until the component loads. The target uses [a portal-only environment](../developers/environment.ts)
+to keep the consumer app’s configuration out of the bundle.
+
+Check that Escape returns focus to the trigger, keyboard users can reach the last workout
+on a narrow screen, and Back closes an open menu. Verify that changing the workout resets
+the sample window and clearing the catalog filters restores all categories.
 Open the URL printed by the emulator. Check that the workout averages stay fixed when the point
 limit changes, a denied permission hides the result, and selecting a lap retains the selected
 metrics. Run `npm run lint:anti-slop` and `node --test tools/developers.test.mjs`.

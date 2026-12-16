@@ -3494,7 +3494,7 @@ describe('AppUserService', () => {
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('getCOROSAPIAuthRequestTokenRedirectURI', {
                     redirectUri: 'http://localhost/services?serviceName=COROS%20API&connect=1',
                     importRecentHistory: false,
-                    importHistoryRange: '30_days',
+                    importHistoryRange: 'maximum',
                 }, { canExecute: expect.any(Function) });
             });
 
@@ -3506,7 +3506,7 @@ describe('AppUserService', () => {
                     redirectUri: 'http://localhost/services?serviceName=Suunto%20app&connect=1',
                     importRouteHistory: false,
                     importRecentHistory: false,
-                    importHistoryRange: '30_days',
+                    importHistoryRange: 'maximum',
                 }, { canExecute: expect.any(Function) });
             });
 
@@ -3517,7 +3517,7 @@ describe('AppUserService', () => {
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('getGarminAPIAuthRequestTokenRedirectURI', {
                     redirectUri: 'http://localhost/services?serviceName=Garmin%20API&connect=1',
                     importRecentHistory: false,
-                    importHistoryRange: '30_days',
+                    importHistoryRange: 'maximum',
                 }, { canExecute: expect.any(Function) });
             });
 
@@ -3527,7 +3527,7 @@ describe('AppUserService', () => {
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('getWahooAPIAuthRequestTokenRedirectURI', {
                     redirectUri: 'http://localhost/services?serviceName=Wahoo%20API&connect=1',
                     importRecentHistory: false,
-                    importHistoryRange: '30_days',
+                    importHistoryRange: 'maximum',
                 }, { canExecute: expect.any(Function) });
             });
 
@@ -3550,12 +3550,12 @@ describe('AppUserService', () => {
                     { canExecute: expect.any(Function) });
             });
 
-            it('forwards the selected provider-valid history range', async () => {
-                await service.getCurrentUserServiceTokenAndRedirectURI(ServiceNames.WahooAPI, true, 'maximum');
+            it('forwards a shorter history range selected before connecting', async () => {
+                await service.getCurrentUserServiceTokenAndRedirectURI(ServiceNames.WahooAPI, true, '30_days');
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('getWahooAPIAuthRequestTokenRedirectURI', {
                     redirectUri: 'http://localhost/services?serviceName=Wahoo%20API&connect=1',
                     importRecentHistory: true,
-                    importHistoryRange: 'maximum',
+                    importHistoryRange: '30_days',
                 }, { canExecute: expect.any(Function) });
             });
         });

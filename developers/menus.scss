@@ -1,0 +1,42 @@
+@use '@angular/material' as mat;
+@use '../src/styles/theme-colors-light' as colors;
+
+qs-choice,
+.cdk-overlay-container {
+  @include mat.theme((
+    color: (theme-type: light, primary: colors.$primary-palette, tertiary: colors.$tertiary-palette),
+    typography: Inter,
+    density: 0,
+  ));
+  --mat-sys-primary: var(--active);
+  --mat-sys-on-surface: var(--ink);
+  --mat-sys-on-surface-variant: var(--muted);
+  --mat-sys-surface-container: var(--surface);
+}
+
+qs-choice {
+  @include mat.button-overrides((
+    text-container-shape: var(--mat-sys-corner-extra-small),
+    text-horizontal-padding: var(--space-1),
+    text-with-icon-horizontal-padding: var(--space-1),
+  ));
+}
+
+.material-symbols-rounded {
+  font-family: 'Material Symbols Rounded';
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1;
+  font-feature-settings: 'liga';
+}
+
+body .qs-menu-panel {
+  @include mat.menu-overrides((
+    container-color: var(--surface),
+    container-elevation-shadow: var(--qs-overlay-shadow),
+    container-shape: var(--mat-sys-corner-extra-small),
+    item-icon-size: 18px,
+  ));
+  max-height: min(320px, 100dvh - var(--space-6));
+  overscroll-behavior: contain;
+}
