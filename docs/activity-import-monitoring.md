@@ -13,6 +13,11 @@ It aborts the request when supported and continues with later files; late authen
 start an expired upload. Successful/failed requests clear their deadline. Firebase handles normal ID-token caching
 and refresh rather than forcing a refresh for every file. No automatic retry is added: a timeout cannot establish
 whether the server committed the activity, so users must check their activities before resending that file.
+When a browser fetch fails or a successful HTTP response has no usable confirmation, the browser checks the
+exact account and file against the existing event and manual-upload receipt. The check waits up to ten
+seconds for both server-confirmed documents and uses no extra reads on ordinary success or HTTP rejection.
+It reuses the upload's content-derived ID and sends the file once. Recovery hashing is bounded to 30 MiB
+after decompression for mobile browsers. Larger files still follow the ordinary upload path.
 
 Monitoring coverage is **unchanged**: reviewed the #829 queue/worker signals and native HTTP boundary. This frontend
 deadline does not change `uploadActivity`, committed writes, provider ingestion, queues, retry budgets, telemetry,

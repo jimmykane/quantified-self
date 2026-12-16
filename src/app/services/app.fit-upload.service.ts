@@ -1,19 +1,48 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, InjectionToken, inject } from '@angular/core';
 import { mobilePocPorts, mobilePocProject } from 'app/firebase/local-emulator-profile';
 import { FirebaseApp } from 'app/firebase/app';
-import { Auth } from 'app/firebase/auth';
+import { Auth, type FirebaseUserType } from 'app/firebase/auth';
+import { doc, docData, Firestore } from 'app/firebase/firestore';
+import { combineLatest, filter, firstValueFrom, fromEvent, map, NEVER, Observable, takeUntil, timeout } from 'rxjs';
+import { isSupportedActivityFileBaseExtension } from '@shared/activity-file-formats';
 import { FUNCTIONS_MANIFEST } from '@shared/functions-manifest';
 import { AppCheckReadinessService } from './app-check-readiness.service';
+import { decompressGzipForHash, hasGzipMagic, sha256Hex } from '../helpers/file-content-hash.helper';
 import { environment } from '../../environments/environment';
 import { createHttpUploadError, UploadError } from './upload-error';
 import { BrowserCompatibilityService } from './browser.compatibility.service';
 
 export interface UploadActivityFromFitResponse {
     eventId: string;
-    activitiesCount: number;
-    uploadLimit: number | null;
-    uploadCountAfterWrite: number | null;
+    activitiesCount?: number;
+    uploadLimit?: number | null;
+    uploadCountAfterWrite?: number | null;
 }
+
+type ManualUploadDocuments = { eventExists: boolean; hasManualUploadReceipt: boolean };
+
+export const OBSERVE_MANUAL_UPLOAD = new InjectionToken<(uid: string, eventId: string) => Observable<ManualUploadDocuments>>(
+    'Observe server-confirmed manual upload documents',
+    {
+        providedIn: 'root',
+        factory: () => {
+            const db = inject(Firestore);
+
+            return (uid, eventId) => {
+                const event = doc(db, 'users', uid, 'events', eventId);
+                const receipt = doc(event, 'metaData', 'manualUploadOrigin');
+
+                return combineLatest([
+                    docData(event, { waitForServer: true }),
+                    docData(receipt, { waitForServer: true }),
+                ]).pipe(map(([saved, origin]) => ({
+                    eventExists: !!saved,
+                    hasManualUploadReceipt: origin?.['kind'] === 'manualUpload',
+                })));
+            };
+        },
+    },
+);
 
 function canUsePlainHeaderValue(value: string): boolean {
     for (const char of value) {
@@ -47,11 +76,16 @@ function mapFallbackUploadErrorMessage(statusCode: number): string {
     providedIn: 'root'
 })
 export class AppFitUploadService {
+    private static readonly CONFIRMATION_TIMEOUT_MS = 10_000;
+    // Keep recovery on mobile bounded to the normal upload size. Larger
+    // inflated files can still use the server's ordinary upload path.
+    private static readonly MAX_CONFIRMATION_PAYLOAD_BYTES = 30 * 1024 * 1024;
     private static readonly UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
     private static readonly LOCAL_FUNCTIONS_EMULATOR_HOST = 'localhost';
     private static readonly LOCAL_FUNCTIONS_EMULATOR_PORT = 5001;
     private app = inject(FirebaseApp);
     private auth = inject(Auth);
+    private observeManualUpload = inject(OBSERVE_MANUAL_UPLOAD);
     private appCheckReadiness = inject(AppCheckReadinessService);
 
     async uploadActivityFile(
@@ -94,11 +128,13 @@ export class AppFitUploadService {
         signal: AbortSignal | undefined,
         throwIfExpired: () => void,
     ): Promise<UploadActivityFromFitResponse> {
-        if (!this.auth.currentUser) {
+        const owner = this.auth.currentUser;
+
+        if (!owner) {
             throw new UploadError('User must be authenticated to upload activities.', 401, 'unauthenticated');
         }
 
-        const idToken = await this.auth.currentUser.getIdToken();
+        const idToken = await owner.getIdToken();
         throwIfExpired();
         const appCheckToken = this.app.options.projectId === mobilePocProject && this.shouldUseFunctionsEmulator()
             ? undefined
@@ -133,23 +169,31 @@ export class AppFitUploadService {
             }
         }
 
-        const response = await fetch(functionURL, {
-            method: 'POST',
-            headers,
-            body: fileBytes,
-            signal,
-        });
+        const recover = async (failure: Error): Promise<UploadActivityFromFitResponse> => {
+            throwIfExpired();
+            const eventId = await this.confirmSavedUpload(fileBytes, normalizedExtension, owner, signal);
+            throwIfExpired();
 
-        let payload: any = null;
+            if (eventId) return { eventId };
+
+            throw failure;
+        };
+
+        let response: Response;
         try {
-            payload = await response.json();
-        } catch {
-            payload = null;
+            response = await fetch(functionURL, { method: 'POST', headers, body: fileBytes, signal });
+        } catch (error) {
+            if (error instanceof TypeError) return recover(error);
+            throw error;
         }
+
+
+        const payload: unknown = await response.json().catch(() => null);
+        const data = payload instanceof Object ? payload : null;
         throwIfExpired();
 
         if (!response.ok) {
-            const backendMessage = payload?.error ? `${payload.error}` : '';
+            const backendMessage = data && 'error' in data && data.error ? String(data.error) : '';
             throw createHttpUploadError(
                 backendMessage || mapFallbackUploadErrorMessage(response.status),
                 response.status,
@@ -157,7 +201,56 @@ export class AppFitUploadService {
             );
         }
 
-        return payload as UploadActivityFromFitResponse;
+        const reportedId = data && 'eventId' in data ? data.eventId : null;
+        const eventId = String(reportedId ?? '');
+
+        if (eventId && eventId === reportedId) return { ...data, eventId };
+
+        return recover(new UploadError(
+            'Upload could not be confirmed. Check your activities before uploading this file again.',
+            0,
+            'upload_confirmation_unavailable',
+        ));
+    }
+
+    private async confirmSavedUpload(
+        fileBytes: ArrayBuffer,
+        extension: string,
+        owner: FirebaseUserType,
+        signal?: AbortSignal,
+    ): Promise<string | null> {
+        const current = () => this.auth.currentUser === owner && !signal?.aborted;
+        const baseExtension = extension.replace(/^\./, '').replace(/\.gz$/, '');
+        const maxBytes = AppFitUploadService.MAX_CONFIRMATION_PAYLOAD_BYTES;
+
+        if (!current() || !owner.uid || !isSupportedActivityFileBaseExtension(baseExtension) ||
+            !fileBytes.byteLength || fileBytes.byteLength > maxBytes || !globalThis.crypto?.subtle) return null;
+
+        try {
+            const bytes = new Uint8Array(fileBytes);
+
+            const payload = extension.endsWith('.gz') || hasGzipMagic(bytes)
+                ? await decompressGzipForHash(bytes, maxBytes) : bytes;
+
+            if (!payload?.byteLength || !current()) return null;
+
+            // uploadActivity derives this ID from the account, base extension
+            // and decompressed bytes, independently of filename or compression.
+            const eventId = await sha256Hex([baseExtension, ':', owner.uid, ':', payload]);
+
+            if (!eventId || !current()) return null;
+
+            const confirmed = await firstValueFrom(this.observeManualUpload(owner.uid, eventId).pipe(
+                filter(documents => documents.eventExists && documents.hasManualUploadReceipt),
+                timeout({ first: AppFitUploadService.CONFIRMATION_TIMEOUT_MS }),
+                takeUntil(signal ? fromEvent(signal, 'abort') : NEVER),
+            ), { defaultValue: null });
+
+            return confirmed && current() ? eventId : null;
+        } catch {
+            // A failed observation leaves the original upload outcome unknown.
+            return null;
+        }
     }
 
     async uploadFitFile(fileBytes: ArrayBuffer, originalFilename?: string): Promise<UploadActivityFromFitResponse> {

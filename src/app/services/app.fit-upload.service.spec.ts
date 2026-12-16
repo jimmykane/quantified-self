@@ -1,7 +1,11 @@
+import { createHash } from 'node:crypto';
+import { DecompressionStream as NodeDecompressionStream, ReadableStream as NodeReadableStream } from 'node:stream/web';
+import { gzipSync } from 'node:zlib';
+import { BehaviorSubject, finalize, of, Observable } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AppFitUploadService } from './app.fit-upload.service';
+import { AppFitUploadService, OBSERVE_MANUAL_UPLOAD } from './app.fit-upload.service';
 import { FirebaseApp } from 'app/firebase/app';
 import { Auth } from 'app/firebase/auth';
 import { AppCheckReadinessService } from './app-check-readiness.service';
@@ -14,6 +18,7 @@ describe('AppFitUploadService', () => {
   let appMock: any;
   let appCheckReadinessMock: Pick<AppCheckReadinessService, 'getToken'>;
   let fetchMock: any;
+  const observeUpload = vi.fn<(uid: string, eventId: string) => Observable<{ eventExists: boolean; hasManualUploadReceipt: boolean }>>();
   let originalLocalhost: boolean;
   let originalUseFunctionsEmulator: boolean;
 
@@ -24,10 +29,13 @@ describe('AppFitUploadService', () => {
 
   beforeEach(() => {
     fetchMock = vi.fn();
+    observeUpload.mockReset();
+    observeUpload.mockReturnValue(of({ eventExists: false, hasManualUploadReceipt: false }));
     (globalThis as any).fetch = fetchMock;
 
     authMock = {
       currentUser: {
+        uid: 'upload-owner',
         getIdToken: vi.fn().mockResolvedValue('id-token'),
       },
     };
@@ -45,6 +53,7 @@ describe('AppFitUploadService', () => {
         AppFitUploadService,
         { provide: Auth, useValue: authMock },
         { provide: FirebaseApp, useValue: appMock },
+        { provide: OBSERVE_MANUAL_UPLOAD, useValue: observeUpload },
         { provide: AppCheckReadinessService, useValue: appCheckReadinessMock },
       ]
     });
@@ -137,6 +146,108 @@ describe('AppFitUploadService', () => {
     else await expect(upload).rejects.toThrow('Network unavailable');
     expect(vi.getTimerCount()).toBe(0);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  function useWebCrypto() {
+    vi.stubGlobal('crypto', {
+      subtle: { digest: async (_algorithm: string, input: Uint8Array) =>
+        Uint8Array.from(createHash('sha256').update(input).digest()).buffer },
+    });
+  }
+
+  it('reports the saved activity when Safari loses the upload response before the receipt arrives', async () => {
+    vi.useFakeTimers();
+    useWebCrypto();
+    fetchMock.mockRejectedValue(new TypeError('Load failed'));
+    const documents = new BehaviorSubject({ eventExists: false, hasManualUploadReceipt: false });
+    const unsubscribe = vi.fn();
+    observeUpload.mockReturnValueOnce(documents.pipe(finalize(unsubscribe)));
+    const payload = new Uint8Array([1, 2, 3]);
+    const expectedID = createHash('sha256').update('fit:upload-owner:').update(payload).digest('hex');
+    const onSaved = vi.fn();
+    const upload = service.uploadFitFile(payload.buffer).then(onSaved);
+
+    await vi.advanceTimersByTimeAsync(0);
+    documents.next({ eventExists: true, hasManualUploadReceipt: false });
+    await vi.advanceTimersByTimeAsync(4_600);
+    expect(onSaved).not.toHaveBeenCalled();
+    documents.next({ eventExists: true, hasManualUploadReceipt: true });
+    await upload;
+
+    expect(onSaved).toHaveBeenCalledOnce();
+    expect(onSaved).toHaveBeenCalledWith({ eventId: expectedID });
+    expect(observeUpload).toHaveBeenCalledExactlyOnceWith('upload-owner', expectedID);
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['.GPX.GZ', 'gpx'])('matches server upload identity for gzip data with the %s extension', async extension => {
+    useWebCrypto();
+    vi.stubGlobal('ReadableStream', NodeReadableStream);
+    vi.stubGlobal('DecompressionStream', NodeDecompressionStream);
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => { throw new TypeError('Load failed'); } });
+    observeUpload.mockReturnValueOnce(of({ eventExists: true, hasManualUploadReceipt: true }));
+    const plain = new TextEncoder().encode('<gpx/>');
+    const compressed = Uint8Array.from(gzipSync(plain));
+    const expectedID = createHash('sha256').update('gpx:upload-owner:').update(plain).digest('hex');
+
+    await expect(service.uploadActivityFile(compressed.buffer, extension, 'example.gpx'))
+      .resolves.toEqual({ eventId: expectedID });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['no receipt', true, false],
+    ['orphaned receipt', false, true],
+  ])('preserves the original error for %s and bounds the confirmation wait', async (_label, eventExists, hasManualUploadReceipt) => {
+    vi.useFakeTimers();
+    useWebCrypto();
+    const failure = new TypeError('Load failed');
+    fetchMock.mockRejectedValue(failure);
+    const unsubscribe = vi.fn();
+    const documents = new BehaviorSubject({ eventExists, hasManualUploadReceipt });
+    observeUpload.mockReturnValueOnce(documents.pipe(finalize(unsubscribe)));
+
+    const onSettled = vi.fn();
+
+    const result = service.uploadFitFile(new Uint8Array([1]).buffer).catch(error => {
+      onSettled();
+
+      return error;
+    });
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(onSettled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(result).resolves.toBe(failure);
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not confirm an upload after the signed-in account changes', async () => {
+    vi.useFakeTimers();
+    useWebCrypto();
+    const failure = new TypeError('Load failed');
+    fetchMock.mockRejectedValue(failure);
+    const documents = new BehaviorSubject({ eventExists: true, hasManualUploadReceipt: false });
+    observeUpload.mockReturnValueOnce(documents);
+    const result = service.uploadFitFile(new Uint8Array([1]).buffer).catch(error => error);
+    await vi.advanceTimersByTimeAsync(0);
+    authMock.currentUser = { uid: 'other-owner' };
+    documents.next({ eventExists: true, hasManualUploadReceipt: true });
+
+    await expect(result).resolves.toBe(failure);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('preserves a definite upload rejection without checking for a receipt', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'Invalid FIT' }) });
+
+    await expect(service.uploadFitFile(new Uint8Array([1]).buffer)).rejects.toMatchObject({ status: 400 });
+    expect(observeUpload).not.toHaveBeenCalled();
   });
 
   it('should normalize extension casing and omit blank original filename', async () => {
@@ -281,6 +392,7 @@ describe('AppFitUploadService', () => {
         AppFitUploadService,
         { provide: Auth, useValue: authMock },
         { provide: FirebaseApp, useValue: appMock },
+        { provide: OBSERVE_MANUAL_UPLOAD, useValue: observeUpload },
         { provide: AppCheckReadinessService, useValue: appCheckReadinessMock },
       ],
     });
@@ -299,6 +411,7 @@ describe('AppFitUploadService', () => {
         AppFitUploadService,
         { provide: Auth, useValue: authMock },
         { provide: FirebaseApp, useValue: appMock },
+        { provide: OBSERVE_MANUAL_UPLOAD, useValue: observeUpload },
         { provide: AppCheckReadinessService, useValue: missingAppCheckReadiness },
       ],
     });
