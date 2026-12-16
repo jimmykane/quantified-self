@@ -132,7 +132,7 @@
       @if (shouldShowConnectAction) {
       <app-connection-history-option [service]="serviceName" [checked]="importRecentHistory" [range]="importHistoryRange"
         [disabled]="!user || isLoading || isConnecting || !hasProAccess"
-        (checkedChange)="importRecentHistory = $event" (rangeChange)="importHistoryRange = $event"></app-connection-history-option>
+        (checkedChange)="setHistoryChoice($event, importHistoryRange)" (rangeChange)="setHistoryChoice(importRecentHistory, $event)"></app-connection-history-option>
       <button mat-flat-button class="qs-mat-primary"
         [disabled]="!user || isLoading || isConnecting || isDisconnecting" (click)="connectWithService($event)">
         @if (isConnecting) {

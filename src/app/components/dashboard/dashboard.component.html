@@ -18,6 +18,7 @@
       <app-history-import-cards [ownerUid]="user.uid" placement="dashboard" />
       }
       @if (showNoActivityDashboardState && user) {
+      @let reminder = setupReminder;
       <mat-card class="dashboard-no-activity" appearance="outlined">
         <mat-card-content class="dashboard-no-activity__content">
           <div class="dashboard-no-activity__intro">
@@ -25,13 +26,19 @@
               <mat-icon aria-hidden="true">directions_run</mat-icon>
             </div>
             <div class="dashboard-no-activity__copy">
-              <h2 class="dashboard-no-activity__title">No activities yet</h2>
+              <h2 class="dashboard-no-activity__title">{{ reminder?.title ?? 'No activities yet' }}</h2>
               <p class="dashboard-no-activity__description">
-                {{ noActivityDashboardDescription }}
+                {{ reminder?.description ?? noActivityDashboardDescription }}
               </p>
             </div>
           </div>
           <div class="dashboard-no-activity__actions">
+            @if (reminder) {
+              <button mat-flat-button type="button" class="resume-setup" [disabled]="resumingSetup" (click)="resumeSetup()">
+                {{ resumingSetup ? 'Opening…' : reminder.action }}
+              </button>
+              <button mat-button type="button" [disabled]="resumingSetup" (click)="dismissSetup()">Dismiss</button>
+            }
             <app-upload-activities
               [user]="user"
               [promptAction]="true"
@@ -40,27 +47,29 @@
               uploadLabel="Upload activity"
               (activityUploadComplete)="onNoActivityUploadComplete()">
             </app-upload-activities>
-            @if (showNoActivityConnectServiceAction) {
-            <button mat-stroked-button type="button" [matMenuTriggerFor]="noActivityConnectServiceMenu">
-              <mat-icon aria-hidden="true">sync</mat-icon>
-              <span>Connect service</span>
-            </button>
-            }
-            <a mat-button routerLink="/features/supported-activities">
-              <mat-icon aria-hidden="true">category</mat-icon>
-              <span>See supported activity types</span>
-            </a>
-            <mat-menu #noActivityConnectServiceMenu="matMenu" class="qs-menu-panel">
-              @for (option of noActivityConnectServiceOptions; track option.serviceName) {
-              <button mat-menu-item type="button" (click)="onNoActivityConnectService(option.serviceName)">
-                <app-service-source-icon
-                  [sourceServiceName]="option.serviceName"
-                  [showTooltip]="false">
-                </app-service-source-icon>
-                <span>{{ option.label }}</span>
+            @if (!reminder) {
+              @if (showNoActivityConnectServiceAction) {
+              <button mat-stroked-button type="button" [matMenuTriggerFor]="noActivityConnectServiceMenu">
+                <mat-icon aria-hidden="true">sync</mat-icon>
+                <span>Connect service</span>
               </button>
               }
-            </mat-menu>
+              <a mat-button routerLink="/features/supported-activities">
+                <mat-icon aria-hidden="true">category</mat-icon>
+                <span>See supported activity types</span>
+              </a>
+              <mat-menu #noActivityConnectServiceMenu="matMenu" class="qs-menu-panel">
+                @for (option of noActivityConnectServiceOptions; track option.serviceName) {
+                <button mat-menu-item type="button" (click)="onNoActivityConnectService(option.serviceName)">
+                  <app-service-source-icon
+                    [sourceServiceName]="option.serviceName"
+                    [showTooltip]="false">
+                  </app-service-source-icon>
+                  <span>{{ option.label }}</span>
+                </button>
+                }
+              </mat-menu>
+            }
           </div>
         </mat-card-content>
       </mat-card>

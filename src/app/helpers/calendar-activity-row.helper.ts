@@ -13,6 +13,7 @@ export interface CalendarActivityRow {
   tags: string[];
   activityType: string;
   duration: string;
+  recorded?: { start: Date; distance?: string };
   route: string[] | null;
   navigationInfo?: { ownerID: string; activityPreview: EventRead };
   trainingImpact?: TrainingSessionImpactView;

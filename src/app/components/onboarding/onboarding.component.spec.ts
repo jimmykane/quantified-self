@@ -97,7 +97,7 @@ describe('OnboardingComponent', () => {
 
         mockAnalyticsService = {
             logEvent: vi.fn(),
-            logOnboardingFlow: vi.fn().mockReturnValue(true)
+            logAnalyzeSetup: vi.fn(), logOnboardingFlow: vi.fn().mockReturnValue(true)
         };
 
         mockPaymentService = {
@@ -279,7 +279,7 @@ describe('OnboardingComponent', () => {
         expect(component.termsFormGroup.get('acceptMarketingPolicy')!.value).toBe(false);
         setRequiredPoliciesAccepted();
         fixture.detectChanges();
-        clickButton('Continue free');
+        clickButton('Open comparison tool');
         await vi.waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledWith([path]));
         expect(mockUserService.createOrUpdateUser).toHaveBeenCalledOnce();
         expect(mockUserService.setFreeTier).not.toHaveBeenCalled();
@@ -326,7 +326,7 @@ describe('OnboardingComponent', () => {
         await setupComponent(true, { stripeRole: 'pro' });
         expect(component.hasPaidMembership()).toBe(true);
         fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('button[type="submit"]').textContent).toContain('Open Compare');
+        expect(fixture.nativeElement.querySelector('button[type="submit"]').textContent).toContain('Open comparison tool');
         setRequiredPoliciesAccepted();
         await component.onTermsSubmit();
         expect(mockUserService.setFreeTier).not.toHaveBeenCalled();
@@ -1196,7 +1196,7 @@ describe('OnboardingComponent', () => {
             expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
             expect(mockRouter.navigate).toHaveBeenCalledWith([path]);
             returnFixture.detectChanges();
-            expect(returnFixture.nativeElement.textContent.replace(/\s+/g, ' ')).toContain(path === '/tools/compare' ? 'Continue free' : `Continue to ${label}`);
+            expect(returnFixture.nativeElement.textContent.replace(/\s+/g, ' ')).toContain(path === '/tools/compare' ? 'Open comparison tool' : `Continue to ${label}`);
             expect(returningComponent.isLoading).toBe(false);
         },
     );
@@ -1437,6 +1437,13 @@ describe('OnboardingComponent', () => {
         const submission = component.onTermsSubmit();
         await vi.waitFor(() => expect(finishNavigation).toBeTypeOf('function'));
         expect(mockAnalyticsService.logOnboardingFlow).toHaveBeenCalledWith(flow, 'consent_saved', { destination });
+
+        if (flow === 'analyze' && destination === 'membership') {
+            expect(mockAnalyticsService.logAnalyzeSetup).toHaveBeenCalledExactlyOnceWith(component.user.uid,
+                expect.stringMatching(/^onboarding_analyze_(provider|plan)_first$/));
+        } else {
+            expect(mockAnalyticsService.logAnalyzeSetup).not.toHaveBeenCalled();
+        }
         expect(mockAnalyticsService.logOnboardingFlow).not.toHaveBeenCalledWith(flow, 'destination_reached', expect.anything());
         expect(mockAnalyticsService.logEvent).not.toHaveBeenCalledWith('tutorial_complete', expect.anything());
         mockRouter.url = path;

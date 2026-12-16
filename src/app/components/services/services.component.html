@@ -1,3 +1,55 @@
+@if (guided; as setup) {
+  @let section = providerSections[setup.provider];
+  @let connected = !!section && serviceConnectionState[section];
+  @let showWorkouts = connected && !guidedCoros()?.corosBindingStateCheckError;
+  @let importNotice = guidedGarmin()?.activityImportNotice;
+  <app-analyze-setup [user]="user" [pro]="true" [choosing]="!setup.provider" [provider]="setup.provider"
+    [connected]="connected" (providerChange)="chooseProvider($event)">
+    @if (setup.provider) {
+      <!-- Keep the callback owner mounted while its URL and live metadata settle. -->
+      <div [hidden]="showWorkouts">
+        @switch (section) {
+          @case ('garmin') {
+            <app-services-garmin #guidedGarmin [user]="user" [hasProAccess]="hasProAccess" [isAdmin]="isAdmin" [guided]="true"
+              [showAdvancedTools]="false" (connectionStateChanged)="setServiceConnectionState('garmin', $event)" />
+          }
+          @case ('suunto') {
+            <app-services-suunto [user]="user" [hasProAccess]="hasProAccess" [guided]="true"
+              [showAdvancedTools]="false" (connectionStateChanged)="setServiceConnectionState('suunto', $event)" />
+          }
+          @case ('coros') {
+            <app-services-coros #guidedCoros [user]="user" [hasProAccess]="hasProAccess" [guided]="true"
+              [showAdvancedTools]="false" (connectionStateChanged)="setServiceConnectionState('coros', $event)" />
+          }
+          @case ('wahoo') {
+            <app-services-wahoo [user]="user" [hasProAccess]="hasProAccess" [guided]="true"
+              [showAdvancedTools]="false" (connectionStateChanged)="setServiceConnectionState('wahoo', $event)" />
+          }
+        }
+      </div>
+      @if (showWorkouts) {
+        <app-first-workout [user]="user" [includeHistory]="setup.history !== false" [importNotice]="importNotice">
+          @if (importNotice) {
+            <button type="button" mat-stroked-button (click)="guidedGarmin()?.openGarminConnectApp()">Manage in Garmin</button>
+          }
+          @if (setup.history === false) {
+            <p>New workouts only</p>
+          } @else if (historyImportProgress.owner()?.uid === user.uid) {
+            @for (item of historyImportProgress.latestImports(); track item.serviceName) {
+              @if (item.serviceName === setup.provider) {
+                <p role="status">{{ item.label }} @if (item.rangeLabel) { · {{ item.rangeLabel }} }
+                  <button mat-button type="button" (click)="openHistoryProgress(section)">Details</button>
+                </p>
+              }
+            }
+          }
+        </app-first-workout>
+        <a mat-button routerLink="/services" [queryParams]="{ serviceName: setup.provider }"
+          (click)="hapticsService.selection()">Review connection</a>
+      }
+    }
+  </app-analyze-setup>
+} @else {
 <div class="settings-container">
   <app-loading-overlay [isLoading]="isLoading" [showSkeleton]="false" height="auto">
     <main class="settings-content services-content">
@@ -267,6 +319,8 @@
     </main>
   </app-loading-overlay>
 </div>
+
+}
 
 <ng-template #serviceToolsDialog>
   @if (managedService; as service) {

@@ -1,3 +1,6 @@
+import { AnalyzeSetupComponent } from '../analyze-setup/analyze-setup.component';
+import { AnalyzeSetupService, analyzeVariant } from '../../services/analyze-setup.service';
+import { MatRadioModule } from '@angular/material/radio';
 import { hasComplimentaryPro } from '@shared/complimentary-pro';
 import { SyncCompatibilityComponent } from '../shared/sync-compatibility/sync-compatibility.component';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -19,7 +22,7 @@ import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { Auth } from 'app/firebase/auth';
 import { LoggerService } from '../../services/logger.service';
-import { BehaviorSubject, Observable, Subscription, combineLatest, firstValueFrom, map, of, shareReplay, take } from 'rxjs';
+import { BehaviorSubject, catchError, tap, Observable, Subscription, combineLatest, firstValueFrom, map, of, shareReplay, take } from 'rxjs';
 import { StripeRole } from '../../models/stripe-role.model';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { User } from '@sports-alliance/sports-lib';
@@ -52,7 +55,7 @@ interface SubscriptionSummary {
     standalone: true,
     imports: [
         CommonModule,
-        SyncCompatibilityComponent,
+        SyncCompatibilityComponent, AnalyzeSetupComponent, MatRadioModule,
         MatCardModule,
         MatButtonModule,
         RouterLink,
@@ -119,10 +122,47 @@ export class PricingComponent implements OnInit, OnDestroy {
     }
 
     private analyticsService = inject(AppAnalyticsService);
-    private readonly haptics = inject(AppHapticsService);
+    readonly haptics = inject(AppHapticsService);
     private logger = inject(LoggerService);
     private router = inject(Router);
     private readonly route = inject(ActivatedRoute, { optional: true });
+
+    readonly analyzeSetup = inject(AnalyzeSetupService);
+    private readonly params = toSignal(this.route?.queryParamMap ?? of(this.route?.snapshot?.queryParamMap));
+    readonly guided = computed(() => {
+        const user = this.userService.user?.();
+        const params = this.params();
+
+        if (this.isOnboarding || !user?.uid || user.uid !== this.authService.currentUser?.uid || !params) return null;
+        const setup = this.analyzeSetup.forOwner(user.uid);
+
+        if (!setup || (setup.stage !== 'offer' && setup.stage !== 'checkout')) return null;
+        const explicit = params.get('setup') === 'analyze' && params.keys.length === 1;
+
+        if (!explicit && !this.analyzeSetup.checkoutReturn(user.uid, params)) return null;
+
+        return { user, provider: setup.provider, choosing: analyzeVariant(user.uid) === 'provider_first' && !setup.provider };
+    });
+    readonly returned = signal(false);
+    readonly billingChoice = signal<string | null>(null);
+    guidedPrices$: Observable<{ price: StripePrice; trial: number | null; savings: string | null }[]> | null = null;
+    private offerLogged = false;
+
+    selectBilling(id: string): void {
+        this.billingChoice.set(id);
+        const guided = this.guided();
+
+        if (guided) void this.analyzeSetup.update(guided.user.uid, { priceId: id });
+        this.haptics.selection();
+    }
+
+    private onPricesShown(): void {
+        const guided = this.guided();
+
+        if (guided && !guided.choosing && !this.offerLogged) {
+            this.offerLogged = this.analyticsService.logAnalyzeSetup(guided.user.uid, 'onboarding_offer_viewed');
+        }
+    }
 
     readonly setupMode = toSignal(
         (this.route?.queryParamMap ?? of(this.route?.snapshot?.queryParamMap)).pipe(map(params => {
@@ -140,7 +180,17 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     isLoadingRole = true;
 
-    async ngOnInit(): Promise<void> {
+    ngOnInit(): Promise<void> {
+        return this.loadPlans();
+    }
+
+    retryPlans(): void {
+        this.haptics.selection();
+        this.billingChoice.set(null);
+        void this.loadPlans();
+    }
+
+    private async loadPlans(): Promise<void> {
         if (this.destroyed) {
             return;
         }
@@ -191,6 +241,24 @@ export class PricingComponent implements OnInit, OnDestroy {
             shareReplay({ bufferSize: 1, refCount: true }),
         );
 
+        this.guidedPrices$ = this.products$.pipe(
+            map(products => products.filter(product => product.active && (product.metadata?.role ?? product.role) === 'pro')
+                .flatMap(product => (product.prices ?? []).filter(price => price.active && Number.isSafeInteger(price.unit_amount)
+                    && price.unit_amount > 0 && membershipPriceId(price.id)
+                    && this.getRecurringCadence(price)).map(price => ({
+                        price, trial: this.getEligibleTrialDays(product, price),
+                        savings: this.getYearlySavingsLabel(product, price),
+                    })))),
+            tap(prices => {
+                const owner = this.guided()?.user.uid;
+                const preferred = this.billingChoice() ?? this.analyzeSetup.forOwner(owner)?.priceId;
+                this.billingChoice.set(prices.some(item => item.price.id === preferred) ? preferred : null);
+
+                if (prices.length) this.onPricesShown();
+            }),
+            catchError(() => of([])),
+        );
+
         // Initial load
         const [role, hasPaidSubscriptionHistory] = await Promise.all([
             this.userService.getSubscriptionRole(),
@@ -202,6 +270,19 @@ export class PricingComponent implements OnInit, OnDestroy {
         this.currentRole = role;
         this.hasPaidSubscriptionHistory = hasPaidSubscriptionHistory;
         this.isLoadingRole = false;
+        const uid = this.authService.currentUser?.uid;
+        const params = this.params();
+
+        if (!this.isOnboarding && uid && params && this.analyzeSetup.checkoutReturn(uid, params)) {
+            this.returned.set(true);
+            this.analyticsService.logAnalyzeSetup(uid, 'onboarding_checkout_returned');
+
+            if (!params.keys.length) {
+                await this.router.navigate(['/subscriptions'], { queryParams: { setup: 'analyze' }, replaceUrl: true });
+            }
+
+            this.analyzeSetup.update(uid, { stage: 'offer' });
+        }
 
         // Reactive update: specific to subscription changes
         // When the subscriptions collection updates (Stripe extension sync),
@@ -472,7 +553,7 @@ export class PricingComponent implements OnInit, OnDestroy {
             return null;
         }
 
-        if (!price.recurring) {
+        if (price.type === 'one_time' || (!price.recurring && !this.getRecurringCadence(price))) {
             return null;
         }
 
@@ -516,7 +597,10 @@ export class PricingComponent implements OnInit, OnDestroy {
             return;
         }
 
+        const owner = this.authService.currentUser.uid;
         const userWithRequiredPolicies = await this.getUserWithRequiredPolicies(priceId);
+
+        if (owner !== this.authService.currentUser?.uid) return;
         if (!userWithRequiredPolicies || this.onboardingBusy || this.isLoading || this.destroyed) {
             return;
         }
@@ -547,8 +631,18 @@ export class PricingComponent implements OnInit, OnDestroy {
                 typeof price !== 'string' ? price.unit_amount / 100 : undefined
             );
             const resume = this.isOnboarding ? safeOnboardingResumeUrl(this.onboardingResumeUrl) : null;
+            const guided = this.guided();
+
+            if (guided) {
+                await this.analyzeSetup.update(guided.user.uid, { stage: 'checkout', priceId });
+
+                if (this.destroyed || this.authService.currentUser?.uid !== guided.user.uid) return;
+            } else if (this.analyzeSetup.forOwner(userWithRequiredPolicies.uid)) {
+                this.analyzeSetup.clear();
+            }
             const successUrl = resume
                 ? `${this.windowService.currentDomain}/payment/success?onboarding=${encodeURIComponent(resume)}`
+                : guided ? `${this.windowService.currentDomain}/payment/success?setup=analyze`
                 : this.syncSetup() ? `${this.windowService.currentDomain}/payment/success?setup=sync` : undefined;
             const cancelUrl = resume ? `${this.windowService.currentDomain}${resume}`
                 : this.setupMode() ? `${this.windowService.currentDomain}/subscriptions?setup=${this.setupMode()}` : undefined;
@@ -559,6 +653,8 @@ export class PricingComponent implements OnInit, OnDestroy {
             if (this.destroyed) {
                 return;
             }
+
+            if (this.guided()) this.analyzeSetup.update(userWithRequiredPolicies.uid, { stage: 'offer' });
             const errorMessage = (error as Error).message || '';
             if (errorMessage === 'User cancelled redirection to portal.') {
                 this.logger.log('User cancelled subscription management.');

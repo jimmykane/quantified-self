@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { AnalyzeSetupService } from '../../services/analyze-setup.service';
 import { DashboardComponent } from './dashboard.component';
 import { AppEventSummary } from '@shared/event-summary';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -179,6 +180,40 @@ describe('DashboardComponent', () => {
     beforeEach(() => {
         fixture = TestBed.createComponent(DashboardComponent);
         component = fixture.componentInstance;
+    });
+
+    it.each([
+        ['free', false, 'Review plans', '/subscriptions'],
+        ['pro', false, 'Connect Garmin', '/services'],
+        ['pro', true, 'View progress', '/services'],
+    ] as const)('resumes an unfinished %s setup (connected %s) only on an empty owner dashboard', async (role, connected, action, route) => {
+        mockEventService.getEventSummariesBy.mockReturnValue(of([]));
+        mockEventService.hasAnyActivity.mockResolvedValue(false);
+        mockUser.stripeRole = role;
+        mockUserService.watchActivityServiceConnectionState.mockReturnValue(of({ [ServiceNames.GarminAPI]: connected }));
+        const setup = TestBed.inject(AnalyzeSetupService);
+        setup.begin(mockUser.uid);
+        setup.select(mockUser.uid, ServiceNames.GarminAPI);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const card = fixture.nativeElement.querySelector('.dashboard-no-activity');
+        expect(card.querySelector('.resume-setup').textContent.trim()).toBe(action);
+        expect(card.textContent).not.toContain('Connect service');
+        expect(mockHaptics.selection).not.toHaveBeenCalled();
+        component.targetUser = { ...mockUser, uid: 'another-owner' };
+        expect(component.setupReminder).toBeNull();
+        component.targetUser = null;
+        await component.resumeSetup();
+        const queryParams = role === 'pro' ? { setup: 'analyze', serviceName: ServiceNames.GarminAPI } : { setup: 'analyze' };
+        expect(mockRouter.navigate).toHaveBeenCalledWith([route], { queryParams });
+        expect(mockHaptics.selection).toHaveBeenCalledOnce();
+        component.dismissSetup();
+        fixture.detectChanges();
+        expect(card.querySelector('.resume-setup')).toBeNull();
+        expect(setup.forOwner(mockUser.uid)).toBeNull();
+        expect(mockHaptics.selection).toHaveBeenCalledTimes(2);
     });
 
     it('should create', () => {

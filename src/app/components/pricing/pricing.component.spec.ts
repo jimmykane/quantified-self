@@ -1,10 +1,11 @@
+import { AnalyzeSetupService } from '../../services/analyze-setup.service';
 import { User } from '@sports-alliance/sports-lib';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PricingComponent } from './pricing.component';
 import { AppUserService } from '../../services/app.user.service';
 import { AppPaymentService, CheckoutStartError, StripePrice, StripeProduct, StripeSubscription } from '../../services/app.payment.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
-import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { Auth } from 'app/firebase/auth';
 import { Analytics } from 'app/firebase/analytics';
 import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angular/router';
@@ -159,6 +160,50 @@ describe('PricingComponent', () => {
         expect(checkout).toHaveBeenCalledWith('price_pro',
             `${window.location.origin}/payment/success?setup=sync`,
             `${window.location.origin}/subscriptions?setup=sync`, expect.any(Function), expect.any(Function));
+    });
+
+    it('uses the catalog cadence and trial for both recurring price shapes during Analyze setup', async () => {
+        const monthly: StripePrice = {
+            id: 'price_Month', active: true, currency: 'eur', unit_amount: 299, description: null, type: 'recurring',
+            interval: 'month', interval_count: 1, trial_period_days: 7, metadata: { trial_days: '7' },
+        };
+
+        const yearly: StripePrice = {
+            ...monthly, id: 'price_Year', unit_amount: 2999, interval: null, recurring: { interval: 'year' },
+        };
+
+        const product: StripeProduct = {
+            id: 'prod_Pro', active: true, role: 'pro', metadata: { role: 'pro' }, name: 'Pro',
+            description: null, images: [], prices: [monthly, yearly, { ...monthly, id: 'price_Once', type: 'one_time' },
+                { ...monthly, id: 'price_Bad', interval_count: 0 }],
+        };
+
+        vi.spyOn(TestBed.inject(AppPaymentService), 'getProducts').mockReturnValue(of([product]));
+        await component.ngOnInit();
+        component.billingChoice.set('price_Removed');
+        const choices = await firstValueFrom(component.guidedPrices$);
+        expect(component.billingChoice()).toBeNull();
+        expect(choices.map(item => [item.price.id, component.getPriceIntervalLabel(item.price), item.trial]))
+            .toEqual([['price_Month', 'month', 7], ['price_Year', 'year', 7]]);
+    });
+
+    it('routes guided Analyze to confirmation without changing other membership links', async () => {
+        const setup = TestBed.inject(AnalyzeSetupService);
+        const checkout = vi.spyOn(TestBed.inject(AppPaymentService), 'appendCheckoutSession');
+        // SAFETY: Guided pricing reads the User identity and the three policy decisions supplied here.
+        vi.spyOn(TestBed.inject(AppUserService), 'user').mockReturnValue(Object.assign(new User(acceptedPoliciesUser.uid), acceptedPoliciesUser) as ReturnType<AppUserService['user']>);
+        setup.begin(acceptedPoliciesUser.uid);
+        routeParams.next(convertToParamMap({ setup: 'analyze' }));
+        expect(component.guided()?.user.uid).toBe(acceptedPoliciesUser.uid);
+        routeParams.next(convertToParamMap({ setup: 'analyze', priceId: 'price_explicit' }));
+        expect(component.guided()).toBeNull();
+        routeParams.next(convertToParamMap({ setup: 'analyze' }));
+        await component.subscribe('price_pro');
+        expect(checkout).toHaveBeenCalledWith('price_pro',
+            `${window.location.origin}/payment/success?setup=analyze`,
+            `${window.location.origin}/subscriptions?setup=analyze`, expect.any(Function), expect.any(Function));
+        expect(setup.forOwner(acceptedPoliciesUser.uid)).toMatchObject({ stage: 'checkout', priceId: 'price_pro' });
+        setup.clear();
     });
 
     it('returns a canceled analysis checkout to the full plan picker', async () => {

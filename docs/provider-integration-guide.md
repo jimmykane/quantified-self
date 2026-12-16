@@ -79,6 +79,10 @@ separately approved resume. Monitoring is **covered/unchanged** by the existing 
 and unknown-observation signals; no resource, label or provider API change is needed. See
 [handled history copies](connection-history-import.md#continuing-activity-history-while-workouts-retry).
 
+### Guided Analyze connections
+
+[Analyze setup](analytics-attribution.md#analyze-onboarding-experiment) uses the existing four connection components and the [provider-specific history menu](connection-history-import.md). Only the initial range and the surrounding navigation change. Verify both checkout orders, OAuth denial and retry, new workouts only, and the first visible recording before release. The support matrix, scopes, disconnect behavior and server-side history contract stay the same. Monitoring is unchanged. The four existing provider groups in `tools/connection-history-monitoring/definitions.mjs` still cover the same coordinator, backlog, processing failures, committed failures and missing observations.
+
 ## 1. Define the product contract before writing code
 
 Start with a concise support matrix agreed with product and the provider. Do not infer capability from an OAuth scope alone.

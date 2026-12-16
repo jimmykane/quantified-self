@@ -5,6 +5,22 @@ import { switchMap } from 'rxjs/operators';
 
 type PublicPricingJsonLd = Record<string, unknown>;
 
+/** Restore before payment and provider components inspect the return URL on construction. */
+export const lazyAnalyzeSetupResolver: ResolveFn<void> = async route => {
+  const params = route.queryParamMap;
+
+  const providerReturn = route.routeConfig?.path === 'services' && params.has('serviceName')
+    && ['code', 'state', 'error', 'connect'].some(key => params.has(key));
+
+  if (!providerReturn && params.get('setup') !== 'analyze') return;
+  const injector = inject(EnvironmentInjector);
+  const { AnalyzeSetupService } = await import('../services/analyze-setup.service');
+  const { Auth } = await import('../firebase/auth');
+  const uid = injector.get(Auth).currentUser?.uid;
+
+  if (uid) await injector.get(AnalyzeSetupService).recover(uid);
+};
+
 /** Loads the public pricing catalog resolver only for /pricing navigation. */
 export const lazyPublicPricingJsonLdResolver: ResolveFn<PublicPricingJsonLd> = (route, state) => {
   const environmentInjector = inject(EnvironmentInjector);

@@ -441,8 +441,22 @@ npm run test:e2e:web
 
 Set `CHROME_BIN` if the runner cannot find Chrome. Stop any running [Android demo backend](android-development.md#start-the-demo-backend)
 first because the browser smoke uses the same `demo-qs-mobile` ports. Each run builds the Angular demo and Functions,
-starts fresh Auth, Firestore, Storage, and Functions emulators, and creates a synthetic account. The browser checks a
-rejected login, signs in, uploads a generated GPX, opens the activity, and reads back a saved tag after a full reload.
+starts fresh Auth, Firestore, Storage, and Functions emulators, and creates synthetic accounts. The baseline journey
+checks a rejected login, signs in, uploads a generated GPX, opens the activity, and reads back a saved tag after a full reload.
+
+Two new accounts exercise the real Analyze assignment, one for each order of provider choice and checkout. The browser
+accepts the required policies, selects a plan, and writes the checkout request through the normal Firestore rules.
+The provider-first case cancels an annual checkout, retries it, declines Garmin access once, then reconnects.
+It checks the guidance for missing activity access and the Reconnect action when a saved account needs authorization.
+The plan-first case uses the monthly price and Suunto. Both remove the per-tab setup hint before every full-page return.
+They resume from an empty Dashboard before payment, before authorization and while waiting for the first workout.
+Both check the history default, a single authorization completion, sample and live activities, then reload and open
+the newest recording after an older one arrives.
+
+The demo supplies checkout responses and a Pro claim locally. The temporary Functions entrypoint substitutes customer
+linking and Garmin and Suunto authorization. It checks the permission request and writes synthetic connection metadata.
+Generated recordings go through the real upload function, Storage and Firestore. This exercises the waiting screen
+and activity links without calling Stripe, Garmin or Suunto, testing a provider's import queue, or emitting live analytics.
 The runner prints the compilation, emulator startup, and browser times separately.
 
 The full smoke runs on demand. The existing CI workflow checks cover the runner's emulator boundaries and browser

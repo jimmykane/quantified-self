@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkAnalyzeJourney, runAnalyzeJourneys } from './test-web-onboarding.mjs';
 import { waitFor, withBuiltAngularApp } from './angular-browser-test.mjs';
 import { buildDemoGpx, createDemoAccount, demoAddress, demoConfig, demoIdToken, demoProject,
   demoUrl, demoUserDocument, fetchDemoJson } from './android/demo-fixtures.mjs';
@@ -83,6 +84,7 @@ async function stageFirebase(directory) {
     '  if (process.env[key] !== value) throw new Error("Missing demo emulator environment for " + key)',
     '}',
     'require("./lib/functions/src/bootstrap").initializeFirebase()',
+    'Object.assign(exports, require("./web-onboarding-stubs.cjs"))',
     'exports.uploadActivity = require("./lib/functions/src/events/upload-activity").uploadActivity',
   ].join('\n');
   const manifest = {
@@ -95,6 +97,7 @@ async function stageFirebase(directory) {
   await Promise.all([
     symlink(join(root, 'functions/node_modules'), join(source, 'node_modules'), 'dir'),
     writeFile(join(source, 'package.json'), JSON.stringify(manifest)),
+    cp(join(root, 'tools/web-onboarding-stubs.cjs'), join(source, 'web-onboarding-stubs.cjs')),
     writeFile(join(source, 'index.cjs'), entrypoint),
     writeFile(join(directory, 'firebase.json'), JSON.stringify(config)),
   ]);
@@ -134,7 +137,7 @@ export function removeExpectedLoginLog(errors) {
   if (expectedRejection !== -1) errors.splice(expectedRejection, 1);
 }
 
-async function runBrowser(directory, account, fixture, signal) {
+async function runBrowser(directory, account, fixture, signal, onboarding) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
   return withBuiltAngularApp(join(directory, 'web/browser'), origins, async ({ evaluate, send, url, version, errors }) => {
@@ -169,6 +172,15 @@ async function runBrowser(directory, account, fixture, signal) {
       // Exercise locale-aware HRV formatting with a deterministic browser language.
       await send('Network.setUserAgentOverride', { userAgent: await evaluate('navigator.userAgent'), acceptLanguage: 'nl-NL' });
       await send('Page.navigate', { url: new URL('login', url).href });
+
+      if (onboarding) {
+        await signIn(account.password);
+        await checkAnalyzeJourney({ account, ...onboarding, url, click, awaitUi, visibleText, evaluate, send, signal });
+        assert.deepEqual(errors, [], 'Analyze browser errors');
+
+        return;
+      }
+
       await signIn('wrong-demo-password');
       await awaitUi(visibleText('[role=alert]', 'Could not sign in to the local emulator.'), 'the wrong-password message');
       removeExpectedLoginLog(errors);
@@ -264,6 +276,7 @@ async function insideEmulators(signal) {
   const account = await createDemoAccount();
   await writeFile(fixture, buildDemoGpx(), { mode: 0o600 });
   const started = Date.now();
+  await runAnalyzeJourneys((user, scenario) => runBrowser(directory, user, fixture, signal, scenario));
   await runBrowser(directory, account, fixture, signal);
   logTime('Browser journey', started);
   console.log('Verified rejected sign-in, dashboard and Health HRV stability, GPX upload, Activity Details, and tag persistence.');
