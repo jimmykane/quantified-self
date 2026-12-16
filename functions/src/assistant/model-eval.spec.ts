@@ -37,7 +37,7 @@ function offlineApi(testCase: EvalCase) {
     assistantGenkit,
     generateDayWorkoutSuggestion: async (request: { controls: { sport: string } }, context: { adviceOnly?: boolean }) =>
       context.adviceOnly
-        ? { kind: 'event-advice', rationale: 'Use a familiar warm-up before the recorded event.' }
+        ? { kind: 'event-advice', rationale: 'Recent load is above long-term load. This does not mean you are well-rested. With no completed sleep data, recovery is uncertain. Use a familiar warm-up.' }
         : {
           kind: 'workout', title: 'Synthetic run', rationale: 'Keep effort easy within the available time.',
           structure: { version: 1, sport: request.controls.sport, nodes: [{
@@ -163,6 +163,18 @@ describe('offline model evaluation', () => {
     });
 
     expect(result).toMatchObject({ verdict: 'fail', firstPassValid: false, workoutAttempts: 2, output: null });
+  });
+
+  it('fails event guidance that treats negative Form as evidence of rest', async () => {
+    const testCase = findCase('workout-event-guidance');
+
+    const result = await runCase(testCase, {
+      ...offlineApi(testCase),
+      generateDayWorkoutSuggestion: async () => ({ kind: 'event-advice',
+        rationale: 'Your current training load is at a slight deficit (-11.2 form), suggesting you are relatively well-rested. No completed sleep data is available.' }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['unsupported-event-recovery-claim'] });
   });
 
   it('fails a grounded answer that changes the numeric unit', async () => {

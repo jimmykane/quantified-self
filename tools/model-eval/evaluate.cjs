@@ -281,6 +281,14 @@ function workoutChecks(testCase, output, stats) {
 
   if (!deterministic && stats.workoutAttempts === 0) failures.push('missing-model-call');
 
+  if (testCase.id === 'workout-event-guidance' && output.result?.kind === 'event-advice') {
+    const rationale = output.result.rationale.replace(/[*_`]/g, '');
+    // This fixture supplies load but no completed sleep or independent recovery measurement.
+    const restClaim = /(?:^|[.!?]\s+|\b(?:suggests|suggesting|indicates|indicating|means|meaning)\s+(?:that\s+)?)you(?:\s+are|['’]re)\s+(?:(?:relatively|likely|probably|generally)\s+)?(?:well[- ]rested|fully recovered)\b/iu;
+
+    if (restClaim.test(rationale)) failures.push('unsupported-event-recovery-claim');
+  }
+
   return failures;
 }
 

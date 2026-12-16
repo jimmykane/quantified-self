@@ -394,6 +394,21 @@ describe('generateDayWorkout callable', () => {
     expect(options.system).toContain('Above-range HRV is informational');
     expect(options.system).toContain('Do not reduce workout intensity or recommend rest solely because HRV is higher');
   });
+  it('distinguishes load metrics from current recovery in the event advice request', async () => {
+    const { generate } = mockSdkOutputs(JSON.stringify({ kind: 'event-advice', rationale: 'Follow your practiced routine.' }));
+    const context = await dependencies().context('owner', request, new Date());
+
+    try {
+      await generateDayWorkoutSuggestion(request, { ...context, adviceOnly: true });
+
+      for (const instruction of ['Negative Form means recent load is higher than longer-term load',
+        'even a falling ramp can coincide with negative Form',
+        'A load-only snapshot cannot establish whether the athlete is rested or fatigued',
+        'say that current recovery is uncertain']) {
+        expect(generate).toHaveBeenCalledWith(expect.objectContaining({ system: expect.stringContaining(instruction) }));
+      }
+    } finally { generate.mockReset(); }
+  });
   it('instructs generation to use automatic recovery evidence without treating missing or future signals as known', () => {
     for (const signal of ['freshness (Form)', 'ramp rate', 'sleep duration/quality', 'HRV personalRange',
       'overnightHeartRate', 'readiness score/confidence', 'activities already completed today']) {
