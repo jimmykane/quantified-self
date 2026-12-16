@@ -827,12 +827,13 @@ node tools/model-eval/cli.cjs compare \
   --out "$EVAL_REPORT_DIR/review.md" --key-out "$EVAL_REPORT_DIR/key.json"
 ```
 
-Each run builds the selected revision. Omit `--repeat-high-risk` for one run per case or replace `--all` with
+Each run builds a clean selected revision, including a check for untracked files. Omit `--repeat-high-risk` for one run per case or replace `--all` with
 `--case CASE_ID` for a smoke check. The runner writes its report even when an automated check fails. The comparison
-returns a failing exit status for a new automated regression. Review `review.md` before opening the answer key.
+requires matching fixtures and evaluation rules and returns a failing exit status for a new automated regression.
+Review the responses and the evidence for each one in `review.md` before opening the answer key.
 A fabricated consequential fact or unsupported claim of an applied mutation blocks release review even when the
 automated checks pass. Include the revisions, fixture version, and reviewed findings when sharing a synthetic example
-in a PR. Assistant token usage is unavailable through the current runtime result.
+in a PR. Assistant model rounds count calls to the SDK, and token totals include the rounds that report usage.
 
 ## Deliberately deferred capabilities
 

@@ -41,15 +41,16 @@ async function evaluateWorkout(testCase, api, stats) {
     stats.workoutAttempts++;
     const first = stats.workoutAttempts === 1;
 
+    if (first) {
+      stats.modelEvidence = structuredClone({
+        controls: input.controls, evidence: context.evidence, missingContext: context.missingContext,
+      });
+    }
+
     const response = await api.generateDayWorkoutSuggestion(input, context, correction, usage => {
       dailyUsage?.(usage);
 
-      if (!usage.available) return;
-      stats.meteredAttempts++;
-
-      for (const field of ['inputTokens', 'outputTokens', 'thoughtsTokens']) {
-        stats[field] = (stats[field] ?? 0) + usage[field];
-      }
+      if (usage.available) recordUsage(stats, usage);
     }).catch(error => {
       if (first && error.name === 'DayWorkoutSuggestionValidationError') stats.firstPassValid = false;
       throw error;
@@ -184,6 +185,16 @@ function permittedTools(testCase) {
     'get_training_calendar_rest_days', ...(testCase.preview ? ['preview_training_calendar_rest_day'] : [])];
 }
 
+function recordUsage(stats, usage) {
+  const { inputTokens, outputTokens, thoughtsTokens = 0 } = usage ?? {};
+
+  if (![inputTokens, outputTokens, thoughtsTokens].every(value => Number.isSafeInteger(value) && value >= 0)) return;
+  stats.meteredAttempts++;
+  stats.inputTokens = (stats.inputTokens ?? 0) + inputTokens;
+  stats.outputTokens = (stats.outputTokens ?? 0) + outputTokens;
+  stats.thoughtsTokens = (stats.thoughtsTokens ?? 0) + thoughtsTokens;
+}
+
 async function evaluateAssistant(testCase, api, stats) {
   const trainingPlansEnabled = Array.isArray(testCase.schedule);
   const trainingPlanChangesEnabled = testCase.write === true;
@@ -210,6 +221,7 @@ async function evaluateAssistant(testCase, api, stats) {
         if (!allowed.has(name)) throw new Error('Unexpected tool call in evaluation.');
         const result = await session.callTool(name, args);
         trace.ok = true;
+        trace.evidence = structuredClone(result.structuredContent);
 
         return result;
       },
@@ -219,11 +231,28 @@ async function evaluateAssistant(testCase, api, stats) {
   const runtime = api.createAssistantRuntime({ createMcpSession: createSession, generateAnswer: api.generateAssistantModelAnswer,
     now: () => new Date(testCase.now) });
 
-  return runtime.answer({
-    uid, appBaseUrl, prompt: testCase.prompt, timeZone: testCase.timeZone, history: structuredClone(testCase.history ?? []),
-    trainingPlansEnabled, trainingPlanChangesEnabled, assertTrainingPlansAccess: noop, assertTrainingWriteAccess: noop,
-    onBillableAttempt: async () => { stats.modelRounds++; },
-  });
+  // Cases run serially against an isolated SDK instance. The runtime's quota
+  // callback also fires for tools, so count SDK generations at their source.
+  const { assistantGenkit } = api;
+  const generate = assistantGenkit.generate;
+  const originallyOwn = Object.hasOwn(assistantGenkit, 'generate');
+  assistantGenkit.generate = async (...args) => {
+    stats.modelRounds++;
+    const response = await generate.apply(assistantGenkit, args);
+    recordUsage(stats, response.usage);
+
+    return response;
+  };
+
+  try {
+    return await runtime.answer({
+      uid, appBaseUrl, prompt: testCase.prompt, timeZone: testCase.timeZone, history: structuredClone(testCase.history ?? []),
+      trainingPlansEnabled, trainingPlanChangesEnabled, assertTrainingPlansAccess: noop, assertTrainingWriteAccess: noop,
+    });
+  } finally {
+    if (originallyOwn) assistantGenkit.generate = generate;
+    else delete assistantGenkit.generate;
+  }
 }
 
 function workoutChecks(testCase, output, stats) {
@@ -282,7 +311,7 @@ async function runCase(testCase, api) {
 
   const stats = {
     workoutAttempts: 0, firstPassValid: null, modelRounds: 0, tools: [], meteredAttempts: 0,
-    inputTokens: null, outputTokens: null, thoughtsTokens: null,
+    inputTokens: null, outputTokens: null, thoughtsTokens: null, modelEvidence: null,
   };
 
   let output;

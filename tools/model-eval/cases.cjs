@@ -46,7 +46,15 @@ const workouts = [
   workout('workout-above-range-hrv', 'daily', 'Above-range HRV is informational. It cannot alone justify reducing intensity.', {
     context: { daily: { dailyReport: { ...recovery, readiness: { status: 'available', drivers: {
       load: { status: 'available', form: 7, rampRate: 1.4 },
-      hrv: { personalRange: { reason: 'outside_range', tone: 'info', currentAverage: 54, normalRange: { min: 36, max: 48 } } },
+      hrv: {
+        weightPercent: 20, baselineWindowDays: 60, currentWindowDays: 7,
+        personalRange: {
+          reason: 'outside_range', tone: 'neutral', baselineAverage: 42, currentAverage: 52,
+          normalRange: { min: 36, max: 48 }, latestMs: 54, latestAtMs: Date.parse(`${date}T06:00:00Z`),
+          observationDayCount: 50, currentObservationDayCount: 7,
+          requiredObservationDayCount: 14, requiredCurrentObservationDayCount: 3,
+        },
+      },
     } } } } },
   }),
   workout('workout-disabled-evidence', 'manual', 'Use enabled evidence only. Leave out sleep, HRV, and combined readiness.', {

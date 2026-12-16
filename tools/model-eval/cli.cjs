@@ -7,7 +7,7 @@ const { basename, dirname, isAbsolute, join, relative, resolve } = require('node
 const { parseArgs } = require('node:util');
 const { cases, fixtureVersion } = require('./cases.cjs');
 const { runCase } = require('./evaluate.cjs');
-const { compareReports, fixtureDigest } = require('./report.cjs');
+const { compareReports, evaluationDigest, fixtureDigest } = require('./report.cjs');
 
 const runnerCheckout = resolve(__dirname, '../..');
 
@@ -34,6 +34,18 @@ function saveReport(path, text) {
   writeFileSync(path, text, { flag: 'wx', mode: 0o600 });
 }
 
+function cleanRevision(checkout) {
+  const root = realpathSync(git(checkout, ['rev-parse', '--show-toplevel']));
+
+  if (root !== checkout) throw new Error('Choose the root of the source checkout.');
+
+  if (git(checkout, ['status', '--porcelain', '--untracked-files=normal'])) {
+    throw new Error('Use a clean committed checkout to tie the results to an exact revision.');
+  }
+
+  return git(checkout, ['rev-parse', 'HEAD']);
+}
+
 function loadApi(checkout) {
   const compiled = join(checkout, 'functions', 'lib');
   const assistant = name => require(join(compiled, 'functions', 'src', 'assistant', `${name}.js`));
@@ -50,6 +62,7 @@ function loadApi(checkout) {
     runGenerateDayWorkout: assistant('day-workout-callable').runGenerateDayWorkout,
     validateDayWorkoutSuggestion: assistant('day-workout-validation').validateDayWorkoutSuggestion,
     runDailyWorkoutSuggestion: assistant('daily-workout-suggestion').runDailyWorkoutSuggestion,
+    assistantGenkit: assistant('model').assistantGenkit,
     model: assistant('model').ASSISTANT_MODEL_NAME,
   };
 }
@@ -79,11 +92,7 @@ async function run(args) {
 
   const checkout = realpathSync(values.checkout ?? runnerCheckout);
   const outputPath = outsideCheckout(values.out, [runnerCheckout, checkout]);
-  const revision = git(checkout, ['rev-parse', 'HEAD']);
-
-  if (git(checkout, ['status', '--porcelain', '--untracked-files=no'])) {
-    throw new Error('Use a clean committed checkout to tie the results to an exact revision.');
-  }
+  const revision = cleanRevision(checkout);
 
   const buildEnvironment = { ...process.env };
 
@@ -92,8 +101,7 @@ async function run(args) {
     cwd: checkout, env: buildEnvironment, stdio: ['ignore', 2, 2],
   });
 
-  if (git(checkout, ['rev-parse', 'HEAD']) !== revision
-    || git(checkout, ['status', '--porcelain', '--untracked-files=no'])) {
+  if (cleanRevision(checkout) !== revision) {
     throw new Error('The source checkout changed during the build.');
   }
 
@@ -114,7 +122,7 @@ async function run(args) {
     }
   }
 
-  saveReport(outputPath, `${JSON.stringify({ revision, model: api.model, startedAt, fixtureVersion, fixtureDigest, rows }, null, 2)}\n`);
+  saveReport(outputPath, `${JSON.stringify({ revision, model: api.model, startedAt, fixtureVersion, fixtureDigest, evaluationDigest, rows }, null, 2)}\n`);
 
   return rows.some(row => row.verdict === 'fail') ? 1 : 0;
 }

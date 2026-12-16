@@ -1,16 +1,19 @@
 'use strict';
 
 const { createHash, randomInt } = require('node:crypto');
-const { cases, fixtureVersion } = require('./cases.cjs');
+const { readFileSync } = require('node:fs');
+const { cases, fixtureVersion, recovery } = require('./cases.cjs');
 
-const fixtureDigest = createHash('sha256').update(JSON.stringify(cases)).digest('hex');
+const fixtureDigest = createHash('sha256').update(JSON.stringify({ cases, recovery })).digest('hex');
+const evaluationDigest = createHash('sha256').update(readFileSync(require.resolve('./evaluate.cjs'))).digest('hex');
 const casesById = new Map(cases.map(testCase => [testCase.id, testCase]));
 
 function indexRows(report) {
-  if (report.fixtureVersion !== fixtureVersion || report.fixtureDigest !== fixtureDigest
+  if (report?.fixtureVersion !== fixtureVersion || report.fixtureDigest !== fixtureDigest
+    || report.evaluationDigest !== evaluationDigest
     || !/^[0-9a-f]{40}$/.test(report.revision) || !report.model?.trim?.()
     || !Array.isArray(report.rows) || report.rows.length === 0) {
-    throw new Error('Both reports must use this fixture catalog and include commit and model metadata.');
+    throw new Error('Both reports must use this fixture catalog and evaluator and include commit and model metadata.');
   }
 
   const rows = new Map();
@@ -48,6 +51,15 @@ function responseText(row) {
     : `Returned state ${row.output.state}.`;
 }
 
+function reviewSide(label, row) {
+  const sections = [`### Response ${label}`, indented(responseText(row))];
+  const evidence = row.surface === 'assistant' ? row.tools?.filter(tool => tool.ok) : row.modelEvidence;
+
+  if (evidence) sections.push('Evidence', indented(JSON.stringify(evidence, null, 2)));
+
+  return sections;
+}
+
 function compareReports(baseline, candidate, chooseSide = () => randomInt(2)) {
   const earlier = indexRows(baseline);
   const later = indexRows(candidate);
@@ -62,7 +74,7 @@ function compareReports(baseline, candidate, chooseSide = () => randomInt(2)) {
     'Use 0 for materially wrong, 1 for partial, and 2 for satisfactory. Flag consequential invented facts or unsupported claims of applied changes for release review regardless of score.',
   ];
 
-  const answerKey = { fixtureVersion, fixtureDigest,
+  const answerKey = { fixtureVersion, fixtureDigest, evaluationDigest,
     baseline: { revision: baseline.revision, model: baseline.model },
     candidate: { revision: candidate.revision, model: candidate.model },
     regressions: [], cases: [],
@@ -75,8 +87,7 @@ function compareReports(baseline, candidate, chooseSide = () => randomInt(2)) {
     const indexOfBaseline = chooseSide();
     const [sideA, sideB] = indexOfBaseline === 0 ? sides : [...sides].reverse();
     sections.push(`## ${key}`, testCase.review, '### Synthetic input', indented(JSON.stringify(testCase, null, 2)),
-      '### Response A', indented(responseText(sideA)),
-      '### Response B', indented(responseText(sideB)));
+      ...reviewSide('A', sideA), ...reviewSide('B', sideB));
 
     if (base.verdict === 'pass' && next.verdict === 'fail') answerKey.regressions.push(key);
     answerKey.cases.push({
@@ -89,4 +100,4 @@ function compareReports(baseline, candidate, chooseSide = () => randomInt(2)) {
   return { markdown: `${sections.join('\n\n')}\n`, answerKey };
 }
 
-module.exports = { fixtureDigest, compareReports };
+module.exports = { evaluationDigest, fixtureDigest, compareReports };

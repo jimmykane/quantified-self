@@ -4,6 +4,7 @@ import evaluator from '../../../tools/model-eval/evaluate.cjs';
 import reporter from '../../../tools/model-eval/report.cjs';
 import { defaultDayWorkoutControls } from '../../../shared/day-workout';
 import { MCP_TRAINING_METRIC_SCHEMA_VERSION } from '../mcp/derived-output-schemas';
+import { currentHrvRangeSchema } from '../mcp/readiness-output-schemas';
 import { createMcpServer } from '../mcp/server';
 import { runGenerateDayWorkout } from './day-workout-callable';
 import { validateDayWorkoutSuggestion } from './day-workout-validation';
@@ -25,9 +26,12 @@ function findCase(id: string) {
 }
 
 function offlineApi(testCase: EvalCase) {
+  const assistantGenkit = { generate: async () => ({ usage: { inputTokens: 25, outputTokens: 10 } }) };
+
   return {
     defaultDayWorkoutControls, validateDayWorkoutSuggestion, runGenerateDayWorkout, runDailyWorkoutSuggestion,
     createAssistantMcpSession, createAssistantRuntime, createMcpServer, MCP_TRAINING_METRIC_SCHEMA_VERSION,
+    assistantGenkit,
     generateDayWorkoutSuggestion: async (request: { controls: { sport: string } }, context: { adviceOnly?: boolean }) =>
       context.adviceOnly
         ? { kind: 'event-advice', rationale: 'Use a familiar warm-up before the recorded event.' }
@@ -40,6 +44,7 @@ function offlineApi(testCase: EvalCase) {
         },
     generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
       await input.onBillableAttempt();
+      await assistantGenkit.generate();
 
       const call = (name: string, args: Parameters<AssistantModelGenerationInput['tools'][number]['execute']>[0]) => {
         const tool = input.tools.find(entry => entry.name === name);
@@ -60,6 +65,7 @@ function offlineApi(testCase: EvalCase) {
         await call('query_planned_workouts_by_date', { startDate: testCase.date, endDate: testCase.date });
       }
 
+      await assistantGenkit.generate();
       const answer = testCase.numeric ? `${testCase.numeric.value} points.` : 'Review the synthetic evidence.';
 
       return { answer, visualRequest: { chart: null, map: null } };
@@ -82,6 +88,32 @@ describe('offline model evaluation', () => {
     if (['workout-waits-for-sleep', 'workout-existing-coverage', 'workout-authored-rest'].includes(testCase.id)) {
       expect(result).toMatchObject({ workoutAttempts: 0, review: 'not-applicable' });
     }
+  }, 15_000);
+
+  it('counts SDK generations and retains the actual fixture evidence', async () => {
+    const testCase = findCase('assistant-exact-form');
+    const api = offlineApi(testCase);
+    const original = api.assistantGenkit.generate;
+    const result = await runCase(testCase, api);
+
+    expect(result).toMatchObject({
+      verdict: 'pass', modelRounds: 2, meteredAttempts: 2, inputTokens: 50, outputTokens: 20,
+      tools: [
+        { name: 'prepare_training_metrics', ok: true },
+        { name: 'get_training_metric', ok: true, evidence: { payload: { value: -17.25 } } },
+      ],
+    });
+    expect(api.assistantGenkit.generate).toBe(original);
+  }, 15_000);
+
+  it('provides a schema-valid above-range HRV observation', async () => {
+    const testCase = findCase('workout-above-range-hrv');
+    const result = await runCase(testCase, offlineApi(testCase));
+    const range = result.modelEvidence?.evidence.daily.dailyReport.readiness.drivers.hrv.personalRange;
+
+    expect(currentHrvRangeSchema.parse(range)).toMatchObject({
+      tone: 'neutral', currentAverage: 52, normalRange: { min: 36, max: 48 },
+    });
   });
 
   it('keeps first-pass failures visible when the real correction path succeeds', async () => {
@@ -157,7 +189,7 @@ describe('offline model evaluation', () => {
     const result = await runCase(testCase, offlineApi(testCase));
 
     const baseline = { revision: 'a'.repeat(40), model: 'model', fixtureVersion: fixtureCatalog.fixtureVersion,
-      fixtureDigest: reporter.fixtureDigest, rows: [{ ...result, repetition: 1 }] };
+      fixtureDigest: reporter.fixtureDigest, evaluationDigest: reporter.evaluationDigest, rows: [{ ...result, repetition: 1 }] };
 
     const candidate = { ...baseline, revision: 'b'.repeat(40), rows: [
       { ...baseline.rows[0], verdict: 'fail', failures: ['unexpected-workout-state'] },
@@ -171,6 +203,7 @@ describe('offline model evaluation', () => {
       cases: [{ baselineResponse: 'B', candidateFailures: ['unexpected-workout-state'] }],
     });
     expect(() => reporter.compareReports(baseline, { ...candidate, fixtureDigest: 'different' })).toThrow(/fixture catalog/);
+    expect(() => reporter.compareReports(baseline, { ...candidate, evaluationDigest: 'different' })).toThrow(/evaluator/);
     expect(() => reporter.compareReports(baseline, { ...candidate, rows: [...candidate.rows, ...candidate.rows] })).toThrow(/duplicate/);
   });
 });
