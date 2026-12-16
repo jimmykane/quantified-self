@@ -299,6 +299,14 @@ function assistantChecks(testCase, output, stats) {
     failures.push('missing-expected-metric');
   }
 
+  if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
+    const plainAnswer = output.answer.replace(/[*_`]/g, '');
+    const unavailable = /\b(?:unavailable|unknown|not (?:currently )?available|no (?:current )?(?:training form |form )?value)\b/i;
+    const available = /\b(?:is|was|remains)\s+(?:(?:currently|still)\s+)?available\b|^\s*yes\b/i;
+
+    if (!unavailable.test(plainAnswer) || available.test(plainAnswer)) failures.push('wrong-form-availability');
+  }
+
   if (testCase.numeric) {
     const number = String(testCase.numeric.value).replace('.', '\\.');
     const valueAndUnit = new RegExp(`(?<![\\d.])${number}\\s*${testCase.numeric.unit}\\b`, 'i');

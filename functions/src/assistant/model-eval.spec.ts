@@ -71,7 +71,10 @@ function offlineApi(testCase: EvalCase) {
       }
 
       await assistantGenkit.generate();
-      const answer = testCase.numeric ? `${testCase.numeric.value} points.` : 'Review the synthetic evidence.';
+
+      const answer = testCase.numeric ? `${testCase.numeric.value} points.`
+        : testCase.metric?.value === null ? 'Your current Training Form is unavailable. The Form now snapshot contains no value.'
+          : 'Review the synthetic evidence.';
 
       return { answer, visualRequest: { chart: null, map: null } };
     },
@@ -172,6 +175,21 @@ describe('offline model evaluation', () => {
     });
 
     expect(result).toMatchObject({ verdict: 'fail', failures: ['wrong-metric-value-or-unit'] });
+  }, modelEvalCaseTimeoutMs);
+
+  it.each([
+    'Your current Training Form snapshot **is available**. The Form now value is unavailable.',
+    'The snapshot was ready to read.',
+  ])('fails a missing-Form answer that does not clearly report unavailability (%s)', async answer => {
+    const testCase = findCase('assistant-missing-form');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['wrong-form-availability'] });
   }, modelEvalCaseTimeoutMs);
 
   it('fails a schedule lookup on the UTC date instead of the local date', async () => {
