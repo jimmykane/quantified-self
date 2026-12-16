@@ -12,18 +12,21 @@ import { promisify } from 'node:util';
 const runFile = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
 const LOOPBACK = '127.0.0.1';
+const CHROME_STARTUP_TIMEOUT_MS = 30_000;
+const CHROME_STDERR_TAIL_LENGTH = 4096;
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
   '.css': 'text/css',
   '.json': 'application/json',
+  '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };
 
-export async function waitFor(check, description, timeout = 10000) {
+export async function waitFor(check, description, timeout = 10000, signal) {
   const deadline = Date.now() + timeout;
   let cause;
   while (Date.now() < deadline) {
@@ -33,7 +36,7 @@ export async function waitFor(check, description, timeout = 10000) {
     } catch (error) {
       cause = error;
     }
-    await delay(50);
+    await delay(50, undefined, { signal });
   }
   throw new Error(`Timed out waiting for ${description}`, { cause });
 }
@@ -62,7 +65,12 @@ async function findChrome() {
   throw new Error('Chrome or Chromium is required. Set CHROME_BIN to the browser executable.');
 }
 
-function serveBrowserBuild(directory) {
+export function serveBrowserBuild(directory, { appOrigins } = {}) {
+  const policy = appOrigins
+    ? "default-src 'self'; connect-src 'self' " + appOrigins.join(' ')
+      + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;"
+      + " worker-src 'self' blob:; base-uri 'self'; form-action 'self'"
+    : "connect-src 'self'";
   return createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, `http://${LOOPBACK}`).pathname);
@@ -73,10 +81,19 @@ function serveBrowserBuild(directory) {
         return;
       }
 
-      const content = await readFile(file);
+      let document = file;
+      let content;
+      try {
+        content = await readFile(file);
+      } catch (error) {
+        if (!appOrigins || error.code !== 'ENOENT' || extname(pathname) || !request.headers.accept?.includes('text/html')) throw error;
+        // A browser navigation can address an Angular route instead of a static file.
+        document = join(directory, 'index.html');
+        content = await readFile(document);
+      }
       response.writeHead(200, {
-        'Content-Type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream',
-        'Content-Security-Policy': "connect-src 'self'",
+        'Content-Type': CONTENT_TYPES[extname(document)] ?? 'application/octet-stream',
+        'Content-Security-Policy': policy,
       }).end(content);
     } catch {
       response.writeHead(404).end();
@@ -99,10 +116,10 @@ async function connectToPage(debuggerUrl) {
       else receive(result);
     }
     if (method === 'Runtime.exceptionThrown') {
-      errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+      errors.push({ source: 'exception', message: params.exceptionDetails.exception?.description ?? params.exceptionDetails.text });
     }
     if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
-      errors.push(params.args.map(value => value.value ?? value.description).join(' '));
+      errors.push({ source: 'console', message: params.args.map(value => value.value ?? value.description).join(' ') });
     }
   });
 
@@ -193,15 +210,49 @@ export async function cleanupChrome({ browser, stopped, page, server, profile },
   await remove(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 
-async function withChrome(executable, directory, profile, verify) {
-  const server = serveBrowserBuild(directory);
+export async function waitForChromePort(browser, stopped, profile) {
+  const startup = new AbortController();
+  let stderr = '';
+  function collectStderr(chunk) {
+    stderr = (stderr + chunk).slice(-CHROME_STDERR_TAIL_LENGTH);
+  }
+  browser.stderr.setEncoding('utf8');
+  browser.stderr.on('data', collectStderr);
+
+  try {
+    return await Promise.race([
+      waitFor(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0],
+        'Chrome startup', CHROME_STARTUP_TIMEOUT_MS, startup.signal),
+      stopped.then(([code, signal]) => { throw new Error(`Chrome exited during startup (${signal ?? code})`); }),
+    ]);
+  } catch (error) {
+    const diagnostic = stderr.trim();
+    if (!diagnostic) throw error;
+    throw new Error(`${error.message}\nChrome stderr (tail):\n${diagnostic}`, { cause: error });
+  } finally {
+    startup.abort();
+    browser.stderr.removeListener('data', collectStderr);
+    browser.stderr.resume();
+  }
+}
+
+async function withChrome(executable, directory, profile, verify, { appOrigins, signal } = {}) {
+  const server = serveBrowserBuild(directory, { appOrigins });
   let browser;
   let page;
   let stopped;
+  const interrupt = () => {
+    page?.close();
+    browser?.kill('SIGTERM');
+  };
   try {
+    signal?.throwIfAborted();
+    signal?.addEventListener('abort', interrupt, { once: true });
     server.listen(0, LOOPBACK);
     await once(server, 'listening');
-    const url = `http://${LOOPBACK}:${server.address().port}/`;
+    signal?.throwIfAborted();
+    const host = appOrigins ? 'localhost' : LOOPBACK;
+    const url = `http://${host}:${server.address().port}/`;
 
     browser = spawn(executable, [
       '--headless=new',
@@ -211,14 +262,10 @@ async function withChrome(executable, directory, profile, verify) {
       '--no-first-run',
       '--no-default-browser-check',
       'about:blank',
-    ], { stdio: 'ignore' });
+    ], { stdio: ['ignore', 'ignore', 'pipe'] });
     stopped = once(browser, 'exit').catch(error => { throw new Error('Could not launch Chrome', { cause: error }); });
 
-    const startup = Promise.race([
-      waitFor(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0], 'Chrome startup'),
-      stopped.then(([code]) => { throw new Error(`Chrome exited during startup (${code})`); }),
-    ]);
-    const port = await startup;
+    const port = await waitForChromePort(browser, stopped, profile);
     const devtools = `http://${LOOPBACK}:${port}/json`;
     const loadDevTools = async path => {
       const response = await fetch(`${devtools}/${path}`, { signal: AbortSignal.timeout(3000) });
@@ -231,8 +278,15 @@ async function withChrome(executable, directory, profile, verify) {
     const version = (await loadDevTools('version')).Browser;
     await verify({ ...page, url, version });
   } finally {
+    signal?.removeEventListener('abort', interrupt);
     await cleanupChrome({ browser, stopped, page, server, profile });
   }
+}
+
+export async function withBuiltAngularApp(directory, appOrigins, verify, signal) {
+  const executable = await findChrome();
+  const profile = await mkdtemp(join(tmpdir(), 'qs-browser-profile-'));
+  await withChrome(executable, directory, profile, verify, { appOrigins, signal });
 }
 
 export async function withAngularBrowser(entry, selector, verify) {
@@ -271,7 +325,7 @@ export async function withAngularBrowser(entry, selector, verify) {
     const profile = await mkdtemp(join(tmpdir(), 'qs-browser-profile-'));
     await withChrome(executable, join(build, 'browser'), profile, async page => {
       await verify(page);
-      if (page.errors.length) throw new Error(page.errors.join('\n'));
+      if (page.errors.length) throw new Error(page.errors.map(error => error.message).join('\n'));
     });
   } finally {
     await rm(work, { recursive: true, force: true });

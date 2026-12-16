@@ -114,7 +114,7 @@ describe('HomeComponent', () => {
     renderHome();
     const hero = fixture.nativeElement.querySelector('.hero-section') as HTMLElement;
     expect(hero.querySelector('h1')?.textContent).toBe('All your training data. Across your devices. Under your control.');
-    expect(hero.querySelector('.brand-name')?.textContent).toBe('Quantified Self.io');
+    expect(hero.querySelector('.brand-name')?.textContent).toBe('Quantified Self');
     const terrain = fixture.debugElement.query(By.directive(TerrainComponent));
     expect(terrain).toBeTruthy();
     expect(terrain.nativeElement.closest('.hero-content')).toBeTruthy();

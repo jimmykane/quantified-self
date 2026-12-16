@@ -13,7 +13,6 @@ import {
   ENFORCE_APP_CHECK,
   assertEventWriteUserActive,
   EventWriteSkippedForDeletedUserError,
-  hasBasicAccess,
   hasProAccess,
   isFunctionsEmulator,
   setEventDocumentIfUserActive,
@@ -306,9 +305,6 @@ async function verifyAppCheckHeader(appCheckHeader?: string): Promise<void> {
 async function resolveUploadLimitForUser(userID: string): Promise<number | null> {
   if (await hasProAccess(userID)) {
     return null;
-  }
-  if (await hasBasicAccess(userID)) {
-    return USAGE_LIMITS.basic;
   }
   return USAGE_LIMITS.free;
 }

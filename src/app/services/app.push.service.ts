@@ -49,7 +49,7 @@ export class AppPushService {
     && isVapidPublicKey(this.config.webPushPublicKey())
     && isPushOrigin(this.origin(), environment.useFunctionsEmulator === true));
   readonly unavailableReason = signal('');
-  /** Granted-but-unregistered legacy devices may have been explicitly disabled. Offer only in the tray. */
+  /** Granted-but-unregistered legacy devices may have been explicitly disabled. Leave enablement in Settings. */
   readonly canInvite = computed(() => this.state() === 'disabled' && this.canEnable() && this.permissionUnasked());
   readonly canEnable = computed(() => !this.operation() && (this.state() === 'disabled'
     || this.state() === 'unavailable' && this.retryableEnable()) && this.siteAvailable());
@@ -164,7 +164,7 @@ export class AppPushService {
       if (!this.current(owner, epoch)) return;
       this.manager = manager;
       if (!manager) {
-        this.unavailableReason.set(this.retryableEnable() ? 'Your browser’s notification service is not ready. Turn On to retry.'
+        this.unavailableReason.set(this.retryableEnable() ? 'Your browser’s notification service is not ready. Enable this device to retry.'
           : 'Notifications are not available from this site right now.');
         this.state.set('unavailable'); return;
       }
@@ -236,7 +236,7 @@ export class AppPushService {
       if (this.current(owner, epoch)) this.markEnabled(owner);
     } catch { if (this.epoch === epoch) {
       this.unavailableReason.set(this.retryableEnable()
-        ? 'Could not check this device. Turn On to retry.' : 'Could not check notification availability. Retry to check again.');
+        ? 'Could not check this device. Enable this device to retry.' : 'Could not check notification availability. Retry to check again.');
       this.state.set('unavailable');
     } }
   }

@@ -82,23 +82,11 @@ async function getAuth(uid: string): Promise<admin.auth.UserRecord | null> {
 export function authAllowed(user: admin.auth.UserRecord | null): user is admin.auth.UserRecord {
   return !!user && !user.disabled && user.customClaims?.admin !== true && !!user.email;
 }
-function timestampMs(value: unknown): number {
-  if (typeof value === 'number') return value;
-  if (value && typeof (value as { toMillis?: () => number }).toMillis === 'function') return (value as { toMillis: () => number }).toMillis();
-  return 0;
-}
 async function currentPlan(uid: string, tx?: FirebaseFirestore.Transaction): Promise<MarketingPlan> {
   const query = db().collection('customers').doc(uid).collection('subscriptions')
     .where('status', 'in', [...ACTIVE_SUBSCRIPTION_STATUSES]);
   const snapshot = tx ? await tx.get(query) : await query.get();
-  let winner: { created: number; role: MarketingPlan } | null = null;
-  for (const doc of snapshot.docs) {
-    const data = doc.data();
-    if (data.role !== 'basic' && data.role !== 'pro') continue;
-    const created = timestampMs(data.created);
-    if (!winner || created > winner.created) winner = { created, role: data.role };
-  }
-  return winner?.role || 'free';
+  return snapshot.docs.some(doc => doc.data().role === 'pro') ? 'pro' : 'free';
 }
 
 export function makeUnsubscribeToken(uid: string, secret: string): string {
@@ -591,14 +579,7 @@ async function dispatchCampaignsInternal(secret: string, nowProvider: () => Date
             const latestCap = controlDoc.exists ? validDailyCap(controlDoc.get('dailyCap')) : DEFAULT_MARKETING_DAILY_CAP;
             const used = dayDoc.get('used') || 0;
             if (used >= latestCap) return 'capped';
-            let plan: MarketingPlan = 'free';
-            let latestCreated = -Infinity;
-            for (const doc of subscriptions.docs) {
-              const item = doc.data();
-              if ((item.role === 'pro' || item.role === 'basic') && timestampMs(item.created) > latestCreated) {
-                plan = item.role; latestCreated = timestampMs(item.created);
-              }
-            }
+            const plan = subscriptions.docs.some(doc => doc.data().role === 'pro') ? 'pro' : 'free';
             if (!consent.exists || consent.get(ACCEPTED_MARKETING_POLICY_FIELD) !== true || latestGuard.shouldSkip ||
                 !selectedPlan(plan, draft.filters)) {
               tx.update(recipientDoc.ref, { status: 'skipped', skippedReason: 'consent-account-or-plan', skippedAt: now.toISOString() });

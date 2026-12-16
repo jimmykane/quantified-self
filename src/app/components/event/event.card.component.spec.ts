@@ -1,10 +1,13 @@
 import { AppAnalyticsService } from '../../services/app.analytics.service';
+import { RouteProgressService } from '../../services/route-progress.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
+import * as androidWebView from '../../helpers/android-webview.helper';
 import { getUserChartDataTypesToUse } from '../../helpers/app-chart-data-types.helper';
 import { createSwimIntervalFixture } from '../../helpers/event-swim-interval.test-fixtures';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EventCardComponent } from './event.card.component';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppUserService } from '../../services/app.user.service';
@@ -53,6 +56,8 @@ import {
 import { LoggerService } from '../../services/logger.service';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { shouldRenderIntensityZonesChart } from '../../helpers/intensity-zones-chart-data-helper';
+import { AppHapticsService } from '../../services/app.haptics.service';
+import { DetailLoadStatusComponent } from '../loading/detail-load-status.component';
 import { AppEventService } from '../../services/app.event.service';
 import { PerformanceCurveDataService } from '../../services/performance-curve-data.service';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
@@ -251,6 +256,7 @@ describe('EventCardComponent', () => {
         };
 
         await TestBed.configureTestingModule({
+            imports: [DetailLoadStatusComponent],
             declarations: [EventCardComponent],
             providers: [
                 { provide: ActivatedRoute, useValue: mockActivatedRoute },
@@ -264,6 +270,10 @@ describe('EventCardComponent', () => {
                 { provide: Router, useValue: mockRouter },
                 { provide: LoggerService, useValue: mockLoggerService },
                 { provide: AppEventService, useValue: mockEventService },
+                { provide: ShellNavigationEffectsService, useFactory: () => ({
+                    isRestoringWorkspaceDetail: vi.fn().mockReturnValue(true), reportWorkspaceDetail: vi.fn().mockReturnValue(true),
+                }) },
+                { provide: AppHapticsService, useValue: { selection: vi.fn() } },
                 { provide: PerformanceCurveDataService, useValue: mockPerformanceCurveDataService },
                 { provide: AppBenchmarkFlowService, useValue: mockBenchmarkFlowService },
                 { provide: TrainingImpactService, useValue: mockTrainingImpactService },
@@ -278,6 +288,107 @@ describe('EventCardComponent', () => {
         fixture = TestBed.createComponent(EventCardComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+    });
+
+    it('asks for a verified Activity record and reports a deleted restore target without hydrating', () => {
+        fixture.destroy();
+        const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        routeUserID = mockUser.uid;
+        mockActivatedRoute.snapshot.data = { progressiveDetails: true };
+        mockActivatedRoute.paramMap = of(convertToParamMap({ userID: routeUserID, eventID: routeEventID }));
+        mockAuthService.authState$ = of(mockUser);
+        try {
+            mockEventService.attachStreamsToEventWithActivities = vi.fn();
+            fixture = TestBed.createComponent(EventCardComponent);
+            fixture.detectChanges();
+            const options = mockEventService.getEventDetailsLive.mock.lastCall[2];
+            expect(options.waitForServer).toBe(true);
+            options.onEvent(null);
+            liveEventDetailsByRouteKey.get(routeUserID + ':' + routeEventID)!.next(null);
+            const workspace = TestBed.inject(ShellNavigationEffectsService);
+            expect(workspace.reportWorkspaceDetail).toHaveBeenCalledExactlyOnceWith('activities', routeUserID, routeEventID, false);
+            expect(mockEventService.attachStreamsToEventWithActivities).not.toHaveBeenCalled();
+        } finally { native.mockRestore(); }
+    });
+
+    it('opens the private activity summary while the source loads and retries without restarting Firestore', () => {
+        fixture.destroy();
+        routeUserID = mockUser.uid;
+        mockActivatedRoute.snapshot.data = { progressiveDetails: true };
+        mockActivatedRoute.paramMap = of(convertToParamMap({ userID: routeUserID, eventID: routeEventID }));
+        mockAuthService.authState$ = of(mockUser);
+        const source = new Subject<EventInterface>();
+        const record = Object.assign(mockEvent, { name: 'Evening run', getStat: () => null });
+        mockEventService.attachStreamsToEventWithActivities = vi.fn()
+            .mockReturnValueOnce(source).mockReturnValueOnce(of(record));
+        fixture = TestBed.createComponent(EventCardComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+
+        expect(component.privateLoadState()).toBe('record');
+        const progress = TestBed.inject(RouteProgressService);
+        expect(progress.waitingForDestination()).toBe(true);
+        const options = mockEventService.getEventDetailsLive.mock.lastCall[2];
+        options.onEvent(record);
+        liveEventDetailsByRouteKey.get(routeUserID + ':' + routeEventID)!.next(record);
+        fixture.detectChanges();
+
+        expect(component.privateSummary()?.name).toBe('Evening run');
+        expect(component.event()).toBeNull();
+        expect(component.privateLoadState()).toBe('source');
+        expect(progress.waitingForDestination()).toBe(false);
+        expect(mockTrainingImpactService.watch).toHaveBeenCalledWith(mockUser.uid, [record]);
+        const summary = fixture.nativeElement.querySelector('app-event-summary');
+        expect(summary).not.toBeNull();
+        const panel = fixture.nativeElement.querySelector('app-detail-load-status');
+        expect(panel.textContent).toContain('Loading map and charts');
+
+        source.error(new Error('File unavailable'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('app-event-summary')).toBe(summary);
+        expect(fixture.nativeElement.querySelector('app-detail-load-status')).toBe(panel);
+        expect(panel.textContent).toContain('Could not load the activity map and charts');
+        expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
+        panel.querySelector('button').click();
+        expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
+        fixture.detectChanges();
+        expect(component.privateLoadState()).toBe('ready');
+        expect(fixture.nativeElement.querySelector('app-event-summary')).toBe(summary);
+        expect(component.event()?.name).toBe('Evening run');
+        expect(mockEventService.getEventDetailsLive).toHaveBeenCalledTimes(2);
+        expect(mockEventService.attachStreamsToEventWithActivities).toHaveBeenCalledTimes(2);
+        expect(mockEventService.attachStreamsToEventWithActivities.mock.calls[1][6]).toEqual({
+            metadataCacheTtlMs: 0, bypassCachedBytes: true,
+        });
+    });
+
+    it.each([
+        { viewOwner: 'testUser', candidateOwner: 'testUser', candidateID: 'evt1', expected: true },
+        { viewOwner: 'other-owner', candidateOwner: 'other-owner', candidateID: 'evt1', expected: false },
+        { viewOwner: 'testUser', candidateOwner: 'other-owner', candidateID: 'evt1', expected: false },
+        { viewOwner: 'testUser', candidateOwner: 'testUser', candidateID: 'other-event', expected: false },
+    ])('only previews a row from the signed-in owner and matching activity ($viewOwner, $candidateOwner, $candidateID)', ({
+        viewOwner, candidateOwner, candidateID, expected,
+    }) => {
+        fixture.destroy();
+        routeUserID = viewOwner;
+        const preview = createEvent(candidateID, []);
+        mockActivatedRoute.snapshot.data = { progressiveDetails: true };
+        mockActivatedRoute.paramMap = of(convertToParamMap({ userID: routeUserID, eventID: routeEventID }));
+        mockAuthService.authState$ = of(mockUser);
+        mockRouter.currentNavigation = () => ({ extras: { info: { ownerID: candidateOwner, activityPreview: preview } } });
+        fixture = TestBed.createComponent(EventCardComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+
+        expect(component.summaryPreview()).toBe(expected ? preview : null);
+        expect(fixture.nativeElement.querySelector('app-page-header')).toBeNull();
+        liveEventDetailsByRouteKey.get(routeUserID + ':' + routeEventID)!
+            .error(Object.assign(new Error('Permission denied'), { code: 'permission-denied' }));
+        fixture.detectChanges();
+        expect(component.summaryPreview()).toBeNull();
+        expect(TestBed.inject(RouteProgressService).waitingForDestination()).toBe(false);
+        expect(fixture.nativeElement.textContent).toContain('This activity is unavailable.');
     });
 
     it('counts a loaded owned result once per view and excludes shared or incomplete recordings', () => {
@@ -824,6 +935,16 @@ describe('EventCardComponent', () => {
         }));
     });
 
+    it('does not repopulate a revoked public Activity from an existing local live listener', () => {
+        const activity = createEvent('evt1', [createActivity('act1')], 'Former public Activity');
+        routeData$.next({ event: { event: activity, user: mockUser, publicShare: true, shareKind: 'event' } as any });
+        routeData$.next({ event: { event: null, user: mockUser, publicShare: true, shareKind: 'event', loadError: 'unavailable' } as any });
+        liveEventDetailsByRouteKey.get('testUser:evt1')?.next(activity);
+        expect(component.event()).toBeNull();
+        expect(component.loadError()).toBe('unavailable');
+        expect(mockEventService.getEventActivitiesAndSomeStreams).not.toHaveBeenCalled();
+    });
+
     it('should keep anonymous public shares read-only while using fallback display settings', () => {
         const publicEvent = createEvent('evt1', [createActivity('act-public')], 'Public Shared Event');
         routeUserID = 'ownerUser';
@@ -887,6 +1008,7 @@ describe('EventCardComponent', () => {
             expect.objectContaining({ uid: 'ownerUser' }),
             'evt1',
             expect.arrayContaining([DataIBI.type]),
+            { requirePublic: true },
         );
     });
 

@@ -8,9 +8,9 @@ export interface PlanFeature {
     highlight?: boolean;
 }
 
-export function buildPlanFeatures(role: StripeRole, dailyWorkoutBenefit?: string): PlanFeature[] {
+export function buildPlanFeatures(role: Exclude<StripeRole, 'basic'>, dailyWorkoutBenefit?: string): PlanFeature[] {
     const standardIcon = role === 'pro' ? 'check_circle' : 'check';
-    const standardIconClass = role === 'free' ? 'free-feature-icon' : role === 'basic' ? 'qs-color-accent' : 'qs-color-primary';
+    const standardIconClass = role === 'free' ? 'free-feature-icon' : 'qs-color-primary';
     const baseFeatures: PlanFeature[] = [
         {
             icon: standardIcon,
@@ -22,7 +22,6 @@ export function buildPlanFeatures(role: StripeRole, dailyWorkoutBenefit?: string
             icon: standardIcon,
             iconClass: standardIconClass,
             label: getRouteLimitLabel(role),
-            highlight: role === 'basic',
         },
         {
             icon: standardIcon,
@@ -45,15 +44,6 @@ export function buildPlanFeatures(role: StripeRole, dailyWorkoutBenefit?: string
         ];
     }
 
-    if (role === 'basic') {
-        return [
-            ...baseFeatures,
-            { icon: standardIcon, iconClass: standardIconClass, label: 'Manual uploads', highlight: false },
-            { icon: standardIcon, iconClass: standardIconClass, label: getAssistantLimitLabel(role), highlight: true },
-            { icon: 'favorite', iconClass: 'qs-color-primary', label: 'Supports independent, privacy-first development' },
-        ];
-    }
-
     return [
         ...baseFeatures,
         { icon: standardIcon, iconClass: standardIconClass, label: 'Automatic activity imports from your watch', highlight: true },
@@ -65,17 +55,17 @@ export function buildPlanFeatures(role: StripeRole, dailyWorkoutBenefit?: string
     ];
 }
 
-function getActivityLimitLabel(role: StripeRole): string {
+function getActivityLimitLabel(role: Exclude<StripeRole, 'basic'>): string {
     const limit = getUsageLimitForRole(role);
     return limit === null ? 'Unlimited activities' : `Up to ${limit} activities`;
 }
 
-function getRouteLimitLabel(role: StripeRole): string {
+function getRouteLimitLabel(role: Exclude<StripeRole, 'basic'>): string {
     const limit = getRouteUsageLimitForRole(role);
     return limit === null ? 'Unlimited saved routes' : `Up to ${limit} saved routes`;
 }
 
-function getAssistantLimitLabel(role: StripeRole): string {
+function getAssistantLimitLabel(role: Exclude<StripeRole, 'basic'>): string {
     const limit = getAssistantRequestLimitForRole(role);
     if (limit <= 0) {
         return 'Assistant not included';

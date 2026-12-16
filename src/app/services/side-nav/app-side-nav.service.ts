@@ -6,10 +6,10 @@ import { MatSidenav } from '@angular/material/sidenav';
 })
 export class AppSideNavService {
 
-  private sidenav: MatSidenav;
+  private sidenav: MatSidenav | undefined;
 
 
-  public setSidenav(sidenav: MatSidenav) {
+  public setSidenav(sidenav: MatSidenav | undefined) {
     this.sidenav = sidenav;
   }
 
@@ -20,6 +20,12 @@ export class AppSideNavService {
 
   public close() {
     return this.sidenav?.close();
+  }
+
+  closeIfOpen(): boolean {
+    if (!this.sidenav?.opened) return false;
+    void this.sidenav.close();
+    return true;
   }
 
   public toggle(): void {

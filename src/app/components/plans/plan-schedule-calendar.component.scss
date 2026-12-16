@@ -12,13 +12,13 @@
 .calendar-navigation-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .calendar-navigation {
   justify-content: space-between;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .calendar-navigation h3 {
@@ -49,7 +49,7 @@
 .calendar-weekdays span {
   position: relative;
   min-width: 0;
-  padding-block: 8px;
+  padding-block: var(--space-2);
 }
 
 .calendar-weekday--weekend {
@@ -115,10 +115,10 @@
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: var(--space-0-5);
   width: 100%;
   min-height: 48px;
-  padding: 12px 8px;
+  padding: var(--space-3) var(--space-2);
   border: 0;
   background: transparent;
   color: inherit;
@@ -153,7 +153,7 @@
 .calendar-day-count {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   font: var(--mat-sys-label-small);
 }
 
@@ -166,12 +166,12 @@
 
 .calendar-boundary {
   display: block;
-  padding: 0 6px 4px;
+  padding: 0 6px var(--space-1);
   color: var(--plan-calendar-color);
   font: var(--mat-sys-label-small);
   overflow-wrap: anywhere;
 }
-.calendar-phase { padding: 2px 4px; color: var(--mat-sys-on-surface); background: color-mix(in srgb, var(--phase-color) 18%, transparent); font: var(--mat-sys-label-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-phase { padding: var(--space-0-5) var(--space-1); color: var(--mat-sys-on-surface); background: color-mix(in srgb, var(--phase-color) 18%, transparent); font: var(--mat-sys-label-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-phase--boundary { border-block-start: 2px solid var(--phase-color); }
 
 .calendar-workouts {
@@ -206,13 +206,13 @@
 .calendar-hint {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
 }
 
 @container (max-width: 540px) {
   .plan-calendar { --plan-calendar-weekend-tint: 2%; }
   .calendar-day { min-height: 52px; }
-  .calendar-date { flex-direction: column; align-items: center; justify-content: flex-start; padding: 8px 2px; }
+  .calendar-date { flex-direction: column; align-items: center; justify-content: flex-start; padding: var(--space-2) var(--space-0-5); }
   .calendar-workouts { display: none; }
-  .calendar-boundary { font: var(--mat-sys-label-small); padding-inline: 2px; text-align: center; }
+  .calendar-boundary { font: var(--mat-sys-label-small); padding-inline: var(--space-0-5); text-align: center; }
 }

@@ -10,6 +10,7 @@ import { SummaryPrimaryInfoMetric } from '../summary-primary-info/summary-primar
 })
 export class HeroMetricsComponent {
     @Input() metrics: SummaryPrimaryInfoMetric[] = [];
+    @Input() hideMissing = false;
 
     get isEmpty(): boolean {
         return this.metrics.length === 0 || this.metrics.every(m => !m.value || m.value === '--');

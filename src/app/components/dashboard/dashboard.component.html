@@ -1,5 +1,18 @@
 <section class="component-container qs-workspace-page">
-  <app-loading-overlay [isLoading]="!isInitialized" [showSkeleton]="false" height="auto">
+    @if (canRefreshDashboard) {
+    <div class="dashboard-refresh-feedback">
+      <div role="status" aria-atomic="true" [class.cdk-visually-hidden]="dashboardRefresh.state().status === 'fresh' || !refreshMessage()">
+        @if (dashboardRefresh.state().status === 'pending') {
+          <mat-spinner [diameter]="16" aria-hidden="true"></mat-spinner>
+          <mat-icon class="dashboard-refresh-static" aria-hidden="true">sync</mat-icon>
+        }
+        <span>{{ refreshMessage() }}</span>
+      </div>
+      @if (showRefreshRetry()) {
+        <button mat-button type="button" aria-label="Retry Dashboard refresh" (click)="refreshDashboard()">Retry</button>
+      }
+    </div>
+    }
     <div class="dashboard-content">
       @if (user && (!targetUser || targetUser.uid === user.uid)) {
       <app-history-import-cards [ownerUid]="user.uid" placement="dashboard" />
@@ -68,19 +81,27 @@
       @if (user && (!targetUser || targetUser.uid === user.uid) && hasActivityServiceConnection === true
         && !showNoActivityDashboardState && dashboardActionPrompts.length === 0
         && user.settings?.appSettings?.unitSetupCompleted !== false) {
-        <app-notification-offer placement="dashboard" [ownerUid]="user.uid" />
+        <app-notification-offer [ownerUid]="user.uid" />
       }
 
       @if (user) {
       <app-summaries [isLoading]="isLoading" [user]="user" [showActions]="!targetUser || targetUser.uid === user.uid"
-        [eventUser]="targetUser || user" [focusReadiness]="(route.queryParamMap | async)?.get('focus') === 'readiness'">
+        [eventUser]="targetUser || user" [focusReadiness]="(route.queryParamMap | async)?.get('focus') === 'readiness'"
+        [dashboardRefreshAvailable]="canRefreshDashboard" [dashboardRefreshing]="dashboardRefresh.state().status === 'pending'"
+        (refreshDashboard)="refreshDashboard()">
       </app-summaries>
       }
 
       @if (user) {
-      <app-event-table [hideGeneratedNames]="true" [targetUser]="targetUser" [isLoading]="isLoading" [user]="user"
+      <app-event-table data-dashboard-no-pull [restoreListOnBack]="true" [hasLoadError]="activityLoadError" [hideGeneratedNames]="true" [targetUser]="targetUser" [isLoading]="isLoading" [user]="user"
         [emptyMessage]="eventTableEmptyMessage" [emptyHint]="eventTableEmptyHint"
         [showActions]="!targetUser || targetUser.uid === user.uid" [events]="events">
+        @if (activityLoadError) {
+        <div event-table-load-error class="dashboard-activity-error" role="alert">
+          <p>Could not load Dashboard activities.</p>
+          <button mat-stroked-button type="button" (click)="retryActivities()">Retry</button>
+        </div>
+        }
         <app-event-search #eventTableSearch event-table-filters class="table-toolbar-layout compact-filter-layout"
           [isLoading]="isLoading || isSavingEventTableFilters" [compact]="true" [dateSelection]="eventTableFilters"
           [dateContext]="eventTableDateContext" [startOfTheWeek]="startOfTheWeek"
@@ -99,5 +120,4 @@
       </app-event-table>
       }
     </div>
-  </app-loading-overlay>
 </section>

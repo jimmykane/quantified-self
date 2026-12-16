@@ -34,6 +34,8 @@ function healthReading(metricId: 'steps' | 'body_weight', value: number) {
   }, { sourceRecordsComplete: true, samplesComplete: true });
 }
 
+import { DashboardRefresh } from '../components/dashboard/dashboard-refresh';
+
 describe('Today optional data', () => {
   const users = { user: signal<AppUserInterface | null>(null) };
   const calendar = { watchSummaryEvents: vi.fn() };
@@ -66,6 +68,27 @@ describe('Today optional data', () => {
     users.user.set({ ...user, uid: 'other' }); service.connect(user, settings(['activities']), '2026-11-09');
     expect(stream.observed).toBe(false); expect(service.metrics()).toEqual({});
   });
+  it('refreshes the saved activity and Health evidence without clearing the current metrics', async () => {
+    const refresh = new DashboardRefresh();
+    refresh.setOwner(user.uid);
+    TestBed.configureTestingModule({ providers: [{ provide: DashboardRefresh, useValue: refresh }] });
+    const service = TestBed.inject(DashboardTodayDataService);
+    health.loadLatestMeasurement.mockResolvedValueOnce({ results: [healthReading('body_weight', 70)], complete: true });
+    service.connect(user, settings(['activities', 'weight']), '2026-11-09');
+    await vi.waitFor(() => expect(service.metrics().weight?.status).toBe('ready'));
+    const previous = service.metrics().weight;
+    let finish!: (value: { results: ReturnType<typeof healthReading>[]; complete: boolean }) => void;
+    health.loadLatestMeasurement.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const run = refresh.start();
+    expect(service.metrics().weight).toBe(previous);
+    expect(calendar.watchSummaryEvents.mock.calls[1]).toEqual(calendar.watchSummaryEvents.mock.calls[0]);
+    expect(health.loadLatestMeasurement).toHaveBeenLastCalledWith(user.uid, null, expect.any(AbortSignal), true);
+    finish({ results: [healthReading('body_weight', 71)], complete: true });
+    await run;
+    expect(service.metrics().weight.value).not.toBe(previous.value);
+    expect(refresh.state().status).toBe('fresh');
+  });
+
   it('distinguishes a missing pinned weight source from a failed read', async () => {
     user.settings.appSettings.healthWorkspace = { metricSources: { body_weight: 'missing-source' } } as never;
     const service = TestBed.inject(DashboardTodayDataService);
@@ -78,6 +101,22 @@ describe('Today optional data', () => {
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
     expect(service.metrics().weight).toMatchObject({ status: 'error', detail: 'Unable to load weight' });
   });
+  it('lets an initial Health read finish when an overlapping manual refresh fails', async () => {
+    const refresh = new DashboardRefresh();
+    refresh.setOwner(user.uid);
+    TestBed.configureTestingModule({ providers: [{ provide: DashboardRefresh, useValue: refresh }] });
+    const service = TestBed.inject(DashboardTodayDataService);
+    let finish!: (value: { results: ReturnType<typeof healthReading>[]; complete: boolean }) => void;
+    health.loadLatestMeasurement.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+      .mockRejectedValueOnce(new Error('Server unavailable'));
+
+    service.connect(user, settings(['weight']), '2026-11-09');
+    await refresh.start();
+    expect(refresh.state().status).toBe('partial');
+    finish({ results: [healthReading('body_weight', 70)], complete: true });
+    await vi.waitFor(() => expect(service.metrics().weight?.status).toBe('ready'));
+  });
+
   it('ignores an old Health result after the configured metric is removed', async () => {
     let resolve!: (value: { results: []; complete: boolean }) => void;
     health.loadLatestMeasurement.mockReturnValue(new Promise(done => { resolve = done; }));

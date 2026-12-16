@@ -117,19 +117,18 @@ describe('PaymentSuccessComponent', () => {
         expect(fixture.nativeElement.textContent).toContain('Welcome to Pro!');
     });
 
-    it('recovers from a token-refresh failure and gives Basic members a Dashboard action', async () => {
+    it('recovers from a token-refresh failure and gives Pro members a Connections action', async () => {
         vi.useFakeTimers();
         authUser.getIdTokenResult.mockRejectedValueOnce(new Error('offline'))
-            .mockResolvedValue({ claims: { stripeRole: 'basic' } });
-        paymentService.getUserSubscriptions.mockReturnValue(of([{ id: 'sub_basic', role: 'basic', status: 'active' }]));
+            .mockResolvedValue({ claims: { stripeRole: 'pro' } });
+        paymentService.getUserSubscriptions.mockReturnValue(of([{ id: 'sub_pro', role: 'pro', status: 'active' }]));
         render();
         await vi.advanceTimersByTimeAsync(0);
         expect(authUser.getIdTokenResult).toHaveBeenCalledTimes(1);
         await vi.advanceTimersByTimeAsync(2000);
         fixture.detectChanges();
-        expect(fixture.nativeElement.textContent).toContain('Basic membership confirmed');
-        expect(fixture.nativeElement.querySelector('button[mat-flat-button]').textContent).toContain('Go to Dashboard');
-        expect(fixture.nativeElement.textContent).not.toContain('Open Connections');
+        expect(fixture.nativeElement.textContent).toContain('Welcome to Pro!');
+        expect(fixture.nativeElement.querySelector('button[mat-flat-button]').textContent).toContain('Open Connections');
     });
 
     it('stops after ten unconfirmed checks and offers recovery without asserting payment success', async () => {
@@ -254,8 +253,6 @@ describe('PaymentSuccessComponent', () => {
     it.each([
         { role: 'pro', action: 0, destination: '/services' },
         { role: 'pro', action: 1, destination: '/subscriptions' },
-        { role: 'basic', action: 0, destination: '/dashboard' },
-        { role: 'basic', action: 1, destination: '/subscriptions' },
         { role: null, action: 0, destination: '/subscriptions' },
         { role: null, action: 1, destination: '/help#plans-and-billing' },
     ])('navigates $role action $action to $destination with one shell-owned haptic', async ({ role, action, destination }) => {
@@ -276,7 +273,8 @@ describe('PaymentSuccessComponent', () => {
         expect(haptics.selection).toHaveBeenCalledTimes(1);
     });
 
-    it.each(['basic', 'pro'])('returns confirmed %s checkout to the saved onboarding destination', async role => {
+    it('returns a confirmed Pro checkout to the saved onboarding destination', async () => {
+        const role = 'pro';
         authUser.getIdTokenResult.mockResolvedValue({ claims: { stripeRole: role } });
         paymentService.getUserSubscriptions.mockReturnValue(of([{ id: 'sub_ready', role, status: 'active' }]));
         const resume = '/onboarding?start=upload&returnUrl=%2Fmcp%2Fauthorize&request_id=request_123';
@@ -312,15 +310,14 @@ describe('PaymentSuccessComponent', () => {
         expect(TestBed.inject(Router).url).toBe('/services?setup=sync');
     });
 
-    it('does not send Basic checkout to sync even if its URL requests sync', async () => {
+    it('does not confirm a stale Basic claim as paid access', async () => {
+        vi.useFakeTimers();
         authUser.getIdTokenResult.mockResolvedValue({ claims: { stripeRole: 'basic' } });
-        paymentService.getUserSubscriptions.mockReturnValue(of([{ id: 'sub_basic', role: 'basic', status: 'active' }]));
-        const harness = await RouterTestingHarness.create('/payment/success?setup=sync');
-        await harness.fixture.whenStable();
-        harness.detectChanges();
-        (harness.routeNativeElement!.querySelector('button[mat-flat-button]') as HTMLButtonElement).click();
-        await harness.fixture.whenStable();
-        expect(TestBed.inject(Router).url).toBe('/dashboard');
+        render();
+        await vi.advanceTimersByTimeAsync(18_000);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Membership still syncing');
+        expect(fixture.nativeElement.textContent).not.toContain('Open Connections');
     });
 
     it('ignores an external onboarding destination', async () => {

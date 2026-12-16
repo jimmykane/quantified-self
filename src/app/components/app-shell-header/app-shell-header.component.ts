@@ -36,7 +36,7 @@ export class AppShellHeaderComponent {
   }
   set isHandset(value: boolean) {
     this._isHandset = value;
-    this.dashboardHeaderUploadInputs.set({ isHandset: value });
+    if (!value && this._showUploadActivities) this.loadDashboardHeaderUpload();
   }
   @Input()
   get showUploadActivities(): boolean {
@@ -44,15 +44,16 @@ export class AppShellHeaderComponent {
   }
   set showUploadActivities(value: boolean) {
     this._showUploadActivities = value;
-    if (value) {
+    if (value && !this._isHandset) {
       this.loadDashboardHeaderUpload();
     }
   }
   @Input() isAdminUser = false;
+  readonly sidenavOpen = input(false);
   readonly unreadWhatsNewCount = input(0);
   readonly isUpdateAvailable = input(false);
-  readonly notificationsLabel = computed(() => [
-    'View updates and notification settings',
+  readonly updatesLabel = computed(() => [
+    'View updates',
     this.unreadWhatsNewCount() > 0 ? 'Unread release notes' : '',
     this.isUpdateAvailable() ? 'App update available. Reload to update' : '',
   ].filter(Boolean).join('. '));
@@ -67,7 +68,6 @@ export class AppShellHeaderComponent {
 
   readonly dashboardHeaderUploadComponent = signal<Type<unknown> | null>(null);
   readonly historyImportComponent = signal<Type<unknown> | null>(null);
-  readonly dashboardHeaderUploadInputs = signal<Record<string, unknown>>({ isHandset: false });
 
   constructor() {
     afterNextRender(() => {
@@ -85,7 +85,7 @@ export class AppShellHeaderComponent {
     });
   }
 
-  openNotifications(): void {
+  openUpdates(): void {
     this.haptics.selection();
     this.whatsNewClick.emit();
   }

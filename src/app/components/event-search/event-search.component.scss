@@ -18,22 +18,22 @@ mat-icon {
 form {
   position: relative;
   /* height: 100%;  -- Removed to let content dictate height naturally */
-  /* padding: 8px 0; -- Removed to reduce vertical height, parent handles spacing */
+  /* padding: var(--space-2) 0; -- Removed to reduce vertical height, parent handles spacing */
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 /* Preserve form spacing after moving loading state into app-loading-overlay */
 app-loading-overlay.search-overlay {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 /* Ensure Search Button aligns well */
 .search-button {
-  min-height: 48px;
+  min-height: var(--qs-tap-min);
   /* border: 0; -- Default material button has no border usually, keeping safety if needed but prefer standard */
 }
 
@@ -43,7 +43,7 @@ app-loading-overlay.search-overlay {
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: var(--space-5);
   margin-top: 0;
 }
 
@@ -51,20 +51,20 @@ app-loading-overlay.search-overlay {
 mat-button-toggle-group {
   border: 1px solid var(--mat-sys-outline-variant) !important;
   background: var(--mat-sys-surface-container-low) !important;
-  border-radius: 16px !important;
-  padding: 4px !important;
+  border-radius: var(--radius-lg) !important;
+  padding: var(--space-1) !important;
   /* overflow: hidden; Removed to allow scale transform to be fully visible */
   height: auto !important;
-  gap: 4px;
+  gap: var(--space-1);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
 mat-button-toggle {
   border: none !important;
-  border-radius: 12px !important;
+  border-radius: var(--radius-md) !important;
   background: transparent !important;
   color: var(--mat-sys-on-surface-variant) !important;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transition: all 0.3s var(--motion-easing-standard) !important;
   min-width: 80px;
 }
 
@@ -114,7 +114,7 @@ mat-button-toggle:active {
 /* Ensure label content is centered and clean */
 ::ng-deep .mat-button-toggle-label-content {
   line-height: 36px !important;
-  padding: 0 16px !important;
+  padding: 0 var(--space-4) !important;
   font-size: 0.9rem !important;
   font-weight: 500 !important;
 }
@@ -123,14 +123,14 @@ mat-button-toggle:active {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .merge-toggle-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .merge-toggle-hint {
@@ -147,7 +147,7 @@ mat-button-toggle:active {
 }
 
 :host(.compact-filter-layout) form {
-  gap: 8px;
+  gap: var(--space-2);
   height: auto;
   min-height: 0;
 }
@@ -164,7 +164,7 @@ mat-button-toggle:active {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   display: flex;
   height: auto !important;
   min-height: 0;
@@ -173,7 +173,7 @@ mat-button-toggle:active {
 :host(.compact-filter-layout) .filters-row {
   align-items: flex-start;
   flex: 0 1 auto;
-  gap: 8px;
+  gap: var(--space-2);
   margin-bottom: 0;
 }
 
@@ -215,8 +215,8 @@ mat-button-toggle:active {
   max-width: 100%;
   border-radius: 10px !important;
   box-shadow: none;
-  gap: 2px;
-  padding: 2px !important;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5) !important;
 }
 
 :host(.compact-filter-layout) mat-button-toggle {
@@ -263,7 +263,7 @@ mat-button-toggle:active {
 /* Tablet: Reduce gap and padding to prevent overflow */
 @include bp.handset-or-tablet-portrait {
   .button-groups {
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   mat-button-toggle-group {
@@ -282,7 +282,7 @@ mat-button-toggle:active {
   .button-groups {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   mat-button-toggle-group {

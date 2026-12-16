@@ -9,6 +9,7 @@ import {
   EventEmitter,
   Injectable,
   Input,
+  Injector,
   OnChanges,
   OnDestroy,
   OnInit,
@@ -21,6 +22,7 @@ import {
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { AppBreakpoints } from '../../constants/breakpoints';
 import { AppColors } from '../../services/color/app.colors';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { AppEventService } from '../../services/app.event.service';
 import { Router } from '@angular/router';
 import { MatCard } from '@angular/material/card';
@@ -131,6 +133,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   @Input() filterContext = '';
   @Input() preserveSearchOnFilterChange = false;
   @Input() hideGeneratedNames = false;
+  @Input() restoreListOnBack = false;
   @Input() emptyMessage = 'No activities to show';
   @Input() emptyHint = '';
   @Input() hasLoadError = false;
@@ -177,6 +180,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   displayedColumns: string[] = [];
   readonly loadingRows = [null, null, null, null];
   private readonly mutationLoading = signal(false);
+  private readonly historyInjector = inject(Injector);
+  private navigationHistory?: ShellNavigationEffectsService;
+  private detachHistory?: () => void;
+  private historySubscription?: Subscription;
+  private restoredViewID?: number;
   private pendingLoadingInputs = false;
   private pendingFilterContextReset = false;
   private pendingTableFilter = false;
@@ -207,6 +215,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     // Local actions must never complete the parent's history request. Settle
     // deferred filters without restarting any read or changing its loading input.
     this.settleDeferredFilters();
+    this.restoreHistoryView();
     this.updateSportTotals();
   }
 
@@ -392,6 +401,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.pendingFilterContextReset = true;
     }
     this.settleDeferredFilters();
+    this.restoreHistoryView();
     this.updateSportTotals();
     if (simpleChanges.user || simpleChanges.targetUser || simpleChanges.presentation
       || (this.pendingTagCatalog && !this.tableIsLoading)) {
@@ -507,11 +517,61 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         });
       }
     });
+    if (this.restoreListOnBack) {
+      this.navigationHistory = this.historyInjector.get(ShellNavigationEffectsService);
+      this.detachHistory = this.navigationHistory.registerHistoryState(() => this.user ? {
+        eventTable: {
+          search: this.searchTerm,
+          page: this.paginator.pageIndex,
+          tags: [...this.tagFilters],
+          untagged: this.untaggedFilter,
+        },
+      } : {});
+      this.historySubscription = this.navigationHistory.navigationEnd$.subscribe(() => {
+        // Query-param updates on a reused list may still be waiting for change detection.
+        queueMicrotask(() => this.restoreHistoryView());
+      });
+    }
     if (this.events && !this.tableIsLoading) {
       this.processChanges('after_view_init');
     } else {
       this.pendingLoadingInputs = true;
     }
+    this.restoreHistoryView();
+  }
+
+  private restoreHistoryView(): void {
+    const history = this.navigationHistory;
+    const id = history?.restoredNavigationId;
+    if (id === undefined || id === this.restoredViewID || !this.user || this.tableIsLoading) return;
+    const saved = history.getRestoredListState('eventTable', this.user.uid);
+    if (!saved) return;
+
+    this.restoredViewID = id;
+    this.searchTerm = saved.search;
+    this.tagFilters = [...saved.tags];
+    this.untaggedFilter = saved.untagged;
+    this.applyTableFilter();
+    this.changeDetector.markForCheck();
+    // Material updates and clamps the paginator in a microtask when its rows or filter change.
+    queueMicrotask(() => {
+      if (this.navigationHistory !== history || history.restoredNavigationId !== id) return;
+      const length = this.data.filteredData.length;
+      const nextPage = Math.min(saved.page, Math.max(0, Math.ceil(length / this.paginator.pageSize) - 1));
+      this.changePageSilently(() => {
+        const previousPageIndex = this.paginator.pageIndex;
+        this.paginator.pageIndex = nextPage;
+        this.paginator.page.emit({ pageIndex: nextPage, previousPageIndex, pageSize: this.paginator.pageSize, length });
+      });
+      this.changeDetector.markForCheck();
+      history.markListReady();
+    });
+  }
+
+  activityHistoryPath(event: EventRead): string | null {
+    if (!this.restoreListOnBack || !event || !this.user) return null;
+    const id = event.getID();
+    return id ? '/user/' + encodeURIComponent((this.targetUser || this.user).uid) + '/event/' + encodeURIComponent(id) : null;
   }
 
   checkBoxClick(row) {
@@ -1515,6 +1575,9 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   }
 
   ngOnDestroy() {
+    this.detachHistory?.();
+    this.historySubscription?.unsubscribe();
+    this.navigationHistory = undefined;
     this.destroyed = true;
     this.tagCatalogRequestVersion += 1;
     this.unsubscribeFromAll();

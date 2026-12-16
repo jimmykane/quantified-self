@@ -74,6 +74,7 @@ export class AppRemoteConfigService {
 
     readonly webPushEnabled = signal(false);
     readonly androidPushEnabled = signal(false);
+    readonly androidActivitySyncEnabled = signal(false);
     readonly webPushActivitySyncEnabled = signal(false);
     readonly webPushHistoryEnabled = signal(false);
     readonly webPushDeliveryEnabled = signal(false);
@@ -126,6 +127,7 @@ export class AppRemoteConfigService {
                 const notificationsEnabled = getString(this.remoteConfig, 'web_push_enabled') === 'true';
                 this.webPushEnabled.set(!isAndroidBeta && notificationsEnabled);
                 this.androidPushEnabled.set(isAndroidBeta && notificationsEnabled);
+                this.androidActivitySyncEnabled.set(this.androidPushEnabled() && getString(this.remoteConfig, 'android_push_activity_sync_enabled') === 'true');
                 this.webPushActivitySyncEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_activity_sync_enabled') === 'true');
                 this.webPushHistoryEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_history_import_enabled') === 'true');
                 this.webPushDeliveryEnabled.set(!isAndroidBeta && getString(this.remoteConfig, 'web_push_activity_delivery_enabled') === 'true');
@@ -133,6 +135,7 @@ export class AppRemoteConfigService {
             } catch {
                 this.webPushEnabled.set(false);
                 this.androidPushEnabled.set(false);
+                this.androidActivitySyncEnabled.set(false);
                 this.webPushActivitySyncEnabled.set(false);
                 this.webPushHistoryEnabled.set(false);
                 this.webPushDeliveryEnabled.set(false);

@@ -4,11 +4,11 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--warn-color, #f44336);
+    color: var(--mat-sys-error);
     padding-top: 8px;
 
     .warning-icon {
-        color: var(--warn-color, #f44336);
+        color: var(--mat-sys-error);
     }
 }
 
@@ -54,7 +54,7 @@ mat-dialog-content {
 }
 
 .warning-text {
-    background: rgba(244, 67, 54, 0.1);
+    background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
     padding: 12px;
     border-radius: 6px;
     font-size: 13px;

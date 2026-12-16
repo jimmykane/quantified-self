@@ -1,5 +1,6 @@
+import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import { isAndroidBeta } from 'app/firebase/android-beta';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EventInterface } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -24,6 +25,7 @@ import { getAssistantRequestLimitForRole } from '@shared/limits';
 })
 export class SideNavComponent {
   readonly androidBeta = isAndroidBeta;
+  readonly showAdminLink = input(false);
 
   public events: EventInterface[] = [];
   public appVersion = environment.appVersion;
@@ -50,10 +52,6 @@ export class SideNavComponent {
     return this.userService.isProSignal();
   }
 
-  get isBasicUser(): boolean {
-    return this.userService.isBasicSignal();
-  }
-
   get hasPaidAccess(): boolean {
     return this.userService.hasPaidAccessSignal();
   }
@@ -74,7 +72,7 @@ export class SideNavComponent {
 
     const stripeRole = `${(currentUser as any).stripeRole || 'free'}`;
     try {
-      return getAssistantRequestLimitForRole(stripeRole) > 0;
+      return getAssistantRequestLimitForRole(withoutRetiredBasicRole(stripeRole)) > 0;
     } catch {
       return this.hasPaidAccess;
     }

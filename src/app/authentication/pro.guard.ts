@@ -80,7 +80,7 @@ class PermissionsService {
 
             // If they have any level of paid access, they are always allowed
             if (hasPaidAccess) {
-                this.logger.log('[PaidGuard] Access GRANTED (Pro/Basic/Grace)');
+                this.logger.log('[PaidGuard] Access GRANTED (Pro/Grace)');
                 return true;
             }
 

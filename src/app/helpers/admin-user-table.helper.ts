@@ -1,4 +1,5 @@
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import dayjs from 'dayjs';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
 import type { AdminUser } from '../services/admin.service';
@@ -31,12 +32,12 @@ export function buildAdminUserTableRows(users: readonly AdminUser[], locale: str
     const normalizedLocale = normalizeDayjsLocale(locale);
     return users.map(user => {
         const subscriptionState = subscriptionHistoryState(user);
-        const role = user.customClaims?.stripeRole || 'free';
+        const role = withoutRetiredBasicRole(user.customClaims?.stripeRole || 'free');
         const isAdmin = user.customClaims?.admin === true;
         const subscriptionStatus = user.subscription?.status?.toLowerCase();
         const isSubscriptionGiftEligible = !isAdmin
             && !user.disabled
-            && (role === 'basic' || role === 'pro')
+            && role === 'pro'
             && (subscriptionStatus === 'active' || subscriptionStatus === 'trialing');
         return {
             user,

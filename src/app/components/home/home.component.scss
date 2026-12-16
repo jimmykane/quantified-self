@@ -147,7 +147,7 @@
   // Above-fold copy stays visible from the prerendered first paint.
   [appHomeReveal].home-reveal-visible { animation: homeFadeInUp 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
   [appHomeReveal].home-reveal-visible:focus-within { animation: none; }
-  .brand-badge, .landing-page a { transition: transform 0.2s ease; }
+  .brand-badge, .landing-page a { transition: transform var(--motion-duration-medium) ease; }
   @media (hover: hover) and (pointer: fine) {
     .brand-badge:hover { transform: scale(1.05); }
     .landing-page a:hover { transform: translateY(-2px); }
@@ -283,7 +283,7 @@
   top: 50%;
   width: 12px;
   height: 12px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: radial-gradient(circle, var(--hero-flow-color) 0 2.5px, color-mix(in srgb, var(--hero-flow-color) 26%, transparent) 3px 5px, transparent 6px);
   box-shadow: 0 0 10px color-mix(in srgb, var(--hero-flow-color) 14%, transparent);
   transform: translate(-50%, -50%);

@@ -19,6 +19,7 @@
         <li><a routerLink="/features/activity-map">Activity map</a></li>
         <li><a routerLink="/features/supported-activities">Supported activity types</a></li>
         <li><a routerLink="/features/mcp-server">MCP server</a></li>
+        <li><a href="https://developers.quantified-self.io/" (click)="onDevelopersClick()">Developers</a></li>
         <li><a routerLink="/integrations">Integrations</a></li>
         <li><a routerLink="/integrations/wahoo">Wahoo integration</a></li>
         <li><a routerLink="/tools">Workout data tools</a></li>
@@ -38,7 +39,7 @@
 
     <section class="public-footer__column public-footer__company" aria-labelledby="footer-company-title">
       <h2 id="footer-company-title">Company</h2>
-      <p class="public-footer__operator">{{ operator.brandName }} IO</p>
+      <p class="public-footer__operator">{{ operator.brandName }}</p>
       <address>
         @for (line of operator.addressLines; track line) {
           <span>{{ line }}</span>

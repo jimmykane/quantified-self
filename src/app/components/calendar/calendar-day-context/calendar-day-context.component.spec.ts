@@ -367,7 +367,7 @@ describe('CalendarDayContextComponent', () => {
     expect(rule('calendar-day-timeline-icon')).toContain('margin: 0;');
     expect(rule('calendar-day-timeline-content > a, .calendar-day-timeline-content > button')).toContain('box-sizing: border-box;');
     expect(rule('calendar-day-timeline-content > a, .calendar-day-timeline-content > button')).toContain('min-height: 44px;');
-    expect(rule('calendar-day-timeline-content > a')).toContain('align-items: flex-start; padding: 12px 0 0;');
+    expect(rule('calendar-day-timeline-content > a')).toContain('align-items: flex-start; padding: var(--space-3) 0 0;');
     expect(rule('calendar-day-timeline-content > strong')).toContain('min-height: 44px; align-items: center;');
   });
 

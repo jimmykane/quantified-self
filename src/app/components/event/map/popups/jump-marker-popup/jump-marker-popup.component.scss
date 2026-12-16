@@ -15,7 +15,7 @@
 }
 
 .popup-container {
-    padding: 16px;
+    padding: var(--space-4);
     min-width: 0;
     width: fit-content;
     min-width: min(190px, calc(100vw - 24px));
@@ -29,8 +29,8 @@
     align-items: center;
     /* Robust centering */
     border-bottom: 1px solid var(--mat-sys-outline-variant);
-    margin-bottom: 12px;
-    padding-bottom: 8px;
+    margin-bottom: var(--space-3);
+    padding-bottom: var(--space-2);
     /* Padding is fine if we don't force height */
     /* Removed explicit height to allow padding + content to flow naturally */
 }
@@ -74,7 +74,7 @@
 .stats-grid {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 8px 16px;
+    gap: var(--space-2) var(--space-4);
     align-items: center;
 }
 
@@ -103,7 +103,7 @@
 
 @include bp.max-480 {
     .popup-container {
-        padding: 12px;
+        padding: var(--space-3);
         min-width: min(170px, calc(100vw - 20px));
         max-width: min(250px, calc(100vw - 20px));
     }

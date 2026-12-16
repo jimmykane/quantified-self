@@ -1,3 +1,4 @@
+import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import { defaultDashboardTodaySettings } from '../helpers/dashboard-today-settings.helper';
 import { supportsHistoryNotification, isHistoryNotificationTarget, type HistoryNotificationTarget } from '@shared/history-import-notifications';
 import { loadUserSettingsUtilities } from '../helpers/user-settings.loader';
@@ -491,6 +492,7 @@ export class AppUserService implements OnDestroy {
       }
     }
 
+    if (identity.stripeRole) identity.stripeRole = withoutRetiredBasicRole(identity.stripeRole);
     return identity;
   }
 
@@ -889,7 +891,6 @@ export class AppUserService implements OnDestroy {
   public readonly stripeRoleSignal = computed(() => this.user()?.stripeRole || null);
   public readonly isAdminSignal = computed(() => this.user()?.admin === true);
   public readonly isProSignal = computed(() => AppUserAccess.hasProAccess(this.user(), this.isAdminSignal()));
-  public readonly isBasicSignal = computed(() => AppUserAccess.isBasicUser(this.user()));
 
   public readonly isGracePeriodActiveSignal = computed(() => AppUserAccess.isGracePeriodActive(this.user()));
   public readonly hasPaidAccessSignal = computed(() => AppUserAccess.hasPaidAccessUser(this.user(), this.isAdminSignal()));

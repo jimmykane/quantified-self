@@ -12,7 +12,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 204;
+const EXPECTED_FULL_EXPORT_COUNT = 205;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 const ACCOUNT_CLEANUP_SECRETS = [
   'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
@@ -162,7 +162,7 @@ const REMAINING_GEN1_TARGETS = new Set([
 ]);
 const ASSISTANT_TARGETS = new Set([
   'generateDayWorkout', 'applyAssistantTrainingProposal', 'assistantChat', 'getAssistantConversation',
-  'getAssistantQuotaStatus', 'resetAssistantConversation',
+  'getAssistantQuotaStatus', 'resetAssistantConversation', 'cancelAssistantChat',
 ]);
 const MCP_AUTHORIZATION_TARGETS = new Set([
   'decideMcpAuthorization', 'getMcpAuthorizationRequest', 'listMcpConnections', 'revokeMcpConnection',
@@ -628,7 +628,7 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
   }
   for (const target of [
     canaryTarget,
-    'generateDayWorkout', 'assistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
+    'generateDayWorkout', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
     ...Object.keys(BILLING_SUPPORT_TARGET_METADATA),
@@ -678,7 +678,7 @@ function verifyIsolatedTargets(discovery: ProbeResult): void {
 
 async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<void> {
   for (const target of [
-    'generateDayWorkout', 'assistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
+    'generateDayWorkout', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
     'linkExistingStripeCustomer',

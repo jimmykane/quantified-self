@@ -45,6 +45,7 @@ android {
             applicationId releasePackageId.getOrElse('io.quantifiedself.unconfigured')
             versionCode releaseVersionCode.map { it.toInteger() }.getOrElse(1)
             versionName releaseVersionName.getOrElse('unconfigured')
+            manifestPlaceholders.activityShareLinksEnabled = releasePackageId.getOrElse('') == 'io.quantifiedself.app'
         }
     }
     sourceSets {

@@ -19,7 +19,6 @@ export type AdminUserKpiId =
     | 'active-30d'
     | 'total-users'
     | 'pro-users'
-    | 'basic-users'
     | 'free-users'
     | 'monthly-paid'
     | 'yearly-paid'
@@ -48,7 +47,7 @@ export interface AdminUserKpiCard {
 }
 
 export interface AdminUserKpiBreakdownItem {
-    label: 'Free' | 'Basic' | 'Pro';
+    label: 'Free' | 'Pro';
     value: number;
 }
 
@@ -60,7 +59,6 @@ const DASHBOARD_CARD_IDS: readonly AdminUserKpiId[] = [
     'active-30d',
     'total-users',
     'pro-users',
-    'basic-users',
     'onboarded-users',
     'marketing-consent',
     'any-connected-users',
@@ -75,7 +73,6 @@ const FULL_CARD_IDS: readonly AdminUserKpiId[] = [
     'active-30d',
     'total-users',
     'pro-users',
-    'basic-users',
     'free-users',
     'monthly-paid',
     'yearly-paid',
@@ -156,14 +153,6 @@ export function buildAdminUserKpiCards(
             stats.pro,
             'ok',
             subscriptionCadenceSubtitle(stats.subscriptionCadence?.pro),
-        ),
-        numberCard(
-            'basic-users',
-            'Basic Users',
-            'person_outline',
-            stats.basic,
-            undefined,
-            subscriptionCadenceSubtitle(stats.subscriptionCadence?.basic),
         ),
         numberCard('free-users', 'Free Users', 'money_off', stats.free),
         numberCard('monthly-paid', 'Monthly Paid', 'calendar_view_month', stats.monthlyPaid),
@@ -359,8 +348,7 @@ function authActivityBreakdown(
         return undefined;
     }
     return [
-        { label: 'Free', value: free },
-        { label: 'Basic', value: basic },
+        { label: 'Free', value: free + basic },
         { label: 'Pro', value: pro },
     ];
 }

@@ -227,6 +227,16 @@ describe('AppRouteService', () => {
         expect(result.map(route => route.id)).toEqual(['route-1', 'route-4']);
     });
 
+    it('requires both active route preview queries to confirm server data for a Dashboard refresh', async () => {
+        const candidates = Array.from({ length: 8 }, (_value, index) => routeWithoutPreview(`route-${index}`));
+        vi.mocked(collectionData).mockReturnValueOnce(of(candidates)).mockReturnValueOnce(of([routeWithPreview('saved')]));
+        const result = await firstValueFrom(service.watchRecentRoutePreviews({ uid: 'user-1' }, 2, { waitForServer: true }));
+        expect(result.map(route => route.id)).toEqual(['saved']);
+        expect(vi.mocked(collectionData).mock.calls.map(call => call[1])).toEqual([
+            { idField: 'id', waitForServer: true }, { idField: 'id', waitForServer: true },
+        ]);
+    });
+
     it('suppresses unchanged recent route preview emissions', () => {
         const source = new Subject<any[]>();
         const emissions: any[][] = [];

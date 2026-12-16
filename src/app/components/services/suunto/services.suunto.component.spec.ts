@@ -259,13 +259,13 @@ describe('ServicesSuuntoComponent', () => {
         component.user = { uid: 'user-1', settings: {} } as typeof component.user;
         await component.ngOnChanges();
         component.importRecentHistory = false;
-        component.importHistoryRange = 'maximum';
+        component.importHistoryRange = '30_days';
 
         component.user = { uid: 'user-2', settings: {} } as typeof component.user;
         await component.ngOnChanges();
 
         expect(component.importRecentHistory).toBe(true);
-        expect(component.importHistoryRange).toBe('30_days');
+        expect(component.importHistoryRange).toBe('maximum');
     });
 
     it('exchanges a returned OAuth code and state', async () => {
@@ -316,7 +316,7 @@ describe('ServicesSuuntoComponent', () => {
         expect(mockUserService.getCurrentUserServiceTokenAndRedirectURI).toHaveBeenCalledWith(
             service,
             checked,
-            '30_days',
+            'maximum',
             expect.any(Function),
         );
     });

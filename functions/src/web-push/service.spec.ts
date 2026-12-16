@@ -145,25 +145,26 @@ describe('Push credentials and destinations', () => {
 describe('Android notification self-test', () => {
   const path = `users/owner/androidPushRegistrations/${id}`;
   const token = 'synthetic_android_registration_token';
-  const appId = '1:242713487388:android:3d0cce3aec93d3cd9917d9';
+  const betaAppId = '1:242713487388:android:3d0cce3aec93d3cd9917d9';
+  const distributionAppId = '1:242713487388:android:dcc9364afa0be12c9917d9';
   function androidHarness() {
     const h = harness();
     const registration = { schemaVersion: 1, generation, token };
     h.records.set(path, registration);
     const android = { enabled: vi.fn().mockResolvedValue(true), send: vi.fn().mockResolvedValue({}) };
     h.deps.android = android;
-    const input = { ...h.input, origin: 'https://localhost', appId, data: { transport: 'android', installationId: id } };
+    const input = { ...h.input, origin: 'https://localhost', appId: betaAppId, data: { transport: 'android', installationId: id } };
     return { ...h, registration, android, input };
   }
-  it('uses the owner registration and shares the browser account rate limit', async () => {
+  it.each([betaAppId, distributionAppId])('uses the owner registration and shares the browser rate limit for %s', async appId => {
     const h = androidHarness();
-    await expect(sendPushTest(h.input, h.deps)).resolves.toEqual({ status: 'accepted' });
+    await expect(sendPushTest({ ...h.input, appId }, h.deps)).resolves.toEqual({ status: 'accepted' });
     expect(h.android.send).toHaveBeenCalledExactlyOnceWith(h.registration, id);
     expect(h.deps.send).not.toHaveBeenCalled();
     await expect(sendPushTest({ ...h.input, origin: 'https://quantified-self.io', data: { installationId: id } }, h.deps))
       .rejects.toMatchObject({ code: 'resource-exhausted' });
   });
-  it.each([{ appId: 'other-app' }, { origin: 'https://beta.quantified-self.io' }, { uid: 'other' },
+  it.each([{ appId: 'other-app' }, { appId: undefined }, { origin: 'https://beta.quantified-self.io' }, { uid: 'other' },
     { uid: undefined }, { impersonatedBy: 'admin' }, { data: { transport: 'android', installationId: id, token } }])(
     'denies an unauthorized test request', async override => {
       const h = androidHarness();

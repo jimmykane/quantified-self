@@ -14,7 +14,7 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 
 | When changing or investigating | Read |
 | --- | --- |
-| Feature planning and delivery, or decisions about dependencies, migrations, authentication, or payments | [Feature delivery workflow](docs/agent-workflows.md#feature-delivery) |
+| Feature planning and delivery, or decisions about dependencies, migrations, authentication, or payments | Use the `engineering-feature-delivery` skill and the [Quantified Self feature delivery rules](docs/agent-workflows.md#feature-delivery). |
 | Frontend, Functions, Extensions, or billing tooling | [Frontend](src/AGENTS.md), [Functions](functions/AGENTS.md), [Extensions](extensions/AGENTS.md), or [billing tools](tools/stripe-billing/AGENTS.md) |
 | Firestore and callable CRUD boundaries | [Backend CRUD boundary](.agent/rules/backend-crud-boundary.md) |
 | Displayed metrics and units | [Canonical metric display](.agent/rules/canonical-metric-display.md) |
@@ -24,23 +24,21 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 | Provider/service integrations and queue lifecycle | [Provider integration skill](.agent/skills/connected-provider-integration/SKILL.md) for integration additions/material changes and [monitoring coverage](.agent/rules/queue-monitoring-coverage.md) for integration or queue impact |
 | Frontend or Functions paths persisting events or activities | [Firestore write sanitization](.agent/rules/firestore-write-sanitization.md) |
 | Sports-lib version changes, parser changes, or reprocessing | [Sports Lib upgrade and reparse skill](.agent/skills/sports-lib-upgrade-and-reparse/SKILL.md) |
+| Training workspace, settings, derived metrics, or sports-lib durability | [Training maintenance entry points](docs/training-workspace.md#maintenance-entry-points). Read the shared invariants and update the applicable sections. |
+| Training planning features, including frontend- and backend-only changes | [Required MCP impact review](docs/training-workspace.md#planning-change-review). |
+| Style or copy fixes to existing Training or Calendar UI that preserve stored data, user actions, and public contracts | Follow the local UI rules and record the MCP no-impact rationale in the verification notes. |
+| Manual Health entries | Independently review the [`measurements:write` contract](docs/mcp-server.md#manual-health-measurement-management) for MCP and the Assistant. Use the [Health implementation guidance](.agent/skills/mcp-metric-surface/references/metrics-health-and-sleep.md). |
 | MCP tools, responses, scopes, consent, exposed metrics, data contracts, instructions, or plugin metadata, branding, and bundled skills | [MCP surface skill](.agent/skills/mcp-metric-surface/SKILL.md) |
 | Production logs, errors, or health since a deployment | [Production log triage skill](.agent/skills/production-log-triage/SKILL.md) and [triage runbook](docs/production-log-triage.md) |
+| Read-only Sentry queries | [Sentry setup in the triage runbook](docs/production-log-triage.md#read-only-sentry-queries). |
 | Review and fix changes, or resume an existing PR | [Review and finish PR skill](.agent/skills/review-and-finish-pr/SKILL.md) |
 | Release notes, deployment status, or a release branch operation | [Git and release effects](docs/agent-workflows.md#git-and-release-effects) |
-
-Before changing the Training workspace, Training settings, Training-derived metrics, or sports-lib durability integration, read the shared invariants and applicable sections listed under [Training maintenance entry points](docs/training-workspace.md#maintenance-entry-points). Update the applicable sections there. It is the detailed Training source of truth.
-
-Every Training planning feature change requires an MCP impact review, including frontend- and backend-only changes. Extend relevant plan/workout reads in the same PR, record a no-impact rationale in the verification notes, or track a genuine deferral in a focused [#583 subissue](https://github.com/jimmykane/quantified-self/issues/583) in Project 2. Update the strict proposal/confirmation contract when an existing MCP Training mutation changes. Existing coverage grants no new mutation kind, provider action, wider consent, or deployment. Style-only or copy-only fixes to existing Training or Calendar surfaces follow the local UI rules when they preserve stored data, user actions, and public contracts. Record the no-impact rationale in that case.
-
-For manual Health entries, independently review the `measurements:write` MCP and Assistant surface. Cover types, units, paired fields, revisions, consent and review. Keep imported records and new stored fields outside the public surface unless their contract explicitly allows them.
-
-For read-only Sentry queries, source `$HOME/.config/sentry/personal.env` only for the API command. Infer the organization and project from `sentry:upload-sourcemaps` in [package.json](package.json). Keep the token and profile contents out of output.
 
 ## Commits, PRs and releases
 
 Use the [maintainer workflows](docs/agent-workflows.md) and check the [Git and release effects](docs/agent-workflows.md#git-and-release-effects) before a base-branch or release action. A push or merge into `develop` can deploy beta Hosting, and one into `main` can deploy production Hosting. Confirm explicit approval for the affected Hosting target before the Git action.
 
+- Before every commit, run `npm run lint:anti-slop` from the repository root. Fix findings in your changes and rerun the check. See [anti-slop checks](docs/ci-testing.md#anti-slop-checks) for setup and scope.
 - After verified implementation changes, stage only this task's paths and create an unsigned commit (`git commit --no-gpg-sign`) unless signing is requested. Use the dominant intent prefix `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, or `docs:`.
 - For requested fixes on a worktree branch with an open PR, push the verified commits to that PR branch, update its verification notes as needed, and confirm the remote PR head matches. Honor an explicit instruction against pushing. Otherwise, a push needs an explicit request. Force-pushes, merges and base-branch pushes need separate authorization from routine same-PR follow-through.
 - Add newly created issues, epics and subissues to the **Quantified Self IO** GitHub Project (user `jimmykane`, project 2) and verify membership. Preserve existing status unless the user or agreed workflow authorizes changing it.

@@ -71,7 +71,7 @@ const mockCustomerOwnersWhere = vi.fn().mockReturnValue({ get: mockCustomerOwner
 const mockGet = vi.fn();
 const mockLimit = vi.fn().mockReturnValue({ get: mockGet });
 const mockOrderBy = vi.fn().mockReturnValue({ limit: mockLimit });
-const mockWhere = vi.fn().mockReturnValue({ orderBy: mockOrderBy });
+const mockWhere = vi.fn().mockReturnValue({ orderBy: mockOrderBy, get: mockGet });
 const mockRunTransaction = vi.fn();
 const mockCollection = vi.fn((path?: string) => {
     if (path?.includes('subscriptions')) {
@@ -162,7 +162,7 @@ beforeEach(() => {
     mockCustomerOwnersGet.mockReset().mockResolvedValue({ docs: [] });
     mockCustomerOwnersWhere.mockReturnValue({ get: mockCustomerOwnersGet });
     // Reset chain
-    mockWhere.mockReturnValue({ orderBy: mockOrderBy });
+    mockWhere.mockReturnValue({ orderBy: mockOrderBy, get: mockGet });
     mockOrderBy.mockReturnValue({ limit: mockLimit });
     mockLimit.mockReturnValue({ get: mockGet });
     mockGetDoc.mockImplementation((path?: string) => Promise.resolve(getDocSnapshot(path)));
@@ -270,11 +270,11 @@ describe('reconcileClaims', () => {
 
         const result = await reconcileClaims('user1');
 
-        expect(result.role).toBe('basic');
+        expect(result.role).toBe('free');
         expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', {
             admin: true,
             other: 'data',
-            stripeRole: 'basic'
+            stripeRole: 'free'
         });
     });
 
@@ -294,8 +294,8 @@ describe('reconcileClaims', () => {
 
         const result = await reconcileClaims('user1');
 
-        expect(result.role).toBe('basic');
-        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'basic' });
+        expect(result.role).toBe('free');
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'free' });
     });
 
     it('should restore from Stripe if local empty but found in Stripe by email', async () => {
@@ -343,8 +343,8 @@ describe('reconcileClaims', () => {
 
         const result = await reconcileClaims('missingUser');
 
-        expect(result.role).toBe('basic');
-        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('missingUser', { stripeRole: 'basic' });
+        expect(result.role).toBe('free');
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('missingUser', { stripeRole: 'free' });
         expect(mockGetDoc.mock.calls.map((call) => call[0])).not.toContain('users/missingUser/system/status');
         expect(mockSet).not.toHaveBeenCalled();
     });
@@ -373,8 +373,8 @@ describe('reconcileClaims', () => {
 
         const result = await reconcileClaims('user1');
 
-        expect(result.role).toBe('basic');
-        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'basic' });
+        expect(result.role).toBe('free');
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'free' });
         expect(mockSet).not.toHaveBeenCalled();
     });
 
@@ -412,7 +412,7 @@ describe('reconcileClaims', () => {
         });
 
         const result = await reconcileClaims('user1');
-        expect(result.role).toBe('basic');
+        expect(result.role).toBe('free');
         expect(mockStripeProductsRetrieve).toHaveBeenCalledWith('prod_fallback');
     });
 });
@@ -466,8 +466,8 @@ describe('linkExistingStripeCustomer', () => {
 
         const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
         const result = await (linkExistingStripeCustomer as any)(req);
-        expect(result).toEqual({ linked: true, role: 'basic' });
-        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', expect.objectContaining({ stripeRole: 'basic' }));
+        expect(result).toEqual({ linked: true, role: 'free' });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', expect.objectContaining({ stripeRole: 'free' }));
     });
 
     it('should handle internal errors gracefully by rethrowing generic HttpsError', async () => {
@@ -629,9 +629,9 @@ describe('reconcileClaims (Complex Scenarios)', () => {
         mockAuth.getUser.mockResolvedValue({ customClaims: undefined, email: 'test@example.com', emailVerified: true });
 
         const result = await reconcileClaims('user1');
-        expect(result.role).toBe('basic');
+        expect(result.role).toBe('free');
         // Verify setCustomUserClaims was called with just stripeRole (merging undefined defaults to empty)
-        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'basic' });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'free' });
     });
 });
 
@@ -984,44 +984,44 @@ describe('Stripe recovery entitlement authority', () => {
             'ignores caller-supplied subscription role %j when the purchased product is Basic', async (metadata) => {
                 mockStripeSubscriptionsList.mockResolvedValue({ data: [{ ...subscription, metadata: { firebaseUID: 'user1', ...metadata } }] });
 
-                expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'basic' });
+                expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'free' });
                 expect(mockStripeProductsRetrieve).toHaveBeenCalledWith('prod_basic');
-                expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'basic', admin: true });
+                expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'free', admin: true });
             }
         );
     });
 
     it('uses the product role through restoreUserClaims when local synchronization is missing', async () => {
-        expect(await (restoreUserClaims as any)(request)).toEqual({ success: true, role: 'basic' });
-        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'basic', admin: true });
+        expect(await (restoreUserClaims as any)(request)).toEqual({ success: true, role: 'free' });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'free', admin: true });
         expect(mockStripeCustomersSearch).not.toHaveBeenCalled();
     });
 
-    it('keeps a local Basic entitlement when the pre-checkout callable sees forged Pro metadata', async () => {
+    it('normalizes a stale local Basic subscription when the pre-checkout callable sees forged Pro metadata', async () => {
         mockGet.mockResolvedValue({ empty: false, docs: [{ data: () => ({ status: 'active', role: 'basic' }) }] });
 
-        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'basic' });
-        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'basic', admin: true });
+        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'free' });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'free', admin: true });
     });
 
     it.each(['free', 'basic', 'pro'])('recovers the supported product role %s independently of subscription metadata', async (role) => {
         mockStripeProductsRetrieve.mockResolvedValue({ id: 'prod_basic', metadata: { firebaseRole: role } });
         mockStripeSubscriptionsList.mockResolvedValue({ data: [{ ...subscription, metadata: { firebaseUID: 'user1', role: 'free' } }] });
 
-        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role });
-        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: role, admin: true });
+        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: role === 'basic' ? 'free' : role });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: role === 'basic' ? 'free' : role, admin: true });
     });
 
     it('retains the legacy product role alias', async () => {
         mockStripeProductsRetrieve.mockResolvedValue({ id: 'prod_basic', metadata: { role: 'basic' } });
 
-        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'basic' });
+        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'free' });
     });
 
     it('prefers the extension canonical firebaseRole over a conflicting legacy product role', async () => {
         mockStripeProductsRetrieve.mockResolvedValue({ id: 'prod_basic', metadata: { firebaseRole: 'basic', role: 'pro' } });
 
-        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'basic' });
+        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'free' });
     });
 
     it('does not use price metadata to override the extension product entitlement', async () => {
@@ -1029,7 +1029,7 @@ describe('Stripe recovery entitlement authority', () => {
             ...subscription, items: { data: [{ price: { product: 'prod_basic', metadata: { firebaseRole: 'pro', role: 'pro' } } }] }
         }] });
 
-        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'basic' });
+        expect(await (linkExistingStripeCustomer as any)(request)).toEqual({ linked: true, role: 'free' });
     });
 
     it.each([{}, { firebaseRole: 'admin' }, { firebaseRole: 'admin', role: 'pro' }])(

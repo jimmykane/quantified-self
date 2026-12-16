@@ -1,7 +1,7 @@
 .feed-container {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: var(--space-4);
 }
 
 // Full Mode (Expansion Panels)
@@ -13,11 +13,11 @@
 .compact-feed {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .empty-state {
-    padding: 64px 32px;
+    padding: 64px var(--space-8);
     text-align: center;
     color: var(--mat-sys-on-surface-variant);
 
@@ -25,7 +25,7 @@
         font-size: 64px;
         width: 64px;
         height: 64px;
-        margin-bottom: 16px;
+        margin-bottom: var(--space-4);
         opacity: 0.3;
     }
 

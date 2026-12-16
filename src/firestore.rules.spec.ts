@@ -39,7 +39,7 @@ describe('Firestore Security Rules', () => {
         const admin = () => testEnv.authenticatedContext('admin', { admin: true }).firestore();
         async function save(db = admin(), patch = {}, previous = initial, actor = 'admin') {
             const { serverTimestamp } = await import('firebase/firestore');
-            const data = { revision: previous.revision + 1, basicTrialDays: 7, proTrialDays: 0, updatedAt: serverTimestamp(), ...patch };
+            const data = { revision: previous.revision + 1, basicTrialDays: previous.basicTrialDays, proTrialDays: 0, updatedAt: serverTimestamp(), ...patch };
             const batch = db.batch();
             batch.set(db.doc(path), data);
             batch.set(db.doc(`${path}/history/${data.revision}`), { ...data, updatedBy: actor, previous });
@@ -47,7 +47,7 @@ describe('Firestore Security Rules', () => {
         }
         it('requires atomic audited admin changes and preserves immutable history', async () => {
             await assertSucceeds(save());
-            await assertSucceeds(save(admin(), { basicTrialDays: 14, proTrialDays: 30 }, { revision: 1, basicTrialDays: 7, proTrialDays: 0 }));
+            await assertSucceeds(save(admin(), { proTrialDays: 30 }, { revision: 1, basicTrialDays: null, proTrialDays: 0 }));
             await assertFails(save());
             const db = admin();
             await assertSucceeds(db.doc(`${path}/history/1`).get());
@@ -56,6 +56,13 @@ describe('Firestore Security Rules', () => {
             await assertFails(db.doc(path).delete());
             const { serverTimestamp } = await import('firebase/firestore');
             await assertFails(db.doc(path).set({ revision: 3, basicTrialDays: 0, proTrialDays: 0, updatedAt: serverTimestamp() }));
+        });
+        it('preserves a stored legacy Basic setting without allowing edits', async () => {
+            const previous = { revision: 1, basicTrialDays: 7, proTrialDays: 14 };
+            await testEnv.withSecurityRulesDisabled(context => context.firestore().doc(path).set(previous));
+            await assertFails(save(admin(), { basicTrialDays: null }, previous));
+            await assertFails(save(admin(), { basicTrialDays: 14 }, previous));
+            await assertSucceeds(save(admin(), { proTrialDays: 30 }, previous));
         });
         it('publishes only offer terms and denies unauthenticated, ordinary and impersonated writes', async () => {
             await assertSucceeds(save());
@@ -234,6 +241,22 @@ describe('Firestore Security Rules', () => {
             await assertSucceeds(ref.delete());
             await assertFails(ref.update({ token, generation: id, updatedAt: serverTimestamp() }));
         });
+        it('allows explicit activity-alert consent and preserves it across token rotation', async () => {
+            const { deleteField, serverTimestamp } = await import('firebase/firestore');
+            const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
+            await assertSucceeds(ref.set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() }));
+            const activation = { activitySync: true, updatedAt: serverTimestamp() };
+            for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext(),
+                testEnv.authenticatedContext('android-owner', { impersonatedBy: 'admin' })]) {
+                await assertFails(context.firestore().doc(path).update(activation));
+            }
+            await assertFails(ref.update({ ...activation, token: token + '-rotated', generation: rotated }));
+            await assertSucceeds(ref.update(activation));
+            await assertFails(ref.update({ token: token + '-rotated', generation: rotated, activitySync: deleteField(), updatedAt: serverTimestamp() }));
+            await assertSucceeds(ref.update({ token: token + '-rotated', generation: rotated, updatedAt: serverTimestamp() }));
+            await assertSucceeds(ref.delete());
+            await assertSucceeds(ref.set({ schemaVersion: 1, generation: id, token, ...activation }));
+        });
         it('denies access by other accounts, impersonation, and anonymous clients', async () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const owner = testEnv.authenticatedContext('android-owner').firestore();
@@ -252,7 +275,7 @@ describe('Firestore Security Rules', () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
             const value = { schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() };
-            for (const invalid of [{ token: 'bad' }, { token: 'x'.repeat(4097) }, { uid: 'other' }, { updatedAt: new Date(0) }]) {
+            for (const invalid of [{ token: 'bad' }, { token: 'x'.repeat(4097) }, { uid: 'other' }, { updatedAt: new Date(0) }, { activitySync: 'true' }]) {
                 await assertFails(ref.set({ ...value, ...invalid }));
             }
             await testEnv.withSecurityRulesDisabled(async context => {
@@ -2001,7 +2024,7 @@ describe('Firestore Security Rules', () => {
             });
         });
 
-        describe.each(['active', 'day-workout', 'daily-workout-suggestion'])('Private Assistant leaf %s', leaf => {
+        describe.each(['active', 'day-workout', 'daily-workout-suggestion', 'chat-cancellations'])('Private Assistant leaf %s', leaf => {
             const assistantPath = `users/${userId}/assistantConversations/${leaf}`;
 
             beforeEach(async () => {

@@ -1,3 +1,7 @@
+@use '@angular/cdk' as cdk;
+
+@include cdk.a11y-visually-hidden();
+
 /* Main App Layout */
 .startup-recovery {
   box-sizing: border-box;
@@ -25,7 +29,6 @@
   }
 }
 
-/* Note: margin-top is set dynamically via [style.margin-top.px] binding */
 .qs-loader-overlay {
   position: fixed;
   inset: 0;
@@ -47,7 +50,15 @@ mat-sidenav-content {
   background: var(--mat-sys-surface);
 }
 
+// Dashboard owns the pull gesture; prevent scroll chaining to native reload.
+mat-sidenav-content:has(app-dashboard[data-dashboard-refresh-enabled]) {
+  overscroll-behavior-y: contain;
+}
+
 .app-shell-scroll-content {
+  padding-right: var(--qs-safe-right);
+  padding-bottom: var(--qs-safe-bottom);
+  padding-left: var(--qs-safe-left);
   transition: padding-top 180ms ease;
 }
 
@@ -71,15 +82,6 @@ mat-sidenav {
       height: 0;
     }
   }
-}
-
-mat-progress-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  z-index: 10003;
-  /* Highest priority */
 }
 
 /* Dark Theme Overrides */

@@ -43,7 +43,7 @@
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
-  padding: 16px;
+  padding: var(--space-4);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-x: none;
@@ -65,12 +65,12 @@ app-calendar-day-context {
   display: flex;
   width: max-content;
   max-width: 100%;
-  margin: 0 0 4px auto;
+  margin: 0 0 var(--space-1) auto;
 }
 
 .calendar-day-details-group {
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -78,18 +78,18 @@ app-calendar-day-context {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .calendar-day-total + app-training-impact {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .calendar-day-total > span {
   @include day.supporting-text;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
   letter-spacing: 0;
 }
 
@@ -115,14 +115,14 @@ app-calendar-day-context {
 
 h3 {
   @include day.section-heading;
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-1);
 }
 
 .calendar-day-section-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .calendar-day-section-heading h3 {
@@ -139,7 +139,7 @@ h3 {
 .calendar-day-entry-item {
   height: auto;
   min-height: 44px;
-  padding: 4px 0;
+  padding: var(--space-1) 0;
 }
 
 .calendar-day-entry {
@@ -168,7 +168,7 @@ a.calendar-day-entry-item .calendar-day-entry-title {
 }
 
 .calendar-day-empty {
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
 }
@@ -188,7 +188,7 @@ mat-action-list {
 .calendar-day-event-metrics {
   display: block;
 
-  --calendar-volume-stats-column-gap: 8px;
+  --calendar-volume-stats-column-gap: var(--space-2);
 }
 
 .calendar-day-event-detail {
@@ -198,7 +198,7 @@ mat-action-list {
 
 @media (max-width: 480px) {
   .calendar-day-details-content {
-    padding: 12px;
+    padding: var(--space-3);
   }
 }
 
@@ -206,6 +206,6 @@ mat-action-list {
   .calendar-day-section-heading {
     align-items: flex-start;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-0-5);
   }
 }

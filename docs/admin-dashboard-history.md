@@ -4,7 +4,7 @@ The Admin Dashboard keeps one aggregate user-metrics snapshot per UTC day so ope
 
 ## Metric definitions
 
-The daily snapshot reuses the same server-side collector as the live User KPIs. This keeps the current cards and historical charts aligned at collection time.
+The daily snapshot reuses the same server-side collector as the live User KPIs. The live breakdown is Free and paid Pro. Complimentary Pro grants provide access through Membership and sit outside paid subscription counts. Basic fields remain readable in historical snapshots and carry zero in new captures.
 
 | Group | Stored metric | Definition |
 | --- | --- | --- |
@@ -13,9 +13,9 @@ The daily snapshot reuses the same server-side collector as the live User KPIs. 
 | Authentication activity | Eligible accounts | Enabled Firebase Auth accounts without the admin custom claim |
 | Authentication activity | Eligible Free / Basic / Pro accounts | Enabled, non-admin Auth accounts joined to the same canonical plan map as activity, including inactive accounts and accounts without an authentication timestamp |
 | Authentication activity | Active 24h / 7d / 30d | Eligible accounts whose latest available Firebase Auth `lastRefreshTime` or `lastSignInTime` falls in the rolling window |
-| Authentication activity | Active Free / Basic / Pro by window | The active accounts in each rolling window joined to their latest canonical active paid plan; accounts without a qualifying Basic or Pro plan are Free |
+| Authentication activity | Active Free / Basic / Pro by window | The active accounts in each rolling window joined to their latest canonical active paid plan; accounts without a qualifying Pro subscription are Free in new captures |
 | Subscription cadence | Pro monthly / yearly / unknown | Active Pro users classified from their selected Stripe subscription's current price recurrence |
-| Subscription cadence | Basic monthly / yearly / unknown | Active Basic users classified from their selected Stripe subscription's current price recurrence |
+| Subscription cadence | Basic monthly / yearly / unknown | Historical Basic cadence from the recorded Stripe price recurrence |
 
 Authentication activity is an account-access signal, not foreground engagement analytics. Firebase can update `lastRefreshTime` when an authenticated session refreshes its ID token in the background. The dashboard therefore says “sign-in or ID token refresh” and must not describe these windows as sessions, screen views, or feature usage.
 
@@ -23,7 +23,7 @@ The collector resolves the canonical active subscription owner map once, keeps t
 
 Cadence `unknown` is retained deliberately. A non-zero value means an active paid subscription could not be safely classified as monthly or yearly and should be investigated; it must not be silently forced into either cadence.
 
-Only active Basic or Pro documents whose full reference matches `customers/{uid}/subscriptions/{subscriptionId}` are eligible for plan metrics. The collector ignores same-named collection-group documents at every other path, and an unrecognized-role document cannot mask a qualifying paid entitlement. If a customer has multiple qualifying active paid documents, it selects the newest `created` value, using the subscription document ID as a deterministic tie-breaker, so Basic and Pro remain mutually exclusive user classifications. Garmin and Suunto client rules also restrict legacy token writes to direct `tokens/{tokenId}` documents and deny arbitrary descendants.
+Only active Pro documents whose full reference matches `customers/{uid}/subscriptions/{subscriptionId}` are eligible for current paid-plan metrics. The collector ignores same-named collection-group documents at every other path. If a customer has multiple qualifying active Pro documents, it selects the newest `created` value, using the subscription document ID as a deterministic tie-breaker. Garmin and Suunto client rules also restrict legacy token writes to direct `tokens/{tokenId}` documents and deny arbitrary descendants.
 
 ## Capture and storage
 

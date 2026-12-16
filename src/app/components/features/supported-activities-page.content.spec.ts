@@ -57,7 +57,6 @@ describe('supported-activities-page.content', () => {
     expect(SUPPORTED_ACTIVITIES_ROUTE_DATA).toMatchObject({
       title: 'Supported Activity Types',
       preload: true,
-      animation: 'Features',
     });
     expect(SUPPORTED_ACTIVITIES_ROUTE_DATA.description).toBe(SUPPORTED_ACTIVITIES_DESCRIPTION);
     expect(SUPPORTED_ACTIVITIES_ROUTE_DATA.description).toContain('activity types Quantified Self recognizes');

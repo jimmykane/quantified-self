@@ -54,6 +54,15 @@ describe('AppLocaleService', () => {
     expect(setItem).not.toHaveBeenCalled();
   });
 
+  it('lets an active Settings save handle the locale cache before a profile echo can reload the page', () => {
+    const resume = service.pauseAccountReconciliation('user-1');
+    expect(service.reconcileAccountPreference(user('el-GR'))).toBe('unchanged');
+    expect(service.cachePreference('el-GR')).toBe('updated');
+    resume();
+    expect(service.reconcileAccountPreference(user('el-GR'))).toBe('unchanged');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('reloads once when a hydrated account differs from the bootstrap cache', () => {
     storage.setItem(APP_FORMAT_LOCALE_STORAGE_KEY, 'en-GB');
 

@@ -206,7 +206,15 @@ The worker downloads the retained original FIT, verifies entitlement, both conne
 
 For COROS-bound shared rows, provider status `1` is an expected asynchronous wait rather than a Cloud Task failure. The worker retains the upload ID, consumes the bounded polling budget, durably records the next poll's due time, acknowledges the current task, and schedules the next status-only poll using the configured Cloud Tasks backoff (15 minutes through four hours). The queue reconciler respects that due time instead of bypassing it with an immediate task, pages past future scheduled polls so they cannot hide newer work, and an early retry re-enqueues the same planned task rather than polling COROS ahead of schedule. It emits an info-level structured poll-scheduled log; the next worker never posts the FIT again. Scheduler/transport failures, exhausted polling, and status `-1` remain warning/error paths.
 
-A matching status response with result `0000` and status `-1` uses the existing queued `restart` retry path, not immediate DLQ. The worker clears the confirmed-failed upload identifiers while retaining the original account in `destinationRestartProviderUserID`; a later task may resend the retained FIT only to that still-active account. It does not reset the shared retry count or add an adapter retry loop. Pending polls and restart failures consume the same ten-increment durable budget, so this is not ten new uploads. At exhaustion the last failed upload/account identifiers remain available for DLQ reconciliation. Structured failure logs retain each failed operation ID and status. Explicit unsupported-file result `5096`, unknown status, and mismatched operation IDs remain permanent; a pending or uncertain operation is never blindly resent. Direct callable error codes and manual retry controls are unchanged.
+A matching status response with result `0000` and status `-1` is a confirmed processing failure, not a diagnosis of unsupported sport. The existing queued restart retains the original account in `destinationRestartProviderUserID`; a later task may send only to that still-active account. The one-time Generic variant below replaces that next resend for eligible automatic work. Pending polls and restart failures share the same configured provider retry budget; they do not reset it. At exhaustion the last failed upload/account identifiers remain available for DLQ reconciliation. Explicit unsupported-file result `5096`, unknown status, and mismatched operation IDs remain terminal; a pending or uncertain operation is not blindly resent. Direct callable retry controls are unchanged.
+
+### Automatic Generic retry after confirmed processing failure (#1135)
+
+Garmin, Suunto and Wahoo automatic delivery to COROS can try one Generic copy after a confirmed `-1` for the exact persisted upload and same account. The existing provider claim records `original_v1` and a private SHA-256 only when the actual upload bytes equal the retained original. Accepted rows without that proof retain the old handling. The worker checks the same source bytes on the failure path, requires a valid activity with a single consistently classified Session, and excludes Generic, ambiguous/mixed/multi-session/malformed files and the existing #600 mappings and exclusions. The adapter changes only the outgoing Session/Lap/Sport classification, adding missing classification fields where needed and updating the FIT length and CRCs. The retained FIT, measurements, QS identity, edits and sport are not rewritten.
+
+The guarded retry transaction pins the same account, clears the rejected upload receipt, consumes one existing retry and durably chooses `generic_v1` plus its due time. A delayed or repeated task must use this decision and obtain the provider claim before sending; it cannot switch back to another variant. The worker checks the unchanged source and fingerprints the actual Generic bytes, then rechecks the claim, route/entitlement, disconnect/deletion and active account before the POST. Acceptance is journaled and only the retained upload is polled. A definitive `429` can retry the same unaccepted variant within the existing backoff and budget; a transport timeout, ambiguous reply or lost acceptance receipt goes to reconciliation without another POST. A terminal Generic rejection does not restart. Manual Send, historical Send, directly uploaded files, and `5096` on initiation do not enter this fallback. The successful original path adds no database reads or writes.
+
+**Release and rollback.** After explicit approval, release `processActivitySyncTask` first. The separate controlled acceptance check must verify COROS status `2`, `processed=true` in QS and exactly one destination workout; synthetic tests do not establish this. Publish the Help copy through the separate approved Hosting release. To stop new selections, set `COROS_GENERIC_FALLBACK_SELECTION_ENABLED` to `false` and redeploy the worker with its variant support intact. Already selected work retains its variant and accepted uploads continue polling by ID. Do not roll back to a revision that does not understand persisted variants while those rows are live. No new runtime configuration, migration, access grant, replay or production monitoring apply is required. See [delivery monitoring](activity-delivery-monitoring.md#coros-automatic-generic-fallback-1135).
 
 ### Empty FIT field compatibility
 
@@ -287,18 +295,19 @@ sending the file. The fixed mappings are:
 | Fishing (`29`) | Generic / Generic (`0` / `0`) | GPS Cardio |
 | Diving (`53`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Ice Skating (`33`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
+| Mobility (`86`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Indoor Rowing (`4` / sub_sport `14`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 | Fitness Equipment / Strength Training (`4` / `20`) | Training / Strength Training (`10` / `20`) | Strength Training FIT encoding. App label unverified. |
 | Single-session Multisport (`18`, sub_sport absent or `0`) | Generic / Generic (`0` / `0`) | Generic workout; app label unverified |
 
 The adapter only converts structurally valid, single-session activity FITs with
-consistent category fields. Snorkeling, Diving, Ice Skating, Indoor Rowing, Strength Training and
+consistent category fields. Snorkeling, Diving, Ice Skating, Mobility, Indoor Rowing, Strength Training and
 single-session Multisport convert with or without recorded GPS.
 Sailing and Fishing require at least one valid recorded latitude/longitude pair.
 Fitness Equipment mappings require the exact Indoor Rowing (`4` / `14`) or Strength Training
 (`4` / `20`) sub-sport. Multisport requires exactly one
 Session with absent or Generic sub_sport, and explicit conflicting Lap/Sport sub-types
-prevent conversion. Ice Skating likewise requires absent or Generic sub_sport,
+prevent conversion. Ice Skating and Mobility likewise require absent or Generic sub_sport,
 including any explicit Lap/Sport sub-types. Genuine multi-session recordings are not flattened.
 Apart from the empty-field repair above, GPS-less Sailing or Fishing, mixed/multi-session,
 malformed and unrelated files pass through unchanged for the existing provider
@@ -380,10 +389,10 @@ are unchanged. INFO `[COROS] Applied activity FIT category fallback.` logs only 
 fixed mapping label, never files, coordinates or account identifiers. App Help
 discloses the category change and unsupported cases.
 
-Send previews expose the Fishing, Diving, Ice Skating, Indoor Rowing and single-session Multisport category changes through the existing
+Send previews expose the Fishing, Diving, Ice Skating, Mobility, Indoor Rowing and single-session Multisport category changes through the existing
 row `warnings` field for both saved activities and local files. Fishing names the
 GPS eligibility requirement; Diving names the Generic fallback, optional GPS and
-unverified COROS depth/profile display. Ice Skating, Indoor Rowing and Multisport name Generic
+unverified COROS depth/profile display. Ice Skating, Mobility, Indoor Rowing and Multisport name Generic
 and optional GPS. Their notices use the single FIT Session's sport/sub_sport,
 leaving the original preview sport and file unchanged. The existing renderer needs
 no new response field; Help and the public integration page also describe the mappings.
@@ -560,7 +569,7 @@ Automatic routes remain user-opt-in. If provider errors rise after release, popu
 
 ## Optional history on connection
 
-Connections offers **Import history from this service**, selected by default for eligible Pro connections and reconnections, with **30 days** selected initially. Users can choose 60 days or COROS's maximum rolling 3 months. Clearing the checkbox connects without starting history. The server accepts a durable run only after successful authorization; users can keep using the app or close the page. Progress and recoverable retries appear on Connections, independently of connection status. Existing cooldowns and permissions apply, and no automatic import continues earlier than the selected boundary.
+For eligible Pro connections and reconnections, **Import history from this service** defaults to **Maximum available (3 months)**. Users can shorten the range to 30 or 60 days. Clearing the checkbox connects without starting history. The server accepts a durable run only after successful authorization; users can keep using the app or close the page. Progress and recoverable retries appear on Connections, independently of connection status. Existing cooldowns and permissions apply, and no automatic import continues earlier than the selected boundary.
 
 COROS imports activities and uses one combined daily operation for Sleep and Health. The run binds the single newly authorized active account and stays within the provider’s existing date limits.
 

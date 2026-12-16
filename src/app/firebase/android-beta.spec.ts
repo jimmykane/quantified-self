@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitForAndroidStartup } from './android-startup';
 import { androidBetaAppCheckToken, getAndroidBetaAppCheck, getAndroidPackageName, prepareAndroidBeta, signInToAndroidBeta, signInWithAndroidGitHub } from './android-beta';
 
 const sdk = vi.hoisted(() => ({
@@ -54,7 +55,10 @@ describe('Android beta sign-in boundary', () => {
       }
     });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('requires the native Android origin before restoring Firebase Auth', async () => {
     vi.stubGlobal('location', { origin: 'https://example.test' });
@@ -75,6 +79,21 @@ describe('Android beta sign-in boundary', () => {
     native.mockRejectedValueOnce(new Error('App Check required'));
     await expect(prepareAndroidBeta()).rejects.toMatchObject({ code: 'android-beta/app-check' });
     expect(sdk.getAuth).not.toHaveBeenCalled();
+  });
+
+  it('rejects a stalled startup and leaves the App Check gate intact until a token arrives', async () => {
+    vi.useFakeTimers();
+    let provideToken!: (token: object) => void;
+    native.mockReturnValueOnce(new Promise(resolve => { provideToken = resolve; }));
+    const failed = expect(waitForAndroidStartup(prepareAndroidBeta())).rejects.toMatchObject({ code: 'android-beta/startup-timeout' });
+
+    await vi.advanceTimersByTimeAsync(20_000);
+    await failed;
+    expect(sdk.getAuth).not.toHaveBeenCalled();
+    provideToken({ token: 'test-app-check', expireTimeMillis: Date.now() + 60_000 });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(sdk.getAuth).toHaveBeenCalledOnce();
   });
 
   it('initializes App Check before Auth revalidates the stored session and reuses the provider', async () => {

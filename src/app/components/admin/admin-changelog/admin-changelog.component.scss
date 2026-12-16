@@ -141,7 +141,7 @@ table {
 }
 
 th.mat-header-cell {
-    background: rgba(var(--mat-sys-on-surface-rgb), 0.03);
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 3%, transparent);
     font: var(--mat-sys-label-medium);
     text-transform: uppercase;
 
@@ -162,7 +162,7 @@ td.mat-cell {
     display: inline-block;
 
     &.major {
-        background: rgba(var(--mat-sys-error-rgb), 0.1);
+        background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
         color: var(--mat-sys-error);
     }
 
@@ -172,7 +172,7 @@ td.mat-cell {
     }
 
     &.patch {
-        background: rgba(var(--mat-sys-tertiary-rgb), 0.1);
+        background: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent);
         color: var(--mat-sys-tertiary);
     }
 }
@@ -184,12 +184,12 @@ td.mat-cell {
     display: inline-block;
 
     &.published {
-        background: rgba(var(--mat-sys-primary-rgb), 0.1);
+        background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
         color: var(--mat-sys-primary);
     }
 
     &.draft {
-        background: rgba(var(--mat-sys-on-surface-rgb), 0.1);
+        background: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
         color: var(--mat-sys-on-surface-variant);
     }
 }

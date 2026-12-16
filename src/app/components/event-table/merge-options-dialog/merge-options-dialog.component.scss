@@ -1,7 +1,7 @@
 mat-dialog-content {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .dialog-intro {
@@ -11,7 +11,7 @@ mat-dialog-content {
 
 .merge-options {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .merge-option {
@@ -22,7 +22,7 @@ mat-dialog-content {
 .option-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -42,7 +42,7 @@ mat-dialog-content {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .merge-submit-button {
@@ -62,5 +62,5 @@ mat-dialog-content {
 
 mat-dialog-actions {
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }

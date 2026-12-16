@@ -182,7 +182,7 @@ export async function processInactiveAccount(ctx: InactivityContext, uid: string
     const changed = !identity || !local.eligible || (episode?.state === 'warned' && deadline === null)
         || activeEpisode(episode) && (!currentEvidence(episode, clock(ctx)) ||
         identity.activityAt !== episode!.activityAt || identity.createdAt !== episode!.authCreatedAt
-        || identity.emailHash !== episode!.emailHash || local.revision !== episode!.billingRevision);
+        || identity.emailHash !== episode!.emailHash || !local.compatibleRevisions.includes(episode!.billingRevision));
     if (changed) {
         if (run.mode !== 'dry-run' && activeEpisode(episode)
             && await updateEpisode(ctx, uid, episode!.generation, run, cancellation())) return 'cancelled';

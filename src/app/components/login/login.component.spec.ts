@@ -10,7 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Auth } from 'app/firebase/auth';
 import { Analytics } from 'app/firebase/analytics';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
-import { of, throwError, BehaviorSubject, map, NEVER } from 'rxjs';
+import { of, throwError, BehaviorSubject, Subject, map, NEVER } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { EMAIL_LINK_RETURN_URL_STORAGE_KEY } from '../../authentication/auth-redirect-url';
 import { APP_STORAGE } from '../../services/storage/app.storage.token';
@@ -18,6 +18,7 @@ import { MemoryStorage } from '../../services/storage/memory.storage';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppWindowService } from '../../services/app.window.service';
+import * as androidWebView from '../../helpers/android-webview.helper';
 import { MatButtonModule } from '@angular/material/button';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -142,6 +143,67 @@ describe('LoginComponent', () => {
 
     it('creates sign-in without initializing activity-data services', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('keeps the Android sign-in form hidden until the session is known to be signed out', async () => {
+        TestBed.resetTestingModule();
+        const session = new Subject<{ uid: string } | null>();
+        const profile = new BehaviorSubject<{ uid: string } | null>(null);
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        let releaseHistory!: () => void;
+        const resetHistory = vi.spyOn(androidWebView, 'resetAndroidWebBackHistory')
+            .mockImplementation(() => new Promise(resolve => { releaseHistory = resolve; }));
+        mockAuthService.authState$ = session;
+        mockAuthService.user$ = profile;
+        TestBed.configureTestingModule({
+            declarations: [LoginComponent], imports: [MatButtonModule], schemas: [NO_ERRORS_SCHEMA],
+            providers: [
+                { provide: AppAuthService, useValue: mockAuthService },
+                { provide: AppUserService, useValue: mockUserService },
+                { provide: AppHapticsService, useValue: haptics },
+                { provide: AppWindowService, useValue: appWindow },
+                { provide: Router, useValue: mockRouter },
+                { provide: ActivatedRoute, useValue: { snapshot: activatedRouteSnapshot } },
+                { provide: MatSnackBar, useValue: mockSnackBar },
+                { provide: MatDialog, useValue: mockDialog },
+                { provide: LoggerService, useValue: mockLogger },
+                { provide: AppAnalyticsService, useValue: {} },
+            ],
+        });
+        const fixture = TestBed.createComponent(LoginComponent);
+        const host = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            expect(host.querySelector('.android-sign-in-startup')).not.toBeNull();
+            expect(host.querySelector('input[type="email"]')).toBeNull();
+
+            session.next({ uid: '123' });
+            mockUserService.hasActionableProfileReadFailure.set(true);
+            fixture.detectChanges();
+            expect(host.querySelector('[data-testid="profile-read-error"]')).not.toBeNull();
+            expect(host.querySelector('.android-sign-in-startup')).toBeNull();
+
+            mockUserService.hasActionableProfileReadFailure.set(false);
+            profile.next({ uid: '123' });
+            fixture.detectChanges();
+            expect(resetHistory).toHaveBeenCalledOnce();
+            expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
+            expect(host.querySelector('.android-sign-in-startup')).not.toBeNull();
+            expect(host.querySelector('input[type="email"]')).toBeNull();
+
+            releaseHistory();
+            await fixture.whenStable();
+            expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/dashboard', { replaceUrl: true });
+
+            session.next(null);
+            fixture.detectChanges();
+            expect(host.querySelector('.android-sign-in-startup')).toBeNull();
+            expect(host.querySelector('input[type="email"]')).not.toBeNull();
+        } finally {
+            fixture.destroy();
+            platform.mockRestore();
+            resetHistory.mockRestore();
+        }
     });
 
     it.each(['auth/firebase-app-check-token-is-invalid', 'auth/firebase-app-check-token-is-invalid.'])(
@@ -825,6 +887,23 @@ describe('LoginComponent', () => {
                 message: expect.stringContaining('Link error')
             })
         }));
+    });
+
+    it('resets Android Back history before replacing the sign-in entry', async () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const resetHistory = vi.spyOn(androidWebView, 'resetAndroidWebBackHistory').mockResolvedValue();
+        try {
+            await component.ngOnInit();
+            (mockAuthService.user$ as BehaviorSubject<any>).next({ uid: 'returning-user' });
+            await new Promise(resolve => setTimeout(resolve, 0));
+
+            expect(resetHistory).toHaveBeenCalledExactlyOnceWith(appWindow.windowRef);
+            expect(resetHistory.mock.invocationCallOrder[0]).toBeLessThan(mockRouter.navigateByUrl.mock.invocationCallOrder[0]);
+            expect(mockRouter.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/dashboard', { replaceUrl: true });
+        } finally {
+            platform.mockRestore();
+            resetHistory.mockRestore();
+        }
     });
 
     it('should handle successful redirect result on init', async () => {

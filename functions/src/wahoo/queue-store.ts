@@ -5,6 +5,7 @@ import { assertHistoryWrite, currentHistoryExecution } from '../connection-histo
 import { HistoryLifecycleChangedError } from '../connection-history/execution';
 import * as admin from 'firebase-admin';
 import { recordImportCommit, recordImportCompletion } from '../queue/import-monitoring';
+import type { ProviderConflictReview } from '../queue/provider-conflict-capture';
 import * as logger from 'firebase-functions/logger';
 import {
   enqueueWorkoutTaskWithDispatchRecovery,
@@ -354,6 +355,7 @@ export async function failWahooWorkoutQueueRevision(
   queueItem: WahooAPIWorkoutQueueItemInterface,
   processingOwner: string,
   error: Error,
+  review?: ProviderConflictReview,
 ): Promise<QueueResult.Processed | QueueResult.RetryIncremented | QueueResult.MovedToDLQ | QueueResult.Failed> {
   await currentHistoryExecution()?.beforeRequest();
   if (!queueItem.ref) throw new Error(`No document reference supplied for Wahoo queue item ${queueItem.id}`);
@@ -380,6 +382,18 @@ export async function failWahooWorkoutQueueRevision(
         return QueueResult.Processed;
       }
 
+      if (review && (current.firebaseUserID !== review.uid || current.processed !== false
+        || current.wahooUserID !== queueItem.wahooUserID || current.workoutID !== queueItem.workoutID
+        || current.dateCreated !== queueItem.dateCreated || current.processingRevision !== queueItem.summaryUpdatedAt
+        || wahooDispatchRecoveryGeneration(current) !== wahooDispatchRecoveryGeneration(queueItem)
+        || getActiveRevisionProcessingLease(current)?.processingOwner !== processingOwner)) return QueueResult.Processed;
+      if (review && current.FITFileURI !== queueItem.FITFileURI) {
+        // A duplicate webhook can refresh the file URL on the same revision.
+        // Let Cloud Tasks retry the refreshed payload without consuming the provider budget.
+        transaction.update(queueItem.ref!, clearRevisionProcessingLeaseUpdate());
+        return QueueResult.Failed;
+      }
+
       const retryCount = Number(current.retryCount || 0) + 1;
       const totalRetryCount = Number(current.totalRetryCount || 0) + 1;
       const errors = [...(Array.isArray(current.errors) ? current.errors : []), {
@@ -400,6 +414,7 @@ export async function failWahooWorkoutQueueRevision(
         delete failedItem.processingOwner;
         delete failedItem.processingRevision;
         delete failedItem.processingLeaseExpiresAt;
+        Object.assign(failedItem, review?.fields);
         transaction.set(admin.firestore().collection('failed_jobs').doc(queueItem.id), failedItem);
         transaction.delete(queueItem.ref!);
         return QueueResult.MovedToDLQ;
@@ -414,7 +429,10 @@ export async function failWahooWorkoutQueueRevision(
       });
       return QueueResult.RetryIncremented;
     });
-    if (result === QueueResult.MovedToDLQ) recordImportCommit(queueItem.ref.parent?.id, 'dead_lettered');
+    if (result === QueueResult.MovedToDLQ) {
+      recordImportCommit(queueItem.ref.parent?.id, 'dead_lettered');
+      if (review) await review.capture(queueItem.ref, admin.firestore().collection('failed_jobs').doc(queueItem.id));
+    }
     return result;
   } catch (transactionError) {
     if (transactionError instanceof HistoryLifecycleChangedError) throw transactionError;

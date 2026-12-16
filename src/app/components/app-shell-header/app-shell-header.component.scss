@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../styles/breakpoints' as bp;
 
 :host {
   display: block;
@@ -33,8 +34,8 @@
   flex-wrap: nowrap;
   justify-content: flex-end;
   box-sizing: border-box;
-  /* Standard toolbar height */
-  padding: 8px 16px;
+  /* Standard toolbar height; safe-area tokens are 0 outside the iOS app shell. */
+  padding: calc(var(--space-2) + var(--qs-safe-top)) calc(var(--space-4) + var(--qs-safe-right)) var(--space-2) calc(var(--space-4) + var(--qs-safe-left));
   background-color: var(--mat-sys-surface-container-lowest);
   box-shadow: 0 2px 4px color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
   /* Subtle shadow for depth */
@@ -47,6 +48,11 @@
   overflow: visible !important;
   transition: top 180ms ease, transform 180ms ease;
   will-change: top, transform;
+}
+
+:host-context(.has-banner) .custom-header {
+  /* The banner above already clears the top safe area. */
+  padding-top: var(--space-2);
 }
 
 :host(.app-shell-header--hidden) .custom-header {
@@ -78,7 +84,7 @@
 
 /* Header Logo */
 mat-icon.header-logo {
-  margin-left: 16px;
+  margin: 0;
   width: 36px;
   height: 36px;
   font-size: 36px;
@@ -88,8 +94,6 @@ mat-icon.header-logo {
   align-self: center;
   /* Ensure it centers in the parent flex container */
   line-height: 1;
-  cursor: pointer;
-  /* Ensure resizing works */
 }
 
 /* Utilities */
@@ -153,6 +157,11 @@ nav button[mat-icon-button] {
   border-radius: 50%;
 }
 
+nav button.brand-link {
+  margin-inline-start: 16px;
+  flex-shrink: 0;
+}
+
 /* Admin button specific styling */
 nav button.admin-button {
   border-radius: 50%;
@@ -209,11 +218,26 @@ nav button.hamburger-link {
   }
 }
 
-@media (max-width: 480px) {
-  .custom-header { padding-inline: 8px; }
-  .right { margin-left: 4px; }
+@include bp.xsmall {
+  nav button.hamburger-link mat-icon {
+    font-size: 30px;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+  }
+
+  mat-icon.header-logo {
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
+    flex-shrink: 0;
+  }
+}
+
+@include bp.max-480 {
+  .custom-header { padding-right: calc(var(--space-2) + var(--qs-safe-right)); padding-left: calc(var(--space-2) + var(--qs-safe-left)); }
   nav button.hamburger-link { margin-right: 4px; }
-  mat-icon.header-logo { margin-left: 4px; width: 28px; height: 28px; flex-shrink: 0; }
+  nav button.brand-link { margin-inline-start: 4px; }
 }
 
 /* Dark Theme Overrides */

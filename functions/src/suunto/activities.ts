@@ -395,8 +395,10 @@ function toSuuntoProviderOperationError(
   }
 
   const terminalAuthError = isTerminalServiceAuthError(error) ? error : null;
-  const statusCode = getStatusCode(error) ?? terminalAuthError?.statusCode ?? undefined;
   const refreshFailure = extractRefreshFailureDetails(error);
+  // The OAuth SDK reports a local refresh timeout in output.statusCode.
+  const statusCode = getStatusCode(error) ?? terminalAuthError?.statusCode
+    ?? (refreshFailure.statusCode === 504 ? 504 : undefined);
   const isTemporarilyRetryableAuthFailure = refreshFailure.isTerminalAuthFailure
     && !isTerminalRefreshFailureForService(ServiceNames.SuuntoApp, refreshFailure);
   const providerMessage = getSuuntoErrorMessage(error);

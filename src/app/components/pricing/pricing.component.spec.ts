@@ -213,19 +213,19 @@ describe('PricingComponent', () => {
         expect(haptics.selection).not.toHaveBeenCalled();
     });
 
-    it('keeps sync intent when a Basic member upgrades through the existing billing portal', async () => {
+    it('keeps sync intent when a Pro member opens the billing portal', async () => {
         routeParams.next(convertToParamMap({ setup: 'sync' }));
         await fixture.whenStable();
-        component.currentRole = 'basic' as any;
+        component.currentRole = 'pro';
         const portal = vi.spyOn(TestBed.inject(AppPaymentService), 'manageSubscriptions');
         const checkout = vi.spyOn(TestBed.inject(AppPaymentService), 'appendCheckoutSession');
         const dialog = vi.spyOn(TestBed.inject(MatDialog), 'open');
-        await component.changePlanAndBilling();
+        await component.manageSubscription();
         expect(dialog).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-            data: expect.objectContaining({ message: expect.stringContaining('choose a paid Pro upgrade') }),
+            data: expect.objectContaining({ htmlMessage: expect.stringContaining('secure billing portal') }),
         }));
         expect(portal).toHaveBeenCalledWith(undefined, 'sync');
-        expect(haptics.selection).toHaveBeenCalledOnce();
+        expect(haptics.selection).not.toHaveBeenCalled();
         expect(checkout).not.toHaveBeenCalled();
     });
 
@@ -509,7 +509,7 @@ describe('PricingComponent', () => {
         expect(component.currentRole).toBe('free');
     });
 
-    it.each(['free', 'basic', 'pro'] as const)('shows the shared activity, route and Assistant limits for %s', role => {
+    it.each(['free', 'pro'] as const)('shows the shared activity, route and Assistant limits for %s', role => {
         const labels = component.planFeatures.get(role)!.map(feature => feature.label);
         expect(labels).toContain(role === 'pro' ? 'Unlimited activities' : `Up to ${USAGE_LIMITS[role]} activities`);
         expect(labels).toContain(role === 'pro' ? 'Unlimited saved routes' : `Up to ${ROUTE_USAGE_LIMITS[role]} saved routes`);
@@ -718,20 +718,20 @@ describe('PricingComponent', () => {
 
     it('should show yearly switch hint only for monthly paid prices when a yearly option exists', () => {
         const product: StripeProduct = {
-            id: 'prod_basic',
+            id: 'prod_pro',
             active: true,
-            name: 'Basic',
-            description: 'Basic plan',
-            role: 'basic',
+            name: 'Pro',
+            description: 'Pro plan',
+            role: 'pro',
             images: [],
-            metadata: { role: 'basic' },
+            metadata: { role: 'pro' },
             prices: [
                 {
-                    id: 'price_basic_monthly',
+                    id: 'price_pro_monthly',
                     active: true,
                     currency: 'eur',
                     unit_amount: 200,
-                    description: 'Monthly basic',
+                    description: 'Monthly pro',
                     type: 'recurring',
                     interval: 'month',
                     interval_count: 1,
@@ -739,11 +739,11 @@ describe('PricingComponent', () => {
                     recurring: { interval: 'month' }
                 },
                 {
-                    id: 'price_basic_yearly',
+                    id: 'price_pro_yearly',
                     active: true,
                     currency: 'eur',
                     unit_amount: 1999,
-                    description: 'Yearly basic',
+                    description: 'Yearly pro',
                     type: 'recurring',
                     interval: 'year',
                     interval_count: 1,
@@ -752,8 +752,8 @@ describe('PricingComponent', () => {
                 }
             ]
         };
-        const monthlyPrice = product.prices?.find((price) => price.id === 'price_basic_monthly') as StripePrice;
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly') as StripePrice;
+        const monthlyPrice = product.prices?.find((price) => price.id === 'price_pro_monthly') as StripePrice;
+        const yearlyPrice = product.prices?.find((price) => price.id === 'price_pro_yearly') as StripePrice;
 
         expect(component.shouldShowYearlySwitchHint(product, monthlyPrice)).toBe(true);
         expect(component.shouldShowYearlySwitchHint(product, yearlyPrice)).toBe(false);
@@ -908,7 +908,6 @@ describe('PricingComponent', () => {
 
     describe.each([
         ['manageSubscription', 'Failed to redirect to subscription management. Please try again.'],
-        ['changePlanAndBilling', 'Failed to open billing portal. Please try again.'],
     ] as const)('%s failures', (action, fallbackMessage) => {
         it.each([true, false])('handles a known maintenance error: %s', async (isMaintenance) => {
             await fixture.whenStable();
@@ -980,30 +979,6 @@ describe('PricingComponent', () => {
         }));
     });
 
-    it('should show downgrade warning for basic users without sync mention', async () => {
-        component.currentRole = 'basic';
-        const dialog = TestBed.inject(MatDialog);
-        const dialogSpy = vi.spyOn(dialog, 'open');
-
-        await component.manageSubscription();
-
-        expect(dialogSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-            data: expect.objectContaining({
-                title: 'Manage Subscription',
-                htmlMessage: expect.stringContaining('secure billing portal')
-            })
-        }));
-        expect(dialogSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-            data: expect.not.objectContaining({
-                htmlMessage: expect.stringContaining('device sync')
-            })
-        }));
-        expect(dialogSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-            data: expect.not.objectContaining({
-                message: expect.anything()
-            })
-        }));
-    });
 
     it('should show error dialog with support link when restorePurchases fails', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
@@ -1036,14 +1011,14 @@ describe('PricingComponent', () => {
         expect(dialogSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
             data: expect.objectContaining({
                 title: 'Subscription Restored!',
-                message: expect.stringContaining('We found your existing pro subscription'),
+                message: expect.stringContaining('We found your existing Pro subscription'),
                 confirmText: 'OK'
             })
         }));
         expect(component.isLoading).toBe(false);
     });
 
-    it('should show success dialog when subscribe fails with SUBSCRIPTION_RESTORED error', async () => {
+    it('shows current membership when a retired subscription is returned by checkout', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const dialog = TestBed.inject(MatDialog);
         const dialogSpy = vi.spyOn(dialog, 'open');
@@ -1055,8 +1030,8 @@ describe('PricingComponent', () => {
 
         expect(dialogSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
             data: expect.objectContaining({
-                title: 'Subscription Restored!',
-                message: expect.stringContaining('We found your existing basic subscription'),
+                title: 'Membership checked',
+                message: expect.stringContaining('No active paid Pro subscription was found'),
                 confirmText: 'OK'
             })
         }));
@@ -1263,7 +1238,7 @@ describe('PricingComponent', () => {
         component.hasPaidSubscriptionHistory = false;
         component.currentRole = 'free';
         const product = {
-            metadata: { role: 'basic' }
+            metadata: { role: 'pro' }
         } as StripeProduct;
         const price = {
             metadata: { trial_days: '30' },
@@ -1875,7 +1850,7 @@ describe('PricingComponent', () => {
         expect(content).toContain('Amount unavailable');
     });
 
-    it('should render basic subscription details inside manage container', async () => {
+    it('renders a canceled-at-period-end Pro trial inside manage container', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
         const subscription: StripeSubscription = {
@@ -1886,7 +1861,7 @@ describe('PricingComponent', () => {
             cancel_at_period_end: true
         };
 
-        vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('basic');
+        vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('pro');
         vi.spyOn(paymentService, 'getUserSubscriptions').mockReturnValue(of([subscription]));
 
         await component.ngOnInit();
@@ -1895,9 +1870,7 @@ describe('PricingComponent', () => {
         fixture.detectChanges();
 
         const content = fixture.nativeElement.textContent as string;
-        expect(content).toContain('Basic Membership');
-        expect(content).toContain('1,000 activities and 100 saved routes');
-        expect(content).toContain('50 Assistant requests per billing period');
+        expect(content).toContain('Pro Membership');
         expect(content).toContain('Trialing');
         expect(content).toContain('Ends on');
         expect(content).toContain('Ends at period end');
@@ -1951,7 +1924,7 @@ describe('PricingComponent', () => {
             }
         }];
 
-        vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('basic');
+        vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('pro');
         vi.spyOn(paymentService, 'getUserSubscriptions').mockReturnValue(of([subscription]));
 
         await component.ngOnInit();
@@ -1961,7 +1934,7 @@ describe('PricingComponent', () => {
 
         const content = fixture.nativeElement.textContent as string;
         const title = fixture.nativeElement.querySelector('.manage-title') as HTMLElement | null;
-        expect(title?.textContent).toContain('Basic Membership');
+        expect(title?.textContent).toContain('Pro Membership');
         expect(title?.textContent).toContain('Yearly');
         expect(content).not.toContain('Current billing cadence:');
     });

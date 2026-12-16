@@ -29,13 +29,13 @@
 
 .premium-subtitle {
     font-size: 1.1rem;
-    color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+    color: var(--mat-sys-on-surface-variant);
     letter-spacing: 1px;
     margin-top: 0.5rem;
 }
 
 :host-context(.dark-theme) .premium-subtitle {
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--mat-sys-on-surface-variant);
 }
 
 .maintenance-grid {
@@ -82,11 +82,11 @@
 .maintenance-description {
     margin: 0 0 16px 0;
     font-size: 0.9rem;
-    color: #666; // Light theme default
+    color: var(--mat-sys-on-surface-variant); // Light theme default
 }
 
 :host-context(.dark-theme) .maintenance-description {
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--mat-sys-on-surface-variant);
 }
 
 .maintenance-form-container {

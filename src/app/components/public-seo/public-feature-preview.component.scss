@@ -20,7 +20,7 @@
 .map-stage {
   width: 100%;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background:
     linear-gradient(135deg, transparent 25%, color-mix(in srgb, var(--mat-sys-primary) 5%, transparent) 50%, transparent 75%),
     var(--mat-sys-surface-container-low);

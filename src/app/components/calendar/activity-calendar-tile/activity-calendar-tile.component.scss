@@ -12,7 +12,7 @@
   height: 100%;
   min-width: 0;
   flex-direction: column;
-  padding: 12px 14px 10px;
+  padding: var(--space-3) 14px 10px;
   color: var(--mat-sys-on-surface);
 }
 
@@ -124,11 +124,11 @@ app-activity-calendar-grid {
 :host(.activity-calendar-tile--day-context) {
   height: auto;
   container-type: inline-size;
-  .activity-calendar-tile { height: auto; padding: 12px; }
-  .activity-calendar-day-layout { display: grid; position: relative; height: auto; flex: none; grid-template-columns: minmax(0, 1.55fr) minmax(250px, .85fr); align-items: stretch; gap: 16px; }
+  .activity-calendar-tile { height: auto; padding: var(--space-3); }
+  .activity-calendar-day-layout { display: grid; position: relative; height: auto; flex: none; grid-template-columns: minmax(0, 1.55fr) minmax(250px, .85fr); align-items: stretch; gap: var(--space-4); }
   .activity-calendar-month-pane { min-width: 0; height: auto; flex: none; }
   app-activity-calendar-grid { min-height: 0; flex: none; overflow: visible; }
-  app-calendar-day-context { box-sizing: border-box; position: absolute; grid-column: 2; grid-row: 1; inset: 0; min-width: 0; min-height: 0; padding-left: 16px; border-left: 1px solid var(--mat-sys-outline-variant); }
+  app-calendar-day-context { box-sizing: border-box; position: absolute; grid-column: 2; grid-row: 1; inset: 0; min-width: 0; min-height: 0; padding-left: var(--space-4); border-left: 1px solid var(--mat-sys-outline-variant); }
   .activity-calendar-tile-navigation { grid-template-columns: 40px minmax(0, 1fr) 40px 40px; }
   .activity-calendar-tile-navigation > span { white-space: normal; }
 }
@@ -144,9 +144,9 @@ app-activity-calendar-grid {
   flex-wrap: wrap;
   min-height: 40px;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   padding-inline-end: 40px;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 .activity-calendar-view-controls app-training-goals-button { margin-inline-start: auto; }
@@ -154,8 +154,8 @@ app-activity-calendar-grid {
 .calendar-period-totals-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin: 5px 0 12px;
+  gap: var(--space-2);
+  margin: 5px 0 var(--space-3);
   padding: 10px 0;
   border-block: 1px solid var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface);
@@ -200,7 +200,7 @@ app-activity-calendar-grid {
 @container (max-width: 480px) {
   .calendar-period-totals-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 12px;
+    row-gap: var(--space-3);
   }
 
   .calendar-period-totals-strip dt {

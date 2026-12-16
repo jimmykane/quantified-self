@@ -23,6 +23,18 @@ import { TrainingLoadSourceWrite } from './training-load-source-write';
 import { DataAscent, DataDescent } from '@sports-alliance/sports-lib';
 import { updateActivityAscent, updateActivityElevation } from '../events/activity-ascent.service';
 import { trainingLoadSourceFingerprint } from './training-load-source-fingerprint';
+import { syntheticProviderFit } from '../../test-utils/provider-summary-recording';
+import { isActivityIdentityConflict, POSSIBLE_DUPLICATE_SUMMARY, POSSIBLE_DUPLICATE_SUMMARY_MESSAGE } from '../shared/activity-identity-conflict';
+import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
+import { createProviderConflictReview } from '../queue/provider-conflict-capture';
+import { moveToDeadLetterQueue, QueueResult } from '../queue-utils';
+import { saveDebugCaptureIfAbsent } from '../debug-utils';
+import type { QueueItemInterface } from '../queue/queue-item.interface';
+
+vi.mock('../debug-utils', async importOriginal => ({
+  ...await importOriginal<typeof import('../debug-utils')>(),
+  saveDebugCaptureIfAbsent: vi.fn(),
+}));
 
 const enabled = !!process.env.FIRESTORE_EMULATOR_HOST;
 // Contended real Firestore transactions can retry beyond the five-second unit-test budget.
@@ -454,8 +466,8 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     expect((await ref.get()).get('legs.leg.calibration')).toBeUndefined();
     expect((await ref.get()).get('legs.leg.evaluations.automatic.score')).toBe(51.2);
   });
-  function reuploadWriter(uid: string, providerMetadata?: Record<string, unknown>) {
-    const guard = new TrainingLoadSourceWrite(uid, event => prepareImportedEventWrite(uid, event, undefined, providerMetadata));
+  function reuploadWriter(uid: string, providerMetadata?: Record<string, unknown>, conflictSource?: ProviderWorkoutConflictSource) {
+    const guard = new TrainingLoadSourceWrite(uid, event => prepareImportedEventWrite(uid, event, undefined, providerMetadata, conflictSource));
     const setDoc = vi.fn(async (path: string[], data: unknown) => db.runTransaction(async transaction => {
       await guard.assertCurrent(db, transaction);
       const ref = db.doc(path.join('/')); const current = await transaction.get(ref);
@@ -830,6 +842,58 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     });
     expect(setDoc).not.toHaveBeenCalled();
     expect(incoming.getFirstActivity().getID()).toBe('incoming');
+  });
+
+  it('preserves the sampled workout and commits one qualified failed job for simultaneous deliveries', async () => {
+    const uid = setup();
+    const sampled = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(syntheticProviderFit({ sampled: true })).buffer);
+    sampled.setID('workout');
+    sampled.getFirstActivity().setID('saved-id');
+    await importWorkout(uid, sampled);
+    const parent = db.doc(`users/${uid}/events/workout`);
+    const child = db.doc(`users/${uid}/activities/saved-id`);
+    const load = db.doc(metadataPath(uid));
+    const { startDate, endDate, type } = sampled.getFirstActivity();
+    expect(type).toBe(ActivityTypes.Crosstrainer);
+    await parent.update({ notes: 'Saved edits', originalFiles: [{ path: `${parent.path}/original.fit`, generation: '7' }] });
+    await child.update({ sourceIdentity: { version: 1, activityId: 'saved-id', startMs: +startDate, endMs: +endDate, importedType: type } });
+    await load.update({ controls: { 'saved-id': { override: 42 } } });
+    const before = await db.getAll(parent, child, load);
+
+    const conflictSource = { bytes: syntheticProviderFit(), format: 'fit' } as const;
+    const incoming = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(conflictSource.bytes).buffer);
+    incoming.setID('workout'); incoming.getFirstActivity().setID('incoming-id');
+    const { writer, setDoc } = reuploadWriter(uid, { serviceName: ServiceNames.SuuntoApp, serviceUserName: 'synthetic-account',
+      serviceWorkoutID: 'synthetic-workout' }, conflictSource);
+    const error = await writer.writeAllEventData(uid, incoming).catch((failure: unknown) => failure);
+    expect(error).toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT', reviewReason: POSSIBLE_DUPLICATE_SUMMARY });
+    if (!isActivityIdentityConflict(error)) throw new Error('Expected the identity conflict');
+
+    const ref = db.doc(`suuntoAppWorkoutQueue/${uid}`);
+    const failed = db.doc(`failed_jobs/${uid}`);
+    const item = { id: uid, firebaseUserID: uid, dateCreated: 1, queueRevision: 'review-revision',
+      processed: false, dispatchedToCloudTask: 1, retryCount: 0 } satisfies QueueItemInterface;
+    await ref.set(item);
+    vi.mocked(saveDebugCaptureIfAbsent).mockClear();
+    try {
+      const reviews = [1, 2].map(() => createProviderConflictReview(error, conflictSource, item, uid, async () => true));
+      const results = await Promise.all(reviews.map(review => moveToDeadLetterQueue({ ...item, ref }, error, undefined, error.code, review)));
+      expect(results).toEqual(expect.arrayContaining([QueueResult.Processed, QueueResult.MovedToDLQ]));
+      expect((await ref.get()).exists).toBe(false);
+      const committed = await failed.get();
+      expect(committed.data()).toMatchObject({ context: error.code, reviewReason: POSSIBLE_DUPLICATE_SUMMARY,
+        error: POSSIBLE_DUPLICATE_SUMMARY_MESSAGE, reviewCaptureFormat: 'fit' });
+      expect(saveDebugCaptureIfAbsent).toHaveBeenCalledExactlyOnceWith(
+        `activityIdentityConflict/${committed.get('reviewCaptureId')}.fit`, conflictSource.bytes, uid);
+    } finally { await Promise.all([db.recursiveDelete(ref), db.recursiveDelete(failed)]); }
+
+    const after = await db.getAll(parent, child, load);
+    after.forEach((document, index) => {
+      expect(document.data()).toEqual(before[index].data());
+      expect(document.updateTime?.isEqual(before[index].updateTime!)).toBe(true);
+    });
+    expect((await db.collection(`users/${uid}/activities`).get()).docs.map(document => document.id)).toEqual(['saved-id']);
+    expect(setDoc).not.toHaveBeenCalled();
   });
 
   it.each(['ascent', 'descent'] as const)('preserves source and load when ID and %s correction pairings conflict', async metric => {

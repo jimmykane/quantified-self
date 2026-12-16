@@ -147,8 +147,12 @@ describe('help.content', () => {
       'Your browser decides whether the link opens in that app or a browser tab']) expect(copy).toContain(phrase);
     expect(copy).toContain('Each new grouped activity alert can notify you again even if the previous one is still visible');
     expect(copy).toContain('Your browser and OS control banners, sound and vibration');
+    expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
+    expect(copy).toContain('Opening **Updates** marks them as read.');
+    expect(copy).toContain('Open **Settings → Notifications** and select **Enable on this device**.');
+    expect(copy).not.toContain('Updates & notifications');
     for (const phrase of ['Morning check-in** is on by default', 'first device you use with notifications enabled saves its time zone',
-      'keeps your saved **Morning check-in** choice', '**Good morning** alert', 'between 05:00 and noon', 'one per local date',
+      '**Good morning** alert', 'between 05:00 and noon', 'one per local date',
       'at least 20 hours', 'Tap the alert to see Readiness in Dashboard Today',
       '**View readiness** opens Today and **View sleep** opens Sleep in Health',
       'Alerts contain no sleep scores, times or other health metrics']) expect(copy).toContain(phrase);
@@ -318,10 +322,11 @@ describe('help.content', () => {
     expect(billing.content).toContain('Stripe emails you a login link');
     expect(billing.content).toContain('open [Membership](/subscriptions) and select **Manage & Change Plan**');
     expect(billing.content).toContain('Pro is the only paid plan offered in the app');
-    expect(billing.content).toContain('Existing paid memberships continue on their current terms.');
+    expect(billing.content).toContain('Use the same portal to find invoices for a past Basic membership.');
     for (const id of ['getting-started', 'ai-insights', 'plans-and-billing', 'uploads-and-imports', 'service-connections', 'data-and-privacy']) {
       const copy = HELP_SECTIONS.find(section => section.id === id)!.content;
-      expect(copy).not.toMatch(/\bBasic\b/);
+      const currentPlanCopy = copy.replace('Use the same portal to find invoices for a past Basic membership.', '');
+      expect(currentPlanCopy).not.toMatch(/\bBasic\b/);
     }
     expect(troubleshooting.content).toContain('[billing access without signing in](/help#plans-and-billing)');
     expect(searchHelpSections(HELP_SECTIONS, "billing can't sign in").map(section => section.id)).toContain('plans-and-billing');
@@ -373,12 +378,13 @@ describe('help.content', () => {
   });
   it('explains stalled startup recovery without recommending clearing browser storage', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
-    for (const phrase of ['after 15 seconds', '**Loading is taking longer than expected**', '**Reload page**',
-      'does not clear storage', 'the app continues automatically', 'use **Retry** there']) {
-      expect(copy).toContain(phrase);
+    const startupHelp = copy.split('### App stays on the loading screen')[1].split('###')[0];
+    for (const phrase of ['**Try again**', 'keeps your session and saved account data',
+      'the app continues automatically', 'use **Retry** there']) {
+      expect(startupHelp).toContain(phrase);
     }
-    expect(copy).toContain('attempts an independent server check automatically');
-    expect(copy).toContain('A browser-verification timeout instead offers **Reload page**');
+    expect(startupHelp).toContain('attempts an independent server check automatically');
+    expect(startupHelp).toContain('A browser-verification timeout instead offers **Reload page**');
   });
 
   it('explains browser verification cooldowns and recovery without resetting account data', () => {
@@ -2501,7 +2507,10 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('**Settings → Charts → Event chart line continuity**');
     expect(gettingStartedSection?.content).toContain('missing measurements stay missing in tooltips and statistics');
     expect(gettingStartedSection?.content).toContain('Power **3s** still requires complete sample windows');
-    expect(gettingStartedSection?.content).toContain('Right-clicking an event chart copies a themed image of the full chart panel');
+    expect(gettingStartedSection?.content).toContain('Use **Download image** in the headers of activity, Dive Profile, and R–R & HRV charts to open the export preview');
+    expect(gettingStartedSection?.content).toContain('Use **Copy PNG** in the preview');
+    expect(gettingStartedSection?.content).toContain('you can also right-click an activity chart');
+    expect(gettingStartedSection?.content).toContain('**Download PNG**, **Download SVG**, and **Share PNG**');
     expect(gettingStartedSection?.content).toContain('**Show Swim Lengths** chart option');
     expect(gettingStartedSection?.content).toContain('**Swim / rest timeline**');
     expect(gettingStartedSection?.content).toContain('**Show in charts**');
@@ -2654,6 +2663,15 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('KPI detail rows');
     expect(gettingStartedSection?.content).toContain('freshness date');
     expect(gettingStartedSection?.content).toContain('metric-specific');
+  });
+
+  it('documents how to refresh the Dashboard and recover when data cannot be confirmed', () => {
+    const dashboard = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+    expect(dashboard).toContain('**Dashboard options → Refresh Dashboard**');
+    expect(dashboard).toContain('pull down from the top of your Dashboard');
+    expect(dashboard).toContain('saved data for Today, your tiles, and the selected activity range');
+    expect(dashboard).toContain('does not start a provider import');
+    expect(dashboard).toContain('select **Retry** to check again');
   });
 
   it('should document mobile dashboard haptic feedback behavior and fallback', () => {
@@ -2885,9 +2903,10 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('7-day cooldown');
     expect(serviceConnectionsSection?.content).toContain('30-day cooldown');
     expect(serviceConnectionsSection?.content).toContain('**Import history from this service** is selected by default');
-    expect(serviceConnectionsSection?.content).toContain('Garmin supports up to its latest rolling five years');
-    expect(serviceConnectionsSection?.content).toContain('COROS up to its latest rolling three months');
-    expect(serviceConnectionsSection?.content).toContain('Suunto and Wahoo offer all history the provider makes available');
+    expect(serviceConnectionsSection?.content).toContain('The calendar button shows the longest range available for that service');
+    expect(serviceConnectionsSection?.content).toContain('Garmin supports up to the last five years and COROS up to the last three months');
+    expect(serviceConnectionsSection?.content).toContain('Suunto and Wahoo default to **All available history**');
+    expect(serviceConnectionsSection?.content).toContain('choose a shorter range, or clear the checkbox');
     expect(serviceConnectionsSection?.content).toContain('Individual record failures normally do not stop the remaining history pages');
     expect(serviceConnectionsSection?.content).toContain('retries those records without restarting completed pages');
     expect(serviceConnectionsSection?.content).toContain('Authorization or connection changes still stop the affected work');
@@ -2906,6 +2925,8 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('older saved activities can still be sent');
     expect(serviceConnectionsSection?.content).toContain('COROS FIT activity uploads in Services are asynchronous and use per-file status');
     expect(serviceConnectionsSection?.content).toContain('Background activity delivery retries a confirmed COROS processing failure');
+    expect(serviceConnectionsSection?.content).toContain('Automatic sync may retry an eligible single-session activity once as **Generic**');
+    expect(serviceConnectionsSection?.content).toContain('This fallback does not apply to manual sends or direct uploads');
     expect(serviceConnectionsSection?.content).toContain('Pending uploads are checked without sending the file again');
     expect(serviceConnectionsSection?.content).toContain('An explicit unsupported-file rejection is not retried');
     expect(serviceConnectionsSection?.content).toContain('short provider upload pacing');
@@ -2922,8 +2943,8 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('**Sailing as GPS Cardio** only with recorded GPS');
     expect(serviceConnectionsSection?.content).toContain('**Fishing as GPS Cardio** only with recorded GPS');
     expect(serviceConnectionsSection?.content).toContain('**Diving as Generic** with or without recorded GPS');
-    expect(serviceConnectionsSection?.content).toContain('**Ice Skating as Generic** also works with or without recorded GPS');
-    expect(serviceConnectionsSection?.content).toContain('single-session files with no sub-type or the Generic sub-type');
+    expect(serviceConnectionsSection?.content).toContain('**Ice Skating** and **Mobility** are sent as **Generic** with or without recorded GPS');
+    expect(serviceConnectionsSection?.content).toContain('when their single session has no sub-type or the Generic sub-type');
     expect(serviceConnectionsSection?.content).toContain('**Indoor Rowing as Generic** and **single-session Multisport as Generic** also work with or without recorded GPS');
     expect(serviceConnectionsSection?.content).toContain('other fitness sub-types and true multi-session recordings are not converted');
     expect(serviceConnectionsSection?.content).toContain('COROS may not display every field or a dive profile');

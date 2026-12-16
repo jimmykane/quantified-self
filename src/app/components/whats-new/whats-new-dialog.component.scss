@@ -1,8 +1,8 @@
 .dialog-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px 24px !important;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6) !important;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 
   .header-icon {
@@ -34,9 +34,9 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
   width: 100%;
-  padding: 20px 24px;
+  padding: var(--space-5) var(--space-6);
 }
 
 .feed-wrapper {
@@ -46,10 +46,10 @@
 .update-banner {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-  padding: 12px 16px;
-  border-radius: 12px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--mat-sys-tertiary-container);
   color: var(--mat-sys-on-tertiary-container);
 
@@ -76,6 +76,6 @@
 
 @media (max-width: 599.98px) {
   .dialog-body {
-    padding: 16px;
+    padding: var(--space-4);
   }
 }

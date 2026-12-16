@@ -15,7 +15,7 @@
 .note-list li .note-row { flex: 1; min-width: 0; }
 .note-list li > button:last-child { flex-shrink: 0; }
 .note-list li + li { border-top: 1px solid var(--mat-sys-outline-variant); }
-.note-row { width: 100%; height: auto; min-height: 48px; justify-content: flex-start; text-align: start; }
+.note-row { width: 100%; height: auto; min-height: var(--qs-tap-min); justify-content: flex-start; text-align: start; }
 .note-row-content { display: flex; flex-direction: column; align-items: flex-start; padding-block: 6px; white-space: normal; overflow-wrap: anywhere; }
 .note-row-content span, .note-hint { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .note-error { color: var(--mat-sys-error); }

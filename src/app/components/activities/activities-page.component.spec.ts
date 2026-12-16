@@ -1,15 +1,18 @@
+import type { EventRead } from '@shared/event-read';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { activityRangeDates } from '../../helpers/activity-date-range.helper';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { TableDateFilterComponent } from '../shared/table-date-filter/table-date-filter.component';
 import { DateAdapter } from '@angular/material/core';
 import { MatDateRangeInput, MatDateRangePicker } from '@angular/material/datepicker';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { ActivatedRoute, Router, UrlTree, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, DefaultUrlSerializer, NavigationEnd, NavigationStart, RedirectCommand, Router, UrlTree, convertToParamMap } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -32,6 +35,7 @@ import { AppEventColorService } from '../../services/color/app.event.color.servi
 import { AppFileService } from '../../services/app.file.service';
 import { AppOriginalFileDownloadService } from '../../services/app.original-file-download.service';
 import { AppProcessingService } from '../../services/app.processing.service';
+import { AppFitUploadService } from '../../services/app.fit-upload.service';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { EventTagService } from '../../services/event-tag.service';
@@ -41,9 +45,12 @@ import { EventTableModule } from '../../modules/event-table.module';
 import { EventTableComponent, type EventTableEventsChange } from '../event-table/event.table.component';
 import { EventTableActionsComponent } from '../event-table/actions/event.table.actions.component';
 import { EventActionsComponent } from '../event-actions/event.actions.component';
+import { AndroidWorkspaceResume } from '../../helpers/android-workspace-resume.helper';
+import * as androidWebView from '../../helpers/android-webview.helper';
 import { ActivitiesPageComponent } from './activities-page.component';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
+import { USAGE_LIMITS } from '@shared/limits';
 
 @Component({ selector: 'app-event-table', standalone: true, template: '<ng-content select="[event-table-filters]"></ng-content><ng-content select="[event-table-active-filters]"></ng-content>' })
 class EventTableStub {
@@ -53,6 +60,7 @@ class EventTableStub {
   @Input() presentation: string;
   @Input() isLoading: boolean;
   @Input() showTagFilter: boolean;
+  @Input() restoreListOnBack = false;
   @Input() filterContext: string;
   @Input() preserveSearchOnFilterChange: boolean;
   @Input() hideGeneratedNames: boolean;
@@ -72,11 +80,11 @@ async function setup(tag = '', realTable = false) {
   if (realTable) user.settings = AppUserUtilities.fillMissingAppSettings(user);
   const user$ = new BehaviorSubject(user);
   const authState$ = new BehaviorSubject(owner);
-  const auth = { user$, authState$, currentUser: owner };
+  const auth = { user$, authState$, currentUser: owner, getUser: () => Promise.resolve(user$.value) };
   const params$ = new BehaviorSubject(convertToParamMap(tag ? { tag } : {}));
   const events = {
     getEventSummariesBy: vi.fn().mockImplementation(() => of(records.map(record => ({ ...record })))),
-    getEventsPageOnceByWithMeta: vi.fn(), getEventCountBy: vi.fn(), getEventCount: vi.fn(),
+    getEventsPageOnceByWithMeta: vi.fn(), getEventCountBy: vi.fn(), getEventCount: vi.fn().mockResolvedValue(0),
   };
   const catalog = { listAllTags: vi.fn().mockResolvedValue(['Endurance', 'Race day', 'Recovery']) };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
@@ -87,7 +95,14 @@ async function setup(tag = '', realTable = false) {
     dialogs.push({ close: ref.close, closed$ });
     return ref;
   }) };
-  const userService = { updateUserProperties: vi.fn().mockResolvedValue(undefined) };
+  const userService = {
+    updateUserProperties: vi.fn().mockResolvedValue(undefined),
+    hasProAccessSignal: vi.fn().mockReturnValue(false),
+    getSubscriptionRole: vi.fn().mockResolvedValue('free'),
+  };
+  const uploader = { uploadActivityFile: vi.fn().mockResolvedValue({ eventId: 'new-activity' }) };
+  const processing = { addJob: vi.fn().mockReturnValue('job'), updateJob: vi.fn(), completeJob: vi.fn(), failJob: vi.fn() };
+  const snacks = { open: vi.fn() };
   const router = {
     navigate: vi.fn().mockResolvedValue(true), events: new Subject(),
     createUrlTree: vi.fn(() => new UrlTree()), serializeUrl: () => '/mock-event',
@@ -99,14 +114,18 @@ async function setup(tag = '', realTable = false) {
       { provide: AppEventService, useValue: events },
       { provide: EventTagCatalogService, useValue: catalog },
       { provide: AppHapticsService, useValue: haptics },
+      { provide: AppUserService, useValue: userService },
+      { provide: AppFitUploadService, useValue: uploader },
+      { provide: AppProcessingService, useValue: processing },
+      { provide: AppAnalyticsService, useValue: { logEvent: vi.fn() } },
+      { provide: MatSnackBar, useValue: snacks },
       { provide: ActivatedRoute, useValue: { queryParamMap: params$ } },
       { provide: Router, useValue: router },
-      { provide: LoggerService, useValue: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } },
+      { provide: LoggerService, useValue: { log: vi.fn(), warn: vi.fn(), info: vi.fn(), error: vi.fn() } },
       { provide: AppEventColorService, useValue: { getColorForActivityTypeByActivityTypeGroup: () => '#123456', getGradientForActivityTypeGroup: () => 'none' } },
       ...(realTable ? [
-        { provide: AppUserService, useValue: userService },
         ...[AppEventMergeService, AppEventReprocessService, AppEventSharingService, CalendarDayDetailsNavigationService, AppFileService, AppOriginalFileDownloadService,
-          AppProcessingService, AppBenchmarkFlowService, AppAnalyticsService, EventTagService]
+          AppBenchmarkFlowService, EventTagService]
           .map(provide => ({ provide, useValue: {} })),
       ] : []),
     ],
@@ -115,7 +134,7 @@ async function setup(tag = '', realTable = false) {
   if (!realTable) TestBed.overrideComponent(ActivitiesPageComponent, { remove: { imports: [EventTableModule] }, add: { imports: [EventTableStub] } });
   await TestBed.compileComponents();
   const fixture = TestBed.createComponent(ActivitiesPageComponent);
-  return { fixture, component: fixture.componentInstance, auth, user$, authState$, params$, events, catalog, haptics, router, userService, dialog, dialogs };
+  return { fixture, component: fixture.componentInstance, auth, user$, authState$, params$, events, catalog, haptics, router, userService, dialog, dialogs, uploader, processing, snacks };
 }
 async function render(context: Awaited<ReturnType<typeof setup>>) {
   context.fixture.detectChanges();
@@ -135,6 +154,194 @@ async function openCustomDates(c: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('ActivitiesPageComponent', () => {
+  it('applies the Android workspace filters to the first read without putting them in a URL', async () => {
+    const c = await setup();
+    const history = TestBed.inject(ShellNavigationEffectsService);
+    const bridge = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+    const store = new AndroidWorkspaceResume(() => window.localStorage);
+    try {
+      const owner = c.auth.currentUser.uid;
+      store.capture(store.accountChanged(owner), {
+        workspace: 'activities',
+        list: { period: 'custom', startDate: '2026-10-04', endDate: '2026-10-08', sports: ['Cycling'], tags: ['Endurance'], merged: true },
+      });
+      const serializer = new DefaultUrlSerializer();
+      const currentNavigation = vi.fn();
+      Object.assign(c.router, { parseUrl: (url: string) => serializer.parse(url), currentNavigation });
+      const redirect = history.prepareWorkspaceRestore('cold-launcher', owner) as RedirectCommand;
+      expect(redirect.redirectTo.toString()).toBe('/activities');
+      currentNavigation.mockReturnValue({ extras: redirect.navigationBehaviorOptions });
+      c.router.events.next(new NavigationStart(1, '/activities'));
+      const atRead = vi.fn();
+      c.events.getEventSummariesBy.mockImplementationOnce(() => {
+        atRead(c.component.selectedSports(), c.component.selectedTags(), c.component.includeMergedEvents());
+        return of([]);
+      });
+      await render(c);
+      expect(atRead).toHaveBeenCalledWith(['Cycling'], ['Endurance'], true);
+      expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(1);
+      expect(c.events.getEventSummariesBy.mock.calls[0][1]).toEqual([
+        { fieldPath: 'startDate', opStr: '>=', value: +new Date(2026, 9, 4) },
+        { fieldPath: 'startDate', opStr: '<', value: +new Date(2026, 9, 9) },
+      ]);
+      expect(c.events.getEventSummariesBy.mock.calls[0][5]).toEqual({ preferFirstServerSnapshotMs: 2000 });
+      expect(c.router.navigate).not.toHaveBeenCalled();
+    } finally {
+      bridge.mockRestore();
+      store.accountChanged(null);
+    }
+  });
+
+  it('restores table search and pagination after a returning list receives its rows', async () => {
+    const c = await setup('', true);
+    const history = TestBed.inject(ShellNavigationEffectsService);
+    const scroll = document.createElement('div');
+    history.setShellScroller(scroll);
+    history.setHistoryAccount(c.user$.value.uid);
+    const disconnect = history.registerHistoryState(() => ({
+      eventTable: { search: 'Demo', page: 1, tags: [], untagged: false },
+    }));
+    c.router.events.next(new NavigationEnd(1, '/activities', '/activities'));
+    c.router.events.next(new NavigationStart(2, '/details', 'imperative'));
+    disconnect();
+    c.router.events.next(new NavigationEnd(2, '/details', '/details'));
+    c.router.events.next(new NavigationStart(3, '/activities', 'popstate', { navigationId: 1 }));
+    c.router.events.next(new NavigationEnd(3, '/activities', '/activities'));
+
+    const rows = new Subject<EventRead[]>();
+    c.events.getEventSummariesBy.mockReturnValue(rows);
+    c.fixture.detectChanges();
+    expect(c.component.loading()).toBe(true);
+    rows.next(Array.from({ length: 14 }, (_, index) => new AppEventSummary({
+      id: 'walk-' + index, name: 'Demo walk ' + index, startDate: Date.now() - index * 1000, endDate: Date.now(),
+      srcFileType: FileType.FIT, description: null, isMerge: false, privacy: Privacy.Private, stats: { 'Activity Types': [ActivityTypes.Walking] },
+    })));
+    await render(c);
+
+    const search = c.fixture.nativeElement.querySelector('input[placeholder="Search activities"]');
+    expect(search.value).toBe('Demo');
+    expect(c.fixture.nativeElement.querySelector('.mat-mdc-paginator-range-label').textContent.trim()).toBe('11 – 14 of 14');
+  });
+
+  it('restores a previously confirmed All dates history entry without reopening the warning', async () => {
+    const c = await setup();
+    const history = TestBed.inject(ShellNavigationEffectsService);
+    history.setShellScroller(document.createElement('div'));
+    history.setHistoryAccount(c.user$.value.uid);
+    const disconnect = history.registerHistoryState(() => ({ allActivityDates: true }));
+    c.router.events.next(new NavigationEnd(1, '/activities?period=all', '/activities?period=all'));
+    c.router.events.next(new NavigationStart(2, '/details', 'imperative'));
+    disconnect();
+    c.router.events.next(new NavigationEnd(2, '/details', '/details'));
+    c.router.events.next(new NavigationStart(3, '/activities?period=all', 'popstate', { navigationId: 1 }));
+    c.router.events.next(new NavigationEnd(3, '/activities?period=all', '/activities?period=all'));
+    c.params$.next(convertToParamMap({ period: 'all' }));
+    await render(c);
+
+    expect(c.dialog.open).not.toHaveBeenCalled();
+    expect(c.component.period()).toBe('all');
+    expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(1);
+    expect(c.events.getEventSummariesBy.mock.calls[0][1]).toEqual([]);
+  });
+
+  it('opens the existing file picker from the visible page-header action with one selection haptic', async () => {
+    const c = await setup();
+    await render(c);
+    const header: HTMLElement = c.fixture.nativeElement.querySelector('app-page-header');
+    const action = header.querySelector('app-upload-activities button') as HTMLButtonElement;
+    expect(action?.textContent).toContain('Upload');
+    expect(action.textContent).toContain(`${USAGE_LIMITS.free} remaining`);
+    const picker = header.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(picker.multiple).toBe(true);
+    expect(picker.accept).toContain('.fit');
+    const open = vi.spyOn(picker, 'click').mockImplementation(() => {});
+    expect(c.haptics.selection).not.toHaveBeenCalled();
+    action.click();
+    expect(open).toHaveBeenCalledOnce();
+    expect(c.haptics.selection).toHaveBeenCalledOnce();
+  });
+
+  it('keeps focus on Upload and leaves processing untouched on picker cancellation', async () => {
+    const c = await setup();
+    await render(c);
+    const host: HTMLElement = c.fixture.nativeElement;
+    const action = host.querySelector('app-upload-activities button') as HTMLButtonElement;
+    const picker = host.querySelector('app-upload-activities input') as HTMLInputElement;
+    expect(picker).not.toBeNull();
+    vi.spyOn(picker, 'click').mockImplementation(() => {});
+    action.focus();
+    action.click();
+    picker.dispatchEvent(new Event('cancel'));
+    picker.dispatchEvent(new Event('change', { bubbles: true })); // Empty selection is also a no-op.
+    await render(c);
+    expect(document.activeElement).toBe(action);
+    expect(c.processing.addJob).not.toHaveBeenCalled();
+    expect(c.uploader.uploadActivityFile).not.toHaveBeenCalled();
+    expect(c.snacks.open).not.toHaveBeenCalled();
+    expect(c.haptics.selection).toHaveBeenCalledOnce();
+  });
+
+  it('passes a selected activity to the shared upload flow and uses its processing and completion feedback', async () => {
+    const c = await setup();
+    await render(c);
+    const picker = c.fixture.nativeElement.querySelector('app-upload-activities input') as HTMLInputElement;
+    expect(picker).not.toBeNull();
+    vi.spyOn(picker, 'click').mockImplementation(() => {});
+    (c.fixture.nativeElement.querySelector('app-upload-activities button') as HTMLButtonElement).click();
+    Object.defineProperty(picker, 'files', { value: [new File(['fixture'], 'synthetic.fit')] });
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(c.processing.completeJob).toHaveBeenCalledWith('job'));
+    expect(c.processing.failJob).not.toHaveBeenCalled();
+
+    expect(c.processing.addJob).toHaveBeenCalledWith('upload', 'Uploading synthetic.fit...');
+    expect(c.uploader.uploadActivityFile).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'fit', 'synthetic.fit');
+    expect(c.haptics.selection).toHaveBeenCalledOnce();
+    expect(c.haptics.success).toHaveBeenCalledOnce();
+  });
+
+  it('shows the existing upgrade action in the header when the account reaches its limit', async () => {
+    const c = await setup();
+    c.events.getEventCount.mockResolvedValue(USAGE_LIMITS.free);
+    await render(c);
+    const header: HTMLElement = c.fixture.nativeElement.querySelector('app-page-header');
+    const upgrade = header.querySelector('app-upload-activities a') as HTMLAnchorElement;
+    expect(upgrade?.textContent).toContain('Upgrade to Pro');
+    expect(header.querySelector('app-upload-activities button')).toBeNull();
+    expect(c.router.createUrlTree).toHaveBeenCalledWith(['/subscriptions'], expect.anything());
+    expect(c.haptics.selection).not.toHaveBeenCalled();
+  });
+
+  it('renders the allowance after an asynchronous count without another page interaction', async () => {
+    const c = await setup();
+    let resolveCount: (count: number) => void;
+    c.events.getEventCount.mockReturnValue(new Promise<number>(resolve => { resolveCount = resolve; }));
+    c.fixture.autoDetectChanges();
+    await c.fixture.whenStable();
+    const header: HTMLElement = c.fixture.nativeElement.querySelector('app-page-header');
+    expect(header.querySelector('app-upload-activities input')).not.toBeNull();
+    expect(header.querySelector('app-upload-activities button')).toBeNull();
+
+    c.fixture.ngZone!.run(() => resolveCount!(0));
+    await vi.waitFor(() => expect(header.querySelector('app-upload-activities button')?.textContent).toContain('Upload'));
+  });
+
+  it('restores Upload after a confirmed deletion frees a slot without restarting the live list', async () => {
+    const c = await setup();
+    c.events.getEventCount.mockResolvedValue(USAGE_LIMITS.free);
+    await render(c);
+    const header: HTMLElement = c.fixture.nativeElement.querySelector('app-page-header');
+    expect(header.querySelector('app-upload-activities a')).not.toBeNull();
+
+    c.events.getEventCount.mockResolvedValue(USAGE_LIMITS.free - 1);
+    c.fixture.autoDetectChanges();
+    c.fixture.ngZone!.run(() => c.component.onEventsChange({ userID: c.user$.value.uid, deletedEventIDs: ['a'], updatedTags: {} }));
+    await vi.waitFor(() => expect(header.querySelector('app-upload-activities button')?.textContent).toContain('1 remaining'));
+    expect(header.querySelector('app-upload-activities a')).toBeNull();
+    expect(c.events.getEventCount).toHaveBeenCalledTimes(2);
+    expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
+    expect(c.haptics.selection).not.toHaveBeenCalled();
+  });
+
   it('preserves the shared sort order when switching between custom dates and calendar weeks', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 4, 12));
     try {
@@ -524,7 +731,9 @@ describe('ActivitiesPageComponent', () => {
       expect(c.fixture.nativeElement.querySelector('.table-date-filter-button').textContent).toContain('30 days');
       expect(c.haptics.selection).not.toHaveBeenCalled();
       expect(c.events.getEventsPageOnceByWithMeta).not.toHaveBeenCalled();
-      expect(c.events.getEventCountBy).not.toHaveBeenCalled(); expect(c.events.getEventCount).not.toHaveBeenCalled();
+      expect(c.events.getEventCountBy).not.toHaveBeenCalled();
+      // Only the upload allowance needs an unfiltered count.
+      expect(c.events.getEventCount).toHaveBeenCalledExactlyOnceWith(c.user$.value);
     } finally { vi.useRealTimers(); }
   });
 
@@ -570,7 +779,7 @@ describe('ActivitiesPageComponent', () => {
     expect(c.component.filteredEvents()).toHaveLength(4);
     expect(c.haptics.selection).toHaveBeenCalledTimes(5);
     expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce(); expect(c.catalog.listAllTags).toHaveBeenCalledOnce();
-    expect(c.events.getEventCount).not.toHaveBeenCalled(); expect(c.events.getEventCountBy).not.toHaveBeenCalled();
+    expect(c.events.getEventCount).toHaveBeenCalledOnce(); expect(c.events.getEventCountBy).not.toHaveBeenCalled();
     expect(c.events.getEventsPageOnceByWithMeta).not.toHaveBeenCalled();
   });
 
@@ -623,7 +832,7 @@ describe('ActivitiesPageComponent', () => {
     expect(c.haptics.selection).toHaveBeenCalledOnce();
     c.component.applyCustomRange(); c.component.selectPeriod('custom'); await render(c);
     expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(2); expect(c.haptics.selection).toHaveBeenCalledOnce();
-    expect(c.events.getEventCountBy).not.toHaveBeenCalled(); expect(c.events.getEventCount).not.toHaveBeenCalled();
+    expect(c.events.getEventCountBy).not.toHaveBeenCalled(); expect(c.events.getEventCount).toHaveBeenCalledOnce();
     expect(c.events.getEventsPageOnceByWithMeta).not.toHaveBeenCalled();
   });
 
@@ -1068,7 +1277,7 @@ describe('ActivitiesPageComponent', () => {
     const placeholders = root.querySelectorAll('.activity-table-skeleton-row');
     expect(placeholders).toHaveLength(4);
     for (const row of placeholders) expect(row.querySelectorAll('.activity-table-skeleton')).toHaveLength(table.displayedColumns.length);
-    expect(root.querySelectorAll('mat-progress-bar')).toHaveLength(1);
+    expect(root.querySelector('mat-progress-bar')).toBeNull();
     expect(root.querySelector('mat-spinner, app-loading-overlay, app-shade')).toBeNull();
     expect(root.querySelector('table[mat-table]')?.hasAttribute('inert')).toBe(true);
     expect(root.querySelector('.table-wrapper')?.hasAttribute('inert')).toBe(false);
@@ -1099,6 +1308,7 @@ describe('ActivitiesPageComponent', () => {
     expect(root.querySelector('.activity-table-loading-status')?.textContent).toContain('Updating activities');
     expect(root.querySelector('.activity-table-loading-status')?.textContent).toContain('Showing previous results');
     expect(root.querySelectorAll('mat-progress-bar')).toHaveLength(1);
+    expect(root.querySelector('mat-progress-bar')?.getAttribute('aria-label')).toBe('Updating activities');
     const clearSearch = root.querySelector<HTMLButtonElement>('.table-search-clear');
     expect(clearSearch.disabled).toBe(true);
     clearSearch.click();
@@ -1112,7 +1322,7 @@ describe('ActivitiesPageComponent', () => {
     expect(clearSearch.disabled).toBe(false);
     expect(root.querySelector('table[mat-table]')?.hasAttribute('inert')).toBe(false);
     expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(2);
-    expect(c.events.getEventCount).not.toHaveBeenCalled(); expect(c.events.getEventCountBy).not.toHaveBeenCalled();
+    expect(c.events.getEventCount).toHaveBeenCalledTimes(2); expect(c.events.getEventCountBy).not.toHaveBeenCalled();
     expect(c.events.getEventsPageOnceByWithMeta).not.toHaveBeenCalled();
     c.fixture.destroy();
   });
@@ -1253,7 +1463,7 @@ describe('ActivitiesPageComponent', () => {
     expect(c.userService.updateUserProperties).toHaveBeenCalled();
     expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
     expect(c.events.getEventsPageOnceByWithMeta).not.toHaveBeenCalled();
-    expect(c.events.getEventCountBy).not.toHaveBeenCalled(); expect(c.events.getEventCount).not.toHaveBeenCalled();
+    expect(c.events.getEventCountBy).not.toHaveBeenCalled(); expect(c.events.getEventCount).toHaveBeenCalledOnce();
   });
 
   it('does not duplicate a date query when a range is changed after midnight or its URL is updated', async () => {

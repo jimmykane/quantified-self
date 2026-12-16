@@ -12,7 +12,7 @@ let androidAppCheck: AppCheck | undefined;
 
 type NativeResult = Record<string, unknown>;
 type ListenerHandle = { remove(): Promise<void> };
-type AppLinkEvent = 'emailSignInLinkAvailable' | 'providerReturnLinkAvailable';
+type AppLinkEvent = 'emailSignInLinkAvailable' | 'providerReturnLinkAvailable' | 'activityShareLinkAvailable';
 type NativeBridge = {
   getPlatform?: () => string;
   nativePromise?: (plugin: string, method: string, options: object) => Promise<NativeResult | undefined>;
@@ -72,7 +72,9 @@ export async function prepareAndroidBeta(): Promise<void> {
     isTokenAutoRefreshEnabled: true,
   });
   try {
+    performance.mark?.('qs-startup:device-check-start');
     await getToken(appCheck, true);
+    performance.mark?.('qs-startup:device-check-ready');
   } catch {
     throw Object.assign(new Error('Android Firebase App Check setup required.'), { code: 'android-beta/app-check' });
   }
@@ -80,6 +82,7 @@ export async function prepareAndroidBeta(): Promise<void> {
 
   // Auth revalidates the stored session at startup. Its requests need App Check immediately.
   await getAuth(app).authStateReady();
+  performance.mark?.('qs-startup:session-ready');
 }
 
 export async function getAndroidGoogleCredential() {
@@ -112,7 +115,7 @@ export async function listenForAndroidAppLink(event: AppLinkEvent, listener: () 
   return plugin.addListener(event, listener);
 }
 
-export async function takeAndroidAppLink(method: 'takeEmailSignInLink' | 'takeProviderReturnLink'): Promise<string | null> {
+export async function takeAndroidAppLink(method: 'takeEmailSignInLink' | 'takeProviderReturnLink' | 'takeActivityShareLink'): Promise<string | null> {
   const { link } = await callNative(method);
   return typeof link === 'string' && link ? link : null;
 }

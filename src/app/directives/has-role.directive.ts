@@ -7,7 +7,7 @@ import { LoggerService } from '../services/logger.service';
     standalone: true
 })
 export class HasRoleDirective implements OnInit {
-    @Input('appHasRole') requiredRole: 'basic' | 'pro';
+    @Input('appHasRole') requiredRole: 'pro';
 
     constructor(
         private templateRef: TemplateRef<any>,
@@ -36,10 +36,6 @@ export class HasRoleDirective implements OnInit {
     private checkAccessSync(): boolean {
         if (!this.requiredRole) {
             return false;
-        }
-
-        if (this.requiredRole === 'basic') {
-            return this.userService.hasPaidAccessSignal();
         }
 
         if (this.requiredRole === 'pro') {

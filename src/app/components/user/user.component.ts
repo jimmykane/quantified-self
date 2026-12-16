@@ -1,9 +1,9 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { User } from '@sports-alliance/sports-lib';
 import { Subscription } from 'rxjs';
 import { AppAuthService } from '../../authentication/app.auth.service';
-import { AppUserService } from '../../services/app.user.service';
+import { watchPrivatePageSession } from '../../authentication/private-page-session';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 
@@ -20,9 +20,8 @@ export class UserComponent implements OnInit, OnDestroy {
 
   constructor(private authService: AppAuthService,
     private route: ActivatedRoute,
-    private userService: AppUserService,
-    private router: Router,
     private snackBar: MatSnackBar) {
+    watchPrivatePageSession(() => this.snackBar.open('You were signed out.'));
   }
 
   ngOnInit(): void {
@@ -31,16 +30,7 @@ export class UserComponent implements OnInit, OnDestroy {
         this.user = resolvedData.user;
     }
 
-    this.userSubscription = this.authService.user$.subscribe((user) => {
-      if (!user) {
-        const showSignedOutMessage = () => {
-          this.snackBar.open('You were signed out out');
-        };
-        void this.router.navigate(['login'])
-          .then(showSignedOutMessage)
-          .catch(showSignedOutMessage);
-        return;
-      }
+    this.userSubscription = this.authService.user$.subscribe(user => {
       this.user = user;
     });
   }

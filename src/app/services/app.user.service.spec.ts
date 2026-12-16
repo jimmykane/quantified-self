@@ -820,7 +820,7 @@ describe('AppUserService', () => {
             expect(users).toEqual([]);
             await vi.advanceTimersByTimeAsync(750);
             expect(users).toHaveLength(1);
-            expect(users[0]?.stripeRole).toBe('basic');
+            expect(users[0]?.stripeRole).toBe('free');
             expect(service.profileReadState().status).toBe('ready');
             expect(service.hasIncompleteProfileReads('u1')).toBe(false);
             expect(mockAuth.signOut).not.toHaveBeenCalled();
@@ -1559,7 +1559,7 @@ describe('AppUserService', () => {
             acceptedPrivacyPolicy: true,
             acceptedDataPolicy: true,
             acceptedTos: true,
-            stripeRole: 'basic',
+            stripeRole: 'free',
         }));
         expect(service.profileReadState()).toEqual({
             status: 'ready',
@@ -2067,22 +2067,22 @@ describe('AppUserService', () => {
 
 
 
-        it('should return basic role', async () => {
+        it('normalizes a retired Basic claim to Starter', async () => {
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'basic' }
             });
             service = TestBed.inject(AppUserService);
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
             const role = await service.getSubscriptionRole();
-            expect(role).toBe('basic');
+            expect(role).toBe('free');
         });
 
-        it('hasPaidAccess should return true for basic', async () => {
+        it('denies paid access for a stale Basic profile', async () => {
             (docData as any).mockReturnValue(of({ stripeRole: 'basic' }));
             service = TestBed.inject(AppUserService);
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
             const hasAccess = await service.hasPaidAccess();
-            expect(hasAccess).toBe(true);
+            expect(hasAccess).toBe(false);
         });
 
         it('isPro should return false for basic', async () => {
@@ -2146,17 +2146,17 @@ describe('AppUserService', () => {
             expect(isAdmin).toBe(true);
         });
 
-        it('signals should reflect basic role', async () => {
+        it('signals treat a stale Basic claim as Starter', async () => {
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'basic' }
             });
             (docData as any).mockReturnValue(of({ stripeRole: 'basic' }));
             service = TestBed.inject(AppUserService);
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
-            expect(await service.getSubscriptionRole()).toBe('basic');
-            expect(service.isBasicSignal()).toBe(true);
+            expect(await service.getSubscriptionRole()).toBe('free');
+
             expect(service.isProSignal()).toBe(false);
-            expect(service.hasPaidAccessSignal()).toBe(true);
+            expect(service.hasPaidAccessSignal()).toBe(false);
         });
 
         it('signals should reflect pro role', async () => {
@@ -2170,7 +2170,7 @@ describe('AppUserService', () => {
             const u = service.user();
             expect(u).not.toBeNull();
             expect(service.isProSignal()).toBe(true);
-            expect(service.isBasicSignal()).toBe(false);
+
             expect(service.hasPaidAccessSignal()).toBe(true);
         });
 
@@ -3494,7 +3494,7 @@ describe('AppUserService', () => {
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('getCOROSAPIAuthRequestTokenRedirectURI', {
                     redirectUri: 'http://localhost/services?serviceName=COROS%20API&connect=1',
                     importRecentHistory: false,
-                    importHistoryRange: '30_days',
+                    importHistoryRange: 'maximum',
                 }, { canExecute: expect.any(Function) });
             });
 
@@ -3506,7 +3506,7 @@ describe('AppUserService', () => {
                     redirectUri: 'http://localhost/services?serviceName=Suunto%20app&connect=1',
                     importRouteHistory: false,
                     importRecentHistory: false,
-                    importHistoryRange: '30_days',
+                    importHistoryRange: 'maximum',
                 }, { canExecute: expect.any(Function) });
             });
 
@@ -3517,7 +3517,7 @@ describe('AppUserService', () => {
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('getGarminAPIAuthRequestTokenRedirectURI', {
                     redirectUri: 'http://localhost/services?serviceName=Garmin%20API&connect=1',
                     importRecentHistory: false,
-                    importHistoryRange: '30_days',
+                    importHistoryRange: 'maximum',
                 }, { canExecute: expect.any(Function) });
             });
 
@@ -3527,7 +3527,7 @@ describe('AppUserService', () => {
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('getWahooAPIAuthRequestTokenRedirectURI', {
                     redirectUri: 'http://localhost/services?serviceName=Wahoo%20API&connect=1',
                     importRecentHistory: false,
-                    importHistoryRange: '30_days',
+                    importHistoryRange: 'maximum',
                 }, { canExecute: expect.any(Function) });
             });
 
@@ -3550,12 +3550,12 @@ describe('AppUserService', () => {
                     { canExecute: expect.any(Function) });
             });
 
-            it('forwards the selected provider-valid history range', async () => {
-                await service.getCurrentUserServiceTokenAndRedirectURI(ServiceNames.WahooAPI, true, 'maximum');
+            it('forwards a shorter history range selected before connecting', async () => {
+                await service.getCurrentUserServiceTokenAndRedirectURI(ServiceNames.WahooAPI, true, '30_days');
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('getWahooAPIAuthRequestTokenRedirectURI', {
                     redirectUri: 'http://localhost/services?serviceName=Wahoo%20API&connect=1',
                     importRecentHistory: true,
-                    importHistoryRange: 'maximum',
+                    importHistoryRange: '30_days',
                 }, { canExecute: expect.any(Function) });
             });
         });

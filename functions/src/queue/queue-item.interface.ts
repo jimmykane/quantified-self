@@ -135,6 +135,10 @@ export interface ActivitySyncQueueItemInterface extends QueueItemInterface {
   outboundFingerprintID?: string | null;
   /** Original COROS FIT category retained with the echo receipt for asynchronous failure diagnostics. */
   corosSourceFIT?: { sport: number | null; subSport: number | null };
+  /** Private, versioned COROS attempt classification. Missing means unknown, not original. */
+  corosUploadVariant?: 'original_v1' | 'generic_v1' | null;
+  /** Exact original bytes sent before the fallback, bound to the existing provider claim. */
+  corosOriginalFITSHA256?: string | null;
 }
 
 export interface RouteSyncQueueItemInterface extends QueueItemInterface {

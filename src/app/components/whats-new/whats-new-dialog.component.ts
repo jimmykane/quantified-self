@@ -1,38 +1,33 @@
-import { NotificationOfferComponent } from '../notification-offer/notification-offer.component';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, computed, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatDividerModule } from '@angular/material/divider';
 import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { AppUpdateService } from '../../services/app.update.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { WhatsNewFeedComponent } from './whats-new-feed.component';
 import { Router } from '@angular/router';
 import { AppHapticsService } from '../../services/app.haptics.service';
-import { computed } from '@angular/core';
 
 @Component({
   selector: 'app-whats-new-dialog',
   standalone: true,
   imports: [
-    CommonModule, NotificationOfferComponent,
+    CommonModule,
     MatDialogModule,
     MatButtonModule,
     WhatsNewFeedComponent,
-    MatIconModule,
-    MatDividerModule
+    MatIconModule
   ],
   styleUrl: './whats-new-dialog.component.scss',
   template: `
     <div mat-dialog-title class="dialog-header">
       <mat-icon class="header-icon">notifications</mat-icon>
-      <span class="header-text">Updates &amp; notifications</span>
+      <span class="header-text">Updates</span>
     </div>
     <mat-dialog-content class="dialog-content">
       <div class="dialog-body">
-        <app-notification-offer placement="tray" (navigated)="closeAfterNavigation()" />
         @if (isUpdateAvailable()) {
           <div class="update-banner">
               <mat-icon>system_update</mat-icon>
@@ -81,8 +76,6 @@ export class WhatsNewDialogComponent implements OnInit {
     this.haptics.selection();
     this.updateService.activateUpdate();
   }
-
-  closeAfterNavigation(): void { this.dialogRef.close(); }
 
   close(): void {
     this.haptics.selection();

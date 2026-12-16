@@ -13,7 +13,7 @@
   "server": {
     "hostname": "localhost",
     "androidScheme": "https",
-    "appStartPath": "/login",
+    "appStartPath": "/dashboard",
     "cleartext": false
   }
 }

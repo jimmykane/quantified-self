@@ -3,7 +3,7 @@
 .grace-period-banner {
     background-color: #fff3cd;
     color: #856404;
-    padding: 12px 16px;
+    padding: calc(var(--space-3) + var(--qs-safe-top)) calc(var(--space-4) + var(--qs-safe-right)) var(--space-3) calc(var(--space-4) + var(--qs-safe-left));
     display: flex;
     align-items: center;
     gap: 12px;

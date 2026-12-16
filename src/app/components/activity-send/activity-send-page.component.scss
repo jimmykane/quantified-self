@@ -22,7 +22,7 @@ h2 { margin: 0 0 8px; font: var(--mat-sys-title-large); }
 .details-toggle { margin-bottom: 8px; }
 .error { color: var(--mat-sys-error); }
 .delivery-details { overflow-wrap: anywhere; }
-.recent-send { display: block; max-width: 100%; height: auto; min-height: 48px; white-space: normal; text-align: left; }
+.recent-send { display: block; max-width: 100%; height: auto; min-height: var(--qs-tap-min); white-space: normal; text-align: left; }
 @media (max-width: 720px) {
   .send-setup { gap: 20px; }
   .source-choice { justify-items: stretch; }

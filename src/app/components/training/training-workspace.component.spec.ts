@@ -428,9 +428,9 @@ describe('TrainingWorkspaceComponent', () => {
     const headerRules = [...styles.matchAll(/\.training-page-header \{([^}]*)\}/g)];
 
     expect(headerRules).toHaveLength(1);
-    expect(headerRules[0][1]).toContain('margin-bottom: 12px;');
-    expect(styles).toContain('.training-page-header:has(+ .training-update-details:not([hidden])) { margin-bottom: 8px; }');
-    expect(styles).toMatch(/\.training-update-details \{[^}]*margin: 0 0 12px;/);
+    expect(headerRules[0][1]).toContain('margin-bottom: var(--space-3);');
+    expect(styles).toContain('.training-page-header:has(+ .training-update-details:not([hidden])) { margin-bottom: var(--space-2); }');
+    expect(styles).toMatch(/\.training-update-details \{[^}]*margin: 0 0 var\(--space-3\);/);
     expect(styles).not.toContain('margin: -12px 0 0;');
   });
 
@@ -438,7 +438,7 @@ describe('TrainingWorkspaceComponent', () => {
     const stylePath = resolve(process.cwd(), 'src/app/components/training/training-workspace.component.scss');
     const styles = readFileSync(stylePath, 'utf8');
 
-    expect(styles).toContain('.training-destination-navigation { display: grid; gap: 8px; margin: 0;');
+    expect(styles).toContain('.training-destination-navigation { display: grid; gap: var(--space-2); margin: 0;');
     expect(styles).toContain('.training-destination-navigation + .training-section { border-top: 0; }');
   });
 
@@ -451,9 +451,9 @@ describe('TrainingWorkspaceComponent', () => {
     expect(styles).toMatch(/\.training-mobile-shortcut-scroller\s*\{[^}]*overflow-x:\s*auto/s);
     expect(styles).toMatch(/\.training-mobile-shortcuts\s*\{[^}]*display:\s*inline-flex[^}]*width:\s*max-content[^}]*min-height:\s*48px/s);
     expect(styles).toMatch(/\.training-mobile-shortcut\s*\{[^}]*min-width:\s*48px[^}]*height:\s*40px[^}]*padding-inline:\s*6px/s);
-    expect(styles).toContain('border-radius: var(--mat-sys-corner-full, 999px);');
+    expect(styles).toContain('border-radius: var(--radius-pill);');
     expect(styles).toMatch(/\.training-mobile-shortcut-selected\s*\{[^}]*background:\s*var\(--mat-sys-secondary-container\)/s);
-    expect(styles).toMatch(/\.training-mobile-shortcut-label\s*\{[^}]*display:\s*inline-flex[^}]*gap:\s*4px/s);
+    expect(styles).toMatch(/\.training-mobile-shortcut-label\s*\{[^}]*display:\s*inline-flex[^}]*gap:\s*var\(--space-1\)/s);
     expect(styles).toMatch(/\.training-mobile-more-action\s*\{[^}]*width:\s*48px[^}]*height:\s*48px/s);
     expect(styles).toMatch(/\.training-destination-mobile\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 48px/s);
     const template = readFileSync(
@@ -548,7 +548,7 @@ describe('TrainingWorkspaceComponent', () => {
     const adjacentContextRule = styles.match(/\.training-mix-contexts section \+ section \{([^}]*)\}/)?.[1];
 
     expect(styles).toContain('--mix-divider: color-mix(in srgb, var(--mat-sys-outline) 28%, transparent);');
-    expect(adjacentContextRule).toContain('padding-top: 12px;');
+    expect(adjacentContextRule).toContain('padding-top: var(--space-3);');
     expect(adjacentContextRule).toContain('border-top: 1px solid var(--mix-divider);');
   });
 

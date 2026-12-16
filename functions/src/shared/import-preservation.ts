@@ -6,7 +6,8 @@ import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePaylo
 import { getActivitySourceWindow, resolveActivityIdentityAssignments, type ActivityIdentityLike } from './activity-identity-matcher';
 import { readActivitySourceIdentity } from '../../../shared/activity-source-identity';
 import { prepareActivitySourceBindings, savedActivityIdentity, type SavedActivitySource, type ActivityBindingPlan } from './activity-source-binding';
-import { ActivityIdentityConflictError, isActivityIdentityConflict } from './activity-identity-conflict';
+import { ActivityIdentityConflictError, isActivityIdentityConflict, POSSIBLE_DUPLICATE_SUMMARY } from './activity-identity-conflict';
+import { readProviderSummaryStart, type ProviderWorkoutConflictSource } from './provider-summary-conflict';
 import { isSameProviderRecording, providerRecordingService } from './provider-recording-identity';
 import { retainedSourceReferences, retainedSourceRevision } from './retained-activity-source';
 import { isCrossProviderRunCopy, isGarminActivityCopy, ProviderImportDuplicateError } from './provider-import-duplicate';
@@ -146,6 +147,7 @@ export async function prepareImportedEventWrite(
   uid: string, event: EventInterface,
   authorize?: (db: admin.firestore.Firestore, transaction: admin.firestore.Transaction) => Promise<void>,
   providerMetadata?: Record<string, unknown>,
+  conflictSource?: ProviderWorkoutConflictSource,
 ): Promise<PreparedTrainingLoadWrite> {
   let prepared = false;
   let applyIdentities: () => void = () => undefined;
@@ -153,7 +155,7 @@ export async function prepareImportedEventWrite(
   const finish = await prepareTrainingLoadMetadata(uid, event, async (db, transaction) => {
     await authorize?.(db, transaction);
     if (!prepared) {
-      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata);
+      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource);
       applyIdentities = result.apply;
       verifiedActivityIds = result.verifiedActivityIds;
     }
@@ -169,6 +171,7 @@ export async function prepareImportedEventWrite(
 async function prepareImportedActivityIdentities(
   uid: string, event: EventInterface, db: admin.firestore.Firestore, transaction: admin.firestore.Transaction,
   providerMetadata: Record<string, unknown> | undefined,
+  conflictSource: ProviderWorkoutConflictSource | undefined,
 ): Promise<ReturnType<typeof prepareActivitySourceBindings>> {
   const eventId = event.getID();
   if (!eventId) throw new Error('Import requires an event identity.');
@@ -209,19 +212,29 @@ async function prepareImportedActivityIdentities(
     plan = prepareActivitySourceBindings(event, documents, { allowSourceWindowMatch: verifiedProvider,
       allowNewActivities: firstImport || !documents.length });
   } catch (error) {
-    // Normal matched writes and same-provider revisions keep their existing behavior.
-    if (!isActivityIdentityConflict(error) || !canCheckCopy || !service || !providerMetadata
-      || !isSameProviderRecording(providerMetadata, providerMetadata)
-      || (service === ServiceNames.GarminAPI && `${providerMetadata.serviceActivityFileType || ''}`.toLowerCase() !== 'fit')
-      || !isCrossProviderRunCopy(savedActivityIdentity(documents[0]), event.getActivities()[0] as ActivityIdentityLike)) throw error;
-    const sources = await Promise.all([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI]
-      .filter(name => name !== service).map(async name => ({ name, snapshot: await readProvenance(name) })));
-    const retained = sources.filter(source => source.snapshot.exists);
-    const source = retained.length === 1 ? retained[0] : null;
-    const data = source?.snapshot.data();
-    if (source && isSameProviderRecording(data, { ...data, serviceName: source.name })
-      && (source.name !== ServiceNames.GarminAPI || `${data?.serviceActivityFileType || ''}`.toLowerCase() === 'fit'))
-      throw new ProviderImportDuplicateError(eventId);
+    if (!isActivityIdentityConflict(error) || !service || !providerMetadata
+      || !isSameProviderRecording(providerMetadata, providerMetadata)) throw error;
+    if (canCheckCopy
+      && (service !== ServiceNames.GarminAPI || `${providerMetadata.serviceActivityFileType || ''}`.toLowerCase() === 'fit')
+      && isCrossProviderRunCopy(savedActivityIdentity(documents[0]), event.getActivities()[0] as ActivityIdentityLike)) {
+      const sources = await Promise.all([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI]
+        .filter(name => name !== service).map(async name => ({ name, snapshot: await readProvenance(name) })));
+      const retained = sources.filter(source => source.snapshot.exists);
+      const source = retained.length === 1 ? retained[0] : null;
+      const data = source?.snapshot.data();
+      if (source && isSameProviderRecording(data, { ...data, serviceName: source.name })
+        && (source.name !== ServiceNames.GarminAPI || `${data?.serviceActivityFileType || ''}`.toLowerCase() === 'fit'))
+        throw new ProviderImportDuplicateError(eventId);
+    }
+    if (conflictSource && !firstImport && !metadata.data()?.sourceWritePending && !parent.data()?.benchmarkSourceWritePending
+      && !parent.data()?.isMerge && typeof original?.path === 'string' && original.path.startsWith(`users/${uid}/events/${eventId}/`)
+      && documents.length === 1 && event.getActivities().length === 1) {
+      const saved = savedActivityIdentity(documents[0]);
+      const start = saved.sourceIdentity === undefined ? getActivitySourceWindow(saved)?.startMs
+        : readActivitySourceIdentity(saved.sourceIdentity, documents[0].id)?.startMs;
+      if (start !== undefined && start === +event.getActivities()[0].startDate && start === readProviderSummaryStart(conflictSource))
+        throw new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY);
+    }
     throw error;
   }
   const applyAscent = prepareAscentCarryover(event, documents, plan, verifiedProvider);

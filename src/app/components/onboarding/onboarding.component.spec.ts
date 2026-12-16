@@ -321,9 +321,9 @@ describe('OnboardingComponent', () => {
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/tools/compare']);
     });
 
-    it('keeps an existing paid membership when the Compare user accepts missing policies', async () => {
+    it('keeps an existing Pro membership when the Compare user accepts missing policies', async () => {
         routeSnapshot.queryParamMap = convertToParamMap({ returnUrl: '/tools/compare' });
-        await setupComponent(true, { stripeRole: 'basic' });
+        await setupComponent(true, { stripeRole: 'pro' });
         expect(component.hasPaidMembership()).toBe(true);
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('button[type="submit"]').textContent).toContain('Open Compare');
@@ -1422,7 +1422,7 @@ describe('OnboardingComponent', () => {
     it.each([
         { flow: 'analyze', destination: 'membership', path: '/subscriptions?setup=analyze', role: null },
         { flow: 'analyze', destination: 'membership', path: '/subscriptions?setup=analyze', role: 'free' },
-        { flow: 'analyze', destination: 'dashboard', path: '/dashboard', role: 'basic' },
+        { flow: 'analyze', destination: 'membership', path: '/subscriptions?setup=analyze', role: 'basic' },
         { flow: 'analyze', destination: 'dashboard', path: '/dashboard', role: 'pro' },
         { flow: 'compare', destination: 'compare', path: '/tools/compare', role: null },
         { flow: 'sync', destination: 'pro_plans', path: '/subscriptions?setup=sync', role: null },

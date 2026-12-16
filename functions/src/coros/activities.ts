@@ -59,12 +59,16 @@ interface COROSUploadResponse {
 export interface COROSActivityUploadCountOptions {
   queueItemRef?: admin.firestore.DocumentReference;
   sourceFIT?: COROSActivityFITCategory;
+  /** Stronger evidence required when a status response can trigger a different upload variant. */
+  requireUniqueStatusResult?: boolean;
 }
 
 export interface COROSActivityUploadOptions {
   /** Keep a queued restart on the account that accepted the failed upload. */
   expectedProviderUserId?: string;
   beforeProviderRequest?: () => Promise<void>;
+  /** After the Generic POST starts, an unknown result cannot authorize another POST. */
+  reconcileUncertainPost?: boolean;
 }
 
 export class COROSActivityUploadSkippedForDeletedUserError extends Error {
@@ -272,30 +276,34 @@ async function withActiveCOROSToken<T>(
   expectedProviderUserId: string | undefined,
   operation: (token: COROSAPIAuth2ServiceTokenInterface, providerUserId: string) => Promise<T>,
   beforeProviderRequest?: () => Promise<void>,
+  requireStableCredentialGeneration = false,
 ): Promise<T> {
   await assertCOROSActivityUploadAllowed(userID, 'before_token_lookup');
   const selectedSnapshot = await getActiveCOROSTokenSnapshot(userID, expectedProviderUserId);
   const providerUserId = selectedSnapshot.id;
+  const generation = requireStableCredentialGeneration ? selectedSnapshot.data()?.tokenCredentialGeneration : undefined;
+  const isSameAccount = (snapshot: typeof selectedSnapshot) => snapshot.id === providerUserId
+    && (!requireStableCredentialGeneration || snapshot.data()?.tokenCredentialGeneration === generation);
   if (expectedProviderUserId && providerUserId !== expectedProviderUserId) {
     throw new HttpsError('unauthenticated', 'The selected COROS account changed before the activity could be sent.');
   }
 
   const execute = async (forceRefresh: boolean): Promise<T> => {
     const currentSnapshot = await getActiveCOROSTokenSnapshot(userID, providerUserId);
-    if (currentSnapshot.id !== providerUserId) {
+    if (!isSameAccount(currentSnapshot)) {
       throw new HttpsError('unauthenticated', 'The selected COROS account changed before the activity could be sent.');
     }
     const token = await getTokenData(currentSnapshot, ServiceNames.COROSAPI, forceRefresh) as COROSAPIAuth2ServiceTokenInterface;
     await assertCOROSActivityUploadAllowed(userID, 'before_provider_request');
     const finalSnapshot = await getActiveCOROSTokenSnapshot(userID, providerUserId);
-    if (finalSnapshot.id !== providerUserId) {
+    if (!isSameAccount(finalSnapshot)) {
       throw new HttpsError('unauthenticated', 'The selected COROS account changed before the activity could be sent.');
     }
     if (beforeProviderRequest) {
       await beforeProviderRequest();
       await assertCOROSActivityUploadAllowed(userID, 'after_pre_request_write');
       const postWriteSnapshot = await getActiveCOROSTokenSnapshot(userID, providerUserId);
-      if (postWriteSnapshot.id !== providerUserId) {
+      if (!isSameAccount(postWriteSnapshot)) {
         throw new HttpsError('unauthenticated', 'The selected COROS account changed before the activity could be sent.');
       }
     }
@@ -357,8 +365,29 @@ export async function uploadActivityFileToCOROS(
         json: false,
         body,
         timeout: COROS_API_REQUEST_TIMEOUT_MS,
+      }).catch((error: unknown) => {
+        const statusCode = statusCodeFromError(error);
+        // A definitive auth/permission or quota rejection has the existing
+        // policy. Missing responses, request timeouts and 5xx don't prove
+        // COROS failed to accept the multipart bytes.
+        if (options.reconcileUncertainPost && (statusCode === undefined || statusCode === 408 || statusCode >= 500)) {
+          throw new ProviderOperationError({
+            serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init', disposition: 'permanent',
+            code: 'provider-outcome-unknown', message: 'COROS may already have accepted the fallback upload.',
+            providerUserId, statusCode, dlqContext: 'DESTINATION_PROVIDER_OUTCOME_UNKNOWN',
+          });
+        }
+        throw error;
       });
       const response = parseCOROSResponse(rawResponse, 'activity_upload_init');
+      if (options.reconcileUncertainPost
+        && (typeof response?.result !== 'string' || !/^\d{4,5}$/.test(response.result.trim()))) {
+        throw new ProviderOperationError({
+          serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init', disposition: 'permanent',
+          code: 'invalid-provider-response', message: 'COROS returned an invalid activity upload result.',
+          providerUserId, dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE',
+        });
+      }
       const resultCode = `${response.result || ''}`.trim();
       if (resultCode === COROS_DUPLICATE_CODE) {
         return { status: 'duplicate', code: 'ALREADY_EXISTS', message: 'Activity already exists in COROS.', providerUserId };
@@ -366,7 +395,8 @@ export async function uploadActivityFileToCOROS(
       if (resultCode !== COROS_SUCCESS_CODE) {
         throw toCOROSResultError('activity_upload_init', response, providerUserId);
       }
-      const uploadId = normalizeUploadId(responseData(response).uploadId);
+      const uploadId = options.reconcileUncertainPost && Array.isArray(response.data) && response.data.length !== 1
+        ? undefined : normalizeUploadId(responseData(response).uploadId);
       if (!uploadId) {
         throw new ProviderOperationError({
           serviceName: ServiceNames.COROSAPI,
@@ -379,7 +409,7 @@ export async function uploadActivityFileToCOROS(
         });
       }
       return { status: 'pending', message: 'COROS is processing the activity.', uploadId, providerUserId };
-    }, options.beforeProviderRequest);
+    }, options.beforeProviderRequest, options.reconcileUncertainPost);
   } catch (error) {
     throw toCOROSRequestError('activity_upload_init', error, providerUserId);
   }
@@ -407,12 +437,26 @@ export async function getCOROSActivityUploadStatus(
         timeout: COROS_API_REQUEST_TIMEOUT_MS,
       });
       const response = parseCOROSResponse(rawResponse, 'activity_upload_status');
+      if (countOptions.requireUniqueStatusResult && typeof response?.result !== 'string') {
+        throw new ProviderOperationError({
+          serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_status', disposition: 'permanent',
+          code: 'invalid-provider-response', message: 'COROS returned an invalid activity upload status result.',
+          providerUserId, providerOperationId: uploadId, dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE',
+        });
+      }
       const resultCode = `${response.result || ''}`.trim();
       if (resultCode === COROS_DUPLICATE_CODE) {
         return { status: 'duplicate', code: 'ALREADY_EXISTS', message: 'Activity already exists in COROS.', uploadId, providerUserId };
       }
       if (resultCode !== COROS_SUCCESS_CODE) {
         throw toCOROSResultError('activity_upload_status', response, providerUserId, uploadId);
+      }
+      if (countOptions.requireUniqueStatusResult && Array.isArray(response.data) && response.data.length !== 1) {
+        throw new ProviderOperationError({
+          serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_status', disposition: 'permanent',
+          code: 'invalid-provider-response', message: 'COROS did not return a unique status for the requested upload.',
+          providerUserId, providerOperationId: uploadId, dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE',
+        });
       }
       const data = responseData(response);
       const responseUploadId = normalizeUploadId(data.uploadId);

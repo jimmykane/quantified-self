@@ -10,13 +10,13 @@ export class HrvHistoryService {
   private readonly firestore = inject(Firestore);
   private readonly requests = new Map<string, Observable<HealthSourceRecord[]>>();
 
-  watch(uid: string, startDate: string, endDate: string, options?: { serverRead?: boolean }): Observable<HealthSourceRecord[]> {
+  watch(uid: string, startDate: string, endDate: string, options?: { serverRead?: boolean; confirmFreshness?: boolean }): Observable<HealthSourceRecord[]> {
     return defer(() => {
       if (!uid?.trim()) return of([]);
-      const key = JSON.stringify([uid, startDate, endDate, !!options?.serverRead]);
+      const key = JSON.stringify([uid, startDate, endDate, !!options?.serverRead, !!options?.confirmFreshness]);
       let request$ = this.requests.get(key);
       if (!request$) {
-        request$ = this.watchPages(uid, startDate, endDate, !!options?.serverRead).pipe(
+        request$ = this.watchPages(uid, startDate, endDate, !!options?.serverRead, !!options?.confirmFreshness).pipe(
           finalize(() => this.requests.delete(key)),
           shareReplay({ bufferSize: 1, refCount: true }),
         );
@@ -27,7 +27,7 @@ export class HrvHistoryService {
   }
 
   private watchPages(
-    uid: string, startDate: string, endDate: string, serverRead: boolean,
+    uid: string, startDate: string, endDate: string, serverRead: boolean, confirmFreshness: boolean,
     cursor?: { date: string; id: string }, prefix: HealthSourceRecord[] = [],
   ): Observable<HealthSourceRecord[]> {
     const remaining = NIGHTLY_HRV_LIMITS.records - prefix.length;
@@ -39,7 +39,12 @@ export class HrvHistoryService {
       ...(cursor ? [startAfter(cursor.date, cursor.id)] : []), limit(pageSize + 1));
     const records$ = serverRead
       ? defer(() => getDocsFromServer(q)).pipe(
-        map(snapshot => snapshot.docs.map(document => ({ ...document.data(), id: document.id } as HealthSourceRecord))),
+        map(snapshot => {
+          if (confirmFreshness && (snapshot.metadata?.fromCache !== false || snapshot.metadata?.hasPendingWrites !== false)) {
+            throw new Error('HRV snapshot is not server-confirmed.');
+          }
+          return snapshot.docs.map(document => ({ ...document.data(), id: document.id } as HealthSourceRecord));
+        }),
       )
       : collectionData(q, { idField: 'id' }) as Observable<HealthSourceRecord[]>;
     return records$.pipe(
@@ -50,7 +55,7 @@ export class HrvHistoryService {
         if (page.length <= pageSize) return of(records);
         const last = page[pageSize - 1];
         if (!last?.id || (last.id === cursor?.id && last.calendarDate === cursor.date)) throw new Error('Invalid HRV history page.');
-        return this.watchPages(uid, startDate, endDate, serverRead, { date: last.calendarDate, id: last.id }, records);
+        return this.watchPages(uid, startDate, endDate, serverRead, confirmFreshness, { date: last.calendarDate, id: last.id }, records);
       }),
     );
   }

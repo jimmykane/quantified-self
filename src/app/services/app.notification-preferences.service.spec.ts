@@ -111,56 +111,13 @@ describe('account notification categories', () => {
     expect(service.status()).toBe('error'); expect(service.message()).toContain('Reload the app');
     expect(service.reloadRequired()).toBe(true); expect(service.canEdit()).toBe(false);
   });
-  it.each(['setEnabled', 'enableStandardCategories'] as const)('blocks further changes after a failed queue during %s', async action => {
-    const service = setup(); await tick(); emit(preference(false, 3));
-    vi.mocked(runTransaction).mockRejectedValueOnce(failedQueue());
-    await expect(action === 'enableStandardCategories' ? service.enableStandardCategories() : service.setEnabled('history_import', true)).rejects.toThrow();
-    expect(service.reloadRequired()).toBe(true); expect(service.canEdit()).toBe(false);
-    expect(service.categories()[0].enabled).toBe(false); expect(reloadPage).not.toHaveBeenCalled();
-  });
-  it('enables standard categories atomically using fresh revisions and leaves Morning check-in off', async () => {
-    const service = setup(); await tick(); emit(undefined);
-    emit(preference(false, 1), undefined, morningIndex);
-    tx.get.mockImplementation(async ref => ({ data: () => preference(false, ref.path.endsWith('activity_sync') ? 8 : 2) }));
-    tx.set.mockImplementation(() => expect(tx.get).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length - 1));
-    expect(await service.enableStandardCategories()).toBe(true);
-    expect(tx.set).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length - 1);
-    expect(tx.set).toHaveBeenCalledWith({ path: 'users/owner/notificationPreferences/activity_sync' },
-      { ...preference(true, 9), updatedAt: 'server-time' });
-    expect(service.categories().filter(category => category.id !== MORNING_CHECK_IN_CATEGORY).every(category => category.enabled)).toBe(true);
-    expect(service.isEnabled(MORNING_CHECK_IN_CATEGORY)).toBe(false);
-    expect(tx.get).not.toHaveBeenCalledWith({ path: 'users/owner/notificationPreferences/morning_check_in' });
-    emit(preference(false, 2)); expect(service.isEnabled('activity_sync')).toBe(true);
-  });
-  it.each(['malformed', 'overflow'])('does not write any category if one server preference is %s', async reason => {
+  it('blocks further category changes after a failed Firestore queue', async () => {
     const service = setup(); await tick(); emit(preference(false, 1));
-    tx.get.mockImplementation(async ref => ({ data: () => ref.path.endsWith('activity_delivery')
-      ? reason === 'malformed' ? {} : preference(false, Number.MAX_SAFE_INTEGER) : preference(false, 1) }));
-    await expect(service.enableStandardCategories()).rejects.toThrow('Could not turn on standard');
-    expect(tx.set).not.toHaveBeenCalled(); expect(service.categories()[0].enabled).toBe(false);
-    expect(service.saving()).toBeNull();
-  });
-  it('accepts already enabled categories without creating or rewriting preference documents', async () => {
-    const service = setup(); await tick(); emit(undefined);
-    expect(await service.enableStandardCategories()).toBe(true); expect(tx.set).not.toHaveBeenCalled();
-  });
-  it('cancels master On before writing if the account changes during its reads', async () => {
-    const service = setup(); await tick(); emit(preference(false, 1));
-    tx.get.mockImplementation(async () => {
-      auth.currentUser = null; owners.next(null); return { data: () => preference(false, 1) };
-    });
-    expect(await service.enableStandardCategories()).toBe(false); expect(tx.set).not.toHaveBeenCalled();
-    expect(service.status()).toBe('signed-out');
-  });
-  it('serializes master On with individual category writes and leaves failed saves unchanged', async () => {
-    const service = setup(); await tick(); emit(preference(false, 1));
-    let reject!: (error: Error) => void;
-    vi.mocked(runTransaction).mockImplementationOnce(() => new Promise((_done, fail) => { reject = fail; }));
-    const pending = service.enableStandardCategories();
-    expect(service.saving()).toBe('all');
-    expect(await service.enableStandardCategories()).toBe(false); expect(await service.setEnabled('activity_sync', true)).toBe(false);
-    reject(new Error('Offline')); await expect(pending).rejects.toThrow('Could not turn on standard');
-    expect(service.categories()[0].enabled).toBe(false); expect(service.saving()).toBeNull();
+    vi.mocked(runTransaction).mockRejectedValueOnce(new Error('FIRESTORE (12.0.0) INTERNAL ASSERTION FAILED: Unexpected state'));
+    await expect(service.setEnabled('history_import', true)).rejects.toThrow();
+    expect(service.reloadRequired()).toBe(true);
+    expect(service.canEdit()).toBe(false);
+    expect(await service.setEnabled('history_import', true)).toBe(false);
   });
   it('waits for all categories and saves their independent choices to separate documents', async () => {
     const service = setup(); await tick();

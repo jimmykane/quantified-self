@@ -9,6 +9,7 @@ import { isPushDeviceInfo, isPushId, isPushOrigin, type PushDeviceInfo } from '@
 import { ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, isAndroidPushRegistration } from '@shared/android-push';
 import { AndroidNotificationService } from './android-notification.service';
 import { AppPushService } from './app.push.service';
+import { nextNotificationInvitation } from '../helpers/notification-invitation.helper';
 
 export interface NotificationDevice {
   id: string;
@@ -154,12 +155,14 @@ export class AppNotificationDevicesService {
         }
         // A stale page must never revoke a replacement registration after a transaction retry.
         if (current.generation !== device.generation || current.origin !== device.origin) throw new Error('Registration changed.');
-        const account = await transaction.get(doc(this.firestore, `users/${owner.uid}`));
+        const settingsRef = doc(this.firestore, `users/${owner.uid}/config/settings`);
+        const [account, settings] = await Promise.all([
+          transaction.get(doc(this.firestore, `users/${owner.uid}`)), transaction.get(settingsRef),
+        ]);
         if (!this.current(owner, epoch) || !account.exists()) throw new Error('Account changed.');
-        // Persist the explicit choice with revocation. Removed registrations alone cannot explain an opt-out.
-        transaction.set(doc(this.firestore, `users/${owner.uid}/config/settings`), {
-          appSettings: { notificationInvitation: { version: 1, choice: 'disabled' } },
-        }, { merge: true });
+        // Save the browser opt-out without overwriting an existing account-wide dismissal.
+        const invitation = nextNotificationInvitation(settings.data()?.appSettings?.notificationInvitation, 'disabled', Date.now());
+        transaction.set(settingsRef, { appSettings: { notificationInvitation: invitation } }, { merge: true });
         // Registrations are leaves: Rules prohibit all descendants.
         transaction.delete(ref);
         return { transport: 'browser' as const, origin: current.origin, device: current.device };

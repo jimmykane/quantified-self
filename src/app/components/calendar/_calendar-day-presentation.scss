@@ -38,7 +38,7 @@
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: start;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   white-space: normal;
   letter-spacing: 0;

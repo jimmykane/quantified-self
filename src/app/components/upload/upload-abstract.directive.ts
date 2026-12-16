@@ -82,7 +82,7 @@ export abstract class UploadAbstractDirective implements OnInit {
    * This can be called multiple times as the user drops more files etc
    * @param event
    */
-  async getFiles(event: any) {
+  async getFiles(event: any, selectionAlreadyAcknowledged = false) {
     event.stopPropagation();
     event.stopPropagation();
     event.preventDefault();
@@ -98,6 +98,7 @@ export abstract class UploadAbstractDirective implements OnInit {
     }
 
     const rawFiles = [...(event.target.files || event.dataTransfer.files)];
+    if (!rawFiles.length) return;
     // Size checks are handled in app.event.service.ts (after compression for text files)
     const filesToProcess = rawFiles.map(file => {
       const name = file.name;
@@ -129,7 +130,7 @@ export abstract class UploadAbstractDirective implements OnInit {
     }
 
     // Then actually start processing them
-    if (filesToProcess.length > 0) {
+    if (!selectionAlreadyAcknowledged && filesToProcess.length > 0) {
       this.hapticsService.selection();
     }
     this.isUploading = true;

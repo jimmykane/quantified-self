@@ -14,6 +14,7 @@ export interface CalendarActivityRow {
   activityType: string;
   duration: string;
   route: string[] | null;
+  navigationInfo?: { ownerID: string; activityPreview: EventRead };
   trainingImpact?: TrainingSessionImpactView;
 }
 
@@ -32,6 +33,7 @@ export function buildCalendarActivityRow(
     activityType: event.getActivityTypesAsString?.() || 'Activity',
     duration: seconds === null ? 'Duration unavailable' : formatActivityCalendarDuration(seconds),
     route: id && ownerUid ? ['/user', ownerUid, 'event', id] : null,
+    navigationInfo: id && ownerUid ? { ownerID: ownerUid, activityPreview: event } : undefined,
     trainingImpact,
   };
 }

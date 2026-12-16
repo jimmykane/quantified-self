@@ -65,7 +65,6 @@ export interface IntegrationHubCard {
 export interface IntegrationRouteData {
   title: string;
   preload: boolean;
-  animation: string;
   description: string;
   jsonLd: Record<string, unknown>;
 }
@@ -471,7 +470,7 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
       {
         icon: 'upload_file',
         title: 'FIT activity upload to COROS',
-        copy: 'Use asynchronous FIT activity uploads for corrections, migrations, or missing sessions. Valid single-session Snorkeling FITs with or without recorded GPS are sent as Open Water Swim; Sailing FITs with recorded GPS as GPS Cardio; Fishing FITs with recorded GPS as GPS Cardio; Diving FITs with or without recorded GPS are sent as Generic. Strength Training recorded under Fitness Equipment uses a compatible FIT sport code for COROS. Indoor Rowing and single-session Multisport FITs are also sent as Generic, with or without GPS; other fitness sub-types and true multi-session recordings are not converted. Ice Skating FITs are also sent as Generic, with or without GPS, when their single session has no sub-type or the Generic sub-type. Recorded depth stays in the file, but COROS may not display it or a dive profile. Missing GPS is not added. Direct uploads and activity sync change only the outgoing copy, keeping your QS activity type and retained original unchanged. Other files keep their original classification. Per-file status and retry controls resume the same COROS upload instead of blindly sending it again.',
+        copy: 'Use asynchronous FIT activity uploads for corrections, migrations, or missing sessions. Valid single-session Snorkeling FITs with or without recorded GPS are sent as Open Water Swim; Sailing FITs with recorded GPS as GPS Cardio; Fishing FITs with recorded GPS as GPS Cardio; Diving FITs with or without recorded GPS are sent as Generic. Strength Training recorded under Fitness Equipment uses a compatible FIT sport code for COROS. Indoor Rowing and single-session Multisport FITs are also sent as Generic, with or without GPS; other fitness sub-types and true multi-session recordings are not converted. Ice Skating and Mobility FITs are also sent as Generic, with or without GPS, when their single session has no sub-type or the Generic sub-type. Recorded depth stays in the file, but COROS may not display it or a dive profile. Missing GPS is not added. Direct uploads and activity sync change only the outgoing copy, keeping your QS activity type and retained original unchanged. Other files keep their original classification. Per-file status and retry controls resume the same COROS upload instead of blindly sending it again.',
       },
       {
         icon: 'route',
@@ -822,7 +821,6 @@ function providerWebPageJsonLd(page: ProviderIntegrationPage, metadataDescriptio
 export const INTEGRATIONS_HUB_ROUTE_DATA: IntegrationRouteData = {
   title: 'Integrations',
   preload: true,
-  animation: 'Integrations',
   description: 'Explore Garmin, Suunto, COROS, and Wahoo integrations for automatic activity imports and sync, history imports, route sending, uploads, and a training dashboard.',
   jsonLd: {
     '@context': 'https://schema.org',
@@ -843,7 +841,6 @@ export const PROVIDER_INTEGRATION_ROUTE_DATA: Record<IntegrationProviderKey, Int
   garmin: {
     title: 'Garmin Training Plans and Dashboard',
     preload: true,
-    animation: 'Integrations',
     description: 'Send planned workouts to Garmin Connect and use Quantified Self for history imports, route delivery, activity sync, and grounded training analysis.',
     jsonLd: providerWebPageJsonLd(
       PROVIDER_INTEGRATION_PAGES.garmin,
@@ -853,7 +850,6 @@ export const PROVIDER_INTEGRATION_ROUTE_DATA: Record<IntegrationProviderKey, Int
   suunto: {
     title: 'Suunto Training Plans, Activity, and Routes',
     preload: true,
-    animation: 'Integrations',
     description: 'Send planned workouts as SuuntoPlus Guides, sync activities and routes, import Suunto history, Sleep and Health data, and centralize training.',
     jsonLd: providerWebPageJsonLd(
       PROVIDER_INTEGRATION_PAGES.suunto,
@@ -863,7 +859,6 @@ export const PROVIDER_INTEGRATION_ROUTE_DATA: Record<IntegrationProviderKey, Int
   coros: {
     title: 'COROS Activity Sync, History Import, and Routes',
     preload: true,
-    animation: 'Integrations',
     description: 'Send planned workouts to the COROS training calendar, import recent COROS history, and sync activities and routes with Quantified Self.',
     jsonLd: providerWebPageJsonLd(
       PROVIDER_INTEGRATION_PAGES.coros,
@@ -873,7 +868,6 @@ export const PROVIDER_INTEGRATION_ROUTE_DATA: Record<IntegrationProviderKey, Int
   wahoo: {
     title: 'Wahoo Training Plans, Activity Sync, and Routes',
     preload: true,
-    animation: 'Integrations',
     description: 'Send planned running and cycling workouts to Wahoo, import FIT activities, sync activities, deliver routes, and analyze training in one place.',
     jsonLd: providerWebPageJsonLd(
       PROVIDER_INTEGRATION_PAGES.wahoo,

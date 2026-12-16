@@ -2,6 +2,12 @@ import { ErrorHandler, Injectable } from '@angular/core';
 import { AppWindowService } from './app.window.service';
 import { LoggerService } from './logger.service';
 
+const explicitlyRecoverableErrors = new WeakSet<object>();
+
+export function markErrorForExplicitRecovery(error: unknown): void {
+    if (error !== null && typeof error === 'object') explicitlyRecoverableErrors.add(error);
+}
+
 @Injectable({
     providedIn: 'root'
 })
@@ -13,7 +19,8 @@ export class GlobalErrorHandler implements ErrorHandler {
     handleError(error: any) {
         const moduleLoadFailedMessage = /Loading chunk .* failed|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
         const errorMessage = error?.message || error?.toString() || '';
-        const requiresExplicitRecovery = error?.code === 'account/settings-load-failed';
+        const requiresExplicitRecovery = error?.code === 'account/settings-load-failed'
+            || explicitlyRecoverableErrors.has(error) || explicitlyRecoverableErrors.has(error?.rejection);
 
         if (!requiresExplicitRecovery && moduleLoadFailedMessage.test(errorMessage)) {
             try {

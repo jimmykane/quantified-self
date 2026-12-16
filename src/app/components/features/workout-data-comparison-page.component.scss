@@ -90,7 +90,7 @@ h3 {
   min-height: 2.25rem;
   padding: 0 0.85rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font-weight: 600;
@@ -124,7 +124,7 @@ h3 {
 .faq-item {
   padding: 1rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -140,7 +140,7 @@ h3 {
 .file-format-list span {
   padding: 0.35rem 0.7rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--mat-sys-on-surface-variant);
   font-weight: 700;
 }

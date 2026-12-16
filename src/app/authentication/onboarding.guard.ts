@@ -8,6 +8,7 @@ import { REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES } from '../shared/policy-con
 import { AppUserService, isActionableProfileReadState } from '../services/app.user.service';
 import { LoggerService } from '../services/logger.service';
 import { serviceSetupFromReturnUrl } from '../helpers/service-setup-redirect.helper';
+import { AndroidWorkspaceRestoreNavigation } from '../helpers/android-webview.helper';
 
 /**
  * Guard to ensure user has completed account setup (terms + Starter or existing membership).
@@ -28,6 +29,7 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
     const serviceSetup = url === '/services'
         ? serviceSetupFromReturnUrl(router.getCurrentNavigation()?.extractedUrl?.toString() ?? url)
         : null;
+    const workspaceRestore = router.getCurrentNavigation()?.extras?.info instanceof AndroidWorkspaceRestoreNavigation;
 
     return combineLatest([
         authService.authState$,
@@ -65,7 +67,7 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
                 && profileReadState.uid === firebaseUser.uid
                 && isActionableProfileReadState(profileReadState);
             if (hasActionableProfileFailure) {
-                const returnUrl = serviceSetup?.returnUrl ?? url;
+                const returnUrl = workspaceRestore ? '/dashboard' : serviceSetup?.returnUrl ?? url;
                 authService.redirectUrl = returnUrl;
                 return router.createUrlTree(['/login'], {
                     queryParams: { returnUrl },

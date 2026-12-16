@@ -19,6 +19,7 @@ import { ACTIVITY_EXPLORER_PERIODS, activityExplorerDateRange, activityExplorerS
 import { getActivityTypeFamilyFilterOptions } from '../../helpers/activity-type-family-filter.helper';
 import { ActivityFilterPickerComponent, type ActivityFilterPickerOption } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { MergedActivitiesToggleComponent } from '../shared/merged-activities-toggle/merged-activities-toggle.component';
+import { UploadActivitiesComponent } from '../upload/upload-activities/upload-activities.component';
 import { isNormalActivityEvent } from '../../helpers/normal-activity-event.helper';
 import type { EventTableEventsChange } from '../event-table/event.table.component';
 import { ConfirmationDialogComponent, type ConfirmationDialogData } from '../confirmation-dialog/confirmation-dialog.component';
@@ -26,6 +27,7 @@ import { EventTableModule } from '../../modules/event-table.module';
 import { SharedModule } from '../../modules/shared.module';
 import { AppEventService } from '../../services/app.event.service';
 import { EventTagCatalogService } from '../../services/event-tag-catalog.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { LoggerService } from '../../services/logger.service';
 import { activityDateRangeAnchor, activityRangeDates, currentActivityDateRange, sameActivityDateRange, shiftActivityDateRange } from '../../helpers/activity-date-range.helper';
@@ -34,7 +36,7 @@ import { activityDateRangeAnchor, activityRangeDates, currentActivityDateRange, 
 @Component({
   selector: 'app-activities-page',
   standalone: true,
-  imports: [SharedModule, EventTableModule, ActivityFilterPickerComponent, MergedActivitiesToggleComponent],
+  imports: [SharedModule, EventTableModule, ActivityFilterPickerComponent, MergedActivitiesToggleComponent, UploadActivitiesComponent],
   templateUrl: './activities-page.component.html',
   styleUrls: ['./activities-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +45,7 @@ export class ActivitiesPageComponent implements OnInit {
   private readonly auth = inject(AppAuthService);
   private readonly eventService = inject(AppEventService);
   private readonly catalog = inject(EventTagCatalogService);
+  private readonly navigationHistory = inject(ShellNavigationEffectsService);
   private readonly haptics = inject(AppHapticsService);
   private readonly logger = inject(LoggerService);
   private readonly route = inject(ActivatedRoute);
@@ -52,6 +55,7 @@ export class ActivitiesPageComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly dateFilter = viewChild<TableDateFilterComponent<ActivityExplorerPeriod>>(TableDateFilterComponent);
+  private readonly uploadAction = viewChild(UploadActivitiesComponent);
   private readonly localDayStartMs = signal(new Date().setHours(0, 0, 0, 0));
   private readonly calendarTimeZone = signal(Intl.DateTimeFormat().resolvedOptions().timeZone);
   private owner: FirebaseUserType | null = null;
@@ -159,6 +163,20 @@ export class ActivitiesPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const detachHistory = this.navigationHistory.registerHistoryState(() => {
+      if (!this.user()) return {};
+      const appliedDates = this.customDates();
+      return {
+        allActivityDates: this.period() === 'all',
+        activityFilters: {
+          period: this.period(), anchor: this.rangeAnchor() ?? undefined,
+          startDate: appliedDates?.startDate, endDate: appliedDates?.endDate,
+          sports: this.selectedSports(), tags: this.selectedTags(),
+          merged: this.includeMergedEvents(), untagged: this.untagged(),
+        },
+      };
+    });
+    this.destroyRef.onDestroy(detachHistory);
     this.destroyRef.onDestroy(() => {
       this.generation += 1;
       this.catalogVersion += 1;
@@ -168,18 +186,25 @@ export class ActivitiesPageComponent implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const previousPeriod = this.period();
       const previousAnchor = this.rangeAnchor();
+      const ownerID = this.auth.currentUser?.uid;
+      const saved = ownerID && params.keys.length === 0
+        ? this.navigationHistory.getRestoredListState('activityFilters', ownerID) : undefined;
       const legacyWeek = params.get('view') === 'training-log';
-      const requestedPeriod = legacyWeek ? 'calendar-week' : this.periods.find(period => period.value === params.get('period'))?.value || this.defaultPeriod;
-      this.selectedTags.set(normalizeEventTagSuggestions(params.getAll('tag')));
-      this.untagged.set(params.get('untagged') === '1');
-      this.selectedSports.set(normalizeActivityExplorerSports(params.getAll('sport')));
-      this.includeMergedEvents.set(params.get('merged') === '1');
-      const customDates = requestedPeriod === 'custom' ? normalizeActivityExplorerCustomDates(params.get('start'), params.get('end')) : null;
+      const requestedPeriod = saved?.period ?? (legacyWeek ? 'calendar-week' : this.periods.find(period => period.value === params.get('period'))?.value || this.defaultPeriod);
+      this.selectedTags.set(normalizeEventTagSuggestions(saved?.tags ?? params.getAll('tag')));
+      this.untagged.set(saved?.untagged ?? (params.get('untagged') === '1'));
+      this.selectedSports.set(normalizeActivityExplorerSports(saved?.sports ?? params.getAll('sport')));
+      this.includeMergedEvents.set(saved?.merged ?? (params.get('merged') === '1'));
+      const customDates = requestedPeriod === 'custom'
+        ? normalizeActivityExplorerCustomDates(saved?.startDate ?? params.get('start'), saved?.endDate ?? params.get('end')) : null;
       const period = requestedPeriod === 'custom' && !customDates ? this.defaultPeriod : requestedPeriod;
       this.urlPeriod = period;
-      if (period === 'all' && this.period() !== 'all') { this.confirmAllDates(); return; }
+      if (period === 'all' && this.period() !== 'all' && !this.canRestoreAllDates()) {
+        this.confirmAllDates();
+        return;
+      }
       this.closeAllDatesWarning();
-      const anchor = params.get('anchor') || (period === 'calendar-week' ? params.get('week') : null);
+      const anchor = saved?.anchor ?? (params.get('anchor') || (period === 'calendar-week' ? params.get('week') : null));
       this.rangeAnchor.set(period !== 'custom' && period !== 'all' ? normalizeActivityExplorerCustomDates(anchor, anchor)?.startDate || null : null);
       const rangeChanged = previousAnchor !== this.rangeAnchor() || previousPeriod !== period || (period === 'custom'
         && (customDates?.startDate !== this.customDates()?.startDate || customDates?.endDate !== this.customDates()?.endDate));
@@ -219,8 +244,12 @@ export class ActivitiesPageComponent implements OnInit {
         this.historyError.set(false);
         if (nextUser) {
           void this.loadCatalog();
-          if (this.urlPeriod === 'all') this.confirmAllDates();
-          else this.loadHistory();
+          if (this.urlPeriod === 'all' && !this.canRestoreAllDates()) {
+            this.confirmAllDates();
+          } else {
+            if (this.urlPeriod === 'all') this.period.set('all');
+            this.loadHistory();
+          }
         }
       });
   }
@@ -390,6 +419,11 @@ export class ActivitiesPageComponent implements OnInit {
     this.updateUrl();
   }
 
+  private canRestoreAllDates(): boolean {
+    const uid = this.auth.currentUser?.uid;
+    return !!uid && this.navigationHistory.getRestoredListState('allActivityDates', uid) === true;
+  }
+
   private confirmAllDates(feedback = false): void {
     const user = this.user();
     const owner = this.owner;
@@ -458,6 +492,7 @@ export class ActivitiesPageComponent implements OnInit {
     if (!this.user() || this.loading() || this.catalogLoading()) return;
     this.haptics.selection();
     void this.loadCatalog(true);
+    this.refreshUploadAllowance();
     this.loadHistory(true);
   }
 
@@ -483,6 +518,13 @@ export class ActivitiesPageComponent implements OnInit {
       }
       return event;
     }));
+    if (deleted.size) this.refreshUploadAllowance();
+  }
+
+  private refreshUploadAllowance(): void {
+    void this.uploadAction()?.calculateRemainingUploads().catch(error => {
+      this.logger.warn('[ActivitiesPage] Could not refresh the upload allowance', error);
+    });
   }
 
   private isCurrent(generation: number, userID: string): boolean {
@@ -536,7 +578,9 @@ export class ActivitiesPageComponent implements OnInit {
       { fieldPath: 'startDate', opStr: '<', value: range.end.getTime() },
     ] : [];
     let initial = true;
-    this.eventsSubscription = this.eventService.getEventSummariesBy(user, where, 'startDate', false, 0)
+    const options = this.navigationHistory.workspaceListReadOptions(user.uid);
+    this.eventsSubscription = (options ? this.eventService.getEventSummariesBy(user, where, 'startDate', false, 0, options)
+      : this.eventService.getEventSummariesBy(user, where, 'startDate', false, 0))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: events => {

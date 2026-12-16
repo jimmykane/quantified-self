@@ -604,6 +604,17 @@ describe('AppOriginalFileHydrationService', () => {
     expect(result).toBe(downloadedBuffer);
   });
 
+  it('can refresh cached bytes even when Storage reports the same generation', async () => {
+    const path = 'users/u/events/e/original.fit';
+    const freshBytes = new ArrayBuffer(16);
+    cacheServiceMock.getFile.mockResolvedValue({ buffer: new ArrayBuffer(8), generation: 'gen-1' });
+    storageMocks.getBytes.mockResolvedValue(freshBytes);
+
+    await expect(service.downloadFile(path, { metadataCacheTtlMs: 0, bypassCachedBytes: true })).resolves.toBe(freshBytes);
+    expect(cacheServiceMock.getFile).not.toHaveBeenCalled();
+    expect(cacheServiceMock.setFile).toHaveBeenCalledWith(path, { buffer: freshBytes, generation: 'gen-1' });
+  });
+
   it('downloadFile should fallback to direct download on metadata/cache error', async () => {
     const fallbackBuffer = new ArrayBuffer(24);
     storageMocks.getMetadata.mockRejectedValue(new Error('metadata failed'));
@@ -627,7 +638,7 @@ describe('AppOriginalFileHydrationService', () => {
     expect(fileServiceMock.decompressIfNeeded).not.toHaveBeenCalled();
   });
 
-  it('fetchAndParseOneFile should pass metadata cache TTL override to downloadFile', async () => {
+  it('preserves the metadata and byte-cache options when parsing the original', async () => {
     const parsedEvent = { getActivities: () => [] } as any;
     const downloadSpy = vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
@@ -635,10 +646,12 @@ describe('AppOriginalFileHydrationService', () => {
     const result = await (service as any).fetchAndParseOneFile(
       { path: 'users/u/events/e/original.fit' },
       true,
-      3600000,
+      { metadataCacheTtlMs: 3600000, bypassCachedBytes: true },
     );
 
-    expect(downloadSpy).toHaveBeenCalledWith('users/u/events/e/original.fit', { metadataCacheTtlMs: 3600000 });
+    expect(downloadSpy).toHaveBeenCalledWith('users/u/events/e/original.fit', {
+      metadataCacheTtlMs: 3600000, bypassCachedBytes: true,
+    });
     expect(result.event).toBe(parsedEvent);
   });
 

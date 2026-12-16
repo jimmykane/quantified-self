@@ -19,7 +19,7 @@ mat-dialog-actions {
   gap: 8px;
 
   button {
-    min-height: 48px;
+    min-height: var(--qs-tap-min);
     height: auto;
     white-space: normal;
   }

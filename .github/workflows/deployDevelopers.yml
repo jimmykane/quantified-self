@@ -1,0 +1,59 @@
+name: Deploy developer portal
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'developers/**'
+      - 'firebase.developers.json'
+      - 'tools/build-developers.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: developers-hosting-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/_run-tests.yml
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production-hosting
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install portal build dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Generate static developer pages
+        run: npm run build:developers
+
+      - name: Install Firebase Tools
+        run: npm run firebase:tools
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/242713487388/locations/global/workloadIdentityPools/qs-github/providers/github
+          service_account: qs-github-production-hosting@quantified-self-io.iam.gserviceaccount.com
+
+      - name: Publish only the developer portal
+        run: npm run firebase -- deploy --project quantified-self-io --config firebase.developers.json --only hosting:developers

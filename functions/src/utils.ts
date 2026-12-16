@@ -23,6 +23,7 @@ import { EVENT_PROCESSING_ENTITY, ProcessingMetaData } from './shared/processing
 import { sportsLibVersionToCode } from './reparse/sports-lib-reparse.service';
 import { OriginalFileMetaData } from '../../shared/app-event.interface';
 import { prepareImportedEventWrite, preserveImportedActivityEdits, preserveImportedEventEdits } from './shared/import-preservation';
+import type { ProviderWorkoutConflictSource } from './shared/provider-summary-conflict';
 import {
   createMissingEventTagCatalogEntriesInTransaction,
   newlyAssignedEventTags,
@@ -152,6 +153,8 @@ export class EventWriteSkippedForDeletedUserError extends Error {
 }
 
 export interface SetEventWriteOptions {
+  /** Source bytes used only after a provider activity identity conflict. */
+  identityConflictSource?: ProviderWorkoutConflictSource;
   /**
    * Keep original files outside user-readable Storage paths until every
    * deletion-guarded Firestore write has succeeded.
@@ -330,7 +333,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
   const sourceWrite = new TrainingLoadSourceWrite(userID, event => prepareImportedEventWrite(userID, event, async (db, transaction) => {
     await assertHistoryWrite(transaction);
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
-  }, metaData.toJSON() as Record<string, unknown>));
+  }, metaData.toJSON() as Record<string, unknown>, writeOptions.identityConflictSource));
   const assertSourceWrite: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']> = async (db, transaction) => {
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
     await sourceWrite.assertCurrent(db, transaction);
@@ -638,18 +641,6 @@ export async function hasProAccess(userID: string): Promise<boolean> {
   const hasAccess = role === 'pro' || isGracePeriodActive(gracePeriodUntil);
   if (!hasAccess) {
     logger.warn(`[hasProAccess] Access Denied. User: ${userID}, Role: ${role}, GracePeriodUntil: ${gracePeriodUntil}, Active: ${isGracePeriodActive(gracePeriodUntil)}`);
-  }
-  return hasAccess;
-}
-
-/**
- * Checks if the user has Basic access (either 'basic' role or active grace period).
- */
-export async function hasBasicAccess(userID: string): Promise<boolean> {
-  const { role, gracePeriodUntil } = await getUserRoleAndGracePeriod(userID);
-  const hasAccess = role === 'basic' || isGracePeriodActive(gracePeriodUntil);
-  if (!hasAccess) {
-    logger.warn(`[hasBasicAccess] Access Denied. User: ${userID}, Role: ${role}, GracePeriodUntil: ${gracePeriodUntil}, Active: ${isGracePeriodActive(gracePeriodUntil)}`);
   }
   return hasAccess;
 }

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { defer, Observable, of } from 'rxjs';
-import { catchError, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
+import { catchError, filter, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 import {
     Firestore,
     collection,
@@ -112,6 +112,7 @@ export class AppRouteService {
         user: RouteOwner,
         limitCount = 50,
         sort: RouteListSort = ROUTE_LIST_DEFAULT_SORT,
+        options?: { waitForServer: boolean },
     ): Observable<FirestoreRouteJSON[]> {
         const routesCollection = collection(this.firestore, 'users', user.uid, 'routes');
         const resolvedSort = this.resolveRouteListSort(sort);
@@ -120,12 +121,12 @@ export class AppRouteService {
             orderBy(ROUTE_LIST_SERVER_SORT_FIELD_BY_COLUMN[resolvedSort.active], resolvedSort.direction),
             limit(limitCount),
         );
-        return defer(() => collectionData(routesQuery, { idField: 'id' }) as Observable<FirestoreRouteJSON[]>);
+        return defer(() => collectionData(routesQuery, { idField: 'id', ...options }) as Observable<FirestoreRouteJSON[]>);
     }
 
-    getAllRoutes(user: RouteOwner): Observable<FirestoreRouteJSON[]> {
+    getAllRoutes(user: RouteOwner, options?: { preferFirstServerSnapshotMs: number }): Observable<FirestoreRouteJSON[]> {
         const routesCollection = collection(this.firestore, 'users', user.uid, 'routes');
-        return defer(() => collectionData(routesCollection, { idField: 'id' }) as Observable<FirestoreRouteJSON[]>);
+        return defer(() => collectionData(routesCollection, { idField: 'id', ...options }) as Observable<FirestoreRouteJSON[]>);
     }
 
     watchHasAnyRoutePreview(userID: string | null | undefined): Observable<boolean> {
@@ -141,7 +142,7 @@ export class AppRouteService {
         );
     }
 
-    watchRecentRoutePreviews(user: RouteOwner, limitCount = 50): Observable<FirestoreRouteJSON[]> {
+    watchRecentRoutePreviews(user: RouteOwner, limitCount = 50, options?: { waitForServer: boolean }): Observable<FirestoreRouteJSON[]> {
         const uid = `${user?.uid || ''}`.trim();
         if (!uid) {
             return of([]);
@@ -153,27 +154,35 @@ export class AppRouteService {
             Math.max(requestedLimit, requestedLimit * ROUTE_PREVIEW_CANDIDATE_LIMIT_MULTIPLIER),
         );
 
-        return this.getRoutes({ uid }, candidateLimit).pipe(
+        return this.getRoutes({ uid }, candidateLimit, ROUTE_LIST_DEFAULT_SORT, options).pipe(
             switchMap((routes) => {
                 const recentPreviewRoutes = this.filterPreviewRoutes(routes).slice(0, requestedLimit);
                 if (recentPreviewRoutes.length >= requestedLimit || (routes || []).length < candidateLimit) {
                     return of(recentPreviewRoutes);
                 }
 
-                return this.watchRoutePreviewDocuments(uid, requestedLimit).pipe(
+                return this.watchRoutePreviewDocuments(uid, requestedLimit, options).pipe(
                     map(previewRoutes => this.mergePreviewRoutes(recentPreviewRoutes, previewRoutes).slice(0, requestedLimit)),
-                    catchError(() => of(recentPreviewRoutes)),
+                    catchError(error => { if (options?.waitForServer) throw error; return of(recentPreviewRoutes); }),
                 );
             }),
-            catchError(() => of([])),
+            catchError(error => { if (options?.waitForServer) throw error; return of([]); }),
             distinctUntilChanged((previous, current) => this.routePreviewFingerprintsEqual(previous, current)),
         );
     }
 
-    getRoute(user: RouteOwner, routeID: string): Observable<FirestoreRouteJSON | null> {
+    getRoute(user: RouteOwner, routeID: string, options?: { confirmMissing: boolean; waitForServer?: boolean }): Observable<FirestoreRouteJSON | null> {
         const routeDocument = doc(this.firestore, 'users', user.uid, 'routes', routeID);
-        return (docData(routeDocument, { idField: 'id' }) as Observable<FirestoreRouteJSON | undefined>)
-            .pipe(map(route => route ?? null));
+        return defer(() => {
+            let fromCache = false;
+            const snapshots$ = docData(routeDocument, options?.confirmMissing
+                ? { idField: 'id', waitForServer: options.waitForServer, onSnapshotMetadata: snapshot => { fromCache = snapshot.fromCache; } }
+                : { idField: 'id' }) as Observable<FirestoreRouteJSON | undefined>;
+            return snapshots$.pipe(
+                filter(route => !!route || !fromCache),
+                map(route => route ?? null),
+            );
+        });
     }
 
     async getRouteCount(user: RouteOwner): Promise<number> {
@@ -238,7 +247,7 @@ export class AppRouteService {
             ));
     }
 
-    private watchRoutePreviewDocuments(userID: string, limitCount: number): Observable<FirestoreRouteJSON[]> {
+    private watchRoutePreviewDocuments(userID: string, limitCount: number, options?: { waitForServer: boolean }): Observable<FirestoreRouteJSON[]> {
         return defer(() => {
             const routesCollection = collection(this.firestore, 'users', userID, 'routes');
             const routesQuery = query(
@@ -248,7 +257,7 @@ export class AppRouteService {
                 limit(Math.max(1, Math.floor(limitCount))),
             );
 
-            return collectionData(routesQuery, { idField: 'id' }) as Observable<FirestoreRouteJSON[]>;
+            return collectionData(routesQuery, { idField: 'id', ...options }) as Observable<FirestoreRouteJSON[]>;
         });
     }
 

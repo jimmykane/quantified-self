@@ -3,10 +3,13 @@ vi.unmock('@sports-alliance/sports-lib');
 import type { Firestore } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getServiceWorkoutQueueName } from '../shared/queue-names';
-import { ACTIVITY_PUSH, activityNotificationPayload, liveActivitySource, type ActivityPushCandidate } from './activity-policy';
+import { ACTIVITY_PUSH, activityNotificationPayload, androidActivityNotificationMessage, liveActivitySource, type ActivityPushCandidate } from './activity-policy';
 import { admitActivityNotification, sendActivityNotification, type ActivityPushDependencies } from './activity-service';
 
 const now = Date.UTC(2026, 10, 3, 12), publicKey = 'B' + 'A'.repeat(86), origin = 'https://quantified-self.io';
+const androidId = '00000000-0000-4000-8000-000000000003';
+const androidPath = `users/owner/androidPushRegistrations/${androidId}`;
+const androidToken = 'synthetic_android_activity_registration';
 const id = '00000000-0000-4000-8000-000000000001', generation = '00000000-0000-4000-8000-000000000002';
 function harness() {
   let clock = now;
@@ -18,7 +21,7 @@ function harness() {
   const hooks: { afterCommit(count: number): void; beforeRead(path: string): void } = { afterCommit: () => {}, beforeRead: () => {} };
   const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
   const collection = (path: string) => ({ path, doc: (uid: string) => ({ path: `${path}/${uid}` }),
-    where: (_field: string, _op: string, value: string | string[]) => ({ limit: (limit: number) => ({ query: path, value, limit }) }) });
+    where: (field: string, _op: string, value: string | string[] | boolean) => ({ limit: (limit: number) => ({ query: path, field, value, limit }) }) });
   const db = { doc: (path: string) => ({ path }), collection,
     runTransaction: (fn: (tx: any) => Promise<unknown>) => {
       const operation = lock.then(async () => {
@@ -27,7 +30,7 @@ function harness() {
           get: async (ref: any) => {
             if (writes.length) throw new Error('Read after write');
             hooks.beforeRead(ref.path ?? ref.query);
-            if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.value) ? ref.value.includes(rows.get(path).origin) : rows.get(path).origin === ref.value))
+            if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.value) ? ref.value.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.value))
               .slice(0, ref.limit).map(snapshot) };
             return snapshot(ref.path);
           },
@@ -43,7 +46,7 @@ function harness() {
     },
   } as unknown as Firestore;
   const deps: ActivityPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
-    send: vi.fn(async () => ({})), outcome: vi.fn() };
+    send: vi.fn(async () => ({})), sendAndroid: vi.fn(async () => ({})), outcome: vi.fn() };
   const seed = (eventID = 'event', service = ServiceNames.SuuntoApp): ActivityPushCandidate => {
     const candidate = { eventID, service, queueId: eventID, queueCreatedAt: clock, queueRevision: null,
       startMs: clock - 3600000, endMs: clock - 60000, connectedAtMs: now - ACTIVITY_PUSH.recentMs };
@@ -77,6 +80,86 @@ describe('new activity notifications', () => {
     expect(h.state().attempts).toHaveLength(1);
     await h.admit(h.seed('another')); h.advance(); await h.send(); expect(h.deps.send).toHaveBeenCalledTimes(2);
   });
+  it('shares one grouping and budget across browser and opted-in Android registrations', async () => {
+    const h = harness();
+    h.rows.set(androidPath, { schemaVersion: 1, generation, token: androidToken, activitySync: true });
+    vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: true, androidEnabled: true, publicKey });
+    await h.admit(); h.advance();
+    await Promise.all([h.send(), h.send()]);
+    expect(h.deps.send).toHaveBeenCalledOnce();
+    expect(h.deps.sendAndroid).toHaveBeenCalledOnce();
+    const [registration, installationId, entries] = vi.mocked(h.deps.sendAndroid!).mock.calls[0];
+    const message = androidActivityNotificationMessage(registration, installationId, entries);
+    expect(message).toMatchObject({
+      token: androidToken,
+      data: { kind: 'qs-android-activity-sync', installationId: androidId, eventId: h.candidate.eventID },
+      notification: { title: 'Quantified Self', body: 'A new activity has synced. Open Quantified Self to view it.' },
+      android: { notification: { channelId: 'qs-activity-sync' } },
+    });
+    expect(h.state().attempts).toHaveLength(1);
+  });
+
+  it('keeps the ten-device cap with room for an Android registration when ten browsers are enabled', async () => {
+    const h = harness();
+    const browser = h.rows.get(`users/owner/pushSubscriptions/${id}`);
+    for (let index = 10; index < 19; index++) {
+      const device = `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+      h.rows.set(`users/owner/pushSubscriptions/${device}`, { ...browser, endpoint: `https://web.push.apple.com/device${index}` });
+    }
+    h.rows.set(androidPath, { schemaVersion: 1, generation, token: androidToken, activitySync: true });
+    vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: true, androidEnabled: true, publicKey });
+    await h.admit(); h.advance(); await h.send();
+    expect(h.deps.send).toHaveBeenCalledTimes(9);
+    expect(h.deps.sendAndroid).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a test-only device, then delivers a grouped alert with only an installation identifier after consent', async () => {
+    const h = harness();
+    const registration = { schemaVersion: 1, generation, token: androidToken };
+    h.rows.set(androidPath, registration);
+    vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: false, androidEnabled: true, publicKey: '' });
+    await h.admit(); expect(h.state()).toBeUndefined();
+    h.rows.set(androidPath, { ...registration, activitySync: true });
+    await h.admit(); await h.admit(h.seed('two')); h.advance(); await h.send();
+    expect(h.deps.send).not.toHaveBeenCalled();
+    const message = androidActivityNotificationMessage(...vi.mocked(h.deps.sendAndroid!).mock.calls[0]);
+    expect(message.data).toEqual({ kind: 'qs-android-activity-sync', installationId: androidId });
+    expect(message.notification?.body).toContain('2 new activities have synced.');
+  });
+
+  it.each(['flag disabled', 'category disabled', 'removed', 'token rotated', 'account deleted'])(
+    'cancels a queued Android alert after its %s', async reason => {
+      const h = harness();
+      h.rows.set(androidPath, { schemaVersion: 1, generation, token: androidToken, activitySync: true });
+      vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: false, androidEnabled: true, publicKey: '' });
+      await h.admit(); h.advance();
+      if (reason === 'flag disabled') vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: true, androidEnabled: false, publicKey });
+      if (reason === 'category disabled') h.preference(false, 1);
+      if (reason === 'removed') h.rows.delete(androidPath);
+      if (reason === 'token rotated') h.rows.get(androidPath).generation = id;
+      if (reason === 'account deleted') h.rows.set('userDeletionTombstones/owner', {});
+      await h.send();
+      expect(h.deps.sendAndroid).not.toHaveBeenCalled();
+      expect(h.deps.send).not.toHaveBeenCalled();
+      if (reason === 'flag disabled') expect(h.state().attempts).toHaveLength(0);
+    },
+  );
+
+  it.each([false, true])('cleans up only the expired Android generation after FCM rejects it (rotated %s)', async rotated => {
+    const h = harness();
+    const registration = { schemaVersion: 1, generation, token: androidToken, activitySync: true };
+    h.rows.set(androidPath, registration);
+    vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: true, androidEnabled: true, publicKey });
+    vi.mocked(h.deps.sendAndroid!).mockImplementation(async () => {
+      if (rotated) h.rows.set(androidPath, { ...registration, generation: id, token: androidToken + '2' });
+      throw Object.assign(new Error('Synthetic FCM expiry'), { code: 'messaging/registration-token-not-registered' });
+    });
+    await h.admit(); h.advance(); await h.send();
+    expect(h.deps.outcome).toHaveBeenCalledWith('expired');
+    expect(h.deps.send).toHaveBeenCalledOnce();
+    expect(h.rows.has(androidPath)).toBe(rotated);
+  });
+
   it('batches twenty new activities across providers into one generic declarative/worker-compatible alert', async () => {
     const h = harness();
     const services = [ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.GarminAPI, ServiceNames.WahooAPI];

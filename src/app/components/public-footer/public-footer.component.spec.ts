@@ -1,20 +1,33 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MatButtonModule } from '@angular/material/button';
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { AppHapticsService } from '../../services/app.haptics.service';
 import { PublicFooterComponent } from './public-footer.component';
 
 describe('PublicFooterComponent', () => {
   let fixture: ComponentFixture<PublicFooterComponent>;
+  const selection = vi.fn();
 
   beforeEach(async () => {
+    selection.mockClear();
     await TestBed.configureTestingModule({
       declarations: [PublicFooterComponent],
       imports: [RouterTestingModule.withRoutes([]), MatButtonModule],
+      providers: [{ provide: AppHapticsService, useValue: { selection } }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PublicFooterComponent);
     fixture.detectChanges();
+  });
+
+  it('links directly to the developer portal and gives feedback only on activation', () => {
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[href="https://developers.quantified-self.io/"]');
+    expect(link.textContent).toBe('Developers');
+    expect(selection).not.toHaveBeenCalled();
+    link.addEventListener('click', event => event.preventDefault());
+    link.click();
+    expect(selection).toHaveBeenCalledTimes(1);
   });
 
   it('renders product, support, legal, and company information', () => {
@@ -55,7 +68,7 @@ describe('PublicFooterComponent', () => {
       footer?.querySelector('a[href="https://github.com/jimmykane/quantified-self/blob/main/LICENSE"]'),
     ).toBeTruthy();
     expect(text).toContain('Help & support');
-    expect(text).toContain('Quantified Self IO');
+    expect(footer?.querySelector('.public-footer__operator')?.textContent).toBe('Quantified Self');
     expect(text).toContain('Kaloudi 15');
     expect(text).toContain('45500 Ioannina');
     expect(text).toContain('Greece');

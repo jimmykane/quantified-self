@@ -61,7 +61,7 @@
 
   <div class="policies-grid">
 
-    <mat-card appearance="outlined" *ngFor="let policy of policies" class="policy-card">
+    <mat-card appearance="outlined" *ngFor="let policy of policies" class="policy-card" [attr.id]="'policy-' + policy.id">
       <mat-card-header>
         <div mat-card-avatar class="policy-avatar">
           <mat-icon>{{policy.icon}}</mat-icon>

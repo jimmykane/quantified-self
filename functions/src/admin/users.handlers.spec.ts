@@ -1016,12 +1016,12 @@ describe('listUsers Cloud Function', () => {
 
             expect(result.total).toBe(120);
             expect(result.pro).toBe(30);
-            expect(result.basic).toBe(25);
+            expect(result.basic).toBe(0);
             expect(result.everPaid).toBe(70);
-            expect(result.canceled).toBe(15);
+            expect(result.canceled).toBe(40);
             expect(result.cancelScheduled).toBe(4);
             expect(result.monthlyPaid).toBe(2);
-            expect(result.yearlyPaid).toBe(1);
+            expect(result.yearlyPaid).toBe(0);
             expect(subscriptionWhereCalls).toContainEqual({
                 field: 'status',
                 value: expect.arrayContaining(['active', 'trialing', 'past_due', 'canceled', 'unpaid']),

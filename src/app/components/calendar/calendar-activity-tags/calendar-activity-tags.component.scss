@@ -5,7 +5,7 @@
 mat-chip-set {
   @include mat.chips-overrides((container-height: 24px));
   max-width: 100%;
-  margin-block: 2px;
+  margin-block: var(--space-0-5);
 }
 
 mat-chip {

@@ -1,4 +1,5 @@
 import { FitEncoder } from 'fit-file-parser/encoder';
+import { getFitSportName, getFitSubSportName } from 'fit-file-parser/profile';
 import { FitMessageReaderError, getFitBaseTypeId, readFitMessages, readFitUnsignedField } from 'fit-file-parser/raw';
 import * as logger from 'firebase-functions/logger';
 import { MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES } from '../shared/activity-processing-config';
@@ -10,6 +11,7 @@ const SAILING = 32;
 const FISHING = 29;
 const DIVING = 53;
 const ICE_SKATING = 33;
+const MOBILITY = 86;
 const FITNESS_EQUIPMENT = 4;
 const INDOOR_ROWING = 14;
 const STRENGTH_TRAINING = 20;
@@ -17,6 +19,12 @@ const TRAINING = 10;
 const MULTISPORT = 18;
 const SWIMMING = 5;
 const OPEN_WATER = 18; // FIT sub_sport; 17 is lap_swimming, not open water.
+const GENERIC = 0;
+// Keep #600's mappings AND its exclusions, including GPS-less outdoor files
+// and other Fitness Equipment, Ice Skating and Multisport subtypes.
+const GENERIC_RETRY_EXCLUDED_SPORTS = new Set([
+  GENERIC, SNORKELING, SAILING, FISHING, DIVING, ICE_SKATING, MOBILITY, FITNESS_EQUIPMENT, MULTISPORT,
+]);
 const MAX_BYTES = MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES;
 const CATEGORY_FIELDS = new Map([
   [12, { sport: 0, subSport: 1 }],
@@ -41,13 +49,27 @@ export function readCOROSActivityFITCategory(input: Buffer): COROSActivityFITCat
   return { sport: null, subSport: null };
 }
 
+const categoryLabel = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 255 ? `${value}` : 'unknown';
+
 export function logCOROSActivityProcessingFailure(category?: COROSActivityFITCategory): void {
-  const label = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 255 ? `${value}` : 'unknown';
   try {
     logger.warn('[COROSActivityUpload] Processing failed.', {
-      telemetryVersion: 1, fit_sport: label(category?.sport), fit_sub_sport: label(category?.subSport),
+      telemetryVersion: 1, fit_sport: categoryLabel(category?.sport), fit_sub_sport: categoryLabel(category?.subSport),
     });
   } catch { /* A failed diagnostic must not change the provider result. */ }
+}
+
+export function logCOROSGenericActivityFallback(
+  category: COROSActivityFITCategory | undefined,
+  result: 'selected' | 'delivered' | 'duplicate' | 'rejected' | 'reconciliation_required' | 'failed',
+  rejectionClass: 'processing_failed' | 'uncertain' | 'other' = 'processing_failed',
+): void {
+  try {
+    logger.info('[COROSActivityUpload] Generic fallback.', {
+      telemetryVersion: 1, fit_sport: categoryLabel(category?.sport), fit_sub_sport: categoryLabel(category?.subSport),
+      rejection_class: rejectionClass, result,
+    });
+  } catch { /* Logging follows the durable transition and must not affect it. */ }
 }
 
 interface FieldDefinition { number: number; size: number; baseType: number }
@@ -77,9 +99,39 @@ export function createCOROSSailingFIT(input: Buffer, requireGPS = false): Buffer
   return createCategoryCopy(input, SAILING, 0, 0, 'sailing', requireGPS);
 }
 
+/** Only for an automatic retry of the original classification, never for initial preparation. */
+export function createCOROSGenericRetryFIT(input: Buffer): Buffer | null {
+  try {
+    const parsed = readFitMessages(input, { messageNumbers: [0, 12, 18, 19, 34], maxInputBytes: MAX_BYTES });
+    const sessions = parsed.messages.filter(message => message.globalMessageNumber === 18);
+    const activities = parsed.messages.filter(message => message.globalMessageNumber === 34);
+    if (parsed.issues.length || sessions.length !== 1 || activities.length !== 1) return null;
+    const field = (message: typeof parsed.messages[number], number: number, baseType = 0, size: 1 | 2 = 1) => {
+      const definition = message.fields.find(f => f.fieldNumber === number);
+      const value = readFitUnsignedField(definition, baseType, size, message.littleEndian);
+      if (definition && value === undefined) throw new Error('Invalid FIT classification or activity summary.');
+      return value;
+    };
+    if (field(activities[0], 1, 0x84, 2) !== 1 || (field(activities[0], 2) ?? 0) !== 0) return null;
+    const sport = field(sessions[0], 5);
+    const subSport = field(sessions[0], 6) ?? GENERIC;
+    if (sport === undefined || sport === 254 || subSport === 254 || !getFitSportName(sport) || !getFitSubSportName(subSport)
+      || GENERIC_RETRY_EXCLUDED_SPORTS.has(sport) || (sport === TRAINING && subSport === STRENGTH_TRAINING)) return null;
+    for (const message of parsed.messages) {
+      const category = CATEGORY_FIELDS.get(message.globalMessageNumber);
+      if (!category) continue;
+      if ((field(message, category.sport) ?? sport) !== sport
+        || (field(message, category.subSport) ?? subSport) !== subSport) return null;
+    }
+    return createCategoryCopy(input, sport, GENERIC, GENERIC, 'Generic retry source', false, subSport, parsed);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Recover an evidenced missing Session, repair reproduced empty definitions, then adapt the
- * verified mappings. Snorkeling, diving, ice skating, indoor rowing, strength training and
+ * verified mappings. Snorkeling, diving, ice skating, mobility, indoor rowing, strength training and
  * single-session multisport need no GPS. Sailing and fishing require GPS.
  * No original is mutated or retained. Fingerprint and send the returned buffer.
  */
@@ -122,6 +174,8 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
     else if (sourceSport === DIVING) output = createCategoryCopy(prepared, DIVING, 0, 0, 'diving', false);
     else if (sourceSport === ICE_SKATING && (!sourceSubSportField || sourceSubSport === 0)) {
       output = createCategoryCopy(prepared, ICE_SKATING, 0, 0, 'ice_skating', false, 0);
+    } else if (sourceSport === MOBILITY && (!sourceSubSportField || sourceSubSport === 0)) {
+      output = createCategoryCopy(prepared, MOBILITY, 0, 0, 'mobility', false, 0);
     } else if (sourceSport === FITNESS_EQUIPMENT && sourceSubSport === INDOOR_ROWING) {
       output = createCategoryCopy(prepared, FITNESS_EQUIPMENT, 0, 0, 'indoor_rowing', false, INDOOR_ROWING);
     } else if (sourceSport === FITNESS_EQUIPMENT && sourceSubSport === STRENGTH_TRAINING) {
@@ -139,9 +193,10 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
         : sourceSport === FISHING ? 'fishing_to_gps_cardio'
           : sourceSport === DIVING ? 'diving_to_generic'
             : sourceSport === ICE_SKATING ? 'ice_skating_to_generic'
-              : sourceSport === FITNESS_EQUIPMENT
-                ? (sourceSubSport === STRENGTH_TRAINING ? 'fitness_equipment_strength_to_training' : 'indoor_rowing_to_generic')
-                : 'single_session_multisport_to_generic',
+              : sourceSport === MOBILITY ? 'mobility_to_generic'
+                : sourceSport === FITNESS_EQUIPMENT
+                  ? (sourceSubSport === STRENGTH_TRAINING ? 'fitness_equipment_strength_to_training' : 'indoor_rowing_to_generic')
+                  : 'single_session_multisport_to_generic',
   });
   return output;
 }
@@ -230,8 +285,8 @@ function removeCOROSEmptyFieldDefinitions(input: Buffer): { output: Buffer; remo
 }
 
 function createCategoryCopy(input: Buffer, sourceSport: number, targetSport: number,
-  targetSubSport: number, sourceName: string, requireGPS: boolean, expectedSourceSubSport?: number): Buffer {
-  const parsed = readFitMessages(input, { messageNumbers: [0, 12, 18, 19], maxInputBytes: MAX_BYTES });
+  targetSubSport: number, sourceName: string, requireGPS: boolean, expectedSourceSubSport?: number,
+  parsed = readFitMessages(input, { messageNumbers: [0, 12, 18, 19], maxInputBytes: MAX_BYTES })): Buffer {
   const value = (message: typeof parsed.messages[number], number: number) => readFitUnsignedField(
     message.fields.find(field => field.fieldNumber === number), 0, 1, message.littleEndian,
   );

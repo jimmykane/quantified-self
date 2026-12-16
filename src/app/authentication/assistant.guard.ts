@@ -7,6 +7,7 @@ import { AppUserService, isActionableProfileReadState } from '../services/app.us
 import { LoggerService } from '../services/logger.service';
 import { AppUserAccess } from '../helpers/user-access.helper';
 import { getAssistantRequestLimitForRole } from '@shared/limits';
+import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 
 @Injectable({
   providedIn: 'root'
@@ -71,7 +72,7 @@ class AssistantPermissionsService {
       const stripeRole = `${(user as any).stripeRole || 'free'}`;
       let hasConfiguredAssistantAccess = false;
       try {
-        hasConfiguredAssistantAccess = getAssistantRequestLimitForRole(stripeRole) > 0;
+        hasConfiguredAssistantAccess = getAssistantRequestLimitForRole(withoutRetiredBasicRole(stripeRole)) > 0;
       } catch (error) {
         this.logger.error('[AssistantGuard] Unsupported role while checking Assistant access', error);
       }

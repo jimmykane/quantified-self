@@ -5,17 +5,17 @@
 }
 
 .description {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   overflow-wrap: anywhere;
 }
 
 .options-list {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .provider-button {
-  min-height: 48px;
+  min-height: var(--qs-tap-min);
   height: auto;
   white-space: normal;
 }
@@ -24,5 +24,5 @@
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--mat-sys-body-small-size);
   line-height: var(--mat-sys-body-small-line-height);
-  margin: 16px 0 0;
+  margin: var(--space-4) 0 0;
 }

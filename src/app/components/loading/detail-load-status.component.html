@@ -1,0 +1,10 @@
+<section class="detail-load-status">
+  <h2>{{ heading() }}</h2>
+  <div class="detail-load-panel" [class.detail-load-panel--compact]="compact()">
+    <mat-icon aria-hidden="true">{{ failed() ? 'cloud_off' : icon() }}</mat-icon>
+    <p role="status">{{ message() }}</p>
+    @if (failed()) {
+    <button mat-stroked-button type="button" [disabled]="retryDisabled()" (click)="retry.emit()">Retry</button>
+    }
+  </div>
+</section>

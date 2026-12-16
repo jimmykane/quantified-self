@@ -2,7 +2,7 @@
 <section class="dive-profile-section" aria-label="Dive profile">
   <app-event-section-header icon="scuba_diving" title="Dive Profile"></app-event-section-header>
   <div class="dive-profile-content">
-    <app-event-card-chart-panel [panel]="profile.depthPanel" [overlayPanel]="selectedOverlayPanel()"
+    <app-event-card-chart-panel [panel]="profile.depthPanel" [overlayPanel]="selectedOverlayPanel()" [chartExportEnabled]="true"
       [overlayOptions]="overlayOptions()" [selectedOverlayDataType]="selectedOverlayDataType()"
       [xAxisType]="xAxisType" [darkTheme]="darkTheme" [useAnimations]="useAnimations"
       [xDomain]="xDomain()" [cursorBehaviour]="cursorBehaviour()" [showDateOnTimeAxis]="false"

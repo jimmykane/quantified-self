@@ -1,5 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { GlobalErrorHandler } from './global-error-handler.service';
+import { GlobalErrorHandler, markErrorForExplicitRecovery } from './global-error-handler.service';
 
 describe('GlobalErrorHandler', () => {
     let handler: GlobalErrorHandler;
@@ -50,6 +50,19 @@ describe('GlobalErrorHandler', () => {
         expect(windowMock.windowRef.location.reload).toHaveBeenCalled();
         expect(windowMock.windowRef.sessionStorage.setItem).toHaveBeenCalledWith('app.chunk-load-reload-attempted', '1');
         expect(loggerMock.error).toHaveBeenCalledWith(error);
+    });
+
+    it('leaves startup route errors for explicit recovery and retains the general reload budget', () => {
+        const error = new TypeError('Failed to fetch dynamically imported module');
+        markErrorForExplicitRecovery(error);
+
+        handler.handleError(error);
+        handler.handleError({ message: error.message, rejection: error });
+        expect(windowMock.windowRef.location.reload).not.toHaveBeenCalled();
+        expect(loggerMock.error).toHaveBeenCalledWith(error);
+
+        handler.handleError(new TypeError(error.message));
+        expect(windowMock.windowRef.location.reload).toHaveBeenCalledOnce();
     });
 
     it('should reload the page when "Loading chunk" error occurs (string conversion)', () => {

@@ -27,7 +27,6 @@ export interface SupportedActivityContentItem {
 export interface SupportedActivitiesRouteData {
   title: string;
   preload: boolean;
-  animation: string;
   description: string;
   jsonLd: Record<string, unknown>;
 }
@@ -73,7 +72,6 @@ export const SUPPORTED_ACTIVITY_SPECIALIZED_SURFACES: readonly SupportedActivity
 export const SUPPORTED_ACTIVITIES_ROUTE_DATA: SupportedActivitiesRouteData = {
   title: 'Supported Activity Types',
   preload: true,
-  animation: 'Features',
   description: SUPPORTED_ACTIVITIES_DESCRIPTION,
   jsonLd: {
     '@context': 'https://schema.org',

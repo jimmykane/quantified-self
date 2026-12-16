@@ -15,7 +15,7 @@ vi.mock('./training-load/training-load-source-write', async importOriginal => ({
     },
 }));
 import * as logger from 'firebase-functions/logger';
-import { UsageLimitExceededError, checkEventUsageLimit, hasBasicAccess, hasProAccess, getUserRoleAndGracePeriod, setEvent, setEventDocumentIfUserActive, determineRedirectURI, isCorsAllowed, setAccessControlHeadersOnResponse, EventWriteSkippedForDeletedUserError } from './utils';
+import { UsageLimitExceededError, checkEventUsageLimit, hasProAccess, getUserRoleAndGracePeriod, setEvent, setEventDocumentIfUserActive, determineRedirectURI, isCorsAllowed, setAccessControlHeadersOnResponse, EventWriteSkippedForDeletedUserError } from './utils';
 import { SPORTS_LIB_VERSION } from './shared/sports-lib-version.node';
 import { USAGE_LIMITS } from '../../shared/limits';
 import { preserveEventTagsOnRewrite } from '../../shared/event-tags';
@@ -280,23 +280,6 @@ describe('utils higher-level helpers', () => {
         });
     });
 
-    describe('hasBasicAccess', () => {
-        it('returns true for basic role', async () => {
-            hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'basic' } });
-            await expect(hasBasicAccess('u1')).resolves.toBe(true);
-        });
-
-        it('returns true for active grace period', async () => {
-            hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'free', gracePeriodUntil: Date.now() + 5000 } });
-            await expect(hasBasicAccess('u1')).resolves.toBe(true);
-        });
-
-        it('returns false for free users without grace', async () => {
-            hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'free' } });
-            await expect(hasBasicAccess('u1')).resolves.toBe(false);
-        });
-    });
-
     describe('getUserRoleAndGracePeriod', () => {
         it('uses free only when a successful Auth lookup has no subscription claim', async () => {
             hoisted.getUser.mockResolvedValue({});
@@ -335,10 +318,10 @@ describe('utils higher-level helpers', () => {
         });
     });
 
-    it.each([hasBasicAccess, hasProAccess])('does not classify unreadable subscription access as denied', async (checkAccess) => {
+    it('does not classify unreadable subscription access as denied', async () => {
         hoisted.getUser.mockRejectedValue(Object.assign(new Error('Auth network failure'), { code: 'app/network-error' }));
 
-        await expect(checkAccess('u1')).rejects.toMatchObject({ code: 'unavailable' });
+        await expect(hasProAccess('u1')).rejects.toMatchObject({ code: 'unavailable' });
         expect(logger.warn).not.toHaveBeenCalled();
     });
 
@@ -443,7 +426,7 @@ describe('utils higher-level helpers', () => {
                 writeAllEventDataMock.mockImplementationOnce(async () => {
                     const [adapter] = eventWriterConstructorMock.mock.calls.at(-1)!;
                     expect(await adapter.prepareTrainingLoad(event)).toBe(finish);
-                    expect(prepareImportWrite).toHaveBeenCalledWith('user-1', event, expect.any(Function), providerMetadata);
+                    expect(prepareImportWrite).toHaveBeenCalledWith('user-1', event, expect.any(Function), providerMetadata, undefined);
                     hoisted.transactionGet.mockResolvedValueOnce({ exists: true, data: () => saved });
                     await adapter.setDoc(['users', 'user-1', 'events', 'event-1'], { name: 'File title', description: 'File description' });
                     expect(hoisted.transactionSet).toHaveBeenCalledWith(expect.anything(), saved);

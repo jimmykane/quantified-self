@@ -39,7 +39,7 @@
     .header-avatar {
         width: 40px;
         height: 40px;
-        border-radius: 50%;
+        border-radius: var(--radius-circle);
         background-size: cover;
         background-position: center;
     }
@@ -113,17 +113,16 @@
         flex: 1 1 auto;
     }
 
-    .pro-badge,
-    .basic-badge {
+    .pro-badge {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: var(--space-1);
         color: var(--mat-sys-on-primary-container);
         background: var(--mat-sys-primary-container);
         font-size: 0.65rem;
         font-weight: 700;
         padding: 1px 6px;
-        border-radius: 999px;
+        border-radius: var(--radius-pill);
         text-transform: uppercase;
 
         mat-icon {
@@ -140,20 +139,20 @@
 }
 
 .settings-content {
-    max-width: 800px;
+    max-width: var(--qs-page-width-focused);
     margin: 0 auto;
-    padding: 32px 40px;
+    padding: var(--space-6) 40px var(--space-8);
 }
 
 .settings-page-header {
-    margin: 0 0 20px;
+    margin: 0 0 var(--space-5);
 }
 
 .settings-overview {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 24px;
+    gap: var(--space-6);
 }
 
 .settings-group {
@@ -162,7 +161,7 @@
 }
 
 .settings-group-title {
-    margin: 0 0 8px;
+    margin: 0 0 var(--space-2);
     color: var(--mat-sys-on-surface-variant);
     font: var(--mat-sys-title-small);
 }
@@ -179,7 +178,7 @@
     width: 100%;
     height: auto;
     min-height: 64px;
-    padding: 12px 0;
+    padding: var(--space-3) 0;
     text-align: start;
     @include mat.button-overrides((
         text-label-text-color: var(--mat-sys-on-surface),
@@ -190,7 +189,7 @@
 .settings-section-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     width: 100cqw;
     min-width: 0;
 }
@@ -198,7 +197,7 @@
 .settings-section-copy {
     display: grid;
     flex: 1;
-    gap: 4px;
+    gap: var(--space-1);
     min-width: 0;
 }
 
@@ -238,18 +237,18 @@
 .settings-panel-body {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 12px 0 24px;
+    gap: var(--space-4);
+    padding: var(--space-3) 0 var(--space-6);
 }
 
 .settings-toggle-block {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 16px;
+    gap: var(--space-4);
 
     h4 {
-        margin: 0 0 4px;
+        margin: 0 0 var(--space-1);
         color: var(--mat-sys-on-surface);
         font-size: 1rem;
         font-weight: 600;
@@ -265,13 +264,15 @@
 }
 
 .settings-theme-control {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding-bottom: 8px;
+    column-gap: var(--space-4);
+    padding-bottom: var(--space-2);
 
     mat-button-toggle-group {
+        grid-column: 2;
+        grid-row: 1 / span 2;
         max-width: 100%;
     }
 }
@@ -279,7 +280,7 @@
 .settings-theme-label {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
 
     h2 {
         margin: 0;
@@ -297,17 +298,17 @@
 
 .settings-custom-units:not([hidden]) {
     display: grid;
-    gap: 16px;
+    gap: var(--space-4);
 }
 
 .settings-option-block {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--space-4);
 
     p {
-        margin: 4px 0 0;
+        margin: var(--space-1) 0 0;
         color: var(--mat-sys-on-surface-variant);
         font-size: 0.85rem;
         line-height: 1.4;
@@ -328,7 +329,7 @@
 .regional-format-option__content {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: var(--space-0-5);
     width: 100%;
     padding-block: 6px;
     line-height: 1.3;
@@ -350,7 +351,7 @@
 .settings-field-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: var(--space-4);
 
     mat-form-field {
         width: 100%;
@@ -367,7 +368,7 @@
 .settings-toggle-list,
 .settings-toggle-grid {
     display: grid;
-    gap: 16px;
+    gap: var(--space-4);
 }
 
 .settings-toggle-grid,
@@ -377,12 +378,12 @@
 
 .settings-slider-grid {
     display: grid;
-    gap: 24px;
+    gap: var(--space-6);
 }
 
 .settings-slider-block {
     p {
-        margin: 0 0 8px;
+        margin: 0 0 var(--space-2);
         color: var(--mat-sys-on-surface);
         font-size: 0.9rem;
         font-weight: 500;
@@ -391,14 +392,14 @@
     mat-slider {
         // Leave room for Material's thumb and its touch target at both ends.
         width: calc(100% - 48px);
-        margin-inline: 24px;
+        margin-inline: var(--space-6);
     }
 }
 
 .brand-text-upgrade {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     flex-wrap: wrap;
     color: var(--mat-sys-on-surface-variant);
 
@@ -409,9 +410,9 @@
 
 .settings-validation-debug {
     max-width: 820px;
-    margin: 0 0 24px;
-    padding: 12px 14px;
-    border-radius: 8px;
+    margin: 0 0 var(--space-6);
+    padding: var(--space-3) 14px;
+    border-radius: var(--radius-sm);
     border: 1px solid color-mix(in srgb, var(--mat-sys-error) 35%, transparent);
     background: color-mix(in srgb, var(--mat-sys-error) 8%, transparent);
     color: var(--mat-sys-on-surface);
@@ -420,7 +421,7 @@
 .settings-validation-debug__title {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     font-weight: 500;
 
     mat-icon {
@@ -429,11 +430,11 @@
 }
 
 .settings-validation-debug__list {
-    margin: 8px 0 0;
+    margin: var(--space-2) 0 0;
     padding-left: 22px;
 
     li {
-        margin-bottom: 4px;
+        margin-bottom: var(--space-1);
     }
 }
 
@@ -448,12 +449,12 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 16px;
+    gap: var(--space-4);
     position: sticky;
     bottom: 0;
     z-index: 21;
-    margin-top: 24px;
-    padding-block: 12px max(12px, env(safe-area-inset-bottom));
+    margin-top: var(--space-6);
+    padding-block: var(--space-3) max(var(--space-3), var(--qs-safe-bottom));
     border-top: 1px solid var(--mat-sys-outline-variant);
     background: var(--qs-overlay-surface, var(--mat-sys-surface));
 }
@@ -468,18 +469,15 @@
     color: var(--mat-sys-error);
 }
 
-.settings-save-button-content {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+.settings-theme-status {
+    grid-column: 1;
+    grid-row: 2;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+}
 
-    mat-icon,
-    mat-spinner {
-        width: 20px;
-        height: 20px;
-        font-size: 20px;
-    }
+.settings-theme-status.settings-save-status--error {
+    color: var(--mat-sys-error);
 }
 
 @container (max-width: 539px) {
@@ -496,24 +494,24 @@
 
 @include bp.max-768 {
     .settings-content {
-        padding-inline: 16px;
+        --settings-gutter: 16px;
+        padding: var(--space-6) var(--settings-gutter);
+    }
+
+    .settings-content--has-save-bar {
+        padding-bottom: 0;
     }
 
     .settings-profile-shell {
         padding: 0;
     }
 
-    .settings-content {
-        padding-top: 24px;
-        padding-bottom: 24px;
-    }
-
     .settings-overview {
-        gap: 24px;
+        gap: var(--space-6);
     }
 
     .settings-section-trigger {
-        min-height: 48px;
+        min-height: var(--qs-tap-min);
         padding-block: 10px;
     }
 
@@ -542,11 +540,11 @@
     }
 
     .settings-page-header {
-        margin-bottom: 20px;
+        margin-bottom: var(--space-5);
     }
 
     .settings-panel-body {
-        padding: 12px 0 24px;
+        padding: var(--space-3) 0 var(--space-6);
     }
 
     .settings-toggle-grid,
@@ -555,8 +553,20 @@
     }
 
     .settings-theme-control {
-        flex-direction: column;
-        align-items: flex-start;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--space-2) var(--space-3);
+
+        mat-button-toggle-group {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            justify-self: start;
+        }
+    }
+
+    .settings-theme-status {
+        grid-column: 2;
+        grid-row: 1;
+        text-align: end;
     }
 
     .settings-option-block {
@@ -566,12 +576,18 @@
 
     .settings-save-bar {
         flex-wrap: wrap;
-        gap: 12px;
+        gap: var(--space-3);
+        margin-inline: calc(-1 * var(--settings-gutter));
+        padding-inline: var(--settings-gutter);
+
+        button {
+            min-height: var(--qs-tap-min);
+        }
     }
 
     .settings-save-status {
         min-width: 0;
-        flex-basis: 120px;
+        flex-basis: max-content;
     }
 }
 

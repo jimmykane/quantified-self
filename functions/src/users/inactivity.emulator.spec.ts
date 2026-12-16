@@ -2,10 +2,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import type Stripe from 'stripe';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { inactivityRef, processInactiveAccount, runInactivitySweep, type InactivityContext } from './inactivity';
 import { INACTIVITY_BUDGET_MS, INACTIVITY_CONTINUATION, INACTIVITY_CONTROL, INACTIVITY_DAY_MS, INACTIVITY_NOTICE_MS, INACTIVITY_REMINDER_MS,
-    INACTIVITY_REMINDER_TEMPLATE } from './inactivity-policy';
+    INACTIVITY_REMINDER_TEMPLATE, INACTIVITY_TEMPLATE } from './inactivity-policy';
 import { formatEmailDateTime } from '../email/config';
 import { emailEligibility, emailSource } from '../email/monitoring';
 import { invalidateInactivityWarning } from './inactivity-cancellation';
@@ -51,6 +51,13 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await process(); await acceptWarning();
         now += INACTIVITY_NOTICE_MS - INACTIVITY_REMINDER_MS;
         await refreshRun();
+    }
+    function billingFingerprintFixture(grace: (Timestamp | number | null)[], customer?: admin.firestore.DocumentSnapshot) {
+        return createHash('sha256').update(JSON.stringify({ grace, documents: [
+            [`customers/${uid}`, customer?.updateTime?.seconds ?? null, customer?.updateTime?.nanoseconds ?? null],
+            [`stripeBillingAccounts/${uid}`, null, null],
+            [`users/${uid}/adminSubscriptionGiftState/lock`, null, null],
+        ] })).digest('hex');
     }
     beforeAll(() => {
         if (!host || !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required');
@@ -105,6 +112,109 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(auth.deleteUser).toHaveBeenCalledExactlyOnceWith(uid);
         expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()).toMatchObject({ source: 'inactivity', cleanupStatus: 'pending', authDeleteStatus: 'attempted' });
         expect((await db.doc(`mail/account_deleted_confirmation_${uid}`).get()).get('uid')).toBe(uid);
+    });
+    it.each(['legacy', 'current'])('preserves accepted notice deadlines with a %s billing fingerprint', async format => {
+        const episode = inactivityRef(db, uid);
+        const customer = db.doc(`customers/${uid}`);
+        await customer.set({ stripeId: 'cus_synthetic' });
+        const customerSnapshot = await customer.get();
+        const expiredGrace = Timestamp.fromMillis(now - INACTIVITY_DAY_MS);
+        const status = db.doc(`users/${uid}/system/status`);
+        await status.set({ gracePeriodUntil: expiredGrace });
+        expect(await process()).toBe('queued');
+        expect((await episode.get()).get('billingRevision')).toBe(billingFingerprintFixture([expiredGrace, null, null], customerSnapshot));
+        if (format === 'legacy') {
+            await episode.update({ billingRevision: billingFingerprintFixture([expiredGrace, null], customerSnapshot) });
+        }
+        now += 3 * INACTIVITY_DAY_MS;
+        await refreshRun();
+        await acceptWarning();
+        const accepted = (await episode.get()).data()!;
+        expect(accepted.deleteAfter.toMillis()).toBe(now + INACTIVITY_NOTICE_MS);
+        await status.update({ claimsUpdatedAt: Timestamp.fromMillis(now) });
+        now += INACTIVITY_NOTICE_MS - INACTIVITY_REMINDER_MS;
+        await refreshRun();
+        expect(await process()).toBe('queued');
+        expect((await episode.get()).data()).toMatchObject({
+            state: 'warned', generation: accepted.generation, mailId: accepted.mailId, billingRevision: accepted.billingRevision,
+            acceptedAt: accepted.acceptedAt, deleteAfter: accepted.deleteAfter,
+        });
+        expect(await process()).toBe('waiting');
+        const mail = await db.collection('mail').where('uid', '==', uid).get();
+        expect(mail.docs.map(doc => doc.get('template.name')).sort()).toEqual([INACTIVITY_REMINDER_TEMPLATE, INACTIVITY_TEMPLATE]);
+        now = accepted.deleteAfter.toMillis() - 1;
+        await refreshRun();
+        expect(await process()).toBe('waiting');
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+        expect((await episode.get()).get('deleteAfter')).toEqual(accepted.deleteAfter);
+        now++;
+        expect(await process()).toBe('deletion_requested');
+        expect(auth.deleteUser).toHaveBeenCalledExactlyOnceWith(uid);
+    });
+    it.each(['complimentary Pro', 'billing document'])('cancels a legacy notice after a change to %s', async change => {
+        await reminderWindow();
+        const episode = inactivityRef(db, uid);
+        await episode.update({ billingRevision: billingFingerprintFixture([null, null]) });
+        // Even a grant that has since expired is a change to the warning's evidence.
+        if (change === 'complimentary Pro') {
+            await db.doc(`users/${uid}/system/status`).set({ complimentaryProUntil: now - 1 });
+        } else {
+            await db.doc(`customers/${uid}`).set({ stripeId: 'cus_synthetic' });
+        }
+        expect(await process()).toBe('cancelled');
+        expect((await episode.get()).get('reminderMailId')).toBeUndefined();
+        expect((await config().get()).get('warnings')).toBe(1);
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+    });
+    it.each([
+        ['legacy', 'reminder'],
+        ['current', 'reminder'],
+        ['legacy', 'deletion'],
+        ['current', 'deletion'],
+    ] as const)('rechecks changed billing evidence for a %s notice before %s', async (format, action) => {
+        if (action === 'reminder') await reminderWindow(); else await dueWarning();
+        const episode = inactivityRef(db, uid);
+        const marker = db.doc(`userDeletionTombstones/${uid}`);
+        if (format === 'legacy') await episode.update({ billingRevision: billingFingerprintFixture([null, null]) });
+        const warning = (await episode.get()).data()!;
+        // An expired grant changes the fingerprint without changing current eligibility.
+        const recordGrant = () => db.doc(`users/${uid}/system/status`).set({ complimentaryProUntil: now - 1 });
+        if (action === 'reminder') {
+            stripe.customers.list.mockImplementationOnce(async () => {
+                await recordGrant();
+                return { data: [], has_more: false };
+            });
+            expect(await process()).toBe('skipped');
+            expect((await episode.get()).data()).toMatchObject({ state: 'warned', deleteAfter: warning.deleteAfter });
+        } else {
+            auth.getUser.mockImplementation(async () => {
+                if ((await marker.get()).get('authDeleteStatus') === 'prepared') await recordGrant();
+                return authUser;
+            });
+        }
+        expect(await process()).toBe('cancelled');
+        expect((await readInactivityBilling(db, uid, now)).eligible).toBe(true);
+        expect((await episode.get()).data()).toMatchObject({
+            state: 'cancelled', generation: warning.generation, deleteAfter: warning.deleteAfter,
+        });
+        expect((await db.collection('mail').where('uid', '==', uid).get()).size).toBe(1);
+        expect((await marker.get()).exists).toBe(false);
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+    });
+    it('holds active or malformed complimentary Pro grants and permits a fresh warning at expiry', async () => {
+        const status = db.doc(`users/${uid}/system/status`);
+        await status.set({ complimentaryProUntil: 'invalid' });
+        expect(await process()).toBe('blocked');
+        const expiry = now + 1;
+        await status.update({ complimentaryProUntil: expiry });
+        expect(await process()).toBe('blocked');
+        expect((await inactivityRef(db, uid).get()).exists).toBe(false);
+        now = expiry;
+        expect(await process()).toBe('queued');
+        expect((await inactivityRef(db, uid).get()).get('billingRevision')).toBe(billingFingerprintFixture([null, null, expiry]));
+        await acceptWarning();
+        expect((await inactivityRef(db, uid).get()).get('deleteAfter').toMillis()).toBe(expiry + INACTIVITY_NOTICE_MS);
+        expect(auth.deleteUser).not.toHaveBeenCalled();
     });
     it('queues one owned final reminder in the last seven days without changing the notice or deadline', async () => {
         await reminderWindow();

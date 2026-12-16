@@ -195,14 +195,17 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
   }
 
   private updateChart(): void {
-    const data = this.canChooseMetrics
-      ? { ...this.chartData, series: this.chartData.series.filter(series => !this.hiddenMetricTypes.has(series.type)) }
-      : this.chartData;
-    this.chartHost.setOption(this.buildChartOption(data), ECHARTS_CARTESIAN_MERGE_UPDATE_SETTINGS);
+    this.chartHost.setOption(this.buildChartOption(this.visibleChartData(this.chartData)), ECHARTS_CARTESIAN_MERGE_UPDATE_SETTINGS);
+  }
+
+  private visibleChartData(data: IntensityZonesEChartsData): IntensityZonesEChartsData {
+    if (!this.canChooseMetrics) return data;
+    return { ...data, series: data.series.filter(series => !this.hiddenMetricTypes.has(series.type)) };
   }
 
   private buildChartOption(data: IntensityZonesEChartsData): ChartOption {
-    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, this.isMobile);
+    const isMobile = this.isMobile;
+    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const darkTheme = chartStyle.darkTheme;
     const textColor = chartStyle.textColor;
     const gridLineColor = chartStyle.gridColor;
@@ -355,9 +358,9 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
       },
       tooltip: {
         trigger: 'item',
-        triggerOn: resolveEChartsTooltipTriggerOn(true, this.isMobile),
+        triggerOn: resolveEChartsTooltipTriggerOn(true, isMobile),
         renderMode: 'html',
-        ...resolveEChartsTooltipSurfaceConfig(this.isMobile),
+        ...resolveEChartsTooltipSurfaceConfig(isMobile),
         extraCssText: tooltipExtraCssText,
         backgroundColor: chartStyle.tooltipBackgroundColor,
         borderColor: chartStyle.tooltipBorderColor,

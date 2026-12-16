@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
-import { EventInterface } from '@sports-alliance/sports-lib';
+import type { EventRead } from '@shared/event-read';
 
 export interface SummaryPrimaryInfoMetric {
   value: string;
@@ -17,10 +17,11 @@ export interface SummaryPrimaryInfoMetric {
 export class SummaryPrimaryInfoComponent {
   @Input() activityType = '';
   @Input() iconActivityType = '';
-  @Input() iconEvent: EventInterface | null = null;
+  @Input() iconEvent: EventRead | null = null;
   @Input() startDate: number | Date | null | undefined = null;
   @Input() fallbackTopMetaText = 'Activity start';
   @Input() metrics: SummaryPrimaryInfoMetric[] | null = [];
+  @Input() hideMissingMetrics = false;
   @Input() iconTooltip = '';
   @Input() iconClickable = false;
 

@@ -184,7 +184,7 @@ describe('device notification lifecycle', () => {
   it('recovers from a failed device check through an explicit enable gesture', async () => {
     manager.getSubscription.mockRejectedValue(new Error('Temporary browser failure'));
     const service = setup(); await tick();
-    expect(service.canEnable()).toBe(true); expect(service.unavailableReason()).toContain('Turn On to retry');
+    expect(service.canEnable()).toBe(true); expect(service.unavailableReason()).toContain('Enable this device to retry');
     notifications.permission = 'granted'; manager.getSubscription.mockResolvedValue(subscription);
     await service.enable(); await tick();
     expect(service.state()).toBe('enabled'); expect(setDoc).toHaveBeenCalled();

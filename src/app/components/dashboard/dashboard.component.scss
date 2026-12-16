@@ -1,3 +1,7 @@
+@use '@angular/cdk' as cdk;
+
+@include cdk.a11y-visually-hidden();
+
 :host {
     display: block;
     min-height: calc(100vh - var(--qs-effective-top-offset, 0px));
@@ -13,11 +17,44 @@
     }
 }
 
-section.component-container {
-    animation: fadeIn 0.8s ease-out;
+/* Components separation */
+.dashboard-refresh-feedback {
+    position: fixed;
+    z-index: 3;
+    inset: calc(var(--qs-effective-top-offset, 0px) + var(--space-1)) var(--space-3) auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    width: fit-content;
+    max-width: calc(100% - var(--space-6));
+    margin-inline: auto;
+    border-radius: var(--radius-md);
+    background: var(--qs-overlay-surface);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-body-small);
+
+    &:has([role='status']:not(.cdk-visually-hidden)) {
+        box-shadow: 0 0 0 1px var(--qs-overlay-surface-border);
+    }
+
+    [role='status']:not(.cdk-visually-hidden) {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-2) var(--space-3);
+    }
+
+    button { pointer-events: auto; }
+    mat-spinner { flex: none; }
+    .dashboard-refresh-static { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+        mat-spinner { display: none; }
+        .dashboard-refresh-static { display: inline-block; flex: none; }
+    }
 }
 
-/* Components separation */
 .dashboard-content {
     width: 100%;
     box-sizing: border-box;
@@ -37,7 +74,7 @@ app-event-table {
     --mdc-outlined-card-container-color: var(--qs-overlay-surface);
     --mdc-outlined-card-outline-color: var(--qs-overlay-surface-border);
     border-color: var(--qs-overlay-surface-border);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--qs-overlay-surface);
 }
 
@@ -60,7 +97,7 @@ app-event-table {
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     color: var(--mat-sys-on-primary-container);
     background: var(--mat-sys-primary-container);
 }
@@ -104,7 +141,7 @@ app-event-table {
 }
 
 app-event-search {
-    // margin-top: 16px;
+    // margin-top: var(--space-4);
 }
 
 @media (max-width: 640px) {
@@ -130,19 +167,6 @@ app-event-search {
     }
 }
 
-/* Fade in animation */
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
 /* Utilities for overrides */
 .hidden {
     display: none;
@@ -156,4 +180,14 @@ mat-divider {
 
 :host-context(.dark-theme) mat-divider {
     opacity: 0.2;
+}
+
+.dashboard-activity-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+
+  p { margin: 0; }
 }

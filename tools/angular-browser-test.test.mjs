@@ -1,9 +1,67 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { cleanupChrome } from './angular-browser-test.mjs';
+import { cleanupChrome, serveBrowserBuild, waitForChromePort } from './angular-browser-test.mjs';
+
+test('serves direct Angular navigations with loopback connections while missing assets stay missing', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'qs-browser-routing-test-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(join(directory, 'index.html'), '<title>Demo app</title>');
+  const server = serveBrowserBuild(directory, { appOrigins: ['http://127.0.0.1:19099'] });
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const navigation = { headers: { Accept: 'text/html' } };
+  const route = await fetch(origin + '/user/demo/event/run', navigation);
+  assert.equal(route.status, 200);
+  assert.match(route.headers.get('content-type'), /^text\/html/);
+  assert.match(route.headers.get('content-security-policy'), /connect-src 'self' http:\/\/127\.0\.0\.1:19099;/);
+  assert.equal(await route.text(), '<title>Demo app</title>');
+  assert.equal((await fetch(origin + '/missing.js', navigation)).status, 404);
+  assert.equal((await fetch(origin + '/user/demo/event/run')).status, 404);
+});
+
+test('reads the published DevTools port and stops collecting startup diagnostics once ready', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'qs-browser-startup-test-'));
+  t.after(() => rm(profile, { recursive: true, force: true }));
+  const stderr = new PassThrough();
+  t.after(() => stderr.destroy());
+  await writeFile(join(profile, 'DevToolsActivePort'), '39281\n/devtools/browser/synthetic\n');
+
+  assert.equal(await waitForChromePort({ stderr }, new Promise(() => {}), profile), '39281');
+  assert.equal(stderr.listenerCount('data'), 0);
+  assert.equal(stderr.readableFlowing, true);
+});
+
+test('reports the process signal and a bounded tail of Chrome stderr on startup failure', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'qs-browser-startup-test-'));
+  t.after(() => rm(profile, { recursive: true, force: true }));
+  const stderr = new PassThrough();
+  t.after(() => stderr.destroy());
+  const browser = { stderr };
+  const { promise: stopped, resolve: stop } = Promise.withResolvers();
+  const port = waitForChromePort(browser, stopped, profile);
+  stderr.write('older startup output\n' + '.'.repeat(5000));
+  stderr.write('\nlatest Chrome launch diagnostic\n');
+  stop([null, 'SIGTERM']);
+
+  await assert.rejects(port, error => {
+    assert.match(error.message, /^Chrome exited during startup \(SIGTERM\)/);
+    assert.match(error.message, /Chrome stderr \(tail\):/);
+    assert.match(error.message, /latest Chrome launch diagnostic$/);
+    assert.doesNotMatch(error.message, /older startup output/);
+    assert.ok(error.message.split('Chrome stderr (tail):\n')[1].length <= 4096);
+    return true;
+  });
+});
 
 function chromeFixture() {
   const events = [];

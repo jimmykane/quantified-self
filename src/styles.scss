@@ -2,8 +2,10 @@
 // For more information: https://material.angular.io/guide/theming
 @use '@angular/material' as mat;
 @use 'sass:map';
+@use 'styles/breakpoints' as bp;
 @use 'styles/theme-colors-dark' as app-dark-colors;
 @use 'styles/theme-colors-light' as app-light-colors;
+@use 'styles/tokens';
 @use 'styles/forms';
 @use 'styles/search';
 @use 'styles/segmented-buttons';
@@ -103,13 +105,19 @@ $app-dark-theme: mat.define-theme((color: (theme-type: dark,
   max-width: var(--qs-workspace-max-width);
   min-width: 0;
   margin: 0 auto;
-  padding: 24px var(--qs-workspace-inline-padding) 48px;
+  padding: var(--space-6) var(--qs-workspace-inline-padding) var(--space-12);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-width: bp.$bp-small-max) and (max-height: 480px) and (orientation: landscape) {
   .qs-workspace-page {
-    padding-top: 16px;
+    padding-top: var(--space-3);
+    padding-inline: var(--space-3);
   }
+}
+
+// A fast route can render while the Material navigation drawer is still closing.
+.app-sidenav-container.mat-drawer-transition > .mat-drawer-backdrop:not(.mat-drawer-shown) {
+  transition: none;
 }
 
 // Include theme styles for core and each component used in your app.
@@ -150,7 +158,7 @@ body {
 /* SSR Hydration: Hide ALL icons (font & SVG) until Angular hydrates to prevent FOUT/Flash */
 mat-icon {
   opacity: 0;
-  transition: opacity 0.2s ease-in;
+  transition: opacity var(--motion-duration-medium) ease-in;
 }
 
 body.app-hydrated mat-icon {
@@ -186,7 +194,8 @@ body.app-hydrated mat-icon {
 }
 
 body.dark-theme {
-  background-color: var(--mat-sys-background);
+  // An opaque page canvas keeps the backing color from showing during a viewport resize.
+  background-color: var(--mat-sys-surface);
 }
 
 .cdk-overlay-container.dark-theme {
@@ -252,6 +261,7 @@ section.component-container {
   --mat-sys-on-surface: rgba(0, 0, 0, 0.87);
   --mat-sys-on-surface-variant: rgba(0, 0, 0, 0.60);
   --mat-sys-surface-container-lowest: #ffffff;
+  --qs-android-window-background: var(--mat-sys-surface-container-lowest);
   --mat-sys-surface-container-low: rgba(0, 0, 0, 0.03);
   --mat-sys-surface-container: rgba(0, 0, 0, 0.05);
   --mat-sys-surface-container-high: rgba(0, 0, 0, 0.08);
@@ -274,6 +284,7 @@ section.component-container {
   --qs-theme-on-accent: rgba(0, 0, 0, 0.87);
   --mat-sys-background: rgba(30, 30, 30, 0.80);
   --mat-sys-surface: #121212;
+  --qs-android-window-background: var(--mat-sys-surface);
   --mat-sys-on-surface: rgba(255, 255, 255, 0.87);
   --mat-sys-on-surface-variant: rgba(255, 255, 255, 0.60);
   --mat-sys-surface-container-lowest: rgba(18, 18, 18, 0.96);
@@ -323,6 +334,13 @@ mat-sidenav,
   }
 }
 
+/* The app's main side menu clears the home indicator and a landscape notch; 0 outside the iOS app shell. */
+.app-sidenav-container > mat-sidenav .mat-drawer-inner-container {
+  box-sizing: border-box;
+  padding-bottom: var(--qs-safe-bottom);
+  padding-left: var(--qs-safe-left);
+}
+
 /* Global Card Title - Standardized Typography */
 mat-table {
   width: 100%;
@@ -346,13 +364,13 @@ mat-table {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24px 40px;
+  padding: var(--space-6) 40px;
   background: var(--mat-sys-surface);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
   border: 1px solid var(--mat-sys-outline-variant);
-  gap: 24px;
-  margin-bottom: 24px;
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
   position: relative;
   overflow: hidden;
 
@@ -360,7 +378,7 @@ mat-table {
   .header-content {
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: var(--space-6);
     flex: 1;
   }
 
@@ -371,7 +389,7 @@ mat-table {
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
   }
 
   .header-info {
@@ -388,7 +406,7 @@ mat-table {
     }
 
     p {
-      margin: 4px 0 0 0;
+      margin: var(--space-1) 0 0 0;
       font-size: 0.95rem;
       color: var(--mat-sys-on-surface-variant);
       opacity: 0.8;
@@ -398,7 +416,7 @@ mat-table {
   .header-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     margin-left: auto;
   }
 }
@@ -415,13 +433,13 @@ mat-table {
   .app-header-card {
     flex-direction: column;
     align-items: flex-start;
-    padding: 20px;
-    gap: 16px;
+    padding: var(--space-5);
+    gap: var(--space-4);
 
     .header-content {
       width: 100%;
       flex-direction: column;
-      gap: 16px;
+      gap: var(--space-4);
       text-align: center;
     }
 
@@ -433,7 +451,7 @@ mat-table {
       width: 100%;
       justify-content: center;
       margin-left: 0;
-      margin-top: 8px;
+      margin-top: var(--space-2);
     }
   }
 }
@@ -445,7 +463,7 @@ mat-table {
 
 .app-stat-card {
   padding: 1.25rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   // Glass background handled by .qs-glass-card-panel if combined, or inherit transparency
   background: transparent;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
@@ -470,8 +488,8 @@ mat-table {
 .app-stat-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
 
   mat-icon {
     width: 24px;
@@ -489,7 +507,7 @@ mat-table {
 }
 
 .app-stat-value {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   font-size: 2rem;
   font-weight: 400;
   line-height: 1;
@@ -497,7 +515,7 @@ mat-table {
 
 .app-spinner-mini {
   height: 32px; // Matches 2rem font size
-  margin-top: 4px;
+  margin-top: var(--space-1);
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -596,7 +614,7 @@ mat-table {
   border-radius: 20px 20px 0 0 !important;
   border: 1px solid var(--qs-overlay-surface-border);
   box-shadow: var(--qs-overlay-shadow) !important;
-  padding: 16px !important;
+  padding: var(--space-4) !important;
   display: flex !important;
   flex-direction: column;
   overflow: hidden;
@@ -843,14 +861,14 @@ tr.mat-row:focus,
 }
 
 .qs-action-menu-trigger .mat-icon {
-  margin-right: 4px;
+  margin-right: var(--space-1);
 }
 
 .qs-action-menu-icon-button {
   color: var(--mat-sys-on-surface);
   width: 40px;
   height: 40px;
-  padding: 8px;
+  padding: var(--space-2);
   border-radius: 10px !important;
 }
 
@@ -870,7 +888,7 @@ tr.mat-row:focus,
   background-color: var(--mat-sys-primary);
   color: var(--mat-sys-on-primary);
   font-weight: 500;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .qs-app-badge--small ::ng-deep .mat-badge-content {
@@ -879,7 +897,7 @@ tr.mat-row:focus,
   max-width: max-content !important;
   height: 16px !important;
   line-height: 16px !important;
-  padding: 0 4px !important;
+  padding: 0 var(--space-1) !important;
   font-size: 9px !important;
 }
 
@@ -889,7 +907,7 @@ tr.mat-row:focus,
   max-width: max-content !important;
   height: 16px !important;
   line-height: 16px !important;
-  padding: 0 4px !important;
+  padding: 0 var(--space-1) !important;
   font-size: 9px !important;
 }
 
@@ -1069,7 +1087,7 @@ tr.mat-row:focus,
   section[mat-menu-item] {
     height: auto !important;
     min-height: unset !important;
-    padding: 4px 16px !important;
+    padding: var(--space-1) var(--space-4) !important;
     background: transparent !important;
     overflow: visible;
     line-height: normal;
@@ -1094,8 +1112,8 @@ tr.mat-row:focus,
   --mat-select-panel-background-color: var(--qs-overlay-surface);
   background: var(--qs-overlay-surface) !important;
   box-shadow: var(--qs-overlay-shadow) !important;
-  border-radius: 12px !important;
-  padding: 4px 0 !important;
+  border-radius: var(--radius-md) !important;
+  padding: var(--space-1) 0 !important;
   max-width: min(320px, calc(100vw - 24px)) !important;
 }
 
@@ -1210,5 +1228,5 @@ tr.mat-row:focus,
 .android-provider-return a {
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
+  min-height: var(--qs-tap-min);
 }

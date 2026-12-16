@@ -5,7 +5,7 @@ approved manual deployment workflows. Independent jobs run the same mandatory ch
 
 | Job | Required checks |
 | --- | --- |
-| `unit_tests` | Credentials, workflow/emulator coverage contracts, monitoring definitions, plugin validation and frontend lint |
+| `unit_tests` | Credentials, workflow/emulator coverage contracts, monitoring definitions, plugin validation, Angular lint and [anti-slop checks](#anti-slop-checks) |
 | `functions_tests` | Functions install/lint, the complete ordinary suite and SDK-backed Web Push monitoring checks |
 | `functions_build` | Functions build, entrypoint discovery overrides, secret bindings, Firebase manifest and MCP contract |
 | `functions_entrypoint_isolated` | Separate Functions build and a fresh-process check of every isolated entrypoint |
@@ -23,6 +23,10 @@ including failed, cancelled, skipped or missing results. It preserves the protec
 `run-tests / run_tests`; no individual successful job can make the required gate green. Reusable-workflow deployment
 dependencies continue to wait for the complete gate. The gate also rejects incomplete frontend and delivery reports before
 publishing timing hints. Its report validator uses only Node built-ins, so the gate needs no dependency install.
+
+The Android demo workflow builds the PR APK and checks Firebase emulator flows. The
+[signed APK smoke test](android-development.md#verify-the-signed-apk-before-distribution) runs on a physical
+phone before distributing a signed build.
 
 Keep suite jobs independent except for their shared scheduling plans when adding CI checks. Add any new mandatory job to the final gate and its executable
 failure tests. Do not put frontend or Rules tests back after the Functions suite, or raise per-runner worker limits
@@ -51,6 +55,30 @@ The previous serial job took about 32 minutes in [run 37779620977](https://githu
 Functions install/lint/tests/build/contracts took 14m38s and frontend tests took 14m19s. These observed step durations
 motivate running the suites concurrently; they do not establish a measured speedup for the split. Extra runners
 repeat dependency setup and consume concurrent runner capacity. Measure the full required gate after CI completes.
+
+## Anti-slop checks
+
+Run `npm run lint:anti-slop` after `npm ci` with Node 22. The required `unit_tests` job runs the same
+command alongside the existing ESLint checks. The [Oxlint configuration](../oxlint.anti-slop.json)
+enforces all 18 generic anti-slop rules and `oxc/no-accumulating-spread` as errors.
+
+Oxlint loads the [bundled rules](../.agent/skills/install-anti-slop/assets/anti-slop/index.ts)
+directly. Updating the skill can change CI behavior. Review changes to its assets as lint
+changes and run `npm run test:workflows` before merging. No installer step is needed.
+
+- New JavaScript and TypeScript files get a full check across the app, Functions, shared code,
+  tools, tests, scripts and root configuration. Local checks include non-ignored untracked files.
+- For existing files, the runner checks the complete file and reports errors overlapping added
+  or edited lines. Spacing checks use the start of the statement. Git-detected renames retain
+  their history. Syntax and tool failures still block CI.
+- The [developer portal](developer-portal.md#local-verification) and its regression tests always
+  get a full check. The bundled ECharts build and agent assets are excluded from lint inputs.
+
+The default comparison uses the common ancestor of `HEAD` and `origin/develop`. In CI, fork PRs
+use the PR base SHA and pushes to `develop` or `main` use the previous tip. A missing comparison
+revision fails the check. Fetch the required history and retry. To check just local edits plus
+the portal, run `npm run lint:anti-slop -- --base HEAD`. Add `--debug=files` after the npm
+separator to list selected paths without running the rules.
 
 ## Ordinary unit runner
 
@@ -241,6 +269,12 @@ a GitHub release. Functions deployment remains available through the separate `D
 which tests a commit contained in `main` before deploying Functions. Firestore rules/indexes and Storage rules require
 a separately approved manual deployment.
 
+The [developer portal](developer-portal.md#hosting) has its own workflow. Pushing changes to
+`developers/**`, `tools/build-developers.mjs` or `firebase.developers.json` to `main` runs the shared
+gate again for that workflow. It then builds the static site and can publish the `developers`
+Hosting target. The workflow also supports manual runs from `main`. Confirm approval
+for both affected Hosting sites before a release that includes portal changes.
+
 ### Hosting ticket tracking
 
 For a Hosting-only PR that finishes a ticket, put `Completes #123` and `Release target: hosting` on separate
@@ -251,16 +285,20 @@ A successful production Hosting run removes that label once the deployed revisio
 merge commit. Keep commit ancestry when promoting `develop` to `main`. Track tickets that also require Functions,
 rules, data work, or other rollout steps separately.
 
-The tracking workflow runs independently of deployment and tagging. It previews changes until the repository
+The tracking workflow runs independently of deployment and tagging. Merge tracking runs after a fast-forward push
+to `develop` and checks each merged PR whose merge commit landed in that push. It uses the script from the pushed
+revision. Release tracking still uses the script from `main`. GitHub stops loading the old pull-request-close
+trigger once this workflow update reaches `main`.
+
+Issue updates use the repository's built-in Actions token. The workflow previews changes until the repository
 variable `QS_HOSTING_TICKET_TRACKING_WRITES` is set to `true`. Keep **Item closed → Done** enabled on the board.
-Issue updates use the repository's built-in Actions token. The workflow loads its script from `main`,
-so it starts tracking once that branch contains the automation.
 
 Run either phase locally with Node 22 and GitHub CLI authentication. Use the production workflow's run ID for a
-release preview.
+release preview. To preview a missed `develop` push, supply the full commit SHAs from before and after the push.
 
 ```bash
 node tools/hosting-ticket-tracking.mjs merge --pr "$pr_number"
+node tools/hosting-ticket-tracking.mjs merge-push --before "$before_sha" --after "$after_sha"
 node tools/hosting-ticket-tracking.mjs release --run "$production_run_id"
 ```
 
@@ -388,6 +426,27 @@ Run these local emulator commands serially because the local Firebase configurat
 run in parallel on separate machines, each with its own emulator process. Recreate the plan after changing commits.
 Additional runners repeat installs/build/emulator setup and consume runner capacity; measure hosted gate durations
 after CI completes before making speedup claims.
+
+## Local browser smoke
+
+Use Node 22, Java 21 or compatible, and Chrome or Chromium. Install the root and Functions dependencies and the
+pinned Firebase CLI, then run:
+
+```sh
+npm ci
+npm ci --prefix functions
+npm run firebase:tools
+npm run test:e2e:web
+```
+
+Set `CHROME_BIN` if the runner cannot find Chrome. Stop any running [Android demo backend](android-development.md#start-the-demo-backend)
+first because the browser smoke uses the same `demo-qs-mobile` ports. Each run builds the Angular demo and Functions,
+starts fresh Auth, Firestore, Storage, and Functions emulators, and creates a synthetic account. The browser checks a
+rejected login, signs in, uploads a generated GPX, opens the activity, and reads back a saved tag after a full reload.
+The runner prints the compilation, emulator startup, and browser times separately.
+
+The full smoke runs on demand. The existing CI workflow checks cover the runner's emulator boundaries and browser
+serving in Node. For a persistent manual demo, use the [Android seed and snapshot workflow](android-development.md#start-the-demo-backend).
 
 ## Local commands and isolation
 

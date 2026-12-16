@@ -13,6 +13,10 @@ Frontend-only rules:
   accepted-change haptic owner. Use the searchable picker below for sport/tag catalogs, and `mat-select` when a real
   Material form-field control/error state is required. See `docs/frontend-ui.md#compact-choice-menus`.
 - Read the [Angular conventions](../.agent/rules/rules.md) and [Material rules](../.agent/rules/material-design-strict.md) for affected frontend code.
+- When editing CSS or SCSS, use the matching shared spacing, radius, color, and motion tokens from the
+  [design system](../docs/design-system.md) wherever they exist. After each round of stylesheet edits, run
+  `npx vitest run --project helpers-node src/styles/design-token-guardrail.spec.ts`. Fix regressions before
+  committing and include the result in the PR verification notes.
 - Use the [test environment rules](../.agent/rules/frontend-test-environments.md) for changed specs and helper runtime imports, and the [date formatting rules](../.agent/rules/date-formatting.md) for date displays or inputs.
 - Reuse `ActivityFilterPickerComponent` for searchable sport/tag choices. Use its single-selection mode for one sport,
   and `ActivityTypesMultiSelectComponent` / `ActivityTypesFilterMenuComponent` when sport-family filtering is needed.

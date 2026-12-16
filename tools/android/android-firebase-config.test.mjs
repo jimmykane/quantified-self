@@ -94,6 +94,14 @@ test('resolves release files from the original npm invocation directory', t => {
   assert.equal(settings.firebase.recaptchaSiteKey, environment.QS_RELEASE_RECAPTCHA_SITE_KEY);
 });
 
+test('only enables Keychain signing for an update without an explicit password file', t => {
+  const { folder, environment } = releaseFixture(t);
+  assert.equal(readReleaseInputs(environment, { useKeychain: true }).storePassword, join(folder, 'passphrase-fixture'));
+  delete environment.QS_RELEASE_KEYSTORE_PASSWORD_FILE;
+  assert.throws(() => readReleaseInputs(environment), /QS_RELEASE_KEYSTORE_PASSWORD_FILE/);
+  assert.equal(readReleaseInputs(environment, { useKeychain: true }).storePassword, null);
+});
+
 test('rejects release signing inputs in Git checkouts and symlinks into them', t => {
   const { folder, environment } = releaseFixture(t);
   const checkoutFile = fileURLToPath(import.meta.url);

@@ -4,7 +4,6 @@ import { User } from '@sports-alliance/sports-lib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FirestoreRouteJSON } from '@shared/app-route.interface';
-import { ROUTE_DETAIL_STREAM_TYPES } from '../resolvers/route.resolver';
 import {
   AppRouteReprocessService,
   getRouteReprocessErrorMessage,
@@ -13,7 +12,7 @@ import {
   RouteReprocessProgress,
 } from './app.route-reprocess.service';
 import { AppFunctionsService } from './app.functions.service';
-import { AppRouteHydrationService } from './app.route-hydration.service';
+import { AppRouteHydrationService, ROUTE_DETAIL_STREAM_TYPES } from './app.route-hydration.service';
 import { AppRouteService } from './app.route.service';
 
 describe('AppRouteReprocessService', () => {

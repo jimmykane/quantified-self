@@ -38,6 +38,7 @@ class EventSectionHeaderStubComponent {
 class EventChartPanelStubComponent {
   @Input() panel: EventChartPanelModel | null = null;
   @Input() overlayPanel: EventChartPanelModel | null = null;
+  @Input() chartExportEnabled = false;
   @Input() overlayOptions: EventChartOverlayOption[] = [];
   @Input() selectedOverlayDataType: string | null = null;
   @Input() xAxisType = XAxisTypes.Duration;

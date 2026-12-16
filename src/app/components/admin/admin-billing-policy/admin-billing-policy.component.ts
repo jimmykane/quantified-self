@@ -32,7 +32,6 @@ export class AdminBillingPolicyComponent implements OnInit, OnDestroy {
   private unwatch?: () => void;
   private confirmation: MatDialogRef<ConfirmationDialogComponent, boolean> | null = null;
   readonly data = signal<AdminBillingTrialPolicyView | null>(null);
-  readonly basic = signal<TrialChoice>('default');
   readonly pro = signal<TrialChoice>('default');
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -42,9 +41,8 @@ export class AdminBillingPolicyComponent implements OnInit, OnDestroy {
     { value: 'default', label: 'Use price settings' }, { value: '0', label: 'Off' },
     { value: '7', label: '7 days' }, { value: '14', label: '14 days' }, { value: '30', label: '30 days' },
   ];
-  readonly summary = computed(() => `Basic: ${description(this.basic())}. Pro: ${description(this.pro())}.`);
-  readonly dirty = computed(() => !!this.data() && (this.basic() !== choice(this.data()!.policy.basicTrialDays)
-    || this.pro() !== choice(this.data()!.policy.proTrialDays)));
+  readonly summary = computed(() => `Pro: ${description(this.pro())}.`);
+  readonly dirty = computed(() => !!this.data() && this.pro() !== choice(this.data()!.policy.proTrialDays));
   readonly canSave = computed(() => this.dirty() && !this.loading() && !this.saving() && !this.error());
   ngOnInit(): void {
     this.unwatch = this.service.watchOwner(uid => {
@@ -63,23 +61,22 @@ export class AdminBillingPolicyComponent implements OnInit, OnDestroy {
     try {
       const view = await this.service.read();
       if (this.destroyed || generation !== this.generation) return;
-      this.data.set(view); this.basic.set(choice(view.policy.basicTrialDays)); this.pro.set(choice(view.policy.proTrialDays));
+      this.data.set(view); this.pro.set(choice(view.policy.proTrialDays));
     } catch {
       if (this.destroyed || generation !== this.generation) return;
       this.error.set('Unable to load trial settings. Refresh to try again.');
       if (userAction) this.haptics.error();
     } finally { if (!this.destroyed && generation === this.generation) this.loading.set(false); }
   }
-  select(plan: 'basic' | 'pro', value: TrialChoice): void {
-    const selected = plan === 'basic' ? this.basic : this.pro;
-    if (this.loading() || this.saving() || selected() === value || !this.options.some(option => option.value === value)) return;
-    selected.set(value); this.notice.set(''); this.haptics.selection();
+  select(value: TrialChoice): void {
+    if (this.loading() || this.saving() || this.pro() === value || !this.options.some(option => option.value === value)) return;
+    this.pro.set(value); this.notice.set(''); this.haptics.selection();
   }
   async save(): Promise<void> {
     if (!this.canSave() || !this.owner) return;
     const owner = this.owner, generation = this.generation;
     const current = () => !this.destroyed && generation === this.generation;
-    const policy = { revision: this.data()!.policy.revision, basicTrialDays: days(this.basic()), proTrialDays: days(this.pro()) };
+    const policy = { ...this.data()!.policy, proTrialDays: days(this.pro()) };
     this.saving.set(true); this.notice.set(''); this.haptics.selection();
     const confirmation = this.dialog.open<ConfirmationDialogComponent, ConfirmationDialogData, boolean>(ConfirmationDialogComponent, {
       data: { title: 'Update introductory trials?', message: `${this.summary()} Applies to new checkouts on monthly and yearly plans. Existing subscriptions and already accepted checkout terms keep their current terms.`,
@@ -88,7 +85,7 @@ export class AdminBillingPolicyComponent implements OnInit, OnDestroy {
     this.confirmation = confirmation;
     try {
       if (await firstValueFrom(confirmation.afterClosed()) !== true || !current()) return;
-      await this.service.save(policy, owner);
+      await this.service.save({ revision: policy.revision, proTrialDays: policy.proTrialDays }, owner);
       if (!current()) return;
       this.data.set({ policy: { ...policy, revision: policy.revision + 1 }, updatedBy: owner, updatedAt: null });
       this.notice.set('Trial settings saved. New checkouts now use these offers.'); this.haptics.success();

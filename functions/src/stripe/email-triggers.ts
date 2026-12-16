@@ -148,6 +148,8 @@ export async function checkAndSendSubscriptionEmails(
     after: DocumentData | undefined,
     eventId: string
 ): Promise<void> {
+    if (after?.role === 'basic') return;
+
     const hierarchy = ROLE_HIERARCHY as Record<string, number>;
     const displayNames = ROLE_DISPLAY_NAMES as Record<string, string>;
     const wasActive = isActiveSubscription(before);
@@ -202,12 +204,12 @@ export async function checkAndSendSubscriptionEmails(
         }
 
         const currentSubscription = currentSubscriptionDoc.data();
-        if (!currentSubscriptionDoc.exists || !currentSubscription || !isActiveSubscription(currentSubscription)) {
+        if (!currentSubscriptionDoc.exists || !currentSubscription || currentSubscription.role === 'basic' || !isActiveSubscription(currentSubscription)) {
             return { status: 'skip-stale-event' as const, queuedLabels: [] as string[] };
         }
 
         const pendingEmails: PendingSubscriptionEmail[] = [];
-        const effectiveSubscriptionId = activeSubscriptionsSnapshot.docs[0]?.id;
+        const effectiveSubscriptionId = activeSubscriptionsSnapshot.docs.find(doc => doc.data().role !== 'basic')?.id;
         const triggeringSubscriptionDefinesMembership = effectiveSubscriptionId === subscriptionId;
 
         if (shouldWelcome && currentSubscription.role) {

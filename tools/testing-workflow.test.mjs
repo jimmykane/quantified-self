@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, relative, resolve, sep } from 'node:path';
 import test from 'node:test';
@@ -33,10 +33,45 @@ test('PR Android artifacts use the demo profile and least-privilege checkout', (
   const androidFromHosting = relative(resolve(root, hostingOutput), resolve(root, androidBuildDirectory));
   assert.ok(androidFromHosting === '..' || androidFromHosting.startsWith('..' + sep),
     'Hosting builds must leave Android outputs and build locks intact');
-  assert.ok(android.jobs['firebase-smoke'].steps.some(step =>
-    step.run?.includes('--project demo-qs-mobile --config firebase.android-demo.json')
-    && step.run.includes('node tools/android/seed.mjs --smoke')));
+  const smoke = android.jobs['firebase-smoke'].steps.find(step => step.run?.includes('emulators:exec'));
+  assert.match(smoke.run, /--project demo-qs-mobile --config firebase\.android-demo\.json/);
+  assert.match(smoke.run.trim().split('\n').at(-1), /^\s*'node tools\/android\/seed\.mjs --smoke'$/);
   assert.doesNotMatch(JSON.stringify(android), /secrets\.|id-token|--profile beta/);
+});
+
+test('Android demo credentials require a new absolute file outside Git checkouts', t => {
+  const temp = mkdtempSync(resolve(tmpdir(), 'qs-android-demo-login-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const checkout = resolve(temp, 'checkout');
+  mkdirSync(checkout);
+  writeFileSync(resolve(checkout, '.git'), 'gitdir: linked-worktree\n');
+  const linkedCheckout = resolve(temp, 'linked-checkout');
+  symlinkSync(checkout, linkedCheckout, 'dir');
+  const linkedOutside = resolve(checkout, 'linked-outside');
+  symlinkSync(temp, linkedOutside, 'dir');
+  const existing = resolve(temp, 'existing');
+  writeFileSync(existing, 'canary');
+  const link = resolve(temp, 'dangling-link');
+  symlinkSync(resolve(temp, 'missing'), link);
+
+  const invalidPaths = [
+    ['relative.txt', /requires an absolute path/],
+    [resolve(checkout, 'demo-login.txt'), /outside Git checkouts/],
+    [resolve(linkedCheckout, 'demo-login.txt'), /outside Git checkouts/],
+    [resolve(linkedOutside, 'demo-login.txt'), /outside Git checkouts/],
+    [existing, /requires a new file/],
+    [link, /requires a new file/],
+  ];
+  for (const [file, error] of invalidPaths) {
+    const result = spawnSync(process.execPath, [resolve(root, 'tools/android/seed.mjs'), '--smoke', '--login-file', file], {
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, error);
+    assert.equal(result.stdout, '');
+  }
+  assert.equal(readFileSync(existing, 'utf8'), 'canary');
 });
 
 const requiredJobs = ['unit_tests', 'functions_tests', 'functions_build', 'functions_entrypoint_isolated', 'frontend_plan', 'frontend_tests', 'rules_tests', 'functions_emulators', 'delivery_plan', 'delivery_emulators'];
@@ -49,7 +84,7 @@ const resultVariables = {
 };
 
 test('Firebase CI consumers install the shared pin instead of an unversioned CLI', () => {
-  for (const file of ['buildAndDeployMain.yml', 'buildAndDeployBeta.yml', 'deployFunctionsManual.yml', '_run-tests.yml']) {
+  for (const file of ['buildAndDeployMain.yml', 'buildAndDeployBeta.yml', 'deployFunctionsManual.yml', 'deployDevelopers.yml', '_run-tests.yml']) {
     for (const [id, job] of Object.entries(workflow(file).jobs)) {
       const runs = (job.steps || []).map(step => step.run || '').join('\n');
       assert.doesNotMatch(runs, /npm install[^\n]*firebase-tools/, `${file}/${id} bypasses the shared pin`);
@@ -289,7 +324,7 @@ test('independent jobs retain every validation and Rules check without weakening
   }
   const validationCommands = ['credentials:test', 'test:emulator-coverage', 'test:delivery-shards', 'test:workflows', 'test:agent-docs',
     'test:training-monitoring', 'test:import-monitoring', 'test:health-sleep-monitoring',
-    'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint'];
+    'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint', 'lint:anti-slop'];
   const runs = shared.jobs.unit_tests.steps.flatMap(step => step.run?.split('\n').map(line => line.trim()) ?? []);
   for (const command of validationCommands) assert.ok(runs.includes(`npm run ${command}`), command);
   assert.ok(runs.includes('npm --prefix tools/quantified-self-plugin test'));
@@ -400,7 +435,7 @@ test('the existing required check aggregates every real test job and rejects ski
 
 test('beta and main remain push-only and all deployments depend on the reusable test gate', () => {
   const callers = { 'buildAndDeployBeta.yml': 'run-tests', 'buildAndDeployMain.yml': 'test',
-    'deployFunctionsManual.yml': 'test' };
+    'deployFunctionsManual.yml': 'test', 'deployDevelopers.yml': 'test' };
   for (const [file, jobId] of Object.entries(callers)) {
     const caller = workflow(file);
     assert.equal(caller.jobs[jobId].uses, './.github/workflows/_run-tests.yml');
@@ -410,6 +445,53 @@ test('beta and main remain push-only and all deployments depend on the reusable 
   assert.deepEqual(workflow('buildAndDeployMain.yml').on.push.branches, ['main']);
   assert.equal(workflow('buildAndDeployBeta.yml').on.pull_request, undefined);
   assert.equal(workflow('buildAndDeployMain.yml').on.pull_request, undefined);
+});
+
+test('anti-slop checks the whole feature branch and always includes the portal', () => {
+  const steps = shared.jobs.unit_tests.steps;
+  const lint = steps.find(step => step.run === 'npm run lint:anti-slop');
+  const policy = shared.jobs.frontend_plan.steps.find(step => step.run === 'npm run test:frontend-policy');
+  assert.equal(lint.env.QS_ANTI_SLOP_BASE, policy.env.QS_FRONTEND_TEST_POLICY_BASE);
+  assert.equal(steps.find(step => step.uses === 'actions/checkout@v4').with['fetch-depth'], 0);
+
+  const selection = spawnSync('npm', ['run', '--silent', 'lint:anti-slop', '--', '--base', 'HEAD', '--debug=files'], {
+    cwd: root, encoding: 'utf8',
+  });
+
+  assert.equal(selection.status, 0, selection.stderr);
+  const files = selection.stdout.trim().split(/\r?\n/).map(file => file.replaceAll('\\', '/'));
+  assert.ok(files.includes('developers/playground.js'));
+  assert.ok(files.includes('tools/developers.test.mjs'));
+  assert.ok(!files.includes('developers/assets/echarts.min.js'));
+});
+
+test('developer portal deploys only its static site from a tested main commit', () => {
+  const portal = workflow('deployDevelopers.yml');
+  assert.deepEqual(Object.keys(portal.on).sort(), ['push', 'workflow_dispatch']);
+  assert.deepEqual(portal.on.push, {
+    branches: ['main'], paths: ['developers/**', 'firebase.developers.json', 'tools/build-developers.mjs'],
+  });
+  assert.equal(portal.jobs.test.if, "github.ref == 'refs/heads/main'");
+  const deploy = portal.jobs.deploy;
+  assert.equal(deploy.environment, 'production-hosting');
+  const commands = deploy.steps.flatMap(step => step.run ? [step.run] : []);
+  assert.deepEqual(commands, [
+    'npm ci --ignore-scripts --no-audit --no-fund',
+    'npm run build:developers',
+    'npm run firebase:tools',
+    'npm run firebase -- deploy --project quantified-self-io --config firebase.developers.json --only hosting:developers',
+  ]);
+
+  const config = JSON.parse(readFileSync(resolve(root, 'firebase.developers.json'), 'utf8'));
+  const targets = JSON.parse(readFileSync(resolve(root, '.firebaserc'), 'utf8')).targets['quantified-self-io'].hosting;
+  assert.deepEqual(Object.keys(config), ['hosting']);
+  assert.equal(config.hosting.target, 'developers');
+  assert.equal(config.hosting.public, 'dist/developers');
+  assert.equal(config.hosting.cleanUrls, true);
+  assert.equal(config.hosting.trailingSlash, false);
+  assert.equal(config.hosting.rewrites, undefined);
+  assert.deepEqual(targets.developers, ['quantified-self-io-developers']);
+  assert.ok(![...targets.production, ...targets.beta].includes(targets.developers[0]));
 });
 
 test('GitHub releases have no automatic workflow trigger', () => {

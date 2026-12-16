@@ -17,6 +17,7 @@ import { getUserRoleAndGracePeriod, isGracePeriodActive } from '../utils';
 const ASSISTANT_USAGE_COLLECTION = 'assistantUsage';
 const ASSISTANT_USAGE_DOC_VERSION = 2;
 const ASSISTANT_RESERVATION_TTL_MS = 10 * 60 * 1000;
+const RETIRED_BASIC_GRACE_REQUEST_LIMIT = 50;
 
 export const ASSISTANT_LIMIT_REACHED_MESSAGE = 'Assistant limit reached for this billing period.';
 
@@ -146,22 +147,6 @@ function resolvePaidSubscriptionRole(value: unknown): 'basic' | 'pro' | null {
   return value === 'basic' || value === 'pro' ? value : null;
 }
 
-function selectPreferredActiveSubscriptionPeriod(
-  periods: SubscriptionPeriod[],
-): SubscriptionPeriod | null {
-  if (!periods.length) {
-    return null;
-  }
-
-  return periods.slice().sort((left, right) => {
-    if (left.role !== right.role) {
-      return left.role === 'pro' ? -1 : 1;
-    }
-
-    return Date.parse(right.endDate) - Date.parse(left.endDate);
-  })[0] ?? null;
-}
-
 function selectLatestPaidSubscriptionPeriod(
   periods: SubscriptionPeriod[],
 ): SubscriptionPeriod | null {
@@ -196,8 +181,7 @@ async function getActiveSubscriptionPeriodFromFirestore(userID: string): Promise
   const periods: SubscriptionPeriod[] = [];
   for (const doc of snapshot.docs) {
     const data = doc.data();
-    const role = resolvePaidSubscriptionRole(data.role);
-    if (!role) {
+    if (data.role !== 'pro') {
       continue;
     }
 
@@ -205,14 +189,14 @@ async function getActiveSubscriptionPeriodFromFirestore(userID: string): Promise
     const endDate = toDate(data.current_period_end);
     if (startDate && endDate) {
       periods.push({
-        role,
+        role: 'pro',
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
       });
     }
   }
 
-  return selectPreferredActiveSubscriptionPeriod(periods);
+  return periods.sort((left, right) => Date.parse(right.endDate) - Date.parse(left.endDate))[0] ?? null;
 }
 
 async function getLatestPaidSubscriptionPeriodFromFirestore(userID: string): Promise<SubscriptionPeriod | null> {
@@ -390,11 +374,11 @@ async function resolveAssistantQuotaWindow(
   const { role, gracePeriodUntil, complimentaryProUntil } = userRoleContext
     ?? await dependencies.getUserRoleAndGracePeriod(userID);
   const hasGrace = dependencies.isGracePeriodActive(gracePeriodUntil);
-  const currentPaidRole = resolvePaidSubscriptionRole(role);
+  const currentPaidRole = role === 'pro' ? role : null;
 
   const activePeriod = await dependencies.getActiveSubscriptionPeriod(userID);
   // Real paid Pro keeps its Stripe billing window. A complimentary grant
-  // has its own calendar allowance even while the old Basic cancellation is pending.
+  // has its own calendar allowance.
   const now = dependencies.now();
   if (activePeriod?.role !== 'pro' && hasComplimentaryPro({ complimentaryProUntil }, now.getTime())) {
     const month = buildCalendarMonthPeriod(now);
@@ -412,7 +396,7 @@ async function resolveAssistantQuotaWindow(
       periodDocId: `complimentary_${buildUsageDocId(month.startDate, end)}`,
     };
   }
-  if (activePeriod) {
+  if (activePeriod?.role === 'pro') {
     return {
       status: {
         role: activePeriod.role,
@@ -432,8 +416,8 @@ async function resolveAssistantQuotaWindow(
     if (latestPaidPeriod) {
       return {
         status: {
-          role: latestPaidPeriod.role,
-          limit: getAssistantRequestLimitForRole(latestPaidPeriod.role),
+          role: latestPaidPeriod.role === 'basic' ? 'free' : 'pro',
+          limit: latestPaidPeriod.role === 'basic' ? RETIRED_BASIC_GRACE_REQUEST_LIMIT : getAssistantRequestLimitForRole('pro'),
           periodStart: latestPaidPeriod.startDate,
           periodEnd: latestPaidPeriod.endDate,
           periodKind: 'grace_hold',

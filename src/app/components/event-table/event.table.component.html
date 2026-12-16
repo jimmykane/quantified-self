@@ -137,7 +137,10 @@
   }
 
   <div class="activity-table-region" [attr.aria-busy]="tableIsLoading">
-    @if (tableIsLoading) { <mat-progress-bar class="activity-table-progress" mode="indeterminate" [attr.aria-label]="showInitialLoading ? 'Loading activities' : 'Updating activities'"></mat-progress-bar> }
+    @if (tableIsLoading && !showInitialLoading) {
+    <mat-progress-bar class="activity-table-progress" mode="indeterminate" aria-label="Updating activities"></mat-progress-bar>
+    }
+    <ng-content select="[event-table-load-error]"></ng-content>
     <div class="table-wrapper" tabindex="0" role="region" aria-label="Activity table">
       <table mat-table [attr.inert]="tableIsLoading ? '' : null" [dataSource]="showInitialLoading ? loadingRows : renderedRows$" [trackBy]="trackByEventId" matSort [matSortActive]="tableSortActive"
         [matSortDirection]="tableSortDirection" matSortDisableClear>
@@ -201,6 +204,7 @@
                 [class.description-text]="!!row['Library Activity Name']"
                 [matTooltip]="row['Library Activity Name']" [matTooltipDisabled]="!row['Library Activity Name']"
                 [routerLink]="['/user', (targetUser && targetUser.uid) || user.uid, 'event', row.Event.getID()]"
+                [info]="{ ownerID: targetUser?.uid || user.uid, activityPreview: row.Event }"
                 [attr.aria-label]="row['Library Activity Label']" (click)="$event.stopPropagation()" appHapticTap>
                 @if (row['Library Activity Name']) { {{ row['Library Activity Name'] }} }
                 @else {
@@ -327,8 +331,10 @@
 
         <tr mat-header-row class="event-table-header" *matHeaderRowDef="displayedColumns; sticky: true"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"
+          [attr.data-history-row]="tableIsLoading || row?.['Sport Total'] ? null : activityHistoryPath(row.Event)"
           [attr.id]="row?.['Total Row ID'] || null" [hidden]="row?.['Sport Total'] && !row['Overall Total'] && !totalsExpanded"
           [routerLink]="tableIsLoading || row?.['Sport Total'] ? null : ['/user', (targetUser && targetUser.uid) || user.uid, 'event', row.Event.getID()]"
+          [info]="tableIsLoading || row?.['Sport Total'] ? undefined : { ownerID: targetUser?.uid || user.uid, activityPreview: row.Event }"
           [class.merged]="!showInitialLoading && row['Merged Event']" [style.--row-gradient]="showInitialLoading ? null : row['Sport Total'] ? row.Color : row['Gradient']"
           [class.activity-row]="!showInitialLoading && !row?.['Sport Total']" [class.activity-total-row]="!!row?.['Sport Total']" [class.activity-table-skeleton-row]="showInitialLoading"
           [class.activity-period-total-row]="!!row?.['Overall Total']"

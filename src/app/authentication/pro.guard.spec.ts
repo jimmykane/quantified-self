@@ -58,10 +58,11 @@ describe('paidGuard', () => {
         expect(result).toBe(true);
     });
 
-    it('should allow access if user is basic', async () => {
+    it('redirects an onboarded account with a stale Basic claim to Membership', async () => {
         authServiceStub.user$ = of({
             uid: '123',
             stripeRole: 'basic',
+            hasSubscribedOnce: true,
             acceptedTos: true,
             acceptedPrivacyPolicy: true,
             acceptedDataPolicy: true,
@@ -70,7 +71,7 @@ describe('paidGuard', () => {
         } as any);
 
         const result = await TestBed.runInInjectionContext(() => paidGuard({} as any, [] as any));
-        expect(result).toBe(true);
+        expect(result.toString()).toBe('/subscriptions');
     });
 
     it('should redirect to subscriptions if user is free and subscribed once', async () => {
@@ -108,19 +109,22 @@ describe('paidGuard', () => {
         expect(result).toBe(false);
     });
 
-    it('should keep proGuard as a backward-compatible alias', async () => {
+    it.each([
+        { stripeRole: 'pro', expected: 'true' },
+        { stripeRole: 'basic', expected: '/subscriptions' },
+    ])('keeps proGuard aligned with paidGuard for $stripeRole', async ({ stripeRole, expected }) => {
         authServiceStub.user$ = of({
             uid: '123',
-            stripeRole: 'basic',
+            stripeRole,
+            hasSubscribedOnce: true,
             acceptedTos: true,
             acceptedPrivacyPolicy: true,
             acceptedDataPolicy: true,
-            acceptedTrackingPolicy: true,
-            acceptedDiagnosticsPolicy: true
         } as any);
 
         const result = await TestBed.runInInjectionContext(() => proGuard({} as any, [] as any));
-        expect(result).toBe(true);
+
+        expect(result.toString()).toBe(expected);
     });
 
     it('should wait for the paid user matching the current Firebase account', async () => {
@@ -142,7 +146,7 @@ describe('paidGuard', () => {
 
         users$.next({
             uid: 'current-user',
-            stripeRole: 'basic',
+            stripeRole: 'pro',
             acceptedTos: true,
             acceptedPrivacyPolicy: true,
             acceptedDataPolicy: true,

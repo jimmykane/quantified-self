@@ -424,9 +424,9 @@ describe('Assistant quota', () => {
 
     const quotaStatus = await getAssistantQuotaStatus('user-1');
 
-    expect(quotaStatus.role).toBe('basic');
-    expect(quotaStatus.limit).toBe(ASSISTANT_REQUEST_LIMITS.basic);
-    expect(quotaStatus.remainingCount).toBe(ASSISTANT_REQUEST_LIMITS.basic);
+    expect(quotaStatus.role).toBe('free');
+    expect(quotaStatus.limit).toBe(50);
+    expect(quotaStatus.remainingCount).toBe(50);
     expect(quotaStatus.periodKind).toBe('grace_hold');
     expect(quotaStatus.resetMode).toBe('next_successful_payment');
   });
@@ -512,7 +512,7 @@ describe('Assistant quota', () => {
     expect(getLatestPaidSubscriptionPeriod).not.toHaveBeenCalled();
   });
 
-  it('returns an eligible active basic period with the configured basic request limit', async () => {
+  it('ignores a stale active Basic period and uses the Starter allowance', async () => {
     setAssistantQuotaDependenciesForTesting({
       now: () => new Date(FIXED_NOW_ISO),
       createReservationId: () => 'reservation-1',
@@ -529,11 +529,11 @@ describe('Assistant quota', () => {
 
     const quotaStatus = await getAssistantQuotaStatus('user-1');
 
-    expect(quotaStatus.role).toBe('basic');
-    expect(quotaStatus.limit).toBe(ASSISTANT_REQUEST_LIMITS.basic);
-    expect(quotaStatus.remainingCount).toBe(ASSISTANT_REQUEST_LIMITS.basic);
+    expect(quotaStatus.role).toBe('free');
+    expect(quotaStatus.limit).toBe(ASSISTANT_REQUEST_LIMITS.free);
+    expect(quotaStatus.remainingCount).toBe(ASSISTANT_REQUEST_LIMITS.free);
     expect(quotaStatus.isEligible).toBe(true);
-    expect(quotaStatus.periodKind).toBe('subscription');
+    expect(quotaStatus.periodKind).toBe('calendar_month');
   });
 
   it('grants the full Pro allowance with an independent window ending at complimentary expiry', async () => {
@@ -611,7 +611,7 @@ describe('Assistant quota', () => {
       now: () => new Date(FIXED_NOW_ISO),
       createReservationId: () => 'reservation-1',
       db: () => fakeDb as unknown as FirebaseFirestore.Firestore,
-      getUserRoleAndGracePeriod: async () => ({ role: 'basic' }),
+      getUserRoleAndGracePeriod: async () => ({ role: 'pro' }),
       isGracePeriodActive: () => false,
       getActiveSubscriptionPeriod: async () => null,
       getLatestPaidSubscriptionPeriod: async () => null,
@@ -620,8 +620,8 @@ describe('Assistant quota', () => {
     const quotaStatus = await getAssistantQuotaStatus('user-1');
 
     expect(quotaStatus).toEqual({
-      role: 'basic',
-      limit: ASSISTANT_REQUEST_LIMITS.basic,
+      role: 'pro',
+      limit: ASSISTANT_REQUEST_LIMITS.pro,
       successfulRequestCount: 0,
       activeRequestCount: 0,
       remainingCount: 0,

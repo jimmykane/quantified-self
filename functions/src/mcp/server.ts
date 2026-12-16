@@ -456,6 +456,8 @@ function sendOAuthError(
     };
     if (oauthError.statusCode >= 500) {
       logger.error('[MCP OAuth] Token request rejected', diagnostics);
+    } else if (diagnostics.grantType === 'refresh_token' && diagnostics.reason === 'inactive_connection') {
+      logger.info('[MCP OAuth] Token request rejected', diagnostics);
     } else {
       logger.warn('[MCP OAuth] Token request rejected', diagnostics);
     }

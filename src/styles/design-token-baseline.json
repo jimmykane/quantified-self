@@ -1,0 +1,686 @@
+{
+  "src/app/app-shell.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/activities/activities-page.component.scss": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/activity-ascent-editor/activity-ascent-editor.component.css": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/activity-send/activity-send-page.component.scss": {
+    "tokens": 35,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-billing-policy/admin-billing-policy.component.scss": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-changelog/admin-changelog.component.scss": {
+    "tokens": 15,
+    "colours": 1
+  },
+  "src/app/components/admin/admin-dashboard/admin-dashboard.component.scss": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-dashboard/admin-user-history.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-financials/admin-financials.component.scss": {
+    "tokens": 4,
+    "colours": 2
+  },
+  "src/app/components/admin/admin-inactive-accounts/admin-inactive-accounts.component.scss": {
+    "tokens": 20,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-maintenance/admin-maintenance.component.scss": {
+    "tokens": 7,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-marketing/admin-marketing.component.scss": {
+    "tokens": 45,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-marketing/marketing-rich-editor.component.scss": {
+    "tokens": 10,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-queue-monitor/admin-queue-monitor.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/admin/admin-queue-stats/admin-queue-stats.component.scss": {
+    "tokens": 20,
+    "colours": 8
+  },
+  "src/app/components/admin/admin-user-table/admin-user-table.component.scss": {
+    "tokens": 1,
+    "colours": 3
+  },
+  "src/app/components/app-shell-header/app-shell-header.component.scss": {
+    "tokens": 13,
+    "colours": 0
+  },
+  "src/app/components/assistant/assistant-explore-bottom-sheet.component.scss": {
+    "tokens": 20,
+    "colours": 0
+  },
+  "src/app/components/assistant/assistant-message-body.component.scss": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/assistant/assistant-page.component.scss": {
+    "tokens": 47,
+    "colours": 0
+  },
+  "src/app/components/assistant/assistant-visual-detail.component.scss": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/assistant/assistant-visual-map.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/assistant/assistant-workout-review.component.scss": {
+    "tokens": 10,
+    "colours": 0
+  },
+  "src/app/components/benchmark/benchmark-report.component.scss": {
+    "tokens": 0,
+    "colours": 26
+  },
+  "src/app/components/browser-upgrade-dialog/browser-upgrade-dialog.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/charts/efficiency-trend/charts.efficiency-trend.component.css": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/charts/form/charts.form.component.css": {
+    "tokens": 14,
+    "colours": 0
+  },
+  "src/app/components/charts/freshness-forecast/charts.freshness-forecast.component.css": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/charts/health/dashboard-health-chart.component.css": {
+    "tokens": 16,
+    "colours": 0
+  },
+  "src/app/components/charts/hrv/charts.hrv.component.css": {
+    "tokens": 9,
+    "colours": 0
+  },
+  "src/app/components/charts/intensity-distribution/charts.intensity-distribution.component.css": {
+    "tokens": 7,
+    "colours": 0
+  },
+  "src/app/components/charts/kpi/charts.kpi.component.css": {
+    "tokens": 16,
+    "colours": 0
+  },
+  "src/app/components/charts/power-curve/charts.power-curve.component.css": {
+    "tokens": 8,
+    "colours": 0
+  },
+  "src/app/components/charts/sleep-trend/charts.sleep-trend.component.css": {
+    "tokens": 11,
+    "colours": 0
+  },
+  "src/app/components/confirmation-dialog/confirmation-dialog.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/delete-account-dialog/delete-account-dialog.component.scss": {
+    "tokens": 10,
+    "colours": 2
+  },
+  "src/app/components/event-actions/event.actions.component.css": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/event-search/event-search.component.scss": {
+    "tokens": 0,
+    "colours": 1
+  },
+  "src/app/components/event-table/actions/event.table.actions.component.css": {
+    "tokens": 9,
+    "colours": 0
+  },
+  "src/app/components/event-table/event.table.component.scss": {
+    "tokens": 0,
+    "colours": 1
+  },
+  "src/app/components/event/activities-toggles/device-name-edit-dialog/device-name-edit-dialog.component.css": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/event/activity-toggle/activity-toggle.component.css": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/event/cadence-power/event.cadence-power.component.css": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/event/devices/event-devices-bottom-sheet/event-devices-bottom-sheet.component.css": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/event/devices/event.card.devices.component.css": {
+    "tokens": 25,
+    "colours": 0
+  },
+  "src/app/components/event/dive-gas-tanks/event.dive-gas-tanks.component.css": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/event/durability-curve/event.durability-curve.component.css": {
+    "tokens": 8,
+    "colours": 0
+  },
+  "src/app/components/event/intensity-zones/event.intensity-zones.component.css": {
+    "tokens": 8,
+    "colours": 0
+  },
+  "src/app/components/event/jumps/event.card.jumps.component.css": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/event/laps/event.card.laps.component.css": {
+    "tokens": 25,
+    "colours": 0
+  },
+  "src/app/components/event/map/event.card.map.component.css": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/event/performance-charts/event.performance-charts.component.css": {
+    "tokens": 7,
+    "colours": 0
+  },
+  "src/app/components/event/performance-charts/performance-chart-header.css": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/event/power-curve/event.power-curve.component.css": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/event/stats-table/event.card.stats-table.component.css": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/event/swim-lengths/event.card.swim-lengths.component.css": {
+    "tokens": 12,
+    "colours": 0
+  },
+  "src/app/components/events-export-form/events-export.form.component.css": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/events-map/events-map.component.css": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/grace-period-banner/grace-period-banner.component.scss": {
+    "tokens": 3,
+    "colours": 16
+  },
+  "src/app/components/health/health-metric-chart.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/health/health-priority-summary.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/health/health-sleep-stage-summary.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/health/health-source-observation-table.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/health/health-sources-bottom-sheet.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/health/health-workspace.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/health/manual-health-measurement-dialog.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/history-import-form/history-import.form.component.css": {
+    "tokens": 23,
+    "colours": 14
+  },
+  "src/app/components/history-import-progress/history-import-cards.component.scss": {
+    "tokens": 11,
+    "colours": 0
+  },
+  "src/app/components/history-import-progress/history-import-panel.component.scss": {
+    "tokens": 7,
+    "colours": 0
+  },
+  "src/app/components/history-import-progress/history-import-summary.component.scss": {
+    "tokens": 7,
+    "colours": 0
+  },
+  "src/app/components/home/home.component.scss": {
+    "tokens": 0,
+    "colours": 4
+  },
+  "src/app/components/impersonation-banner/impersonation-banner.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/integrations/integrations-hub-page.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/integrations/provider-integration-page.component.scss": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/loading/detail-load-status.component.scss": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/loading/loading-overlay/loading-overlay.component.css": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/loading/shade.component.css": {
+    "tokens": 5,
+    "colours": 4
+  },
+  "src/app/components/loading/skeleton/app.skeleton.component.css": {
+    "tokens": 0,
+    "colours": 4
+  },
+  "src/app/components/map/my-tracks-map-layers-control/my-tracks-map-layers-control.component.css": {
+    "tokens": 2,
+    "colours": 1
+  },
+  "src/app/components/mcp-authorization/mcp-authorization.component.scss": {
+    "tokens": 22,
+    "colours": 0
+  },
+  "src/app/components/mcp-connections/mcp-connections.component.scss": {
+    "tokens": 34,
+    "colours": 0
+  },
+  "src/app/components/notifications/processing-indicator/processing-indicator.component.css": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/onboarding/onboarding.component.scss": {
+    "tokens": 43,
+    "colours": 0
+  },
+  "src/app/components/payment-cancel/payment-cancel.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/payment-success/payment-success.component.scss": {
+    "tokens": 8,
+    "colours": 0
+  },
+  "src/app/components/plans/day-workout-dialog.component.scss": {
+    "tokens": 27,
+    "colours": 0
+  },
+  "src/app/components/plans/plan-generation-dialog.component.scss": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/plans/plan-phases-dialog.component.scss": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/plans/plans-workspace.component.scss": {
+    "tokens": 74,
+    "colours": 0
+  },
+  "src/app/components/plans/training-delivery-button.component.scss": {
+    "tokens": 16,
+    "colours": 0
+  },
+  "src/app/components/plans/training-delivery-dialog.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/plans/training-workout-duplicate-dialog.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/plans/workout-profile.component.scss": {
+    "tokens": 9,
+    "colours": 0
+  },
+  "src/app/components/plans/workout-targets-editor.component.scss": {
+    "tokens": 7,
+    "colours": 0
+  },
+  "src/app/components/plans/workout-time-input.component.scss": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/policies/policies.component.scss": {
+    "tokens": 0,
+    "colours": 2
+  },
+  "src/app/components/preferences-setup/preferences-setup-dialog.component.scss": {
+    "tokens": 11,
+    "colours": 0
+  },
+  "src/app/components/preferences-setup/preferences-setup.component.scss": {
+    "tokens": 10,
+    "colours": 0
+  },
+  "src/app/components/pricing/pricing.component.scss": {
+    "tokens": 0,
+    "colours": 8
+  },
+  "src/app/components/routes/route-chart/route-chart.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/routes/route-detail/route-detail.component.scss": {
+    "tokens": 21,
+    "colours": 4
+  },
+  "src/app/components/routes/route-map/route-map.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/routes/route-preview-map/route-preview-map.component.css": {
+    "tokens": 7,
+    "colours": 0
+  },
+  "src/app/components/routes/routes-page.component.scss": {
+    "tokens": 18,
+    "colours": 0
+  },
+  "src/app/components/services/activity-sync-route-control/activity-sync-route-control.component.css": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/services/connection-history/connection-history.component.scss": {
+    "tokens": 14,
+    "colours": 0
+  },
+  "src/app/components/services/historical-activity-send/historical-activity-send.component.scss": {
+    "tokens": 11,
+    "colours": 0
+  },
+  "src/app/components/services/service-connection-status/service-connection-status.component.scss": {
+    "tokens": 12,
+    "colours": 0
+  },
+  "src/app/components/services/services-abstract-component.directive.scss": {
+    "tokens": 25,
+    "colours": 0
+  },
+  "src/app/components/services/services.component.scss": {
+    "tokens": 49,
+    "colours": 0
+  },
+  "src/app/components/shared/activity-filter-picker/activity-filter-picker.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/shared/assistant-example-preview/assistant-example-preview.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/shared/bottom-sheet-header/bottom-sheet-header.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/shared/chart-source-picker/chart-source-picker.component.scss": {
+    "tokens": 12,
+    "colours": 0
+  },
+  "src/app/components/shared/compact-row/compact-row.component.scss": {
+    "tokens": 7,
+    "colours": 0
+  },
+  "src/app/components/shared/compact-select/compact-select.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/shared/deferred-load-error/deferred-load-error.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/shared/durability-reading-guide/durability-reading-guide.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/shared/hero-metrics/hero-metrics.component.scss": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/shared/map-activity-popup/map-activity-popup.component.scss": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/shared/mcp-read-only-flow-preview/mcp-read-only-flow-preview.component.scss": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/shared/menu-radio-list/menu-radio-list.component.scss": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/shared/metric-history-chart/metric-history-chart.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/shared/metric-indicator/metric-indicator.component.scss": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/shared/my-tracks-trips-panel/my-tracks-trips-panel.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/shared/note-comparison-summary/note-comparison-summary.component.scss": {
+    "tokens": 12,
+    "colours": 0
+  },
+  "src/app/components/shared/page-header/page-header.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/shared/peek-panel/peek-panel.component.css": {
+    "tokens": 8,
+    "colours": 0
+  },
+  "src/app/components/shared/provider-data-flow-matrix/provider-data-flow-matrix.component.scss": {
+    "tokens": 12,
+    "colours": 0
+  },
+  "src/app/components/shared/reviewer-benchmark-preview/reviewer-benchmark-preview.component.scss": {
+    "tokens": 6,
+    "colours": 2
+  },
+  "src/app/components/shared/status-info/status-info.component.css": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/shared/summary-primary-info/summary-primary-info.component.scss": {
+    "tokens": 48,
+    "colours": 1
+  },
+  "src/app/components/shared/table-date-filter/table-date-filter.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/shared/terrain/terrain.component.scss": {
+    "tokens": 0,
+    "colours": 4
+  },
+  "src/app/components/shared/typed-prompt-rotator/typed-prompt-rotator.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/shared/workspace-section-navigation/workspace-section-navigation.component.scss": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/sidenav/sidenav.component.scss": {
+    "tokens": 55,
+    "colours": 12
+  },
+  "src/app/components/summaries/dashboard-chart-library/dashboard-chart-library.component.css": {
+    "tokens": 35,
+    "colours": 0
+  },
+  "src/app/components/summaries/dashboard-chart-library/dashboard-chart-preview.component.css": {
+    "tokens": 3,
+    "colours": 0
+  },
+  "src/app/components/summaries/dashboard-chart-library/dashboard-tile-editor.component.css": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/summaries/summaries.component.css": {
+    "tokens": 8,
+    "colours": 0
+  },
+  "src/app/components/summaries/today/dashboard-today.component.css": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/tile/actions/tile.actions.abstract.css": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/tile/chart/tile.chart.component.css": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/tile/event-filters/dashboard-tile-event-filters.component.css": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/tile/map/tile.map.component.css": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/tile/tile.abstract.css": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/timeline-notes/timeline-note-comparison-page.component.scss": {
+    "tokens": 13,
+    "colours": 0
+  },
+  "src/app/components/timeline-notes/timeline-note-comparisons-page.component.scss": {
+    "tokens": 5,
+    "colours": 0
+  },
+  "src/app/components/timeline-notes/timeline-notes-dialog.component.scss": {
+    "tokens": 9,
+    "colours": 0
+  },
+  "src/app/components/timeline-notes/timeline-notes-workspace.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/tracks/progress/tracks.progress.css": {
+    "tokens": 6,
+    "colours": 0
+  },
+  "src/app/components/tracks/tracks.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/training-goals/training-goals-day.component.scss": {
+    "tokens": 2,
+    "colours": 0
+  },
+  "src/app/components/training-goals/training-goals.scss": {
+    "tokens": 11,
+    "colours": 0
+  },
+  "src/app/components/training-impact/training-impact.component.scss": {
+    "tokens": 22,
+    "colours": 0
+  },
+  "src/app/components/training-load/training-load-dialog.component.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/upload/upload-activities-to-service/upload-activities-to-service.component.css": {
+    "tokens": 12,
+    "colours": 0
+  },
+  "src/app/components/upload/upload-activities/upload-activities.component.css": {
+    "tokens": 1,
+    "colours": 8
+  },
+  "src/app/components/upload/upload-routes-to-service/upload-routes-to-service.component.css": {
+    "tokens": 4,
+    "colours": 0
+  },
+  "src/app/components/wahoo-route-access-reconnect-dialog/wahoo-route-access-reconnect-dialog.component.scss": {
+    "tokens": 1,
+    "colours": 0
+  },
+  "src/app/components/whats-new/whats-new-item.component.scss": {
+    "tokens": 0,
+    "colours": 2
+  },
+  "src/styles.scss": {
+    "tokens": 0,
+    "colours": 80
+  },
+  "src/styles/_app-loader.scss": {
+    "tokens": 1,
+    "colours": 2
+  },
+  "src/styles/_forms.scss": {
+    "tokens": 0,
+    "colours": 2
+  },
+  "src/styles/_panels.scss": {
+    "tokens": 0,
+    "colours": 4
+  },
+  "src/styles/_search.scss": {
+    "tokens": 0,
+    "colours": 2
+  },
+  "src/styles/_table-controls.scss": {
+    "tokens": 0,
+    "colours": 1
+  },
+  "src/styles/_theme-colors-dark.scss": {
+    "tokens": 0,
+    "colours": 106
+  },
+  "src/styles/_theme-colors-light.scss": {
+    "tokens": 0,
+    "colours": 106
+  },
+  "src/styles/_tokens.scss": {
+    "tokens": 0,
+    "colours": 1
+  }
+}

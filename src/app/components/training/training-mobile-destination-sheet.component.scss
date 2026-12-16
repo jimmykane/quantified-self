@@ -16,13 +16,13 @@
 
 .training-mobile-destination-content {
   min-height: 0;
-  padding: 0 12px 8px;
+  padding: 0 var(--space-3) var(--space-2);
   overflow-y: auto;
 }
 
 .training-mobile-destination-intro {
   margin: 0;
-  padding: 14px 4px 10px;
+  padding: 14px var(--space-1) 10px;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-medium);
   letter-spacing: 0;
@@ -30,14 +30,14 @@
 }
 
 .training-mobile-destination-section + .training-mobile-destination-section {
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .training-mobile-destination-section h3 {
   margin: 0;
-  padding: 8px 16px 4px;
+  padding: var(--space-2) var(--space-4) var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-large);
   letter-spacing: 0;
@@ -64,7 +64,7 @@
 
 .training-mobile-destination-footer {
   flex: 0 0 auto;
-  padding: 8px 12px 0;
+  padding: var(--space-2) var(--space-3) 0;
 }
 
 .training-mobile-destination-footer button {

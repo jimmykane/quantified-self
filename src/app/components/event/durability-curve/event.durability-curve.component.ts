@@ -163,29 +163,33 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
       return;
     }
 
-    const { renderSeries: durabilitySeries, markerSourceSeries, activitySummaries } = this.performanceCurveDataService
-      .buildDurabilitySeriesWithMarkerSource(this.activities, {
-        isMerge: this.isMerge,
-        maxPointsPerSeries: this.isMobile ? 220 : 640,
-      });
+    const { renderSeries, activitySummaries, markers } = this.buildRenderData(this.isMobile);
     this.summaryViewModels = this.buildSummaryViewModels(activitySummaries);
-    this.chartDescription = this.resolveChartDescription(durabilitySeries);
+    this.chartDescription = this.resolveChartDescription(renderSeries);
     this.changeDetector.markForCheck();
-    const bestEffortMarkers = this.performanceCurveDataService.buildBestEffortMarkers(markerSourceSeries, {
-      windowDurations: BEST_EFFORT_WINDOWS,
-      maxMarkersPerWindow: this.isMobile ? 3 : 6,
-    });
-
-    const option = this.buildChartOption(durabilitySeries, bestEffortMarkers);
+    const option = this.buildChartOption(renderSeries, markers);
     this.chartHost.setOption(option, ECHARTS_CARTESIAN_MERGE_UPDATE_SETTINGS);
     this.chartHost.scheduleResize();
   }
 
+  private buildRenderData(isMobile: boolean) {
+    const data = this.performanceCurveDataService.buildDurabilitySeriesWithMarkerSource(this.activities, {
+      isMerge: this.isMerge,
+      maxPointsPerSeries: isMobile ? 220 : 640,
+    });
+    const markers = this.performanceCurveDataService.buildBestEffortMarkers(data.markerSourceSeries, {
+      windowDurations: BEST_EFFORT_WINDOWS,
+      maxMarkersPerWindow: isMobile ? 3 : 6,
+    });
+    return { renderSeries: data.renderSeries, activitySummaries: data.activitySummaries, markers };
+  }
+
   private buildChartOption(
     durabilitySeries: PerformanceCurveDurabilitySeries[],
-    bestEffortMarkers: PerformanceCurveBestEffortMarker[]
+    bestEffortMarkers: PerformanceCurveBestEffortMarker[],
   ): ChartOption {
-    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, this.isMobile);
+    const isMobile = this.isMobile;
+    const chartStyle = buildEventEChartsVisualTokens(this.darkTheme, isMobile);
     const textColor = chartStyle.textColor;
     const axisColor = chartStyle.axisColor;
     const axisLabelFontSize = chartStyle.axisLabelFontSize;
@@ -214,12 +218,12 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     const durations = durabilityPoints.map((point) => point.duration);
     const efficiencyValues = durabilityPoints.map((point) => point.efficiency);
     const maxDuration = durations.length > 0 ? Math.max(...durations) : 1;
-    const durationAxis = this.buildDurationAxisConfig(maxDuration);
+    const durationAxis = this.buildDurationAxisConfig(maxDuration, isMobile);
     const [efficiencyMin, efficiencyMax] = calculateEventEChartsAxisRange(efficiencyValues, {
       fallbackMin: 1,
       fallbackMax: 2.5,
     });
-    const efficiencyAxis = this.buildEfficiencyAxisConfig(efficiencyMin, efficiencyMax);
+    const efficiencyAxis = this.buildEfficiencyAxisConfig(efficiencyMin, efficiencyMax, isMobile);
     const efficiencyUnitLabel = this.resolveEfficiencyUnitLabel(durabilitySeries);
 
     const usedSeriesColors = new Set<string>();
@@ -275,7 +279,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
         id: `effort:${windowLabel}`,
         name: windowLabel,
         symbol: 'diamond',
-        symbolSize: this.isMobile ? 6 : 8,
+        symbolSize: isMobile ? 6 : 8,
         itemStyle: {
           color: markerColor,
           borderColor: chartStyle.subtleBorderColor,
@@ -307,22 +311,22 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
         show: showLegend,
         data: legendData,
         icon: 'circle',
-        itemWidth: this.isMobile ? 8 : 10,
-        itemHeight: this.isMobile ? 8 : 10,
+        itemWidth: isMobile ? 8 : 10,
+        itemHeight: isMobile ? 8 : 10,
         type: legendData.length > 5 ? 'scroll' : 'plain',
         top: 2,
         left: 'center',
         textStyle: {
           color: textColor,
           fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
-          fontSize: this.isMobile ? 12 : 13,
+          fontSize: isMobile ? 12 : 13,
         },
       },
       grid: {
-        left: this.isMobile ? 46 : 54,
-        right: this.isMobile ? 10 : 14,
+        left: isMobile ? 46 : 54,
+        right: isMobile ? 10 : 14,
         top: showLegend ? 18 : 0,
-        bottom: this.isMobile ? 20 : 16,
+        bottom: isMobile ? 20 : 16,
         outerBoundsMode: 'same',
         outerBoundsContain: 'axisLabel',
       },
@@ -350,7 +354,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
         interval: efficiencyAxis.interval,
         name: efficiencyUnitLabel,
         nameLocation: 'middle',
-        nameGap: this.isMobile ? 36 : 42,
+        nameGap: isMobile ? 36 : 42,
         nameTextStyle: {
           color: textColor,
           fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
@@ -368,10 +372,10 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
         },
       },
       tooltip: {
-        trigger: this.isMobile ? 'axis' : 'item',
-        triggerOn: resolveEChartsTooltipTriggerOn(true, this.isMobile),
-        alwaysShowContent: this.isMobile,
-        axisPointer: this.isMobile
+        trigger: isMobile ? 'axis' : 'item',
+        triggerOn: resolveEChartsTooltipTriggerOn(true, isMobile),
+        alwaysShowContent: isMobile,
+        axisPointer: isMobile
           ? {
             type: 'line',
             snap: true,
@@ -387,7 +391,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
           }
           : undefined,
         renderMode: 'html',
-        ...resolveEChartsTooltipSurfaceConfig(this.isMobile),
+        ...resolveEChartsTooltipSurfaceConfig(isMobile),
         extraCssText: tooltipExtraCssText,
         backgroundColor: chartStyle.tooltipBackgroundColor,
         borderColor: chartStyle.tooltipBorderColor,
@@ -511,12 +515,12 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     return fallback;
   }
 
-  private buildDurationAxisConfig(maxDuration: number): { max: number; interval: number } {
+  private buildDurationAxisConfig(maxDuration: number, isMobile = this.isMobile): { max: number; interval: number } {
     if (!Number.isFinite(maxDuration) || maxDuration <= 0) {
       return { max: 60, interval: 10 };
     }
 
-    const targetTicks = this.isMobile ? 6 : 9;
+    const targetTicks = isMobile ? 6 : 9;
     let bestInterval = DURATION_TICK_CANDIDATES_SECONDS[0];
     let bestScore = Number.POSITIVE_INFINITY;
 
@@ -537,12 +541,12 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     };
   }
 
-  private buildEfficiencyAxisConfig(minValue: number, maxValue: number): { min: number; max: number; interval: number } {
+  private buildEfficiencyAxisConfig(minValue: number, maxValue: number, isMobile = this.isMobile): { min: number; max: number; interval: number } {
     if (!Number.isFinite(minValue) || !Number.isFinite(maxValue) || maxValue <= minValue) {
       return { min: 1, max: 2.5, interval: 0.25 };
     }
 
-    const targetTicks = this.isMobile ? 5 : 7;
+    const targetTicks = isMobile ? 5 : 7;
     let bestInterval = EFFICIENCY_TICK_CANDIDATES[0];
     let bestScore = Number.POSITIVE_INFINITY;
 

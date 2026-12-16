@@ -29,6 +29,7 @@ import { isServiceDisconnectPendingData } from './service-disconnect-pending-sta
 import { SLEEP_SYNC_QUEUE_COLLECTION_NAME } from './sleep/constants';
 import { getQueueCleanupTombstoneDocumentRef } from './queue/cleanup-tombstone';
 import { recordImportCommit, recordImportCompletion } from './queue/import-monitoring';
+import type { ProviderConflictReview } from './queue/provider-conflict-capture';
 import { recordHealthSleepCommit, recordHealthSleepCompletion, recordHealthSleepRetry } from './sleep/monitoring';
 import { recordActivityDeliveryCompletion } from './activity-sync/monitoring';
 import { recordRouteQueueCommit, recordRouteQueueCompletion, recordRouteQueueRetry } from './routes/monitoring';
@@ -223,11 +224,30 @@ function buildFailedQueueItem(
     return failedItem;
 }
 
-export async function moveToDeadLetterQueue(queueItem: QueueItemInterface, error: Error, bulkWriter?: admin.firestore.BulkWriter, context?: string): Promise<QueueResult.MovedToDLQ | QueueResult.Processed | QueueResult.Failed> {
+export async function moveToDeadLetterQueue(queueItem: QueueItemInterface, error: Error, bulkWriter?: admin.firestore.BulkWriter, context?: string,
+    review?: ProviderConflictReview, isCurrentPayload?: (current: Record<string, unknown>) => boolean,
+): Promise<QueueResult.MovedToDLQ | QueueResult.Processed | QueueResult.Failed> {
     await currentHistoryExecution()?.beforeRequest();
 
     if (!queueItem.ref) {
         throw new Error(`No document reference supplied for queue item ${queueItem.id}`);
+    }
+
+    if (review) {
+        return moveToDeadLetterQueueIfCurrentUserActive({
+            queueItem, error, context, review,
+            userID: review.uid,
+            phase: 'provider_identity_conflict_dlq',
+            logPrefix: 'WorkoutQueueRevision',
+            isCurrent: current => current.firebaseUserID === review.uid
+                && current.dispatchRecoveryGeneration === queueItem.dispatchRecoveryGeneration
+                && isCurrentQueueRevision({
+                    currentQueueItem: current,
+                    attemptedQueueItem: queueItem,
+                    legacyIdentityMatches: Number.isFinite(queueItem.dateCreated) && current.dateCreated === queueItem.dateCreated,
+                })
+                && (isCurrentPayload?.(current) ?? true),
+        });
     }
 
     const revisionGuard = getQueueRevisionGuard(queueItem);
@@ -348,6 +368,7 @@ export interface MoveToDeadLetterQueueIfCurrentUserActiveParams {
     queueItem: QueueItemInterface;
     error: Error;
     context?: string;
+    review?: ProviderConflictReview;
     /** Guarded provider transitions commit immediately; this writer is not used. */
     bulkWriter?: admin.firestore.BulkWriter;
     userID: string;
@@ -374,6 +395,7 @@ interface QueueItemTransitionIfCurrentUserActiveParams {
     logPrefix: string;
     actionDescription: string;
     isCurrent: (queueItem: Record<string, unknown>) => boolean;
+    cleanupOnDeletedUser?: boolean;
 }
 
 async function runQueueItemTransitionIfCurrentUserActive(
@@ -418,7 +440,8 @@ async function runQueueItemTransitionIfCurrentUserActive(
         return QueueItemUserGuardedUpdateResult.Updated;
     });
 
-    if (transitionResult === QueueItemUserGuardedUpdateResult.SkippedDeletedUser) {
+    if (transitionResult === QueueItemUserGuardedUpdateResult.SkippedDeletedUser
+        && params.cleanupOnDeletedUser !== false) {
         await cleanupQueueItemAfterUserDeletionGuard({
             queueItemDocument: queueItemRef,
             queueItemId: params.queueItem.id,
@@ -461,11 +484,14 @@ export async function moveToDeadLetterQueueIfCurrentUserActive(
     const db = admin.firestore();
     const failedDocRef = db.collection('failed_jobs').doc(queueItem.id);
     const failedItem = buildFailedQueueItem(queueItem, params.error, params.context);
+    Object.assign(failedItem, params.review?.fields);
 
     try {
         const transitionResult = await runQueueItemTransitionIfCurrentUserActive({
             ...params,
             actionDescription: 'DLQ move',
+            // A replacement may reuse the queue ID. Account cleanup checks current ownership.
+            cleanupOnDeletedUser: !params.review,
         }, async (transaction, currentQueueItem) => {
             await params.onBeforeMoveInTransaction?.(transaction, currentQueueItem);
             transaction.set(failedDocRef, failedItem);
@@ -505,6 +531,7 @@ export async function moveToDeadLetterQueueIfCurrentUserActive(
         recordHealthSleepCommit(queueItem, 'dead_lettered');
         recordRouteQueueCommit(queueItem, 'dead_lettered');
         if (params.manualReconciliation) recordRouteQueueCommit(queueItem, 'manual_reconciliation');
+        await params.review?.capture(queueItem.ref!, failedDocRef);
         return QueueResult.MovedToDLQ;
     } catch (error) {
         if (error instanceof HistoryLifecycleChangedError) throw error;
@@ -527,6 +554,8 @@ export interface IncreaseRetryCountIfCurrentUserActiveParams {
     manualReconciliation?: QueueManualReconciliationState;
     /** Pins a fresh provider request to the same account when this retry is committed. */
     destinationRestartProviderUserID?: string;
+    /** Provider state to change atomically on a retry, never on exhaustion. */
+    additionalRetryData?: Record<string, unknown>;
     /** Adds provider-owned state to the same transaction as retry-exhausted DLQ movement. */
     onRetryExhaustedInTransaction?: (
         transaction: admin.firestore.Transaction,
@@ -880,6 +909,7 @@ export async function increaseRetryCountIfCurrentUserActive(
             }
 
             transaction.update(params.queueItem.ref!, {
+                ...params.additionalRetryData,
                 retryCount: nextRetryCount,
                 totalRetryCount: nextTotalRetryCount,
                 errors: nextErrors,

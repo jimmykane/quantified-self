@@ -1,22 +1,22 @@
 :host { display: block; }
-mat-dialog-content { display: grid; gap: 16px; min-width: min(100%, 390px); }
+mat-dialog-content { display: grid; gap: var(--space-4); min-width: min(100%, 390px); }
 .dialog-intro, .scope-note, .dialog-error { margin: 0; line-height: 1.45; }
 .dialog-intro, .scope-note { color: var(--mat-sys-on-surface-variant); }
-.automatic-note { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 12px; background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
+.automatic-note { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
 .automatic-note mat-icon { flex: 0 0 auto; }
-.automatic-note div { display: grid; gap: 2px; }
+.automatic-note div { display: grid; gap: var(--space-0-5); }
 .automatic-note span { font-size: 13px; line-height: 1.35; }
-.sport-options { display: grid; gap: 4px; }
-.sport-options mat-checkbox { padding: 8px 0; }
-.sport-option-copy { display: grid; gap: 2px; padding-left: 4px; }
+.sport-options { display: grid; gap: var(--space-1); }
+.sport-options mat-checkbox { padding: var(--space-2) 0; }
+.sport-option-copy { display: grid; gap: var(--space-0-5); padding-left: var(--space-1); }
 .sport-option-copy small { color: var(--mat-sys-on-surface-variant); font-size: 12px; line-height: 1.35; }
 .scope-note { font-size: 13px; }
 .dialog-error { color: var(--mat-sys-error); }
 mat-dialog-actions { flex-wrap: wrap; }
-.dialog-action-content { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.dialog-action-content { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .dialog-action-content mat-spinner { flex: 0 0 18px; }
 
 @media (max-width: 480px) {
   mat-dialog-content { min-width: 0; }
-  mat-dialog-actions { row-gap: 4px; }
+  mat-dialog-actions { row-gap: var(--space-1); }
 }

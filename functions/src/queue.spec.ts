@@ -1,4 +1,5 @@
-import { ActivityIdentityConflictError } from './shared/activity-identity-conflict';
+import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY } from './shared/activity-identity-conflict';
+import { syntheticProviderFit } from '../test-utils/provider-summary-recording';
 import { ProviderImportDuplicateError } from './shared/provider-import-duplicate';
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest';
 import { getExpireAtTimestamp, TTL_CONFIG } from './shared/ttl-config';
@@ -3172,6 +3173,43 @@ describe('queue', () => {
             expect(mockBatch.delete).toHaveBeenCalledWith(mockRef);
         });
 
+        it.each([ServiceNames.SuuntoApp, ServiceNames.COROSAPI])(
+            'passes original FIT evidence and a current-owner review for %s', async service => {
+                const bytes = syntheticProviderFit();
+                const item = { ...suuntoQueueItem, firebaseUserID: 'mock-user-id', openId: 'corosOpenId',
+                    FITFileURI: 'https://oss.coros.com/synthetic.fit', queueRevision: 'review-revision' };
+                let live = { ...item } as Record<string, unknown>;
+                if (service === ServiceNames.COROSAPI) {
+                    mockRef.parent.id = 'COROSAPIWorkoutQueue';
+                    mockRef.get.mockImplementation(async () => ({ exists: true, data: () => ({ ...live }) }));
+                    mockRef.update.mockImplementation(async update => { live = { ...live, ...update }; });
+                    mockDownloadCOROSFITFile.mockResolvedValueOnce(bytes);
+                    vi.mocked(getTokenData).mockResolvedValue({ accessToken: 'synthetic', openId: 'corosOpenId' } as Awaited<ReturnType<typeof getTokenData>>);
+                } else {
+                    vi.mocked(getBinaryResponse).mockResolvedValueOnce(createBinaryResponse(bytes));
+                }
+                const error = new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY);
+                vi.mocked(utils.setEvent).mockRejectedValueOnce(error);
+                const transition = vi.spyOn(queueUtils, 'moveToDeadLetterQueue').mockImplementationOnce(async (_item, _error, _writer, _context, review, matches) => {
+                    expect(matches?.(live)).toBe(true);
+                    expect(matches?.({ ...live, workoutID: 'replacement-workout' })).toBe(false);
+                    if (service === ServiceNames.COROSAPI) {
+                        expect(matches?.({ ...live, processingOwner: 'different-worker' })).toBe(false);
+                        expect(() => matches?.({ ...live, FITFileURI: 'https://example.invalid/replacement' }))
+                            .toThrow('COROS queue payload changed during identity review.');
+                    }
+                    expect(review?.uid).toBe('mock-user-id');
+                    return QueueResult.MovedToDLQ;
+                });
+                try {
+                    await expect(parseWorkoutQueueItemForServiceName(service, item)).resolves.toBe(QueueResult.MovedToDLQ);
+                    expect(vi.mocked(utils.setEvent).mock.calls[0][8]).toEqual({ identityConflictSource: { bytes, format: 'fit' } });
+                    expect(transition).toHaveBeenCalledExactlyOnceWith(item, error, undefined, error.code, expect.objectContaining({
+                        fields: expect.objectContaining({ reviewReason: POSSIBLE_DUPLICATE_SUMMARY, reviewCaptureFormat: 'fit' }),
+                    }), expect.any(Function));
+                } finally { transition.mockRestore(); }
+            });
+
         it('tries a usable sibling token after a legacy shared-provider identity conflict', async () => {
             const tokenFor = (id: string) => ({ id: `token-${id}`, ref: { parent: { id: 'tokens', parent: { id } } }, data: () => ({}) });
             mockCollection.get.mockResolvedValueOnce({ size: 2, docs: [tokenFor('owner-a'), tokenFor('owner-b')], empty: false });
@@ -3203,7 +3241,8 @@ describe('queue', () => {
                 expect.any(Object),
                 undefined,
                 undefined,
-                undefined
+                undefined,
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
             );
             expect(mockFitActivityReferencesFromEvent).toHaveBeenCalledOnce();
             expect(mockRetainSuuntoGuideCompletions).toHaveBeenCalledWith(
@@ -3274,6 +3313,7 @@ describe('queue', () => {
                 undefined,
                 undefined,
                 undefined,
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
             );
         });
 
@@ -3319,6 +3359,7 @@ describe('queue', () => {
                 undefined,
                 undefined,
                 undefined,
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
             );
             expect(vi.mocked(utils.setEvent)).toHaveBeenCalledWith(
                 'shared-owner-2',
@@ -3329,6 +3370,7 @@ describe('queue', () => {
                 undefined,
                 undefined,
                 undefined,
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
             );
         });
 
@@ -3827,7 +3869,8 @@ describe('queue', () => {
                 expect.any(Object),
                 undefined,
                 undefined,
-                undefined
+                undefined,
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
             );
             expect(mockBatch.set).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
                 context: 'INVALID_GRANT',
@@ -3876,7 +3919,8 @@ describe('queue', () => {
                 expect.any(Object),
                 undefined,
                 undefined,
-                undefined
+                undefined,
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
             );
             expect(mockRetainCOROSTrainingCompletion).toHaveBeenCalledWith(
                 expect.anything(),

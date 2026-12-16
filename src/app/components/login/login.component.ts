@@ -1,4 +1,5 @@
 import { Component, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -19,6 +20,7 @@ import { AppWindowService } from '../../services/app.window.service';
 import { appCheckFailureDetails, isAppCheckVerificationFailure } from '../../helpers/app-check-error.helper';
 import { EMAIL_LINK_RETURN_URL_STORAGE_KEY, sanitizeLocalAuthRedirectUrl } from '../../authentication/auth-redirect-url';
 import { AndroidEmailLinkService } from '../../authentication/android-email-link.service';
+import { isAndroidWebView, resetAndroidWebBackHistory } from '../../helpers/android-webview.helper';
 
 
 @Component({
@@ -48,6 +50,13 @@ export class LoginComponent implements OnInit, OnDestroy {
   private isSendingEmailLink = false;
   private readonly haptics = inject(AppHapticsService);
   private readonly windowService = inject(AppWindowService);
+  readonly authService = inject(AppAuthService);
+  private readonly firebaseSession = toSignal(this.authService.authState$);
+  private readonly androidSignInResumePending = signal(this.androidBeta);
+  readonly showAndroidSignInStartup = computed(() => isAndroidWebView(this.windowService.windowRef)
+    && (this.firebaseSession() !== null || this.androidSignInResumePending())
+    && !this.userService.hasActionableProfileReadFailure()
+    && !this.emailLinkVerificationFailed());
 
   async signInToMobilePoc(): Promise<void> {
     if (!this.mobilePoc || this.isLoading) return;
@@ -105,7 +114,6 @@ export class LoginComponent implements OnInit, OnDestroy {
 
 
   constructor(
-    public authService: AppAuthService,
     private router: Router,
     private route: ActivatedRoute,
     private dialog: MatDialog,
@@ -166,6 +174,7 @@ export class LoginComponent implements OnInit, OnDestroy {
         this.showErrorDialog('Login Failed', error);
       })
       .finally(() => {
+        this.androidSignInResumePending.set(false);
         if (this.androidBeta && !this.isCompletingEmailLinkSignIn) this.isLoading = false;
       });
 
@@ -571,7 +580,13 @@ export class LoginComponent implements OnInit, OnDestroy {
     this.postLoginNavigationInFlight = true;
     try {
       const targetUrl = this.getPostLoginRedirectUrl();
-      const didNavigate = await this.router.navigateByUrl(targetUrl);
+      const window = this.windowService.windowRef;
+      const android = isAndroidWebView(window);
+      // Start the authenticated WebView history at the destination of sign-in.
+      if (android) await resetAndroidWebBackHistory(window);
+      const didNavigate = await (android
+        ? this.router.navigateByUrl(targetUrl, { replaceUrl: true })
+        : this.router.navigateByUrl(targetUrl));
       this.hasCompletedPostLoginNavigation = didNavigate === true;
       if (didNavigate === true) {
         this.authService.redirectUrl = null;

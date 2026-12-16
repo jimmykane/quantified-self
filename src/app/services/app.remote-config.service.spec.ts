@@ -122,6 +122,8 @@ describe('AppRemoteConfigService', () => {
         expect(androidConfig.maintenanceMode()).toBe(true);
         expect(androidConfig.webPushEnabled()).toBe(false);
         expect(androidConfig.androidPushEnabled()).toBe(true);
+        expect(androidConfig.androidActivitySyncEnabled()).toBe(true);
+        expect(service.androidActivitySyncEnabled()).toBe(false);
         expect(androidConfig.webPushActivitySyncEnabled()).toBe(false);
         expect(androidConfig.webPushHistoryEnabled()).toBe(false);
         expect(androidConfig.webPushDeliveryEnabled()).toBe(false);

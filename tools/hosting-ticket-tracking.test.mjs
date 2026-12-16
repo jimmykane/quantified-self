@@ -94,6 +94,58 @@ test('ignores mentions, examples, unmerged PRs, and incompatible rollout targets
   assert.deepEqual(writes, []);
 });
 
+test('a develop push tracks each matching merged PR and ignores unrelated commits and associations', () => {
+  const { github, reads, pages, writes } = fixture();
+  const before = 'd'.repeat(40);
+  const direct = 'e'.repeat(40);
+  const mergedAt = '2026-12-09T12:00:00Z';
+  const fromFork = pull(91, followup, 'Completes #43\nRelease target: hosting');
+  fromFork.head = { repo: { full_name: 'contributor/quantified-self' } };
+  reads['pulls/91'] = fromFork;
+  reads['issues/43'] = { number: 43, labels: [], state: 'open' };
+  pages['issues/43/timeline?per_page=100'] = [];
+  const assoc = pr => ({ ...pr, merged_at: mergedAt });
+  pages[`commits/${merge}/pulls?per_page=100`] = [assoc(reads['pulls/90'])];
+  pages[`commits/${direct}/pulls?per_page=100`] = [
+    assoc(reads['pulls/90']),
+    { ...assoc(pull(92, direct)), base: { ref: 'main' } },
+    { ...pull(93, direct), merged_at: null },
+    assoc(pull(94, direct)),
+  ];
+  reads['pulls/94'] = { ...pull(94, direct), merged: false };
+  pages[`commits/${followup}/pulls?per_page=100`] = [assoc(fromFork), assoc(fromFork)];
+  github.pushedCommits = (base, head) => {
+    assert.equal(base, before);
+    assert.equal(head, followup);
+    return [merge, direct, followup].map(sha => ({ sha }));
+  };
+
+  const options = { phase: 'merge-push', before, after: followup };
+  const preview = trackHostingTickets(github, options);
+  assert.deepEqual(preview.map(plan => plan.pr), [90, 91]);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(trackHostingTickets(github, { ...options, apply: true }), preview);
+  assert.deepEqual(writes, [['close', 42], ['add', 42], ['close', 43], ['add', 43]]);
+  for (const invalid of [{ before: '0'.repeat(40) }, { after: undefined }, { prNumber: 90 }]) {
+    assert.throws(() => trackHostingTickets(github, { ...options, ...invalid }), /bounds of a develop push/);
+  }
+});
+
+test('compares the entire pushed range and rejects a non-fast-forward range', () => {
+  let behindBy = 0;
+  const github = createGitHub((command, args) => {
+    assert.equal(command, 'gh');
+    assert.deepEqual(args, [
+      'api', '--hostname', 'github.com', '--method', 'GET', '--paginate', '--slurp',
+      `repos/${repo}/compare/${merge}...${deployed}?per_page=100`,
+    ]);
+    return JSON.stringify([followup, deployed].map(sha => ({ behind_by: behindBy, commits: [{ sha }] })));
+  });
+  assert.deepEqual(github.pushedCommits(merge, deployed), [{ sha: followup }, { sha: deployed }]);
+  behindBy = 1;
+  assert.throws(() => github.pushedCommits(merge, deployed), /must be a fast-forward/);
+});
+
 test('preserves issues closed for reasons other than completion', () => {
   const { github, ticket, writes } = fixture();
   Object.assign(ticket, { state: 'closed', state_reason: 'not_planned' });
@@ -180,14 +232,21 @@ test('closes the repository issue as completed through the REST API', () => {
 test('the Actions workflow serializes tracking and uses only the repository token', () => {
   const source = readFileSync(new URL('../.github/workflows/hostingTicketTracking.yml', import.meta.url), 'utf8');
   const workflow = load(source);
-  assert.deepEqual(workflow.on.pull_request_target, { types: ['closed'], branches: ['develop'] });
+  assert.deepEqual(Object.keys(workflow.on), ['push', 'workflow_run']);
+  assert.deepEqual(workflow.on.push, { branches: ['develop'] });
   assert.deepEqual(workflow.on.workflow_run, {
     workflows: ['MAIN HOSTING Build and Deploy'], types: ['completed'], branches: ['main'],
   });
   assert.equal(workflow.concurrency.queue, 'max');
-  for (const job of Object.values(workflow.jobs)) {
+  const { merged, released } = workflow.jobs;
+  assert.match(merged.if, /github\.event_name == 'push' && !github\.event\.created && !github\.event\.deleted && !github\.event\.forced/);
+  const mergeStep = merged.steps.find(step => step.run);
+  assert.equal(mergeStep.env.BEFORE_SHA, '${{ github.event.before }}');
+  assert.equal(mergeStep.env.AFTER_SHA, '${{ github.event.after }}');
+  assert.match(mergeStep.run, /merge-push --before "\$BEFORE_SHA" --after "\$AFTER_SHA"/);
+  for (const [job, ref] of [[merged, '${{ github.sha }}'], [released, 'refs/heads/main']]) {
     const checkout = job.steps.find(step => step.uses === 'actions/checkout@v4');
-    assert.deepEqual(checkout.with, { ref: 'refs/heads/main', 'persist-credentials': false });
+    assert.deepEqual(checkout.with, { ref, 'persist-credentials': false });
     const script = job.steps.find(step => step.run);
     assert.match(script.run, /if \[\[ "\$ENABLE_WRITES" == true \]\]; then args\+=\(--apply\); fi/);
     assert.equal(script.env.GH_TOKEN, '${{ github.token }}');

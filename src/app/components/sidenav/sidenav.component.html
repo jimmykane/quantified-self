@@ -24,11 +24,6 @@
         <mat-icon>verified</mat-icon>
         PRO
       </span>
-      } @else if (isBasicUser) {
-      <span class="sidenav-basic-badge">
-        <mat-icon>verified</mat-icon>
-        BASIC
-      </span>
       }
     </div>
   </a>
@@ -185,6 +180,14 @@
     <span>Subscription</span>
   </mat-list-item>
 
+  @if (showAdminLink()) {
+  <a mat-list-item class="sidenav-route-link" routerLink="/admin" routerLinkActive="active"
+    [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+    ariaCurrentWhenActive="page" (click)="sideNav.close()">
+    <mat-icon matListItemIcon aria-hidden="true">admin_panel_settings</mat-icon>
+    <span matListItemTitle>Admin</span>
+  </a>
+  }
   }
 
   <!-- Preferences Section -->

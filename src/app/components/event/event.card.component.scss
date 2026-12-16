@@ -11,22 +11,22 @@
 .shared-event-state {
   max-width: 720px;
   width: 100%;
-  margin: 48px auto;
+  margin: var(--space-12) auto;
 }
 
 .shared-event-state mat-card-content {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: flex-start;
 }
 
 .shared-event-state mat-icon {
   flex: 0 0 auto;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .shared-event-state h1 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-size: 1.5rem;
   line-height: 1.2;
 }
@@ -98,7 +98,7 @@ mat-card-header mat-icon {
 
 /* Ensure identical padding and sizing for alignment */
 .secondary-details-container {
-  padding: 0 0 12px;
+  padding: 0 0 var(--space-3);
   box-sizing: border-box;
   width: 100%;
 }
@@ -110,12 +110,12 @@ mat-card-header mat-icon {
 }
 
 .event-charts-summary-wrapper > mat-divider:first-child {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .event-charts-summary-divider,
 .event-jumps-divider {
-  margin: 16px 0 8px;
+  margin: var(--space-4) 0 var(--space-2);
 }
 
 app-event-card-chart {

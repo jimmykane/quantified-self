@@ -15,7 +15,8 @@
   </div>
 </ng-template>
 @if (activity().route) {
-  <a class="calendar-day-context-preview-entry" [routerLink]="activity().route" (click)="prepareNavigation()">
+  <a class="calendar-day-context-preview-entry" [routerLink]="activity().route" [info]="activity().navigationInfo"
+    (click)="prepareNavigation()">
     <ng-container [ngTemplateOutlet]="content" />
   </a>
 } @else {

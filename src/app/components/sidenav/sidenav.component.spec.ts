@@ -49,7 +49,6 @@ describe('SideNavComponent', () => {
             hasProAccessSignal: vi.fn().mockReturnValue(false),
             hasPaidAccessSignal: vi.fn().mockReturnValue(false),
             isProSignal: vi.fn().mockReturnValue(false),
-            isBasicSignal: vi.fn().mockReturnValue(false),
         };
         mockThemeService = {
             getAppTheme: () => of(AppThemes.Normal),
@@ -96,6 +95,47 @@ describe('SideNavComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('offers Admin only when signed in with compact Admin access', () => {
+        const adminLink = () => fixture.nativeElement.querySelector('a[href="/admin"]');
+        fixture.detectChanges();
+        expect(adminLink()).toBeNull();
+
+        mockUserService.user.mockReturnValue(new User('regular-owner'));
+        fixture.detectChanges();
+        expect(adminLink()).toBeNull();
+
+        mockUserService.user.mockReturnValue(new User('admin-owner'));
+        fixture.componentRef.setInput('showAdminLink', true);
+        fixture.detectChanges();
+        expect(adminLink()?.textContent).toContain('Admin');
+
+        mockUserService.user.mockReturnValue(null);
+        fixture.detectChanges();
+        expect(adminLink()).toBeNull();
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+    });
+
+    it('closes the compact drawer and navigates to Admin with one navigation haptic', async () => {
+        mockUserService.user.mockReturnValue(new User('admin-owner'));
+        vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+        TestBed.inject(ShellNavigationEffectsService);
+        const router = TestBed.inject(Router);
+        await router.navigateByUrl('/activities');
+        mockHapticsService.selection.mockClear();
+        fixture.componentRef.setInput('showAdminLink', true);
+        fixture.detectChanges();
+
+        const link = fixture.nativeElement.querySelector('a[href="/admin"]') as HTMLAnchorElement;
+        expect(link).not.toBeNull();
+        link.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(router.url).toBe('/admin');
+        expect(link.getAttribute('aria-current')).toBe('page');
+        expect(mockSideNavService.close).toHaveBeenCalledOnce();
+        expect(mockHapticsService.selection).toHaveBeenCalledOnce();
     });
 
     it('shows Activities under Overview after Calendar for signed-in users only', () => {
@@ -311,11 +351,6 @@ describe('SideNavComponent', () => {
         expect(component.isProUser).toBe(false);
     });
 
-    it('isBasicUser should be true for basic role', () => {
-        mockUserService.isBasicSignal = vi.fn().mockReturnValue(true);
-        expect(component.isBasicUser).toBe(true);
-    });
-
     it('isProUser should be true for pro role', () => {
         mockUserService.isProSignal = vi.fn().mockReturnValue(true);
         expect(component.isProUser).toBe(true);
@@ -435,7 +470,6 @@ describe('SideNavComponent', () => {
         const currentUser = signal<{ uid: string; displayName: string; email: string; stripeRole: string } | null>(null);
         mockUserService.user = currentUser;
         mockUserService.isProSignal = computed(() => currentUser()?.stripeRole === 'pro');
-        mockUserService.isBasicSignal = computed(() => currentUser()?.stripeRole === 'basic');
         mockUserService.hasPaidAccessSignal = computed(() => currentUser() !== null);
         fixture.detectChanges();
         const view = fixture.nativeElement;
@@ -453,7 +487,7 @@ describe('SideNavComponent', () => {
         expect(view.querySelector('.sidenav-user-email')?.textContent).toContain('basic@example.test');
         expect(view.textContent).not.toContain('pro@example.test');
         expect(view.querySelector('.sidenav-pro-badge')).toBeNull();
-        expect(view.querySelector('.sidenav-basic-badge')).toBeTruthy();
+        expect(view.querySelector('.sidenav-basic-badge')).toBeNull();
         const connectivity = fixture.debugElement.queryAll(By.directive(RouterLink))
             .find(link => link.nativeElement.textContent.includes('Connectivity'));
         expect(connectivity?.injector.get(RouterLink).urlTree?.toString()).toBe('/services?serviceName=mcp');
@@ -675,7 +709,6 @@ describe('SideNavComponent', () => {
         mockUserService.hasPaidAccessSignal = vi.fn().mockReturnValue(false);
         mockUserService.hasProAccessSignal = vi.fn().mockReturnValue(false);
         mockUserService.isProSignal = vi.fn().mockReturnValue(false);
-        mockUserService.isBasicSignal = vi.fn().mockReturnValue(false);
 
         fixture.detectChanges();
 
@@ -727,7 +760,6 @@ describe('SideNavComponent', () => {
         });
         mockUserService.hasPaidAccessSignal = vi.fn().mockReturnValue(true);
         mockUserService.isProSignal = vi.fn().mockReturnValue(false);
-        mockUserService.isBasicSignal = vi.fn().mockReturnValue(true);
 
         fixture.detectChanges();
 
@@ -804,7 +836,6 @@ describe('SideNavComponent', () => {
         mockUserService.hasPaidAccessSignal = vi.fn().mockReturnValue(true);
         mockUserService.hasProAccessSignal = vi.fn().mockReturnValue(false);
         mockUserService.isProSignal = vi.fn().mockReturnValue(false);
-        mockUserService.isBasicSignal = vi.fn().mockReturnValue(true);
 
         fixture.detectChanges();
 
@@ -829,7 +860,6 @@ describe('SideNavComponent', () => {
         mockUserService.hasPaidAccessSignal = vi.fn().mockReturnValue(true);
         mockUserService.hasProAccessSignal = vi.fn().mockReturnValue(true);
         mockUserService.isProSignal = vi.fn().mockReturnValue(true);
-        mockUserService.isBasicSignal = vi.fn().mockReturnValue(false);
 
         fixture.detectChanges();
 
@@ -845,7 +875,6 @@ describe('SideNavComponent', () => {
         mockUserService.hasPaidAccessSignal = vi.fn().mockReturnValue(false);
         mockUserService.hasProAccessSignal = vi.fn().mockReturnValue(false);
         mockUserService.isProSignal = vi.fn().mockReturnValue(false);
-        mockUserService.isBasicSignal = vi.fn().mockReturnValue(false);
 
         fixture.detectChanges();
 

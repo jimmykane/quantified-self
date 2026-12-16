@@ -33,6 +33,7 @@ import { MyTracksMapLayersControlComponent } from '../components/map/my-tracks-m
 import { MapLayersMenuPanelComponent } from '../components/map/shared/map-layers-menu-panel.component';
 import { EventIntensityZonesComponent } from '../components/event/intensity-zones/event.intensity-zones.component';
 import { MenuRadioListComponent } from '../components/shared/menu-radio-list/menu-radio-list.component';
+import { EventChartExportActionsComponent } from '../components/event/chart-export/event-chart-export-actions.component';
 import { EventCardChartPanelComponent } from '../components/event/chart/panel/event.card.chart.panel.component';
 import { DashboardActionPromptComponent } from '../components/dashboard/dashboard-action-prompt/dashboard-action-prompt.component';
 import { WorkspaceSectionNavigationComponent } from '../components/shared/workspace-section-navigation/workspace-section-navigation.component';
@@ -59,6 +60,7 @@ import { MyTracksTripsPanelComponent } from '../components/shared/my-tracks-trip
         MetricIndicatorComponent,
         AppChartSharedModule,
         EventIntensityZonesComponent,
+        EventChartExportActionsComponent,
     ],
     declarations: [
         PrivacyIconComponent,
@@ -89,6 +91,7 @@ import { MyTracksTripsPanelComponent } from '../components/shared/my-tracks-trip
     ],
     providers: [],
     exports: [
+        EventChartExportActionsComponent,
         TableDateFilterComponent,
         MergedActivitiesToggleComponent,
         CommonModule,

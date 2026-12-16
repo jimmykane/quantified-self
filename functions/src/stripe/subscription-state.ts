@@ -71,6 +71,7 @@ export function getCanonicalEndingSubscription(
     const endingSubscriptions: CanonicalEndingSubscription[] = [];
     for (const subscriptionDoc of activeSubscriptions) {
         const subscription = subscriptionDoc.data();
+        if (subscription.role === 'basic') continue;
         if (!isActiveSubscription(subscription) || subscription.cancel_at_period_end !== true) {
             // At least one active subscription will continue, so the user's paid
             // entitlement is not scheduled to end.
@@ -91,6 +92,8 @@ export function getCanonicalEndingSubscription(
             scheduledGracePeriodUntil,
         });
     }
+
+    if (endingSubscriptions.length === 0) return null;
 
     return endingSubscriptions.reduce((latest, candidate) => {
         if (candidate.currentPeriodEndMs !== latest.currentPeriodEndMs) {
