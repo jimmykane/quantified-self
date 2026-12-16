@@ -71,7 +71,7 @@ $('#menu').onclick = () =>
 
 function filterTools() {
   const terms = $('#query').value.toLowerCase().trim().split(/\s+/);
-  const category = $('#category').value;
+  const category = $('#category').dataset.value;
   const examplesOnly = $('#runnable').checked;
 
   const hits = catalog.filter((t) => {
@@ -119,9 +119,7 @@ function filterTools() {
 
 const categories = [...new Set(catalog.map((t) => t.category))].sort();
 
-if ($('#category').options.length === 1) {
-  for (const label of categories) $('#category').add(new Option(label, label));
-}
+$('#category').innerHTML = choiceOptions([['', 'All categories'], ...categories.map(label => [label, label])], '');
 
 $('#query').oninput = filterTools;
 
@@ -131,7 +129,7 @@ $('#runnable').onchange = filterTools;
 
 $('#clear-filters').onclick = () => {
   $('#query').value = '';
-  $('#category').value = '';
+  $('#category').dataset.value = '';
   $('#runnable').checked = false;
   filterTools();
   $('#query').focus();
@@ -311,7 +309,32 @@ function landingSample(kind) {
   all('[data-sample]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sample === kind)));
 }
 
+async function loadMenus() {
+  if (window.staticPortalRender || $('#menu-theme')) return;
+
+  const theme = document.createElement('link');
+  theme.id = 'menu-theme';
+  theme.rel = 'stylesheet';
+  theme.href = 'menus/styles.css';
+
+  const styles = new Promise((resolve, reject) => {
+    theme.onload = resolve;
+    theme.onerror = reject;
+  });
+
+  document.head.append(theme);
+
+  try {
+    const [{ registerMenus }] = await Promise.all([import('./menus/main.js'), styles]);
+    await registerMenus();
+  } catch {
+    dialog('Menus unavailable', '<p>Reload the page to try loading the selection menus again.</p>');
+  }
+}
+
 function show(next) {
+  // A Material overlay lives outside the page section hidden by history navigation.
+  $('qs-choice button[aria-expanded="true"]')?.click();
   concept = next;
 
   if (concept === 'platform') landingSample('request');
@@ -334,6 +357,7 @@ function show(next) {
     else load('chart');
   }
 
+  if ($('#' + concept + ' qs-choice')) loadMenus();
   $('#site').scrollTop = 0;
 }
 

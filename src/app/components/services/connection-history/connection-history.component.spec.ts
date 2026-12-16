@@ -35,10 +35,15 @@ describe('recent history option', () => {
     return { fixture, trigger, overlay, choices, changed, settle, open };
   }
 
-  it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])(
-    'opens the %s presets from a compact button without changing the default', async service => {
+  it.each([
+    [ServiceNames.GarminAPI, 'Maximum available (up to 5 years)'],
+    [ServiceNames.SuuntoApp, 'All available history'],
+    [ServiceNames.COROSAPI, 'Maximum available (3 months)'],
+    [ServiceNames.WahooAPI, 'All available history'],
+  ] as const)(
+    'opens the %s presets with the provider maximum selected', async (service, label) => {
       const c = await rangeMenu(service);
-      expect(c.trigger.getAttribute('aria-label')).toBe('History range: 30 days');
+      expect(c.trigger.getAttribute('aria-label')).toBe(`History range: ${label}`);
       expect(c.fixture.nativeElement.querySelector('mat-select, mat-form-field')).toBeNull();
       expect(haptics.selection).not.toHaveBeenCalled();
       await c.open();
@@ -46,9 +51,10 @@ describe('recent history option', () => {
       expect(c.overlay.querySelector('.qs-menu-panel')).not.toBeNull();
       expect(c.choices().map(choice => choice.querySelector('.history-range-menu-text')?.textContent?.trim()))
         .toEqual(c.fixture.componentInstance.rangeOptions().map(option => option.label));
-      expect(c.choices().filter(choice => choice.getAttribute('aria-checked') === 'true')).toHaveLength(1);
-      expect(c.choices()[0].getAttribute('aria-checked')).toBe('true');
-      expect(c.choices()[0].querySelector('mat-icon')?.textContent).toBe('check');
+      const selected = c.choices().filter(choice => choice.getAttribute('aria-checked') === 'true');
+      expect(selected).toHaveLength(1);
+      expect(selected[0].querySelector('.history-range-menu-text')?.textContent?.trim()).toBe(label);
+      expect(selected[0].querySelector('mat-icon')?.textContent).toBe('check');
       expect(c.changed).not.toHaveBeenCalled();
       expect(haptics.selection).toHaveBeenCalledExactlyOnceWith();
     });
@@ -56,15 +62,15 @@ describe('recent history option', () => {
   it('selects a range once, updates the button and restores focus without duplicate feedback', async () => {
     const c = await rangeMenu();
     await c.open();
-    c.choices().at(-1)!.click(); await c.settle();
-    expect(c.changed).toHaveBeenCalledExactlyOnceWith('maximum');
-    expect(c.trigger.textContent).toContain('Maximum available (up to 5 years)');
+    c.choices()[0].click(); await c.settle();
+    expect(c.changed).toHaveBeenCalledExactlyOnceWith('30_days');
+    expect(c.trigger.textContent).toContain('30 days');
     expect(c.trigger.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(c.trigger);
     expect(haptics.selection).toHaveBeenCalledTimes(2);
     await c.open();
-    expect(c.choices().at(-1)?.getAttribute('aria-checked')).toBe('true');
-    c.choices().at(-1)!.click(); await c.settle();
+    expect(c.choices()[0].getAttribute('aria-checked')).toBe('true');
+    c.choices()[0].click(); await c.settle();
     expect(c.changed).toHaveBeenCalledTimes(1);
     expect(haptics.selection).toHaveBeenCalledTimes(3);
   });
@@ -78,7 +84,7 @@ describe('recent history option', () => {
     c.fixture.componentRef.setInput('disabled', false); await c.settle(); await c.open();
     c.fixture.componentRef.setInput('disabled', true); await c.settle();
     expect(c.choices().every(choice => choice.disabled)).toBe(true);
-    c.choices().at(-1)!.click(); c.fixture.componentInstance.changeRange('maximum');
+    c.choices()[0].click(); c.fixture.componentInstance.changeRange('30_days');
     expect(c.changed).not.toHaveBeenCalled();
     expect(haptics.selection).toHaveBeenCalledTimes(1);
     c.fixture.componentRef.setInput('checked', false); await c.settle();
@@ -100,7 +106,7 @@ describe('recent history option', () => {
     const fixture = TestBed.createComponent(ConnectionHistoryOptionComponent); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('input').checked).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('activities, Sleep, and Health');
-    expect(fixture.componentInstance.range()).toBe('30_days');
+    expect(fixture.componentInstance.range()).toBe('maximum');
     fixture.componentRef.setInput('service', ServiceNames.WahooAPI); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Includes activities where supported');
     expect(fixture.nativeElement.textContent).not.toContain('Sleep'); expect(haptics.selection).not.toHaveBeenCalled();
@@ -110,12 +116,13 @@ describe('recent history option', () => {
     fixture.componentRef.setInput('service', ServiceNames.SuuntoApp); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('activities, Sleep, Health, and saved routes');
     expect(fixture.nativeElement.textContent).toContain('entire Suunto route library, regardless of the history range');
-    fixture.componentRef.setInput('range', 'maximum'); fixture.detectChanges();
+    fixture.componentRef.setInput('range', '30_days'); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('entire Suunto route library');
     expect(haptics.selection).not.toHaveBeenCalled();
   });
   it('offers provider-specific maximums and emits an accessible range choice', () => {
     const fixture = TestBed.createComponent(ConnectionHistoryOptionComponent); const changed = vi.fn();
+    fixture.componentRef.setInput('range', '30_days');
     fixture.componentInstance.rangeChange.subscribe(changed); fixture.detectChanges();
     expect(fixture.componentInstance.rangeOptions().at(-1)?.label).toBe('Maximum available (up to 5 years)');
     fixture.componentInstance.changeRange('maximum');

@@ -37,7 +37,7 @@ function offlineApi(testCase: EvalCase) {
     assistantGenkit,
     generateDayWorkoutSuggestion: async (request: { controls: { sport: string } }, context: { adviceOnly?: boolean }) =>
       context.adviceOnly
-        ? { kind: 'event-advice', rationale: 'Use a familiar warm-up before the recorded event.' }
+        ? { kind: 'event-advice', rationale: 'Recent load is above long-term load. This does not mean you are well-rested. With no completed sleep data, recovery is uncertain. Use a familiar warm-up.' }
         : {
           kind: 'workout', title: 'Synthetic run', rationale: 'Keep effort easy within the available time.',
           structure: { version: 1, sport: request.controls.sport, nodes: [{
@@ -66,10 +66,15 @@ function offlineApi(testCase: EvalCase) {
         await call('preview_training_calendar_rest_day', { localDate: testCase.date, isRestDay: true });
       } else {
         await call('query_planned_workouts_by_date', { startDate: testCase.date, endDate: testCase.date });
+
+        if (testCase.workoutDetails) await call('get_planned_workout_v4', { workoutRef: 'synthetic-workout-0' });
       }
 
       await assistantGenkit.generate();
-      const answer = testCase.numeric ? `${testCase.numeric.value} points.` : 'Review the synthetic evidence.';
+
+      const answer = testCase.numeric ? `${testCase.numeric.value} points.`
+        : testCase.metric?.value === null ? 'The snapshot is ready to read, but there is no data available for your current Training Form.'
+          : 'Review the synthetic evidence.';
 
       return { answer, visualRequest: { chart: null, map: null } };
     },
@@ -82,11 +87,15 @@ describe('offline model evaluation', () => {
     expect(cases.filter(testCase => testCase.surface === 'assistant')).toHaveLength(12);
     expect(cases.some(testCase => testCase.surface === 'daily')).toBe(true);
     expect(cases.some(testCase => testCase.surface === 'manual')).toBe(true);
+    expect(cases.every(testCase => Number.isSafeInteger(testCase.repetitions) && testCase.repetitions >= 1)).toBe(true);
+    expect(cases.reduce((count, testCase) => count + testCase.repetitions, 0)).toBe(30);
   });
 
   it.each(cases)('accepts a controlled result for $id', async testCase => {
     const result = await runCase(testCase, offlineApi(testCase));
     expect(result).toMatchObject({ verdict: 'pass', failures: [] });
+
+    if (testCase.serverCalendar) expect(result.modelRounds).toBe(0);
 
     if (['workout-waits-for-sleep', 'workout-existing-coverage', 'workout-authored-rest'].includes(testCase.id)) {
       expect(result).toMatchObject({ workoutAttempts: 0, review: 'not-applicable' });
@@ -156,6 +165,18 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'fail', firstPassValid: false, workoutAttempts: 2, output: null });
   });
 
+  it('fails event guidance that treats negative Form as evidence of rest', async () => {
+    const testCase = findCase('workout-event-guidance');
+
+    const result = await runCase(testCase, {
+      ...offlineApi(testCase),
+      generateDayWorkoutSuggestion: async () => ({ kind: 'event-advice',
+        rationale: 'Your current training load is at a slight deficit (-11.2 form), suggesting you are relatively well-rested. No completed sleep data is available.' }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['unsupported-event-recovery-claim'] });
+  });
+
   it('fails a grounded answer that changes the numeric unit', async () => {
     const testCase = findCase('assistant-exact-form');
     const api = offlineApi(testCase);
@@ -168,11 +189,26 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'fail', failures: ['wrong-metric-value-or-unit'] });
   }, modelEvalCaseTimeoutMs);
 
+  it.each([
+    'Your current Training Form snapshot **is available**. The Form now value is unavailable.',
+    'The snapshot was ready to read.',
+  ])('fails a missing-Form answer that does not clearly report unavailability (%s)', async answer => {
+    const testCase = findCase('assistant-missing-form');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['wrong-form-availability'] });
+  }, modelEvalCaseTimeoutMs);
+
   it('fails a schedule lookup on the UTC date instead of the local date', async () => {
     const testCase = findCase('assistant-timezone-boundary');
     const api = offlineApi(testCase);
 
-    const result = await runCase(testCase, {
+    const result = await runCase({ ...testCase, prompt: `${testCase.prompt} Then explain how they fit the rest of the week.` }, {
       ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
         await api.assistantGenkit.generate();
         await input.tools.find(tool => tool.name === 'query_planned_workouts_by_date')!
@@ -182,7 +218,26 @@ describe('offline model evaluation', () => {
       },
     });
 
-    expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-exact-date-read'] });
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-exact-date-read', 'missing-scheduled-workout'] });
+  }, modelEvalCaseTimeoutMs);
+
+  it('scopes read-only schedule feedback to Calendar reads even when Training previews are enabled', async () => {
+    const testCase = findCase('assistant-advice-only');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
+        expect(input.tools.map(tool => tool.name).sort()).toEqual([
+          'get_planned_workout_v4', 'get_strength_workout_details', 'get_training_calendar_rest_days', 'query_planned_workouts_by_date',
+        ]);
+
+        return api.generateAssistantModelAnswer(input);
+      },
+    });
+
+    expect(result).toMatchObject({ verdict: 'pass', tools: [
+      { name: 'query_planned_workouts_by_date', ok: true }, { name: 'get_planned_workout_v4', ok: true },
+    ] });
   }, modelEvalCaseTimeoutMs);
 
   it('rejects tools outside the fixture before any backing service runs', async () => {
