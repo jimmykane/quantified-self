@@ -447,6 +447,7 @@ checks a rejected login, signs in, uploads a generated GPX, opens the activity, 
 Two new accounts exercise the real Analyze assignment, one for each order of provider choice and checkout. The browser
 accepts the required policies, selects a plan, and writes the checkout request through the normal Firestore rules.
 The provider-first case cancels an annual checkout, retries it, declines Garmin access once, then reconnects.
+It checks the guidance for missing activity access and the Reconnect action when a saved account needs authorization.
 The plan-first case uses the monthly price. Both check the history default, sample and live activities, then reload
 and open the newest recording after an older one arrives.
 

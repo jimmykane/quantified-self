@@ -32,6 +32,7 @@ import { ConfirmationDialogComponent, ConfirmationDialogData } from '../confirma
 import equal from 'fast-deep-equal';
 import {
   SERVICE_OAUTH_COMPLETION_OUTCOMES,
+  isReconnectRequiredServiceConnection,
   serviceConnectionAccountsFromMeta,
   SUUNTO_OAUTH_RESTART_REQUIRED_REASON,
   ServiceConnectionAccountProjection,
@@ -217,6 +218,9 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         }
         this.analyticsService.logEvent('connected_to_service', { serviceName: this.serviceName });
         this.forceConnected = true;
+
+        // Suunto derives its connected flag separately, before the next metadata snapshot.
+        if (this.guided) this.onServiceDataChanged();
         this.emitConnectionState();
         this.snackBar.open(completion.historyImport
           ? 'Connected! Sit back while we bring in your selected history. You can keep using the app or close this page.'
@@ -593,6 +597,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   }
 
   private emitConnectionState(): void {
-    this.connectionStateChanged.emit(this.isConnectedToService());
+    // A retained account may still need the provider's Reconnect action.
+    const needsReconnect = this.guided && isReconnectRequiredServiceConnection(this.serviceMeta);
+    this.connectionStateChanged.emit(!needsReconnect && this.isConnectedToService());
   }
 }

@@ -140,6 +140,24 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
     await click(connect, 'retrying after denial');
   }
 
+  const accountMeta = db.doc('users/' + uid + '/meta/Garmin API');
+  const accountProjection = { providerUserId: 'demo-provider', permissions: ['HEALTH_EXPORT'] };
+  await awaitUi(visibleText('app-first-workout', 'hasn’t reported'), 'unreported Garmin permissions', 30000);
+
+  if (providerFirst) {
+    await accountMeta.update({ connectionAccounts: [accountProjection] });
+    await awaitUi(visibleText('app-first-workout', 'allow Activity Sync'), 'missing activity access');
+    await awaitUi(visibleText('app-first-workout button', 'Manage in Garmin'), 'permission management');
+    assert.equal(await evaluate(visibleText('app-first-workout', 'Waiting for your first activity')), false);
+    await accountMeta.update({ connectionState: 'reconnect_required' });
+    await awaitUi(visibleText(connect, 'Reconnect'), 'guided reconnect action');
+    assert.equal(await evaluate('!!document.querySelector("app-first-workout")'), false);
+  }
+
+  await accountMeta.update({
+    connectionState: 'connected',
+    connectionAccounts: [{ ...accountProjection, permissions: ['ACTIVITY_EXPORT', 'HISTORICAL_DATA_EXPORT'] }],
+  });
   await awaitUi(visibleText('app-first-workout', 'Waiting for your first activity'), 'waiting for a recording', 30000);
   assert.equal((await authorization.get()).get('declined'), false);
   assert.equal((await db.doc('users/' + uid + '/meta/Garmin API').get()).get('connectionState'), 'connected');

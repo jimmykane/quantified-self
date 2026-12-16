@@ -287,7 +287,23 @@ describe('ServicesSuuntoComponent', () => {
             .rejects.toThrow('Suunto App authorization callback is missing state or code.');
     });
 
-    it('completes a Suunto callback with code and state when connect is absent', async () => {
+    it('keeps the guided reconnect action visible for a retained Suunto account', async () => {
+        const state = vi.fn();
+        component.connectionStateChanged.subscribe(state);
+        component.guided = true;
+        fixture.componentRef.setInput('user', { uid: 'user-1', settings: {} });
+        mockUserService.getUserMetaForService.mockReturnValue(of({
+            connectionState: 'reconnect_required', connectionAccounts: [{ providerUserId: 'suunto' }],
+        }));
+        await component.ngOnChanges();
+        expect(component.isReconnectRequired).toBe(true);
+        expect(state).toHaveBeenLastCalledWith(false);
+    });
+
+    it.each([false, true])('completes a Suunto callback without connect (guided %s)', async guided => {
+        const state = vi.fn();
+        component.connectionStateChanged.subscribe(state);
+        component.guided = guided;
         component.user = { uid: 'user-1' } as any;
         mockUserService.requestAndSetCurrentUserSuuntoAppAccessToken.mockResolvedValueOnce({
             connected: true,
@@ -307,6 +323,8 @@ describe('ServicesSuuntoComponent', () => {
         expect(mockUserService.requestAndSetCurrentUserSuuntoAppAccessToken)
             .toHaveBeenCalledWith('state-token', 'auth-code');
         expect(component.forceConnected).toBe(true);
+
+        if (guided) expect(state).toHaveBeenLastCalledWith(true);
     });
 
     it.each(Object.values(ServiceNames).flatMap(service => [true, false].map(checked => [service, checked] as const)))('sends explicit history consent for %s checked=%s through the shared connection flow', async (service, checked) => {

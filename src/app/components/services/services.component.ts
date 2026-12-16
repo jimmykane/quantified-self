@@ -1,5 +1,7 @@
+import type { ServicesGarminComponent } from './garmin/services.garmin.component';
+import type { ServicesCorosComponent } from './coros/services.coros.component';
 import { AnalyzeSetupService } from '../../services/analyze-setup.service';
-import { afterNextRender, type AfterRenderRef, Component, inject, Injector, OnDestroy, OnInit, TemplateRef, ViewChild, signal } from '@angular/core';
+import { afterNextRender, type AfterRenderRef, Component, inject, Injector, OnDestroy, OnInit, TemplateRef, ViewChild, signal, viewChild } from '@angular/core';
 import { UntypedFormGroup } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -351,6 +353,8 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private readonly setup = inject(AnalyzeSetupService);
   private setupParams: ParamMap;
   readonly providerSections = PROVIDER_SECTION_BY_SERVICE;
+  readonly guidedGarmin = viewChild<ServicesGarminComponent>('guidedGarmin');
+  readonly guidedCoros = viewChild<ServicesCorosComponent>('guidedCoros');
 
   get guided() {
     const current = this.setup.forOwner(this.user?.uid);

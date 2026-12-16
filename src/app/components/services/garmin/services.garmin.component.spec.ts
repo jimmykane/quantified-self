@@ -338,6 +338,24 @@ describe('ServicesGarminComponent', () => {
             expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
         });
 
+        it('explains which activity grants are missing without combining separate Garmin accounts', () => {
+            component.serviceTokens = [{ providerUserId: 'first' }];
+            expect(component.activityImportNotice).toContain('hasn’t reported');
+            component.serviceTokens = [{ providerUserId: 'first', permissions: ['HEALTH_EXPORT'] }];
+            expect(component.activityImportNotice).toContain('allow Activity Sync');
+            component.serviceTokens = [
+                { providerUserId: 'first', permissions: ['ACTIVITY_EXPORT'] },
+                { providerUserId: 'second', permissions: ['HISTORICAL_DATA_EXPORT'] },
+            ];
+            expect(component.activityImportNotice).toContain('allow History Importer');
+            component.importRecentHistory = false;
+            expect(component.activityImportNotice).toBeNull();
+            component.importRecentHistory = true;
+            component.serviceTokens = [{ providerUserId: 'first', permissions: ['ACTIVITY_EXPORT', 'HISTORICAL_DATA_EXPORT'] }];
+            expect(component.activityImportNotice).toBeNull();
+            expect(haptics.selection).not.toHaveBeenCalled();
+        });
+
         it('shows permissions and management without Reconnect for a healthy connection', () => {
             expect(fixture.nativeElement.querySelectorAll('app-compact-row')).toHaveLength(5);
             expect(fixture.nativeElement.querySelector('.qs-mat-primary')).toBeNull();

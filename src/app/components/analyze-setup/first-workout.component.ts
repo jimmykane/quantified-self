@@ -38,6 +38,7 @@ export function latestRecordings(events: EventRead[]) {
 export class FirstWorkoutComponent {
   readonly user = input.required<User>();
   readonly includeHistory = input(true);
+  readonly importNotice = input<string | null>();
   readonly showSample = signal(false);
   readonly haptics = inject(AppHapticsService);
   private readonly events = inject(AppEventService);

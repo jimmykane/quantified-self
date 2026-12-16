@@ -52,6 +52,11 @@ describe('first recorded activity', () => {
     expect(root.textContent).toContain('Waiting for your first activity');
     expect(root.textContent).toContain('Explore a sample workout');
     expect(logAnalyzeSetup).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('importNotice', 'Check Activity Sync in Garmin Connect.');
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Check Activity Sync');
+    expect(root.textContent).not.toContain('Waiting for your first activity');
+    fixture.componentRef.setInput('importNotice', null);
     first.error(new Error('unavailable'));
     fixture.detectChanges();
     root.querySelector('button').click();

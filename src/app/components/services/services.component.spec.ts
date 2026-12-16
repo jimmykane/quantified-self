@@ -15,7 +15,7 @@ import { AppFileService } from '../../services/app.file.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppWindowService } from '../../services/app.window.service';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
-import { CUSTOM_ELEMENTS_SCHEMA, getDebugNode, signal, type DebugElement } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, getDebugNode, signal, type DebugElement } from '@angular/core';
 import { ServiceNames, User } from '@sports-alliance/sports-lib';
 import { MaterialModule } from '../../modules/material.module';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -29,6 +29,11 @@ import { AppPaymentService, StripeProduct } from '../../services/app.payment.ser
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { HistoryImportProgressService } from '../../services/history-import-progress.service';
 import { buildHistoryImportItems, type HistoryImportProgressItem } from '../../helpers/history-import-progress.helper';
+
+@Component({ selector: 'app-services-coros', template: '', standalone: true })
+class CorosStatusStub {
+    corosBindingStateCheckError = false;
+}
 
 describe('ServicesComponent', () => {
     let component: ServicesComponent;
@@ -104,6 +109,7 @@ describe('ServicesComponent', () => {
                 SharedModule,
                 NoopAnimationsModule,
                 ProviderDataFlowMatrixComponent,
+                CorosStatusStub,
             ],
             providers: [
                 { provide: AppUserService, useValue: mockUserService },
@@ -132,6 +138,31 @@ describe('ServicesComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('reveals the COROS retry controls while a guided connection check has failed', () => {
+        const setup = TestBed.inject(AnalyzeSetupService);
+        const provider = ServiceNames.COROSAPI;
+        setup.begin('owner');
+        setup.update('owner', { stage: 'connections', provider });
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({ serviceName: provider, setup: 'analyze' }));
+        mockActivatedRoute.snapshot.data = { userData: { user: { uid: 'owner', stripeRole: 'pro' }, isPro: true } };
+        fixture.detectChanges();
+        component.setServiceConnectionState('coros', true);
+        const root: HTMLElement = fixture.nativeElement;
+        const providerPanel = root.querySelector('app-services-coros').parentElement;
+        const coros = component.guidedCoros();
+        expect(coros).toBeInstanceOf(CorosStatusStub);
+        coros.corosBindingStateCheckError = true;
+        fixture.detectChanges();
+        expect(providerPanel.hidden).toBe(false);
+        expect(root.querySelector('app-first-workout')).toBeNull();
+        coros.corosBindingStateCheckError = false;
+        fixture.detectChanges();
+        expect(providerPanel.hidden).toBe(true);
+        expect(root.querySelector('app-first-workout')).not.toBeNull();
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+        setup.clear();
     });
 
     it('requires an active Pro owner and a matching pending provider before adopting a callback', () => {
