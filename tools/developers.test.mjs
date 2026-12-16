@@ -20,6 +20,13 @@ function portalPage(t, view = 'playground') {
   return get;
 }
 
+// Exercise the event contract between the standalone Material menus and the static pages.
+function choose(field, value) {
+  assert.ok(Array.from(field.querySelectorAll('[data-option]')).some(option => option.dataset.option === value));
+  field.dataset.value = value;
+  field.dispatchEvent(new field.ownerDocument.defaultView.Event('change', { bubbles: true }));
+}
+
 function checkCompanyFooter(footer) {
   const site = 'https://quantified-self.io';
   const company = footer.querySelector('.company-name');
@@ -78,6 +85,7 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
     const get = selector => document.querySelector(selector);
     assert.equal(get('meta[name="color-scheme"]').content, 'light');
     assert.equal(get('#theme, html.dark-theme'), null);
+    assert.equal(get('select'), null);
     const description = get('meta[name=description]').content;
     assert.ok(description && document.title);
     titles.add(document.title);
@@ -152,6 +160,36 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
   assert.ok(!document.querySelector('#docs').hidden);
 });
 
+test('category choices filter the catalog and clearing filters restores the full list', t => {
+  const get = portalPage(t, 'catalog');
+  const category = get('#category');
+  const rows = get('#inventory-rows');
+  const total = rows.childElementCount;
+  choose(category, 'Measurements');
+  assert.ok(rows.childElementCount > 0 && rows.childElementCount < total);
+
+  for (const row of rows.children) assert.equal(row.querySelector('th small').textContent, 'Measurements');
+
+  get('#clear-filters').click();
+  assert.equal(category.dataset.value, '');
+  assert.equal(rows.childElementCount, total);
+});
+
+test('the playground keeps a readable label and selected value when the parameter fields are rebuilt', t => {
+  const get = portalPage(t);
+  get('#library [data-preset=list]').click();
+  choose(get('#field-period'), '7');
+  choose(get('#field-sport'), 'Running');
+  assert.equal(get('#field-period [data-option]:not([hidden])').textContent, '7–13 Dec 2026');
+  assert.equal(get('#field-sport').dataset.value, 'Running');
+  get('#library [data-preset=samples]').click();
+  choose(get('#field-lap'), '2');
+  choose(get('#field-id'), '1');
+  assert.equal(get('#field-lap').dataset.value, '0');
+  assert.equal(get('#field-id').dataset.value, '1');
+  assert.equal(get('select'), null);
+});
+
 test('opening the playground keeps the light theme and preserves the last query on return', t => {
   const get = portalPage(t, 'platform');
   const open = view => get(`header a[data-concept="${view}"]`).click();
@@ -204,18 +242,15 @@ test('A2A reports and JSON use the same sample lap readings as the playground', 
 
 test('changing the agent task clears stale output and compares the selected sport and metric', t => {
   const get = portalPage(t, 'a2a');
-  const form = get('#agent-inputs');
-  const { Event } = form.ownerDocument.defaultView;
-  get('#agent-task').value = 'compare';
-  get('#agent-sport').value = 'Running';
-  form.dispatchEvent(new Event('change'));
+  choose(get('#agent-task'), 'compare');
+  choose(get('#agent-sport'), 'Running');
   assert.equal(get('#agent-chart').childElementCount, 0);
   assert.equal(get('#agent-response').textContent, '');
   assert.ok(!get('#agent-download').hasAttribute('href'));
-  get('#agent-inputs button').click();
+  get('#agent-inputs button[type=submit]').click();
   assert.match(get('#agent-finding').textContent, /same in both/);
-  get('#agent-metric').value = 'heart_rate';
-  get('#agent-inputs button').click();
+  choose(get('#agent-metric'), 'heart_rate');
+  get('#agent-inputs button[type=submit]').click();
   const { task } = JSON.parse(get('#agent-response').textContent);
   const { data } = task.artifacts[0].parts[1];
   assert.equal(data.sport, 'Running');
@@ -224,7 +259,7 @@ test('changing the agent task clears stale output and compares the selected spor
   assert.deepEqual(data.values.map(row => row.value), [144, 145]);
   assert.match(get('#agent-finding').textContent, /lower/);
   get('#agent-source').click();
-  assert.equal(get('#field-sport').value, 'Running');
+  assert.equal(get('#field-sport').dataset.value, 'Running');
 });
 
 test('withdrawing simulated activity access removes A2A evidence and blocks subsequent tasks', t => {
@@ -239,7 +274,7 @@ test('withdrawing simulated activity access removes A2A evidence and blocks subs
   toggle();
   assert.equal(get('#agent-chart').childElementCount, 0);
   assert.ok(!get('#agent-download').hasAttribute('href'));
-  get('#agent-inputs button').click();
+  get('#agent-inputs button[type=submit]').click();
   const { task } = JSON.parse(get('#agent-response').textContent);
   assert.equal(task.status.state, 'TASK_STATE_AUTH_REQUIRED');
   assert.equal(task.artifacts, undefined);
@@ -385,9 +420,7 @@ test('changing grants preserves drafts and immediately hides revoked results', t
 
 test('drilling from a lap row preserves the selected workout and stream', t => {
   const get = portalPage(t);
-  const activity = get('#field-id');
-  activity.value = '1';
-  activity.dispatchEvent(new activity.ownerDocument.defaultView.Event('change', { bubbles: true }));
+  choose(get('#field-id'), '1');
   get('[data-field=power]').click();
   get('#run').click();
   const workout = JSON.parse(get('#request').textContent).arguments.activityRef;
@@ -397,5 +430,5 @@ test('drilling from a lap row preserves the selected workout and stream', t => {
   assert.equal(request.name, 'get_activity_samples');
   assert.equal(request.arguments.activityRef, workout);
   assert.deepEqual(request.arguments.metrics, ['heart_rate']);
-  assert.equal(get('#field-lap').value, '2');
+  assert.equal(get('#field-lap').dataset.value, '2');
 });

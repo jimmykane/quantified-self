@@ -12,6 +12,7 @@ const origin = 'https://developers.quantified-self.io';
 export function renderPage(url, html = template) {
   const dom = new JSDOM(html, { url, runScripts: 'outside-only' });
   dom.window.TextEncoder = TextEncoder;
+  dom.window.staticPortalRender = true;
 
   for (const script of dom.window.document.querySelectorAll('script[src]')) {
     const filename = script.getAttribute('src');

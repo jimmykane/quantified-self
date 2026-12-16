@@ -2905,9 +2905,10 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('7-day cooldown');
     expect(serviceConnectionsSection?.content).toContain('30-day cooldown');
     expect(serviceConnectionsSection?.content).toContain('**Import history from this service** is selected by default');
-    expect(serviceConnectionsSection?.content).toContain('Garmin supports up to its latest rolling five years');
-    expect(serviceConnectionsSection?.content).toContain('COROS up to its latest rolling three months');
-    expect(serviceConnectionsSection?.content).toContain('Suunto and Wahoo offer all history the provider makes available');
+    expect(serviceConnectionsSection?.content).toContain('The calendar button shows the longest range available for that service');
+    expect(serviceConnectionsSection?.content).toContain('Garmin supports up to the last five years and COROS up to the last three months');
+    expect(serviceConnectionsSection?.content).toContain('Suunto and Wahoo default to **All available history**');
+    expect(serviceConnectionsSection?.content).toContain('choose a shorter range, or clear the checkbox');
     expect(serviceConnectionsSection?.content).toContain('Individual record failures normally do not stop the remaining history pages');
     expect(serviceConnectionsSection?.content).toContain('retries those records without restarting completed pages');
     expect(serviceConnectionsSection?.content).toContain('Authorization or connection changes still stop the affected work');
