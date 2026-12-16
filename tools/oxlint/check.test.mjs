@@ -11,6 +11,15 @@ const root = resolve(dirname(cli), '../..');
 const clean = 'export const limit = 5;\n';
 const violation = 'export const params = enabled => ({ ...(enabled ? { limit: 5 } : {}) });\n';
 
+test('the repository adoption baseline stays pinned to the first shared lint gate', () => {
+  const adoption = readFileSync(join(root, 'tools/oxlint/adoption-revision'), 'utf8').trim();
+
+  const introduction = execFileSync('git', ['log', '--diff-filter=A', '--reverse', '--format=%H', '--',
+    'tools/oxlint/check.mjs'], { cwd: root, encoding: 'utf8' }).trim().split('\n')[0];
+
+  assert.equal(adoption, introduction);
+});
+
 function checkout(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'qs-lint-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -33,6 +42,15 @@ function checkout(t) {
     return spawnSync(process.execPath, [cli, '--base', base], { cwd, encoding: 'utf8' });
   }
 
+  function adopt() {
+    write('adoption.txt', 'The lint gate starts here.\n');
+    const revision = commit();
+    write('tools/oxlint/adoption-revision', revision + '\n');
+    commit();
+
+    return revision;
+  }
+
   git('init', '-q');
   git('config', 'user.email', 'tests@example.invalid');
   git('config', 'user.name', 'Lint test');
@@ -43,7 +61,7 @@ function checkout(t) {
   write('developers/playground.js', clean);
   write('tools/developers.test.mjs', clean);
 
-  return { git, write, commit, lint };
+  return { git, write, commit, lint, adopt };
 }
 
 test('existing findings stay outside the gate until their lines change, including across renames', t => {
@@ -98,4 +116,72 @@ test('a change inside a multiline finding counts, and unchanged portal code rema
   assert.equal(result.status, 1);
   assert.match(result.stderr, /src\/component.ts:1:/);
   assert.match(result.stderr, /developers\/playground.js:1:/);
+});
+
+test('release promotion checks post-adoption work without reclassifying legacy code as new', t => {
+  const { write, commit, lint, adopt } = checkout(t);
+  write('src/legacy.ts', violation);
+  const release = commit();
+  adopt();
+  const legacy = lint(release);
+  assert.equal(legacy.status, 0, legacy.stderr);
+
+  write('src/feature.ts', violation);
+  commit();
+  const feature = lint(release);
+  assert.equal(feature.status, 1, feature.stderr);
+  assert.match(feature.stderr, /src\/feature.ts:1:/);
+  assert.doesNotMatch(feature.stderr, /src\/legacy.ts:/);
+
+  write('src/legacy.ts', violation.replace('5', '6'));
+  const changed = lint(release);
+  assert.equal(changed.status, 1, changed.stderr);
+  assert.match(changed.stderr, /src\/legacy.ts:1:/);
+});
+
+test('post-adoption comparison bases retain the complete branch diff', t => {
+  const { git, write, commit, lint, adopt } = checkout(t);
+  commit();
+  adopt();
+  const base = git('rev-parse', 'HEAD');
+  write('src/feature.ts', violation);
+  commit();
+  write('notes.txt', 'A later commit does not hide the earlier finding.\n');
+  commit();
+  const result = lint(base);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /src\/feature.ts:1:/);
+  assert.ok(result.stdout.includes('against ' + base.slice(0, 10)), result.stdout);
+});
+
+test('the portal remains fully checked even when it predates adoption', t => {
+  const { write, commit, lint, adopt } = checkout(t);
+  write('src/legacy.ts', violation);
+  write('developers/playground.js', violation);
+  const base = commit();
+  adopt();
+  const result = lint(base);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /developers\/playground.js:1:/);
+  assert.doesNotMatch(result.stderr, /src\/legacy.ts:/);
+});
+
+test('invalid, missing and divergent adoption history fails closed', t => {
+  const { git, write, commit, lint, adopt } = checkout(t);
+  const base = commit();
+  adopt();
+  write('tools/oxlint/adoption-revision', 'not-a-commit\n');
+  assert.match(lint(base).stderr, /adoption revision must be a full Git commit SHA/);
+  write('tools/oxlint/adoption-revision', 'a'.repeat(40) + '\n');
+  assert.match(lint(base).stderr, /Cannot compare anti-slop changes/);
+
+  git('checkout', '--', 'tools/oxlint/adoption-revision');
+  const branch = git('branch', '--show-current');
+  git('checkout', '-qb', 'side', base);
+  write('side.txt', 'An unrelated branch is not an adoption baseline.\n');
+  const side = commit();
+  git('checkout', '-q', branch);
+  write('tools/oxlint/adoption-revision', side + '\n');
+  assert.match(lint(base).stderr, /adoption revision must be an ancestor of HEAD/);
+  assert.match(lint('missing-ref').stderr, /Cannot compare anti-slop changes/);
 });

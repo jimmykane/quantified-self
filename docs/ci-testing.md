@@ -75,8 +75,13 @@ changes and run `npm run test:workflows` before merging. No installer step is ne
   get a full check. The bundled ECharts build and agent assets are excluded from lint inputs.
 
 The default comparison uses the common ancestor of `HEAD` and `origin/develop`. In CI, fork PRs
-use the PR base SHA and pushes to `develop` or `main` use the previous tip. A missing comparison
-revision fails the check. Fetch the required history and retry. To check just local edits plus
+use the PR base SHA and pushes to `develop` or `main` use the previous tip. The comparison cannot
+predate the initial gate adoption recorded in [adoption-revision](../tools/oxlint/adoption-revision).
+This keeps a release promotion from retroactively checking code that already existed when the
+gate was introduced. New files and edits after adoption remain checked across the complete
+branch diff; the full portal check is unchanged. The recorded revision must exist and be an
+ancestor of `HEAD`. A missing comparison or adoption revision fails the check. Fetch the
+required history and retry. To check just local edits plus
 the portal, run `npm run lint:anti-slop -- --base HEAD`. Add `--debug=files` after the npm
 separator to list selected paths without running the rules.
 
@@ -264,8 +269,11 @@ production workflow has been removed. `npm run test:workflows` checks every work
 accidental reintroduction.
 
 After the shared test gate succeeds, `develop` pushes deploy beta Hosting and `main` pushes deploy production Hosting.
-A successful main Hosting deployment creates the package version tag when the version changed; it does not publish
-a GitHub release. Functions deployment remains available through the separate `Deploy Functions (manual)` workflow,
+A successful main Hosting deployment creates the package version tag when the version changed or the tag is
+missing. This recovers a first deployment that failed before tagging, even when the retry keeps the same package
+version. An existing tag for an unchanged version is preserved; tags are never moved. Remote lookup failures block
+tagging. This workflow does not publish a GitHub release.
+Functions deployment remains available through the separate `Deploy Functions (manual)` workflow,
 which tests a commit contained in `main` before deploying Functions. Firestore rules/indexes and Storage rules require
 a separately approved manual deployment.
 

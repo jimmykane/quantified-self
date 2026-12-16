@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, relative, resolve, sep } from 'node:path';
@@ -168,6 +168,93 @@ test('model evaluation preserves the blinded report on a new regression', t => {
   assert.deepEqual(uploads.map(step => step.with.name), ['model-evaluation-review', 'model-evaluation-results']);
   assert.equal(uploads[0].if, "${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}");
   assert.equal(uploads[1].if, "${{ !cancelled() && steps.collect.outputs.has_run_data == 'true' }}");
+});
+
+function packageTagFixture(t) {
+  const directory = mkdtempSync(resolve(tmpdir(), 'qs-package-tag-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const cwd = resolve(directory, 'checkout');
+  const remote = resolve(directory, 'origin.git');
+  const output = resolve(directory, 'output');
+  mkdirSync(cwd);
+
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+  function version(value) {
+    writeFileSync(resolve(cwd, 'package.json'), JSON.stringify({ name: 'tag-fixture', version: value }));
+    writeFileSync(resolve(cwd, 'package-lock.json'), JSON.stringify({ version: value, packages: { '': { version: value } } }));
+  }
+
+  function commit() {
+    git('add', '.');
+    git('commit', '--no-gpg-sign', '-qm', 'package tag fixture');
+
+    return git('rev-parse', 'HEAD');
+  }
+
+  function run(script) {
+    writeFileSync(output, '');
+
+    return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+      cwd, encoding: 'utf8',
+      env: { ...process.env, TARGET_SHA: git('rev-parse', 'HEAD'), TAG: 'v10.26.0', GITHUB_OUTPUT: output },
+    });
+  }
+
+  execFileSync('git', ['init', '--bare', '-q', remote]);
+  git('init', '-q');
+  git('config', 'user.email', 'tests@example.invalid');
+  git('config', 'user.name', 'Tag test');
+  version('10.25.0');
+  const previous = commit();
+  git('tag', 'v10.25.0');
+  version('10.26.0');
+  commit();
+  writeFileSync(resolve(cwd, 'retry.txt'), 'A Hosting fix does not require another version bump.\n');
+  const target = commit();
+  git('remote', 'add', 'origin', remote);
+  git('push', '-q', 'origin', 'HEAD:refs/heads/main', 'refs/tags/v10.25.0');
+
+  return { git, run, output, remote, previous, target };
+}
+
+test('package version tagging recovers a missing tag at the exact successfully deployed retry commit', t => {
+  const { run, output, remote, previous, target } = packageTagFixture(t);
+  const steps = workflow('tagPackageVersion.yml').jobs['tag-version'].steps;
+  const decision = run(steps.find(step => step.id === 'release').run);
+  assert.equal(decision.status, 0, decision.stderr);
+  assert.match(readFileSync(output, 'utf8'), /^changed=true$/m);
+  const creation = run(steps.find(step => step.name === 'Create package version tag').run);
+  assert.equal(creation.status, 0, creation.stderr);
+  const remoteTag = tag => execFileSync('git', ['-C', remote, 'rev-parse', tag + '^{}'], { encoding: 'utf8' }).trim();
+  assert.equal(remoteTag('v10.26.0'), target);
+  assert.equal(remoteTag('v10.25.0'), previous);
+});
+
+test('package version tagging preserves an existing published tag when the version is unchanged', t => {
+  const { git, run, output, remote } = packageTagFixture(t);
+  git('tag', '-a', 'v10.26.0', 'HEAD^', '-m', 'Existing published release');
+  const published = git('rev-parse', 'v10.26.0^{}');
+  git('push', '-q', 'origin', 'refs/tags/v10.26.0');
+  const steps = workflow('tagPackageVersion.yml').jobs['tag-version'].steps;
+  const decision = run(steps.find(step => step.id === 'release').run);
+  assert.equal(decision.status, 0, decision.stderr);
+  assert.match(readFileSync(output, 'utf8'), /^changed=false$/m);
+  const creation = run(steps.find(step => step.name === 'Create package version tag').run);
+  assert.notEqual(creation.status, 0);
+  assert.match(creation.stdout + creation.stderr, /already exists at/);
+  assert.equal(execFileSync('git', ['-C', remote, 'rev-parse', 'v10.26.0^{}'], { encoding: 'utf8' }).trim(), published);
+});
+
+test('package version tagging fails closed when remote tags cannot be checked', t => {
+  const { git, run, output, remote } = packageTagFixture(t);
+  git('remote', 'set-url', 'origin', remote + '-missing');
+  const steps = workflow('tagPackageVersion.yml').jobs['tag-version'].steps;
+  const result = run(steps.find(step => step.id === 'release').run);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Unable to inspect remote package tags/);
+  assert.doesNotMatch(readFileSync(output, 'utf8'), /^changed=true$/m);
+  assert.equal(git('tag', '--list', 'v10.26.0'), '');
 });
 
 test('PR Android artifacts use the demo profile and least-privilege checkout', () => {

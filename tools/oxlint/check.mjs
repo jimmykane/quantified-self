@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { lstatSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -20,6 +20,27 @@ function comparisonBase(ref) {
   } catch {
     throw new Error(`Cannot compare anti-slop changes with ${ref}. Fetch the history or pass --base <revision>.`);
   }
+}
+
+function adoptionBase(base) {
+  const file = 'tools/oxlint/adoption-revision';
+
+  if (!existsSync(file)) return base;
+
+  const revision = readFileSync(file, 'utf8').trim();
+
+  if (!/^[a-f0-9]{40}$/.test(revision)) {
+    throw new Error('Anti-slop adoption revision must be a full Git commit SHA.');
+  }
+
+  const adoption = comparisonBase(revision);
+
+  if (adoption !== revision) {
+    throw new Error('Anti-slop adoption revision must be an ancestor of HEAD. Fetch the complete history.');
+  }
+
+  // Release promotion must not introduce a retrospective gate on pre-adoption code.
+  return git('merge-base', base, adoption).trim() === base ? adoption : base;
 }
 
 // Git returns NUL-delimited paths, with the original and new names for renames.
@@ -97,7 +118,7 @@ function relevantDiagnostics(diagnostics, base, modified) {
 function main() {
   const { values } = parseArgs({ options: { base: { type: 'string' }, debug: { type: 'string' } } });
   const requested = values.base ?? process.env.QS_ANTI_SLOP_BASE ?? 'origin/develop';
-  const base = comparisonBase(/^0+$/.test(requested) ? 'origin/develop' : requested);
+  const base = adoptionBase(comparisonBase(/^0+$/.test(requested) ? 'origin/develop' : requested));
   const { files, modified } = selectFiles(base);
   const args = [oxlint, '--config', config, '--quiet'];
 
