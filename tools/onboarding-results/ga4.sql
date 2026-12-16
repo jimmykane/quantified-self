@@ -9,4 +9,9 @@ WHERE _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(DATE(@cutover), INTER
   AND device.web_info.hostname = 'quantified-self.io' AND stream_id = @stream
   AND COALESCE(privacy_info.analytics_storage, 'Unset') != 'No'
   AND event_name IN ('onboarding_sync_selected', 'onboarding_analyze_selected', 'onboarding_compare_selected',
-                     'recorded_workout_opened', 'comparison_result_opened')
+                     'recorded_workout_opened', 'comparison_result_opened',
+                     'onboarding_analyze_provider_first', 'onboarding_analyze_plan_first',
+                     'onboarding_offer_viewed', 'begin_checkout', 'onboarding_checkout_returned',
+                     'onboarding_access_pending', 'subscription_started', 'service_connect_start',
+                     'onboarding_connect_failed', 'connected_to_service', 'first_workout_available',
+                     'onboarding_setup_skipped')

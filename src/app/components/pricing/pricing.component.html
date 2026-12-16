@@ -1,3 +1,60 @@
+@if (!isLoadingRole && guided(); as setup) {
+<app-analyze-setup [user]="setup.user" [provider]="setup.provider" [choosing]="setup.choosing && currentRole !== 'pro'"
+  [busy]="isLoading" (providerChange)="analyzeSetup.select(setup.user.uid, $event)">
+  @if (currentRole === 'pro') {
+    <a mat-flat-button routerLink="/services" [queryParams]="{ setup: 'analyze', serviceName: setup.provider }"
+      (click)="analyzeSetup.update(setup.user.uid, { stage: 'connections' }); haptics.selection()">Continue to Connections</a>
+  } @else {
+    @if (returned()) {
+      <p role="status">Checkout closed. You can try again or upload an activity for free.</p>
+    }
+    @if (setup.choosing) {
+      @if (guidedPrices$ | async; as choices) {
+        @if (choices.length) {
+          <p>@if (choices[0].trial) { {{ choices[0].trial }} days free with Pro. } Payment method required.
+            @for (choice of choices; track choice.price.id) {
+              {{ choice.price.unit_amount / 100 | currency: choice.price.currency.toUpperCase() }} / {{ getPriceIntervalLabel(choice.price) }}@if (!$last) { or }
+            }
+          </p>
+        }
+      }
+    } @else if (guidedPrices$ | async; as choices) {
+      @if (choices.length) {
+        @let active = billingChoice() || choices[0].price.id;
+        <mat-radio-group class="billing" aria-label="Billing period" [value]="active" [disabled]="isLoading"
+          (change)="selectBilling($event.value)">
+          @for (choice of choices; track choice.price.id) {
+            <mat-radio-button [value]="choice.price.id">
+              {{ choice.price.unit_amount / 100 | currency: choice.price.currency.toUpperCase() }} / {{ getPriceIntervalLabel(choice.price) }}
+              @if (choice.savings) { · {{ choice.savings }} }
+            </mat-radio-button>
+          }
+        </mat-radio-group>
+        @for (choice of choices; track choice.price.id) {
+          @if (active === choice.price.id) {
+            <p class="terms" aria-live="polite">
+              @if (choice.trial) { Payment method required. After {{ choice.trial }} days, }
+              @else { Billing starts at checkout. }
+              Pro renews at {{ choice.price.unit_amount / 100 | currency: choice.price.currency.toUpperCase() }}
+              per {{ getPriceIntervalLabel(choice.price) }} until canceled.
+              @if (choice.trial) { Cancel before the trial ends to avoid payment. }
+            </p>
+            <button type="button" class="qs-mat-primary" mat-flat-button [disabled]="isLoading"
+              (click)="subscribe(choice.price)">
+              {{ isLoading ? checkoutProgress() : choice.trial ? 'Start ' + choice.trial + '-day free trial' : 'Continue to checkout' }}
+            </button>
+          }
+        }
+      } @else {
+        <p role="alert">Pro offers are unavailable right now.</p>
+        <button mat-button type="button" (click)="retryPlans()">Try again</button>
+      }
+    } @else {
+      <p role="status">Loading plans…</p>
+    }
+  }
+</app-analyze-setup>
+} @else {
 <div class="pricing-container">
   @if (isLoadingRole) {
   <div class="loading-state">
@@ -308,3 +365,4 @@
   }
   }
 </div>
+}

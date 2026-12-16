@@ -1,3 +1,4 @@
+import { AnalyzeSetupService } from '../../services/analyze-setup.service';
 import { afterNextRender, type AfterRenderRef, Component, inject, Injector, OnDestroy, OnInit, TemplateRef, ViewChild, signal } from '@angular/core';
 import { UntypedFormGroup } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -7,7 +8,7 @@ import { AppFileService } from '../../services/app.file.service';
 import { Subscription, combineLatest, from, of, catchError, take } from 'rxjs';
 import { AppEventService } from '../../services/app.event.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { AppWindowService } from '../../services/app.window.service';
 import { Auth2ServiceTokenInterface } from '@sports-alliance/sports-lib';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -347,6 +348,36 @@ export class ServicesComponent implements OnInit, OnDestroy {
   public dataFlowSummary = createEmptyProviderDataFlowSummary();
   public isDataFlowExpanded = false;
   public isSyncSetup = false;
+  private readonly setup = inject(AnalyzeSetupService);
+  private setupParams: ParamMap;
+  readonly providerSections = PROVIDER_SECTION_BY_SERVICE;
+
+  get guided() {
+    const current = this.setup.forOwner(this.user?.uid);
+
+    if (!this.setupParams || !current || !this.hasProAccess || (current.stage !== 'connections' && current.stage !== 'authorizing')) return null;
+    const params = this.setupParams;
+
+    if (params.get('tool') || params.get('reconnect') || params.get('serviceName') !== (current.provider ?? null)) return null;
+    const callback = ['code', 'state', 'error', 'connect'].some(key => params.get(key) != null);
+
+    if (callback) return current.stage === 'authorizing' && current.provider ? current : null;
+
+    return params.get('setup') === 'analyze' ? current : null;
+  }
+
+  async chooseProvider(provider?: ServiceNames): Promise<void> {
+    const current = this.guided;
+
+    if (!current) return;
+
+    if (await this.router.navigate(['/services'], {
+      queryParams: provider ? { setup: 'analyze', serviceName: provider } : { setup: 'analyze' }, replaceUrl: true,
+    })) {
+      this.setup.select(current.uid, provider);
+      this.setup.update(current.uid, { stage: 'connections' });
+    }
+  }
 
 
   private userSubscription!: Subscription;
@@ -358,7 +389,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private readonly dialog = inject(MatDialog);
   private readonly analyticsService = inject(AppAnalyticsService);
   private readonly paymentService = inject(AppPaymentService);
-  private readonly hapticsService = inject(AppHapticsService);
+  readonly hapticsService = inject(AppHapticsService);
   readonly historyImportProgress = inject(HistoryImportProgressService);
   readonly proOffer = signal<ProMembershipOffer | null>(null);
   private offerReadKey: string | null = null;
@@ -407,6 +438,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     });
 
     this.routeSubscription = this.route.queryParamMap.subscribe(params => {
+      this.setupParams = params;
       // Callback/connection intent wins over a display-only history link, even
       // for incomplete or denied callbacks. Do not consume or rewrite that URL.
       const authNavigation = ['connect', 'code', 'state', 'error', 'reconnect'].some(key => params.get(key) != null);

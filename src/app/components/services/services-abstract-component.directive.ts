@@ -1,3 +1,4 @@
+import { AnalyzeSetupService, analyzeHistoryRange } from '../../services/analyze-setup.service';
 import {
   ChangeDetectorRef,
   Directive,
@@ -50,6 +51,13 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   @Input() hasProAccess!: boolean;
   @Input() isAdmin: boolean = false;
   @Input() showAdvancedTools = true;
+  @Input() guided = false;
+  private readonly setup = inject(AnalyzeSetupService);
+  private get guidedSetup() {
+    const current = this.guided && this.user ? this.setup.forOwner(this.user.uid) : null;
+
+    return current?.provider === this.serviceName ? current : null;
+  }
   @Input() showConnectionSummary = true;
   @Input() proOffer: ProMembershipOffer | null = null;
   @Input() activeProviderTool = 'history';
@@ -101,8 +109,9 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     if (this.connectionViewUserId !== this.user?.uid) {
       this.connectionViewUserId = this.user?.uid;
       this.connectionViewRevision++;
-      this.importRecentHistory = true;
-      this.importHistoryRange = CONNECTION_HISTORY_DEFAULT_RANGE;
+      const setup = this.guidedSetup;
+      this.importRecentHistory = setup?.history ?? true;
+      this.importHistoryRange = setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
       this.disconnectConfirmation?.close(false);
       this.disconnectConfirmation = undefined;
       this.serviceTokens = undefined;
@@ -223,7 +232,9 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
           .join(' ');
         let message: string;
 
-        if (status === 502 || code === 'functions/unavailable' || code === 'unavailable') {
+        if (this.guidedSetup && callbackParams.get('error') === 'access_denied') {
+          message = 'Access was declined. Pro is still active. Try again or choose another service.';
+        } else if (status === 502 || code === 'functions/unavailable' || code === 'unavailable') {
           const partnerName = this.getPartnerDisplayName();
           message = `${partnerName} is temporarily unavailable. Please try again later.`;
         } else if (
@@ -246,7 +257,19 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
             // Live metadata must not consume this callback again before its URL is cleared.
             // A completed callback must not replace navigation the user made in the meantime.
             if (isCurrentCallback()) {
-              await this.router.navigate(['services'], { queryParams: { serviceName: serviceName }, queryParamsHandling: '' });
+              const guided = this.guidedSetup;
+
+              if (guided?.stage === 'authorizing') {
+                if (!this.forceConnected) this.analyticsService.logAnalyzeSetup(guided.uid, 'onboarding_connect_failed');
+
+                const cleared = await this.router.navigate(['services'], {
+                  queryParams: { serviceName, setup: 'analyze' }, queryParamsHandling: '', replaceUrl: true,
+                });
+
+                if (cleared && isCurrentView()) this.setup.update(guided.uid, { stage: 'connections' });
+              } else {
+                await this.router.navigate(['services'], { queryParams: { serviceName }, queryParamsHandling: '' });
+              }
             }
           } finally {
             if (isCurrentView()) {
@@ -261,6 +284,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       if (!isCurrentView()) return;
       this.isLoading = false;
       this.connectionReadError = true;
+
+      if (this.guided) this.connectionStateChanged.emit(false);
       this.logger.error('Service connection status unavailable', { serviceName: this.serviceName },
         new Error('Service connection status unavailable'));
     } });
@@ -326,10 +351,21 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         isCurrentView,
       );
       if (!isCurrentView()) return;
+
+      if (this.guidedSetup) {
+        this.setup.update(this.user.uid, {
+          stage: 'authorizing', history: this.importRecentHistory, range: this.importHistoryRange,
+        });
+      }
       // Get the redirect url for the unsigned token created with the post
       this.windowService.windowRef.location.href = this.buildRedirectURIFromServiceToken(tokenAndURI);
     } catch (e: any) {
       if (!isCurrentView()) return;
+
+      if (this.guidedSetup) {
+        this.setup.update(this.user.uid, { stage: 'connections' });
+        this.analyticsService.logAnalyzeSetup(this.user.uid, 'onboarding_connect_failed');
+      }
       this.isConnecting = false;
       this.logger.error(e);
       const status = e?.status;

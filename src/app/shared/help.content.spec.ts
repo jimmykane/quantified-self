@@ -121,7 +121,7 @@ describe('help.content', () => {
     expect(content).toContain('**Compare device recordings**');
     expect(content).toContain('**Take a quick tour**');
     expect(content).toContain('without the tour, watch setup, or pricing step');
-    expect(content).toContain('**Continue free**');
+    expect(content).toContain('**Open comparison tool**');
     expect(content).toContain('Your existing plan stays the same');
     expect(content).toContain('Opening a Saved comparisons link takes you back to that list after setup');
     expect(content).toContain('**Explore more of QS**');
@@ -133,7 +133,9 @@ describe('help.content', () => {
     expect(content).toContain('**Set up activity sync** expanded');
     expect(content).toContain('does not connect a service or enable delivery');
     expect(content).toContain('Your starting point is kept when you reload or return from checkout');
-    expect(content).toContain('**Continue with Starter**');
+    expect(content).toContain('**Upload a file for free**');
+    expect(content).toContain('**Check access again**');
+    expect(content).toContain('newest by workout start');
     expect(content).toContain('Connections shows the relevant Pro offer');
     expect(content).toContain('takes Starter members to Pro plan selection');
     expect(content).toContain('If you already have Pro access');

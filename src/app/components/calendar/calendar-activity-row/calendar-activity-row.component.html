@@ -6,7 +6,13 @@
     @if (activity().tags.length) {
       <app-calendar-activity-tags [tags]="activity().tags" />
     }
-    <small>{{ activity().duration }}</small>
+    @if (activity().recorded; as recorded) {
+      <small>{{ recorded.start | date:'mediumDate' }} · {{ recorded.start | date:'shortTime' }} ·
+        @if (recorded.distance) { {{ recorded.distance }} · }
+        {{ activity().duration }}</small>
+    } @else {
+      <small>{{ activity().duration }}</small>
+    }
     @if (activity().trainingImpact; as impact) {
       @if (impact.availability !== 'private') {
         <app-training-impact [impact]="impact" variant="compact" />

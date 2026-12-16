@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { CalendarActivityRow } from '../../../helpers/calendar-activity-row.helper';
@@ -10,7 +10,7 @@ import { CalendarActivityTagsComponent } from '../calendar-activity-tags/calenda
 @Component({
   selector: 'app-calendar-activity-row',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, ActivityTypeIconComponent, TrainingImpactComponent, CalendarActivityTagsComponent],
+  imports: [DatePipe, NgTemplateOutlet, RouterLink, ActivityTypeIconComponent, TrainingImpactComponent, CalendarActivityTagsComponent],
   templateUrl: './calendar-activity-row.component.html',
   styleUrl: './calendar-activity-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

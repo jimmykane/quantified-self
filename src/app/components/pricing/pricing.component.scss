@@ -1201,3 +1201,12 @@
     justify-content: center;
   }
 }
+
+.billing {
+  display: grid;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+}
+.billing mat-radio-button { padding: var(--space-1); }
+.terms { font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); margin: var(--space-4) 0; }

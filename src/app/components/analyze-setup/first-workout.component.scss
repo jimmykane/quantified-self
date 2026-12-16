@@ -1,0 +1,5 @@
+:host { display: grid; min-width: 0; gap: var(--space-3); margin-block: var(--space-4); }
+h2 { font: var(--mat-sys-title-large); margin: 0; }
+p { font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); margin: var(--space-2) 0; }
+app-calendar-activity-row { padding-block: var(--space-2); border-top: 1px solid var(--mat-sys-outline-variant); }
+section { min-width: 0; }

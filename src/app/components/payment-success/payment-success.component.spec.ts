@@ -1,3 +1,5 @@
+import { AnalyzeSetupService } from '../../services/analyze-setup.service';
+import { ServiceNames } from '@sports-alliance/sports-lib';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -55,7 +57,54 @@ describe('PaymentSuccessComponent', () => {
         }).compileComponents();
     });
 
-    afterEach(() => { vi.useRealTimers(); });
+    afterEach(() => { TestBed.inject(AnalyzeSetupService).clear(); vi.useRealTimers(); });
+
+    it.each([undefined, ServiceNames.GarminAPI])('resumes pending Analyze checkout after Pro confirmation (%s)', async provider => {
+        const setup = TestBed.inject(AnalyzeSetupService);
+        setup.begin(authUser.uid);
+        setup.update(authUser.uid, { stage: 'checkout', provider });
+        const router = TestBed.inject(Router);
+        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        render();
+        await settle();
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/services'], {
+            queryParams: provider ? { setup: 'analyze', serviceName: provider } : { setup: 'analyze' }, replaceUrl: true,
+        });
+        expect(setup.forOwner(authUser.uid)?.stage).toBe('connections');
+    });
+
+    it('keeps a manual link after a navigation failure and hides the hint for another user', async () => {
+        const setup = TestBed.inject(AnalyzeSetupService);
+        setup.begin(authUser.uid);
+        setup.update(authUser.uid, { stage: 'checkout', provider: ServiceNames.GarminAPI });
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('navigation failed'));
+        render();
+        await vi.waitFor(() => expect(fixture.componentInstance.isRefreshing).toBe(false));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Open Connections');
+        expect(fixture.componentInstance.analyze?.provider).toBe(ServiceNames.GarminAPI);
+        auth.currentUser = { ...authUser, uid: 'other' };
+        expect(fixture.componentInstance.analyze).toBeNull();
+    });
+
+    it('requires a confirmed claim and can retry a delayed confirmation without a second checkout', async () => {
+        vi.useFakeTimers();
+        const setup = TestBed.inject(AnalyzeSetupService);
+        setup.begin(authUser.uid);
+        setup.update(authUser.uid, { stage: 'checkout' });
+        Object.assign(analyticsService, { logAnalyzeSetup: vi.fn() });
+        authUser.getIdTokenResult.mockResolvedValue({ claims: {} });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        render();
+        await vi.advanceTimersByTimeAsync(21000);
+        fixture.detectChanges();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.textContent).toContain('Check access again');
+        authUser.getIdTokenResult.mockResolvedValue({ claims: { stripeRole: 'pro' } });
+        fixture.componentInstance.retryAccess();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(navigate).toHaveBeenCalledOnce();
+    });
 
     function render(): void {
         fixture = TestBed.createComponent(PaymentSuccessComponent);

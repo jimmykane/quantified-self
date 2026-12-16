@@ -1,3 +1,5 @@
+import { AnalyzeSetupService } from '../../services/analyze-setup.service';
+import { AppHapticsService } from '../../services/app.haptics.service';
 import { safeOnboardingResumeUrl } from '../../helpers/onboarding-navigation.helper';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -26,13 +28,31 @@ export class PaymentSuccessComponent implements OnInit {
   private paymentService = inject(AppPaymentService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly setup = inject(AnalyzeSetupService);
+  private readonly router = inject(Router);
+  private readonly haptics = inject(AppHapticsService);
+  private readonly pending = this.setup.checkoutReturn(this.auth.currentUser?.uid, this.route.snapshot.queryParamMap);
+  get analyze() {
+    return this.pending?.uid === this.auth.currentUser?.uid ? this.pending : null;
+  }
+
   readonly syncSetup = this.route.snapshot.queryParamMap.get('setup') === 'sync';
   private readonly resumeUrl = safeOnboardingResumeUrl(this.route.snapshot.queryParamMap.get('onboarding'));
-  readonly onboardingResume = this.resumeUrl ? inject(Router).parseUrl(this.resumeUrl) : null;
+  readonly onboardingResume = this.resumeUrl ? this.router.parseUrl(this.resumeUrl) : null;
   isRefreshing = true;
   assignedRole: SubscriptionPlan | null = null;
 
-  async ngOnInit(): Promise<void> {
+  ngOnInit(): Promise<void> {
+    return this.checkAccess();
+  }
+
+  retryAccess(): void {
+    if (this.isRefreshing) return;
+    this.haptics.selection();
+    void this.checkAccess();
+  }
+
+  private async checkAccess(): Promise<void> {
     this.isRefreshing = true;
     this.assignedRole = null;
     const user = this.auth.currentUser;
@@ -74,7 +94,7 @@ export class PaymentSuccessComponent implements OnInit {
           this.logger.log(`PaymentSuccess: Found stripeRole '${role}' on attempt ${attempt}!`);
           hasPremiumClaim = true;
           this.assignedRole = role;
-          void this.logSubscriptionStarted(role);
+          void this.logSubscriptionStarted(role, user.uid);
         } else if (tokenResult) {
           this.logger.warn(`PaymentSuccess: Paid-plan access not confirmed on attempt ${attempt}.`);
         }
@@ -97,6 +117,23 @@ export class PaymentSuccessComponent implements OnInit {
       return;
     }
 
+    if (this.analyze && this.isCurrentUser(user.uid) && this.setup.checkoutReturn(user.uid, this.route.snapshot.queryParamMap)) {
+      if (hasPremiumClaim) {
+        this.setup.update(user.uid, { stage: 'connections' });
+        const provider = this.analyze.provider;
+
+        try {
+          await this.router.navigate(['/services'], {
+            queryParams: provider ? { setup: 'analyze', serviceName: provider } : { setup: 'analyze' },
+            replaceUrl: true,
+          });
+        } catch {
+          this.logger.warn('PaymentSuccess: Could not open Connections automatically.');
+        }
+      } else {
+        this.analyticsService.logAnalyzeSetup(user.uid, 'onboarding_access_pending');
+      }
+    }
     if (!hasPremiumClaim) {
       this.logger.error('PaymentSuccess: Timeout waiting for stripeRole. User might need to re-login or wait longer.');
     }
@@ -112,7 +149,7 @@ export class PaymentSuccessComponent implements OnInit {
     return role === 'pro';
   }
 
-  private async logSubscriptionStarted(plan: SubscriptionPlan): Promise<void> {
+  private async logSubscriptionStarted(plan: SubscriptionPlan, uid: string): Promise<void> {
     try {
       const subscription = await firstValueFrom(
         this.paymentService.getUserSubscriptions().pipe(
@@ -129,7 +166,7 @@ export class PaymentSuccessComponent implements OnInit {
         ),
       );
 
-      this.analyticsService.logSubscriptionStarted(subscription.id, plan, subscription.status);
+      if (this.auth.currentUser?.uid === uid) this.analyticsService.logSubscriptionStarted(subscription.id, plan, subscription.status);
     } catch (error) {
       this.logger.warn('PaymentSuccess: Subscription completion could not be recorded in Analytics.', error);
     }

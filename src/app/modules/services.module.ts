@@ -1,3 +1,5 @@
+import { AnalyzeSetupComponent } from '../components/analyze-setup/analyze-setup.component';
+import { FirstWorkoutComponent } from '../components/analyze-setup/first-workout.component';
 import { ConnectionHistoryOptionComponent, ConnectionHistoryStatusComponent } from '../components/services/connection-history/connection-history.component';
 import { NgModule } from '@angular/core';
 import { ServicesComponent } from '../components/services/services.component';
@@ -23,6 +25,8 @@ import { GarminPermissionsComponent } from '../components/services/garmin/garmin
 @NgModule({
     imports: [
         CommonModule,
+        AnalyzeSetupComponent,
+        FirstWorkoutComponent,
         ConnectionHistoryOptionComponent,
         ConnectionHistoryStatusComponent,
         SharedModule,

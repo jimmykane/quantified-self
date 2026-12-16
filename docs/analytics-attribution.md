@@ -121,6 +121,20 @@ are not an ordered same-session conversion cohort. The `onboarding_goal`, `desti
 parameters can additionally be registered as event-scoped dimensions after reviewing existing GA4 definitions,
 but no administrative setting is changed by this code. Normal GA4 processing delays still apply.
 
+### Analyze onboarding experiment
+
+`ANALYZE_SETUP_ENABLED` in `src/app/services/analyze-setup.service.ts` gates guided Analyze setup. Its default is enabled. Set the factory to false and rebuild to restore the previous membership and payment return flow. Existing accounts with paid access, explicit destinations, Compare, Explore and Sync keep their routes. Each new or Starter account completing Analyze receives a stable 50/50 assignment from its account ID and versioned salt. Keep the salt fixed during the test. Changing it requires a new measurement window.
+
+- **Provider first** asks for a fitness service before presenting Pro and names the choice in the offer. **Plan first** presents the same catalog first, then asks in Connections. Both allow free upload or leaving for Dashboard.
+- A per-tab hint expires after 24 hours and clears on sign-out or account switch. It holds the owner, stage, expiry and optional provider and history choices. It grants no permissions. Only a verified Pro claim triggers the guided payment return. Bare Stripe returns require a pending checkout. Explicit return targets win. An OAuth callback without the setup query can continue only for the matching provider and owner in the authorization stage. The usual callback handler retains validation and cleanup. Missing storage falls back to the ordinary experience.
+- The owner-scoped summary listener checks the latest ten events by workout start and shows up to three distinct original recordings. A sample uses the existing public chart preview. Neither the sample nor import job completion counts as a workout open.
+
+Use the same production GA4 export and reporting command below. No new custom dimensions are needed. The experiment emits fixed event names through the consented owner gate. No new event parameters, workout data or account IDs are sent. The report retains the original goal totals. Under `flows.analyze.experiment`, join the first consented Analyze selection to `onboarding_analyze_provider_first` or `onboarding_analyze_plan_first`. Check the split, unassigned accounts, and conflicting assignments before interpreting results. Conflicts and unassigned accounts stay out of both arms.
+
+Compare the proportion of mature assigned accounts opening a real workout within 24 hours of selection, including Starter uploads. Each step counts distinct accounts after assignment, regardless of earlier steps. Compare `onboarding_offer_viewed`, `begin_checkout`, `subscription_started`, `service_connect_start`, `connected_to_service`, `first_workout_available` and `recorded_workout_opened`. Review checkout returns, pending access, failed connections and skips separately. A checkout return to the offer is not proof of a declined payment. Subscription starts require existing active or trialing subscription evidence. First availability measures the browser seeing a qualifying summary. It cannot measure delivery while the user is away.
+
+Review 28 days of selections after another 24 hours of follow-up with finalized exports. The report gives provider-first minus plan-first proportions with 95% Newcombe intervals for opens and subscription starts. Review subscription impact alongside opens. If the differences remain uncertain, report that uncertainty. The connection-to-display median only covers accounts with both observations in order within the window. A previously recorded workout can already be available.
+
 ### First result within 24 hours
 
 Measure from the account's first observed, consented selection of each goal since the production release. Someone who tries two goals can appear once in each cohort. The denominator for each rate contains only accounts with a full 24 hours of follow-up. The report lists more recent selections separately as `pending24h`.

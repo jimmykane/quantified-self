@@ -231,3 +231,13 @@
         width: 100%;
     }
 }
+
+// The guided card shares a desktop row with the onboarding artwork.
+@container analyze (min-width: 0px) {
+    .service-connection-status__summary { flex-wrap: wrap; }
+    .service-connection-status__actions {
+        flex-basis: 100%;
+        min-width: 0;
+        justify-content: flex-start;
+    }
+}

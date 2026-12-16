@@ -1,3 +1,4 @@
+import { AnalyzeSetupService } from '../../services/analyze-setup.service';
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
@@ -131,6 +132,28 @@ describe('ServicesComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('requires an active Pro owner and a matching pending provider before adopting a callback', () => {
+        const setup = TestBed.inject(AnalyzeSetupService);
+        const params = new BehaviorSubject(convertToParamMap({serviceName: ServiceNames.GarminAPI, code: 'example', state: 'example'}));
+        mockActivatedRoute.queryParamMap = params;
+        mockActivatedRoute.snapshot.data = {userData:{user:{uid:'owner', stripeRole:'pro'}, isPro:true}};
+        fixture.detectChanges();
+        expect(component.guided).toBeNull();
+        setup.begin('owner');
+        setup.update('owner', {stage:'authorizing', provider:ServiceNames.GarminAPI});
+        expect(component.guided?.provider).toBe(ServiceNames.GarminAPI);
+        params.next(convertToParamMap({serviceName:ServiceNames.SuuntoApp, error:'denied'}));
+        expect(component.guided).toBeNull();
+        params.next(convertToParamMap({serviceName:ServiceNames.GarminAPI, setup:'sync'}));
+        expect(component.guided).toBeNull();
+        params.next(convertToParamMap({serviceName:ServiceNames.GarminAPI, setup:'analyze'}));
+        expect(component.guided?.provider).toBe(ServiceNames.GarminAPI);
+        component.hasProAccess = false;
+        expect(component.guided).toBeNull();
+        mockAuthService.user$.next({uid:'other', stripeRole:'pro'});
+        expect(component.guided).toBeNull();
     });
 
     it.each([false, true])('opens sync setup with contextual access, without an automatic action (Pro: %s)', async isPro => {

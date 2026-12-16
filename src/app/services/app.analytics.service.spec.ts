@@ -88,6 +88,19 @@ describe('AppAnalyticsService', () => {
         expect(logEvent).toHaveBeenCalledTimes(2);
     });
 
+    it('measures Analyze milestones only for the consenting owner, without new identifiers', () => {
+        mockAuthService.currentUser = { uid: 'owner' };
+        userSubject.next(Object.assign(new User('owner'), { acceptedTrackingPolicy: false }));
+        expect(service.logAnalyzeSetup('owner', 'onboarding_offer_viewed')).toBe(false);
+        userSubject.next(Object.assign(new User('owner'), { acceptedTrackingPolicy: true }));
+        expect(service.logAnalyzeSetup('owner', 'onboarding_analyze_plan_first')).toBe(true);
+        expect(service.logAnalyzeSetup('other', 'first_workout_available')).toBe(false);
+        mockAuthService.currentUser = { uid: 'other' };
+        expect(service.logAnalyzeSetup('owner', 'first_workout_available')).toBe(false);
+        expect(logEvent).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(vi.mocked(logEvent).mock.calls[0].slice(1))).not.toContain('owner');
+    });
+
     it('requires saved consent and a matching live identity for owned result views', () => {
         mockAuthService.currentUser = { uid: 'owner' };
         userSubject.next({ uid: 'owner', acceptedTrackingPolicy: true } as User);

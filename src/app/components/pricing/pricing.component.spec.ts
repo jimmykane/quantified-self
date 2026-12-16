@@ -1,3 +1,4 @@
+import { AnalyzeSetupService } from '../../services/analyze-setup.service';
 import { User } from '@sports-alliance/sports-lib';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PricingComponent } from './pricing.component';
@@ -159,6 +160,25 @@ describe('PricingComponent', () => {
         expect(checkout).toHaveBeenCalledWith('price_pro',
             `${window.location.origin}/payment/success?setup=sync`,
             `${window.location.origin}/subscriptions?setup=sync`, expect.any(Function), expect.any(Function));
+    });
+
+    it('routes guided Analyze to confirmation without changing other membership links', async () => {
+        const setup = TestBed.inject(AnalyzeSetupService);
+        const checkout = vi.spyOn(TestBed.inject(AppPaymentService), 'appendCheckoutSession');
+        // SAFETY: Guided pricing reads the User identity and the three policy decisions supplied here.
+        vi.spyOn(TestBed.inject(AppUserService), 'user').mockReturnValue(Object.assign(new User(acceptedPoliciesUser.uid), acceptedPoliciesUser) as ReturnType<AppUserService['user']>);
+        setup.begin(acceptedPoliciesUser.uid);
+        routeParams.next(convertToParamMap({ setup: 'analyze' }));
+        expect(component.guided()?.user.uid).toBe(acceptedPoliciesUser.uid);
+        routeParams.next(convertToParamMap({ setup: 'analyze', priceId: 'price_explicit' }));
+        expect(component.guided()).toBeNull();
+        routeParams.next(convertToParamMap({ setup: 'analyze' }));
+        await component.subscribe('price_pro');
+        expect(checkout).toHaveBeenCalledWith('price_pro',
+            `${window.location.origin}/payment/success?setup=analyze`,
+            `${window.location.origin}/subscriptions?setup=analyze`, expect.any(Function), expect.any(Function));
+        expect(setup.forOwner(acceptedPoliciesUser.uid)?.stage).toBe('checkout');
+        setup.clear();
     });
 
     it('returns a canceled analysis checkout to the full plan picker', async () => {

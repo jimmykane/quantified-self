@@ -1,3 +1,4 @@
+import { AnalyzeSetupService } from '../../../services/analyze-setup.service';
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -53,7 +54,49 @@ describe('ServicesGarminComponent', () => {
     let mockActivatedRoute: any;
     let haptics: { selection: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
+    it('records a guided connection failure before the redirect and allows a retry', async () => {
+        const setup = TestBed.inject(AnalyzeSetupService);
+        setup.begin('auth-owner');
+        setup.update('auth-owner', { provider: component.serviceName, stage: 'connections' });
+        fixture.componentRef.setInput('user', { uid: 'auth-owner', settings: {} });
+        fixture.componentRef.setInput('guided', true);
+        fixture.componentRef.setInput('hasProAccess', true);
+        await component.ngOnChanges();
+        mockUserService.getCurrentUserServiceTokenAndRedirectURI.mockRejectedValue(new Error('Unavailable'));
+        await component.connectWithService(new Event('click'));
+        expect(component.isConnecting).toBe(false);
+        expect(setup.forOwner('auth-owner')?.stage).toBe('connections');
+        expect(mockAnalyticsService.logAnalyzeSetup).toHaveBeenCalledExactlyOnceWith('auth-owner', 'onboarding_connect_failed');
+    });
 
+    it.each([true, false])('keeps analyzed history choices and cleans the guided callback once (approved %s)', async approved => {
+        const setup = TestBed.inject(AnalyzeSetupService);
+        setup.begin('auth-owner');
+        setup.update('auth-owner', { provider: component.serviceName, stage: 'connections' });
+        fixture.componentRef.setInput('user', {uid: 'auth-owner', settings: {}});
+        fixture.componentRef.setInput('guided', true);
+        fixture.componentRef.setInput('hasProAccess', true);
+        await component.ngOnChanges();
+        expect(component.importHistoryRange).toBe('1_year');
+        component.importHistoryRange = '90_days';
+        mockUserService.getCurrentUserServiceTokenAndRedirectURI.mockResolvedValue({redirect_uri: 'https://example.invalid'});
+        await component.connectWithService(new Event('click'));
+        expect(setup.forOwner('auth-owner')).toMatchObject({ stage: 'authorizing', range: '90_days' });
+        component.isConnecting = false;
+        mockUserService.requestAndSetCurrentUserGarminAPIAccessToken.mockResolvedValue({connected: true, outcome: 'connected'});
+        queryParams.serviceName = component.serviceName;
+        queryParams.state = 'synthetic-state';
+
+        if (approved) queryParams.code = 'synthetic-code';
+        else queryParams.error = 'access_denied';
+        await component.ngOnChanges();
+        await vi.waitFor(() => expect(setup.forOwner('auth-owner')?.stage).toBe('connections'));
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith(['services'], {
+            queryParams: {serviceName: component.serviceName, setup: 'analyze'}, queryParamsHandling: '', replaceUrl: true });
+        expect(component.forceConnected).toBe(approved);
+        expect(mockAnalyticsService.logAnalyzeSetup).toHaveBeenCalledTimes(approved ? 0 : 1);
+        expect(mockUserService.requestAndSetCurrentUserGarminAPIAccessToken).toHaveBeenCalledTimes(approved ? 1 : 0);
+    });
 
     it.each(['denied', 'incomplete'])('settles a %s callback in the main view without claiming a connection', async kind => {
         const values: Record<string, string> = {serviceName: component.serviceName, state: 'synthetic-state',
@@ -126,6 +169,7 @@ describe('ServicesGarminComponent', () => {
             })),
         };
         mockAnalyticsService = {
+            logAnalyzeSetup: vi.fn(),
             logEvent: vi.fn(),
             logActivitySyncRouteToggle: vi.fn(),
             logActivitySyncRouteBackfill: vi.fn(),

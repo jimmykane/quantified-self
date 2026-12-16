@@ -1,0 +1,58 @@
+<main class="qs-workspace-page" aria-labelledby="setup-title">
+  <mat-card appearance="outlined" class="guide qs-glass-card-panel">
+    <aside aria-hidden="true">
+      <app-terrain />
+      <div class="art-copy">
+        <img src="assets/logos/app/logo-100x100.png" width="36" height="36" alt="">
+        <p>Analyze your training.</p>
+      </div>
+    </aside>
+    <section>
+      <header>
+        <span>{{ pro() ? 'Connections' : 'Analyze my training' }}</span>
+        @if (pro()) {
+          <a mat-button routerLink="/subscriptions" (click)="haptics.selection()"><mat-icon>check_circle</mat-icon>Pro active</a>
+        }
+      </header>
+      <h1 id="setup-title" aria-live="polite">{{ title() }}</h1>
+      @if (choosing()) {
+        <p>{{ pro() ? 'Choose your fitness service. You’ll review permissions before connecting.' :
+          'Choose a service for automatic imports with Pro, or upload a file for free.' }}</p>
+        <div class="choices">
+          @for (service of providers; track service) {
+            <button type="button" mat-stroked-button [attr.aria-label]="'Choose ' + label(service)" (click)="choose(service)">
+              <app-service-source-icon [sourceServiceName]="service" [iconWidth]="86" [iconHeight]="28" [showTooltip]="false" />
+              <mat-icon iconPositionEnd>chevron_right</mat-icon>
+            </button>
+          }
+        </div>
+      } @else if (!pro()) {
+        <p>Connect your service after checkout to import past workouts and get new ones automatically.</p>
+        <div class="sources">
+          @for (service of providers; track service) {
+            @if (!provider() || provider() === service) {
+              <app-service-source-icon [sourceServiceName]="service" [iconWidth]="82" [iconHeight]="26"
+                role="img" [attr.aria-label]="label(service)" />
+            }
+          }
+          @if (provider()) {
+            <button mat-button type="button" [disabled]="busy()" (click)="choose()">Change service</button>
+          }
+        </div>
+      }
+      <ng-content />
+      @if (pro() && provider()) {
+        <button mat-button type="button" [disabled]="busy()" (click)="choose()">
+          {{ connected() ? 'Connect another service' : 'Change service' }}
+        </button>
+      }
+      <footer>
+        <app-upload-activities [user]="user()" [promptAction]="true" [showUploadIcon]="true" [pickerTapFeedback]="true"
+          [disabled]="busy()" [uploadLabel]="pro() ? 'Upload a file' : 'Upload a file for free'" (activityUploadComplete)="dashboard(true)" />
+        <button [matButton]="connected() ? 'filled' : 'text'" [disabled]="busy()" type="button" (click)="dashboard()">
+          {{ connected() ? 'Go to Dashboard' : 'I’ll do this later' }}
+        </button>
+      </footer>
+    </section>
+  </mat-card>
+</main>

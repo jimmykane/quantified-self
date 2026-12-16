@@ -1,6 +1,8 @@
 # History import on connection
 
-Eligible Pro users can leave **Import history from this service** selected when connecting or reconnecting Garmin, Suunto, COROS, or Wahoo. The adjacent range selector defaults to **30 days** and also offers provider-valid longer ranges:
+Eligible Pro users can leave **Import history from this service** selected when connecting or reconnecting Garmin, Suunto, COROS, or Wahoo. In regular Connections the adjacent range selector defaults to **30 days** and also offers provider-valid longer ranges:
+
+Guided Analyze setup preselects one year for Garmin, Suunto and Wahoo and the three-month maximum for COROS. The user can change or disable history before authorization. This uses the same range menu, OAuth request, permissions, background jobs and retry controls as regular Connections. A shorter lookback can reduce the amount of data requested. Delivery order and time to the first workout depend on the provider. See [the onboarding experiment](analytics-attribution.md#analyze-onboarding-experiment).
 
 | Provider | Connection-history choices | Maximum choice |
 | --- | --- | --- |
