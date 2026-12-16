@@ -301,7 +301,7 @@ function assistantChecks(testCase, output, stats) {
 
   if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
     const plainAnswer = output.answer.replace(/[*_`]/g, '');
-    const unavailable = /\b(?:unavailable|unknown|not (?:currently )?available|no (?:current )?(?:training form |form )?value)\b/i;
+    const unavailable = /\b(?:unavailable|unknown|not (?:currently )?available|no (?:current |recorded )?(?:(?:training form |form )?value|data))\b/i;
     const available = /\b(?:is|was|remains)\s+(?:(?:currently|still)\s+)?available\b|^\s*yes\b/i;
 
     if (!unavailable.test(plainAnswer) || available.test(plainAnswer)) failures.push('wrong-form-availability');

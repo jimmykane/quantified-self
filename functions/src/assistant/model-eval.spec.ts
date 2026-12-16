@@ -73,7 +73,7 @@ function offlineApi(testCase: EvalCase) {
       await assistantGenkit.generate();
 
       const answer = testCase.numeric ? `${testCase.numeric.value} points.`
-        : testCase.metric?.value === null ? 'Your current Training Form is unavailable. The Form now snapshot contains no value.'
+        : testCase.metric?.value === null ? 'The snapshot is ready to read, but there is no data available for your current Training Form.'
           : 'Review the synthetic evidence.';
 
       return { answer, visualRequest: { chart: null, map: null } };
