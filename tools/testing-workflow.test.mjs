@@ -118,21 +118,37 @@ test('model evaluation preserves the blinded report on a new regression', t => {
   });
 
   const collect = job.steps.find(step => step.name === 'Collect model responses');
-  const calls = execute(collect, 'node() { printf "%s\\n" "$*"; return 1; }\n');
+  const collectOutput = resolve(directory, 'collect-outputs');
+  const writeReport = 'node() { printf "%s\\n" "$*"; printf "{}\\n" > "${@: -1}";';
+  const calls = execute(collect, `${writeReport} return 1; }\n`, { GITHUB_OUTPUT: collectOutput });
+
   assert.equal(calls.status, 0, calls.stderr);
   assert.match(readFileSync(githubEnv, 'utf8'), /EVAL_CHECKS_FAILED=true/);
   assert.deepEqual(calls.stdout.trim().split('\n'), ['baseline', 'candidate'].map(side =>
     'tools/model-eval/cli.cjs run --live --github-actions --case workout-recent-load-negative-ramp ' +
       `--case workout-strict-time --case assistant-rest-preview --checkout ${directory}/${side} --out ${reports}/${side}.json`));
-  const full = execute(collect, 'node() { printf "%s\\n" "$*"; }\n', { EVAL_SUITE: 'full' });
+  const full = execute(collect, `${writeReport} }\n`, { EVAL_SUITE: 'full', GITHUB_OUTPUT: collectOutput });
   assert.equal(full.status, 0, full.stderr);
   assert.equal(full.stdout.match(/--all --repeat-high-risk/g)?.length, 2);
-  assert.equal(execute(collect, 'node() { return 2; }\n').status, 2);
+  rmSync(resolve(reports, 'baseline.json'));
+  rmSync(resolve(reports, 'candidate.json'));
+  rmSync(collectOutput);
+  const missingReport = execute(collect, 'node() { return 1; }\n', { GITHUB_OUTPUT: collectOutput });
+  assert.equal(missingReport.status, 2, missingReport.stderr);
+  assert.match(missingReport.stderr, /baseline run did not write/);
+
+  const partial = execute(collect, 'node() { case "${@: -1}" in */candidate.json) return 2;; esac; ' +
+    'printf "{}\\n" > "${@: -1}"; }\n', { GITHUB_OUTPUT: collectOutput });
+
+  assert.equal(partial.status, 2, partial.stderr);
+  assert.equal(readFileSync(collectOutput, 'utf8'), 'has_run_data=true\n');
+  assert.equal(readFileSync(resolve(reports, 'baseline.json'), 'utf8'), '{}\n');
 
   for (const [side, revision, verdict] of [['baseline', baseline, 'pass'], ['candidate', candidate, 'fail']]) {
     writeFileSync(resolve(reports, `${side}.json`), JSON.stringify({
       revision, model: 'synthetic', fixtureVersion, fixtureDigest, evaluationDigest,
-      rows: [{ id: 'workout-strict-time', surface: 'manual', repetition: 1, verdict, failures: [] }],
+      rows: [{ id: 'workout-strict-time', surface: 'manual', repetition: 1, verdict,
+        failures: verdict === 'fail' ? ['unexpected-workout-state'] : [] }],
     }));
   }
 
@@ -150,7 +166,8 @@ test('model evaluation preserves the blinded report on a new regression', t => {
   assert.match(readFileSync(summary, 'utf8'), /Automated checks failed on one or both revisions/);
   const uploads = job.steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'));
   assert.deepEqual(uploads.map(step => step.with.name), ['model-evaluation-review', 'model-evaluation-results']);
-  assert.ok(uploads.every(step => step.if === "${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}"));
+  assert.equal(uploads[0].if, "${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}");
+  assert.equal(uploads[1].if, "${{ !cancelled() && steps.collect.outputs.has_run_data == 'true' }}");
 });
 
 test('PR Android artifacts use the demo profile and least-privilege checkout', () => {

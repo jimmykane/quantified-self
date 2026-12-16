@@ -851,7 +851,8 @@ dedicated project and quota for evaluations. The required PR checks continue to 
 
 The Actions summary identifies the compared commits and flags any failed checks, including new regressions. Download
 `model-evaluation-review` for the blinded comparison and use `model-evaluation-results` after scoring to reveal the
-answers and inspect retries, model rounds, latency, and token usage. Artifacts expire after seven days and can be
+answers and inspect retries, model rounds, latency, and token usage. If either revision cannot finish, the run data
+artifact still contains any completed report. Artifacts expire after seven days and can be
 downloaded by people with repository read access. Evaluation cases must use synthetic data.
 
 ## Deliberately deferred capabilities

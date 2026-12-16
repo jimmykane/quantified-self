@@ -76,6 +76,7 @@ jobs:
           done
 
       - name: Collect model responses
+        id: collect
         env:
           QS_EVAL_GEMINI_API_KEY: ${{ secrets.MODEL_EVAL_GEMINI_API_KEY }}
         run: |
@@ -86,11 +87,17 @@ jobs:
           esac
 
           for side in baseline candidate; do
+            report="$EVAL_ROOT/reports/$side.json"
             status=0
             node tools/model-eval/cli.cjs run --live --github-actions "${cases[@]}" \
-              --checkout "$EVAL_ROOT/$side" --out "$EVAL_ROOT/reports/$side.json" || status=$?
+              --checkout "$EVAL_ROOT/$side" --out "$report" || status=$?
             # Exit 1 means the run wrote a report with failed checks. Keep it for comparison.
             if (( status > 1 )); then exit "$status"; fi
+            if [[ ! -s "$report" ]]; then
+              printf 'The %s run did not write an evaluation report.\n' "$side" >&2
+              exit 2
+            fi
+            echo 'has_run_data=true' >> "$GITHUB_OUTPUT"
             if (( status == 1 )); then echo 'EVAL_CHECKS_FAILED=true' >> "$GITHUB_ENV"; fi
           done
 
@@ -132,7 +139,7 @@ jobs:
           retention-days: 7
 
       - name: Upload answer key and run data
-        if: ${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}
+        if: ${{ !cancelled() && steps.collect.outputs.has_run_data == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: model-evaluation-results
