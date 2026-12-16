@@ -31,6 +31,10 @@
     "environment": "angular",
     "reason": "Renders the standalone Admin route with TestBed and Material controls to verify settings bindings, explicit enforcement confirmation, pagination, haptics and account-safe teardown."
   },
+  "src/app/components/analyze-setup/first-workout.component.spec.ts": {
+    "environment": "angular",
+    "reason": "Compiles the workout list with TestBed and router providers to verify live summary updates, sample visibility, retry controls, unit-aware row rendering and account switches."
+  },
   "src/app/components/benchmark/benchmark-rr.component.spec.ts": {
     "environment": "angular",
     "reason": "Compiles the benchmark R\u2013R panel and Material controls in TestBed to verify per-source summary bindings, lazy component-scoped analysis, chart host lifecycle, source changes, linked zoom and single-owner haptics."
@@ -222,6 +226,10 @@
   "src/app/services/admin-inactivity.service.spec.ts": {
     "environment": "angular",
     "reason": "Uses TestBed to verify the injected Firebase Auth, Firestore and callable boundaries, bounded settings patches and account changes during pending operations."
+  },
+  "src/app/services/analyze-setup.service.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses TestBed to create the injected setup service with its feature flag, browser storage and session cleanup providers, including restoration across injector resets and cleanup on account changes."
   },
   "src/app/services/android-activity-share.service.spec.ts": {
     "environment": "angular",
