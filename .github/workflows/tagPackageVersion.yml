@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 2
 
       - id: release
-        name: Detect a package version change
+        name: Detect whether the package version needs a tag
         env:
           TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -65,13 +65,23 @@ jobs:
           previous_version="$(git show "$TARGET_SHA^:package.json" | node -e "let input=''; process.stdin.on('data', (chunk) => input += chunk); process.stdin.on('end', () => process.stdout.write(JSON.parse(input).version));")"
 
           if [ "$previous_version" = "$version" ]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Package version remains $version; no tag is required."
-            exit 0
+            if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null 2>&1; then
+              echo "changed=false" >> "$GITHUB_OUTPUT"
+              echo "Package version remains $version and its tag already exists."
+              exit 0
+            else
+              status=$?
+              if [ "$status" -ne 2 ]; then
+                echo "Unable to inspect remote package tags" >&2
+                exit "$status"
+              fi
+            fi
+
+            echo "Recovering the missing v$version tag after successful Hosting."
           fi
 
           echo "changed=true" >> "$GITHUB_OUTPUT"
-          echo "Package version changed from $previous_version to $version."
+          echo "Package version $version needs a tag at $TARGET_SHA."
 
       - name: Create package version tag
         if: steps.release.outputs.changed == 'true'
@@ -90,6 +100,12 @@ jobs:
 
             echo "$TAG already exists at $existing_sha instead of $TARGET_SHA" >&2
             exit 1
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              echo "Unable to inspect remote package tags" >&2
+              exit "$status"
+            fi
           fi
 
           git config user.name "github-actions[bot]"
