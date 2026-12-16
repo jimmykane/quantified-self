@@ -311,6 +311,60 @@ Record the Git commit, version code and APK SHA-256 from `android-build/artifact
 the Android version, and the pass or fail result of each step in the release verification notes. If a check fails,
 resolve it before distributing the APK. Repeat the smoke on any rebuilt candidate.
 
+## Hosted Android beta
+
+The signed Android beta workflow builds after the shared tests pass on a push to `develop`.
+The build runner uses public app configuration. Its unsigned APK is a GitHub Actions artifact with one-day
+retention. A fresh runner in the protected `android-beta` environment verifies the APK digest and checks the
+current `develop` head before authenticating to Google Cloud. If the artifact expires while approval is
+pending, rerun all jobs for the current `develop` commit to rebuild it.
+After signing, it verifies the package, version code, non-debuggable manifest and signing certificate,
+then uploads the APK to Firebase App Distribution without assigning testers.
+The successful Actions run records the commit, version code and signed APK checksum. The signed binary and its
+download URL stay out of public artifacts and logs.
+
+Download that release from the Firebase console, compare its APK SHA-256 with the Actions run, and run the
+[physical-device smoke test](#verify-the-signed-apk-before-distribution). Use the Actions summary for the
+release verification record. After the test passes and release publication is approved, distribute the exact
+release to the selected tester group from the console. [Firebase console distribution](https://firebase.google.com/docs/app-distribution/android/distribute-console)
+
+Set `QS_ANDROID_BETA_VERSION_BASE` to at least the highest version code already distributed or used on the
+phones that must upgrade. The workflow adds one block of 100 codes per run and uses the attempt within
+that block. Each rebuild has a new version code, so it leaves the previous staged APK available for testing.
+Rerun all jobs for the current `develop` commit when rebuilding a candidate. Keep the base fixed after
+activation. Use the debug beta profile for local development against hosted Firebase. The first Play build
+needs a code above the last sideloaded build it replaces.
+
+### Activate hosted signing
+
+Review the signing workflow and confirm the current signing key has a tested offline backup before
+authorizing cloud setup. The approved GitHub runner can export the app signing key during the job.
+Secret Manager access controls and short-lived credentials limit exposure, and a compromised authorized
+runner could still copy the key. This certificate is required for in-place updates of existing sideloaded
+installs. Keep control of it for later import into Play App Signing. [Android app signing](https://developer.android.com/studio/publish/app-signing)
+
+1. Protect the GitHub `android-beta` environment with the exact `develop` branch, required reviewers and
+   administrator bypass disabled. Enable prevention of self-review when there is a second reviewer.
+   Require review of changes to the caller, signing workflow and signing code on `develop`.
+2. Set up a dedicated Workload Identity Federation pool, provider and service account in `quantified-self-io`.
+   Bind the provider to the repository's numeric ID, a `push` to `refs/heads/develop`, the `android-beta`
+   environment, and the exact caller and called workflow paths on `develop` using `workflow_ref` and
+   `job_workflow_ref`. Limit the principal binding
+   to this provider's Android signing identity. Grant Secret Manager access on only
+   `qs-android-app-signing-p12` and `qs-android-app-signing-password`, and grant
+   `firebaseappdistro.releases.update` for the upload and release notes. [Google Cloud federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
+3. Configure the repository variables `QS_ANDROID_BETA_FIREBASE_CONFIG` (the distribution app's raw SDK
+   JSON), `QS_ANDROID_BETA_RECAPTCHA_SITE_KEY`, `QS_ANDROID_BETA_VERSION_BASE`, and
+   `QS_ANDROID_BETA_MAPBOX_PUBLIC_TOKEN`. Use a public
+   Mapbox token approved for the Android app. Set `QS_ANDROID_BETA_WIF_PROVIDER`,
+   `QS_ANDROID_BETA_SERVICE_ACCOUNT` and `QS_ANDROID_BETA_KEY_ALIAS`
+   on the protected environment. Keep the two signing secrets in Secret Manager, pinned to version 1 by
+   the workflow. Review and update both secret version references together if their contents change.
+4. After the cloud permission and branch-gate checks pass, set the repository variable
+   `QS_ANDROID_BETA_ENABLED` to `true`. Approve the signing job for the first successful `develop` build
+   and verify the staged APK before consenting to tester access. To pause future builds, set the
+   variable to `false` and cancel any running or awaiting-approval Android jobs.
+
 ## PR APKs and Play release
 
 The Android tooling can verify a release APK against its expected package, version code and public signing

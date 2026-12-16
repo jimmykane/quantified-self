@@ -1,0 +1,159 @@
+name: Signed Android beta APK
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  QS_RELEASE_PACKAGE_ID: io.quantifiedself.app
+  QS_RELEASE_FIREBASE_APP_ID: "1:242713487388:android:dcc9364afa0be12c9917d9"
+  QS_RELEASE_SIGNER_SHA256: a47e8d55e3143aa54920c55080d1eb66049b5a65660303a01f6491402176c7b8
+  QS_RELEASE_RECAPTCHA_SITE_KEY: ${{ vars.QS_ANDROID_BETA_RECAPTCHA_SITE_KEY }}
+  QS_ANDROID_BETA_VERSION_BASE: ${{ vars.QS_ANDROID_BETA_VERSION_BASE }}
+
+jobs:
+  build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      apk-sha256: ${{ steps.build.outputs.sha256 }}
+      version-code: ${{ steps.build.outputs.version-code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/android/package-lock.json
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-37.0" "build-tools;37.0.0"'
+      - name: Install pinned dependencies
+        run: |
+          npm ci
+          npm ci --prefix tools/android
+      - name: Build unsigned distribution APK
+        id: build
+        env:
+          FIREBASE_CONFIG: ${{ vars.QS_ANDROID_BETA_FIREBASE_CONFIG }}
+          MAPBOX_TOKEN: ${{ vars.QS_ANDROID_BETA_MAPBOX_PUBLIC_TOKEN }}
+        run: |
+          umask 077
+          build_inputs="$(mktemp -d "$RUNNER_TEMP/qs-android-build.XXXXXX")"
+          trap 'rm -rf "$build_inputs"' EXIT
+          export QS_RELEASE_FIREBASE_CONFIG="$build_inputs/google-services.json"
+          export QS_MOBILE_MAPBOX_TOKEN_FILE="$build_inputs/mapbox-token.ts"
+          QS_RELEASE_VERSION_CODE="$(node --input-type=module -e 'import { hostedAndroidVersionCode } from "./tools/android/android-release.mjs"; console.log(hostedAndroidVersionCode())')"
+          export QS_RELEASE_VERSION_CODE
+          printf '%s\n' "$FIREBASE_CONFIG" > "$QS_RELEASE_FIREBASE_CONFIG"
+          printf 'export const mapboxAccessToken = "%s";\n' "$MAPBOX_TOKEN" > "$QS_MOBILE_MAPBOX_TOKEN_FILE"
+          npm --prefix tools/android run android -- --profile distribution --unsigned
+          apk=android-build/artifacts/distribution-unsigned/quantified-self-distribution-unsigned.apk
+          printf 'sha256=%s\n' "$(sha256sum "$apk" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          printf 'version-code=%s\n' "$QS_RELEASE_VERSION_CODE" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-beta-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: android-build/artifacts/distribution-unsigned/quantified-self-distribution-unsigned.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  sign-and-stage:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: android-beta
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android signing tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "build-tools;37.0.0"'
+      - name: Verify the build attempt and current develop head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_CODE: ${{ needs.build.outputs.version-code }}
+        run: |
+          expected_version="$(node --input-type=module -e 'import { hostedAndroidVersionCode } from "./tools/android/android-release.mjs"; console.log(hostedAndroidVersionCode())')"
+          if [[ "$VERSION_CODE" != "$expected_version" ]]; then
+            echo 'Rerun all jobs to build an APK for this attempt.'
+            exit 1
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: android-beta-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/qs-unsigned
+      - name: Verify the unsigned APK digest
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.apk-sha256 }}
+        run: |
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$RUNNER_TEMP/qs-unsigned/quantified-self-distribution-unsigned.apk" | sha256sum --check
+      - name: Authenticate to Google Cloud
+        id: google
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.QS_ANDROID_BETA_WIF_PROVIDER }}
+          service_account: ${{ vars.QS_ANDROID_BETA_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 900s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Sign, verify, and stage the APK
+        env:
+          CLOUD_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          FIREBASE_CONFIG: ${{ vars.QS_ANDROID_BETA_FIREBASE_CONFIG }}
+          QS_RELEASE_KEY_ALIAS: ${{ vars.QS_ANDROID_BETA_KEY_ALIAS }}
+          QS_RELEASE_VERSION_CODE: ${{ needs.build.outputs.version-code }}
+        run: |
+          umask 077
+          release_dir="$(mktemp -d "$RUNNER_TEMP/qs-android-release.XXXXXX")"
+          trap 'rm -rf "$release_dir"' EXIT
+          test -n "$CLOUD_ACCESS_TOKEN"
+          printf '%s\n' "$CLOUD_ACCESS_TOKEN" > "$release_dir/access-token"
+          export QS_RELEASE_FIREBASE_CONFIG="$release_dir/google-services.json"
+          export QS_RELEASE_KEYSTORE="$release_dir/app-signing.p12"
+          export QS_RELEASE_KEYSTORE_PASSWORD_FILE="$release_dir/store-password"
+          printf '%s\n' "$FIREBASE_CONFIG" > "$QS_RELEASE_FIREBASE_CONFIG"
+          gcloud secrets versions access 1 --project quantified-self-io --access-token-file "$release_dir/access-token" \
+            --secret qs-android-app-signing-p12 --out-file "$QS_RELEASE_KEYSTORE"
+          gcloud secrets versions access 1 --project quantified-self-io --access-token-file "$release_dir/access-token" \
+            --secret qs-android-app-signing-password --out-file "$QS_RELEASE_KEYSTORE_PASSWORD_FILE"
+          signed_apk="$release_dir/quantified-self-android-beta.apk"
+          node --input-type=module - "$RUNNER_TEMP/qs-unsigned/quantified-self-distribution-unsigned.apk" "$signed_apk" <<'JS'
+          import { readReleaseInputs, signReleaseApk } from './tools/android/android-release.mjs';
+          const [unsigned, signed] = process.argv.slice(2);
+          signReleaseApk(unsigned, signed, readReleaseInputs());
+          JS
+          rm "$QS_RELEASE_KEYSTORE" "$QS_RELEASE_KEYSTORE_PASSWORD_FILE"
+          node tools/android/stage-beta-apk.mjs "$signed_apk"
+          printf 'Staged Android beta version **%s** • commit `%s` • APK SHA-256 `%s`\n' \
+            "$QS_RELEASE_VERSION_CODE" "$GITHUB_SHA" "$(sha256sum "$signed_apk" | cut -d ' ' -f 1)" >> "$GITHUB_STEP_SUMMARY"

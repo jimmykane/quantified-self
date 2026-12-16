@@ -25,7 +25,19 @@ function externalFile(name, environment) {
   return file;
 }
 
-export function readReleaseInputs(environment = process.env, { useKeychain = false } = {}) {
+export function hostedAndroidVersionCode(environment = process.env) {
+  const { QS_ANDROID_BETA_VERSION_BASE: base, GITHUB_RUN_NUMBER: run, GITHUB_RUN_ATTEMPT: attempt } = environment;
+  if (!/^(?:0|[1-9][0-9]{0,9})$/.test(base ?? '') || !/^[1-9][0-9]{0,9}$/.test(run ?? '')
+      || !/^[1-9][0-9]?$/.test(attempt ?? '')) {
+    throw new Error('A beta version base, GitHub run number and attempt between 1 and 99 are required.');
+  }
+  // Reserve 100 codes per run so a rebuilt candidate gets a new App Distribution release.
+  const versionCode = Number(base) + (Number(run) - 1) * 100 + Number(attempt);
+  if (versionCode > maxAndroidVersionCode) throw new Error('The hosted beta version code exceeds the Android limit.');
+  return versionCode;
+}
+
+export function readReleaseBuildInputs(environment = process.env) {
   const packageName = environment.QS_RELEASE_PACKAGE_ID;
   const versionCode = Number(environment.QS_RELEASE_VERSION_CODE);
   const signerSha256 = normalizeCertificateFingerprint(environment.QS_RELEASE_SIGNER_SHA256);
@@ -50,17 +62,19 @@ export function readReleaseInputs(environment = process.env, { useKeychain = fal
   } catch {
     throw new Error('QS_RELEASE_FIREBASE_CONFIG must be a Firebase Android SDK JSON file.');
   }
-  const { firebase, googleAndroidSigners } = parseHostedAndroidSdkConfig(sdk, packageName);
+  const { firebase, googleAndroidSigners } = parseHostedAndroidSdkConfig(sdk, packageName, environment.QS_RELEASE_FIREBASE_APP_ID);
+  return { packageName, versionCode, signerSha256, googleAndroidSigners, firebase: { ...firebase, recaptchaSiteKey } };
+}
+
+export function readReleaseInputs(environment = process.env, { useKeychain = false } = {}) {
+  const build = readReleaseBuildInputs(environment);
   const keystore = externalFile('QS_RELEASE_KEYSTORE', environment);
   const storePassword = useKeychain && !environment.QS_RELEASE_KEYSTORE_PASSWORD_FILE
     ? null : externalFile('QS_RELEASE_KEYSTORE_PASSWORD_FILE', environment);
   const keyPassword = environment.QS_RELEASE_KEY_PASSWORD_FILE ? externalFile('QS_RELEASE_KEY_PASSWORD_FILE', environment) : null;
   const alias = environment.QS_RELEASE_KEY_ALIAS;
   if (!alias?.trim()) throw new Error('Set QS_RELEASE_KEY_ALIAS to the app signing key alias.');
-  return {
-    packageName, versionCode, signerSha256, googleAndroidSigners, keystore, storePassword, keyPassword, alias,
-    firebase: { ...firebase, recaptchaSiteKey },
-  };
+  return { ...build, keystore, storePassword, keyPassword, alias };
 }
 
 export function signReleaseApk(unsignedApk, signedApk, release) {

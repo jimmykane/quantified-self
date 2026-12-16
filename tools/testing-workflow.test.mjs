@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { load } from 'js-yaml';
 import { androidArtifactDirectory, androidBuildDirectory } from './android/android-device.mjs';
+import { hostedAndroidVersionCode } from './android/android-release.mjs';
+import { stageBetaApk } from './android/stage-beta-apk.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflow = file => load(readFileSync(resolve(root, '.github/workflows', file), 'utf8'));
@@ -72,6 +74,77 @@ test('Android demo credentials require a new absolute file outside Git checkouts
     assert.equal(result.stdout, '');
   }
   assert.equal(readFileSync(existing, 'utf8'), 'canary');
+});
+
+test('hosted Android beta signs only after develop tests, with a separate protected runner', () => {
+  const beta = workflow('buildAndDeployBeta.yml');
+  const caller = beta.jobs.android;
+  assert.deepEqual(beta.on, { push: { branches: ['develop'] } });
+  assert.equal(caller.needs, 'run-tests');
+  assert.equal(caller.if, "vars.QS_ANDROID_BETA_ENABLED == 'true'");
+  assert.equal(caller.uses, './.github/workflows/android-beta-apk.yml');
+  const android = workflow('android-beta-apk.yml');
+  assert.deepEqual(Object.keys(android.on), ['workflow_call']);
+  const { build, 'sign-and-stage': release } = android.jobs;
+  const developPush = "github.event_name == 'push' && github.ref == 'refs/heads/develop'";
+  assert.equal(build.if, developPush);
+  assert.equal(release.if, developPush);
+  assert.equal(release.environment, 'android-beta');
+  assert.equal(release.needs, 'build');
+  assert.deepEqual(android.permissions, { contents: 'read' });
+  assert.deepEqual(release.permissions, { contents: 'read', 'id-token': 'write' });
+  assert.doesNotMatch(JSON.stringify(build), /id-token|gcloud|secrets\.|google-github-actions/);
+  assert.doesNotMatch(JSON.stringify(release), /npm ci|npm install|gradlew|upload-artifact/);
+  const upload = build.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
+  assert.equal(upload.with.path, androidArtifactDirectory + '/distribution-unsigned/quantified-self-distribution-unsigned.apk');
+  const download = release.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
+  assert.equal(download.with.name, upload.with.name);
+  assert.match(upload.with.name, /github\.run_attempt/);
+  const auth = release.steps.find(step => step.uses?.startsWith('google-github-actions/auth@'));
+  assert.equal(auth.with['create_credentials_file'], false);
+  assert.ok(release.steps.slice(0, release.steps.indexOf(auth)).some(step => step.run?.includes('sha256sum --check')));
+  for (const step of [...build.steps, ...release.steps].filter(step => step.uses)) {
+    assert.match(step.uses, /@[a-f0-9]{40}$/);
+  }
+});
+
+test('hosted APK version codes exceed the activation baseline and identify a fresh run or attempt', () => {
+  const environment = { QS_ANDROID_BETA_VERSION_BASE: '42', GITHUB_RUN_NUMBER: '1', GITHUB_RUN_ATTEMPT: '1' };
+  assert.equal(hostedAndroidVersionCode(environment), 43);
+  assert.equal(hostedAndroidVersionCode({ ...environment, GITHUB_RUN_ATTEMPT: '99' }), 141);
+  assert.equal(hostedAndroidVersionCode({ ...environment, GITHUB_RUN_NUMBER: '2' }), 143);
+  assert.throws(() => hostedAndroidVersionCode({ ...environment, GITHUB_RUN_ATTEMPT: '100' }), /between 1 and 99/);
+  assert.throws(() => hostedAndroidVersionCode({ ...environment, QS_ANDROID_BETA_VERSION_BASE: '' }), /version base/);
+  assert.throws(() => hostedAndroidVersionCode({ ...environment, QS_ANDROID_BETA_VERSION_BASE: '2100000000' }), /Android limit/);
+});
+
+test('App Distribution stages the confirmed APK version without distributing to testers', async () => {
+  const appId = '1:242713487388:android:abc123';
+  const release = 'projects/242713487388/apps/' + appId + '/releases/release1';
+  const operation = { name: release + '/operations/upload1' };
+  const settings = { appId, versionCode: '4', commit: 'a'.repeat(40), accessToken: 'fixture' };
+  const apk = Buffer.from('synthetic apk');
+  const calls = [];
+  const request = async (url, options) => {
+    calls.push({ url, options });
+    const body = calls.length === 1 ? operation : {
+      ...operation, done: true, response: { release: { name: release, buildVersion: '4' } },
+    };
+    return Response.json(body);
+  };
+  await stageBetaApk(apk, settings, { request, wait: async () => {} });
+  assert.deepEqual(calls.map(call => call.options.method ?? 'GET'), ['POST', 'GET', 'PATCH']);
+  assert.equal(calls[0].options.body, apk);
+  assert.equal(calls[0].options.headers['X-Goog-Upload-Protocol'], 'raw');
+  assert.ok(calls[2].url.endsWith('/' + release + '?updateMask=releaseNotes.text'));
+  assert.deepEqual(JSON.parse(calls[2].options.body), {
+    releaseNotes: { text: 'Quantified Self Android beta • ' + settings.commit },
+  });
+
+  calls.length = 0;
+  await assert.rejects(stageBetaApk(apk, { ...settings, versionCode: '5' }, { request, wait: async () => {} }),
+    /did not confirm the uploaded APK version/);
+  assert.equal(calls.length, 2);
 });
 
 const requiredJobs = ['unit_tests', 'functions_tests', 'functions_build', 'functions_entrypoint_isolated', 'frontend_plan', 'frontend_tests', 'rules_tests', 'functions_emulators', 'delivery_plan', 'delivery_emulators'];

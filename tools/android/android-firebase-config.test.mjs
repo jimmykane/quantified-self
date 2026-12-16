@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   hostedFirebaseProjectId, hostedFirebaseProjectNumber, parseHostedAndroidSdkConfig,
 } from './android-firebase-config.mjs';
-import { readReleaseInputs } from './android-release.mjs';
+import { readReleaseBuildInputs, readReleaseInputs } from './android-release.mjs';
 
 const packageName = 'io.quantifiedself.distributionfixture';
 const androidAppId = `1:${hostedFirebaseProjectNumber}:android:abc123`;
@@ -84,6 +84,17 @@ function releaseFixture(t) {
     },
   };
 }
+
+test('unsigned release builds require only public inputs and pin the requested Firebase app', t => {
+  const { environment } = releaseFixture(t);
+  delete environment.QS_RELEASE_KEYSTORE;
+  delete environment.QS_RELEASE_KEYSTORE_PASSWORD_FILE;
+  const build = readReleaseBuildInputs({ ...environment, QS_RELEASE_FIREBASE_APP_ID: androidAppId });
+  assert.equal(build.firebase.androidAppId, androidAppId);
+  assert.equal(build.keystore, undefined);
+  assert.throws(() => readReleaseBuildInputs({ ...environment, QS_RELEASE_FIREBASE_APP_ID: `1:${hostedFirebaseProjectNumber}:android:deadbeef` }),
+    /Android and web Google OAuth clients/);
+});
 
 test('resolves release files from the original npm invocation directory', t => {
   const { folder, environment } = releaseFixture(t);
