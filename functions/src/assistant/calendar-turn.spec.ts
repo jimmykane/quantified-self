@@ -10,6 +10,8 @@ describe('specific Calendar turns', () => {
       .toEqual({ date: '2026-11-27', action: 'list' });
     expect(resolveSimpleCalendarTurn('Mark tomorrow as a Calendar rest day.', now, timeZone))
       .toEqual({ date: '2026-11-28', action: 'mark-rest' });
+    expect(resolveSimpleCalendarTurn('Check my planned workouts for today. Give me feedback on the schedule without making any changes.', now, timeZone))
+      .toEqual({ date: '2026-11-27', action: 'feedback' });
   });
 
   it.each([
@@ -17,6 +19,8 @@ describe('specific Calendar turns', () => {
     'Should I mark tomorrow as a rest day?',
     'Mark tomorrow as a rest day, then send my workout.',
     'Check my planned workouts for today. Then mark the date as a rest day.',
+    'Check my planned workouts for today. Give me feedback on the schedule based on my sleep and readiness.',
+    'Check my planned workouts for today. Review my schedule. Then add a run.',
   ])('leaves mixed, invalid and indirect requests to general routing: %s', prompt => {
     expect(resolveSimpleCalendarTurn(prompt, now, timeZone)).toBeNull();
   });

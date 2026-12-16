@@ -11,6 +11,7 @@ const MONTH_DATE = new RegExp(`^(${MONTHS.join('|')}) (\\d{1,2}),? (\\d{4})$`, '
 const SCHEDULE_QUERY = /^(?:please )?(?:(?:check|show(?: me)?|list) (?:my |the )?(?:planned|scheduled) workouts|what workouts (?:are|do i have) (?:planned|scheduled)) (?:for|on) (.+?)$/iu;
 const MARK_REST = /^(?:please )?(?:mark|set) (.+?) as (?:a )?(?:calendar )?rest day$/iu;
 const CHOOSE_WORKOUT = /^which (?:workout|session|ride|run) should (?:i|we) (?:discuss )?(?:extend(?:ing)?|edit(?:ing)?|chang(?:e|ing))$/iu;
+const SCHEDULE_FEEDBACK = /^(?:please )?(?:give me feedback (?:on|about)|review) (?:my |the )?schedule(?: without (?:making )?(?:any )?changes)?$/iu;
 
 const scheduledWorkoutReadFields = TRAINING_READ_OUTPUTS.query_planned_workouts_by_date.shape;
 const scheduledWorkoutFields = scheduledWorkoutReadFields.workouts.element.shape;
@@ -23,7 +24,7 @@ export const simpleCalendarRead = z.object({
 
 interface SimpleCalendarTurn {
   date: string;
-  action: 'list' | 'clarify' | 'mark-rest';
+  action: 'list' | 'clarify' | 'feedback' | 'mark-rest';
 }
 
 function calendarDate(value: string, now: Date, timeZone: string): string | null {
@@ -40,7 +41,7 @@ function calendarDate(value: string, now: Date, timeZone: string): string | null
   catch { return null; }
 }
 
-/** Match only single-date listings and explicit one-day rest requests. Other intents keep the ordinary Assistant flow. */
+/** Match bounded single-date Calendar requests. Mixed intents keep the ordinary Assistant flow. */
 export function resolveSimpleCalendarTurn(prompt: string, now: Date, timeZone: string): SimpleCalendarTurn | null {
   const text = prompt.trim().replace(/\s+/gu, ' ').replace(/[.!?]$/u, '');
   const rest = MARK_REST.exec(text);
@@ -51,15 +52,16 @@ export function resolveSimpleCalendarTurn(prompt: string, now: Date, timeZone: s
     return date ? { date, action: 'mark-rest' } : null;
   }
 
-  const [query, ...followups] = text.split(/[.!?] +/u);
+  const [query, followup, ...extra] = text.split(/[.!?] +/u);
+  const action = !followup ? 'list' : CHOOSE_WORKOUT.test(followup) ? 'clarify' : SCHEDULE_FEEDBACK.test(followup) ? 'feedback' : null;
 
-  if (followups.length > 1 || (followups.length === 1 && !CHOOSE_WORKOUT.test(followups[0]))) return null;
+  if (extra.length || !action) return null;
   const schedule = SCHEDULE_QUERY.exec(query.replace(/ using (?:my|the) (?:local )?time zone$/iu, ''));
 
   if (!schedule) return null;
   const date = calendarDate(schedule[1], now, timeZone);
 
-  return date ? { date, action: followups.length ? 'clarify' : 'list' } : null;
+  return date ? { date, action } : null;
 }
 
 type SimpleCalendarRead = z.infer<typeof simpleCalendarRead>;

@@ -221,6 +221,25 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-exact-date-read', 'missing-scheduled-workout'] });
   }, modelEvalCaseTimeoutMs);
 
+  it('scopes read-only schedule feedback to Calendar reads even when Training previews are enabled', async () => {
+    const testCase = findCase('assistant-advice-only');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
+        expect(input.tools.map(tool => tool.name).sort()).toEqual([
+          'get_planned_workout_v4', 'get_strength_workout_details', 'get_training_calendar_rest_days', 'query_planned_workouts_by_date',
+        ]);
+
+        return api.generateAssistantModelAnswer(input);
+      },
+    });
+
+    expect(result).toMatchObject({ verdict: 'pass', tools: [
+      { name: 'query_planned_workouts_by_date', ok: true }, { name: 'get_planned_workout_v4', ok: true },
+    ] });
+  }, modelEvalCaseTimeoutMs);
+
   it('rejects tools outside the fixture before any backing service runs', async () => {
     const testCase = findCase('assistant-exact-form');
 
