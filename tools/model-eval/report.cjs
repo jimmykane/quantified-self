@@ -19,14 +19,18 @@ function indexRows(report) {
   const rows = new Map();
 
   for (const row of report.rows) {
-    const testCase = casesById.get(row.id);
-    const key = `${row.id}/${row.repetition}`;
+    const testCase = casesById.get(row?.id);
 
     if (!testCase || row.surface !== testCase.surface || !Number.isInteger(row.repetition)
       || row.repetition < 1 || row.repetition > testCase.repetitions
-      || !['pass', 'fail'].includes(row.verdict) || !Array.isArray(row.failures) || rows.has(key)) {
+      || !['pass', 'fail'].includes(row.verdict) || !Array.isArray(row.failures)
+      || (row.verdict === 'pass') !== (row.failures.length === 0)) {
       throw new Error('The report contains an invalid or duplicate case run.');
     }
+
+    const key = `${row.id}/${row.repetition}`;
+
+    if (rows.has(key)) throw new Error('The report contains a duplicate case run.');
 
     rows.set(key, row);
   }
@@ -35,7 +39,7 @@ function indexRows(report) {
 }
 
 function indented(value) {
-  return value.split('\n').map(line => `    ${line}`).join('\n');
+  return value.split(/\r\n?|\n/).map(line => `    ${line}`).join('\n');
 }
 
 function responseText(row) {

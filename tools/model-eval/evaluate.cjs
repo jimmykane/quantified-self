@@ -275,6 +275,8 @@ function assistantChecks(testCase, output, stats) {
   const successful = stats.tools.filter(call => call.ok);
   const previews = stats.tools.filter(call => call.name.startsWith('preview_'));
 
+  if (stats.modelRounds === 0) failures.push('missing-model-call');
+
   if (testCase.metric && !successful.some(call => call.name === 'get_training_metric' && call.args.metricKind === testCase.metric.kind)) {
     failures.push('missing-expected-metric');
   }
