@@ -104,9 +104,20 @@ export function validateDayWorkoutSuggestion(value: unknown, controls: DayWorkou
     }
   }
   const analysis = analyzeWorkoutStructureV1(structure);
-  if (controls.timing === 'strict' && (typeof controls.minutes !== 'number' || analysis.summary.duration.completeExactSeconds === null
-    || analysis.summary.duration.completeExactSeconds > controls.minutes * 60)) throw new DayWorkoutSuggestionValidationError('The full prescription exceeds the strict time budget.');
   const exactSeconds = analysis.summary.duration.completeExactSeconds;
+
+  if (controls.timing === 'strict') {
+    if (controls.minutes === undefined || exactSeconds === null) {
+      throw new DayWorkoutSuggestionValidationError('Strict timing requires the full prescription to have a known timed duration.');
+    }
+
+    const maximumSeconds = controls.minutes * 60;
+
+    if (exactSeconds > maximumSeconds) {
+      throw new DayWorkoutSuggestionValidationError(
+        `The full prescription exceeds the strict time budget. Its total was ${exactSeconds} seconds with repeats expanded. Use at most ${maximumSeconds} seconds including every warm-up, recovery and cooldown.`);
+    }
+  }
   if (controls.durationMode === 'auto' && ((!strength && exactSeconds === null)
     || exactSeconds !== null && (exactSeconds < 300 || exactSeconds > 14400))) {
     throw new DayWorkoutSuggestionValidationError('Auto duration requires a full timed workout between 5 and 240 minutes.');
