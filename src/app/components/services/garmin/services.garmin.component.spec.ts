@@ -94,6 +94,8 @@ describe('ServicesGarminComponent', () => {
         expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith(['services'], {
             queryParams: {serviceName: component.serviceName, setup: 'analyze'}, queryParamsHandling: '', replaceUrl: true });
         expect(component.forceConnected).toBe(approved);
+        expect(TestBed.inject(LoggerService).error).not.toHaveBeenCalled();
+        expect(haptics.error).toHaveBeenCalledTimes(approved ? 0 : 1);
         expect(mockAnalyticsService.logAnalyzeSetup).toHaveBeenCalledTimes(approved ? 0 : 1);
         expect(mockUserService.requestAndSetCurrentUserGarminAPIAccessToken).toHaveBeenCalledTimes(approved ? 1 : 0);
     });

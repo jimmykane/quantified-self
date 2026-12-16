@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import type { ParamMap } from '@angular/router';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { historyRangeOptions, type ConnectionHistoryRangePreset } from '@shared/connection-history';
+import { membershipPriceId } from '../helpers/membership-selection.helper';
 import { AppWindowService } from './app.window.service';
 import { AuthSessionCleanupService } from './auth-session-cleanup.service';
 
@@ -19,6 +20,7 @@ interface AnalyzeSetup {
   expires: number;
   stage: typeof stages[number];
   provider?: ServiceNames;
+  priceId?: string;
   history?: boolean;
   range?: ConnectionHistoryRangePreset;
 }
@@ -97,7 +99,7 @@ export class AnalyzeSetupService {
           .some(option => option.value === current.range)))) {
         const { uid, stage, provider, expires, history, range } = current;
 
-        return { uid, stage, provider, expires, history, range };
+        return { uid, stage, provider, expires, history, range, priceId: membershipPriceId(current.priceId) ?? undefined };
       }
     } catch { /* Storage can be blocked or unavailable during server rendering. */ }
 

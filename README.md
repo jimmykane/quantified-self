@@ -187,7 +187,7 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Frontend lint | `npm run lint` | Angular ESLint |
 | [Anti-slop](docs/ci-testing.md#anti-slop-checks) | `npm run lint:anti-slop` | New and changed JavaScript and TypeScript across the repository, plus the full developer portal |
 | Firestore and Storage Rules tests | `npm run test:rules` | Uses the isolated `demo-test` emulator project |
-| Local browser smoke | `npm run test:e2e:web` | [Synthetic sign-in, GPX upload, and tag persistence](docs/ci-testing.md#local-browser-smoke) |
+| Local browser smoke | `npm run test:e2e:web` | [Analyze setup, synthetic sign-in, GPX upload, and tag persistence](docs/ci-testing.md#local-browser-smoke) |
 | Frontend build | `npm run build` | Compiles with authenticated public Firestore snapshots |
 | Production build | `npm run build-production` | Compiles and verifies Hosting output with authenticated public Firestore snapshots |
 | Functions tests | `npm --prefix functions test` | One-shot unit suite; registered emulator files run separately |

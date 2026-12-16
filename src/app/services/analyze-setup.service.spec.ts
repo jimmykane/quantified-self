@@ -32,7 +32,8 @@ describe('Analyze setup navigation', () => {
     setup.begin('account');
     expect(setup.checkoutReturn('account', bare)).toBeNull();
     setup.select('account', ServiceNames.SuuntoApp);
-    setup.update('account', { stage: 'checkout' });
+    setup.update('account', { stage: 'checkout', priceId: 'price_Year' });
+    expect(setup.checkoutReturn('account', bare)?.priceId).toBe('price_Year');
     expect(setup.checkoutReturn('other', bare)).toBeNull();
     expect(setup.checkoutReturn('account', bare)?.provider).toBe(ServiceNames.SuuntoApp);
 
@@ -48,10 +49,10 @@ describe('Analyze setup navigation', () => {
   it('keeps preferences over a refresh and clears them on account switch', async () => {
     const setup = TestBed.inject(AnalyzeSetupService);
     setup.begin('account');
-    setup.update('account', { stage: 'authorizing', history: false, range: '90_days', provider: ServiceNames.GarminAPI });
+    setup.update('account', { stage: 'authorizing', priceId: 'price_Year', history: false, range: '90_days', provider: ServiceNames.GarminAPI });
     TestBed.resetTestingModule();
     const restored = TestBed.inject(AnalyzeSetupService);
-    expect(restored.forOwner('account')).toMatchObject({ stage: 'authorizing', history: false, range: '90_days' });
+    expect(restored.forOwner('account')).toMatchObject({ stage: 'authorizing', priceId: 'price_Year', history: false, range: '90_days' });
     await TestBed.inject(AuthSessionCleanupService).run('account_switch');
     expect(restored.forOwner('account')).toBeNull();
     expect(sessionStorage.getItem('qs.analyze-setup.v1')).toBeNull();

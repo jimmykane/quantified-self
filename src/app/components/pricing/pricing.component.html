@@ -1,5 +1,5 @@
 @if (!isLoadingRole && guided(); as setup) {
-<app-analyze-setup [user]="setup.user" [provider]="setup.provider" [choosing]="setup.choosing && currentRole !== 'pro'"
+<app-analyze-setup [user]="setup.user" [pro]="currentRole === 'pro'" [provider]="setup.provider" [choosing]="setup.choosing && currentRole !== 'pro'"
   [busy]="isLoading" (providerChange)="analyzeSetup.select(setup.user.uid, $event)">
   @if (currentRole === 'pro') {
     <a mat-flat-button routerLink="/services" [queryParams]="{ setup: 'analyze', serviceName: setup.provider }"
@@ -11,11 +11,12 @@
     @if (setup.choosing) {
       @if (guidedPrices$ | async; as choices) {
         @if (choices.length) {
-          <p>@if (choices[0].trial) { {{ choices[0].trial }} days free with Pro. } Payment method required.
-            @for (choice of choices; track choice.price.id) {
-              {{ choice.price.unit_amount / 100 | currency: choice.price.currency.toUpperCase() }} / {{ getPriceIntervalLabel(choice.price) }}@if (!$last) { or }
-            }
-          </p>
+          <p>Payment method required.</p>
+          @for (choice of choices; track choice.price.id) {
+            <p>{{ choice.price.unit_amount / 100 | currency: choice.price.currency.toUpperCase() }} / {{ getPriceIntervalLabel(choice.price) }}
+              @if (choice.trial) { after {{ choice.trial }} days free }
+            </p>
+          }
         }
       }
     } @else if (guidedPrices$ | async; as choices) {

@@ -177,6 +177,14 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         .every(key => this.route.snapshot.queryParamMap.get(key) === callbackParams.get(key));
       this.isConnecting = true;
       try {
+        // An explicit refusal ends this attempt before token exchange. The finally block still clears the callback.
+        if (this.guidedSetup && callbackParams.get('error') === 'access_denied') {
+          this.snackBar.open('Access was declined. Pro is still active. Try again or choose another service.',
+            undefined, { duration: 10000 });
+          this.hapticsService.error();
+
+          return;
+        }
         const completion = await this.requestAndSetToken(callbackParams);
         if (!isCurrentView()) return;
         if (
@@ -232,9 +240,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
           .join(' ');
         let message: string;
 
-        if (this.guidedSetup && callbackParams.get('error') === 'access_denied') {
-          message = 'Access was declined. Pro is still active. Try again or choose another service.';
-        } else if (status === 502 || code === 'functions/unavailable' || code === 'unavailable') {
+        if (status === 502 || code === 'functions/unavailable' || code === 'unavailable') {
           const partnerName = this.getPartnerDisplayName();
           message = `${partnerName} is temporarily unavailable. Please try again later.`;
         } else if (

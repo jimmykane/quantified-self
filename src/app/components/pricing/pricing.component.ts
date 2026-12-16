@@ -242,12 +242,17 @@ export class PricingComponent implements OnInit, OnDestroy {
             map(products => products.filter(product => product.active && (product.metadata?.role ?? product.role) === 'pro')
                 .flatMap(product => (product.prices ?? []).filter(price => price.active && Number.isSafeInteger(price.unit_amount)
                     && price.unit_amount > 0 && membershipPriceId(price.id)
-                    && price.type === 'recurring' && price.recurring).map(price => ({
+                    && this.getRecurringCadence(price)).map(price => ({
                         price, trial: this.getEligibleTrialDays(product, price),
                         savings: this.getYearlySavingsLabel(product, price),
-                    })))
-                .sort((a, b) => Number(b.price.recurring.interval === 'month') - Number(a.price.recurring.interval === 'month'))),
-            tap(prices => { if (prices.length) this.onPricesShown(); }),
+                    })))),
+            tap(prices => {
+                const owner = this.guided()?.user.uid;
+                const preferred = this.billingChoice() ?? this.analyzeSetup.forOwner(owner)?.priceId;
+                this.billingChoice.set(prices.some(item => item.price.id === preferred) ? preferred : null);
+
+                if (prices.length) this.onPricesShown();
+            }),
             catchError(() => of([])),
         );
 
@@ -545,7 +550,7 @@ export class PricingComponent implements OnInit, OnDestroy {
             return null;
         }
 
-        if (!price.recurring) {
+        if (price.type === 'one_time' || (!price.recurring && !this.getRecurringCadence(price))) {
             return null;
         }
 
@@ -625,7 +630,7 @@ export class PricingComponent implements OnInit, OnDestroy {
             const resume = this.isOnboarding ? safeOnboardingResumeUrl(this.onboardingResumeUrl) : null;
             const guided = this.guided();
 
-            if (guided) this.analyzeSetup.update(guided.user.uid, { stage: 'checkout' });
+            if (guided) this.analyzeSetup.update(guided.user.uid, { stage: 'checkout', priceId });
             else if (this.analyzeSetup.forOwner(userWithRequiredPolicies.uid)) this.analyzeSetup.clear();
             const successUrl = resume
                 ? `${this.windowService.currentDomain}/payment/success?onboarding=${encodeURIComponent(resume)}`

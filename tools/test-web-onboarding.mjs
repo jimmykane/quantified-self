@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import { deleteApp, initializeApp } from 'firebase-admin/app';
+import { waitFor } from './angular-browser-test.mjs';
+import { buildDemoGpx, demoAddress, demoIdToken, demoProject, fetchDemoJson } from './android/demo-fixtures.mjs';
+
+// Fixed synthetic IDs exercise opposite sides of the production assignment without a test override.
+export async function runAnalyzeJourneys(runBrowser) {
+  assert.equal(process.env.GCLOUD_PROJECT, demoProject);
+  assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, demoAddress('auth'));
+  assert.equal(process.env.FIRESTORE_EMULATOR_HOST, demoAddress('firestore'));
+  const app = initializeApp({ projectId: demoProject }, 'analyze-demo');
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+  try {
+    const batch = db.batch();
+    batch.set(db.doc('configuration/stripeBilling'), { requestsEnabled: true });
+    batch.set(db.doc('configuration/billingTrials'), { revision: 1, proTrialDays: null, basicTrialDays: null });
+    batch.set(db.doc('products/pro'), { active: true, name: 'Pro', metadata: { firebaseRole: 'pro' } });
+
+    for (const [id, trialDays, cadence] of [['price_Month', 7, { interval: 'month', unit_amount: 299 }],
+      ['price_Year', 14, { recurring: { interval: 'year' }, unit_amount: 2999 }]]) {
+      batch.set(db.doc('products/pro/prices/' + id), { active: true, type: 'recurring', currency: 'eur', metadata: { trial_days: String(trialDays) }, ...cadence });
+      batch.set(db.doc('stripeBillingPrices/' + id), { product: 'pro', active: true, mode: 'subscription', trialDays });
+    }
+
+    await batch.commit();
+
+    for (const userId of ['demo-onboarding-1', 'demo-onboarding-3']) {
+      const account = { userId, email: userId + '@example.test', password: 'Local-' + randomUUID() };
+      await auth.createUser({ uid: userId, email: account.email, password: account.password, emailVerified: true });
+      await db.doc('users/' + userId).set({ displayName: 'Demo Athlete', email: account.email, onboardingCompleted: false });
+      await runBrowser(account, { auth, db, providerFirst: userId === 'demo-onboarding-1' });
+    }
+  } finally {
+    await deleteApp(app);
+  }
+}
+
+async function uploadRecording(account, name, start) {
+  const credential = await demoIdToken(account);
+
+  const result = await fetchDemoJson('functions', '/' + demoProject + '/europe-west2/uploadActivity', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + credential, 'Content-Type': 'application/octet-stream',
+      'X-File-Extension': 'gpx', 'X-Original-Filename': name + '.gpx',
+    },
+    body: buildDemoGpx(start),
+  });
+
+  assert.ok(result.eventId);
+
+  return '/user/' + account.userId + '/event/' + result.eventId;
+}
+
+export async function checkAnalyzeJourney({ account, auth, db, providerFirst, url, click, awaitUi, visibleText, evaluate, send, signal }) {
+  const uid = account.userId;
+  const provider = 'app-analyze-setup button[aria-label="Choose Garmin"]';
+  const trial = 'app-analyze-setup button.qs-mat-primary';
+  const connect = 'app-services-garmin button.qs-mat-primary';
+  await click('mat-radio-button[value=analyze] input', 'Analyze my training');
+  await click('.onboarding-actions button.qs-mat-primary', 'Continue');
+  await awaitUi(`(() => {
+    const required = [...document.querySelectorAll('.onboarding-form input[type=checkbox][required]')];
+    if (!required.length) return false;
+    for (const box of required) if (!box.checked) box.click();
+    return true;
+  })()`, 'the required policies');
+  await click('.onboarding-form button[type=submit]', 'Save policies');
+  await awaitUi('location.pathname === "/subscriptions" && document.querySelector("app-analyze-setup") !== null', 'guided setup');
+  const profile = await db.doc('users/' + uid).get();
+  assert.equal(profile.get('onboardingCompleted'), true);
+  const legal = await db.doc('users/' + uid + '/legal/agreements').get();
+  assert.equal(legal.get('acceptedTos'), true);
+  assert.notEqual(legal.get('acceptedTrackingPolicy'), true);
+
+  if (providerFirst) {
+    await awaitUi(visibleText('app-analyze-setup p', 'after 7 days free'), 'monthly offer before choosing a service');
+    await awaitUi(visibleText('app-analyze-setup p', 'after 14 days free'), 'annual offer before choosing a service');
+    await click(provider, 'Garmin before checkout');
+  } else {
+    await awaitUi('!document.querySelector("app-analyze-setup .choices")', 'no provider step before checkout');
+  }
+
+  async function checkout(cancel) {
+    const days = providerFirst ? 14 : 7;
+    await awaitUi('document.querySelectorAll("app-analyze-setup mat-radio-button").length === 2', 'both billing periods');
+
+    if (cancel) await click('app-analyze-setup mat-radio-button:last-child input', 'annual plan');
+
+    if (providerFirst) {
+      await awaitUi('document.querySelector("app-analyze-setup mat-radio-button:last-child input")?.checked',
+        'annual plan remaining selected across cancellation');
+    }
+
+    await awaitUi(visibleText(trial, 'Start ' + days + '-day free trial'), 'live trial terms');
+    await click(trial, 'trial checkout');
+    const pending = db.collection('customers/' + uid + '/checkout_sessions');
+
+    const session = await waitFor(async () => (await pending.get()).docs.find(item => !item.get('url')),
+      'a checkout request accepted by Firestore Rules', 30000, signal);
+
+    const data = session.data();
+    assert.equal(data.price, providerFirst ? 'price_Year' : 'price_Month');
+    assert.equal(data.trial_period_days, days);
+    assert.equal(data.trial_policy_revision, 1);
+    assert.equal(data.success_url, new URL('payment/success?setup=analyze', url).href);
+    assert.equal(data.cancel_url, new URL('subscriptions?setup=analyze', url).href);
+    // Stand in for the external checkout response only. Let the app handle the actual redirect and claim refresh.
+
+    if (!cancel) await auth.setCustomUserClaims(uid, { stripeRole: 'pro' });
+    await session.ref.update({ url: cancel ? data.cancel_url : data.success_url, status: 'ready' });
+  }
+
+  if (providerFirst) {
+    await checkout(true);
+    await awaitUi(visibleText('app-analyze-setup', 'Checkout closed'), 'the checkout cancellation');
+    await awaitUi(visibleText('#setup-title', 'Garmin'), 'remembered provider');
+  }
+
+  await checkout(false);
+  await awaitUi('location.pathname === "/services" && document.querySelector("app-analyze-setup") !== null',
+    'automatic return to Connections', 35000);
+
+  if (!providerFirst) await click(provider, 'Garmin after checkout');
+  await awaitUi(visibleText('app-connection-history-option', '1 year'), 'one year of history');
+  await click(connect, 'Garmin connection');
+  const authorization = db.doc('demoAuthorizations/' + uid);
+
+  // The callable can cold-start before the browser ever leaves Connections.
+  await waitFor(async () => (await authorization.get()).get('declined') === providerFirst,
+    'the first Garmin authorization response', 35000, signal);
+
+  if (providerFirst) {
+    await awaitUi(visibleText('mat-snack-bar-container', 'Access was declined'), 'provider denial');
+    await click(connect, 'retrying after denial');
+  }
+
+  await awaitUi(visibleText('app-first-workout', 'Waiting for your first activity'), 'waiting for a recording', 30000);
+  assert.equal((await authorization.get()).get('declined'), false);
+  assert.equal((await db.doc('users/' + uid + '/meta/Garmin API').get()).get('connectionState'), 'connected');
+  await awaitUi('location.search.includes("setup=analyze") && !/[?&](code|state|error|connect)=/.test(location.search)', 'clean return URL');
+  await click('app-first-workout button[aria-expanded]', 'sample workout');
+  await awaitUi(visibleText('app-first-workout h2', 'Sample workout'), 'clearly labelled sample');
+  const now = Date.now();
+  const newest = await uploadRecording(account, 'Latest run', now - 3600000);
+  const rows = 'app-first-workout app-calendar-activity-row a';
+  await awaitUi(visibleText(rows, 'Latest run'), 'live replacement by the uploaded GPX', 30000);
+  await awaitUi('!document.querySelector("app-first-workout app-public-feature-preview")', 'sample removal');
+  const older = await uploadRecording(account, 'Earlier run', now - 86400000);
+  const paths = JSON.stringify([newest, older]);
+  const inOrder = `JSON.stringify([...document.querySelectorAll(${JSON.stringify(rows)})].map(a => a.pathname)) === ${JSON.stringify(paths)}`;
+  await awaitUi(inOrder, 'recordings in workout order after a late import');
+  const beforeReload = await evaluate('performance.timeOrigin');
+  await send('Page.reload', { ignoreCache: true });
+  await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${inOrder})`, 'guided setup restored after a reload');
+  await click(rows, 'the most recent recording');
+  await awaitUi('location.pathname === ' + JSON.stringify(newest), 'owner activity details');
+  await awaitUi(visibleText('button[aria-label="Add activity tags"]', ''), 'loaded activity controls');
+  console.log('Verified Analyze ' + (providerFirst ? 'provider first' : 'plan first') + ' through opening the newest GPX.');
+}
