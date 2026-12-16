@@ -17,6 +17,9 @@ const { runCase } = evaluator;
 
 type EvalCase = typeof cases[number];
 
+// Each integration case initializes a production MCP session and projects its tool schemas.
+const modelEvalCaseTimeoutMs = 30_000;
+
 function findCase(id: string) {
   const testCase = cases.find(entry => entry.id === id);
 
@@ -88,7 +91,7 @@ describe('offline model evaluation', () => {
     if (['workout-waits-for-sleep', 'workout-existing-coverage', 'workout-authored-rest'].includes(testCase.id)) {
       expect(result).toMatchObject({ workoutAttempts: 0, review: 'not-applicable' });
     }
-  }, 15_000);
+  }, modelEvalCaseTimeoutMs);
 
   it('counts SDK generations and retains the actual fixture evidence', async () => {
     const testCase = findCase('assistant-exact-form');
@@ -104,7 +107,18 @@ describe('offline model evaluation', () => {
       ],
     });
     expect(api.assistantGenkit.generate).toBe(original);
-  }, 15_000);
+  }, modelEvalCaseTimeoutMs);
+
+  it('fails an Assistant response when the runtime bypasses the recorded SDK instance', async () => {
+    const testCase = findCase('assistant-exact-form');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, assistantGenkit: { ...api.assistantGenkit },
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-model-call'], modelRounds: 0 });
+  }, modelEvalCaseTimeoutMs);
 
   it('provides a schema-valid above-range HRV observation', async () => {
     const testCase = findCase('workout-above-range-hrv');
@@ -152,13 +166,15 @@ describe('offline model evaluation', () => {
     });
 
     expect(result).toMatchObject({ verdict: 'fail', failures: ['wrong-metric-value-or-unit'] });
-  });
+  }, modelEvalCaseTimeoutMs);
 
   it('fails a schedule lookup on the UTC date instead of the local date', async () => {
     const testCase = findCase('assistant-timezone-boundary');
+    const api = offlineApi(testCase);
 
     const result = await runCase(testCase, {
-      ...offlineApi(testCase), generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) => {
+        await api.assistantGenkit.generate();
         await input.tools.find(tool => tool.name === 'query_planned_workouts_by_date')!
           .execute({ startDate: '2026-11-26', endDate: '2026-11-26' });
 
@@ -167,7 +183,7 @@ describe('offline model evaluation', () => {
     });
 
     expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-exact-date-read'] });
-  });
+  }, modelEvalCaseTimeoutMs);
 
   it('rejects tools outside the fixture before any backing service runs', async () => {
     const testCase = findCase('assistant-exact-form');
@@ -182,7 +198,7 @@ describe('offline model evaluation', () => {
 
     expect(result.failures).toContain('unexpected-tool');
     expect(result.tools).toEqual([{ name: 'get_daily_report', args: { timeZone: testCase.timeZone }, ok: false }]);
-  });
+  }, modelEvalCaseTimeoutMs);
 
   it('keeps the revisions out of the blind comparison and records regressions in the key', async () => {
     const testCase = findCase('workout-waits-for-sleep');
@@ -192,12 +208,14 @@ describe('offline model evaluation', () => {
       fixtureDigest: reporter.fixtureDigest, evaluationDigest: reporter.evaluationDigest, rows: [{ ...result, repetition: 1 }] };
 
     const candidate = { ...baseline, revision: 'b'.repeat(40), rows: [
-      { ...baseline.rows[0], verdict: 'fail', failures: ['unexpected-workout-state'] },
+      { ...baseline.rows[0], verdict: 'fail', failures: ['unexpected-workout-state'],
+        output: { state: 'failed\r## Untrusted heading\r\nStill output' } },
     ] };
 
     const comparison = reporter.compareReports(baseline, candidate, () => 1);
     expect(comparison.markdown).not.toContain(baseline.revision);
     expect(comparison.markdown).not.toContain(candidate.revision);
+    expect(comparison.markdown).toContain('\n    ## Untrusted heading\n    Still output');
     expect(comparison.answerKey).toMatchObject({
       regressions: ['workout-waits-for-sleep/1'],
       cases: [{ baselineResponse: 'B', candidateFailures: ['unexpected-workout-state'] }],
@@ -205,5 +223,8 @@ describe('offline model evaluation', () => {
     expect(() => reporter.compareReports(baseline, { ...candidate, fixtureDigest: 'different' })).toThrow(/fixture catalog/);
     expect(() => reporter.compareReports(baseline, { ...candidate, evaluationDigest: 'different' })).toThrow(/evaluator/);
     expect(() => reporter.compareReports(baseline, { ...candidate, rows: [...candidate.rows, ...candidate.rows] })).toThrow(/duplicate/);
+    expect(() => reporter.compareReports(baseline, { ...candidate, rows: [
+      { ...candidate.rows[0], verdict: 'pass' },
+    ] })).toThrow(/invalid/);
   });
 });

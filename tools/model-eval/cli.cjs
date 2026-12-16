@@ -10,6 +10,7 @@ const { runCase } = require('./evaluate.cjs');
 const { compareReports, evaluationDigest, fixtureDigest } = require('./report.cjs');
 
 const runnerCheckout = resolve(__dirname, '../..');
+const geminiKeyVariables = ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_API_KEY'];
 
 function git(checkout, args) {
   return execFileSync('git', args, { cwd: checkout, encoding: 'utf8' }).trim();
@@ -114,7 +115,7 @@ async function run(args) {
 
   const buildEnvironment = { ...process.env };
 
-  for (const key of ['QS_EVAL_GEMINI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY']) delete buildEnvironment[key];
+  for (const key of ['QS_EVAL_GEMINI_API_KEY', ...geminiKeyVariables]) delete buildEnvironment[key];
   execFileSync('npm', ['--prefix', 'functions', 'run', 'build'], {
     cwd: checkout, env: buildEnvironment, stdio: ['ignore', 2, 2],
   });
@@ -123,9 +124,8 @@ async function run(args) {
     throw new Error('The source checkout changed during the build.');
   }
 
-  process.env.GEMINI_API_KEY = developmentKey;
-  // Give the SDK the same evaluation key regardless of environment precedence.
-  process.env.GOOGLE_API_KEY = developmentKey;
+  for (const key of geminiKeyVariables) process.env[key] = developmentKey;
+
   const api = loadApi(checkout);
   const startedAt = new Date().toISOString();
   const rows = [];
