@@ -194,10 +194,11 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
             preparedUpload.extension,
             originalFilename,
           );
-          await this.calculateRemainingUploads();
-
           this.logger.log('[UploadActivitiesComponent] Uploaded event', uploadResult.eventId);
           resolve({ eventId: uploadResult.eventId });
+          void this.calculateRemainingUploads().catch(error => {
+            this.logger.warn('[UploadActivitiesComponent] Could not refresh the upload allowance', error);
+          });
         } catch (error: unknown) {
           if (this.isAccountDeletionUploadError(error)) {
             await this.clearDeletedAccountSession(uploadUserID);

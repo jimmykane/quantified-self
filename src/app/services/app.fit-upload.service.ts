@@ -2,8 +2,8 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { mobilePocPorts, mobilePocProject } from 'app/firebase/local-emulator-profile';
 import { FirebaseApp } from 'app/firebase/app';
 import { Auth, type FirebaseUserType } from 'app/firebase/auth';
-import { doc, docData, Firestore } from 'app/firebase/firestore';
-import { combineLatest, filter, firstValueFrom, fromEvent, map, NEVER, Observable, takeUntil, timeout } from 'rxjs';
+import { doc, docData, type DocumentData, Firestore } from 'app/firebase/firestore';
+import { combineLatest, filter, firstValueFrom, fromEvent, NEVER, Observable, takeUntil, timeout } from 'rxjs';
 import { isSupportedActivityFileBaseExtension } from '@shared/activity-file-formats';
 import { FUNCTIONS_MANIFEST } from '@shared/functions-manifest';
 import { AppCheckReadinessService } from './app-check-readiness.service';
@@ -19,7 +19,7 @@ export interface UploadActivityFromFitResponse {
     uploadCountAfterWrite?: number | null;
 }
 
-type ManualUploadDocuments = { eventExists: boolean; hasManualUploadReceipt: boolean };
+type ManualUploadDocuments = [event: DocumentData | undefined, receipt: DocumentData | undefined];
 
 export const OBSERVE_MANUAL_UPLOAD = new InjectionToken<(uid: string, eventId: string) => Observable<ManualUploadDocuments>>(
     'Observe server-confirmed manual upload documents',
@@ -35,10 +35,7 @@ export const OBSERVE_MANUAL_UPLOAD = new InjectionToken<(uid: string, eventId: s
                 return combineLatest([
                     docData(event, { waitForServer: true }),
                     docData(receipt, { waitForServer: true }),
-                ]).pipe(map(([saved, origin]) => ({
-                    eventExists: !!saved,
-                    hasManualUploadReceipt: origin?.['kind'] === 'manualUpload',
-                })));
+                ]);
             };
         },
     },
@@ -86,6 +83,7 @@ export class AppFitUploadService {
     private app = inject(FirebaseApp);
     private auth = inject(Auth);
     private observeManualUpload = inject(OBSERVE_MANUAL_UPLOAD);
+    private browser = inject(BrowserCompatibilityService);
     private appCheckReadiness = inject(AppCheckReadinessService);
 
     async uploadActivityFile(
@@ -154,12 +152,16 @@ export class AppFitUploadService {
         const config = FUNCTIONS_MANIFEST.uploadActivity;
         const functionURL = this.resolveUploadFunctionUrl(config.region, config.name, projectID);
 
+        const attemptId = this.browser.createRandomUUID();
         const headers = new Headers({
             'Authorization': `Bearer ${idToken}`,
             'X-File-Extension': normalizedExtension,
             'Content-Type': 'application/octet-stream',
         });
+
         if (appCheckToken) headers.set('X-Firebase-AppCheck', appCheckToken);
+
+        if (attemptId) headers.set('X-Upload-Attempt-Id', attemptId);
 
         const trimmedOriginalFilename = originalFilename?.trim();
         if (trimmedOriginalFilename) {
@@ -171,7 +173,10 @@ export class AppFitUploadService {
 
         const recover = async (failure: Error): Promise<UploadActivityFromFitResponse> => {
             throwIfExpired();
-            const eventId = await this.confirmSavedUpload(fileBytes, normalizedExtension, owner, signal);
+
+            if (!attemptId) throw failure;
+
+            const eventId = await this.confirmSavedUpload(fileBytes, normalizedExtension, owner, attemptId, signal);
             throwIfExpired();
 
             if (eventId) return { eventId };
@@ -187,7 +192,6 @@ export class AppFitUploadService {
             throw error;
         }
 
-
         const payload: unknown = await response.json().catch(() => null);
         const data = payload instanceof Object ? payload : null;
         throwIfExpired();
@@ -202,7 +206,7 @@ export class AppFitUploadService {
         }
 
         const reportedId = data && 'eventId' in data ? data.eventId : null;
-        const eventId = String(reportedId ?? '');
+        const eventId = String(reportedId ?? '').trim();
 
         if (eventId && eventId === reportedId) return { ...data, eventId };
 
@@ -217,6 +221,7 @@ export class AppFitUploadService {
         fileBytes: ArrayBuffer,
         extension: string,
         owner: FirebaseUserType,
+        attemptId: string,
         signal?: AbortSignal,
     ): Promise<string | null> {
         const current = () => this.auth.currentUser === owner && !signal?.aborted;
@@ -240,8 +245,10 @@ export class AppFitUploadService {
 
             if (!eventId || !current()) return null;
 
+            // Repeat uploads share the event ID. Only this POST's receipt confirms its write.
             const confirmed = await firstValueFrom(this.observeManualUpload(owner.uid, eventId).pipe(
-                filter(documents => documents.eventExists && documents.hasManualUploadReceipt),
+                filter(([saved, origin]) => !!saved && origin?.['kind'] === 'manualUpload'
+                    && origin['version'] === 1 && origin['attemptId'] === attemptId),
                 timeout({ first: AppFitUploadService.CONFIRMATION_TIMEOUT_MS }),
                 takeUntil(signal ? fromEvent(signal, 'abort') : NEVER),
             ), { defaultValue: null });
