@@ -726,15 +726,8 @@ Check phone-width wrapping and bounded scrolling in light and dark themes with t
 
 ## Dashboard unit setup
 
-The Dashboard Default units prompt uses `appSettings.unitSetupCompleted === false` and is owner-only, including
-empty dashboards. New-account defaults set this flag; legacy accounts without it are not re-prompted. The browser
-region suggests the initial preset. Apply saves the preset and the completion flag in one settings merge while
-preserving weight, week start, and other app settings. The prompt has no skip/dismiss action; it remains until
-Apply succeeds or changed unit preferences are saved in Settings. Busy view models update before awaiting a write; repeat
-actions, preset changes, and Advanced settings navigation are blocked until it settles. Failed writes leave setup
-incomplete and keep an inline retryable error. A late result cannot update a different signed-in account.
-Successful saves publish a fresh User input while retaining its prototype so dashboard display inputs refresh.
-Advanced settings still opens `/settings?section=units`; saving changed unit preferences there completes setup.
+The [preferences invitation](#shared-first-use-preferences) belongs to the account owner's Dashboard,
+including the empty state. Saving changed unit preferences in Settings also completes setup.
 
 ## Recorded swim distance units
 
@@ -2387,11 +2380,9 @@ shared `AppUserService.user$` stream. There is no additional backend endpoint, s
 Only explicit `false` after completed onboarding and required policies invites setup; legacy accounts
 without the marker and completed accounts remain quiet. Starting intent never chooses a preset.
 
-The Dashboard retains the invitation after its first-activity actions. The app shell lazily places the same
-component on other normal account workspaces, including Connections and Compare. Membership and training plan pages are excluded.
-The shell invitation sits before the animated route container so incoming pages cannot overlap it during transitions.
-Public/shared pages, Settings, onboarding, login and authorization/checkout-return pages do not show it.
-`isPreferencesSetupWorkspace` owns this route boundary; Dashboard owner checks exclude another account's data.
+Only the owner's Dashboard renders the invitation, after its first-activity actions. The component requires
+the Dashboard owner's UID and checks it against the current account. Keep it out of the app shell so that
+plan selection, provider authorization and the wait for the first workout stay focused on setup.
 
 Review opens a Material dialog, bottom-aligned on phones, with current saved preferences. Presets preserve
 independent weight units and week start; custom multi-unit choices remain intact until explicitly changed.

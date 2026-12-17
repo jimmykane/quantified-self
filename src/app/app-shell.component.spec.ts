@@ -943,67 +943,25 @@ describe('AppShellComponent', () => {
         expect(component.showUploadActivities()).toBe(false);
     });
 
-    it('offers shared preferences on account workspaces without duplicating the Dashboard invitation', () => {
-        renderShellFixture();
-        component['currentUser'] = {
-            uid: 'u1', onboardingCompleted: true, acceptedTos: true, acceptedPrivacyPolicy: true,
-            acceptedDataPolicy: true, settings: { appSettings: { unitSetupCompleted: false } }
-        };
-        for (const route of ['/services', '/tools/compare', '/training']) {
-            syncRoute(route);
-            expect(component.showPreferencesSetup()).toBe(true);
-        }
-        for (const route of ['/subscriptions', '/subscriptions?setup=analyze', '/subscriptions?setup=sync', '/training/plans',
-            '/dashboard', '/settings', '/onboarding', '/', '/user/other/event/activity']) {
-            syncRoute(route);
-            expect(component.showPreferencesSetup()).toBe(false);
-        }
-        syncRoute('/services');
-        component['currentUser'] = {
-            ...component['currentUser'], settings: { appSettings: { unitSetupCompleted: true } }
-        };
-        expect(component.showPreferencesSetup()).toBe(false);
-    });
-
-    it('renders an explicit preferences recovery action if its deferred component fails', async () => {
-        TestBed.configureTestingModule({ deferBlockBehavior: DeferBlockBehavior.Manual });
-        const capture = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => undefined);
-        renderShellFixture();
-        component['currentUser'] = {
-            uid: 'u1', onboardingCompleted: true, acceptedTos: true, acceptedPrivacyPolicy: true,
-            acceptedDataPolicy: true, settings: { appSettings: { unitSetupCompleted: false } }
-        };
-        syncRoute('/services');
-        fixture.detectChanges();
-        const blocks = await fixture.getDeferBlocks();
-        expect(blocks).toHaveLength(2);
-        await blocks[1].render(DeferBlockState.Error);
-        fixture.detectChanges();
-        const recovery = fixture.debugElement.query(By.directive(DeferredLoadErrorComponent));
-        expect(recovery).toBeTruthy();
-        expect(recovery.componentInstance.area()).toBe('preferences-setup');
-        expect(recovery.nativeElement.querySelector('button')).toBeTruthy();
-        expect(capture).toHaveBeenCalledWith('Deferred content failed to load', expect.objectContaining({
-            tags: { operation: 'deferred-load', area: 'preferences-setup' },
-        }));
-    });
-
-    it('keeps shared preferences outside the route animation so incoming pages cannot overlap it', async () => {
+    it('leaves preferences to the owner Dashboard even when unit setup is unfinished', async () => {
         TestBed.configureTestingModule({ deferBlockBehavior: DeferBlockBehavior.Manual });
         renderShellFixture();
         component['currentUser'] = {
             uid: 'u1', onboardingCompleted: true, acceptedTos: true, acceptedPrivacyPolicy: true,
             acceptedDataPolicy: true, settings: { appSettings: { unitSetupCompleted: false } }
         };
-        syncRoute('/services');
-        fixture.detectChanges();
-        const blocks = await fixture.getDeferBlocks();
-        await blocks[1].render(DeferBlockState.Complete);
-        fixture.detectChanges();
-        const invitation = fixture.nativeElement.querySelector('app-preferences-setup');
-        expect(invitation).toBeTruthy();
-        expect(invitation.closest('.router-outlet-container')).toBeNull();
-        expect(invitation.parentElement.classList.contains('app-shell-scroll-content')).toBe(true);
+
+        for (const route of ['/onboarding', '/subscriptions?setup=analyze', '/services?setup=analyze',
+            '/services', '/services?setup=sync', '/tools/compare', '/tools/compare/saved', '/training', '/calendar',
+            '/activities', '/health', '/routes', '/mytracks', '/dashboard']) {
+            syncRoute(route);
+            fixture.detectChanges();
+
+            for (const block of await fixture.getDeferBlocks()) await block.render(DeferBlockState.Complete);
+
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('app-preferences-setup'), route).toBeNull();
+        }
     });
 
     it('should place the impersonation banner inside the maintenance branch', () => {

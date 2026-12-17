@@ -458,6 +458,10 @@ The provider-first case cancels an annual checkout, retries it, declines Garmin 
 It checks the guidance for missing activity access and the Reconnect action when a saved account needs authorization.
 The plan-first case uses the monthly price and Suunto. Both remove the per-tab setup hint before every full-page return.
 They resume from an empty Dashboard before payment, before authorization and while waiting for the first workout.
+Both accounts start with unfinished unit preferences. The browser checks that the invitation appears once
+on each Dashboard visit and stays off plan selection, Connections, provider returns and the first-workout screen.
+After opening the newest activity, the two journeys verify that **Keep defaults** and dismissal each save
+completion and remove the Dashboard invitation.
 Both check the history default, a single authorization completion, sample and live activities, then reload and open
 the newest recording after an older one arrives.
 
