@@ -76,6 +76,17 @@ describe('AppAnalyticsService', () => {
         (environment as any).forceAnalyticsCollection = false;
     });
 
+    it('uses the existing collection gate and sends only the comparison sample stage', () => {
+        service.logToolCompareSample('open');
+        expect(logEvent).not.toHaveBeenCalled();
+        environment.forceAnalyticsCollection = true;
+        userSubject.next(null);
+        service.logToolCompareSample('open');
+        service.logToolCompareSample('rendered');
+        expect(logEvent).toHaveBeenNthCalledWith(1, {}, 'tool_compare_sample', { stage: 'open' });
+        expect(logEvent).toHaveBeenNthCalledWith(2, {}, 'tool_compare_sample', { stage: 'rendered' });
+    });
+
     it('records guide interactions only for the current consenting user', () => {
         mockAuthService.currentUser = { uid: 'owner' };
         expect(service.logMcpGuideAction('mcp_guide_setup_clicked')).toBe(false);

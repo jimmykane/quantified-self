@@ -128,7 +128,7 @@
 
 @if (previewKey() === 'reviewer-benchmark') {
   @defer (on viewport; when previewReady()) {
-    <app-reviewer-benchmark-preview></app-reviewer-benchmark-preview>
+    <app-reviewer-benchmark-preview #reviewerPreview></app-reviewer-benchmark-preview>
   } @placeholder {
     <div class="preview-placeholder preview-placeholder--reviewer" aria-hidden="true"></div>
   } @error {

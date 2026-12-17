@@ -194,13 +194,17 @@ describe('ToolsComparePageComponent', () => {
     deviceColorByName: ReturnType<typeof vi.fn>;
     normalizeDeviceColorKey: ReturnType<typeof vi.fn>;
   };
-  let analyticsServiceMock: {
-    logToolCompareView: ReturnType<typeof vi.fn>;
-    logToolCompareCreate: ReturnType<typeof vi.fn>;
-    logToolCompareFileSelection: ReturnType<typeof vi.fn>;
-    logToolCompareSavedAction: ReturnType<typeof vi.fn>;
-    logToolCompareSignIn: ReturnType<typeof vi.fn>;
-  };
+
+  const createAnalyticsMock = () => ({
+    logToolCompareView: vi.fn(),
+    logToolCompareSample: vi.fn(),
+    logToolCompareCreate: vi.fn(),
+    logToolCompareFileSelection: vi.fn(),
+    logToolCompareSavedAction: vi.fn(),
+    logToolCompareSignIn: vi.fn(),
+  });
+
+  let analyticsServiceMock: ReturnType<typeof createAnalyticsMock>;
   let loggerMock: {
     warn: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
@@ -327,13 +331,7 @@ describe('ToolsComparePageComponent', () => {
       deviceColorByName: vi.fn(() => deviceColorByNameState),
       normalizeDeviceColorKey: vi.fn((name: string) => normalizeDeviceColorKey(name)),
     };
-    analyticsServiceMock = {
-      logToolCompareView: vi.fn(),
-      logToolCompareCreate: vi.fn(),
-      logToolCompareFileSelection: vi.fn(),
-      logToolCompareSavedAction: vi.fn(),
-      logToolCompareSignIn: vi.fn(),
-    };
+    analyticsServiceMock = createAnalyticsMock();
     loggerMock = {
       warn: vi.fn(),
       error: vi.fn(),
@@ -697,7 +695,10 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(sample.hidden).toBe(false);
-    expect(sample.querySelector('app-public-feature-preview')).toBeTruthy();
+    expect(analyticsServiceMock.logToolCompareSample.mock.calls).toEqual([['open']]);
+    fixture.debugElement.query(By.css('#comparison-sample app-public-feature-preview'))
+      .triggerEventHandler('benchmarkRendered', undefined);
+    expect(analyticsServiceMock.logToolCompareSample.mock.calls).toEqual([['open'], ['rendered']]);
     expect(root.querySelector('input[type="file"]')).toBeNull();
     expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
     expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(1);
@@ -707,6 +708,8 @@ describe('ToolsComparePageComponent', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(sample.hidden).toBe(true);
     expect(sample.querySelector('app-public-feature-preview')).toBeNull();
+    component.onSampleRendered();
+    expect(analyticsServiceMock.logToolCompareSample).toHaveBeenCalledTimes(2);
     expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(2);
   });
 

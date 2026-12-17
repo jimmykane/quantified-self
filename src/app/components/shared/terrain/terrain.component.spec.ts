@@ -18,8 +18,10 @@ describe('TerrainComponent', () => {
     replayEntry: vi.fn(),
     dispose: vi.fn()
   };
+
+  let initiallyReduced = false;
   let options: TerrainOptions;
-  let change: (event: MediaQueryListEvent) => void;
+  let change: (event: Pick<MediaQueryListEvent, 'matches'>) => void;
   const removeListener = vi.fn();
   const createTerrainRenderer = vi.fn(
     (_canvas, _stage, value: TerrainOptions) => {
@@ -31,12 +33,13 @@ describe('TerrainComponent', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    initiallyReduced = false;
     theme.set(AppThemes.Normal);
     loader.mockResolvedValue({ createTerrainRenderer });
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({
-        matches: false,
+        matches: initiallyReduced,
         addListener: vi.fn(),
         removeListener: vi.fn(),
         addEventListener: (_name: string, callback: typeof change) => {
@@ -104,27 +107,49 @@ describe('TerrainComponent', () => {
   });
 
   it('disables parallax for reduced motion and responds to preference changes', async () => {
-    vi.mocked(window.matchMedia).mockReturnValue({
-      matches: true,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: (_name, callback) => {
-        change = callback as typeof change;
-      },
-      removeEventListener: removeListener
-    } as unknown as MediaQueryList);
+    initiallyReduced = true;
     const fixture = await render();
     expect(options.reducedMotion).toBe(true);
     options.onReady();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
-    change({ matches: false } as MediaQueryListEvent);
+    change({ matches: false });
     expect(controller.setReducedMotion).toHaveBeenLastCalledWith(false);
-    change({ matches: true } as MediaQueryListEvent);
+    change({ matches: true });
     expect(controller.setReducedMotion).toHaveBeenLastCalledWith(true);
     fixture.destroy();
     expect(removeListener).toHaveBeenCalledWith('change', change);
     expect(controller.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the home poster until motion is enabled and the first frame is ready', async () => {
+    initiallyReduced = true;
+    const fixture = TestBed.createComponent(TerrainComponent);
+    fixture.componentRef.setInput('staticWhenReduced', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(loader).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('img.is-hidden')).toBeNull();
+    theme.set(AppThemes.Dark);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('img').src).toContain('terrain-dark.png');
+
+    change({ matches: false });
+    await fixture.whenStable();
+    expect(loader).toHaveBeenCalledOnce();
+    expect(options.reducedMotion).toBe(false);
+    expect(options.dark).toBe(true);
+    expect(fixture.componentInstance.fallbackVisible()).toBe(true);
+    options.onReady();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('canvas.is-ready')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('img.is-hidden')).not.toBeNull();
+
+    change({ matches: true });
+    expect(controller.setReducedMotion).toHaveBeenLastCalledWith(true);
+    expect(loader).toHaveBeenCalledOnce();
   });
 
   it('uses the current theme when the lazy module finishes loading', async () => {
@@ -152,7 +177,7 @@ describe('TerrainComponent', () => {
     fixture.componentRef.setInput('motionPaused', true);
     fixture.detectChanges();
     expect(controller.setPaused).toHaveBeenLastCalledWith(true);
-    change({ matches: true } as MediaQueryListEvent);
+    change({ matches: true });
     fixture.componentRef.setInput('motionPaused', false);
     fixture.detectChanges();
     expect(controller.setPaused).toHaveBeenLastCalledWith(false);

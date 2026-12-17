@@ -6,6 +6,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonToggle } from '@angular/material/button-toggle';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { AppThemes } from '@sports-alliance/sports-lib';
+import { AppShareService } from '../../services/app.share.service';
 import { AppThemeService } from '../../services/app.theme.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { EChartsLoaderService } from '../../services/echarts-loader.service';
@@ -149,6 +150,24 @@ describe('PublicFeaturePreviewComponent', () => {
     expect(element.querySelector('app-training-explorer-preview')).toBeNull();
   });
 
+  it('announces a mounted comparison once, excluding the placeholder', async () => {
+    TestBed.overrideProvider(AppThemeService, { useValue: { appTheme: signal(AppThemes.Normal) } });
+    TestBed.overrideProvider(AppShareService, { useValue: {} });
+    TestBed.overrideProvider(LoggerService, { useValue: { error: vi.fn(), warn: vi.fn() } });
+    TestBed.overrideProvider(EChartsLoaderService, { useValue: {
+      init: vi.fn().mockResolvedValue(null), dispose: vi.fn(), subscribeToViewportResize: () => () => undefined,
+    } });
+    renderPlaceholder('reviewer-benchmark');
+    const rendered = vi.fn();
+    fixture.componentInstance.benchmarkRendered.subscribe(rendered);
+    const [block] = await fixture.getDeferBlocks();
+    expect(rendered).not.toHaveBeenCalled();
+    await block.render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(rendered).toHaveBeenCalledOnce();
+  });
+
   it('keeps hydrated previews inside the same native snippet exclusion', async () => {
     const element = renderPlaceholder('mcp-flow');
     const wrapper = element.querySelector('div[data-nosnippet]');
@@ -166,7 +185,10 @@ describe('PublicFeaturePreviewComponent', () => {
       TestBed.overrideProvider(AppWindowService, { useValue: { windowRef: { location: { reload } } } });
       TestBed.overrideProvider(AppHapticsService, { useValue: { selection } });
       const element = renderPlaceholder(previewKey), [block] = await fixture.getDeferBlocks();
+      const rendered = vi.fn();
+      fixture.componentInstance.benchmarkRendered.subscribe(rendered);
       await block.render(DeferBlockState.Error); fixture.detectChanges();
+      expect(rendered).not.toHaveBeenCalled();
       expect(fixture.debugElement.query(By.directive(DeferredLoadErrorComponent))).toBeTruthy();
       expect(element.querySelector('div[data-nosnippet]')?.textContent).toContain("Preview couldn't load");
       expect(element.querySelector('button')?.textContent).toContain('Reload page');

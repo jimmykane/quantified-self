@@ -7,7 +7,7 @@ import {
   HOME_PRERENDER_METADATA,
   PRICING_PRERENDER_METADATA,
   RELEASES_PRERENDER_METADATA,
-  SUUNTO_GUIDE_PRERENDER_METADATA,
+  GUIDE_PRERENDER_METADATA,
   TOOLS_COMPARE_PRERENDER_METADATA,
   TRAINING_PLANS_PRERENDER_METADATA,
 } from '../../../tools/public-prerender-metadata.mjs';
@@ -34,7 +34,7 @@ describe('public prerender metadata', () => {
     expect(GARMIN_CHATGPT_PRERENDER_METADATA[key]).toBe(PUBLIC_SEO_PAGES.garminChatgpt[key]);
   });
 
-  it.each(Object.entries(SUUNTO_GUIDE_PRERENDER_METADATA))('keeps %s in sync with its rendered guide', (route, metadata) => {
+  it.each(Object.entries(GUIDE_PRERENDER_METADATA))('keeps %s in sync with its rendered guide', (route, metadata) => {
     const page = Object.values(PUBLIC_SEO_PAGES).find(candidate => '/' + candidate.path === route);
     expect(page).toMatchObject(metadata);
     expect(page?.howToSteps?.length).toBeGreaterThan(0);

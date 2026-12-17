@@ -587,6 +587,7 @@ export class ToolsComparePageComponent implements OnInit {
         this.currentUser.set(user);
 
         if (authScopeChanged) {
+          this.sampleOpen.set(false);
           this.resetComparisonData();
         }
         if (!user || (previousUserID && previousUserID !== nextUserID)) {
@@ -597,6 +598,20 @@ export class ToolsComparePageComponent implements OnInit {
           void this.loadInitialComparisonPage(user);
         }
       });
+  }
+
+  toggleSample(): void {
+    this.sampleOpen.update(open => !open);
+
+    if (this.sampleOpen()) {
+      this.analyticsService.logToolCompareSample('open');
+    }
+  }
+
+  onSampleRendered(): void {
+    if (this.showGuestExperience() && this.sampleOpen()) {
+      this.analyticsService.logToolCompareSample('rendered');
+    }
   }
 
   onFilesSelected(event: Event): void {

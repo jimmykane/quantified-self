@@ -52,22 +52,22 @@
   </url>
   <url>
     <loc>https://quantified-self.io/integrations/garmin</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://quantified-self.io/integrations/suunto</loc>
-    <lastmod>2026-10-13</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://quantified-self.io/integrations/coros</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://quantified-self.io/integrations/wahoo</loc>
-    <lastmod>2026-10-24</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
@@ -152,7 +152,7 @@
   </url>
   <url>
     <loc>https://quantified-self.io/guides/sync-garmin-to-wahoo</loc>
-    <lastmod>2026-11-03</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
@@ -186,7 +186,7 @@
   </url>
   <url>
     <loc>https://quantified-self.io/guides/strava-to-garmin</loc>
-    <lastmod>2026-11-01</lastmod>
+    <lastmod>2026-12-17</lastmod>
   </url>
   <url>
     <loc>https://quantified-self.io/guides/strava-to-wahoo</loc>
@@ -194,7 +194,7 @@
   </url>
   <url>
     <loc>https://quantified-self.io/guides/strava-to-coros</loc>
-    <lastmod>2026-11-01</lastmod>
+    <lastmod>2026-12-17</lastmod>
   </url>
   <url>
     <loc>https://quantified-self.io/guides/wahoo-garmin-training-data</loc>

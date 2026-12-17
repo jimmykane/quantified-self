@@ -1,6 +1,6 @@
 import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
 import { isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, afterNextRender, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, afterNextRender, afterRenderEffect, inject, input, output, signal, viewChild } from '@angular/core';
 import { chartViewportQueue } from '../../helpers/chart-viewport-queue';
 import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { HomeDashboardPreviewComponent } from '../home/home-dashboard-preview.component';
@@ -57,10 +57,17 @@ export class PublicFeaturePreviewComponent {
   private readonly charts = inject(EChartsLoaderService);
   readonly previewKey = input.required<PublicFeaturePreviewKey>();
   readonly prepareAhead = input(false);
+  readonly benchmarkRendered = output<void>();
+  private readonly benchmark = viewChild('reviewerPreview');
   readonly previewReady = signal(false);
   readonly providerDataFlowRows = buildPublicProviderDataFlowRows();
 
   constructor() {
+    // The trigger can be off screen or the deferred import can fail.
+    afterRenderEffect(() => {
+      if (this.benchmark()) this.benchmarkRendered.emit();
+    });
+
     afterNextRender(() => {
       if (!this.isBrowser) return;
       if (this.previewKey() === 'training-hero') {

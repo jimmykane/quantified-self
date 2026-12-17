@@ -2,7 +2,7 @@
   <section class="hero-section" aria-labelledby="home-title">
     <div class="hero-content">
       <div class="hero-terrain" aria-hidden="true">
-        <app-terrain [motionPaused]="heroMotionPaused()"></app-terrain>
+        <app-terrain [staticWhenReduced]="true" [motionPaused]="heroMotionPaused()"></app-terrain>
       </div>
       <div class="hero-copy">
       <div class="brand-badge">
@@ -231,7 +231,10 @@
       <h2 id="home-comparison-title" tabindex="-1">Built for Device Reviewers</h2>
       <p>Compare same-session recordings from watches, bike computers, and sensors. Set reference and test devices, auto-align their timelines, and turn GNSS and sensor differences into repeatable evidence.</p>
       <p>Compare R–R intervals and heart rate variability (HRV) when beat-to-beat data is recorded.</p>
-      <a mat-button routerLink="/features/workout-data-comparison">Compare Workouts and Devices <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+      <div>
+        <a mat-flat-button class="qs-mat-primary" routerLink="/tools/compare" (click)="logCompareEntry()">Compare GPX or FIT files <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+        <a mat-button routerLink="/features/workout-data-comparison">Comparison features</a>
+      </div>
     </header>
     <app-public-feature-preview [prepareAhead]="true" appHomeReveal class="feature-visuals" previewKey="reviewer-benchmark"></app-public-feature-preview>
   </section>
@@ -254,10 +257,22 @@
         summary="Choose automatic delivery between supported providers. You can also send past activities by date range without enabling future sync.">
         <app-public-feature-preview [prepareAhead]="true" previewKey="provider-flow"></app-public-feature-preview>
         <p><strong>Activity paths:</strong> Automatically deliver new workouts or backfill past activities by date range.</p>
+        <div>
+          <a mat-button routerLink="/guides/sync-garmin-to-suunto">Sync Garmin to Suunto</a>
+          <a mat-button routerLink="/guides/sync-garmin-to-wahoo">Sync Garmin to Wahoo</a>
+        </div>
         <p><strong>Route paths:</strong> Deliver imported Suunto routes automatically or on demand. Saved FIT/GPX routes can also be sent manually to Garmin, Suunto, COROS, or Wahoo.</p>
       </app-compact-row>
       <app-compact-row appHomeReveal layout="stacked" icon="upload_file" title="Upload Your Own Files" [showDivider]="false"
-        summary="Import FIT, TCX, GPX, JSON, and SML activity files into Quantified Self. You can also send FIT activities directly to Suunto, COROS, or Wahoo for one-off transfers."></app-compact-row>
+        summary="Import FIT, TCX, GPX, JSON, and SML activity files into Quantified Self. You can also send FIT activities directly to Suunto, COROS, or Wahoo for one-off transfers.">
+        <aside class="mixed-device-note" aria-label="Strava export guides">
+          <p><strong>Moving your Strava history?</strong> Choose where to import your recordings.</p>
+          <div>
+            <a mat-button routerLink="/guides/strava-to-garmin">Strava to Garmin Connect</a>
+            <a mat-button routerLink="/guides/strava-to-coros">Strava to COROS</a>
+          </div>
+        </aside>
+      </app-compact-row>
     </div>
   </section>
 

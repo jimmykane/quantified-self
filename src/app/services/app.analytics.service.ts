@@ -12,7 +12,7 @@ import { APP_STORAGE } from './storage/app.storage.token';
 
 import { environment } from '../../environments/environment';
 
-export type ToolCompareEntrySource = 'side_nav' | 'tools_hub_hero' | 'tools_hub_card';
+export type ToolCompareEntrySource = 'side_nav' | 'tools_hub_hero' | 'tools_hub_card' | 'home_comparison';
 export type ToolCompareDestination = 'compare' | 'saved';
 export type ToolCompareView = 'new' | 'saved';
 export type ToolCompareSignInSource = 'guest_cta' | 'guest_create' | 'saved_action';
@@ -389,6 +389,10 @@ export class AppAnalyticsService {
             view,
             signed_in: signedIn,
         }));
+    }
+
+    logToolCompareSample(stage: 'open' | 'rendered'): void {
+        this.logEvent('tool_compare_sample', { stage });
     }
 
     logToolCompareEntry(source: ToolCompareEntrySource, signedIn?: boolean): void {

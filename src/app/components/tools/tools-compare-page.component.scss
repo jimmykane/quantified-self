@@ -52,6 +52,8 @@ h2 {
 }
 
 .hero-copy {
+  // Reserve the third line while the bundled font replaces the fallback.
+  min-block-size: 3lh;
   max-width: 48rem;
   margin-bottom: 0;
   font-size: 1.12rem;
