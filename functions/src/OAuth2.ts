@@ -21,7 +21,7 @@ import { getServiceAdapter } from './auth/factory';
 import { markServiceConnected } from './service-connection-meta';
 import {
   cleanupServiceConnectionForUser,
-  cleanupServiceTokenById,
+  cleanupDuplicateServiceTokens,
   buildStoredServiceToken,
   MissingTokensBehavior,
   SERVICE_AUTH_CLEANUP_REASONS,
@@ -774,40 +774,8 @@ async function deauthorizeUnpersistedOAuthToken(
 
 
 export async function removeDuplicateConnections(currentUserID: string, serviceName: ServiceNames, externalUserId: string) {
-  // Suunto explicitly supports the same provider account being connected to
-  // more than one Firebase user. Each owner has an independent credential and
-  // webhook binding, so cross-user cleanup would silently break fan-out.
-  if (serviceName === ServiceNames.SuuntoApp) return;
-
-  const adapter = getServiceAdapter(serviceName);
-  const query: admin.firestore.Query = adapter.getDuplicateConnectionQuery(externalUserId);
-
-  const snapshot = await query.get();
-
-  let deleteCount = 0;
-
-  for (const doc of snapshot.docs) {
-    // The path is {ServiceCollection}/{UserID}/tokens/{TokenID}
-    // doc.ref.parent is 'tokens' collection
-    // doc.ref.parent.parent is {UserID} document
-    const otherUserId = doc.ref.parent.parent?.id;
-
-    // Also check serviceName to be sure (though field filter implies it, other services might use same field names eventually)
-    const data = doc.data();
-    if (data.serviceName !== serviceName) {
-      continue;
-    }
-
-    if (otherUserId && otherUserId !== currentUserID) {
-      logger.warn(`Found duplicate connection for ${serviceName} account ${externalUserId}. Connected to User ${otherUserId}, but now User ${currentUserID} is connecting. Deleting old token ${doc.id} for User ${otherUserId}.`);
-      await cleanupServiceTokenById(otherUserId, serviceName, doc.id, SERVICE_AUTH_CLEANUP_REASONS.DuplicateConnectionCleanup);
-      deleteCount++;
-    }
-  }
-
-  if (deleteCount > 0) {
-    logger.info(`Removed ${deleteCount} stale connections for ${serviceName} account ${externalUserId}.`);
-  }
+  const snapshot = await getServiceAdapter(serviceName).getDuplicateConnectionQuery(externalUserId).get();
+  await cleanupDuplicateServiceTokens(currentUserID, serviceName, snapshot.docs);
 }
 
 /**
@@ -1112,9 +1080,7 @@ async function completeServiceOAuth(
     };
   }
 
-  // Providers with single-owner semantics remove OTHER users connected to the
-  // same external account. Suunto preserves independent shared connections.
-  if (uniqueId && serviceName !== ServiceNames.SuuntoApp) {
+  if (uniqueId) {
     try {
       await removeDuplicateConnections(userID, serviceName, uniqueId);
     } catch (e) {

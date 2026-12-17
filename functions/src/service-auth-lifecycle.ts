@@ -898,6 +898,33 @@ export async function cleanupServiceTokenById(
   return outcome;
 }
 
+export async function cleanupDuplicateServiceTokens(
+  currentUserID: string,
+  serviceName: ServiceNames,
+  matches: readonly QueryDocumentSnapshot[],
+): Promise<void> {
+  for (const doc of matches) {
+    const otherUserID = doc.ref.parent.parent?.id;
+    const data = doc.data();
+
+    if (!otherUserID || otherUserID === currentUserID || data.serviceName !== serviceName
+      || doc.ref.path !== getServiceTokenCollectionRef(otherUserID, serviceName).doc(doc.id).path) continue;
+
+    await cleanupServiceTokenById(otherUserID, serviceName, doc.id, SERVICE_AUTH_CLEANUP_REASONS.DuplicateConnectionCleanup, {
+      // A reconnect can replace a Suunto token at the same path during provider I/O.
+      shouldDeleteInTransaction: serviceName === ServiceNames.SuuntoApp ? async transaction => {
+        const current = await transaction.get(doc.ref);
+        const expected = getTokenCredentialSnapshot(data);
+        const actual = getTokenCredentialSnapshot(current.data());
+
+        return current.exists && (expected.credentialGeneration
+          ? actual.credentialGeneration === expected.credentialGeneration
+          : areTokenCredentialSnapshotsEqual(actual, expected));
+      } : undefined,
+    });
+  }
+}
+
 async function cleanupTerminalAuthToken(
   tokenSnapshot: DocumentSnapshot,
   serviceName: ServiceNames,
@@ -1260,6 +1287,19 @@ export async function cleanupServiceConnectionForUser(
       }
 
       if (shouldDeleteToken && serviceToken) {
+        // Capture legacy owners before revoking. Only a successful revoke invalidates their connections.
+        const suuntoUserName = serviceName === ServiceNames.SuuntoApp
+          ? resolveProviderUserId(serviceName, serviceToken, tokenQueryDocumentSnapshot.id)
+          : null;
+
+        const duplicates = suuntoUserName
+          ? await adapter.getDuplicateConnectionQuery(suuntoUserName).get().catch(() => {
+            logger.error('Failed to look up duplicate Suunto connections before revocation.');
+
+            return null;
+          })
+          : null;
+
         if (needsDisconnectLifecycleGuard
           && !(await isServiceDisconnectLifecycleGuardCurrent(userDocRef, disconnectLifecycleGuard))) {
           outcome.skippedByCondition = true;
@@ -1269,6 +1309,12 @@ export async function cleanupServiceConnectionForUser(
         try {
           await adapter.deauthorize(serviceToken);
           logger.info(`Deauthorized ${serviceName} token ${tokenQueryDocumentSnapshot.id} for ${userID}`);
+
+          if (duplicates) {
+            await cleanupDuplicateServiceTokens(userID, serviceName, duplicates.docs).catch(() => {
+              logger.error('Failed to clean up duplicate Suunto connections after revocation.');
+            });
+          }
         } catch (apiError: any) {
           observePartnerRevocationFailure(serviceName, reason);
           const statusCode = getErrorStatusCode(apiError);

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Auth2ServiceTokenInterface, ServiceNames } from '@sports-alliance/sports-lib';
 import * as logger from 'firebase-functions/logger';
+import * as authFactory from './auth/factory';
 
 const {
   mockMarkServiceReconnectRequired,
@@ -143,12 +144,12 @@ vi.mock('./service-operational-cleanup', () => ({
   cleanupProviderOperationalDocsForServiceToken: mockCleanupProviderOperationalDocsForServiceToken,
 }));
 
-vi.mock('./auth/factory', () => ({
-  getServiceAdapter: vi.fn(() => ({
-    deauthorize: mockAdapterDeauthorize,
-    getOAuth2Client: mockGetOAuth2Client,
-    tokenCollectionName: 'suuntoAppAccessTokens',
-  })),
+const createAdapter = authFactory.getServiceAdapter;
+
+vi.spyOn(authFactory, 'getServiceAdapter').mockImplementation(service => Object.assign(createAdapter(service), {
+  deauthorize: mockAdapterDeauthorize,
+  getDuplicateConnectionQuery: vi.fn().mockReturnValue({ get: async () => ({ docs: [] }) }),
+  getOAuth2Client: mockGetOAuth2Client,
 }));
 
 import {
