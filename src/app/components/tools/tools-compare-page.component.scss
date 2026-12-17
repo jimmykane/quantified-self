@@ -1,3 +1,4 @@
+@use '../shared/reviewer-benchmark-preview/placeholder' as reviewer;
 @use '../../../styles/breakpoints' as bp;
 @use '../../../styles/table-controls' as tableControls;
 
@@ -67,6 +68,17 @@ h2 {
   display: grid;
   gap: 1rem;
   margin-top: 1.5rem;
+}
+
+.comparison-preview {
+  min-width: 0;
+  margin-top: 1rem;
+}
+
+.comparison-placeholder {
+  @include reviewer.reviewer-placeholder;
+  border-radius: var(--radius-lg);
+  background: var(--mat-sys-surface-container-low);
 }
 
 .section-heading {

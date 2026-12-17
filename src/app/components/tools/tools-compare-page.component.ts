@@ -74,7 +74,8 @@ import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.servi
 import type { BenchmarkGenerationFailureReason } from '../../services/app.benchmark-flow.service';
 import { BENCHMARK_NO_OVERLAP_MESSAGE } from '../../services/app.benchmark.service';
 import { AppBreakpoints } from '../../constants/breakpoints';
-import { PublicFeaturePreviewComponent } from '../public-seo/public-feature-preview.component';
+import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
+import { ReviewerBenchmarkPreviewComponent } from '../shared/reviewer-benchmark-preview/reviewer-benchmark-preview.component';
 import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppProcessingService } from '../../services/app.processing.service';
@@ -252,7 +253,8 @@ const PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover: none)
     DataTypeIconComponent,
     PageHeaderComponent,
     AppChartSharedModule,
-    PublicFeaturePreviewComponent,
+    DeferredLoadErrorComponent,
+    ReviewerBenchmarkPreviewComponent,
   ],
   templateUrl: './tools-compare-page.component.html',
   styleUrls: ['./tools-compare-page.component.scss'],

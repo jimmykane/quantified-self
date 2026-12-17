@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { OverlayContainer } from '@angular/cdk/overlay';
@@ -11,11 +11,15 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ActivityTypes, DataActivityTypes, DataAltitude, DataAscent, DataDescent, DataDistance, DataHeartRate, DataRRRMSSD, DataRRSDNN, DataRRCoverage, DataRRArtifactPercentage, DataRRArtifactCount, DataRRLongestGap, DistanceUnits, DynamicDataLoader, User } from '@sports-alliance/sports-lib';
+import { AppThemes, ActivityTypes, DataActivityTypes, DataAltitude, DataAscent, DataDescent, DataDistance, DataHeartRate, DataRRRMSSD, DataRRSDNN, DataRRCoverage, DataRRArtifactPercentage, DataRRArtifactCount, DataRRLongestGap, DistanceUnits, DynamicDataLoader, User } from '@sports-alliance/sports-lib';
 import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
 import { RR_METRICS } from '../../constants/rr-metrics';
 import { AppEventInterface, BenchmarkResult } from '@shared/app-event.interface';
 
+import { AppThemeService } from '../../services/app.theme.service';
+import { AppShareService } from '../../services/app.share.service';
+import { EChartsLoaderService } from '../../services/echarts-loader.service';
+import { DeferredLoadDiagnosticsService } from '../../services/deferred-load-diagnostics.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppUserService, AppUserProfileReadState } from '../../services/app.user.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
@@ -344,6 +348,7 @@ describe('ToolsComparePageComponent', () => {
     };
 
     await TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       imports: [ToolsComparePageComponent, RouterTestingModule.withRoutes([]), NoopAnimationsModule],
       providers: [
         {
@@ -362,6 +367,12 @@ describe('ToolsComparePageComponent', () => {
         { provide: AppEventColorService, useValue: eventColorServiceMock },
         { provide: AppDeviceColorPreferenceService, useValue: deviceColorPreferenceServiceMock },
         { provide: LoggerService, useValue: loggerMock },
+        { provide: DeferredLoadDiagnosticsService, useValue: { report: vi.fn() } },
+        { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
+        { provide: AppShareService, useValue: {} },
+        { provide: EChartsLoaderService, useValue: {
+          init: vi.fn().mockResolvedValue(null), dispose: vi.fn(), subscribeToViewportResize: () => () => undefined,
+        } },
         { provide: BreakpointObserver, useValue: breakpointObserverMock },
         { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
       ],
@@ -683,12 +694,12 @@ describe('ToolsComparePageComponent', () => {
     expect(component.editingDescriptionEventID()).toBeNull();
   });
 
-  it('shows a sample on request without staging any guest uploads', () => {
+  it('shows the instructions first and records only a mounted sample, without guest uploads', async () => {
     const root: HTMLElement = fixture.nativeElement;
     const toggle = root.querySelector<HTMLButtonElement>('button[aria-controls="comparison-sample"]')!;
     const sample = root.querySelector<HTMLElement>('#comparison-sample')!;
     expect(sample.hidden).toBe(true);
-    expect(sample.querySelector('app-public-feature-preview')).toBeNull();
+    expect(sample.querySelector('app-reviewer-benchmark-preview')).toBeNull();
     expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
 
     toggle.click();
@@ -696,8 +707,14 @@ describe('ToolsComparePageComponent', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(sample.hidden).toBe(false);
     expect(analyticsServiceMock.logToolCompareSample.mock.calls).toEqual([['open']]);
-    fixture.debugElement.query(By.css('#comparison-sample app-public-feature-preview'))
-      .triggerEventHandler('benchmarkRendered', undefined);
+    expect(sample.querySelector('.comparison-placeholder')).toBeTruthy();
+    expect(sample.querySelector('app-reviewer-benchmark-preview')).toBeNull();
+
+    const [block] = await fixture.getDeferBlocks();
+    await block.render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(sample.querySelector('app-reviewer-benchmark-preview')?.closest('div[data-nosnippet]')).toBeTruthy();
     expect(analyticsServiceMock.logToolCompareSample.mock.calls).toEqual([['open'], ['rendered']]);
     expect(root.querySelector('input[type="file"]')).toBeNull();
     expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
@@ -707,10 +724,37 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(sample.hidden).toBe(true);
-    expect(sample.querySelector('app-public-feature-preview')).toBeNull();
+    expect(sample.querySelector('app-reviewer-benchmark-preview')).toBeNull();
     component.onSampleRendered();
     expect(analyticsServiceMock.logToolCompareSample).toHaveBeenCalledTimes(2);
     expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers manual recovery without counting a failed import as a rendered sample', async () => {
+    component.toggleSample();
+    fixture.detectChanges();
+    const [block] = await fixture.getDeferBlocks();
+    await block.render(DeferBlockState.Error);
+    fixture.detectChanges();
+
+    const recovery = fixture.nativeElement.querySelector('#comparison-sample app-deferred-load-error');
+    expect(recovery.textContent).toContain("Preview couldn't load");
+    expect(recovery.querySelector('button').textContent.trim()).toBe('Reload page');
+    expect(analyticsServiceMock.logToolCompareSample.mock.calls).toEqual([['open']]);
+    expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
+  });
+
+  it('drops a pending guest sample across account changes', () => {
+    component.toggleSample();
+    fixture.detectChanges();
+    userSubject.next(new User('user-1'));
+    fixture.detectChanges();
+    userSubject.next(null);
+    fixture.detectChanges();
+    component.onSampleRendered();
+
+    expect(component.sampleOpen()).toBe(false);
+    expect(analyticsServiceMock.logToolCompareSample.mock.calls).toEqual([['open']]);
   });
 
   it('sends guests to login when they try to create a comparison', async () => {
