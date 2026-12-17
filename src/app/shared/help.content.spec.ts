@@ -2537,6 +2537,8 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('[Workout File Analyzer](/features/fit-gpx-tcx-file-analyzer)');
     expect(gettingStartedSection?.content).toContain('[FIT and GPX Route Files](/features/fit-gpx-route-files)');
     expect(gettingStartedSection?.content).toContain('[File Comparison Tool](/tools/compare)');
+    expect(gettingStartedSection?.content).toContain('**Show sample comparison**');
+    expect(gettingStartedSection?.content).toContain('/guides/compare-garmin-suunto-gps');
     expect(gettingStartedSection?.content).toContain('**Complete account setup**');
     expect(gettingStartedSection?.content).toContain('accept the required policies before selecting files');
     expect(gettingStartedSection?.content).toContain('**Continue to Compare** finishes free account setup');
@@ -2858,7 +2860,7 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('Bulk sends upload routes one at a time');
     expect(serviceConnectionsSection?.content).toContain('Garmin to Suunto activity sync requires');
     expect(serviceConnectionsSection?.content).toContain('allow Activity Export in Garmin');
-    expect(serviceConnectionsSection?.content).toContain('open **Send past activities** under the destination service in Services');
+    expect(serviceConnectionsSection?.content).toContain('open **Send past activities** under the destination in **Connections**');
     expect(serviceConnectionsSection?.content).toContain('Only retained FIT files are eligible');
     expect(serviceConnectionsSection?.content).toContain('Preview checks saved activities in batches');
     expect(serviceConnectionsSection?.content).toContain('**Send** becomes available after the full preview finishes');
@@ -2969,7 +2971,7 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('cycling-family routes use bike');
     expect(serviceConnectionsSection?.content).toContain('exact-file and semantic FIT fingerprints');
     expect(serviceConnectionsSection?.content).toContain('expire after about 120 days');
-    expect(serviceConnectionsSection?.content).toContain('**Activity sync settings → To Suunto** under COROS in **Connections**');
+    expect(serviceConnectionsSection?.content).toContain('**Set up automatic sending → To Suunto** under COROS in **Connections**');
     expect(serviceConnectionsSection?.content).toContain('Automatic sync runs only for newly imported COROS activities');
     expect(serviceConnectionsSection?.content).toContain('**Send past activities** is available under the Suunto or Wahoo destination card');
     expect(serviceConnectionsSection?.content).toContain('send past activities while automatic activity sync is off');

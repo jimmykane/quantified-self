@@ -280,7 +280,7 @@ describe('HomeComponent', () => {
   it('leads with signup, keeps Starter access explicit and leaves pricing in membership', () => {
     renderHome();
     const hero = fixture.nativeElement.querySelector('.hero-section') as HTMLElement;
-    expect(hero.querySelector('.hero-subtitle')?.textContent).toBe('Bring your Garmin, Suunto, COROS and Wahoo activities together. Understand your training, explore insights with AI, and keep your original files under your control.');
+    expect(hero.querySelector('.hero-subtitle')?.textContent).toBe('Bring Garmin, Suunto, COROS and Wahoo workouts into one dashboard. Compare GPS tracks, monitor training load and control what AI tools can read via MCP.');
     expect(hero.querySelector('.hero-access-note')?.textContent).toContain('manual uploads and training analysis on free Starter');
     expect(hero.querySelector('.hero-access-note')?.textContent).toContain('Provider connections and automatic sync require Pro');
     const integrations = fixture.nativeElement.querySelector('#home-integrations') as HTMLElement;

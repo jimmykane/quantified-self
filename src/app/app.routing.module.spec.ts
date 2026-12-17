@@ -799,6 +799,7 @@ describe('AppRoutingModule routes', () => {
 
   it('should define public guide SEO routes with lazily resolved HowTo JSON-LD', async () => {
     const expectedRoutes = [
+      { path: PUBLIC_GUIDE_PATHS.compareGarminSuunto, h1: 'How to compare Garmin and Suunto GPS tracks' },
       { path: PUBLIC_GUIDE_PATHS.garminChatgpt, h1: 'How to analyze your Garmin data with ChatGPT' },
       { path: PUBLIC_GUIDE_PATHS.importStravaToSuunto, h1: 'How to transfer Strava activities to Suunto' },
       { path: PUBLIC_GUIDE_PATHS.importStravaToGarmin, h1: 'How to transfer Strava activities to Garmin Connect' },
@@ -806,7 +807,7 @@ describe('AppRoutingModule routes', () => {
       { path: PUBLIC_GUIDE_PATHS.importStravaToCoros, h1: 'How to transfer Strava activities to COROS' },
       {
         path: PUBLIC_GUIDE_PATHS.syncGarminToSuunto,
-        h1: 'How to sync Garmin data to Suunto automatically',
+        h1: 'How to sync Garmin Connect activities to Suunto',
       },
       {
         path: PUBLIC_GUIDE_PATHS.syncGarminToWahoo,
@@ -866,9 +867,9 @@ describe('AppRoutingModule routes', () => {
     expect(homeRoute?.canMatch).toBeUndefined();
     expect(homeRoute?.pathMatch).toBe('full');
     expect(homeRoute?.data).toMatchObject({
-      title: 'Training Analysis & Workout Planning',
+      title: 'Quantified Self – Garmin, Suunto, COROS & Wahoo Training Dashboard with MCP Access',
     });
-    expect(homeRoute?.data?.['description']).toBe('Bring activities, sleep and health together. Analyze training, generate AI workouts and build plans. Pro includes opt-in daily workout suggestions.');
+    expect(homeRoute?.data?.['description']).toBe('Bring Garmin, Suunto, COROS and Wahoo workouts into one dashboard. Compare GPS tracks, monitor training load and control what AI tools can read via MCP.');
     expect(homeRoute?.data?.['jsonLd']?.['description']).toBe(homeRoute?.data?.['description']);
     expect(homeRoute?.data?.['jsonLd']?.['featureList']).toContain('Manual blood pressure, weight, body composition, blood oxygen, and VO₂ max logging');
     expect(homeRoute?.data?.['jsonLd']?.['featureList']).toContain('Timeline notes for travel, sickness, stress, and time away');

@@ -5,7 +5,7 @@ import { filter, map, mergeMap } from 'rxjs/operators';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { HOME_SEO_JSON_LD } from '../shared/home-seo';
+import { HOME_SEO_JSON_LD, HOME_SEO_TITLE } from '../shared/home-seo';
 
 const PRODUCTION_CANONICAL_ORIGIN = 'https://quantified-self.io';
 export const DEFAULT_SOCIAL_IMAGE_URL = `${PRODUCTION_CANONICAL_ORIGIN}/assets/images/og-image-v4.jpg`;
@@ -56,7 +56,7 @@ export class SeoService implements OnDestroy {
 
     private updateTitle(title: string) {
         if (title) {
-            const fullTitle = `${title} - Quantified Self`;
+            const fullTitle = title === HOME_SEO_TITLE ? title : `${title} - Quantified Self`;
             this.titleService.setTitle(fullTitle);
             this.metaService.updateTag({ property: 'og:title', content: fullTitle });
             this.metaService.updateTag({ name: 'twitter:title', content: fullTitle });

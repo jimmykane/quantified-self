@@ -88,7 +88,7 @@ describe('PublicSeoPageComponent', () => {
     expect(proLinks.filter(link => link.textContent?.includes('See Pro Options')).map(link => link.getAttribute('href')))
       .toEqual(['/pricing', '/pricing']);
     const setupLink = proLinks.find(link => link.textContent?.includes('Start Setup'))!;
-    expect(setupLink.getAttribute('href')).toBe('/services');
+    expect(setupLink.getAttribute('href')).toBe('/services?serviceName=Garmin%20API&setup=sync');
     expect(selection).not.toHaveBeenCalled();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     setupLink.click();
@@ -185,6 +185,22 @@ describe('PublicSeoPageComponent', () => {
     guideFixture.destroy();
   });
 
+  it('shows both ways to send FIT files from the Suunto tab and links to each sync guide', () => {
+    routeStub.snapshot.data.publicSeoPage = PUBLIC_SEO_PAGES.importActivitiesToSuunto;
+    const guide = TestBed.createComponent(PublicSeoPageComponent);
+    guide.detectChanges();
+    const root: HTMLElement = guide.nativeElement;
+    expect(root.textContent).toContain('Local files');
+    expect(root.textContent).toContain('Uploaded to QS');
+    expect(root.textContent).toContain('Preview saved activities');
+
+    for (const provider of ['garmin', 'coros', 'wahoo']) {
+      expect(root.querySelector('a[href="/guides/sync-' + provider + '-to-suunto"]')).toBeTruthy();
+    }
+
+    guide.destroy();
+  });
+
   it('uses the shared compact-row surface for every public feature-page section', () => {
     let setupLinkCount = 0;
     for (const page of Object.values(PUBLIC_SEO_PAGES)) {
@@ -202,7 +218,10 @@ describe('PublicSeoPageComponent', () => {
       expect(pageFixture.nativeElement.querySelectorAll('.feature-card')).toHaveLength(0);
       const links = Array.from(pageFixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
       for (const link of links.filter(candidate => candidate.textContent?.includes('Start Setup'))) {
-        expect(link.getAttribute('href'), page.path).toBe('/services');
+        const setupUrl = page.key === 'syncGarminToSuunto' ? '/services?serviceName=Garmin%20API&setup=sync'
+          : page.key === 'importActivitiesToSuunto' ? '/services?serviceName=Suunto%20app' : '/services';
+
+        expect(link.getAttribute('href'), page.path).toBe(setupUrl);
         setupLinkCount++;
       }
 

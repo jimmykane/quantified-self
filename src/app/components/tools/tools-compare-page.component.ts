@@ -74,6 +74,8 @@ import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.servi
 import type { BenchmarkGenerationFailureReason } from '../../services/app.benchmark-flow.service';
 import { BENCHMARK_NO_OVERLAP_MESSAGE } from '../../services/app.benchmark.service';
 import { AppBreakpoints } from '../../constants/breakpoints';
+import { PublicFeaturePreviewComponent } from '../public-seo/public-feature-preview.component';
+import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppProcessingService } from '../../services/app.processing.service';
 import { BenchmarkReviewService } from '../../services/benchmark-review.service';
@@ -249,6 +251,8 @@ const PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover: none)
     ActivityTypeIconComponent,
     DataTypeIconComponent,
     PageHeaderComponent,
+    AppChartSharedModule,
+    PublicFeaturePreviewComponent,
   ],
   templateUrl: './tools-compare-page.component.html',
   styleUrls: ['./tools-compare-page.component.scss'],
@@ -348,6 +352,7 @@ export class ToolsComparePageComponent implements OnInit {
   } as const;
   private readonly resolvedAuthState = this.route.snapshot.data['toolsCompareAuth'] as ToolsCompareAuthResolverData | undefined;
   private readonly initialTabIndex = this.route.snapshot.data['defaultTab'] === 'saved' ? 1 : 0;
+  readonly sampleOpen = signal(false);
   readonly guestSignInRedirectUrl = this.initialTabIndex === 1 ? '/tools/compare/saved' : '/tools/compare';
   readonly showSavedComparisonsFirst = this.initialTabIndex === 1;
   private readonly hydratingActivitySummaryEventIDs = new Set<string>();

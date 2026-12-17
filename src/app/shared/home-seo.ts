@@ -1,7 +1,8 @@
 import { HEALTH_FEATURE_CONTENT } from '../components/public-seo/health-feature.content';
 
 /** Shared by the home route and SEO fallback; no chart or account dependencies. */
-export const HOME_SEO_DESCRIPTION = 'Bring activities, sleep and health together. Analyze training, generate AI workouts and build plans. Pro includes opt-in daily workout suggestions.';
+export const HOME_SEO_TITLE = 'Quantified Self – Garmin, Suunto, COROS & Wahoo Training Dashboard with MCP Access';
+export const HOME_SEO_DESCRIPTION = 'Bring Garmin, Suunto, COROS and Wahoo workouts into one dashboard. Compare GPS tracks, monitor training load and control what AI tools can read via MCP.';
 
 export const HOME_SEO_JSON_LD = {
   '@context': 'https://schema.org',
