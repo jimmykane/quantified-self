@@ -1,4 +1,38 @@
 /** Exact build-output expectations, checked against route content by the Node helper tests. */
+export const HOME_PRERENDER_METADATA = {
+  title: 'Quantified Self – Garmin, Suunto, COROS & Wahoo Training Dashboard with MCP Access',
+  description: 'Bring Garmin, Suunto, COROS and Wahoo workouts into one dashboard. Compare GPS tracks, monitor training load and control what AI tools can read via MCP.',
+  h1: 'All your training data. Across your devices. Under your control.',
+};
+
+export const SUUNTO_GUIDE_PRERENDER_METADATA = {
+  '/guides/sync-garmin-to-suunto': {
+    title: 'Sync Garmin Connect to Suunto Automatically',
+    description: 'Sync new Garmin Connect activities to the Suunto app with Pro. Transfer past FIT workouts by date and check why a run or ride is missing.',
+    h1: 'How to sync Garmin Connect activities to Suunto',
+  },
+  '/guides/sync-coros-to-suunto': {
+    title: 'Sync COROS Workouts to Suunto',
+    description: 'Sync new COROS workouts to the Suunto app with Pro. Import the last three months from COROS or send older FIT activities already saved in Quantified Self.',
+    h1: 'Sync COROS activities to Suunto',
+  },
+  '/guides/sync-wahoo-to-suunto': {
+    title: 'Sync Wahoo ELEMNT Rides to Suunto',
+    description: 'Send Wahoo FIT activities to Suunto with Pro. Sync new ELEMNT rides automatically, transfer older rides by date and check missing recordings.',
+    h1: 'Sync Wahoo activities to Suunto',
+  },
+  '/guides/import-activities-to-suunto': {
+    title: 'Import FIT Files and Past Activities to Suunto',
+    description: 'Import FIT activities to Suunto with Pro. Upload FIT or FIT.gz files, transfer past workouts by date or sync new Garmin, COROS and Wahoo recordings.',
+    h1: 'How to import activities to Suunto',
+  },
+  '/guides/compare-garmin-suunto-gps': {
+    title: 'Compare Garmin and Suunto GPS Tracks',
+    description: 'Compare Garmin and Suunto FIT or GPX files from the same run. Overlay GPS tracks, find distance differences and check heart rate when both watches recorded it.',
+    h1: 'How to compare Garmin and Suunto GPS tracks',
+  },
+};
+
 export const GARMIN_CHATGPT_PRERENDER_METADATA = {
   title: 'How to analyze your Garmin data with ChatGPT',
   h1: 'How to analyze your Garmin data with ChatGPT',
@@ -45,6 +79,8 @@ export const TOOLS_COMPARE_PRERENDER_METADATA = {
     'Overlay GPS tracks on one map and compare distance, elevation and other recorded data. Use two or more files from the same run, ride or workout to see where your devices disagree.',
     'File comparison is available on Starter',
     'Create a free account or sign in to upload your recordings. Uploads and new comparisons use your activity allowance.',
+    'Show sample comparison',
+    'Compare Garmin and Suunto GPS tracks',
     'How to compare two GPX files',
     'Try two devices that recorded the same workout. You can also compare GPX with FIT, TCX, JSON or SML activity files.',
     'Choose two or more recordings',

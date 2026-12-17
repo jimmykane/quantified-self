@@ -46,6 +46,7 @@ const PUBLIC_CONTENT_PATHS = new Set([
   '/guides/sync-coros-to-suunto',
   '/guides/sync-wahoo-to-suunto',
   '/guides/wahoo-garmin-training-data',
+  '/guides/compare-garmin-suunto-gps',
   '/guides/garmin-data-chatgpt',
   '/guides/import-activities-to-suunto',
   '/guides/import-activities-to-wahoo',

@@ -413,6 +413,8 @@ describe('ToolsComparePageComponent', () => {
     expect(text).not.toContain('Sign in to view saved comparisons.');
     expect(fixture.nativeElement.querySelector('a[href="/features/workout-data-comparison"]')?.textContent)
       .toContain('Comparison overview and sample');
+    expect(fixture.nativeElement.querySelector('a[href="/guides/compare-garmin-suunto-gps"]')?.textContent)
+      .toContain('Compare Garmin and Suunto GPS tracks');
     expect(component.guestSignInRedirectUrl).toBe('/tools/compare');
     expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
   });
@@ -681,6 +683,31 @@ describe('ToolsComparePageComponent', () => {
     expect(component.comparisonTitle()).toBe('');
     expect(component.descriptionDrafts()).toEqual({});
     expect(component.editingDescriptionEventID()).toBeNull();
+  });
+
+  it('shows a sample on request without staging any guest uploads', () => {
+    const root: HTMLElement = fixture.nativeElement;
+    const toggle = root.querySelector<HTMLButtonElement>('button[aria-controls="comparison-sample"]')!;
+    const sample = root.querySelector<HTMLElement>('#comparison-sample')!;
+    expect(sample.hidden).toBe(true);
+    expect(sample.querySelector('app-public-feature-preview')).toBeNull();
+    expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(sample.hidden).toBe(false);
+    expect(sample.querySelector('app-public-feature-preview')).toBeTruthy();
+    expect(root.querySelector('input[type="file"]')).toBeNull();
+    expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
+    expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(1);
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(sample.hidden).toBe(true);
+    expect(sample.querySelector('app-public-feature-preview')).toBeNull();
+    expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(2);
   });
 
   it('sends guests to login when they try to create a comparison', async () => {

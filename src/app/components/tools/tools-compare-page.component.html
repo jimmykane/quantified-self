@@ -36,10 +36,26 @@
             <mat-icon>login</mat-icon>
             Sign In
           </button>
+          <button mat-stroked-button type="button" appHapticTap aria-controls="comparison-sample"
+            [attr.aria-expanded]="sampleOpen()" (click)="sampleOpen.set(!sampleOpen())">
+            {{ sampleOpen() ? 'Hide sample comparison' : 'Show sample comparison' }}
+          </button>
         </div>
       </mat-card-content>
     </mat-card>
   </section>
+
+  <div id="comparison-sample" [hidden]="!sampleOpen()">
+    @if (sampleOpen()) {
+    <section class="guest-workflow-panel" aria-labelledby="comparison-sample-title">
+      <div class="section-heading">
+        <h2 id="comparison-sample-title">Sample comparison</h2>
+        <p class="section-copy">Three watches recorded the same run. Compare their heart rates, then look at the altitude chart around the 50-minute mark. How far apart are the readings?</p>
+      </div>
+      <app-public-feature-preview previewKey="reviewer-benchmark" />
+    </section>
+    }
+  </div>
 
   <section class="guest-workflow-panel" aria-labelledby="tools-compare-workflow-title">
     <div class="section-heading">
@@ -97,6 +113,9 @@
     </div>
 
     <div class="guest-workflow-links">
+      <a mat-stroked-button appHapticTap routerLink="/guides/compare-garmin-suunto-gps">
+        Compare Garmin and Suunto GPS tracks
+      </a>
       <a mat-stroked-button routerLink="/features/workout-data-comparison">
         Comparison overview and sample
       </a>
