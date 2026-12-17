@@ -33,6 +33,8 @@ export async function runAnalyzeJourneys(runBrowser) {
       const account = { userId, email: userId + '@example.test', password: 'Local-' + randomUUID() };
       await auth.createUser({ uid: userId, email: account.email, password: account.password, emailVerified: true });
       await db.doc('users/' + userId).set({ displayName: 'Demo Athlete', email: account.email, onboardingCompleted: false });
+      // A missing marker identifies a legacy account and would never exercise the invitation.
+      await db.doc('users/' + userId + '/config/settings').set({ appSettings: { unitSetupCompleted: false } });
       await runBrowser(account, { auth, db, providerFirst: userId === 'demo-onboarding-1' });
     }
   } finally {
@@ -70,8 +72,22 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
     source: 'sessionStorage.removeItem("qs.analyze-setup.v1")',
   });
 
-  async function resumeOnDashboard(action) {
+  const preferences = 'app-preferences-setup [aria-label="Preferences setup"]';
+  const preferenceCount = 'document.querySelectorAll(' + JSON.stringify(preferences) + ').length';
+
+  async function expectNoPreferences(step) {
+    assert.equal(await evaluate(preferenceCount), 0,
+      name + ' showed Dashboard preferences during ' + step);
+  }
+
+  async function visitOwnerDashboard() {
     await send('Page.navigate', { url: new URL('dashboard', url).href });
+    await awaitUi(visibleText(preferences, 'Review preferences'), 'unfinished preferences on the owner Dashboard');
+    assert.equal(await evaluate(preferenceCount), 1, 'Expected one Dashboard preferences invitation');
+  }
+
+  async function resumeOnDashboard(action) {
+    await visitOwnerDashboard();
     await awaitUi(visibleText('.dashboard-no-activity .resume-setup', action), 'dashboard recovery: ' + action, 30000);
     await click('.resume-setup', 'resume ' + action);
   }
@@ -86,6 +102,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   })()`, 'the required policies');
   await click('.onboarding-form button[type=submit]', 'Save policies');
   await awaitUi('location.pathname === "/subscriptions" && document.querySelector("app-analyze-setup") !== null', 'guided setup');
+  await expectNoPreferences('initial setup');
   const profile = await db.doc('users/' + uid).get();
   assert.equal(profile.get('onboardingCompleted'), true);
   const legal = await db.doc('users/' + uid + '/legal/agreements').get();
@@ -95,6 +112,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   if (providerFirst) {
     await awaitUi(visibleText('app-analyze-setup p', 'after 7 days free'), 'monthly offer before choosing a service');
     await awaitUi(visibleText('app-analyze-setup p', 'after 14 days free'), 'annual offer before choosing a service');
+    await expectNoPreferences('service selection');
     await click(provider, 'Garmin before checkout');
   } else {
     await awaitUi('!document.querySelector("app-analyze-setup .choices")', 'no provider step before checkout');
@@ -122,6 +140,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
     }
 
     await awaitUi(visibleText(trial, 'Start ' + days + '-day free trial'), 'live trial terms');
+    await expectNoPreferences('plan selection');
     await click(trial, 'trial checkout');
     const pending = db.collection('customers/' + uid + '/checkout_sessions');
 
@@ -154,8 +173,13 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   await awaitUi('location.pathname === "/services" && document.querySelector("app-analyze-setup") !== null',
     'automatic return to Connections', 35000);
 
-  if (!providerFirst) await click(provider, 'Suunto after checkout');
+  if (!providerFirst) {
+    await awaitUi(visibleText('#setup-title', 'Where are your workouts?'), 'service picker after checkout');
+    await expectNoPreferences('service selection');
+    await click(provider, 'Suunto after checkout');
+  }
   await awaitUi(visibleText('app-connection-history-option', '1 year'), 'one year of history');
+  await expectNoPreferences('provider connection after checkout');
   await waitFor(async () => (await progress.get()).get('provider') === service, 'saved service', 15000, signal);
   const history = 'app-connection-history-option input[type=checkbox]';
   await click(history, 'opting out of past workouts');
@@ -164,6 +188,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   await awaitUi(`document.querySelector('${history}')?.checked === false`, 'preserved history opt-out');
   await click(history, 'opting back into past workouts');
   await awaitUi(visibleText('app-connection-history-option', '1 year'), 'recovered history choice');
+  await expectNoPreferences('resuming connection from the Dashboard');
   await click(connect, name + ' connection');
   const authorization = db.doc('demoAuthorizations/' + uid);
 
@@ -173,6 +198,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
 
   if (providerFirst) {
     await awaitUi(visibleText('mat-snack-bar-container', 'Access was declined'), 'provider denial');
+    await expectNoPreferences('provider denial');
     await click(connect, 'retrying after denial');
   }
 
@@ -199,9 +225,11 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   assert.equal((await accountMeta.get()).get('connectionState'), 'connected');
   await awaitUi('location.search.includes("setup=analyze") && !/[?&](code|state|error|connect)=/.test(location.search)', 'clean return URL');
   await waitFor(async () => (await progress.get()).get('stage') === 'connections', 'saved clean return', 15000, signal);
+  await expectNoPreferences('provider return');
   await resumeOnDashboard('View progress');
   await awaitUi(visibleText('app-first-workout', 'Waiting for your first activity'), 'waiting after cold start');
   assert.equal((await authorization.get()).get('completions'), 1);
+  await expectNoPreferences('waiting for the first workout');
   await click('app-first-workout button[aria-expanded]', 'sample workout');
   await awaitUi(visibleText('app-first-workout h2', 'Sample workout'), 'clearly labelled sample');
   const now = Date.now();
@@ -216,8 +244,18 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   const beforeReload = await evaluate('performance.timeOrigin');
   await send('Page.reload', { ignoreCache: true });
   await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${inOrder})`, 'guided setup restored after a reload');
+  await expectNoPreferences('workouts after reload');
   await click(rows, 'the most recent recording');
   await awaitUi('location.pathname === ' + JSON.stringify(newest), 'owner activity details');
   await awaitUi(visibleText('button[aria-label="Add activity tags"]', ''), 'loaded activity controls');
+  await expectNoPreferences('activity details');
+
+  await visitOwnerDashboard();
+  const dismiss = providerFirst ? '.preferences-actions button:last-child' : '.preferences-dismiss';
+  await click(preferences + ' ' + dismiss, providerFirst ? 'Keep defaults' : 'Dismiss preferences');
+  const settings = db.doc('users/' + uid + '/config/settings');
+  await waitFor(async () => (await settings.get()).get('appSettings.unitSetupCompleted') === true,
+    'saved preference completion', 15000, signal);
+  await awaitUi(preferenceCount + ' === 0', 'preferences removed after dismissal');
   console.log('Verified Analyze ' + (providerFirst ? 'provider first' : 'plan first') + ' through opening the newest GPX.');
 }

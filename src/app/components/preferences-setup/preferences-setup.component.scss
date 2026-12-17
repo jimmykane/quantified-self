@@ -1,7 +1,4 @@
 :host { display: block; }
-/* The shell invitation shares the workspace gutter; the following route owns the gap below it. */
-.preferences-shell { padding-bottom: 0; }
-.preferences-shell .preferences-invitation { margin: 0; }
 .preferences-invitation { margin: 16px 0; }
 .preferences-invitation mat-card-content { display: flex; align-items: center; gap: 24px; position: relative; padding: 24px 52px 24px 20px; flex-wrap: wrap; }
 .preferences-copy { display: flex; align-items: flex-start; gap: 14px; flex: 1 1 360px; min-width: 0; }

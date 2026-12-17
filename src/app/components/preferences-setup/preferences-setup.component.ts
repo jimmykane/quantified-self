@@ -14,8 +14,7 @@ import { createPreferencesDraft, preferencesSummary } from '../../helpers/prefer
   templateUrl: './preferences-setup.component.html', styleUrl: './preferences-setup.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush })
 export class PreferencesSetupComponent {
-  readonly ownerUid = input<string | null>(null);
-  readonly shellPlacement = input(false);
+  readonly ownerUid = input.required<string>();
   readonly state = inject(PreferencesSetupService);
   private readonly dialogs = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
@@ -24,7 +23,7 @@ export class PreferencesSetupComponent {
   readonly opening = signal(false);
   readonly dialogOpen = signal(false);
   readonly locked = computed(() => this.state.busy() || this.opening() || this.dialogOpen());
-  readonly visible = computed(() => this.state.due() && (!this.ownerUid() || this.ownerUid() === this.state.user()?.uid));
+  readonly visible = computed(() => this.state.due() && this.ownerUid() === this.state.user()?.uid);
   readonly summary = computed(() => {
     const user = this.state.user();
     return user ? preferencesSummary(createPreferencesDraft(user).units) : '';

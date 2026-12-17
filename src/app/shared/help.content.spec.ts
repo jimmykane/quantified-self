@@ -2281,9 +2281,9 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('Distance values in dashboards, event charts, activity chips, and CSV exports');
     expect(gettingStartedSection?.content).toContain('Dashboard **Action prompts**');
     expect(gettingStartedSection?.content).toContain('**Your units and preferences**');
-    expect(gettingStartedSection?.content).toContain('The card stays off membership and training plan pages');
+    expect(gettingStartedSection?.content).toContain('only on your own Dashboard');
     expect(gettingStartedSection?.content).toContain('**Keep defaults**');
-    expect(gettingStartedSection?.content).toContain('same optional review');
+    expect(gettingStartedSection?.content).toContain('whichever onboarding option you chose');
     expect(gettingStartedSection?.content).not.toContain('Keep current units');
     expect(gettingStartedSection?.content).toContain('preserves your weight and week-start choices');
     expect(gettingStartedSection?.content).toContain('before your first activity');

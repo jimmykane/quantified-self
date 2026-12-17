@@ -24,7 +24,15 @@ describe('PreferencesSetupComponent', () => {
       {provide: BreakpointObserver, useValue: {isMatched: handset, observe: () => of({matches: false, breakpoints: {}})}}, {provide: AppHapticsService, useValue: haptics},
     ] });
   });
-  function render() { const fixture = TestBed.createComponent(PreferencesSetupComponent); fixture.detectChanges(); return fixture; }
+
+  function render(ownerUid = 'owner') {
+    const fixture = TestBed.createComponent(PreferencesSetupComponent);
+    fixture.componentRef.setInput('ownerUid', ownerUid);
+    fixture.detectChanges();
+
+    return fixture;
+  }
+
   it('shows actual current defaults and dismisses through the shared completion action', async () => {
     const fixture = render();
     expect(fixture.nativeElement.textContent).toContain('Current: Miles · Kilograms (kg) · Monday');
@@ -34,7 +42,7 @@ describe('PreferencesSetupComponent', () => {
     state.due.set(false); fixture.detectChanges(); expect(fixture.nativeElement.querySelector('mat-card')).toBeNull();
   });
   it('does not render on someone else’s dashboard or reopen after completion', () => {
-    const fixture = render(); fixture.componentRef.setInput('ownerUid', 'other'); fixture.detectChanges();
+    const fixture = render('other');
     expect(fixture.nativeElement.querySelector('mat-card')).toBeNull();
     fixture.componentRef.setInput('ownerUid', 'owner'); state.due.set(false); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('mat-card')).toBeNull(); expect(haptics.selection).not.toHaveBeenCalled();
