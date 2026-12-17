@@ -45,9 +45,8 @@ canvas.is-ready {
 .terrain-fallback.is-hidden {
   visibility: hidden;
 }
-// The still image has a different camera crop at each aspect ratio. Reserve it
-// for WebGL failure and reveal the rendered scene from the page surface instead
-// of swapping between two differently framed landscapes on first load.
+// The poster has a different crop. Use it for static views and WebGL failure.
+// On animated first loads reveal the scene directly from the page surface.
 @media (prefers-reduced-motion: no-preference) {
   canvas.is-ready {
     transition: opacity 600ms ease;

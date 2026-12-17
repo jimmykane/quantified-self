@@ -5,7 +5,22 @@ export const HOME_PRERENDER_METADATA = {
   h1: 'All your training data. Across your devices. Under your control.',
 };
 
-export const SUUNTO_GUIDE_PRERENDER_METADATA = {
+export const GUIDE_PRERENDER_METADATA = {
+  '/guides/strava-to-garmin': {
+    title: 'Strava to Garmin Connect: Import FIT, TCX or GPX Files',
+    description: 'Move a workout from Strava to Garmin Connect for free. Find Export Original, import the file on the web and fix common GPX, ZIP and duplicate errors.',
+    h1: 'How to transfer Strava activities to Garmin Connect',
+  },
+  '/guides/strava-to-coros': {
+    title: 'Strava to COROS: Transfer FIT Files and Activity History',
+    description: 'Export your Strava workouts and send FIT or FIT.gz files to COROS with Quantified Self Pro. Check which files qualify and verify each transfer.',
+    h1: 'How to transfer Strava activities to COROS',
+  },
+  '/guides/sync-garmin-to-wahoo': {
+    title: 'Sync Garmin Connect to Wahoo: New and Past Activities',
+    description: 'Automatically sync new Garmin rides and runs to Wahoo with Quantified Self Pro. Preview older FIT workouts by date and find missing activities.',
+    h1: 'Sync Garmin activities to Wahoo',
+  },
   '/guides/sync-garmin-to-suunto': {
     title: 'Sync Garmin Connect to Suunto Automatically',
     description: 'Sync new Garmin Connect activities to the Suunto app with Pro. Transfer past FIT workouts by date and check why a run or ride is missing.',

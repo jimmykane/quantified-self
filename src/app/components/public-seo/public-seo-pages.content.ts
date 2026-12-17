@@ -1369,11 +1369,11 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     key: 'syncGarminToWahoo',
     path: PUBLIC_GUIDE_PATHS.syncGarminToWahoo,
     eyebrow: 'Garmin to Wahoo Guide',
-    title: 'How to Sync Garmin Activities to Wahoo Automatically',
-    description: 'Sync Garmin activities to Wahoo with Quantified Self Pro. Connect both accounts for automatic FIT activity sync, or preview and send older workouts by date.',
+    title: 'Sync Garmin Connect to Wahoo: New and Past Activities',
+    description: 'Automatically sync new Garmin rides and runs to Wahoo with Quantified Self Pro. Preview older FIT workouts by date and find missing activities.',
     h1: 'Sync Garmin activities to Wahoo',
     freeOfferDescription: 'Starter includes manual uploads and analysis in Quantified Self. Garmin-to-Wahoo connections and activity sync require Pro.',
-    intro: 'Send recorded Garmin FIT workouts to your Wahoo account. Choose automatic sync for new imports or a one-time transfer of saved activities.',
+    intro: 'To sync new Garmin Connect workouts, turn on automatic sending under Garmin. For a ride you already recorded, open Wahoo → Send past activities and preview the date of the ride. Both options send FIT files to your Wahoo account.',
     accessNote: 'Garmin and Wahoo connections and activity sync require Pro. Review current prices and any eligible trial before checkout.',
     chips: ['Garmin', 'Wahoo', 'FIT activities', 'Pro'],
     actions: [
@@ -1387,7 +1387,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
         title: 'Automatic sync or a one-time history transfer',
         copy: 'Connect Garmin and Wahoo in Connections with Pro access. Allow Activity Export for Garmin and activity write access for Wahoo. Connecting an account does not turn on automatic sync.',
         items: [
-          { icon: 'sync_alt', title: 'Send new Garmin activities automatically', copy: 'Under Garmin in Connections, enable Wahoo as an automatic activity destination. Eligible new Garmin imports are queued using their saved original FIT files.' },
+          { icon: 'sync_alt', title: 'Send new Garmin activities automatically', copy: 'Under Garmin in Connections, open Set up automatic sending and turn on To Wahoo. Eligible new Garmin imports are queued using their saved original FIT files.' },
           { icon: 'history', title: 'Preview older Garmin workouts', copy: 'Import missing Garmin history first and wait for the activities to arrive. In Connections, open Wahoo → Send past activities → Saved activities. Choose Garmin API under Activity sources and your dates, then choose Preview saved activities. Preview sends nothing.' },
           { icon: 'published_with_changes', title: 'Review before sending', copy: 'Review the ready-to-send and skipped activities, then confirm Send to Wahoo. Confirmation starts queueing, not delivery. Follow individual results in Recent sends and check Wahoo for the delivered workout after processing.' },
         ],
@@ -1406,6 +1406,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     faqItems: [
       { question: 'Can Garmin activities sync to Wahoo automatically?', answer: 'Yes. With Pro, connect Garmin and Wahoo and explicitly enable Wahoo as a Garmin activity destination. Eligible new Garmin FIT imports can then be sent to your Wahoo account automatically.' },
       { question: 'Can I send older Garmin workouts to Wahoo?', answer: 'Yes. First import any missing Garmin history into Quantified Self. In Connections, open Wahoo → Send past activities → Saved activities. Choose Garmin API under Activity sources and a date range, then Preview saved activities, review the results and confirm Send to Wahoo. This one-time send does not enable future automatic sync.' },
+      { question: 'Why is my Garmin ride missing from the Wahoo preview?', answer: 'Check the ride date and Activity sources. Choose Garmin API for a ride imported from Garmin Connect or Uploaded to QS for a FIT file you added yourself. Preview again and check skipped activities and Recent sends before retrying.' },
       { question: 'Does Garmin need to stay connected for a saved activity transfer?', answer: 'A saved Garmin import can be sent after Garmin is disconnected if its original FIT remains available. Wahoo must still be connected and you need Pro access. Automatic sync of new Garmin activities requires both connections.' },
       { question: 'Will these uploads come back as Wahoo-recorded workouts?', answer: 'Wahoo does not expose completed workouts that it identifies as coming from third-party applications through its API. Those uploads are not re-imported as Wahoo-recorded activities.' },
       { question: 'Does this move Garmin routes, training plans, Sleep, or Health?', answer: 'No. This guide covers recorded FIT activities. GPX and FIT routes, planned workouts, Sleep, and Health use separate workflows and permissions. Sending an activity to your Wahoo account is not a planned-workout or route download to an ELEMNT device.' },
@@ -1420,7 +1421,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     ],
     howToSteps: [
       'Review Pro options, then connect Garmin and Wahoo in Connections and approve the required activity permissions.',
-      'For future activity sync, enable Wahoo as an automatic activity destination under Garmin in Connections.',
+      'For new activities, open Set up automatic sending under Garmin in Connections and enable To Wahoo.',
       'For a one-time history transfer, import missing Garmin activities first. In Connections, open Wahoo → Send past activities → Saved activities, choose Garmin API under Activity sources and your dates, then Preview saved activities.',
       'Review the ready-to-send and skipped activities, then confirm Send to Wahoo. Follow individual results in Recent sends; queueing is not delivery, so check Wahoo after processing.',
     ],

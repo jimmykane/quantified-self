@@ -9,6 +9,7 @@ import { MAT_TOOLTIP_DEFAULT_OPTIONS, MatTooltipModule } from '@angular/material
 import { ASSISTANT_REQUEST_LIMITS, ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '@shared/limits';
 import { DAILY_WORKOUT_PRO_BENEFIT, WORKOUT_GENERATION_SECTION } from '../public-seo/workout-generation.content';
 import { AppAuthService } from '../../authentication/app.auth.service';
+import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { QUANTIFIED_SELF_OPERATOR } from '../../shared/company-contact';
 import { getNumberFormatter } from '../../helpers/number-format.helper';
@@ -58,6 +59,7 @@ export class HomeComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly haptics = inject(AppHapticsService);
+  private readonly analytics = inject(AppAnalyticsService);
   private readonly location = inject(Location);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -145,6 +147,10 @@ export class HomeComponent implements OnInit {
     }
     this.document.addEventListener('visibilitychange', update);
     this.destroyRef.onDestroy(() => this.document.removeEventListener('visibilitychange', update));
+  }
+
+  logCompareEntry(): void {
+    this.analytics.logToolCompareEntry('home_comparison');
   }
 
   ngOnInit(): void {

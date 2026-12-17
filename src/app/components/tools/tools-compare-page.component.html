@@ -37,7 +37,7 @@
             Sign In
           </button>
           <button mat-stroked-button type="button" appHapticTap aria-controls="comparison-sample"
-            [attr.aria-expanded]="sampleOpen()" (click)="sampleOpen.set(!sampleOpen())">
+            [attr.aria-expanded]="sampleOpen()" (click)="toggleSample()">
             {{ sampleOpen() ? 'Hide sample comparison' : 'Show sample comparison' }}
           </button>
         </div>
@@ -52,7 +52,15 @@
         <h2 id="comparison-sample-title">Sample comparison</h2>
         <p class="section-copy">Three watches recorded the same run. Compare their heart rates, then look at the altitude chart around the 50-minute mark. How far apart are the readings?</p>
       </div>
-      <app-public-feature-preview previewKey="reviewer-benchmark" />
+      <div class="comparison-preview" data-nosnippet>
+        @defer (on viewport) {
+          <app-reviewer-benchmark-preview (rendered)="onSampleRendered()" />
+        } @placeholder {
+          <div class="comparison-placeholder" aria-hidden="true"></div>
+        } @error {
+          <app-deferred-load-error area="reviewer-benchmark" />
+        }
+      </div>
     </section>
     }
   </div>

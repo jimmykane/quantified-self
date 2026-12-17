@@ -122,7 +122,7 @@ describe('PublicSeoPageComponent', () => {
       if (key === 'importStravaToGarmin') {
         expect(root.querySelector('a[href^="/send-activities"]')).toBeNull();
         expect(root.querySelector('a[href^="https://support.garmin.com/"]')).toBeTruthy();
-        expect(root.textContent).toContain('Garmin advises exporting Strava activities individually');
+        expect(root.textContent).toContain('decompress it to ride.fit');
       } else {
         const serviceName = page.actions[0].queryParams!['serviceName'];
         const setupLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('a')).filter(link => link.textContent?.includes('Get Started'));

@@ -18,6 +18,31 @@ This does not change Authentication, Firestore, Performance, provider connection
 Keep the production hostname and stream filters in analytical reports even after deployment: older mixed-property
 data remains, and client-side code cannot prevent another integration from sending to the same property.
 
+## Guest comparison and search follow-up
+
+On `/tools/compare`, `tool_compare_sample` records `stage=open` when a guest expands the sample and
+`stage=rendered` when the deferred example mounts. A failed component import cannot emit the second stage.
+This tracks the example appearing, without checking every chart or how long the visitor reads it.
+The direct homepage link emits `tool_compare_entry` with `interaction_source=home_comparison`.
+These events use the existing collection boundary. They add no file names, workout content or identity fields.
+
+Run the [GA4 session query](../tools/compare-sample.sql) against finalized daily exports for the production
+stream. It counts each browser session once per ordered stage. The third stage measures a click to sign in
+for Compare. The last requires a successful new comparison. Reopening an existing result does not qualify.
+Use new comparison sessions divided by rendered sessions when that denominator is positive.
+Blocked analytics, missing session IDs, tied timestamps, changes of browser or session and events outside
+the date range can hide conversions. The sequence alone cannot establish that the sample caused a signup.
+
+Record the first successful production Hosting release for each change and check the live HTML.
+At 14 and 28 complete Search Console days after release, exclude release day and compare with the same
+number of complete days immediately before release. Filter Web results by exact canonical homepage or
+guide URL and by desktop and mobile separately. Record clicks, impressions, CTR and average position.
+Split visible homepage queries with the case-insensitive brand pattern `quantified[ ._-]*self` and its
+inverse. Inspect the ambiguous generic phrase “quantified self” separately from navigational variants.
+Report page totals independently because anonymized queries are missing from both filters.
+Check Google’s selected canonical, last crawl and displayed title before interpreting a change in CTR.
+Compare desktop and mobile Core Web Vitals groups once the full rolling window has elapsed.
+
 ## Garmin and ChatGPT guide
 
 Search Console can report search clicks to `/guides/garmin-data-chatgpt`. The consented frontend event

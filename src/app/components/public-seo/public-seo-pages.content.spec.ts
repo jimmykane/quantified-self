@@ -109,12 +109,21 @@ describe('public-seo-pages.content', () => {
     expect(page.howToSteps).toHaveLength(5);
   });
 
+  it('explains which originals and sources qualify before a transfer', () => {
+    const coros = PUBLIC_SEO_PAGES.importStravaToCoros;
+    expect(coros.intro).toContain('FIT or FIT.gz');
+    expect(coros.intro).toContain('GPX and TCX files cannot be sent');
+    const wahoo = PUBLIC_SEO_PAGES.syncGarminToWahoo;
+    expect(wahoo.howToSteps[1]).toContain('To Wahoo');
+    expect(wahoo.faqItems.some(({ answer }) => answer.includes('Garmin API') && answer.includes('Uploaded to QS'))).toBe(true);
+  });
+
   it('uses Garmin’s native import without promising a QS activity destination', () => {
     const page = PUBLIC_SEO_PAGES.importStravaToGarmin;
     const copy = JSON.stringify(page);
     expect(page.accessNote).toContain('does not send completed activities to Garmin');
     expect(page.accessNote).toContain('do not need QS Pro');
-    expect(copy).toContain('Garmin advises exporting Strava activities individually');
+    expect(copy).toContain('decompress it to ride.fit');
     expect(page.howToSteps?.[0]).toContain('Export Original');
     expect(copy).toContain('upload icon → Import Data');
     expect(copy).toContain('GPX recordings need timestamps');

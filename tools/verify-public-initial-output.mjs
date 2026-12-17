@@ -9,7 +9,7 @@ import {
   HOME_PRERENDER_METADATA,
   PRICING_PRERENDER_METADATA,
   RELEASES_PRERENDER_METADATA,
-  SUUNTO_GUIDE_PRERENDER_METADATA,
+  GUIDE_PRERENDER_METADATA,
   TOOLS_COMPARE_PRERENDER_METADATA,
   TRAINING_PLANS_PRERENDER_METADATA,
 } from './public-prerender-metadata.mjs';
@@ -435,7 +435,7 @@ function assertPrerenderedDocuments() {
       }
     }
 
-    const guideMetadata = SUUNTO_GUIDE_PRERENDER_METADATA[route];
+    const guideMetadata = GUIDE_PRERENDER_METADATA[route];
 
     if (guideMetadata) {
       assertPublicSnapshotMetadata(documentRef, route, guideMetadata);

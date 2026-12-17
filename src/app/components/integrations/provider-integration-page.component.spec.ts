@@ -114,6 +114,16 @@ describe('ProviderIntegrationPageComponent', () => {
       .toContain('/guides/import-activities-to-wahoo');
   });
 
+  it.each(['garmin', 'wahoo', 'suunto', 'coros'] as const)('links %s to its Strava guide and sync instructions', provider => {
+    const root: HTMLElement = renderProvider(provider).nativeElement;
+    const sync = { garmin: 'garmin-to-suunto', suunto: 'garmin-to-suunto', wahoo: 'garmin-to-wahoo', coros: 'coros-to-suunto' };
+    expect(root.querySelector('a[href="/guides/sync-' + sync[provider] + '"]')).toBeTruthy();
+    const link = root.querySelector<HTMLAnchorElement>('a[href="/guides/strava-to-' + provider + '"]')!;
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    link.click();
+    expect(selection).toHaveBeenCalledOnce();
+  });
+
   it.each(['garmin', 'wahoo'] as const)('links %s visitors to the Garmin-to-Wahoo guide with one haptic on selection', provider => {
     const fixture = renderProvider(provider);
     const link = fixture.nativeElement.querySelector('a[href="/guides/sync-garmin-to-wahoo"]') as HTMLAnchorElement;
