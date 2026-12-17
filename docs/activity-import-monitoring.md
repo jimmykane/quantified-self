@@ -163,6 +163,11 @@ diagnostic, not a new dead letter. Coverage is **covered/unchanged** by the exis
 worker-attempt and new-dead-letter signals. Unknown state or another retained account remains a failure; stale or
 deletion-denied completion emits no committed skip. See [Suunto lifecycle](suunto-integration.md#queued-work-after-disconnect).
 
+When account cleanup removes a workout while its task is running, the worker verifies both the cleanup marker
+and the absent queue row before acknowledging the task. This uses the existing INFO-level
+`cleanup_removed` attempt outcome, which the processing-failure metric already excludes. Missing rows
+without a cleanup marker and failed verification retain the normal retry path. Monitoring coverage is **unchanged**.
+
 ## Initial alert policies
 
 All thresholds are initial operating values, not production volume guarantees. Tune

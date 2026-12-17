@@ -1,5 +1,7 @@
 import * as admin from 'firebase-admin';
+import * as logger from 'firebase-functions/logger';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import type { Request as WorkoutTaskRequest } from 'firebase-functions/v2/tasks';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { QueueResult } from '../queue-utils';
 
@@ -368,6 +370,82 @@ describe('processWorkoutTask', () => {
 
         expect(mockIsQueueItemDeletedForUserCleanup).toHaveBeenCalledWith('garminAPIActivityQueue', queueItemId);
         expect(mockParseWorkoutQueueItemForServiceName).not.toHaveBeenCalled();
+    });
+
+    describe('account cleanup during processing', () => {
+        const queueItemId = 'cleanup-race-workout';
+
+        const request: WorkoutTaskRequest = {
+            queueName: 'workouts',
+            id: 'cleanup-race-task',
+            retryCount: 0,
+            executionCount: 0,
+            scheduledTime: '2026-01-01T00:00:00Z',
+            data: { queueItemId, serviceName: ServiceNames.SuuntoApp },
+        };
+
+        const firestoreError = new Error('NOT_FOUND: queue update');
+
+        // SAFETY: The task mock returns the callback as the callable export.
+        const invokeTask = processWorkoutTask as typeof processWorkoutTask & ((task: WorkoutTaskRequest) => Promise<void>);
+
+        beforeEach(() => {
+            mockGet.mockResolvedValueOnce({ exists: true, data: () => ({ processed: false }) });
+        });
+
+        it.each([
+            ['failed transition', QueueResult.Failed],
+            ['retry requested by the processor', QueueResult.RetryIncremented],
+            ['thrown Firestore error', firestoreError],
+        ])('acknowledges a %s once cleanup removed the queue row', async (_label, result) => {
+            mockIsQueueItemDeletedForUserCleanup.mockResolvedValueOnce(true);
+            mockGet.mockResolvedValueOnce({ exists: false });
+
+            if (result instanceof Error) {
+                mockParseWorkoutQueueItemForServiceName.mockRejectedValueOnce(result);
+            } else {
+                mockParseWorkoutQueueItemForServiceName.mockResolvedValueOnce(result);
+            }
+
+            await expect(invokeTask(request)).resolves.toBeUndefined();
+
+            expect(mockGet).toHaveBeenCalledTimes(2);
+            expect(mockIsQueueItemDeletedForUserCleanup).toHaveBeenCalledWith('suuntoAppWorkoutQueue', queueItemId);
+            expect(mockLoggerInfo).toHaveBeenCalledWith('[ActivityImport]', {
+                event: 'worker_attempt', telemetryVersion: 1, provider: 'suunto',
+                outcome: 'cleanup_removed', durationMs: expect.any(Number),
+            });
+            expect(mockLoggerWarn).not.toHaveBeenCalled();
+            expect(logger.error).not.toHaveBeenCalled();
+        });
+
+        it('keeps a Firestore error retryable without a cleanup marker', async () => {
+            mockParseWorkoutQueueItemForServiceName.mockRejectedValueOnce(firestoreError);
+
+            await expect(invokeTask(request)).rejects.toBe(firestoreError);
+
+            expect(mockGet).toHaveBeenCalledOnce();
+            expect(logger.error).toHaveBeenCalledOnce();
+        });
+
+        it.each([
+            ['a queue row still exists', false],
+            ['the queue lookup fails', true],
+        ])('preserves the original retry when %s', async (_label, lookupFails) => {
+            mockIsQueueItemDeletedForUserCleanup.mockResolvedValueOnce(true);
+            mockParseWorkoutQueueItemForServiceName.mockRejectedValueOnce(firestoreError);
+
+            if (lookupFails) {
+                mockGet.mockRejectedValueOnce(new Error('Firestore unavailable'));
+            } else {
+                mockGet.mockResolvedValueOnce({ exists: true });
+            }
+
+            await expect(invokeTask(request)).rejects.toBe(firestoreError);
+
+            expect(mockGet).toHaveBeenCalledTimes(2);
+            expect(logger.error).toHaveBeenCalledOnce();
+        });
     });
 
     it('should throw if processing fails triggering task retry', async () => {
