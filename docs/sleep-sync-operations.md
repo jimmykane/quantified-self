@@ -449,28 +449,18 @@ next eligible hourly COROS poll will request the incremental or reconciliation w
 
 ## Cloud Monitoring (#830)
 
-Hourly COROS polling follow-up (4 November 2026): local definitions extend the existing dispatch-failure metric to
-`cloud_run_revision` as well as `cloud_function`, add a COROS-only three-failures-in-four-hours admission/dispatch
-condition to the existing policy, and show that series in the dashboard. A twelfth metric, `coros_poll_runs`,
-tracks the hourly scheduler independently of the queue scanner and adds a three-hour absence condition to the
-existing heartbeat policy. Pending/retrying work and expected lifecycle skips are healthy scheduler runs; unexpected
-account lookup failures fail the run while other accounts continue. The bounded probe uses the canonical COROS
-metadata document and excludes superseded routine-job credential/connection fences. Existing committed retry/DLQ
-and unknown-observation signals remain applicable. The admission-race and lifecycle-read corrections preserve
-existing monitoring coverage: retries/dead letters are not reset or recreated, unexpected reads fail the run, and
-account deletion stays excluded from failure alerts. No metric, label, threshold or scheduler changes accompany
-these corrections. This update needs a separately approved owned-bundle apply and readback; the activation
-evidence below describes the prior deployed bundle, not this local update. No monitor or scheduler was activated
-during implementation, and no new monitoring scanner or queue was introduced.
+**Hourly COROS monitoring is active in production** as of 17 December 2026
+([#1024](https://github.com/jimmykane/quantified-self/issues/1024)).
+The dispatch-failure metric covers both `cloud_function` and `cloud_run_revision`.
+The dashboard and dispatch policy track three failed COROS poll admissions or dispatches
+in four hours. The heartbeat policy uses `coros_poll_runs` to detect three hours without
+an hourly scheduler observation, independently of the 30-minute queue scanner.
+Pending retries and expected lifecycle skips count as healthy runs. Unexpected account
+lookup failures fail the run while other accounts continue. The bounded probe checks
+canonical COROS metadata and excludes superseded credentials and connections.
 
-Status: **activated in production on 7 October 2026**, after the separately approved
-three-Function deployment and configuration apply. The existing Alerts email channel
-is reused. All 11 metrics, dashboard queries and six enabled policies passed API readback;
-dated activation and observation evidence is recorded in [#830](https://github.com/jimmykane/quantified-self/issues/830).
-Positive post-creation heartbeat, sampled-count and sampled-age series for all four
-provider/workload lanes were verified on 8 October 2026; raw pre-creation logs were not
-used as retrospective metric samples. This completes #830's activation evidence.
-The #829 Activity Import dashboard and #655 Training dashboard do not provide this area's coverage.
+See the [hourly COROS activation](#hourly-coros-activation-1024) and the
+[original Health & Sleep activation](#original-activation-830) for production checks.
 
 `tools/health-sleep-monitoring/definitions.mjs` now owns **QS Health & Sleep**, 12 versioned
 log-based metrics and six alert policies, tagged `qs-health-sleep-monitoring-v1`.
@@ -615,12 +605,12 @@ npm --prefix functions run deploy:safety:compiled
 node tools/health-sleep-monitoring/cli.mjs --project=quantified-self-io
 ```
 
-The last command is offline preview only: no credential access, network or cloud writes.
-For the hourly COROS follow-up, after **separate explicit approval**, deploy the scheduler, ordinary worker,
-existing queue probe and connection-history worker (which consumes the shared admission guard), then apply the owned resources using the selected existing email channel:
+The last command previews the bundle offline without credentials, network access or cloud writes.
+For a future configuration change, confirm the required telemetry is already live and obtain
+**explicit approval** for the target project and bundle. Use the existing Alerts email channel.
+Any required Function deployment needs separate approval.
 
 ```bash
-npm run firebase -- deploy --project quantified-self-io --only functions:scheduleCOROSSleepSync,functions:processSleepSyncTask,functions:dispatchSleepSyncQueue,functions:processConnectionHistoryTask
 node tools/health-sleep-monitoring/cli.mjs --project=quantified-self-io --notification-channel=projects/quantified-self-io/notificationChannels/EXISTING_CHANNEL_ID --apply --confirm-project=quantified-self-io
 ```
 
@@ -632,7 +622,44 @@ aggregation. Wait for the four natural queue heartbeats and the independent hour
 counter interpolation. Verify representative threshold/missing-data behavior against
 safe aggregate samples and reuse #655's same-channel delivery proof only if that channel
 is unchanged. No fault injection, test email, provider call or temporary resource deletion
-is authorized by these instructions. Keep activation/readback evidence on #830.
+is authorized by these instructions. Record evidence with the relevant activation issue.
+
+### Hourly COROS activation (#1024)
+
+On 17 December 2026 the approved configuration apply finished at 11:59 UTC in
+`quantified-self-io`. The hourly scheduler and the Sleep and connection-history workers
+were active on Gen 2, each with its ready revision serving all traffic. The queue
+dispatcher was active on Gen 1. Both schedules were enabled. No Functions were redeployed.
+
+The first apply preserved all 14 existing condition IDs. A second apply at 12:00 UTC
+retained all 16 condition IDs, the same six policies and dashboard, and all 12 metric
+creation times. Inventories showed no duplicates or changes to the other 147 metrics,
+86 policies and 12 dashboards. Direct readback matched the source definitions. All six
+policies were valid and enabled, with no active snoozes. All 15 chart queries and 16
+condition queries passed with their deployed filters and aggregations.
+
+The first scheduled runs after activation produced the expected monitoring data.
+
+- At 12:00–12:01 UTC, each of the four queue lanes had one heartbeat and one observation
+  each for eligible count and age. Both means were zero in the bounded sample.
+- At 12:06:23 UTC the hourly scheduler reported a completed run. The unaggregated
+  `coros_poll_runs` series recorded one heartbeat for 12:06–12:07 UTC from the serving
+  revision. Both the dashboard and the absence condition returned one for the hour
+  ending at 12:07 UTC. The scheduler reported 19 admissions and the worker recorded
+  19 committed completions. No COROS dispatch failures, worker failures or new dead
+  letters appeared between metric creation and 12:07 UTC.
+
+Local checks using the deployed conditions verified the three-in-four-hours threshold,
+60-second hold, inactive missing-data setting and independent three-hour absence duration.
+The Alerts channel was unchanged since the
+[#655 delivery test](https://github.com/jimmykane/quantified-self/issues/655#issuecomment-6011349414).
+This activation used no fault injection, manual dispatch or test email.
+
+### Original activation (#830)
+
+The original bundle went live on 7 October 2026 after the separately approved
+three-Function deployment and configuration apply. See
+[#830](https://github.com/jimmykane/quantified-self/issues/830) for the initial evidence.
 
 Final read-only verification at 07:11 UTC on 8 October 2026 (10:11 Helsinki) confirmed
 the eleven owned metrics, one dashboard and six valid enabled policies still match
