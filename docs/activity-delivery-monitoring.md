@@ -42,24 +42,24 @@ both look-ahead records. Empty samples still need only the two queries. The 30-m
 read caps, metric labels and alert thresholds remain unchanged; this optimization adds no cache writes or scheduler.
 
 Age is the conservative lower bound since the later of the failure marker and latest write. A sample containing
-an unresolved outcome at least 24 hours old emits `overdue_review_samples`. Two such observations for the same
-fixed destination/review kind in 90 minutes alert for investigation. Two unavailable/unknown observations, or
-truncated retained-review samples, alert that coverage is incomplete; old recovered receipts can saturate the
-sample and must never imply all later failures are healthy. This is bounded operational observation, not an
-exhaustive backlog inventory. Use a scoped operator audit when coverage is incomplete. Neither probe replays work.
+an unresolved outcome at least 24 hours old emits `overdue_review_samples`. The overdue warning requires two such
+observations for the same destination and review kind within 90 minutes, with the threshold met for 60 seconds.
+A separate coverage warning counts two unavailable or unknown observations or truncated retained-review samples
+per destination within 90 minutes. Recovered receipts can saturate the sample and hide later failures. Use a
+scoped operator audit when coverage is incomplete.
 Unknown or truncated samples omit zero-valued overdue counts and age observations, so incomplete coverage cannot
 draw a healthy zero on the age chart. Confirmed positive lower bounds remain visible alongside the coverage warning.
 Complete idle samples still emit zeroes. Unavailable samples also emit a heartbeat, so verify the natural
 successful observation separately.
 
-The source-controlled bundle now defines 18 metrics and 12 policies, with retained-review age/overdue dashboard
-charts (retained-age buckets extend through 90 days) and a two-hour observation-absence policy for all six
-destination/kind combinations. Existing pending-work,
+The source-controlled bundle defines 18 metrics and 12 policies, with retained-review age and overdue dashboard
+charts (retained-age buckets extend through 90 days) and six independent two-hour observation-absence checks,
+one per destination and review kind. Existing pending-work,
 new-failure, native-queue and cleanup coverage is unchanged. Labels contain no account/job IDs or provider payloads.
 There is no new scheduler, scanner, queue mutation or product analytics.
 
-Coverage decision for [#1052](https://github.com/jimmykane/quantified-self/issues/1052) is **covered in source
-and in natural dispatcher logs, with production Monitoring activation pending**. The 14 November readback
+Monitoring coverage for [#1052](https://github.com/jimmykane/quantified-self/issues/1052) is **active and
+verified in production** as of 17 December 2026. The 14 November readback
 found ten enabled delivery policies and neither new review policy. For a future release of this runtime,
 wait for both indexes to become READY before releasing the dispatcher and verify the backend before Hosting.
 Use the [Firebase tooling guide](firebase-tooling.md) and [Functions release checks](function-secret-management.md#complete-production-deployment)
@@ -67,7 +67,7 @@ for any separately authorized deployment.
 
 The review probe samples unresolved queue records while they exist. Operators have 30 days from the review decision to investigate before the queue marker is eligible for TTL deletion. A later eligible send can reach the provider again. The worker records the original transition when it commits.
 
-### Retained-review production readback — 17 December 2026
+### Retained-review readback before activation — 17 December 2026
 
 Both ascending collection indexes, `activitySyncQueue(resultStatus, dateCreated)` and
 `failed_jobs(originalCollection, failedAt)`, were READY. All 115 live composite indexes matched the
@@ -90,13 +90,13 @@ that the active dispatcher runs the probe.
 | `cleanupActivitySends` | `cleanupactivitysends-00044-hud` |
 | `dispatchActivitySyncQueue` | Gen 1 version 171 |
 
-Production retained the **15 metrics, 10 valid enabled policies and one owned dashboard** from the earlier
+Before the apply, production had **15 metrics, 10 valid enabled policies and one owned dashboard** from the earlier
 configuration. The exact existing enabled **Alerts** email channel was verified privately and was the sole
 target of all ten. The 17 live dashboard chart queries and 11 metric-based policy condition queries passed
 API validation. The three retained-review metrics, two review policies and two retained-review charts
 were absent. The existing `probe_failures` metric still had its older filter, and the observation-failure
 policy still had its older instructions. The inventory showed no ownership collision or incompatible
-metric schema. The source target is **18 metrics, 12 enabled policies and one dashboard** with 19 charts.
+metric schema.
 
 The bounded window was **16 December 14:52 to 17 December 14:52 UTC** (16:52 to 16:52 Helsinki time,
 end exclusive). Logging returned all 48 natural Scheduler completions and the corresponding dispatcher
@@ -119,20 +119,27 @@ Suunto exclusions may include recovered receipts and other lifecycle exclusions.
 per-reason or distinct-row count. These are counts from a bounded probe, with no conclusion about rows
 outside its coverage or after the window.
 
-No positive post-creation `review_samples` time series could be verified for any pair because that metric
-was absent. The old `probe_failures` series query returned no series during the window. The newer
-failure rule counts two unknown, unavailable or truncated observations per destination in 90 minutes,
-and the retained heartbeat rule needs two hours of absence per pair after an initial series. The
-natural logs showed no repeated coverage failures or two-hour gap. Policy evaluation remains unverified
-because the live filter was older and the retained-review policies were missing. The COROS observations
-meet the retained-age rule's sample criterion and may generate a normal alert after activation if they
-continue.
+The `review_samples` metric was absent during this window, and the old `probe_failures` query returned
+no series. The natural logs showed no repeated coverage failures or two-hour gap. The COROS observations
+met the retained-age rule's sample criterion in the logs, before the retained-review policies were enabled.
 
-The remaining release step is a separately approved Monitoring apply using the exact existing channel.
-Then read back all managed resources, validate every query, and observe a natural successful sample
-and positive post-creation heartbeat series for each pair. The verified runtime, indexes and Hosting
-need no repeat release for this activation. Neither investigating the overdue outcome nor activating
-the alert authorizes replay.
+### Retained-review activation — 17 December 2026
+
+The single approved Monitoring apply ran from 17:28:47 to 17:29:35 UTC. Independent readback at
+17:32–17:33 UTC matched the source definitions for **18 managed metrics, 12 valid enabled policies with
+19 conditions, and one dashboard with 19 charts**. All 19 chart queries and 18 metric-condition queries
+passed, and the log-match condition matched source. Existing policy, condition and dashboard identities,
+the enabled email channel and unrelated resources were preserved. Reapplication was verified offline only.
+
+Complete logs from the natural 17:30 UTC dispatcher run corroborated positive `review_samples` deltas of
+1 and matching `review_age` observations for each of Suunto, Wahoo and COROS across
+`manual_reconciliation` and `dead_letter`. The 17:29:44–17:30:44 UTC metric interval fell wholly after
+`review_samples` creation at 17:29:07.652 UTC. Zero samples were missing, unknown, truncated or unavailable.
+
+The Suunto dead-letter sample excluded two rows. The COROS dead-letter sample contained one qualifying
+observation with an age lower bound of 1,227,593,262 ms. The other five pairs had no confirmed overdue
+observation. This bounded sample verifies monitoring coverage. Distinct job counts, global backlog health,
+successful delivery, alert firing and email delivery were outside this readback.
 
 ### Recovery of earlier Suunto blob-URL rejections
 
@@ -519,15 +526,14 @@ dashboard etags, updates serially, and never deletes resources or creates email
 channels. It preserves the Training, import and Health/Sleep bundles. Reapplying
 does not duplicate this bundle. Private API errors/channel labels are not printed.
 
-After applying the current bundle, read back exactly one owned dashboard with 19
+After any future approved apply, read back exactly one owned dashboard with 19
 charts, 18 owned log metrics and 12 enabled policies with 19 conditions. Verify the
 unchanged channel, ownership, schema, filters, policy validity and queries. After
 the next normal dispatcher run, verify positive post-creation `review_samples`
 **time series** and corroborating successful observations for Suunto, Wahoo and COROS
 across both review kinds. Check the existing pending-work and hourly
-`send_cleanup_runs` heartbeats as well. Record dated aggregate evidence for #1052
-before marking the extension operational. Alert email exercises, manual invocations
-or production data changes need separate approval.
+`send_cleanup_runs` heartbeats as well. Record dated aggregate evidence in this runbook.
+Alert email exercises, manual invocations or production data changes need separate approval.
 
 ### Production activation readback — 8 October 2026
 
