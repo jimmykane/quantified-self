@@ -403,6 +403,35 @@ describe('UploadActivitiesComponent', () => {
     expect(hapticsServiceMock.success).toHaveBeenCalledOnce();
   });
 
+  it('keeps a recovered upload successful when refreshing the free allowance fails', async () => {
+    await component.ngOnInit();
+    mockFileReaderResult(new Uint8Array([1, 2, 3]).buffer);
+    fitUploadServiceMock.uploadActivityFile.mockResolvedValueOnce({ eventId: 'recovered' });
+    let rejectRefresh!: (error: Error) => void;
+    eventServiceMock.getEventCount.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+      rejectRefresh = reject;
+    }));
+    const completed = vi.fn();
+    component.activityUploadComplete.subscribe(completed);
+
+    await component.getFiles({
+      stopPropagation: vi.fn(), preventDefault: vi.fn(),
+      target: { files: [new File(['fit'], 'run.fit')], value: 'run.fit' },
+    });
+
+    expect(completed).toHaveBeenCalledOnce();
+    const failure = new Error('Offline');
+    rejectRefresh(failure);
+    await vi.waitFor(() => expect(loggerMock.warn).toHaveBeenCalledWith(expect.stringContaining('upload allowance'), failure));
+    expect(component.uploadCount).toBe(5);
+    expect(fitUploadServiceMock.uploadActivityFile).toHaveBeenCalledOnce();
+    expect(processingServiceMock.completeJob).toHaveBeenCalledExactlyOnceWith('job-id');
+    expect(processingServiceMock.failJob).not.toHaveBeenCalled();
+    expect(snackBarMock.open).toHaveBeenCalledExactlyOnceWith('Successfully uploaded', 'OK', { duration: 5000 });
+    expect(hapticsServiceMock.success).toHaveBeenCalledOnce();
+    expect(hapticsServiceMock.error).not.toHaveBeenCalled();
+  });
+
   it('should not report expected client upload failures', async () => {
     component.user = { uid: 'u1' } as any;
     const uploadError = new UploadError('Could not parse uploaded payload.', 400, 'invalid_payload');

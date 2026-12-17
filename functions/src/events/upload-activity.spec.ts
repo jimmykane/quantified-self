@@ -1211,6 +1211,34 @@ describe('uploadActivity', () => {
     }), response);
 
     expect(response.status).toHaveBeenCalledWith(500);
+    expect(hoisted.mockSetEventDocumentIfUserActive).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['73c71147-c69b-4645-8f8a-7aa0673078dc', '73c71147-c69b-4645-8f8a-7aa0673078dc'],
+    ['malformed', null],
+  ])('records only a valid attempt ID when re-uploading an existing event (%s)', async (header, attemptId) => {
+    hoisted.mockDocGet.mockResolvedValue({ exists: true });
+    const response = makeResponse();
+    const rawBody = Buffer.from([1, 2, 3]);
+    await invokeUploadActivity(makeRequest({
+      headers: {
+        Authorization: 'Bearer token',
+        'X-Firebase-AppCheck': 'app-check',
+        'x-upload-attempt-id': header,
+      },
+      rawBody,
+    }), response);
+
+    expect(response.status).toHaveBeenCalledWith(200);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
+      eventId: expectedUploadEventID('user-1', rawBody, 'fit'),
+      uploadCountAfterWrite: 0,
+    }));
+    expect(hoisted.mockSetEventDocumentIfUserActive).toHaveBeenLastCalledWith(
+      'user-1', 'activity_upload_origin_metadata', expect.anything(),
+      { kind: 'manualUpload', version: 1, attemptId }, { merge: true }, undefined, expect.any(Function),
+    );
   });
 
   it('should persist parsed FIT and return response', async () => {
@@ -1242,7 +1270,7 @@ describe('uploadActivity', () => {
       'user-1',
       'activity_upload_origin_metadata',
       expect.anything(),
-      { kind: 'manualUpload', version: 1 },
+      { kind: 'manualUpload', version: 1, attemptId: null },
       { merge: true },
       undefined,
       expect.any(Function),

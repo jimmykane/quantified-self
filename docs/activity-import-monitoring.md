@@ -14,12 +14,21 @@ start an expired upload. Successful/failed requests clear their deadline. Fireba
 and refresh rather than forcing a refresh for every file. No automatic retry is added: a timeout cannot establish
 whether the server committed the activity, so users must check their activities before resending that file.
 
-Monitoring coverage is **unchanged**: reviewed the #829 queue/worker signals and native HTTP boundary. This frontend
-deadline does not change `uploadActivity`, committed writes, provider ingestion, queues, retry budgets, telemetry,
-dashboard filters or alert policies. A client timeout is not a committed import failure or success. Existing client
-upload error reporting retains the fixed `upload_timeout` code; no account/file data or telemetry labels are added.
-The recovery change requires only a separately approved frontend release; it authorizes no provider replay or cloud
-configuration change. MCP, Training and outbound activity sending are unaffected.
+Identical files share an event ID. The browser sends a fresh UUID in `X-Upload-Attempt-Id` for each POST.
+After saving the event and processing metadata, `uploadActivity` records the UUID as `attemptId` on the existing
+version 1 `metaData/manualUploadOrigin` receipt. A missing or invalid UUID clears that field on the next save.
+The receipt holds only the latest attempt. A concurrent upload can replace it before the first browser sees it.
+
+If the browser loses the response or receives a successful response without a usable event ID, it waits up to
+ten seconds for server confirmation of both the owner's content-derived event and a receipt matching this POST.
+Older receipts cannot confirm a repeat upload. Without a UUID or a match, the original failure stands. Recovery
+hashing is bounded to 30 MiB after decompression. Ordinary success and HTTP rejection need no confirmation reads.
+An allowance refresh runs independently and cannot reverse a confirmed save.
+
+Deploy the updated `uploadActivity` Function before releasing the frontend. Older clients can still upload.
+Monitoring coverage is **unchanged**. The #829 signals cover provider ingestion and the `processWorkoutTask`
+queue. Manual uploads use a separate HTTP endpoint and add no retries, telemetry labels or alert changes.
+The client retains the fixed `upload_timeout` code. MCP, Training and outbound activity sending are unaffected.
 
 ## Implementation and activation boundary
 
