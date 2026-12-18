@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import type { Firestore } from 'firebase-admin/firestore';
+import type { Message } from 'firebase-admin/messaging';
+import { Firestore, type DocumentData } from 'firebase-admin/firestore';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
 import { admitConnectionNotification, sendConnectionNotification, type ConnectionPushDependencies } from './connection-service';
 import { CONNECTION_PUSH, connectionStatePath, connectionIncidentOwner, reserveTrainingConnectionIncident,
   type ConnectionIncident, type ConnectionService } from './connection-policy';
@@ -15,24 +17,32 @@ function harness() {
     keys: { p256dh: publicKey, auth: 'A'.repeat(22) },
   }]]);
   const hooks = { afterCommit: (_count: number) => {} };
-  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
+  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
   const merge = (old: any, next: any): any => Object.fromEntries(Object.entries({ ...old, ...next }).map(([key, value]) => [key,
     value && typeof value === 'object' && !Array.isArray(value) ? merge(old?.[key] ?? {}, value) : value]));
-  const db = { doc: (path: string) => ({ path }), collection: (path: string) => ({ doc: (id: string) => ({ path: `${path}/${id}` }),
-    where: (_field: string, _op: string, values: string[]) => ({ limit: (limit: number) => ({ query: path, values, limit }) }),
+
+  const db = Object.assign(new Firestore({ projectId: 'demo-notifications' }), { doc: (path: string) => ({ path }), collection: (path: string) => ({ doc: (id: string) => ({ path: `${path}/${id}` }),
+    where: (field: string, _op: string, values: string[] | boolean) => {
+      const query = { query: path, field, values };
+
+      return { ...query, limit: (max: number) => ({ ...query, max }) };
+    },
   }), runTransaction: (fn: (tx: any) => Promise<unknown>) => {
     const operation = lock.then(async () => {
       const writes: (() => void)[] = [];
       const tx = { get: async (ref: any) => {
         if (writes.length) throw new Error('Read after write');
-        if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && ref.values.includes(rows.get(path).origin)).slice(0, ref.limit).map(snapshot) };
+
+        if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.values)
+            ? ref.values.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.values)).slice(0, ref.max).map(snapshot) };
         return snapshot(ref.path);
-      }, set: ({ path }: any, value: unknown, options?: { merge?: boolean }) => writes.push(() => rows.set(path,
+      }, getAll: (...refs: { path: string }[]) => refs.map(ref => snapshot(ref.path)),
+      set: ({ path }: any, value: DocumentData, options?: { merge?: boolean }) => writes.push(() => rows.set(path,
         options?.merge ? merge(rows.get(path), structuredClone(value)) : structuredClone(value))),
       delete: ({ path }: any) => writes.push(() => rows.delete(path)) };
       const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
     }); lock = operation.then(() => undefined, () => undefined); return operation;
-  } } as unknown as Firestore;
+  } });
   const deps: ConnectionPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), outcome: vi.fn() };
   const seed = (service: ConnectionService = ServiceNames.GarminAPI): ConnectionIncident => {
@@ -53,6 +63,48 @@ function harness() {
 }
 
 describe('connection attention notifications', () => {
+  it.each([
+    { reverse: false, failFirst: true }, { reverse: false, failFirst: false },
+    { reverse: true, failFirst: true }, { reverse: true, failFirst: false },
+  ])('shares one claim across two browsers and two phones, reverse=$reverse failFirst=$failFirst', async ({ reverse, failFirst }) => {
+    const h = harness();
+    const browser = h.rows.get(`users/owner/pushSubscriptions/${device}`);
+    const second = '00000000-0000-4000-8000-000000000003';
+    h.rows.set(`users/owner/pushSubscriptions/${second}`, { ...browser, endpoint: 'https://web.push.apple.com/beta', origin: 'https://beta.quantified-self.io' });
+
+    const failed = failFirst ? device : second;
+    const ids = [device, second, generation];
+
+    for (const id of reverse ? ids.reverse() : ids) {
+      const registration = { schemaVersion: 1, generation, token: 'token_' + id };
+      h.rows.set(`users/owner/androidPushRegistrations/${id}`, id === generation ? registration : { ...registration, activitySync: true });
+    }
+
+    const send = vi.fn(async (message: Message) => {
+      if ('token' in message && message.token === 'token_' + failed) throw { code: 'messaging/registration-token-not-registered' };
+    });
+
+    h.deps.sendAndroid = send;
+    await h.admit();
+    expect(JSON.stringify(h.state().pending.targets)).not.toContain('token_');
+    h.advance();
+    await Promise.all([h.send(), h.send()]);
+    expect(h.deps.send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(h.state().attempts).toHaveLength(1);
+    expect(h.deps.outcome).toHaveBeenCalledWith('expired');
+    expect(h.deps.outcome).toHaveBeenCalledWith('accepted');
+
+    for (const id of [device, second]) {
+      expect(h.rows.has(`users/owner/androidPushRegistrations/${id}`)).toBe(id !== failed);
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({ token: 'token_' + id,
+        data: { kind: 'qs-android-category', installationId: id, category: 'connection_attention',
+          path: '/services?serviceName=' + encodeURIComponent(ServiceNames.GarminAPI) },
+        notification: { title: 'Quantified Self', body: 'Reconnect Garmin to resume syncing.' },
+      }));
+    }
+  });
+
   it('alerts beta and production using their own destinations and one account-wide attempt', async () => {
     const h = harness(); h.rows.set('users/owner/pushSubscriptions/00000000-0000-4000-8000-000000000003', {
       ...h.rows.get(`users/owner/pushSubscriptions/${device}`), origin: 'https://beta.quantified-self.io', endpoint: 'https://web.push.apple.com/beta',

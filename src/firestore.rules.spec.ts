@@ -253,16 +253,24 @@ describe('Firestore Security Rules', () => {
         const collection = 'users/android-owner/androidPushRegistrations';
         const path = `${collection}/${id}`;
         const token = 'synthetic_android_registration_token';
+
+        const seedLegacyRegistration = async () => {
+            const { serverTimestamp } = await import('firebase/firestore');
+            await testEnv.withSecurityRulesDisabled(async context => {
+                await context.firestore().doc(path).set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() });
+            });
+        };
         beforeEach(async () => {
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc('users/android-owner').set({});
             });
         });
-        it('allows private owner opt-in and update-only rotation, then rejects rotation after disable', async () => {
+        it('rotates a retained test-only registration and rejects legacy enrollment after disable', async () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const owner = testEnv.authenticatedContext('android-owner').firestore();
             const ref = owner.doc(path);
-            await assertSucceeds(ref.set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() }));
+            await assertFails(ref.set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() }));
+            await seedLegacyRegistration();
             await assertSucceeds(owner.collection(collection).limit(26).get());
             await assertFails(owner.collection(collection).limit(27).get());
             await assertFails(owner.collection(collection).get());
@@ -271,28 +279,42 @@ describe('Firestore Security Rules', () => {
             await assertFails(owner.doc(path + '/child/unsafe').set({}));
             await assertSucceeds(ref.delete());
             await assertFails(ref.update({ token, generation: id, updatedAt: serverTimestamp() }));
+            await assertFails(ref.set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() }));
         });
-        it('allows explicit activity-alert consent and preserves it across token rotation', async () => {
+        it('blocks legacy category enrollment and preserves existing category consent across rotation', async () => {
             const { deleteField, serverTimestamp } = await import('firebase/firestore');
             const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
-            await assertSucceeds(ref.set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() }));
+            await seedLegacyRegistration();
             const activation = { activitySync: true, updatedAt: serverTimestamp() };
             for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext(),
                 testEnv.authenticatedContext('android-owner', { impersonatedBy: 'admin' })]) {
                 await assertFails(context.firestore().doc(path).update(activation));
             }
             await assertFails(ref.update({ ...activation, token: token + '-rotated', generation: rotated }));
-            await assertSucceeds(ref.update(activation));
+            await assertFails(ref.update(activation));
+            await assertFails(ref.set({ schemaVersion: 1, generation: id, token, ...activation }));
+            await testEnv.withSecurityRulesDisabled(async context => {
+                await context.firestore().doc(path).update(activation);
+                await context.firestore().doc('users/android-owner/pushState/androidDevices')
+                    .set({ schemaVersion: 1, installationIds: [id] });
+            });
             await assertFails(ref.update({ token: token + '-rotated', generation: rotated, activitySync: deleteField(), updatedAt: serverTimestamp() }));
             await assertSucceeds(ref.update({ token: token + '-rotated', generation: rotated, updatedAt: serverTimestamp() }));
             await assertSucceeds(ref.delete());
-            await assertSucceeds(ref.set({ schemaVersion: 1, generation: id, token, ...activation }));
+            await assertFails(ref.set({ schemaVersion: 1, generation: id, token, ...activation }));
+        });
+        it('keeps the active device list server-owned and private', async () => {
+            for (const context of [testEnv.authenticatedContext('android-owner'), testEnv.authenticatedContext('other')]) {
+                const list = context.firestore().doc('users/android-owner/pushState/androidDevices');
+                await assertFails(list.get());
+                await assertFails(list.set({ schemaVersion: 1, installationIds: [id] }));
+                await assertFails(list.delete());
+            }
         });
         it('denies access by other accounts, impersonation, and anonymous clients', async () => {
             const { serverTimestamp } = await import('firebase/firestore');
-            const owner = testEnv.authenticatedContext('android-owner').firestore();
             const value = { schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() };
-            await assertSucceeds(owner.doc(path).set(value));
+            await seedLegacyRegistration();
             for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext(),
                 testEnv.authenticatedContext('android-owner', { impersonatedBy: 'admin' })]) {
                 const firestore = context.firestore();
@@ -305,14 +327,15 @@ describe('Firestore Security Rules', () => {
         it('rejects invalid credentials, unknown fields, client timestamps and writes during deletion', async () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
-            const value = { schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() };
+            const rotation = { generation: rotated, token: token + '-rotated', updatedAt: serverTimestamp() };
+            await seedLegacyRegistration();
             for (const invalid of [{ token: 'bad' }, { token: 'x'.repeat(4097) }, { uid: 'other' }, { updatedAt: new Date(0) }, { activitySync: 'true' }]) {
-                await assertFails(ref.set({ ...value, ...invalid }));
+                await assertFails(ref.update({ ...rotation, ...invalid }));
             }
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc('userDeletionTombstones/android-owner').set({});
             });
-            await assertFails(ref.set(value));
+            await assertFails(ref.update(rotation));
         });
     });
 

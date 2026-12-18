@@ -98,15 +98,15 @@ service cloud.firestore {
         }
         allow get, delete: if mayManageAndroidDevice();
         allow list: if mayManageAndroidDevice() && request.query.limit != null && request.query.limit <= 26;
-        allow create: if validAndroidDevice();
+        // Category enrollment is authorized by the server-owned bounded device list.
+        // Legacy APKs can still rotate or remove existing installations.
+        allow create: if false;
         function validAndroidDeviceUpdate() {
           let current = resource.data;
           let next = request.resource.data;
           let rotatesToken = next.generation != current.generation && next.token != current.token
             && next.get('activitySync', false) == current.get('activitySync', false);
-          let enablesActivitySync = next.generation == current.generation && next.token == current.token
-            && next.get('activitySync', false) && !current.get('activitySync', false);
-          return rotatesToken || enablesActivitySync;
+          return rotatesToken;
         }
         allow update: if validAndroidDevice() && validAndroidDeviceUpdate();
         match /{descendants=**} { allow read, write: if false; }

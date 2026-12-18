@@ -12,7 +12,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 208;
+const EXPECTED_FULL_EXPORT_COUNT = 209;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 const ACCOUNT_CLEANUP_SECRETS = [
   'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
@@ -267,7 +267,8 @@ const DERIVED_SOURCE_TRIGGER_TARGETS = new Set([
   'onDashboardDerivedMetricsActivityWrite', 'onDashboardDerivedMetricsEventWrite',
   'onDashboardDerivedMetricsSleepWrite', 'onDashboardDerivedMetricsHealthWrite', 'onTrainingLoadMetadataWrite',
 ]);
-const TRAINING_TARGET_METADATA: Readonly<Record<string, {
+
+interface TargetMetadata {
   memoryMb: number;
   timeoutSeconds: number | null;
   trigger: 'callable' | 'event' | 'schedule' | 'task';
@@ -279,13 +280,16 @@ const TRAINING_TARGET_METADATA: Readonly<Record<string, {
   concurrency?: number | null;
   maxInstances?: number | null;
   minInstances?: number | null;
-}>> = {
+}
+
+const TRAINING_TARGET_METADATA = new Map<string, TargetMetadata>(Object.entries({
   sendHistoryImportNotification: { memoryMb: 256, timeoutSeconds: 30, trigger: 'event', eventDocument: 'connectionHistoryImports/{runId}', secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 20, maxInstances: 2, minInstances: 0 },
   sendActivitySyncNotifications: { memoryMb: 256, timeoutSeconds: 120, trigger: 'schedule', schedule: '* * * * *', timeZone: 'UTC', retryCount: 0, secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 1, maxInstances: 1, minInstances: 0 },
   queueTrainingSyncNotification: { memoryMb: 256, timeoutSeconds: 60, trigger: 'event', eventDocument: 'users/{uid}/trainingDeliveryStatuses/{deliveryId}', secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 10, maxInstances: 2, minInstances: 0 },
   queueActivitySendNotification: { memoryMb: 256, timeoutSeconds: 60, trigger: 'event', eventDocument: 'users/{uid}/activitySends/{batchId}', secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 10, maxInstances: 2, minInstances: 0 },
   queueAutomaticDeliveryNotification: { memoryMb: 256, timeoutSeconds: 60, trigger: 'event', eventDocument: 'failed_jobs/{jobId}', concurrency: 10, maxInstances: 2, minInstances: 0 },
   sendTestPushNotification: { memoryMb: 256, timeoutSeconds: 15, trigger: 'callable', secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 20, maxInstances: 2, minInstances: 0 },
+  enrollAndroidNotificationDevice: { memoryMb: 256, timeoutSeconds: 15, trigger: 'callable', concurrency: 20, maxInstances: 2, minInstances: 0 },
   getTrainingGoalsProgress: { memoryMb: 256, timeoutSeconds: 30, trigger: 'callable', maxInstances: 100 },
   generateDayWorkout: { memoryMb: 2048, timeoutSeconds: 180, trigger: 'callable', secrets: ['GEMINI_API_KEY'], concurrency: 10, maxInstances: 10 },
   applyAssistantTrainingProposal: { memoryMb: 512, timeoutSeconds: null, trigger: 'callable', secrets: ['SUUNTOAPP_GUIDE_OWNER'] },
@@ -319,7 +323,7 @@ const TRAINING_TARGET_METADATA: Readonly<Record<string, {
   onDashboardDerivedMetricsHealthWrite: { memoryMb: 512, timeoutSeconds: null, trigger: 'event', eventDocument: 'users/{uid}/healthSourceRecords/{sourceRecordId}', concurrency: 5, maxInstances: 50 },
   processDerivedMetricsTask: { memoryMb: 2048, timeoutSeconds: 540, trigger: 'task', concurrency: 1 },
   processDerivedMetricsIngressTask: { memoryMb: 512, timeoutSeconds: 120, trigger: 'task' },
-};
+} satisfies Record<string, TargetMetadata>));
 
 interface ProbeResult {
   target: string | null;
@@ -622,7 +626,7 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
     ...Object.keys(INGESTION_TARGET_METADATA),
     ...Object.keys(SCHEDULED_MAINTENANCE_TARGET_METADATA),
     ...Object.keys(ADMIN_TARGET_METADATA),
-    ...Object.keys(TRAINING_TARGET_METADATA),
+    ...TRAINING_TARGET_METADATA.keys(),
   ]) {
     assert(OPTIMIZED_FUNCTION_TARGETS.includes(target), `${target} is missing its isolated loader.`);
   }
@@ -963,8 +967,8 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         && endpoint.scheduleTrigger.timeZone === 'UTC'
         && JSON.stringify(endpoint.scheduleTrigger.retryConfig) === '{}',
       `${target} schedule changed.`);
-    } else if (TRAINING_TARGET_METADATA[target]) {
-      const expected = TRAINING_TARGET_METADATA[target];
+    } else if (TRAINING_TARGET_METADATA.has(target)) {
+      const expected = TRAINING_TARGET_METADATA.get(target)!;
       assert(endpoint.availableMemoryMb === expected.memoryMb, `${target} memory configuration changed.`);
       // Firebase's manifest uses ResetValue objects for unspecified numeric
       // options; their serialized value is null, which is what deployment sees.

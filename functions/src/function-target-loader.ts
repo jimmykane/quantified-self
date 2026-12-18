@@ -44,6 +44,8 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   onSubscriptionUpdated: () => module.require('./stripe/subscriptions') as FunctionModule,
   enforceSubscriptionLimits: () => module.require('./schedule/enforce-subscription-limits') as FunctionModule,
   sendTestPushNotification: () => module.require('./web-push') as FunctionModule,
+  // SAFETY: The owner module exports enrollAndroidNotificationDevice and the loader checks that name.
+  enrollAndroidNotificationDevice: () => module.require('./web-push/android-enrollment') as FunctionModule,
   sendHistoryImportNotification: () => module.require('./web-push/history') as FunctionModule,
   queueTrainingSyncNotification: () => module.require('./web-push/training-admission') as FunctionModule,
   queueActivitySendNotification: () => module.require('./web-push/delivery-admission') as FunctionModule,

@@ -14,6 +14,7 @@ import { nextNotificationInvitation } from '../helpers/notification-invitation.h
 export interface NotificationDevice {
   id: string;
   transport?: 'android';
+  categoryAlertsEnabled?: boolean;
   generation: string;
   origin: string;
   label: string;
@@ -119,7 +120,7 @@ export class AppNotificationDevicesService {
         if (!isPushId(item.id)) continue;
         const registeredAt = data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : null;
         if (name === ANDROID_PUSH_COLLECTION) {
-          if (isAndroidPushRegistration(data)) devices.push({ transport: 'android', id: item.id, generation: data.generation,
+          if (isAndroidPushRegistration(data)) devices.push({ transport: 'android', id: item.id, generation: data.generation, categoryAlertsEnabled: data.activitySync === true,
             origin: ANDROID_PUSH_ORIGIN, label: 'Quantified Self on Android', site: 'Beta', registeredAt });
           continue;
         }

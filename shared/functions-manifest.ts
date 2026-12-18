@@ -32,6 +32,7 @@ export const FUNCTIONS_MANIFEST = {
     grantAdminSubscriptionGift: { name: 'grantAdminSubscriptionGift', region: 'europe-west2' },
 
     sendTestPushNotification: { name: 'sendTestPushNotification', region: 'europe-west2' },
+    enrollAndroidNotificationDevice: { name: 'enrollAndroidNotificationDevice', region: 'europe-west2' },
     sendHistoryImportNotification: { name: 'sendHistoryImportNotification', region: 'europe-west2' },
     sendActivitySyncNotifications: { name: 'sendActivitySyncNotifications', region: 'europe-west2' },
 

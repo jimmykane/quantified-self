@@ -13,6 +13,8 @@ type StorageRulesTestEnvironment = RulesTestEnvironment & {
 };
 
 let testEnv: StorageRulesTestEnvironment;
+const firestorePort = Number(process.env.FIRESTORE_RULES_EMULATOR_PORT || 8081);
+const storagePort = Number(process.env.STORAGE_RULES_EMULATOR_PORT || 9199);
 
 describe.each(['original.fit', `sources/${'a'.repeat(64)}/original.fit`])('Storage Security Rules (%s)', originalPath => {
     beforeAll(async () => {
@@ -21,14 +23,14 @@ describe.each(['original.fit', `sources/${'a'.repeat(64)}/original.fit`])('Stora
             firestore: {
                 rules: readFileSync(resolve(__dirname, '../firestore.rules'), 'utf8'),
                 host: 'localhost',
-                port: 8081,
+                port: firestorePort,
             },
             storage: {
                 rules: readFileSync(resolve(__dirname, '../storage.quantified-self-io.rules'), 'utf8'),
                 host: 'localhost',
-                port: 9199,
+                port: storagePort,
             },
-        }) as StorageRulesTestEnvironment;
+        });
     });
 
     afterAll(async () => {
@@ -49,7 +51,7 @@ describe.each(['original.fit', `sources/${'a'.repeat(64)}/original.fit`])('Stora
     const otherFilePath = `users/${userId}/imports/original.fit`;
     const testBucketUrl = 'gs://demo-test.appspot.com';
     const testBucketName = 'demo-test.appspot.com';
-    const storageEmulatorOrigin = 'http://127.0.0.1:9199';
+    const storageEmulatorOrigin = `http://127.0.0.1:${storagePort}`;
 
     function storageForUser(userID?: string) {
         return userID

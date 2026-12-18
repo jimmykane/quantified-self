@@ -17,6 +17,7 @@ describe('function target loader', () => {
       'onSubscriptionUpdated',
       'enforceSubscriptionLimits',
       'sendTestPushNotification',
+      'enrollAndroidNotificationDevice',
       'sendHistoryImportNotification',
       'queueTrainingSyncNotification',
       'queueActivitySendNotification',

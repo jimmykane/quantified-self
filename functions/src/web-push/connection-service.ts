@@ -1,17 +1,16 @@
-import { removeExpiredDevice } from './device-removal';
+import { checkBrowserKey, deliverNotifications, notificationTargets, type PushDependencies, type PushTarget } from './notification-devices';
 import { notificationExpiry } from './retention';
 import { randomUUID } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { notificationPreferencePath, readNotificationCategoryPreference } from '../../../shared/notification-categories';
-import { isPushId, isPushRegistration, isAutomaticPushOrigin, WEB_PUSH_ORIGINS } from '../../../shared/web-push';
+import { isPushId } from '../../../shared/web-push';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
-import type { ActivityPushDependencies } from './activity-service';
 import { connectionIncident, connectionNotificationPayload, connectionStatePath, CONNECTION_PUSH, isConnectionService,
   type ConnectionIncident, type ConnectionReceipt, type ConnectionService } from './connection-policy';
 
-export type ConnectionPushDependencies = ActivityPushDependencies;
-interface Target { id: string; generation: string; origin: string; }
-interface Batch { id: string; dueAt: number; categoryRevision: number; entries: ConnectionIncident[]; targets: Target[]; }
+export type ConnectionPushDependencies = PushDependencies;
+
+interface Batch { id: string; dueAt: number; categoryRevision: number; entries: ConnectionIncident[]; targets: PushTarget[]; }
 interface State { attempts: number[]; incidents: Partial<Record<ConnectionService, ConnectionReceipt>>;
   pending?: Batch; dueAt?: number; lastClaimId?: string; }
 function readState(value: Partial<State> | undefined): State {
@@ -49,16 +48,12 @@ export async function admitConnectionNotification(uid: string, incident: Connect
     const preference = readNotificationCategoryPreference(pref.data()); if (!preference?.enabled) return;
     const state = readState(snapshot.data() as Partial<State> | undefined), previous = state.incidents[incident.service];
     if (previous && (previous.id === incident.id || previous.observedAt > incident.observedAt)) return;
-    const [live, registrations] = await Promise.all([
+
+    const [live, targets] = await Promise.all([
       currentIncident(db, tx, uid, incident, now),
-      tx.get(db.collection(`users/${uid}/pushSubscriptions`).where('origin', 'in', [...WEB_PUSH_ORIGINS]).limit(CONNECTION_PUSH.deviceLimit)),
+      notificationTargets(db, tx, uid, config, CONNECTION_PUSH.deviceLimit),
     ]);
     if (!live) return;
-    const targets = registrations.docs.flatMap(doc => {
-      const registration = doc.data();
-      return isPushId(doc.id) && isPushRegistration(registration) && isAutomaticPushOrigin(registration.origin)
-        && registration.vapidPublicKey === config.publicKey ? [{ id: doc.id, generation: registration.generation, origin: registration.origin }] : [];
-    });
     if (!targets.length) return;
     if (state.pending && (state.pending.categoryRevision !== preference.revision || now > state.pending.dueAt + CONNECTION_PUSH.expiryMs)) {
       delete state.pending; delete state.dueAt;
@@ -96,6 +91,7 @@ export async function sendConnectionNotification(uid: string, deps: ConnectionPu
     const state = readState(snapshot.data() as Partial<State> | undefined), batch = state.pending;
     if (!batch || batch.dueAt > now) return null;
     const preference = readNotificationCategoryPreference(pref.data());
+    checkBrowserKey(config, batch.targets);
     const live = config.enabled && preference?.enabled && preference.revision === batch.categoryRevision && now <= batch.dueAt + CONNECTION_PUSH.expiryMs
       ? await entries(tx, state, batch, now) : [];
     const outcome = !live.length ? 'cancelled' as const : !budget(state, now) ? 'limited' as const : null;
@@ -105,28 +101,19 @@ export async function sendConnectionNotification(uid: string, deps: ConnectionPu
   });
   if (!claim) return;
   if (claim.outcome) { deps.outcome(claim.outcome); return; }
-  const endpoints = new Set<string>(); let failed = false;
-  for (let offset = 0; offset < claim.batch.targets.length; offset += 5) {
-    const results = await Promise.allSettled(claim.batch.targets.slice(offset, offset + 5).map(async target => {
-      const registrationRef = db.doc(`users/${uid}/pushSubscriptions/${target.id}`);
-      const ready = await db.runTransaction(async tx => {
-        const now = deps.now(); if ((await getUserDeletionGuardStateInTransaction(db, tx, uid, now)).shouldSkip) return null;
-        const [snapshot, pref, device] = await Promise.all([tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, 'connection_attention'))), tx.get(registrationRef)]);
-        const state = readState(snapshot.data() as Partial<State> | undefined), preference = readNotificationCategoryPreference(pref.data()), registration = device.data();
-        if (state.lastClaimId !== claim.batch.id || !preference?.enabled || preference.revision !== claim.batch.categoryRevision
-          || now > claim.batch.dueAt + CONNECTION_PUSH.expiryMs || !isPushRegistration(registration) || registration.origin !== target.origin
-          || registration.generation !== target.generation || registration.vapidPublicKey !== config.publicKey || !isAutomaticPushOrigin(registration.origin)) return null;
-        const live = await entries(tx, state, claim.batch, now); return live.length ? { registration, live } : null;
-      });
-      if (!ready || endpoints.has(ready.registration.endpoint)) { deps.outcome('cancelled'); return; }
-      endpoints.add(ready.registration.endpoint);
-      let outcome: 'accepted' | 'expired' | 'failed';
-      try { await deps.send(ready.registration, JSON.stringify(connectionNotificationPayload(ready.registration.origin, ready.live.map(entry => entry.service)))); outcome = 'accepted'; }
-      catch (error) { const status = (error as { statusCode?: unknown } | null)?.statusCode; outcome = status === 404 || status === 410 ? 'expired' : 'failed'; }
-      deps.outcome(outcome);
-      if (outcome === 'expired') await removeExpiredDevice(db, uid, target.id, target.generation, 'connection_attention', deps.now());
-    }));
-    if (results.some(result => result.status === 'rejected')) failed = true;
-  }
-  if (failed) throw new Error('Connection notification device processing failed.');
+
+  await deliverNotifications(uid, 'connection_attention', claim.batch.targets, deps, config, async (tx, _target, origin) => {
+    const now = deps.now();
+
+    if ((await getUserDeletionGuardStateInTransaction(db, tx, uid, now)).shouldSkip) return null;
+    const [snapshot, pref] = await Promise.all([tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, 'connection_attention')))]);
+    const state = readState(snapshot.data());
+    const preference = readNotificationCategoryPreference(pref.data());
+
+    if (state.lastClaimId !== claim.batch.id || !preference?.enabled || preference.revision !== claim.batch.categoryRevision
+      || now > claim.batch.dueAt + CONNECTION_PUSH.expiryMs) return null;
+    const live = await entries(tx, state, claim.batch, now);
+
+    return live.length ? { payload: connectionNotificationPayload(origin, live.map(entry => entry.service)) } : null;
+  });
 }

@@ -214,7 +214,7 @@
       (change)="onHistoryNotificationChange($event.checked)">
       Notify me when this import finishes
     </mat-checkbox>
-    <p>At most one alert for this import, on this device. Up to two import alerts in 24 hours.</p>
+    <p>This checkbox controls the browser alert. Enabled Android devices receive the result automatically. Up to two import alerts in 24 hours.</p>
     @if (push.canEnable()) {
     <button mat-button type="button" [disabled]="formGroup.disabled" (click)="enableHistoryNotifications()">Enable notifications on this device</button>
     } @else if (push.operation() === 'enable') {

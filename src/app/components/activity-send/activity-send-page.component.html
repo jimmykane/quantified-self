@@ -114,7 +114,7 @@
             <mat-icon aria-hidden="true">notifications_active</mat-icon>
             <div class="delivery-notification-content">
               <h3 id="delivery-notification-title">Know when your send finishes</h3>
-              <p>Get one result for this batch on this device. You can leave this page while activities are sent.</p>
+              <p>Get one result for this batch in this browser and on your enabled Android devices. You can leave this page while activities are sent.</p>
               @if (push.canNotifyDelivery() || notifyWhenFinished()) {
                 <mat-checkbox [checked]="notifyWhenFinished()" [disabled]="actionPending()" (change)="chooseNotification($event.checked)">Notify me when this send finishes</mat-checkbox>
               }
