@@ -276,6 +276,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 ### Development, security and operations
 
 - [Maintainer and agent workflows](docs/agent-workflows.md)
+- [Workflow evaluations and hill climbing](docs/workflow-evals.md)
 - [Production log triage](docs/production-log-triage.md)
 - [CI test coverage and emulator isolation](docs/ci-testing.md)
 - [Android APK builds, device provisioning, notifications, and PR artifacts](docs/android-development.md)
