@@ -138,7 +138,8 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
     if (!live || receipt?.runId !== runId || receipt.outcome !== 'claimed'
       || !matchesSelection(target, origin, live)) return null;
 
-    return { payload: buildHistoryNotificationPayload(origin, expected.serviceName, live.result), ttlSeconds: () => 3600 };
+    return { payload: buildHistoryNotificationPayload(origin, expected.serviceName, live.result),
+      automaticBefore: live.automaticBefore, ttlSeconds: () => 3600 };
   });
 
   const outcome = outcomes.includes('failed') ? 'failed' : outcomes.includes('accepted') ? 'accepted' : outcomes[0];

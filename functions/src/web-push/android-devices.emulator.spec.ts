@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { FieldValue, Firestore } from 'firebase-admin/firestore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { androidDeviceListPath, backfillAndroidDeviceList, enrollAndroidDevice } from './android-devices';
-import { notificationTargets } from './notification-devices';
+import { deliverNotifications, notificationTargets } from './notification-devices';
 import { removeExpiredAndroidDevice } from './device-removal';
 
 const uid = 'owner';
@@ -36,6 +36,24 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Android notification devi
   const enroll = (number: number, tokenNumber = number) => enrollAndroidDevice(db, uid, {
     installationId: id(number), generation: id(number + 1000), token: token(tokenNumber),
   });
+
+  const historyPayload = {
+    notification: {
+      title: 'Quantified Self', body: 'History import finished.', tag: 'qs-history-import',
+      data: { onActionClick: { default: { url: '/services?serviceName=Suunto%20app&tool=history' } } },
+    },
+  };
+
+  function historyDelivery() {
+    const deps = { db, now: Date.now, configuration: async () => config, send: vi.fn(), sendAndroid: vi.fn(), outcome: vi.fn() };
+    const targets = [{ id: id(1), generation: id(1001), transport: 'android' as const }];
+
+    return {
+      send: (automaticBefore: number) => deliverNotifications(uid, 'history_import', targets, deps, config,
+        async () => ({ payload: historyPayload, automaticBefore })),
+      android: deps.sendAndroid,
+    };
+  }
 
   async function seed(count: number) {
     const batch = db.batch();
@@ -165,5 +183,49 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Android notification devi
     await expect(backfillAndroidDeviceList(db, uid, true)).resolves.toBe('invalid');
     expect((await list().get()).get('schemaVersion')).toBe(2);
     expect((await device(2).get()).exists).toBe(false);
+  });
+
+  it('validates Android delivery with exactly one list and twenty registration point reads', async () => {
+    await seed(20);
+    await backfillAndroidDeviceList(db, uid, true);
+    const cutoff = (await device(1).get()).updateTime!.toMillis() + 1;
+    const legacy = db.batch();
+
+    for (let number = 101; number <= 400; number++) {
+      legacy.set(device(number), { ...registration(number), token: number === 101 ? token(1) : token(number), activitySync: true });
+    }
+
+    await legacy.commit();
+
+    const delivery = historyDelivery();
+    const transact = db.runTransaction.bind(db);
+
+    vi.spyOn(db, 'runTransaction').mockImplementationOnce((update, options) => transact(async tx => {
+      const get = vi.spyOn(tx, 'get');
+      const getAll = vi.spyOn(tx, 'getAll');
+      const result = await update(tx);
+
+      expect(get.mock.calls.map(([ref]) => 'path' in ref ? ref.path : 'query')).toEqual([androidDeviceListPath(uid)]);
+      expect(getAll).toHaveBeenCalledOnce();
+      expect(getAll.mock.calls[0].map(ref => 'path' in ref ? ref.path : 'options'))
+        .toEqual(Array.from({ length: 20 }, (_, index) => device(index + 1).path));
+
+      return result;
+    }, options));
+
+    await expect(delivery.send(cutoff)).resolves.toEqual(['accepted']);
+    expect(delivery.android).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: token(1), data: expect.objectContaining({ installationId: id(1) }),
+    }));
+  });
+
+  it.each([0, -1])('cancels an owner when the history cutoff is %d ms from its commit time', async offset => {
+    await seed(1);
+    await backfillAndroidDeviceList(db, uid, true);
+    const cutoff = (await device(1).get()).updateTime!.toMillis() + offset;
+    const delivery = historyDelivery();
+
+    await expect(delivery.send(cutoff)).resolves.toEqual(['cancelled']);
+    expect(delivery.android).not.toHaveBeenCalled();
   });
 });

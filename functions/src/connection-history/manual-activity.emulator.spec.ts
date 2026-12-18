@@ -195,6 +195,54 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     }));
     expect((await mocks.db.doc('users/owner/pushState/historyCompletion').get()).get('attempts')).toHaveLength(1);
   }, 30000);
+
+  it.each(['another installation rotates onto its token', 'its commit time moves past the cutoff'] as const)('cancels the claimed Android target when %s', async reason => {
+    const db = mocks.db;
+    const collection = db.collection('users/owner/androidPushRegistrations');
+    const original = collection.doc(randomUUID());
+    const rotating = collection.doc(randomUUID());
+    const generation = randomUUID();
+    const token = 'synthetic_android_history_owner_token';
+    await original.set({ schemaVersion: 1, generation, token, activitySync: true });
+
+    const { run, deps } = await completedNotificationRun();
+    const browsers = db.collection('users/owner/pushSubscriptions');
+    const selected = (await browsers.doc(run.notification!.installationId).get()).data();
+
+    await browsers.doc(randomUUID()).set({ ...selected, generation: randomUUID(), endpoint: 'https://web.push.apple.com/not-selected' });
+    await rotating.set({ schemaVersion: 1, generation: randomUUID(), token: token + '_other', activitySync: true });
+    await db.doc('users/owner/pushState/androidDevices').set({
+      schemaVersion: 1, installationIds: [original.id, rotating.id],
+    });
+    const transact = db.runTransaction.bind(db);
+    vi.spyOn(db, 'runTransaction').mockImplementationOnce(async (update, options) => {
+      const claim = await transact(update, options);
+
+      expect((await db.doc('users/owner/pushState/historyCompletion').get())
+        .get(`providers.${run.serviceName}.outcome`)).toBe('claimed');
+
+      if (reason === 'another installation rotates onto its token') {
+        await rotating.update({ token, generation: randomUUID(), updatedAt: FieldValue.serverTimestamp() });
+      } else {
+        // A privileged metadata write can change the commit time with the generation unchanged.
+        await original.update({ updatedAt: FieldValue.serverTimestamp() });
+      }
+
+      return claim;
+    });
+
+    await sendHistoryCompletion(run.id, run, deps);
+    await sendHistoryCompletion(run.id, run, deps);
+
+    expect((await original.get()).data()).toMatchObject({ generation, token, activitySync: true });
+    expect(deps.sendAndroid).not.toHaveBeenCalled();
+    expect(deps.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ generation: run.notification!.generation, origin: run.notification!.origin }),
+      expect.any(String), 3600,
+    );
+    expect(deps.outcome).toHaveBeenCalledWith('cancelled');
+  });
+
   it('does not revive an existing import after the account category is switched off and back on', async () => {
     const { run, deps } = await completedNotificationRun();
     expect(run.notification?.categoryRevision).toBe(0);
