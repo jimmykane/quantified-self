@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -115,6 +116,15 @@ test('dedicated Docker client sees only its fixture, fresh state and permitted p
   const runtime = prepareRuntime(configPath, scratch, Object.keys(clients));
   t.after(() => runtime.cleanup());
   runtime.bind(engine);
+  const staleRun = 'qs-eval-' + randomUUID();
+  const staleVolume = staleRun + '-socket';
+  docker('volume', 'create', '--label', 'io.quantified-self.workflow-eval.run=' + staleRun, staleVolume);
+  t.after(() => {
+    if (docker('volume', 'ls', '-q', '--filter', 'label=io.quantified-self.workflow-eval.run=' + staleRun)) docker('volume', 'rm', staleVolume);
+  });
+  runtime.cleanupPrevious(staleRun);
+  assert.equal(docker('volume', 'ls', '-q', '--filter', 'label=io.quantified-self.workflow-eval.run=' + staleRun), '');
+  assert.throws(() => runtime.cleanupPrevious('unexpected-label'));
   const results = [];
 
   for (const client of Object.keys(clients)) {

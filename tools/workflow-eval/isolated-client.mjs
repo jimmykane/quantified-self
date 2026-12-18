@@ -71,6 +71,11 @@ export function prepareRuntime(path, scratch, clients) {
 
   return {
     manifest,
+    runId: run,
+    cleanupPrevious(previousRun) {
+      assert.match(previousRun, /^qs-eval-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+      cleanupRun({ context, run: previousRun });
+    },
     bind(engine) {
       for (const client of clients) {
         const path = join(scratch, 'isolated-' + client + '.mjs');
@@ -117,6 +122,10 @@ function cleanupRun({ context, run }) {
   for (const name of docker(context, 'container', 'ls', '-aq', '--filter', filter).split(/\s+/).filter(Boolean)) remove(context, 'container', name);
 
   for (const name of docker(context, 'volume', 'ls', '-q', '--filter', filter).split(/\s+/).filter(Boolean)) remove(context, 'volume', name);
+
+  if (docker(context, 'container', 'ls', '-aq', '--filter', filter) || docker(context, 'volume', 'ls', '-q', '--filter', filter)) {
+    throw new Error('Evaluation Docker resources remain; retry cleanup by resuming this checkpoint.');
+  }
 }
 
 export function isolatedCliArgs(client, args) {

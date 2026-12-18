@@ -217,6 +217,13 @@ function configDigest() {
   return hash.digest('hex');
 }
 
+function runtimeForClients(runtime, clients) {
+  if (!runtime?.client) return runtime ?? null;
+
+  return { ...runtime, client: { ...runtime.client,
+    clients: Object.fromEntries(clients.map(client => [client, runtime.client.clients?.[client]])) } };
+}
+
 export function selectCachedBaseline(report, config, skill, versions, runtime = null) {
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
@@ -224,7 +231,7 @@ export function selectCachedBaseline(report, config, skill, versions, runtime = 
     || (report.suite ?? 'decision') !== (config.suite ?? 'decision')
     || !config.clients.every(client => report.clients.includes(client) && report.models[client] === config.models[client]
       && report.versions[client] === versions[client]) || report.repeat !== config.repeat
-    || !same(report.cases, selectedCases(config)) || !same(report.runtime ?? null, runtime)) {
+    || !same(report.cases, selectedCases(config)) || !same(runtimeForClients(report.runtime, config.clients), runtimeForClients(runtime, config.clients))) {
     throw new Error('Baseline report must use the same evaluator, engine, catalog, selected client models, versions, runtime and repetitions.');
   }
 
@@ -405,6 +412,13 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       base: identity(base), candidate: candidateRevision ? identity(candidateRevision) : null, runtime };
 
     checkpoint = openCheckpoint(config.out, manifest, config.resume, config.maxCalls ?? 500);
+
+    if (isolated) {
+      if (checkpoint.state.activeRuntimeRun) isolated.cleanupPrevious(checkpoint.state.activeRuntimeRun);
+      checkpoint.state.activeRuntimeRun = isolated.runId;
+      checkpoint.save();
+    }
+
     persistRun();
 
     if (config.mode === 'compare') {
@@ -553,7 +567,14 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     try {
       if (checkpoint) persistRun();
     } finally {
-      try { isolated?.cleanup(); } finally {
+      try {
+        isolated?.cleanup();
+
+        if (isolated && checkpoint?.state.activeRuntimeRun === isolated.runId) {
+          delete checkpoint.state.activeRuntimeRun;
+          checkpoint.save();
+        }
+      } finally {
         release?.();
         rmSync(scratch, { recursive: true, force: true });
       }

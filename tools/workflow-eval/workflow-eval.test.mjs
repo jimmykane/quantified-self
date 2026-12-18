@@ -241,6 +241,12 @@ test('baseline reuse rejects incompatible comparisons and returns the exact requ
     phases: [{ ...report.phases[0], before: [...rows, ...extraRows] }] };
 
   assert.deepEqual(selectCachedBaseline(extra, config, skill, versions), rows);
+  const runtime = { client: { kind: 'isolated', proxyImage: 'proxy', clients: { codex: { image: 'image', volume: 'codex-auth', hosts: ['api.example.test'] } } }, grader: { node: '22' } };
+  const expandedRuntime = { ...runtime, client: { ...runtime.client, clients: { ...runtime.client.clients, claude: { image: 'other', volume: 'claude-auth', hosts: ['other.example.test'] } } } };
+  assert.deepEqual(selectCachedBaseline({ ...extra, runtime: expandedRuntime }, config, skill, versions, runtime), rows);
+  const wrongRuntime = { ...runtime, client: { ...runtime.client, clients: { codex: { ...runtime.client.clients.codex, volume: 'different-auth' } } } };
+  assert.throws(() => selectCachedBaseline({ ...extra, runtime: expandedRuntime }, config, skill, versions, wrongRuntime), /same evaluator/);
+  assert.throws(() => selectCachedBaseline({ ...extra, runtime: expandedRuntime }, config, skill, versions, { ...runtime, grader: { node: '24' } }), /same evaluator/);
   const incomplete = { ...report, phases: [{ ...report.phases[0], before: [rows[0], { ...rows[1], error: 'Quota unavailable' }] }] };
   assert.deepEqual(selectCachedBaseline(incomplete, config, skill, versions), [rows[0]]);
   assert.throws(() => selectCachedBaseline({ ...report, phases: [{ ...report.phases[0], before: [rows[0], rows[0]] }] }, config, skill, versions), /trial identities/);

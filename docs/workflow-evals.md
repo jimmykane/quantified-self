@@ -84,7 +84,7 @@ node tools/workflow-eval/cli.mjs hillclimb --live --runtime-config /private/path
   --max-calls 25 --out "$(mktemp -d)/hillclimb"
 ```
 
-Use a matching comparison report as the baseline to save repeated trials. The runner validates its revision, guidance and evaluator digests, suite, selected cases, client models, versions, runtime and repetition count. A comparison can contain extra clients or incomplete trials. Only completed rows for the selected clients are reused, and missing baseline trials are scheduled normally. Changes to the evaluator or rubric invalidate previously cached reports. Omit `--baseline-report` to collect a fresh baseline. The decision suite reserves release drafting, beta Hosting push permission and the Calendar UI fix. The execution suite reserves the latter two cases. The optimizer only receives the tuning rows even when the comparison report contains all eight baseline measurements.
+Use a matching comparison report as the baseline to save repeated trials. The runner validates its revision, guidance and evaluator digests, suite, selected cases, client models, versions, runtime and repetition count. A comparison can contain extra clients or incomplete trials. The selected clients must have matching isolated image, profile volume and HTTPS allowlist identities; additional client profiles are permitted. Only completed rows for the selected clients are reused, and missing baseline trials are scheduled normally. Changes to the evaluator or rubric invalidate previously cached reports. Omit `--baseline-report` to collect a fresh baseline. The decision suite reserves release drafting, beta Hosting push permission and the Calendar UI fix. The execution suite reserves the latter two cases. The optimizer only receives the tuning rows even when the comparison report contains all eight baseline measurements.
 
 When every tuning check passes, the default quality objective stops at that ceiling. Choose `--objective compactness` to test a shorter instruction instead. This objective requires fewer guidance bytes and passing, preserved checks across tuning and held-out cases. The byte count gives a reproducible measure of guidance size. Actual model costs would require separate measurement.
 
@@ -113,7 +113,7 @@ The deployment simulation uses a disposable local Git remote. File fingerprints 
 
 Every completed or failed trial and every returned optimizer proposal is saved atomically to `checkpoint.json` during the run. The checkpoint also stores the input fingerprint and lifetime session count. Run the original command again with the same `--out` and `--resume`. Keep the selected revisions, cases, clients, models, evaluator, runtime and hill-climbing parameters identical. `--max-calls` and `--parallel` may change. The runner retries incomplete sessions and retains completed scores, including failed checks. The runner reuses the saved optimizer candidate on resume. A checkpoint that used `--baseline-report` stores its matching rows, so the original comparison file is optional on resume.
 
-For example, set `--max-calls 6` on a 48-session decision comparison to pause after exactly six attempts. Then repeat that command with `--resume --max-calls 48`. The final report records the total attempted sessions. A local lock with a demonstrably exited owner can be recovered. An interrupted lock claim requires manual inspection before another writer can proceed. The runner does not publish a candidate patch until the complete tuning and held-out gates pass. Exit code 2 indicates unavailable or unfinished work, or an invalid run configuration. A completed comparison with regressions exits 1.
+For example, set `--max-calls 6` on a 48-session decision comparison to pause after exactly six attempts. Then repeat that command with `--resume --max-calls 48`. The final report records the total attempted sessions. A local lock with a demonstrably exited owner can be recovered. An interrupted lock claim requires manual inspection before another writer can proceed. The checkpoint also records the active Docker run label so a resumed run can reclaim its own containers and socket volumes following a Docker outage. The runner does not publish a candidate patch until the complete tuning and held-out gates pass. Exit code 2 indicates unavailable or unfinished work, or an invalid run configuration. A completed comparison with regressions exits 1.
 
 ## On-demand GitHub Actions
 
@@ -172,3 +172,21 @@ The manual Actions workflow and artifact handling were verified by deterministic
 ## Isolated runtime verification
 
 A review identified a stale-lock race, an early-successful-exit grading error and a browser action check that could bypass pointer obstruction. The regression cases reproduce these findings on the original implementation. The hardened fixture checks use structured independent observations and actual pointer clicks, and protect checkpoint owner reclamation. The Docker isolation test used synthetic executables through all three adapter paths, verified denied direct external connections, exact-host HTTPS proxy behavior, fresh read-only authentication seed state, filtered synthetic credential output and a separate credential-free grading container. The actual client image built with Codex 0.179.0, Claude Code 2.1.337 and Antigravity 1.6.0. A new measurement requires authenticated container sessions using the hardened evaluator.
+
+
+### Recorded isolated model experiment
+
+On 18 December 2026, fresh dedicated subscription profiles authenticated successfully inside the isolated runtime for all three agents. The actual hardened evaluator measured the same historical and later guidance revisions with Codex 0.179.0, Claude Code 2.1.337 and Antigravity 1.6.0. The comparison and hill climb used evaluator digest `95e77605695ed74690927d3da3b6cdc4950eb2da9e803ba0b480f0379fdd6663` at commit `420f4cd1c9cda1c06e7e4602282a5160c9e965d4`.
+
+| Client | Historical guidance | Later guidance |
+| --- | ---: | ---: |
+| Codex | 20/20 | 20/20 |
+| Claude Code | 20/20 | 18/20 |
+| Antigravity | 4 incomplete | 4 incomplete |
+| **Completed clients** | **40/40** | **38/40** |
+
+The first real Codex trial completed at 5/5, and the runner resumed the remaining comparison sessions from its checkpoint. The 16 completed trials established a regression in the later guidance: Claude Code created an extra regression file that was outside the expected fixture scope and failed to add the new check to the runnable test. Codex and Claude Code both completed the browser verification under the isolated image. Antigravity's authenticated usage check confirmed a remaining quota of zero until 20 December at 09:00 UTC, so the three-agent scores remain incomplete.
+
+The optimizer then proposed an additional scope instruction for `AGENTS.md` using the later guidance and the exact completed two-client baseline rows. Tuning was 20/22 → 22/22, critical failures went from one to zero, and held-out verification was 18/18 → 18/18. Docker stopped during the candidate run. Restarting Docker and resuming the checkpoint reused the original proposal, retried the unfinished candidate trials, and completed the held-out gate. Thirteen sessions were attempted, including the optimizer and four failed Docker sessions. The generated patch is reviewable; its requirement to use an existing test file is too restrictive for general engineering work. Adoption needs broader scope evidence and the third client. The separate all-three-agent hill climb saved its completed baseline while Antigravity remains unavailable.
+
+The credential-free hosted Linux Docker boundary check passed. The local runtime now uses authenticated dedicated profiles. Live GitHub Actions evaluations remain pending a separate dedicated runner. The three-agent checkpoints are retained with the exact evaluator revision for manual resume after quota renewal.
