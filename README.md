@@ -318,6 +318,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [Optional connection history import and shared header/Dashboard progress](docs/connection-history-import.md)
 - [Garmin Health integration](docs/garmin-integration.md)
 - [Provider integration implementation guide](docs/provider-integration-guide.md)
+- [Google Health local OAuth and TCX validation](docs/google-health-validation.md)
 - [Stripe billing architecture, local testing and cutover](docs/stripe-billing.md)
 - [Stripe-backed first payments, trial conversion and paid retention](docs/paid-growth-measurement.md)
 - [Suunto 24/7 Health integration and rollout](docs/suunto-integration.md)
