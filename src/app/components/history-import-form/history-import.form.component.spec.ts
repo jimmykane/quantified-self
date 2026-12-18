@@ -2361,6 +2361,7 @@ describe('HistoryImportFormComponent', () => {
             const push = await prepare();
             const option = fixture.debugElement.query(By.css('.history-notification-option mat-checkbox'));
             expect(option.componentInstance.checked).toBe(false);
+            expect(fixture.nativeElement.textContent).toContain('This checkbox controls the browser alert');
             expect(fixture.nativeElement.textContent).toContain('Up to two import alerts in 24 hours');
             expect(push.enable).not.toHaveBeenCalled();
             haptics.selection.mockClear();

@@ -3158,7 +3158,10 @@ the provider ledger acknowledges workout/settings changes, not the plan title's 
 
 `users/{uid}/pushState/trainingSync` owns a two-minute first-event batch of at most 25 references and ten destinations,
 an indexed `dueAt`, and at most two attempt timestamps per rolling 24 hours, at least one hour apart. Beta and
-production share preferences, receipts and limits. Capped/overflowed problems are suppressed, never a later backlog.
+production browsers and enabled Android devices share preferences, receipts and limits.
+Both Training categories use the [shared notification delivery code](web-push-notifications.md#shared-delivery-to-registered-devices).
+Tapping an alert opens the same Training sync history or plan on either platform.
+Capped/overflowed problems are suppressed, never a later backlog.
 Private `issues/{issueId}` descendants retain unresolved workout episodes through retries until a confirmed healthy
 delivery closes them. Connection problems share one receipt per provider/destination/reconnect episode, including
 new workouts affected by the same problem. Alternative affected workouts may join the original pending batch, so

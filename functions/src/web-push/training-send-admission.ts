@@ -4,7 +4,7 @@ import type { Transaction } from 'firebase-admin/firestore';
 import type { ScheduledWorkoutV1 } from '../../../shared/training-plans';
 import type { StrengthWorkoutDetailsV1 } from '../../../shared/strength-workout';
 import { notificationPreferencePath, readNotificationCategoryPreference } from '../../../shared/notification-categories';
-import { isAutomaticPushOrigin, isPushId, isPushRegistration, WEB_PUSH_ORIGINS } from '../../../shared/web-push';
+import { notificationTargets } from './notification-devices';
 import { deliverySettingsId, trainingDeliveryLocalDate, type TrainingDeliveryCommandV1, type TrainingDeliverySettingsV1 } from '../../../shared/training-provider-delivery';
 import type { DeliveryConnection, DeliveryRuntime, TrainingDeliveryTransport } from '../training-plans/delivery/contracts';
 import { deliveryContentDigest, deliveryIdentity } from '../training-plans/delivery/intent';
@@ -40,12 +40,7 @@ export async function prepareTrainingSend(runtime: DeliveryRuntime, tx: Transact
   if (!eligible.length) return null;
   const preference = readNotificationCategoryPreference((await tx.get(db.doc(notificationPreferencePath(uid, 'training_send')))).data());
   if (!preference?.enabled) return null;
-  const devices = await tx.get(user.collection('pushSubscriptions').where('origin', 'in', [...WEB_PUSH_ORIGINS]).limit(TRAINING_SEND.deviceLimit));
-  const targets = devices.docs.flatMap(doc => {
-    const registration = doc.data();
-    return isPushId(doc.id) && isPushRegistration(registration) && isAutomaticPushOrigin(registration.origin)
-      && registration.vapidPublicKey === config.publicKey ? [{ id: doc.id, generation: registration.generation, origin: registration.origin }] : [];
-  });
+  const targets = await notificationTargets(db, tx, uid, config, TRAINING_SEND.deviceLimit);
   if (!targets.length) return null;
   const members: Record<string, TrainingSendMember> = {};
   const snapshots = await tx.getAll(...eligible.flatMap(({ workout }) => [

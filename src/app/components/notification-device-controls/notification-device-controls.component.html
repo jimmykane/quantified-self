@@ -10,12 +10,12 @@
       <span class="notification-button-content">@if (operation() === 'disable') { <mat-spinner diameter="20" aria-label="Disabling notifications" /> } @else { <mat-icon aria-hidden="true">notifications_off</mat-icon> }<span>Disable on this device</span></span>
     </button>
   }
-  @if (canEnableActivitySync() || operation() === 'activity') {
-    <button mat-stroked-button type="button" [disabled]="busy()" (click)="act('activity')">
+  @if (canEnableCategoryAlerts() || operation() === 'categories') {
+    <button mat-stroked-button type="button" [disabled]="busy()" (click)="act('categories')">
       <span class="notification-button-content">
-        @if (operation() === 'activity') { <mat-spinner diameter="20" aria-label="Enabling activity alerts" /> }
+        @if (operation() === 'categories') { <mat-spinner diameter="20" aria-label="Enabling category alerts" /> }
         @else { <mat-icon aria-hidden="true">notifications</mat-icon> }
-        <span>Enable activity alerts</span>
+        <span>Enable category alerts</span>
       </span>
     </button>
   }
