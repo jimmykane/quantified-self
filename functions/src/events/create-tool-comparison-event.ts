@@ -1196,6 +1196,7 @@ export const createToolComparisonEvent = onRequest({
       if (error.status === 409) {
         logComparisonConflict(error.conflictReason ?? 'unknown_conflict');
       }
+
       response.status(error.status).json({ error: error.message });
       return;
     }

@@ -193,6 +193,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
           return;
         }
+
         const completion = await this.requestAndSetToken(callbackParams);
         if (!isCurrentView()) return;
         if (
@@ -385,6 +386,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         this.setup.update(this.user.uid, { stage: 'connections' });
         this.analyticsService.logAnalyzeSetup(this.user.uid, 'onboarding_connect_failed');
       }
+
       this.isConnecting = false;
       this.logger.error(e);
       const status = e?.status;

@@ -3824,6 +3824,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 safeHealthFailureTelemetry || telemetryError,
             );
         }
+
         return increaseRetryCountForQueueItem(
             queueItem,
             retryError,
