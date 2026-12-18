@@ -69,7 +69,7 @@ export class AndroidNotificationService {
   private observation = 0;
   private refreshTask?: Promise<void>;
   private tokenTask?: Promise<string>;
-  private readonly channels = new Map<string, Promise<void>>();
+  private readonly channels = new Map<string, Promise<boolean>>();
   private writeTask?: Promise<unknown>;
   private revokeTask?: Promise<boolean>;
 
@@ -255,7 +255,8 @@ export class AndroidNotificationService {
       const saved = snapshot.data();
       if (!isAndroidPushRegistration(saved)) { await this.revoke(owner); return; }
 
-      if (saved.activitySync) await this.ensureCategoryChannels();
+      // Existing consent and token rotation survive OS channel errors during refresh.
+      if (saved.activitySync) await this.ensureCategoryChannels().catch(() => undefined);
 
       if (!this.current(owner, epoch)) return;
       this.categoryConsent.set(saved.activitySync === true);
@@ -341,22 +342,24 @@ export class AndroidNotificationService {
   }
 
   private async ensureCategoryChannels(): Promise<void> {
-    // Upgrades and fresh installs use the same category list. Retry failed OS
-    // channel creation on resume without blocking token rotation.
-    await Promise.all(NOTIFICATION_CATEGORIES.map(({ id: category, label }) => {
+    const created = await Promise.all(NOTIFICATION_CATEGORIES.map(({ id: category, label }) => {
       const id = category === 'activity_sync' ? ANDROID_ACTIVITY_SYNC_CHANNEL : ANDROID_CATEGORY_CHANNELS[category];
       const existing = this.channels.get(id);
 
       if (existing) return existing;
 
-      const task = this.native!.push.createChannel({ id, name: label, importance: 4 }).catch(() => {
+      const task = this.native!.push.createChannel({ id, name: label, importance: 4 }).then(() => true, () => {
         this.channels.delete(id);
+
+        return false;
       });
 
       this.channels.set(id, task);
 
       return task;
     }));
+
+    if (created.includes(false)) throw new Error('Could not create Android notification channels.');
   }
 
   async enableCategoryAlerts(): Promise<boolean> {

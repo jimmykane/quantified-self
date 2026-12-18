@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
-import type { Firestore } from 'firebase-admin/firestore';
+
+import { Firestore } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getServiceWorkoutQueueName } from '../shared/queue-names';
 import { ACTIVITY_PUSH, activityNotificationPayload, liveActivitySource, type ActivityPushCandidate } from './activity-policy';
@@ -21,8 +22,14 @@ function harness() {
   const hooks: { afterCommit(count: number): void; beforeRead(path: string): void } = { afterCommit: () => {}, beforeRead: () => {} };
   const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
   const collection = (path: string) => ({ path, doc: (uid: string) => ({ path: `${path}/${uid}` }),
-    where: (field: string, _op: string, value: string | string[] | boolean) => ({ limit: (limit: number) => ({ query: path, field, value, limit }) }) });
-  const db = { doc: (path: string) => ({ path }), collection,
+    where: (field: string, _op: string, value: string | string[] | boolean) => {
+      const query = { query: path, field, value };
+
+      return { ...query, limit: (max: number) => ({ ...query, max }) };
+    },
+  });
+
+  const db = Object.assign(new Firestore({ projectId: 'demo-notifications' }), { doc: (path: string) => ({ path }), collection,
     runTransaction: (fn: (tx: any) => Promise<unknown>) => {
       const operation = lock.then(async () => {
         const writes: (() => void)[] = [];
@@ -31,7 +38,7 @@ function harness() {
             if (writes.length) throw new Error('Read after write');
             hooks.beforeRead(ref.path ?? ref.query);
             if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.value) ? ref.value.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.value))
-              .slice(0, ref.limit).map(snapshot) };
+              .slice(0, ref.max).map(snapshot) };
             return snapshot(ref.path);
           },
           getAll: async (ref: any, options: any) => {
@@ -44,7 +51,7 @@ function harness() {
         const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
       }); lock = operation.then(() => undefined, () => undefined); return operation;
     },
-  } as unknown as Firestore;
+  });
   const deps: ActivityPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), sendAndroid: vi.fn(async () => 'synthetic-id'), outcome: vi.fn() };
   const seed = (eventID = 'event', service = ServiceNames.SuuntoApp): ActivityPushCandidate => {

@@ -69,8 +69,10 @@ export async function notificationTargets(db: Firestore, tx: Transaction, uid: s
     !config.enabled || browser === null ? [] : browser
       ? tx.get(db.doc(`${root}/pushSubscriptions/${browser.installationId}`)).then(doc => [doc])
       : tx.get(db.collection(`${root}/pushSubscriptions`).where('origin', 'in', [...WEB_PUSH_ORIGINS]).limit(limit)).then(snap => snap.docs),
+    // Read every opted-in registration for this owner in the claim transaction.
+    // Each matching document costs a read, but a later row can change token ownership.
     (config.androidEnabled ?? config.enabled) && automaticBefore !== null
-      ? tx.get(db.collection(`${root}/${ANDROID_PUSH_COLLECTION}`).where('activitySync', '==', true).limit(limit)) : null,
+      ? tx.get(db.collection(`${root}/${ANDROID_PUSH_COLLECTION}`).where('activitySync', '==', true)) : null,
   ]);
 
   const browsers = web.flatMap(doc => {

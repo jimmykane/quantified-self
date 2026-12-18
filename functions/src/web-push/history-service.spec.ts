@@ -7,6 +7,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { createHistoryRun, historyProjection, type ConnectionHistoryRun } from '../connection-history/model';
 import { sendHistoryCompletion, historyNotificationResult, type HistoryPushDependencies } from './history-service';
 import { readHistoryNotificationConsent, validateHistoryNotificationConsent, historyPushConfiguration } from './history-consent';
+import { ACTIVITY_PUSH } from './activity-policy';
 import { readNotificationCategoryPreference, isNotificationCategory } from '../../../shared/notification-categories';
 import { buildHistoryNotificationPayload, historyNotificationBody, isHistoryNotificationTarget } from '../../../shared/history-import-notifications';
 
@@ -44,17 +45,21 @@ function harness() {
     doc: (path: string) => ({ path }),
     collection: (path: string) => ({
       doc: (uid: string) => ({ path: `${path}/${uid}` }),
-      where: (field: string, op: string, value: boolean) => ({ limit: (limit: number) => ({ path, field, op, value, limit }) }),
+      where: (field: string, op: string, value: boolean) => {
+        const query = { path, field, op, value };
+
+        return { ...query, limit: (max: number) => ({ ...query, max }) };
+      },
     }),
     runTransaction: (fn: (tx: any) => Promise<unknown>) => {
       const operation = lock.then(async () => {
         const writes: (() => void)[] = [];
 
-        const tx = { get: async (ref: { path: string; field?: string; value?: boolean; limit?: number }) => {
+        const tx = { get: async (ref: { path: string; field?: string; value?: boolean; max?: number }) => {
           if (writes.length) throw new Error('Read after write');
 
           if (ref.field) return { docs: [...rows.keys()].filter(key => key.startsWith(ref.path + '/')
-            && rows.get(key)[ref.field!] === ref.value).slice(0, ref.limit).map(snapshot) };
+            && rows.get(key)[ref.field!] === ref.value).slice(0, ref.max).map(snapshot) };
 
           return snapshot(ref.path);
         }, set: ({ path }: { path: string }, value: unknown) => writes.push(() => rows.set(path, structuredClone(value))),
@@ -227,6 +232,8 @@ describe('history completion notification policy', () => {
 describe('Android history results', () => {
   const path = `users/owner/androidPushRegistrations/${id}`;
   const device = { schemaVersion: 1, generation, token: 'synthetic_android_history_registration', activitySync: true };
+  const installationIdAt = (position: number) => `00000000-0000-4000-8000-${(position + 10).toString().padStart(12, '0')}`;
+  const installationPath = (installationId: string) => `users/owner/androidPushRegistrations/${installationId}`;
 
   function androidRun() {
     const h = harness();
@@ -263,6 +270,47 @@ describe('Android history results', () => {
     await h.send();
     expect(h.deps.sendAndroid).not.toHaveBeenCalled();
     expect(h.rows.has('users/owner/pushState/historyCompletion')).toBe(false);
+  });
+
+  it('finds an eligible phone beyond ten registrations created after the import started', async () => {
+    const h = harness();
+    const eligible = installationIdAt(ACTIVITY_PUSH.deviceLimit);
+
+    // Seed in document ID order so the first ten rows exhaust the old query limit.
+    for (let position = 0; position < ACTIVITY_PUSH.deviceLimit; position++) {
+      h.rows.set(installationPath(installationIdAt(position)), { ...device, token: `${device.token}_${position}`, updatedAt: now });
+    }
+
+    h.rows.set(installationPath(eligible), device);
+
+    await h.send();
+
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: device.token, data: expect.objectContaining({ installationId: eligible }),
+    }));
+    expect(h.deps.send).toHaveBeenCalledOnce();
+  });
+
+  it.each([true, false])('uses token ownership beyond the first ten rows (newest eligible: %s)', async eligible => {
+    const h = androidRun();
+    const newest = installationIdAt(ACTIVITY_PUSH.deviceLimit - 1);
+
+    for (let position = 0; position < ACTIVITY_PUSH.deviceLimit - 1; position++) {
+      h.rows.set(installationPath(installationIdAt(position)), { ...device, token: `${device.token}_${position}`, updatedAt: now });
+    }
+
+    h.rows.set(installationPath(newest), { ...device, generation: runId, updatedAt: eligible ? now - 1500 : now });
+
+    await h.send();
+
+    if (eligible) {
+      expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        token: device.token, data: expect.objectContaining({ installationId: newest }),
+      }));
+    } else {
+      expect(h.deps.sendAndroid).not.toHaveBeenCalled();
+      expect(h.rows.has('users/owner/pushState/historyCompletion')).toBe(false);
+    }
   });
 
   it('shares one rate-limit attempt across the chosen browser and unique Android devices under redelivery', async () => {

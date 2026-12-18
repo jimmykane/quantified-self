@@ -22,7 +22,11 @@ function harness(initialNow = now) {
 
   const db = Object.assign(new Firestore({ projectId: 'demo-notifications' }), { doc: (path: string) => ({ path }), collection: (path: string) => ({
     doc: (id: string) => ({ path: `${path}/${id}` }),
-    where: (field: string, _op: string, values: string[] | boolean) => ({ limit: (limit: number) => ({ query: path, field, values, limit }) }),
+    where: (field: string, _op: string, values: string[] | boolean) => {
+      const query = { query: path, field, values };
+
+      return { ...query, limit: (max: number) => ({ ...query, max }) };
+    },
   }), runTransaction: (fn: (tx: any) => Promise<unknown>) => {
     const operation = lock.then(async () => {
       const writes: (() => void)[] = [];
@@ -34,7 +38,7 @@ function harness(initialNow = now) {
 
           if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.values)
             ? ref.values.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.values))
-            .slice(0, ref.limit).map(snapshot) };
+            .slice(0, ref.max).map(snapshot) };
           return snapshot(ref.path);
         },
         getAll: async (...args: any[]) => {

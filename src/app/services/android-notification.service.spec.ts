@@ -132,6 +132,26 @@ describe('Android notification registration', () => {
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
   });
 
+  it('leaves a fresh opt-in unregistered when Android cannot create a category channel', async () => {
+    const h = setup();
+    h.push.createChannel.mockImplementation(async ({ id }) => {
+      if (id === ANDROID_CATEGORY_CHANNELS.history_import) throw new Error('Unavailable');
+    });
+    const service = h.service();
+    await vi.waitFor(() => expect(service.canEnable()).toBe(true));
+
+    expect(await service.enable()).toBe(false);
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
+    expect(h.transaction.set).not.toHaveBeenCalled();
+    expect(h.native.notificationToken).not.toHaveBeenCalled();
+    expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
+    expect(h.records.size).toBe(0);
+    expect(localStorage.getItem(storedKey)).toBeNull();
+    expect(service.categoryAlertsEnabled()).toBe(false);
+    expect(service.canEnable()).toBe(true);
+    expect(service.message()).toBe('Could not enable Android notifications. Please try again.');
+  });
+
   it('creates all missing notification channels for enabled installations on upgrade without asking again or changing consent', async () => {
     const h = setup();
     retain();
@@ -166,6 +186,50 @@ describe('Android notification registration', () => {
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
     expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
     expect(service.categoryAlertsEnabled()).toBe(true);
+  });
+
+  it('keeps a failed legacy upgrade test-only and retries only the failed channel on explicit opt-in', async () => {
+    const h = setup();
+    retain();
+    h.records.set(path, saved);
+    h.push.createChannel.mockImplementation(async ({ id }) => {
+      if (id === ANDROID_CATEGORY_CHANNELS.history_import) throw new Error('Unavailable');
+    });
+    const service = h.service();
+    await vi.waitFor(() => expect(service.canEnableCategoryAlerts()).toBe(true));
+
+    expect(await service.enableCategoryAlerts()).toBe(false);
+    expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length);
+    expect(h.transaction.update).not.toHaveBeenCalled();
+    expect(h.records.get(path)).toEqual(saved);
+    expect(service.categoryAlertsEnabled()).toBe(false);
+    expect(service.canTest()).toBe(true);
+    expect(service.message()).toBe('Could not enable notifications. Please try again.');
+
+    h.push.createChannel.mockClear().mockResolvedValue(undefined);
+    expect(await service.enableCategoryAlerts()).toBe(true);
+    expect(h.push.createChannel).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
+    expect(h.push.requestPermissions).not.toHaveBeenCalled();
+    expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
+    expect(service.categoryAlertsEnabled()).toBe(true);
+  });
+
+  it('rotates a token during refresh even when channel creation fails', async () => {
+    const h = setup();
+    retain();
+    h.records.set(path, { ...saved, activitySync: true });
+    h.push.createChannel.mockImplementation(async ({ id }) => {
+      if (id === ANDROID_CATEGORY_CHANNELS.history_import) throw new Error('Unavailable');
+    });
+    const newToken = token + '-rotated';
+    h.native.notificationToken.mockResolvedValue({ token: newToken });
+    const service = h.service();
+    await vi.waitFor(() => expect(h.records.get(path)).toMatchObject({ activitySync: true, token: newToken }));
+
+    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
+    expect(h.transaction.update).toHaveBeenCalledOnce();
+    expect(h.push.requestPermissions).not.toHaveBeenCalled();
   });
 
   it('leaves no registration after permission denial', async () => {
