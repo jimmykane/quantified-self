@@ -153,6 +153,7 @@ export class AppFitUploadService {
         const functionURL = this.resolveUploadFunctionUrl(config.region, config.name, projectID);
 
         const attemptId = this.browser.createRandomUUID();
+
         const headers = new Headers({
             'Authorization': `Bearer ${idToken}`,
             'X-File-Extension': normalizedExtension,
@@ -185,6 +186,7 @@ export class AppFitUploadService {
         };
 
         let response: Response;
+
         try {
             response = await fetch(functionURL, { method: 'POST', headers, body: fileBytes, signal });
         } catch (error) {

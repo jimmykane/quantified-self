@@ -209,6 +209,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   let analyticsServiceMock: ReturnType<typeof createAnalyticsMock>;
+
   let loggerMock: {
     warn: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;

@@ -389,6 +389,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
             this.user = Object.assign(Object.create(Object.getPrototypeOf(this.user)), this.user, submittedValues);
             this.termsFormGroup.markAsPristine();
             const navigated = await this.navigateAfterOnboarding(true, true, submittedValues, firstSetup);
+
             if (!navigated) throw new Error('Account setup saved but navigation was cancelled.');
             if (this.authService.currentUser?.uid === user.uid) this.haptics.success();
         } catch (error) {
@@ -510,6 +511,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
                 if (firstSetup && this.needsAnalysisPlan() && this.analyzeSetup.begin(uid)) {
                     this.analyticsService.logAnalyzeSetup(uid, `onboarding_analyze_${analyzeVariant(uid)}`);
                 }
+
                 this.analyticsService.logOnboardingFlow(flow, 'consent_saved', { destination });
                 this.analyticsService.logEvent('onboarding_step', { step_index: 1, step_label: 'Legal consent',
                     onboarding_goal: flow, destination });

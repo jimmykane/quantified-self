@@ -118,6 +118,57 @@ test('a change inside a multiline finding counts, and unchanged portal code rema
   assert.match(result.stderr, /developers\/playground.js:1:/);
 });
 
+test('spacing checks the unchanged statement after an inserted block', t => {
+  const { write, commit, lint } = checkout(t);
+  const file = 'src/spacing.mjs';
+  write(file, 'export function run(enabled) {\n  record();\n}\n');
+  const base = commit();
+  const block = '  if (enabled) {\n    prepare();\n  }\n';
+  write(file, 'export function run(enabled) {\n' + block + '  record();\n}\n');
+  const result = lint(base);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /src\/spacing.mjs:5:.*require-readable-spacing/);
+  write(file, 'export function run(enabled) {\n' + block + '\n  record();\n}\n');
+  assert.equal(lint(base).status, 0);
+});
+
+test('spacing checks a boundary where a required blank line was deleted', t => {
+  const { write, commit, lint } = checkout(t);
+  const file = 'src/spacing.mjs';
+  const source = 'export function run(enabled) {\n  if (enabled) {\n    prepare();\n  }\n\n  record();\n}\n';
+  write(file, source);
+  const base = commit();
+  write(file, source.replace('\n\n  record()', '\n  record()'));
+  const result = lint(base);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /src\/spacing.mjs:5:.*require-readable-spacing/);
+});
+
+test('spacing ignores an existing declaration finding when only its body changes', t => {
+  const { write, commit, lint } = checkout(t);
+  const file = 'src/legacy.mjs';
+  const source = 'export const limit = 5;\nexport function calculate() {\n  return 5;\n}\n';
+  const initial = commit();
+  write(file, source);
+  assert.match(lint(initial).stderr, /src\/legacy.mjs:2:.*require-readable-spacing/);
+  const base = commit();
+  write(file, source.replace('return 5', 'return 7'));
+  const result = lint(base);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('a deletion boundary does not expose unchanged non-spacing findings', t => {
+  const { write, commit, lint } = checkout(t);
+  const file = 'src/legacy.mjs';
+  const initial = commit();
+  write(file, 'export const removed = 1;\n' + violation);
+  assert.match(lint(initial).stderr, /no-conditional-empty-object-spread/);
+  const base = commit();
+  write(file, violation);
+  const result = lint(base);
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test('release promotion checks post-adoption work without reclassifying legacy code as new', t => {
   const { write, commit, lint, adopt } = checkout(t);
   write('src/legacy.ts', violation);
