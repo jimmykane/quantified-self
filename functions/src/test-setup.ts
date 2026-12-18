@@ -16,6 +16,10 @@ process.env.COROSAPI_CLIENT_ID = 'test-coros-client-id';
 process.env.COROSAPI_CLIENT_SECRET = 'test-coros-client-secret';
 process.env.GARMINAPI_CLIENT_ID = 'test-garmin-client-id';
 process.env.GARMINAPI_CLIENT_SECRET = 'test-garmin-consumer-secret';
+
+process.env.GOOGLE_HEALTH_CLIENT_ID = 'synthetic-health-client';
+
+process.env.GOOGLE_HEALTH_CLIENT_SECRET = 'synthetic-health-secret';
 process.env.WAHOOAPI_CLIENT_ID = 'test-wahoo-client-id';
 process.env.WAHOOAPI_CLIENT_SECRET = 'test-wahoo-client-secret';
 process.env.WAHOOAPI_WEBHOOK_TOKEN = 'test-wahoo-webhook-token';

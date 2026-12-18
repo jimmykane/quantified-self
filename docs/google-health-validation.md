@@ -1,6 +1,22 @@
-# Google Health workout validation
+# Google Health account linking and workout validation
 
 [QS #1158](https://github.com/jimmykane/quantified-self/issues/1158) tracks the import decision. This developer tool checks the read-only Google Health v4 contract and the existing QS TCX parser. It cannot connect a QS user, write an event, refresh credentials or register a webhook.
+
+## QS web connection
+
+The Connections page uses the shared OAuth lifecycle and the Google Health adapter. The local validator below is independent. It cannot grant access to QS. Web linking is disabled by default through `GOOGLE_HEALTH_OAUTH_ENABLED` in `shared/google-health.ts`. This gate covers the web tab and both connection callables. Existing users can still open the direct service link and disconnect after a rollback.
+
+- Use a separate Google web client with the exact callback `<origin>/services?serviceName=Google%20Health%20API&connect=1`. The start and completion callables check the request origin, signed-in owner, App Check, and existing provider entitlement policy. Localhost with a port is accepted only in the Functions emulator. Register each approved origin separately. Never reuse the validator callback or put a secret in the web build.
+- The server requests offline read access to activity and location. Both permissions, a refresh token and a valid Health identity are required. The account ID comes from Google Health. QS sign-in and the Google Health account can use different email addresses. No email scope is requested.
+- State, PKCE verifier and redirect are bound to one flow. The shared lifecycle consumes state before exchange. A transaction checks both the owner's current credential and the Health account across owners. A reconnect can replace credentials for the same account. Switching accounts requires disconnecting first.
+- Only server code can read `googleHealthAPIAccessTokens/{uid}/tokens/{accountKey}`. Treat the key, identity and credential as private. The UI reads the owner's connection status. Failed attempts discard unsaved credentials locally. They do not revoke a potentially shared Google grant and may leave consent at Google. Users can review access in their Google Account.
+- Explicit disconnect, account removal and subscription cleanup use server-side revocation. A failed disconnect goes through the shared retry and manual review lifecycle. Cleanup monitoring uses the bounded `GoogleHealthAPI` label. No new import queue, webhook, history, route, training, Health dashboard or Android flow is enabled.
+
+### Before enabling connections
+
+Review the Sports Lib release and replace the temporary Git pin in both packages. Configure the approved web client and [Functions secrets](function-secret-management.md). Prepare the Firestore rules, account lookup and pending disconnect indexes, cleanup monitoring, Functions and web builds together. Wait for indexes to be ready before enabling the gate. Keep the OAuth audience restricted to approved testers until launch review. These steps require separate deployment approval.
+
+Verify with synthetic credentials and the demo emulator first. For an approved live web test, check denial, missing permissions, expired or reused state, successful linking, reconnect and disconnect. Confirm that no workout was written. Roll back by disabling the gate on the server and web while preserving disconnect and cleanup. The direct link is `/services?serviceName=Google%20Health%20API`.
 
 ## Offline verification
 
@@ -45,4 +61,4 @@ If `identity` returns `account_not_linked` (HTTP 400), consent worked but the ac
 
 ## Integration boundary
 
-The reusable client owns read-only requests, response validation and safe status codes. The local harness owns grants, sample selection and comparison. Production must use the [provider integration lifecycle](provider-integration-guide.md) for account ownership, durable OAuth, history, queues, canonical workout matching and removal. Current public event storage can expose originals. Resolve retention and sharing before writing Google exports. Help and monitoring remain unchanged because there is no user-facing connection, deployed endpoint, queue, scheduled job or persistence change.
+The reusable client owns read-only requests, response validation and safe status codes. The local harness owns grants, sample selection and comparison. QS uses the [provider integration lifecycle](provider-integration-guide.md) for ownership, renewable credentials and removal. Workout import remains separate. Current public event storage can expose originals. Resolve retention, sharing, canonical workout matching and TCX fidelity before writing Google exports. Public Help should cover the connection when it becomes available.

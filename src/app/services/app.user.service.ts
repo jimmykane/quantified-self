@@ -28,6 +28,7 @@ import { mergeUserProfileDocuments, UserProfileVerificationService } from './use
 import { Firestore, doc, docData, setDoc, updateDoc, runTransaction } from 'app/firebase/firestore';
 import { AppFunctionsService } from './app.functions.service';
 import { FunctionName } from '@shared/functions-manifest';
+import { googleHealthRedirectUri } from '@shared/google-health';
 import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
   GarminHealthSyncAvailabilityResponse,
@@ -1126,9 +1127,11 @@ export class AppUserService implements OnDestroy {
       case ServiceNames.COROSAPI:
       case ServiceNames.SuuntoApp:
       case ServiceNames.GarminAPI:
+      case ServiceNames.GoogleHealthAPI:
       case ServiceNames.WahooAPI:
         return this.getUserMetaForService(user, serviceName).pipe(
-          map(serviceMeta => serviceConnectionAccountsFromMeta(serviceMeta, serviceName === ServiceNames.WahooAPI)),
+          map(serviceMeta => serviceConnectionAccountsFromMeta(serviceMeta,
+            serviceName === ServiceNames.WahooAPI || serviceName === ServiceNames.GoogleHealthAPI)),
           catchError(() => of([])),
         );
     }
@@ -1615,6 +1618,9 @@ export class AppUserService implements OnDestroy {
       case ServiceNames.SuuntoApp:
         functionName = 'deauthorizeSuuntoApp';
         break;
+      case ServiceNames.GoogleHealthAPI:
+        functionName = 'deauthorizeGoogleHealthAPI';
+        break;
       case ServiceNames.WahooAPI:
         functionName = 'deauthorizeWahooAPI';
         break;
@@ -1687,6 +1693,17 @@ export class AppUserService implements OnDestroy {
   ): Promise<{ redirect_uri: string }> {
     const canExecute = this.captureServiceConnectionAccount(isCurrentView);
     const currentDomain = this.windowService.currentDomain;
+
+    if (serviceName === ServiceNames.GoogleHealthAPI) {
+      if (isAndroidBeta) throw new Error('Google Health connections require a web browser.');
+
+      const response = await this.functionsService.call<{ redirectUri: string }, { redirect_uri: string }>(
+        'getGoogleHealthAPIAuthRequestTokenRedirectURI', { redirectUri: googleHealthRedirectUri(currentDomain) }, { canExecute },
+      );
+
+      return response.data;
+    }
+
     const redirectUri = encodeURI(`${currentDomain}/services?serviceName=${serviceName}&connect=1`);
     let functionName: FunctionName;
 
@@ -1718,15 +1735,20 @@ export class AppUserService implements OnDestroy {
   }
 
   async finishAndroidProviderReturn(service: ServiceNames, handoffId: string): Promise<ServiceOAuthCompletionResult> {
-    const callbacks: Record<ServiceNames, FunctionName> = {
+    const callbacks: Partial<Record<ServiceNames, FunctionName>> = {
       [ServiceNames.GarminAPI]: 'requestAndSetGarminAPIAccessToken',
       [ServiceNames.SuuntoApp]: 'requestAndSetSuuntoAPIAccessToken',
       [ServiceNames.COROSAPI]: 'requestAndSetCOROSAPIAccessToken',
       [ServiceNames.WahooAPI]: 'requestAndSetWahooAPIAccessToken',
     };
+
+    const callback = callbacks[service];
+
+    if (!callback) throw new Error('This provider does not support Android sign-in.');
+
     const canExecute = this.captureServiceConnectionAccount();
     const result = await this.functionsService.call<{ handoffId: string }, ServiceOAuthCompletionResult>(
-      callbacks[service], { handoffId }, { canExecute },
+      callback, { handoffId }, { canExecute },
     );
     if (!canExecute()) throw new Error('The active account changed during connection.');
     return result.data;
@@ -1760,6 +1782,19 @@ export class AppUserService implements OnDestroy {
       'requestAndSetCOROSAPIAccessToken',
       { state, code, redirectUri }
     );
+    return result.data;
+  }
+
+  public async requestAndSetCurrentUserGoogleHealthAPIAccessToken(state: string, code: string): Promise<ServiceOAuthCompletionResult> {
+    const canExecute = this.captureServiceConnectionAccount();
+    const redirectUri = googleHealthRedirectUri(this.windowService.currentDomain);
+
+    const result = await this.functionsService.call<{ state: string; code: string; redirectUri: string }, ServiceOAuthCompletionResult>(
+      'requestAndSetGoogleHealthAPIAccessToken', { state, code, redirectUri }, { canExecute },
+    );
+
+    if (!canExecute()) throw new Error('The active account changed during connection.');
+
     return result.data;
   }
 

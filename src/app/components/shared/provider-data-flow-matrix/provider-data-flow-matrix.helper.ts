@@ -11,9 +11,10 @@ import {
 import { isRouteDeliverySyncRouteUIDAllowlisted } from '@shared/route-delivery-sync-rollout';
 import { getProviderDisplayName } from '@shared/provider-presentation';
 
-export type ProviderServiceSectionId = 'suunto' | 'garmin' | 'coros' | 'wahoo';
+export type ProviderServiceSectionId = 'suunto' | 'garmin' | 'coros' | 'wahoo' | 'googleHealth';
 export type ProviderDataFlowToolId = 'routes' | 'auto-sync' | 'activity-sync';
-export type ProviderDataFlowActivityDestination = Exclude<ProviderServiceSectionId, 'garmin'>;
+
+export type ProviderDataFlowActivityDestination = Exclude<ProviderServiceSectionId, 'garmin' | 'googleHealth'>;
 export type ProviderDataFlowRouteKind = 'activity' | 'route';
 export type ProviderDataFlowRouteState = 'available' | 'active' | 'attention';
 
@@ -64,6 +65,7 @@ export const PROVIDER_SECTION_BY_SERVICE: Record<ServiceNames, ProviderServiceSe
   [ServiceNames.SuuntoApp]: 'suunto',
   [ServiceNames.COROSAPI]: 'coros',
   [ServiceNames.WahooAPI]: 'wahoo',
+  [ServiceNames.GoogleHealthAPI]: 'googleHealth',
 };
 
 const PROVIDER_DATA_FLOW_SERVICES: readonly ServiceNames[] = [
@@ -78,6 +80,7 @@ const DISCONNECTED_PROVIDER_STATE: Record<ProviderServiceSectionId, boolean> = {
   suunto: false,
   coros: false,
   wahoo: false,
+  googleHealth: false,
 };
 
 export function createEmptyProviderDataFlowSummary(): ProviderDataFlowSummary {
@@ -140,7 +143,7 @@ export function buildProviderDataFlowSummary(
           ? 'activity-sync'
           : 'auto-sync',
       title: `${kind === 'activity' ? 'Send activities' : 'Send routes'} to ${getProviderDisplayName(destinationServiceName, 'destination')}`,
-      activitySyncDestination: kind === 'activity' && destinationSection !== 'garmin'
+      activitySyncDestination: kind === 'activity' && destinationSection !== 'garmin' && destinationSection !== 'googleHealth'
         ? destinationSection
         : undefined,
     });

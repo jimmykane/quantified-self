@@ -2,7 +2,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 
 export type ProviderPresentationMode = 'source' | 'destination';
 
-export type ProviderIconKey = 'garmin' | 'suunto' | 'coros' | 'wahoo';
+export type ProviderIconKey = 'garmin' | 'suunto' | 'coros' | 'wahoo' | 'google-health';
 
 export type ProviderBrandingVariant =
     | 'garmin'
@@ -10,7 +10,7 @@ export type ProviderBrandingVariant =
     | 'suunto'
     | 'suunto-app'
     | 'coros'
-    | 'wahoo';
+    | 'wahoo' | 'google-health';
 
 export interface ProviderPresentation {
     serviceName: ServiceNames;
@@ -37,6 +37,7 @@ const SOURCE_PROVIDER_LABELS: Record<ServiceNames, string> = {
     [ServiceNames.SuuntoApp]: 'Suunto',
     [ServiceNames.COROSAPI]: 'COROS',
     [ServiceNames.WahooAPI]: 'Wahoo',
+    [ServiceNames.GoogleHealthAPI]: 'Google Health',
 };
 
 const DESTINATION_PROVIDER_LABELS: Record<ServiceNames, string> = {
@@ -44,6 +45,7 @@ const DESTINATION_PROVIDER_LABELS: Record<ServiceNames, string> = {
     [ServiceNames.SuuntoApp]: 'Suunto App',
     [ServiceNames.COROSAPI]: 'COROS',
     [ServiceNames.WahooAPI]: 'Wahoo',
+    [ServiceNames.GoogleHealthAPI]: 'Google Health',
 };
 
 const PROVIDER_ICON_KEYS: Record<ServiceNames, ProviderIconKey> = {
@@ -51,6 +53,7 @@ const PROVIDER_ICON_KEYS: Record<ServiceNames, ProviderIconKey> = {
     [ServiceNames.SuuntoApp]: 'suunto',
     [ServiceNames.COROSAPI]: 'coros',
     [ServiceNames.WahooAPI]: 'wahoo',
+    [ServiceNames.GoogleHealthAPI]: 'google-health',
 };
 
 const SOURCE_BRANDING_VARIANTS: Record<ServiceNames, ProviderBrandingVariant> = {
@@ -58,6 +61,7 @@ const SOURCE_BRANDING_VARIANTS: Record<ServiceNames, ProviderBrandingVariant> = 
     [ServiceNames.SuuntoApp]: 'suunto',
     [ServiceNames.COROSAPI]: 'coros',
     [ServiceNames.WahooAPI]: 'wahoo',
+    [ServiceNames.GoogleHealthAPI]: 'google-health',
 };
 
 const DESTINATION_BRANDING_VARIANTS: Record<ServiceNames, ProviderBrandingVariant> = {
@@ -65,6 +69,7 @@ const DESTINATION_BRANDING_VARIANTS: Record<ServiceNames, ProviderBrandingVarian
     [ServiceNames.SuuntoApp]: 'suunto-app',
     [ServiceNames.COROSAPI]: 'coros',
     [ServiceNames.WahooAPI]: 'wahoo',
+    [ServiceNames.GoogleHealthAPI]: 'google-health',
 };
 
 function normalizeNonEmptyString(value: unknown): string | null {
@@ -77,6 +82,7 @@ export function normalizeProviderServiceName(serviceName: unknown): ServiceNames
         case ServiceNames.SuuntoApp:
         case ServiceNames.COROSAPI:
         case ServiceNames.WahooAPI:
+        case ServiceNames.GoogleHealthAPI:
             return serviceName;
         default:
             return null;

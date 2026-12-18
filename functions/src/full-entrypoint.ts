@@ -7,6 +7,12 @@ import {
 import { retrySportsLibReparseHeavyJob as retrySportsLibReparseHeavyJobFunction } from './admin';
 import { processSportsLibReparseHeavyTask as processSportsLibReparseHeavyTaskFunction } from './tasks/sports-lib-reparse-worker';
 
+export {
+  getGoogleHealthAPIAuthRequestTokenRedirectURI,
+  requestAndSetGoogleHealthAPIAccessToken,
+  deauthorizeGoogleHealthAPI,
+} from './google-health/auth/wrapper';
+
 // Coros Auth
 export {
   getCOROSAPIAuthRequestTokenRedirectURI,

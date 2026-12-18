@@ -297,9 +297,12 @@ describe('ServicesComponent', () => {
         // Access-only updates must still allow the user's pending navigation to finish.
         expect(mockDialog.open).toHaveBeenCalledTimes(1);
         component.setServiceConnectionState('wahoo', true);
+        component.setServiceConnectionState('googleHealth', true);
         component.processUser({uid: 'different-owner'} as User, true);
         expect(mockDialog.open.mock.results[0].value.close).toHaveBeenCalledTimes(1);
-        expect(Object.values(component.serviceConnectionState)).toEqual([false, false, false, false]);
+        expect(component.serviceConnectionState).toEqual({
+            garmin: false, suunto: false, coros: false, wahoo: false, googleHealth: false,
+        });
     });
 
     it.each(['garmin', 'suunto', 'coros', 'wahoo'] as const)('keeps the main %s connection badge authoritative while its dialog initializes', section => {

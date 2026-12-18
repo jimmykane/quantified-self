@@ -3486,6 +3486,21 @@ describe('AppUserService', () => {
         });
 
         describe('getCurrentUserServiceTokenAndRedirectURI', () => {
+            it('uses the same web callback for Google Health and never schedules history', async () => {
+                const redirectUri = 'http://localhost/services?serviceName=Google%20Health%20API&connect=1';
+                const guard = { canExecute: expect.any(Function) };
+
+                await service.getCurrentUserServiceTokenAndRedirectURI(ServiceNames.GoogleHealthAPI, true, '30_days');
+                expect(mockFunctionsService.call).toHaveBeenCalledWith('getGoogleHealthAPIAuthRequestTokenRedirectURI', { redirectUri }, guard);
+                await service.requestAndSetCurrentUserGoogleHealthAPIAccessToken('state', 'code');
+                expect(mockFunctionsService.call).toHaveBeenCalledWith('requestAndSetGoogleHealthAPIAccessToken', {
+                    redirectUri, state: 'state', code: 'code',
+                }, guard);
+                await service.deauthorizeService(ServiceNames.GoogleHealthAPI);
+                expect(mockFunctionsService.call).toHaveBeenCalledWith('deauthorizeGoogleHealthAPI', undefined, guard);
+                await expect(service.finishAndroidProviderReturn(ServiceNames.GoogleHealthAPI, 'handoff')).rejects.toThrow('Android');
+            });
+
             it('should call cloud function for COROS', async () => {
                 const serviceName = 'COROS API' as any;
 

@@ -13,7 +13,7 @@
     "@modelcontextprotocol/client": "2.0.0",
     "@modelcontextprotocol/node": "2.0.0",
     "@modelcontextprotocol/server": "2.0.0",
-    "@sports-alliance/sports-lib": "23.13.0",
+    "@sports-alliance/sports-lib": "github:sports-alliance/sports-lib#0de10a0f5c745457cddb37d8d4abc796ed7c9efd",
     "@xmldom/xmldom": "^0.8.15",
     "blob": "^0.1.0",
     "bs58": "^4.0.1",

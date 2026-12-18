@@ -14,7 +14,7 @@ export function serviceConnectionAccountsFromMeta(
 ): ServiceConnectionAccountProjection[] {
   const accounts = Array.isArray(meta?.connectionAccounts) ? meta.connectionAccounts : [];
   if (accounts.length) return accounts;
-  // Wahoo has no account projection; the other providers require one.
+  // Wahoo and Google Health can report a connection without projecting account details.
   if (!allowConnectedStateFallback || meta?.connectionState !== SERVICE_CONNECTION_STATES.Connected) return [];
   const providerUserId = `${meta.providerUserId || ''}`.trim();
   return providerUserId ? [{ providerUserId }] : [{}];

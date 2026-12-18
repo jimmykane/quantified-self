@@ -14,6 +14,8 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { AppWindowService } from '../../services/app.window.service';
 import { Auth2ServiceTokenInterface } from '@sports-alliance/sports-lib';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { GOOGLE_HEALTH_OAUTH_ENABLED } from '@shared/google-health';
+import { isAndroidBeta } from '../../../environments/android-beta-profile';
 import { ACTIVITY_SYNC_ROUTES } from '@shared/activity-sync-routes';
 import { isActivitySyncRouteUIDAllowlisted } from '@shared/activity-sync-rollout';
 import { ROUTE_DELIVERY_SYNC_ROUTES } from '@shared/route-delivery-sync-routes';
@@ -77,6 +79,7 @@ function createEmptyAutomaticSyncSummaryBySection(): Record<ProviderServiceSecti
     suunto: { activities: [], routes: [] },
     coros: { activities: [], routes: [] },
     wahoo: { activities: [], routes: [] },
+    googleHealth: { activities: [], routes: [] },
   };
 }
 
@@ -158,6 +161,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     suunto: getProviderDisplayName(ServiceNames.SuuntoApp, 'source'),
     coros: getProviderDisplayName(ServiceNames.COROSAPI, 'source'),
     wahoo: getProviderDisplayName(ServiceNames.WahooAPI, 'source'),
+    googleHealth: getProviderDisplayName(ServiceNames.GoogleHealthAPI, 'source'),
     mcp: 'MCP',
   };
   public readonly serviceNameByProviderSection: Record<ProviderServiceSectionId, ServiceNames> = {
@@ -165,7 +169,9 @@ export class ServicesComponent implements OnInit, OnDestroy {
     suunto: ServiceNames.SuuntoApp,
     coros: ServiceNames.COROSAPI,
     wahoo: ServiceNames.WahooAPI,
+    googleHealth: ServiceNames.GoogleHealthAPI,
   };
+  public readonly googleHealthEnabled = GOOGLE_HEALTH_OAUTH_ENABLED && !isAndroidBeta;
   public readonly serviceSectionOptions: readonly ServiceSectionOption[] = [
     {
       id: 'garmin',
@@ -199,6 +205,14 @@ export class ServicesComponent implements OnInit, OnDestroy {
       serviceName: ServiceNames.WahooAPI,
       requiresPro: true,
     },
+    ...(this.googleHealthEnabled ? [{
+      id: 'googleHealth',
+      href: '/services?serviceName=' + encodeURIComponent(ServiceNames.GoogleHealthAPI),
+      label: this.serviceLabelBySection.googleHealth,
+      providerId: 'googleHealth',
+      serviceName: ServiceNames.GoogleHealthAPI,
+      requiresPro: true,
+    } satisfies ServiceSectionOption] : []),
     {
       id: 'mcp',
       href: '/services?serviceName=mcp',
@@ -301,6 +315,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       },
       { title: 'Send route files', description: 'Send GPX or FIT route files to COROS.', icon: 'route', actionLabel: 'Send route files', tool: 'uploads' },
     ],
+    googleHealth: [],
     wahoo: [
       {
         title: 'Import history',
@@ -345,6 +360,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     suunto: false,
     coros: false,
     wahoo: false,
+    googleHealth: false,
   };
   public automaticSyncSummaryBySection = createEmptyAutomaticSyncSummaryBySection();
   public dataFlowSummary = createEmptyProviderDataFlowSummary();
@@ -403,6 +419,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     garmin: ServiceNames.GarminAPI,
     coros: ServiceNames.COROSAPI,
     wahoo: ServiceNames.WahooAPI,
+    googleHealth: ServiceNames.GoogleHealthAPI,
   };
 
   constructor(private http: HttpClient, private fileService: AppFileService,
@@ -660,6 +677,10 @@ export class ServicesComponent implements OnInit, OnDestroy {
     }
     if (serviceName === ServiceNames.COROSAPI) {
       return 'coros';
+    }
+
+    if (serviceName === ServiceNames.GoogleHealthAPI && !isAndroidBeta) {
+      return 'googleHealth';
     }
     if (serviceName === ServiceNames.WahooAPI) {
       return 'wahoo';
