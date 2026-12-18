@@ -1,4 +1,4 @@
-import type { Firestore, Timestamp, Transaction } from 'firebase-admin/firestore';
+import type { Firestore, QueryDocumentSnapshot, Timestamp, Transaction } from 'firebase-admin/firestore';
 import type { Message } from 'firebase-admin/messaging';
 import { warn } from 'firebase-functions/logger';
 import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND,
@@ -52,9 +52,7 @@ function warnAndroidListUnavailable() {
   warn('[AndroidNotificationDevices]', { outcome: 'list_unavailable' });
 }
 
-async function androidTokenOwners(db: Firestore, tx: Transaction, uid: string): Promise<AndroidTokenOwner[]> {
-  const devices = await listAndroidDevices(db, tx, uid).catch(() => null);
-
+function androidTokenOwners(devices: QueryDocumentSnapshot[] | null): AndroidTokenOwner[] {
   if (!devices) {
     warnAndroidListUnavailable();
 
@@ -116,7 +114,7 @@ export async function notificationTargets(db: Firestore, tx: Transaction, uid: s
       ? tx.get(db.doc(`${root}/pushSubscriptions/${browser.installationId}`)).then(doc => [doc])
       : tx.get(db.collection(`${root}/pushSubscriptions`).where('origin', 'in', [...WEB_PUSH_ORIGINS]).limit(limit)).then(snap => snap.docs),
     (config.androidEnabled ?? config.enabled) && automaticBefore !== null
-      ? androidTokenOwners(db, tx, uid) : [],
+      ? listAndroidDevices(db, tx, uid).catch(() => null).then(androidTokenOwners) : [],
   ]);
 
   const browsers = web.flatMap(doc => {
@@ -197,7 +195,7 @@ export async function deliverNotifications(uid: string, category: NotificationCa
 
     const ready = await deps.db.runTransaction(async tx => {
       if (android) {
-        const owners = await androidTokenOwners(deps.db, tx, uid);
+        const owners = androidTokenOwners(await listAndroidDevices(deps.db, tx, uid));
         const owner = owners.find(({ target: current }) => sameTarget(current, target));
 
         if (!owner) return null;

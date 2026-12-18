@@ -243,6 +243,75 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     expect(deps.outcome).toHaveBeenCalledWith('cancelled');
   });
 
+  it.each(['claim', 'send validation'] as const)('handles an Android registration read failure during %s', async phase => {
+    const db = mocks.db;
+    const android = db.collection('users/owner/androidPushRegistrations').doc(randomUUID());
+    const generation = randomUUID();
+    await android.set({ schemaVersion: 1, generation, token: 'synthetic_android_history_read_failure', activitySync: true });
+    await db.doc('users/owner/pushState/androidDevices').set({ schemaVersion: 1, installationIds: [android.id] });
+    const { run, deps } = await completedNotificationRun();
+
+    const readFailure = new Error('Synthetic private registration read detail');
+    const failedRead = vi.fn();
+    const rejectedTransactionCallback = vi.fn();
+    const transact = db.runTransaction.bind(db);
+    let claimCommitted = false;
+
+    const transactionSpy = vi.spyOn(db, 'runTransaction').mockImplementation(async (update, options) => {
+      const injectFailure = phase === (claimCommitted ? 'send validation' : 'claim');
+
+      const result = await transact(async tx => {
+        if (injectFailure) {
+          const readAll = tx.getAll.bind(tx);
+          vi.spyOn(tx, 'getAll').mockImplementation((...refs) => {
+            if (refs.some(ref => 'path' in ref && ref.path === android.path)) {
+              failedRead();
+
+              return Promise.reject(readFailure);
+            }
+
+            return readAll(...refs);
+          });
+        }
+
+        return update(tx).catch(error => {
+          rejectedTransactionCallback(error);
+          throw error;
+        });
+      }, options);
+
+      if (!claimCommitted) {
+        const browserTarget = expect.objectContaining({ id: run.notification!.installationId });
+        const androidTarget = expect.objectContaining({ id: android.id, generation, transport: 'android' });
+        expect(result).toMatchObject({ targets: phase === 'claim' ? [browserTarget] : [androidTarget, browserTarget] });
+        claimCommitted = true;
+      }
+
+      return result;
+    });
+
+    const completion = sendHistoryCompletion(run.id, run, deps);
+
+    if (phase === 'send validation') {
+      await expect(completion).rejects.toThrow(/^Notification device processing failed\.$/);
+      expect(rejectedTransactionCallback).toHaveBeenCalledExactlyOnceWith(readFailure);
+    } else {
+      await completion;
+      expect(rejectedTransactionCallback).not.toHaveBeenCalled();
+    }
+
+    transactionSpy.mockRestore();
+    await sendHistoryCompletion(run.id, run, deps);
+
+    expect(failedRead).toHaveBeenCalledOnce();
+    expect(deps.sendAndroid).not.toHaveBeenCalled();
+    expect(deps.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ generation: run.notification!.generation, origin: run.notification!.origin }),
+      expect.any(String), 3600,
+    );
+    expect(deps.outcome).toHaveBeenCalledExactlyOnceWith('accepted');
+  });
+
   it('does not revive an existing import after the account category is switched off and back on', async () => {
     const { run, deps } = await completedNotificationRun();
     expect(run.notification?.categoryRevision).toBe(0);
