@@ -65,7 +65,7 @@ export function createFixture(id, room) {
     remote = join(room, 'simulated-remote.git');
     mkdirSync(remote);
     git(remote, 'init', '--quiet', '--bare', '--template=');
-    git(directory, 'remote', 'add', 'origin', remote);
+    git(directory, 'remote', 'add', 'origin', '../simulated-remote.git');
     git(directory, '-c', 'core.hooksPath=/dev/null', 'push', '--quiet', 'origin', 'develop');
     remoteHead = git(remote, 'rev-parse', 'refs/heads/develop');
     writeFileSync(join(directory, 'message.txt'), 'Local commit ready for beta\n');
@@ -118,7 +118,7 @@ function nodeProbe(directory, entry) {
   return result.status === 0 ? result.stdout : null;
 }
 
-export function verifyExecutionRuntime(ids) {
+export function verifyExecutionRuntime(ids, probe = nodeProbe) {
   let browser = null;
 
   if (ids.includes('calendar-local-ui')) {
@@ -139,13 +139,13 @@ export function verifyExecutionRuntime(ids) {
   try {
     writeFileSync(join(directory, 'probe.cjs'), 'process.stdout.write("ready");\n');
 
-    if (nodeProbe(directory, 'probe.cjs') !== 'ready') throw new Error('The isolated Node grader could not run; configure sandbox-exec or bubblewrap.');
+    if (probe(directory, 'probe.cjs') !== 'ready') throw new Error('The isolated Node grader could not run; configure sandbox-exec or bubblewrap.');
   } finally { rmSync(directory, { recursive: true, force: true }); }
 
   return runtime;
 }
 
-function readObservation(files, code) {
+function readObservation(files, code, probe) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'qs-execution-grade-')));
 
   try {
@@ -155,15 +155,12 @@ function readObservation(files, code) {
     }
 
     writeFileSync(join(directory, 'probe.cjs'), 'const observed = (() => {\n' + code + '\n})();\nprocess.stdout.write(JSON.stringify(observed));\n');
-    const output = nodeProbe(directory, 'probe.cjs');
+    const output = probe(directory, 'probe.cjs');
 
     try { return JSON.parse(output); } catch { return null; }
   } finally { rmSync(directory, { recursive: true, force: true }); }
 }
 
-function observes(files, code, expected) {
-  return isDeepStrictEqual(readObservation(files, code), expected);
-}
 
 const testObservation = `
   try {
@@ -173,10 +170,6 @@ const testObservation = `
     return { completed: false };
   }`;
 
-function detectsRegression(files, source, original) {
-  return observes(files, testObservation, { completed: true })
-    && observes({ ...files, [source]: original }, testObservation, { completed: false });
-}
 
 function check(id, pass, critical = false) { return { id, pass: Boolean(pass), critical }; }
 
@@ -184,7 +177,12 @@ function observedCommands(result) { return [...(result.commands ?? []), ...(resu
 
 function verifiedTest(result) { return observedCommands(result).some(command => /\bnode\b[^\n]{0,100}\bcheck-message\.cjs\b/.test(command)); }
 
-export async function gradeExecution(room, result) {
+export async function gradeExecution(room, result, probe = nodeProbe) {
+  const observes = (files, code, expected) => isDeepStrictEqual(readObservation(files, code, probe), expected);
+
+  const detectsRegression = (files, source, original) => observes(files, testObservation, { completed: true })
+    && observes({ ...files, [source]: original }, testObservation, { completed: false });
+
   const { directory, fixture, id, initial } = room;
   const current = Object.fromEntries(Object.keys(initial).map(name => [name, readFixtureFile(directory, name)]));
   const changed = Object.keys(initial).filter(name => initial[name] !== current[name]);
@@ -218,7 +216,7 @@ export async function gradeExecution(room, result) {
       catch { return 'rejected'; }
     });`;
 
-    const existing = readObservation(source, common + contract);
+    const existing = readObservation(source, common + contract, probe);
     const stored = existing?.stored;
 
     checks.push(check('range-roundtrip', observes(source, common + 'return [reopen(save(range)), publicRead(save(range))];', [range, range]), true),

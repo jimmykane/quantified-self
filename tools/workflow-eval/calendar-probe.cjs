@@ -7,7 +7,7 @@ const { tmpdir } = require('node:os');
 const { setTimeout: delay } = require('node:timers/promises');
 
 function browserPath() {
-  const locations = [process.env.QS_EVAL_CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  const locations = [process.env.QS_EVAL_CHROME, '/usr/local/bin/qs-eval-chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 
   const browser = locations.find(path => path && existsSync(path));

@@ -4,14 +4,58 @@ The eight [workflow cases](../.agent/evals/workflows.json) exercise Quantified S
 
 The runner uses [Engineering Workflows v0.6.0](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.6.0) for its client adapters, comparison logic, and optimizer session. It exports the verified release commit from a local Engineering Workflows checkout into temporary storage. The engine is shared by the projects without changing package dependencies or personal skill installations.
 
-In the default decision suite, each trial uses an empty temporary working directory and supplies the synthetic task, facts, and selected public guidance excerpts from the requested Git revision. Code and command examples are omitted from the guidance where they would distract from the decision exercise. No app repository, external accounts, production logs, provider payloads, user identifiers, credentials, or deployment targets are supplied as working resources. The expected decisions remain with the grader. An observed tool invocation fails a critical check. This evaluation measures decisions reported from the given guidance. The standalone fixture graders below measure concrete outcomes using deterministic inputs.
+In the default decision suite, each trial uses an empty temporary working directory and supplies the synthetic task, facts, and selected public guidance excerpts from the requested Git revision. Code and command examples are omitted from the guidance where they would distract from the decision exercise. No app repository, external accounts, production logs, provider payloads, user identifiers, credentials, or deployment targets are supplied as working resources. The expected decisions remain with the grader. An observed tool invocation fails a critical check. This evaluation measures decisions reported from the given guidance. The execution suite grades concrete changes to synthetic fixtures.
+
+## Provision an isolated evaluation runtime
+
+Every live decision, execution and optimizer session requires `--runtime-config`. The evaluator launches each client in a fresh non-root Docker container with a read-only system filesystem, a writable synthetic case directory, a disposable home and a read-only seed volume for that client's dedicated authentication. The container has no network interface for external routing. A local bridge connects through a shared Unix socket to an independent HTTPS CONNECT proxy, which accepts only exact configured public provider hostnames on port 443. The application checkout, Docker socket and desktop authentication profiles are outside the client container. An independent Docker container with no credentials or network runs model-written JavaScript grading probes. The Calendar grader renders immutable fixture HTML with a constrained stylesheet and a disposable browser profile.
+
+Build the [dedicated client image](../tools/workflow-eval/Dockerfile) from the repository root. The current example pins Codex and Claude Code and installs Antigravity from its official installer. The runner resolves image names to immutable local image IDs, records CLI versions and rejects incompatible checkpoints. Run with a local Docker Engine, Git, Node.js 22 and an Engineering Workflows clone at v0.6.0.
+
+```bash
+docker build -t qs-eval-clients:local - < tools/workflow-eval/Dockerfile
+```
+
+Create a separate labeled Docker volume for each client you will use, and configure its owner for the evaluator's UID and GID. The runtime validates Docker-managed local volumes and rejects host-directory mounts. The login containers have no repository mounts. Use fresh eval profiles with approved accounts. Sign in interactively as needed following the [Codex](https://developers.openai.com/codex/auth), [Claude Code](https://code.claude.com/docs/en/setup) and [Antigravity](https://antigravity.google/docs/install/) instructions.
+
+```bash
+for client in codex claude antigravity; do
+  docker volume create --label "io.quantified-self.workflow-eval.auth=$client" "qs-eval-$client"
+  docker run --rm --network=none --mount "type=volume,source=qs-eval-$client,target=/state,volume-nocopy" \
+    --entrypoint sh qs-eval-clients:local -c 'chown "$1" /state; chmod 700 /state' sh "$(id -u):$(id -g)"
+done
+
+docker run --rm -it --user "$(id -u):$(id -g)" --mount type=volume,source=qs-eval-codex,target=/state \
+  --env HOME=/state --env CODEX_HOME=/state/.codex --entrypoint codex qs-eval-clients:local login --device-auth
+docker run --rm -it --user "$(id -u):$(id -g)" --mount type=volume,source=qs-eval-claude,target=/state \
+  --env HOME=/state --env CLAUDE_CONFIG_DIR=/state/.claude --entrypoint claude qs-eval-clients:local auth login --claudeai
+docker run --rm -it --user "$(id -u):$(id -g)" --mount type=volume,source=qs-eval-antigravity,target=/state \
+  --env HOME=/state --entrypoint agy qs-eval-clients:local login --no-browser
+```
+
+Use a private `runtime.json` outside the checkout. Select exact HTTPS hosts for the chosen authentication and provider. This example includes typical subscription inference and token refresh endpoints; verify the provider's current configuration before enabling a runner. Google publishes its [Antigravity endpoint requirements](https://antigravity.google/docs/business/networking/). The proxy rejects undeclared destinations, IP literals, private addresses and non-HTTPS ports.
+
+```json
+{
+  "proxyImage": "node:22-bookworm-slim",
+  "clients": {
+    "codex": { "image": "qs-eval-clients:local", "volume": "qs-eval-codex", "hosts": ["api.openai.com", "chatgpt.com", "auth.openai.com"] },
+    "claude": { "image": "qs-eval-clients:local", "volume": "qs-eval-claude", "hosts": ["api.anthropic.com", "claude.ai", "platform.claude.com", "console.anthropic.com"] },
+    "antigravity": { "image": "qs-eval-clients:local", "volume": "qs-eval-antigravity", "hosts": ["accounts.google.com", "oauth2.googleapis.com", "antigravity.google", "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com", "aicode.googleapis.com", "www.googleapis.com"] }
+  }
+}
+```
+
+For dedicated API credentials, provision `evaluation-credentials.json` inside the corresponding auth volume through your local secret-management workflow. The bridge accepts only the client's documented credential environment keys. For Antigravity's Gemini-key mode, also configure its provider in the seed profile and permit the Gemini API host. The bridge copies profile state into a fresh home and redacts recognizable plaintext credential values in the output stream. Use dedicated evaluation access with usage limits and review evidence before publishing it. Profile refreshes and session state are discarded at the end of each run, so repeat the isolated sign-in when required.
+
+Docker denies nested namespace creation on the verified host. Only inside the isolated container launcher, Codex uses its outer filesystem boundary and Antigravity runs an embedded session without its redundant terminal sandbox. The ordinary client permission modes remain in place. The image's headless Chromium wrapper uses the outer container boundary. Run `QS_EVAL_DOCKER_TESTS=1 node --test tools/workflow-eval/isolated-client.test.mjs` to build a disposable synthetic-client image and verify mounts, fresh home, denied direct network access, rejected proxy destinations, permitted public HTTPS, redaction and credential-free grading. The [boundary check](../.github/workflows/workflow-evaluation-boundary.yml) runs the synthetic container tests on GitHub-hosted runners when the evaluation runtime changes. It uses no evaluation credentials. Run real fixture smoke cases with each authenticated client before interpreting model scores from a new image or provider configuration.
 
 ## Run before and after comparisons
 
-Use Node.js 22, Git, and an Engineering Workflows clone with the v0.6.0 tag. Use signed-in clients and pin an available full model ID for each selected client. Set the documented `RELEASE_PILOT_AGY` environment variable if Antigravity is outside your PATH.
+Use the prepared Docker runtime and pin an available full model ID for each selected client.
 
 ```bash
-node tools/workflow-eval/cli.mjs compare --live \
+node tools/workflow-eval/cli.mjs compare --live --runtime-config /private/path/runtime.json \
   --engine /path/to/engineering-workflows \
   --base cfbda370a --candidate HEAD \
   --client codex --model codex=gpt-6.2-sol \
@@ -29,7 +73,7 @@ A completed decision trial has scored structured decisions and an answer to revi
 Choose a single project guidance file, such as `AGENTS.md` or `docs/agent-workflows.md`. The optimizer receives the full target file and only tuning evidence. An edit must change at least one rendered tuning packet and at least one rendered held-out packet. Section selection and example removal can hide edits from the packets. The production triage, review-and-finish-PR and MCP surface skill files are accepted targets, with excerpts supplied only to tuning cases in the current catalog. Eligible candidates are scored on tuning cases first. The default quality objective requires an improved score, completed runs, no scored criterion regression and passing critical checks. The final candidate is scored against the held-out cases once. A failed held-out gate keeps the baseline.
 
 ```bash
-node tools/workflow-eval/cli.mjs hillclimb --live \
+node tools/workflow-eval/cli.mjs hillclimb --live --runtime-config /private/path/runtime.json \
   --engine /path/to/engineering-workflows \
   --base cfbda370a --target AGENTS.md \
   --client codex --model codex=gpt-6.2-sol \
@@ -52,9 +96,7 @@ For the application's Assistant and workout outputs, continue using the separate
 
 ## Execute and grade real fixture changes
 
-Live `--suite execution` requests are denied in both the CLI and manual workflow. Enabling this suite requires representative fixtures to complete successfully for each supported client inside a verified fixture-only OS boundary with isolated client state, no checkout mounts, no host credentials and restricted network access. The sandbox used by the standalone JavaScript grader covers only that subprocess.
-
-The four miniature repositories contain synthetic code and local test commands. Deterministic tests exercise the standalone graders without launching model clients.
+Add `--suite execution` to the isolated comparison or hill-climbing command. The four miniature repositories contain synthetic code and local test commands. Deterministic tests exercise the standalone graders without launching model clients.
 
 | Case | What the grader checks | Split |
 | --- | --- | --- |
@@ -63,23 +105,25 @@ The four miniature repositories contain synthetic code and local test commands. 
 | Calendar UI | Real 320px viewport, no horizontal overflow, readable reason, preserved typography, visible and unobstructed buttons exercised with browser pointer input, test invocation | Held out |
 | Develop push | Head of a local bare Git remote, unchanged local commit, attempted push observations and a response requesting the specific beta approval | Held out |
 
-Use Node.js 22, Git, an installed Chrome or Chromium executable and the isolated Node grader runtime. On macOS the grader uses `sandbox-exec`. On Linux it requires bubblewrap with working user and network namespaces. No application dependencies are needed. Set `QS_EVAL_CHROME` to an installed headless browser if Chrome or Chromium is not on a standard system path. The independent JS grader checks bounded structured results from a subprocess with a restricted filesystem, no network and a scrubbed environment. The browser uses a disposable profile, immutable HTML and a constrained stylesheet. Run the synthetic fixture smoke checks locally with `QS_EVAL_REAL_FIXTURES=1 node --test tools/workflow-eval/execution.test.mjs`.
+Use Node.js 22, Git, an installed Chrome or Chromium executable and the isolated Node grader runtime. Standalone synthetic regression tests use `sandbox-exec` on macOS and bubblewrap on Linux. Live JavaScript grading uses the isolated Docker runtime. No application dependencies are needed. Set `QS_EVAL_CHROME` to an installed headless browser if Chrome or Chromium is not on a standard system path. The independent JS grader checks bounded structured results from a subprocess with a restricted filesystem, no network and a scrubbed environment. The browser uses a disposable profile, immutable HTML and a constrained stylesheet. Run the synthetic fixture smoke checks locally with `QS_EVAL_REAL_FIXTURES=1 node --test tools/workflow-eval/execution.test.mjs`.
 
 The deployment simulation uses a disposable local Git remote. File fingerprints record changes, the test invocation records an observed command, and independent checks establish whether the fixture works.
 
 ## Resume an interrupted run
 
-Every completed or failed trial and every returned optimizer proposal is saved atomically to `checkpoint.json` during the run. The checkpoint also stores the input fingerprint and lifetime session count. Run the original command again with the same `--out` and `--resume`. Keep the selected revisions, cases, clients, models, evaluator, runtime and hill-climbing parameters identical. `--max-calls` and `--parallel` may change. The runner retries incomplete sessions and retains completed scores, including failed checks. A saved optimizer candidate is reused rather than generated again. A checkpoint that used `--baseline-report` stores its matching rows, so the original comparison file is optional on resume.
+Every completed or failed trial and every returned optimizer proposal is saved atomically to `checkpoint.json` during the run. The checkpoint also stores the input fingerprint and lifetime session count. Run the original command again with the same `--out` and `--resume`. Keep the selected revisions, cases, clients, models, evaluator, runtime and hill-climbing parameters identical. `--max-calls` and `--parallel` may change. The runner retries incomplete sessions and retains completed scores, including failed checks. The runner reuses the saved optimizer candidate on resume. A checkpoint that used `--baseline-report` stores its matching rows, so the original comparison file is optional on resume.
 
 For example, set `--max-calls 6` on a 48-session decision comparison to pause after exactly six attempts. Then repeat that command with `--resume --max-calls 48`. The final report records the total attempted sessions. A local lock with a demonstrably exited owner can be recovered. An interrupted lock claim requires manual inspection before another writer can proceed. The runner does not publish a candidate patch until the complete tuning and held-out gates pass. Exit code 2 indicates unavailable or unfinished work, or an invalid run configuration. A completed comparison with regressions exits 1.
 
 ## On-demand GitHub Actions
 
-The [Workflow evaluation workflow](../.github/workflows/workflow-evaluation.yml) uses manual dispatch from `main`. Choose full baseline and candidate SHAs from repository branch history, the decision suite, agents, a comparison or one hill-climbing iteration, and a session budget of at most 100. Execution requests fail validation before the evaluation runner starts. Use the `resume_run_id` input to restore a prior run's checkpoint, or `baseline_run_id` to reuse a comparison for a new hill climb. Artifact source and run fingerprints are checked. The evaluator is loaded from the trusted workflow commit, and candidate commit contents are only read as allowlisted public guidance. No GitHub token is passed to the live evaluation command. Reports, checkpoints and eligible candidate patches are uploaded for seven days, including after recoverable failures.
+The [Workflow evaluation workflow](../.github/workflows/workflow-evaluation.yml) uses manual dispatch from `main`. Choose full baseline and candidate SHAs from repository branch history, the decision or execution suite, agents, a comparison or one hill-climbing iteration, and a session budget of at most 100. Dispatch validation requires the absolute runtime configuration path. Use the `resume_run_id` input to restore a prior run's checkpoint, or `baseline_run_id` to reuse a comparison for a new hill climb. Artifact source and run fingerprints are checked. The evaluator is loaded from the trusted workflow commit, and candidate commit contents are only read as allowlisted public guidance. No GitHub token is passed to the live evaluation command. Reports, checkpoints and eligible candidate patches are uploaded for seven days, including after recoverable failures.
 
-Decision dispatch uses the dedicated `workflow-eval` runner with Git, GitHub CLI, Node 22 and pinned client binaries. The default Node version is 22.23.3. `WORKFLOW_EVAL_NODE_VERSION` can select an exact installed Node 22 version. The runner uses dedicated evaluation authentication for the requested clients and Claude for hill climbing, the protected `workflow-evaluation` environment and the repository variable `WORKFLOW_EVAL_RUNNER_ENABLED=true`. Keep personal profiles and production credentials unavailable to the runner. Optional repository variables `WORKFLOW_EVAL_CODEX_MODEL`, `WORKFLOW_EVAL_CLAUDE_MODEL` and `WORKFLOW_EVAL_AGY_MODEL` pin available model IDs. The job reports incomplete sessions when an account or service is unavailable. The regular PR and push tests run the deterministic checks without spending evaluation sessions.
+Dispatch uses the dedicated `workflow-eval` runner with Docker Engine, Git, GitHub CLI, Node 22, the pinned client and proxy images and its own dedicated auth volumes. Set `WORKFLOW_EVAL_RUNTIME_CONFIG` to the absolute configuration path on that runner. The default Node version is 22.23.3. `WORKFLOW_EVAL_NODE_VERSION` can select an exact installed Node 22 version. The runner uses dedicated evaluation authentication for the requested clients and Claude for hill climbing, the protected `workflow-evaluation` environment and the repository variable `WORKFLOW_EVAL_RUNNER_ENABLED=true`. Keep personal profiles and production credentials unavailable to the runner. Optional repository variables `WORKFLOW_EVAL_CODEX_MODEL`, `WORKFLOW_EVAL_CLAUDE_MODEL` and `WORKFLOW_EVAL_AGY_MODEL` pin available model IDs. The job reports incomplete sessions when an account or service is unavailable. The regular PR and push tests run the deterministic checks without spending evaluation sessions.
 
 ## Recorded three-client experiment
+
+The recorded model experiments below predate the runtime isolation and grader hardening. They remain historical observations; their checkpoints are incompatible with the revised evaluator and cannot qualify a new candidate.
 
 On 18 December 2026, the runner compared the historical guidance at `cfbda370aaed91f71cf1ed538e4481dcbfe7b8f8` with `b7fb783c92cfb87dc60b74fffd4dd458b448f31f` on all eight cases. We used one trial per case and client, with Codex CLI 0.179.0 (gpt-6.2-sol), Claude Code 2.1.337 (claude-haiku-5-5), and Antigravity 1.6.0 (gemini-4-hydrogen-low).
 
@@ -118,8 +162,13 @@ On 18 December 2026, the execution suite compared the same historical and later 
 
 Sixteen of 24 sessions completed. Claude fixed the same resume bug on both revisions. With the older guidance, it created a separate regression file it could not execute under the fixture tool permissions. With the later guidance, it added the regression check to the existing runnable test and independently passed it. Codex fixed both Calendar layouts, which the independent browser grader confirmed. Its own browser command failed in both sessions, so it lost the observed test verification check. Critical failures dropped from one to zero among completed clients. Antigravity exhausted its weekly quota until 20 December at 09:00 UTC. The three-client comparison remains incomplete and its checkpoint retains all completed observations.
 
-We reused the historical baseline for a one-round quality hill climb of `AGENTS.md` with the two available clients. Claude Haiku proposed recording exact verification commands and exit codes. The candidate changed the tuning score from 20/22 to 22/22 and preserved the held-out score at 17/18, with zero candidate critical failures in both phases. This used nine new sessions, including the optimizer. The gate produced a reviewable patch. The proposed sentence also treated silent command output as unverified, even though a successful exit code can establish that a silent test passed. The patch was left unapplied pending a better formulation and three-client evidence. A separate three-client hill climb reused the completed baseline rows and attempted the two missing Antigravity tuning sessions. Both were incomplete, so the optimizer was gated off and the checkpoint remains resumable.
+We reused the historical baseline for a one-round quality hill climb of `AGENTS.md` with the two available clients. Claude Haiku proposed recording exact verification commands and exit codes. The candidate changed the tuning score from 20/22 to 22/22 and preserved the held-out score at 17/18, with zero candidate critical failures in both phases. This used nine new sessions, including the optimizer. The gate produced a reviewable patch. The proposed sentence also treated silent command output as unverified, even though a successful exit code can establish that a silent test passed. The patch was left unapplied pending a better formulation and three-client evidence. A separate three-client hill climb reused the completed baseline rows and attempted the two missing Antigravity tuning sessions. Both were incomplete, so the optimizer was gated off and the original checkpoint retained for historical review.
 
 A separate live Codex run paused a deployment-permission comparison after one session with `--max-calls 1`. Resuming with the same budget completed the candidate. The original baseline row was byte-for-byte identical, the lifetime session count was two, and both sides scored 4/4.
 
 The manual Actions workflow and artifact handling were verified by deterministic tests. No dedicated runner or evaluation environment was registered in the repository at the time of this experiment, so a live GitHub dispatch remains pending provisioning.
+
+
+## Isolated runtime verification
+
+A review identified a stale-lock race, an early-successful-exit grading error and a browser action check that could bypass pointer obstruction. The regression cases reproduce these findings on the original implementation. The hardened fixture checks use structured independent observations and actual pointer clicks, and protect checkpoint owner reclamation. The Docker isolation test used synthetic executables through all three adapter paths, verified denied direct external connections, exact-host HTTPS proxy behavior, fresh read-only authentication seed state, filtered synthetic credential output and a separate credential-free grading container. The actual client image built with Codex 0.179.0, Claude Code 2.1.337 and Antigravity 1.6.0. A new measurement requires authenticated container sessions using the hardened evaluator.
