@@ -25,7 +25,7 @@ function traits({ exercise, dataSource }) {
     sport, gps: gps ?? null,
     splitOrPause: !!paused || exercise.splitSummaries?.length > 1,
     sourcePlatform, sourceKnown: sourcePlatform !== null, deviceKnown: !!dataSource?.device,
-    manual: ['MANUAL_ENTRY', 'MANUALLY_ENTERED'].includes(dataSource?.recordingMethod),
+    manual: ['MANUAL', 'MANUAL_ENTRY', 'MANUALLY_ENTERED'].includes(dataSource?.recordingMethod),
   };
 }
 
@@ -40,7 +40,7 @@ export function selectWorkouts(points) {
     f => f.gps, f => f.gps === false, f => f.sport === 'run', f => f.sport === 'ride',
   ]) {
     if (selected.size === 6) break;
-    const candidate = choices.find(item => match(item.features));
+    const candidate = choices.find(item => !selected.has(item) && match(item.features));
 
     if (candidate) selected.add(candidate);
   }

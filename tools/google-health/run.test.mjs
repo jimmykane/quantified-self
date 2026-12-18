@@ -22,6 +22,31 @@ test('30 civil days including today across daylight saving, with diverse selecti
   assert.deepEqual(selected.slice(0, 3).map(item => item.features.sport), ['ride', 'strength', 'swim']);
 });
 
+test('samples and reports workouts manually entered in Fitbit', async () => {
+  const points = Array.from({ length: 6 }, (_, index) => point(index));
+  points.push({ ...point(6), dataSource: { platform: 'FITBIT', recordingMethod: 'MANUAL' } });
+
+  const report = await validateAccount(() => scope(false), () => ({ ...basic, listExercises: async () => ({ points }) }));
+
+  assert.equal(report.outcome, 'summary_only');
+  assert.equal(report.workouts.length, 6);
+  assert.equal(report.workouts[0].sourcePlatform, 'FITBIT');
+  assert.deepEqual(report.workouts.map(workout => workout.manualOrApi), [true, false, false, false, false, false]);
+});
+
+test('samples a separate paused workout after selecting a GPS run that also paused', () => {
+  const run = point('gps-run', 'RUNNING');
+  run.exercise.exerciseMetadata = { hasGps: true };
+  run.exercise.exerciseEvents = [{ exerciseEventType: 'AUTO_PAUSE' }];
+  const paused = point('paused-walk');
+  paused.exercise.exerciseEvents = [{ exerciseEventType: 'PAUSE' }];
+  const fallback = Array.from({ length: 6 }, (_, index) => point(index));
+
+  const selected = selectWorkouts([run, ...fallback, paused]);
+
+  assert.deepEqual(selected.map(item => item.point.id), ['gps-run', 'paused-walk', '0', '1', '2', '3']);
+});
+
 test('platform never affects selection and only known platform names reach the report', async () => {
   const sources = ['private-canary', 'HEALTH_CONNECT', 'HEALTH_KIT', 'FITBIT', undefined, 'FIT', 'GOOGLE_WEB_API', 'HEALTH_KIT'];
 
