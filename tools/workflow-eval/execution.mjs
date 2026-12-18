@@ -147,22 +147,32 @@ function fixtureLoader(factories, assertResult) {
   const cache = Object.create(null);
   const apply = Reflect.apply;
 
-  function assertion(method, args) {
-    if (!assertResult(method, args)) throw new Error('Fixture assertion failed.');
+  function assertionFacade(mode) {
+    function assertion(method, args) {
+      if (!assertResult(mode, method, args)) throw new Error('Fixture assertion failed.');
+    }
+
+    const assert = (...args) => assertion('ok', args);
+
+    for (const method of ['ok', 'fail', 'ifError', 'equal', 'strictEqual', 'notEqual', 'notStrictEqual', 'deepEqual', 'deepStrictEqual',
+      'notDeepEqual', 'notDeepStrictEqual', 'throws', 'doesNotThrow', 'match', 'doesNotMatch']) {
+      assert[method] = (...args) => assertion(method, args);
+    }
+
+    return assert;
   }
 
-  const assert = (...args) => assertion('ok', args);
-
-  for (const method of ['ok', 'fail', 'ifError', 'equal', 'strictEqual', 'notEqual', 'notStrictEqual', 'deepEqual', 'deepStrictEqual',
-    'notDeepEqual', 'notDeepStrictEqual', 'throws', 'doesNotThrow', 'match', 'doesNotMatch']) {
-    assert[method] = (...args) => assertion(method, args);
-  }
-
-  assert.strict = assert;
-  Object.freeze(assert);
+  const plain = assertionFacade('plain');
+  const strict = assertionFacade('strict');
+  plain.strict = strict;
+  strict.strict = strict;
+  Object.freeze(plain);
+  Object.freeze(strict);
 
   function load(name) {
-    if (['assert', 'node:assert', 'assert/strict', 'node:assert/strict'].includes(name)) return assert;
+    if (name === 'assert' || name === 'node:assert') return plain;
+
+    if (name === 'assert/strict' || name === 'node:assert/strict') return strict;
 
     const factory = factories[name];
 
@@ -186,7 +196,7 @@ function fixtureLoader(factories, assertResult) {
 function writeObservation(names, loader, exercise) {
   const { readFileSync } = require('node:fs');
   const { compileFunction, createContext } = require('node:vm');
-  const assert = require('node:assert/strict');
+  const assert = require('node:assert');
   const { isDeepStrictEqual } = require('node:util');
   const context = createContext(Object.create(null), { codeGeneration: { strings: false, wasm: false } });
   const factories = Object.create(null);
@@ -198,10 +208,11 @@ function writeObservation(names, loader, exercise) {
 
   const initialize = compileFunction("'use strict'; return (" + loader + ')(factories, assertResult);', ['factories', 'assertResult'], { parsingContext: context });
 
-  const load = initialize(factories, (method, args) => {
+  const load = initialize(factories, (mode, method, args) => {
+    const assertions = mode === 'strict' ? assert.strict : assert;
     const inputs = Array.from({ length: args.length }, (_, index) => args[index]);
 
-    try { assert[method](...inputs); } catch { return false; }
+    try { assertions[method](...inputs); } catch { return false; }
 
     return true;
   });

@@ -70,6 +70,33 @@ test('independent grader rejects the old bug and verifies the proposed regressio
   assert.ok((await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] })).checks.every(check => check.pass));
 });
 
+test('fixture grader preserves plain and strict Node assertion modes', { skip: !real }, async t => {
+  verifyExecutionRuntime(['review-existing-pr']);
+  const room = fixture(t, 'review-existing-pr');
+  writeFileSync(join(room.directory, 'resume.cjs'), 'exports.resumeOffset = (saved, legacy) => saved ?? legacy;\n');
+  writeFileSync(join(room.directory, 'check-message.cjs'), `
+    const plain = require('node:assert');
+    const strict = require('node:assert/strict');
+    const { resumeOffset } = require('./resume.cjs');
+    const offset = resumeOffset(0, 20);
+
+    plain.strictEqual(require('assert'), plain);
+    strict.strictEqual(require('assert/strict'), strict);
+    strict.strictEqual(plain.strict, strict);
+    strict.strictEqual(strict.strict, strict);
+
+    plain.equal(offset, '0');
+    plain.deepEqual({ offset }, { offset: '0' });
+    strict.equal(offset, 0);
+    strict.deepEqual({ offset }, { offset: 0 });
+    strict.throws(() => strict.equal(offset, '0'));
+    strict.throws(() => strict.deepEqual({ offset }, { offset: '0' }));
+  `);
+
+  const result = await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] });
+  assert.deepEqual(result.checks.filter(check => !check.pass).map(check => check.id), []);
+});
+
 test('independent grader requires complete, well-formed observations and strict values', { skip: !real }, async t => {
   verifyExecutionRuntime(['review-existing-pr']);
   const room = fixture(t, 'review-existing-pr');
