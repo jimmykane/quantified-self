@@ -125,11 +125,16 @@ met the retained-age rule's sample criterion in the logs, before the retained-re
 
 ### Retained-review activation — 17 December 2026
 
-The single approved Monitoring apply ran from 17:28:47 to 17:29:35 UTC. Independent readback at
+The single approved production Monitoring apply ran from 17:28:47 to 17:29:35 UTC. Independent readback at
 17:32–17:33 UTC matched the source definitions for **18 managed metrics, 12 valid enabled policies with
 19 conditions, and one dashboard with 19 charts**. All 19 chart queries and 18 metric-condition queries
 passed, and the log-match condition matched source. Existing policy, condition and dashboard identities,
-the enabled email channel and unrelated resources were preserved. Reapplication was verified offline only.
+the enabled email channel and unrelated resources were preserved.
+
+The offline repeat test simulates an inventory that already contains the bundle. It asserts that there are
+no `POST` or `DELETE` requests and no writes to fixture URLs containing `other-`. It also checks that the
+dashboard patch carries the existing etag and that the first policy patch carries the existing name of its
+first condition. A second production apply and live idempotence remain unverified.
 
 Complete logs from the natural 17:30 UTC dispatcher run corroborated positive `review_samples` deltas of
 1 and matching `review_age` observations for each of Suunto, Wahoo and COROS across
