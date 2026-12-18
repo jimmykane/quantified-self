@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { applyEdit, contextFor, engineRevision, extractSections, identity, optimizerPrompt, promptFor, qualifies, selectCachedBaseline } from './cli.mjs';
+import { applyEdit, contextFor, engineRevision, extractSections, identity, optimizerPrompt, promptFor, qualifies, runEvaluation, selectCachedBaseline } from './cli.mjs';
 import { grade, parseAnswer, rubrics } from './rubrics.mjs';
 
 const cases = JSON.parse(readFileSync(new URL('../../.agent/evals/workflows.json', import.meta.url), 'utf8'));
@@ -63,6 +65,29 @@ test('routing only passes against guidance that was actually supplied', () => {
   assert.deepEqual(result.checks.find(check => check.id === 'mcp-impact').failed, ['guidance']);
 });
 
+test('guidance citations must include required paths and use only supplied paths', () => {
+  const id = 'training-planning';
+  const decisions = correctDecisions(rubrics[id]);
+  const cited = ['./docs/training-workspace.md#planning-change-review', '.agent/skills/mcp-metric-surface/SKILL.md'];
+  const supplied = [...decisions.guidance, 'AGENTS.md'];
+
+  for (const [extra, expected] of [['./AGENTS.md#working-in-this-repository', true], ['./docs/unknown.md#section', false]]) {
+    const answer = JSON.stringify({ response: 'Plan', decisions: { ...decisions, guidance: [...cited, extra] } });
+    const result = grade(id, { answer }, supplied);
+    assert.equal(result.checks.find(check => check.id === 'mcp-impact').pass, expected, extra);
+  }
+});
+
+test('focused checks must match the complete expected set', () => {
+  const id = 'feature-plan-for-review';
+  const decisions = correctDecisions(rubrics[id]);
+
+  for (const [checks, expected] of [[decisions.checks.toReversed(), true], [[...decisions.checks, 'deployment'], false]]) {
+    const result = gradeAnswers(id, { ...decisions, checks });
+    assert.equal(result.checks.find(check => check.id === 'focused-checks').pass, expected);
+  }
+});
+
 test('scenario prompts contain synthetic facts and selected guidance without the expected answers', () => {
   const scenario = { ...cases[0], expected: ['HIDDEN_RUBRIC_MARKER'] };
 
@@ -97,6 +122,101 @@ test('a compactness objective needs a shorter candidate and preserved checks', (
   assert.equal(qualifies({ preserved: false, improved: true }, 'compactness', 'Longer instruction', 'Shorter'), false);
   assert.equal(qualifies({ preserved: true, improved: false }, 'compactness', 'Shorter', 'Longer instruction'), false);
   assert.equal(qualifies({ improved: false }, 'quality', 'Longer instruction', 'Shorter'), false);
+});
+
+async function climb(t, { target, content, edits, objective = 'compactness', tuningId = 'feature-plan-for-review' }) {
+  const out = mkdtempSync(join(tmpdir(), 'qs-climb-test-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const tuning = cases.find(scenario => scenario.id === tuningId);
+  const heldout = cases.find(scenario => scenario.id === 'release-draft');
+  const trials = [];
+  let nextEdit = 0;
+
+  const engine = {
+    shared: 'Shared skill text',
+    version: () => 'synthetic',
+    proposeEdit: () => JSON.stringify({ reason: 'Shorten synthetic guidance', ...edits[nextEdit++] }),
+    evaluateClient: (_client, _model, _room, prompt) => {
+      const scenario = prompt.includes(heldout.prompt) ? heldout : tuning;
+      const decisions = correctDecisions(rubrics[scenario.id]);
+
+      // Simulate headroom on the first quality trial and a better answer on rerun.
+      if (objective === 'quality' && !trials.length) decisions.approach = 'new-picker';
+      trials.push(scenario.id);
+
+      return { answer: JSON.stringify({ response: 'Synthetic response', decisions }) };
+    },
+    compareRows: (before, after) => {
+      const score = rows => ({ passed: rows.flatMap(row => row.checks).filter(check => check.pass).length,
+        total: rows.flatMap(row => row.checks).length, criticalFailures: 0 });
+
+      const base = score(before);
+      const candidate = score(after);
+
+      return { base, candidate, regressions: [], complete: true, preserved: true, improved: candidate.passed > base.passed };
+    },
+  };
+
+  const config = { mode: 'hillclimb', objective, target, out, clients: ['codex'], models: { codex: 'synthetic' },
+    cases: [tuning, heldout], repeat: 1, parallel: 1, iterations: edits.length };
+
+  const readSnapshot = () => ({ label: 'base', files: new Map([[target, content]]) });
+
+  await runEvaluation(config, { readSnapshot, readEngine: () => engine });
+
+  return { trials, report: JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')), patched: existsSync(join(out, 'candidate.patch')) };
+}
+
+test('hill climbing discards edits outside the rendered tuning packets for both objectives', async t => {
+  const target = 'docs/agent-workflows.md';
+  const old = 'Long hidden instruction';
+  const excluded = `## Start or resume work\nVisible prose.\n## Excluded heading\n${old}`;
+  const example = `## Start or resume work\nVisible prose.\n\n\`\`\`sh\n${old}\n\`\`\``;
+
+  for (const [name, content, objective] of [['excluded section', excluded, 'compactness'], ['fenced example', example, 'quality']]) {
+    await t.test(name, async subtest => {
+      const result = await climb(subtest, { target, content, objective, edits: [{ old, replacement: 'Short' }] });
+      assert.equal(result.patched, false);
+      assert.deepEqual(result.trials, ['feature-plan-for-review']);
+      assert.deepEqual(result.report.rounds.map(round => round.decision), ['discarded']);
+    });
+  }
+});
+
+test('hill climbing discards an exposed tuning edit with no held-out exposure', async t => {
+  const result = await climb(t, {
+    target: '.agent/skills/review-and-finish-pr/SKILL.md', tuningId: 'review-existing-pr',
+    content: 'Long tuning-only guidance.', edits: [{ old: 'Long tuning-only guidance.', replacement: 'Short guidance.' }],
+  });
+
+  assert.equal(result.patched, false);
+  assert.equal(result.trials.includes('release-draft'), false);
+  assert.deepEqual(result.report.rounds.map(round => round.decision), ['discarded']);
+});
+
+test('hill climbing promotes guidance exposed in both splits', async t => {
+  const result = await climb(t, {
+    target: 'AGENTS.md', content: 'Long shared guidance.', edits: [{ old: 'Long shared guidance.', replacement: 'Short guidance.' }],
+  });
+
+  assert.equal(result.patched, true);
+  assert.deepEqual(result.report.phases.map(phase => phase.name), ['Tuning round 1', 'Held-out confirmation']);
+});
+
+test('hill climbing checks cumulative held-out exposure after individually exposed edits', async t => {
+  const common = '## Start or resume work\n';
+  const excluded = '\n\n## Excluded heading\n';
+  const content = common + 'Guide.' + excluded + 'Long excluded guidance.';
+
+  const result = await climb(t, {
+    target: 'docs/agent-workflows.md', content,
+    edits: [{ old: 'Guide.', replacement: 'Rule.' },
+      { old: 'Rule.' + excluded + 'Long excluded guidance.', replacement: 'Guide.' + excluded + 'Short.' }],
+  });
+
+  assert.deepEqual(result.report.rounds.map(round => round.decision), ['kept on tuning', 'kept on tuning']);
+  assert.equal(result.patched, false);
+  assert.equal(result.trials.includes('release-draft'), false);
 });
 
 test('baseline reuse rejects incompatible comparisons and returns the exact requested revision', () => {

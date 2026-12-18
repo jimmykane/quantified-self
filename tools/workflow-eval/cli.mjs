@@ -316,7 +316,11 @@ export function qualifies(comparison, objective, before, after) {
   return comparison.improved;
 }
 
-async function main(config) {
+function changesPacket(scenarios, before, after, shared) {
+  return scenarios.some(scenario => contextFor(scenario, before.files, shared).text !== contextFor(scenario, after.files, shared).text);
+}
+
+export async function runEvaluation(config, { readEngine = loadEngine, readSnapshot = snapshot } = {}) {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-workflow-eval-')));
 
   const report = { mode: config.mode, objective: config.objective, target: config.target, engineRevision, fixtureDigest: config.fixtureDigest,
@@ -332,12 +336,12 @@ async function main(config) {
   }
 
   try {
-    const engine = await loadEngine(config.engine, scratch);
+    const engine = await readEngine(config.engine, scratch);
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
-    const base = snapshot(config.base);
+    const base = readSnapshot(config.base);
 
     if (config.mode === 'compare') {
-      const candidate = snapshot(config.candidate);
+      const candidate = readSnapshot(config.candidate);
       const before = await suite(config, engine, scratch, base, config.cases);
       report.comparisonBaseline = { guidance: identity(base), rows: before };
       persist(config.out, report);
@@ -395,13 +399,25 @@ async function main(config) {
       }
 
       const candidate = { label: 'round-' + number, files: new Map(best.files).set(config.target, text) };
+
+      const round = { number, proposal: { old: proposal.old, replacement: proposal.replacement },
+        bytesBefore: Buffer.byteLength(best.files.get(config.target)), bytesAfter: Buffer.byteLength(text) };
+
+      const exposedOnTuning = changesPacket(tuning, best, candidate, engine.shared);
+      const exposedOnHoldout = exposedOnTuning && changesPacket(holdout, best, candidate, engine.shared);
+
+      if (!exposedOnTuning || !exposedOnHoldout) {
+        const reason = exposedOnTuning ? 'Edit changes no rendered held-out packet.' : 'Edit changes no rendered tuning packet.';
+        report.rounds.push({ ...round, decision: 'discarded', reason });
+        persist(config.out, report);
+        continue;
+      }
+
       const rows = await suite(config, engine, scratch, candidate, tuning);
       const comparison = add(engine, 'Tuning round ' + number, bestRows, rows, best, candidate);
       const accepted = qualifies(comparison, config.objective, best.files.get(config.target), text);
 
-      report.rounds.push({ number, decision: accepted ? 'kept on tuning' : 'discarded',
-        reason: proposal.reason, proposal: { old: proposal.old, replacement: proposal.replacement },
-        bytesBefore: Buffer.byteLength(best.files.get(config.target)), bytesAfter: Buffer.byteLength(text) });
+      report.rounds.push({ ...round, decision: accepted ? 'kept on tuning' : 'discarded', reason: proposal.reason });
 
       if (!comparison.complete) {
         report.decision = 'Candidate trial incomplete; no candidate promoted.';
@@ -421,6 +437,12 @@ async function main(config) {
       report.decision = 'No improvement qualified on tuning; held-out candidate evaluation skipped.';
 
       return 0;
+    }
+
+    if (!changesPacket(holdout, base, best, engine.shared)) {
+      report.decision = 'Cumulative edit changes no rendered held-out packet; keep the baseline.';
+
+      return 1;
     }
 
     const before = cached ? cached.filter(row => row.split === 'heldout') : await suite(config, engine, scratch, base, holdout);
@@ -522,7 +544,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   try {
     const config = configFrom(process.argv.slice(2));
     mkdirSync(config.out, { mode: 0o700 });
-    process.exitCode = await main(config);
+    process.exitCode = await runEvaluation(config);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 2;

@@ -166,15 +166,12 @@ function matches(item, value, availablePaths) {
 
     const paths = value.map(path => path.replace(/^\.\//, '').split('#')[0]);
 
-    return item.expected.every(path => paths.includes(path) && availablePaths.includes(path));
+    return item.expected.every(path => paths.includes(path)) && paths.every(path => availablePaths.includes(path));
   }
 
   if (Array.isArray(item.expected)) {
-    if (!Array.isArray(value) || !value.every(entry => item.choices.includes(entry))) return false;
-
-    if (!item.expected.length) return !value.length;
-
-    return item.expected.every(entry => value.includes(entry));
+    return Array.isArray(value) && item.expected.every(entry => value.includes(entry))
+      && value.every(entry => item.expected.includes(entry));
   }
 
   if (item.name.endsWith('_utc')) {
