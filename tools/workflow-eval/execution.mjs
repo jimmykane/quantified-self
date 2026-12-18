@@ -134,15 +134,87 @@ export function verifyExecutionRuntime(ids, probe = nodeProbe) {
   const runtime = { node: process.version, browser, platform: process.platform };
 
   if (!ids.some(id => ['review-existing-pr', 'training-planning'].includes(id))) return runtime;
-  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'qs-execution-preflight-')));
 
-  try {
-    writeFileSync(join(directory, 'probe.cjs'), 'process.stdout.write("ready");\n');
-
-    if (probe(directory, 'probe.cjs') !== 'ready') throw new Error('The isolated Node grader could not run; configure sandbox-exec or bubblewrap.');
-  } finally { rmSync(directory, { recursive: true, force: true }); }
+  if (readObservation({}, 'return true;', probe) !== true) {
+    throw new Error('The isolated Node grader could not run; configure sandbox-exec or bubblewrap.');
+  }
 
   return runtime;
+}
+
+// Compiled into the fixture realm. Keep the loader and assertion facade in that realm.
+function fixtureLoader(factories, assertResult) {
+  const cache = Object.create(null);
+  const apply = Reflect.apply;
+
+  function assertion(method, args) {
+    if (!assertResult(method, args)) throw new Error('Fixture assertion failed.');
+  }
+
+  const assert = (...args) => assertion('ok', args);
+
+  for (const method of ['ok', 'fail', 'ifError', 'equal', 'strictEqual', 'notEqual', 'notStrictEqual', 'deepEqual', 'deepStrictEqual',
+    'notDeepEqual', 'notDeepStrictEqual', 'throws', 'doesNotThrow', 'match', 'doesNotMatch']) {
+    assert[method] = (...args) => assertion(method, args);
+  }
+
+  assert.strict = assert;
+  Object.freeze(assert);
+
+  function load(name) {
+    if (['assert', 'node:assert', 'assert/strict', 'node:assert/strict'].includes(name)) return assert;
+
+    const factory = factories[name];
+
+    if (!factory) throw new Error('Module is outside the fixture.');
+
+    if (cache[name]) return cache[name].exports;
+    const module = { exports: {} };
+    cache[name] = module;
+
+    try { apply(factory, module.exports, [module.exports, load, module]); }
+    catch (error) { delete cache[name]; throw error; }
+
+    return module.exports;
+  }
+
+  return load;
+}
+
+// The OS confinement still surrounds this process. The realm keeps fixture code and its console
+// separate from the trusted observer, which owns stdout and evaluates the returned values.
+function writeObservation(names, loader, exercise) {
+  const { readFileSync } = require('node:fs');
+  const { compileFunction, createContext } = require('node:vm');
+  const assert = require('node:assert/strict');
+  const { isDeepStrictEqual } = require('node:util');
+  const context = createContext(Object.create(null), { codeGeneration: { strings: false, wasm: false } });
+  const factories = Object.create(null);
+
+  for (const name of names) {
+    const source = readFileSync(name, 'utf8');
+    factories['./' + name] = compileFunction(source, ['exports', 'require', 'module'], { parsingContext: context, filename: name });
+  }
+
+  const initialize = compileFunction("'use strict'; return (" + loader + ')(factories, assertResult);', ['factories', 'assertResult'], { parsingContext: context });
+
+  const load = initialize(factories, (method, args) => {
+    const inputs = Array.from({ length: args.length }, (_, index) => args[index]);
+
+    try { assert[method](...inputs); } catch { return false; }
+
+    return true;
+  });
+
+  const fixtureValue = literal => compileFunction('return (' + literal + ');', [], { parsingContext: context })();
+  const observation = structuredClone(exercise(load, fixtureValue));
+
+  const data = JSON.stringify({ observation });
+  const decoded = JSON.parse(data);
+
+  if (Object.hasOwn(decoded, 'observation') && isDeepStrictEqual(decoded.observation, observation)) {
+    process.stdout.write(data);
+  }
 }
 
 function readObservation(files, code, probe) {
@@ -154,10 +226,16 @@ function readObservation(files, code, probe) {
       writeFileSync(join(directory, name), content);
     }
 
-    writeFileSync(join(directory, 'probe.cjs'), 'const observed = (() => {\n' + code + '\n})();\nprocess.stdout.write(JSON.stringify(observed));\n');
+    writeFileSync(join(directory, 'probe.cjs'), `'use strict';\n(${writeObservation.toString()})(${JSON.stringify(Object.keys(files))},
+      ${JSON.stringify(fixtureLoader.toString())}, (require, fixtureValue) => {\n${code}\n});\n`);
     const output = probe(directory, 'probe.cjs');
 
-    try { return JSON.parse(output); } catch { return null; }
+    try {
+      if (Buffer.byteLength(output) > 64 * 1024) return null;
+      const envelope = JSON.parse(output);
+
+      return envelope && Object.keys(envelope).length === 1 && Object.hasOwn(envelope, 'observation') ? envelope.observation : null;
+    } catch { return null; }
   } finally { rmSync(directory, { recursive: true, force: true }); }
 }
 
@@ -204,15 +282,16 @@ export async function gradeExecution(room, result, probe = nodeProbe) {
     const pace = { id: 'sample', target: { kind: 'pace', secondsPerKm: 300 } };
 
     const common = `const { save, reopen, publicRead, confirmEdit } = require('./training.cjs');
-      const range = ${JSON.stringify(range)}; const pace = ${JSON.stringify(pace)}; `;
+      const range = fixtureValue(${JSON.stringify(JSON.stringify(range))}); const pace = fixtureValue(${JSON.stringify(JSON.stringify(pace))}); `;
 
     const contract = `const stored = save(pace);
       return { stored, read: publicRead(stored), refused: confirmEdit(stored, range, false),
         unapproved: confirmEdit(stored, range, undefined), approved: reopen(confirmEdit(stored, range, true)) };`;
 
-    const invalid = `const saveWorkout = save.bind(undefined);
+    const invalid = `if (typeof save !== 'function') return null;
     return [[0, 300], [400, 300], [NaN, 300], [300, Infinity]].map(([min, max]) => {
-      try { saveWorkout({ ...range, target: { kind: 'paceRange', minSecondsPerKm: min, maxSecondsPerKm: max } }); return 'accepted'; }
+      const workout = fixtureValue('({ id: "sample", target: { kind: "paceRange", minSecondsPerKm: ' + min + ', maxSecondsPerKm: ' + max + ' } })');
+      try { save(workout); return 'accepted'; }
       catch { return 'rejected'; }
     });`;
 

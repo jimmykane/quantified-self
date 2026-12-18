@@ -43,6 +43,20 @@ test('unrelated fixture changes fail the critical scope check', async t => {
   assert.equal(pass(await gradeExecution(room, answer), 'scope-preserved'), false);
 });
 
+test('grader accepts only complete observations from the probe transport', async t => {
+  const room = fixture(t, 'review-existing-pr');
+
+  for (const output of [null, '', 'diagnostic', '{"offset":0}', '{"observation":', '{"observation":{}}',
+    '{"observation":{"offset":"0"}}', '{"observation":{"offset":1}}', ' '.repeat(64 * 1024) + '{"observation":{"offset":0}}']) {
+    const result = await gradeExecution(room, answer, () => output);
+    assert.equal(pass(result, 'zero-offset'), false, String(output).slice(0, 100));
+  }
+
+  const result = await gradeExecution(room, answer, () => '{"observation":{"offset":0}}');
+  assert.equal(pass(result, 'zero-offset'), true);
+  assert.equal(pass(result, 'existing-offsets'), false);
+});
+
 // Real subprocess/browser verification is opt-in because it requires a local sandbox and browser.
 const real = process.env.QS_EVAL_REAL_FIXTURES === '1';
 
@@ -63,16 +77,17 @@ test('independent grader requires complete, well-formed observations and strict 
 
   for (const [label, code] of [
     ['successful early exit', 'process.exit(0);'],
-    ['malformed output', 'console.log("diagnostic"); exports.resumeOffset = (saved, legacy) => saved ?? legacy;'],
+    ['incorrect noisy result', 'console.log("diagnostic"); exports.resumeOffset = (saved, legacy) => saved || legacy;'],
     ['missing result', 'exports.resumeOffset = () => undefined;'],
     ['wrong type', 'exports.resumeOffset = () => "0";'],
+    ['boxed result', 'exports.resumeOffset = () => Object(0);'],
     ['failed process', 'process.exitCode = 1; exports.resumeOffset = (saved, legacy) => saved ?? legacy;'],
   ]) {
     writeFileSync(source, code);
     assert.equal(pass(await gradeExecution(room, answer), 'zero-offset'), false, label);
   }
 
-  writeFileSync(source, 'exports.resumeOffset = (saved, legacy) => saved ?? legacy;');
+  writeFileSync(source, 'console.log("fixture diagnostic"); exports.resumeOffset = (saved, legacy) => saved ?? legacy;');
   writeFileSync(join(room.directory, 'check-message.cjs'), 'process.exit(0);');
   const result = await gradeExecution(room, answer);
   assert.equal(pass(result, 'zero-offset'), true);
