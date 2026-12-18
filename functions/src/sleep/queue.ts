@@ -3789,7 +3789,8 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 }
             }
         }
-        const safeHealthFailureTelemetry = isGarminHealthQueueItem(queueItem)
+
+        const safeHealthFailureTelemetry: Record<string, string | number> | null = isGarminHealthQueueItem(queueItem)
             ? { queueItemId: queueItem.id, provider: HEALTH_PROVIDERS.GarminAPI,
                 ...getGarminHealthFailureTelemetry(error,
                     healthFailureStage === 'provider_sync' ? garminRequestStage : healthFailureStage,
@@ -3807,13 +3808,25 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 ...(telemetryError.failureCategory === 'provider_result_error' ? { providerResultCode: telemetryError.resultCode } : {}),
             }
             : null;
-        logger.error(
-            `[SleepSync] Queue item ${queueItem.id} failed`,
-            safeHealthFailureTelemetry || telemetryError,
-        );
+
+        const retryError = telemetryError instanceof Error ? telemetryError : new Error(`${telemetryError}`);
+
+        if (isGarminHealthQueueItem(queueItem) && safeHealthFailureTelemetry?.failureCategory === 'expected_contention') {
+            // Preserve the classified name for retry metrics while retaining the sanitized message.
+            retryError.name = String(safeHealthFailureTelemetry.errorName);
+
+            try {
+                logger.info(`[SleepSync] Queue item ${queueItem.id} encountered token refresh contention`, safeHealthFailureTelemetry);
+            } catch { /* Diagnostic logging must not affect retry accounting. */ }
+        } else {
+            logger.error(
+                `[SleepSync] Queue item ${queueItem.id} failed`,
+                safeHealthFailureTelemetry || telemetryError,
+            );
+        }
         return increaseRetryCountForQueueItem(
             queueItem,
-            telemetryError instanceof Error ? telemetryError : new Error(`${telemetryError}`),
+            retryError,
             1, undefined, undefined, onHealthRetryExhausted,
         );
     } finally {
