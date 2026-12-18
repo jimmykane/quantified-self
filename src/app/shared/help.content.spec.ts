@@ -152,6 +152,8 @@ describe('help.content', () => {
     expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
     expect(copy).toContain('Opening **Updates** marks them as read.');
     expect(copy).toContain('Only browser alerts require the checkbox for each import');
+    expect(copy).toContain('They share the same notification categories and alert limits');
+    expect(copy).toContain('Leave the checkbox unchecked to skip the alert everywhere');
     expect(copy).toContain('history selected when connecting or reconnecting a service');
     expect(copy).toContain('receive the same result on Android and in the browser');
     expect(copy).toContain('Open **Settings → Notifications** and select **Enable on this device**.');

@@ -31,7 +31,7 @@ function createPushMock() {
 const push = createPushMock();
 const androidPush = {
   ...createPushMock(),
-  activitySyncEnabled: signal(false),
+  categoryAlertsEnabled: signal(false),
   canEnableActivitySync: signal(false),
   enableActivitySync: vi.fn(),
 };
@@ -60,7 +60,8 @@ beforeEach(() => {
     service.enable.mockResolvedValue(true);
     service.disable.mockResolvedValue(true);
   }
-  androidPush.activitySyncEnabled.set(false);
+
+  androidPush.categoryAlertsEnabled.set(false);
   androidPush.canEnableActivitySync.set(false);
   androidPush.enableActivitySync.mockResolvedValue(true);
   devices.devices.set([device]); devices.status.set('ready'); devices.saving.set(null); devices.message.set('');
@@ -154,7 +155,7 @@ describe('notification Settings', () => {
     expect(fixture.nativeElement.textContent).toContain('Test notifications are enabled on this device');
     expect(buttons.find(button => button.textContent.includes('Send test notification'))?.disabled).toBe(false);
     expect(buttons.find(button => button.textContent.includes('Disable on this device'))?.disabled).toBe(false);
-    buttons.find(button => button.textContent.includes('Enable activity alerts'))!.click();
+    buttons.find(button => button.textContent.includes('Enable category alerts'))!.click();
     await fixture.whenStable();
     expect(androidPush.enableActivitySync).toHaveBeenCalledOnce();
     expect(androidPush.enable).not.toHaveBeenCalled();
@@ -232,6 +233,7 @@ describe('notification Settings', () => {
     const toggle = fixture.debugElement.query(By.css('mat-slide-toggle')).componentInstance;
     expect(toggle.checked).toBe(true); expect(toggle.disabled).toBe(false);
     expect(fixture.debugElement.queryAll(By.css('mat-slide-toggle'))).toHaveLength(NOTIFICATION_CATEGORIES.length);
+    expect(fixture.nativeElement.textContent).toContain('all your enabled browsers and Android devices');
     expect(fixture.nativeElement.textContent).toContain('Training sync');
     expect(fixture.nativeElement.textContent).toContain('Training send results');
     expect(fixture.nativeElement.textContent).toContain('Morning check-in');

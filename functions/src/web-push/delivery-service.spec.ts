@@ -62,6 +62,41 @@ function harness() {
 }
 
 describe('activity delivery notifications', () => {
+  it.each([true, false])('mirrors only a requested manual result to phones and the selected browser (requested=%s)', async requested => {
+    const h = harness();
+    h.register('00000000-0000-4000-8000-000000000003');
+    h.rows.set(`users/owner/androidPushRegistrations/${id}`, { schemaVersion: 1, generation, token: 'token_' + id, activitySync: true });
+    h.deps.sendAndroid = vi.fn();
+
+    if (!requested) delete h.batch().notificationRequested;
+    await sendManualDeliveryNotification('owner', h.candidate, h.deps);
+    expect(h.deps.send).toHaveBeenCalledTimes(Number(requested));
+    expect(h.deps.sendAndroid).toHaveBeenCalledTimes(Number(requested));
+
+    if (requested) {
+      expect(h.deps.sendAndroid).toHaveBeenCalledWith(expect.objectContaining({
+        data: { installationId: id, category: 'activity_delivery', kind: 'qs-android-category', path: '/send-activities/suunto?batch=batch&source=files' },
+      }));
+      expect(h.state().attempts).toHaveLength(1);
+    }
+  });
+
+  it('sends an automatic failure once to the original Android generation only', async () => {
+    const h = harness();
+    h.rows.delete(`users/owner/pushSubscriptions/${id}`);
+
+    for (const device of [id, generation]) h.rows.set(`users/owner/androidPushRegistrations/${device}`,
+      { schemaVersion: 1, generation, token: 'token_' + device, activitySync: true });
+    h.deps.sendAndroid = vi.fn();
+    await h.admit(h.seed('automatic', 'job'));
+    h.rows.get(`users/owner/androidPushRegistrations/${generation}`).generation = id;
+    h.advance();
+    await h.send();
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: 'token_' + id, data: expect.objectContaining({ path: '/services?serviceName=Suunto%20app' }),
+    }));
+  });
+
   it('sends a completed manual result immediately and competing replays cannot send it again', async () => {
     const h = harness();
     await Promise.all([sendManualDeliveryNotification('owner', h.candidate, h.deps), sendManualDeliveryNotification('owner', h.candidate, h.deps)]);

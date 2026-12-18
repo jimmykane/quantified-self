@@ -182,7 +182,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     await collection.doc(randomUUID()).set({ ...device, token: device.token + '_later' });
     await Promise.all([sendHistoryCompletion(run.id, run, deps), sendHistoryCompletion(run.id, run, deps)]);
     expect(deps.send).toHaveBeenCalledOnce();
-    expect(deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(device, id, 'finished');
+    expect(deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: device.token, data: expect.objectContaining({ installationId: id, category: 'history_import' }),
+      notification: expect.objectContaining({ body: expect.stringContaining('has finished') }),
+    }));
     expect((await mocks.db.doc('users/owner/pushState/historyCompletion').get()).get('attempts')).toHaveLength(1);
   }, 30000);
   it('does not revive an existing import after the account category is switched off and back on', async () => {

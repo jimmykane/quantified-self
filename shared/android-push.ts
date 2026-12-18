@@ -6,8 +6,6 @@ export const ANDROID_PUSH_TEST_CHANNEL = 'qs-notification-tests';
 export const ANDROID_PUSH_TEST_KIND = 'qs-android-notification-test';
 export const ANDROID_ACTIVITY_SYNC_CHANNEL = 'qs-activity-sync';
 export const ANDROID_ACTIVITY_SYNC_KIND = 'qs-android-activity-sync';
-export const ANDROID_HISTORY_CHANNEL = 'qs-history-import';
-export const ANDROID_HISTORY_KIND = 'qs-android-history-import';
 
 export interface AndroidPushRegistration {
   schemaVersion: 1;

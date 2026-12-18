@@ -13,9 +13,9 @@
   @if (canEnableActivitySync() || operation() === 'activity') {
     <button mat-stroked-button type="button" [disabled]="busy()" (click)="act('activity')">
       <span class="notification-button-content">
-        @if (operation() === 'activity') { <mat-spinner diameter="20" aria-label="Enabling activity alerts" /> }
+        @if (operation() === 'activity') { <mat-spinner diameter="20" aria-label="Enabling category alerts" /> }
         @else { <mat-icon aria-hidden="true">notifications</mat-icon> }
-        <span>Enable activity alerts</span>
+        <span>Enable category alerts</span>
       </span>
     </button>
   }

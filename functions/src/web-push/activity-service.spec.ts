@@ -3,7 +3,7 @@ vi.unmock('@sports-alliance/sports-lib');
 import type { Firestore } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getServiceWorkoutQueueName } from '../shared/queue-names';
-import { ACTIVITY_PUSH, activityNotificationPayload, androidActivityNotificationMessage, liveActivitySource, type ActivityPushCandidate } from './activity-policy';
+import { ACTIVITY_PUSH, activityNotificationPayload, liveActivitySource, type ActivityPushCandidate } from './activity-policy';
 import { admitActivityNotification, sendActivityNotification, type ActivityPushDependencies } from './activity-service';
 
 const now = Date.UTC(2026, 10, 3, 12), publicKey = 'B' + 'A'.repeat(86), origin = 'https://quantified-self.io';
@@ -46,7 +46,7 @@ function harness() {
     },
   } as unknown as Firestore;
   const deps: ActivityPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
-    send: vi.fn(async () => ({})), sendAndroid: vi.fn(async () => ({})), outcome: vi.fn() };
+    send: vi.fn(async () => ({})), sendAndroid: vi.fn(async () => 'synthetic-id'), outcome: vi.fn() };
   const seed = (eventID = 'event', service = ServiceNames.SuuntoApp): ActivityPushCandidate => {
     const candidate = { eventID, service, queueId: eventID, queueCreatedAt: clock, queueRevision: null,
       startMs: clock - 3600000, endMs: clock - 60000, connectedAtMs: now - ACTIVITY_PUSH.recentMs };
@@ -88,8 +88,7 @@ describe('new activity notifications', () => {
     await Promise.all([h.send(), h.send()]);
     expect(h.deps.send).toHaveBeenCalledOnce();
     expect(h.deps.sendAndroid).toHaveBeenCalledOnce();
-    const [registration, installationId, entries] = vi.mocked(h.deps.sendAndroid!).mock.calls[0];
-    const message = androidActivityNotificationMessage(registration, installationId, entries);
+    const [message] = vi.mocked(h.deps.sendAndroid!).mock.calls[0];
     expect(message).toMatchObject({
       token: androidToken,
       data: { kind: 'qs-android-activity-sync', installationId: androidId, eventId: h.candidate.eventID },
@@ -122,7 +121,7 @@ describe('new activity notifications', () => {
     h.rows.set(androidPath, { ...registration, activitySync: true });
     await h.admit(); await h.admit(h.seed('two')); h.advance(); await h.send();
     expect(h.deps.send).not.toHaveBeenCalled();
-    const message = androidActivityNotificationMessage(...vi.mocked(h.deps.sendAndroid!).mock.calls[0]);
+    const [message] = vi.mocked(h.deps.sendAndroid!).mock.calls[0];
     expect(message.data).toEqual({ kind: 'qs-android-activity-sync', installationId: androidId });
     expect(message.notification?.body).toContain('2 new activities have synced.');
   });
@@ -351,7 +350,8 @@ describe('new activity notifications', () => {
         throw new Error('private-canary database failure');
       }
     };
-    await expect(h.send()).rejects.toThrow('Activity notification device processing failed.');
+
+    await expect(h.send()).rejects.toThrow('Notification device processing failed.');
     expect(completed).toEqual(new Set(devices.filter(device => device !== failedDevice)));
     expect(new Set(vi.mocked(h.deps.send).mock.calls.map(([target]) => target.endpoint.split('/').at(-1))))
       .toEqual(new Set(devices.filter(device => phase === 'cleanup' || device !== failedDevice)));

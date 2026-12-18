@@ -53,7 +53,7 @@ export class NotificationDeviceControlsComponent {
         ? 'Notifications are blocked. Allow them in Android app settings, then return here.'
         : 'Notifications are blocked. Allow them in this site’s permissions in your browser settings, then return here.';
       case 'disabled': return 'Notifications are off on this device.';
-      case 'enabled': return this.native && !this.native.activitySyncEnabled()
+      case 'enabled': return this.native && !this.native.categoryAlertsEnabled()
         ? 'Test notifications are enabled on this device.'
         : 'Notifications are enabled on this device.';
     }

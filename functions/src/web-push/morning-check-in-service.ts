@@ -1,20 +1,18 @@
-import { removeExpiredDevice } from './device-removal';
+import { checkBrowserKey, deliverNotifications, notificationTargets, type PushDependencies, type PushTarget } from './notification-devices';
 import { notificationExpiry } from './retention';
 import { randomUUID } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { MORNING_CHECK_IN_CATEGORY, notificationPreferencePath, readNotificationCategoryPreference, type NotificationCategoryPreference } from '../../../shared/notification-categories';
-import { isAutomaticPushOrigin, isPushId, isPushRegistration, WEB_PUSH_ORIGINS } from '../../../shared/web-push';
 import { SLEEP_SESSIONS_COLLECTION_ID, SLEEP_SYNC_STATE_COLLECTION_ID } from '../../../shared/sleep';
 import type { SleepSyncQueueItemInterface } from '../queue/queue-item.interface';
 import { SLEEP_SYNC_QUEUE_COLLECTION_NAME } from '../sleep/constants';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
-import type { ActivityPushDependencies } from './activity-service';
 import { liveSleepQueue, morningCheckInPayload, morningCheckInWindow, MORNING_CHECK_IN, SLEEP_SERVICE_NAMES, type MorningCheckInCandidate } from './morning-check-in-policy';
 
-export type MorningCheckInDependencies = ActivityPushDependencies;
+export type MorningCheckInDependencies = PushDependencies;
 interface Batch {
   id: string; candidate: MorningCheckInCandidate; connectionGeneration: string; categoryRevision: number;
-  timeZone: string; localDate: string; dueAt: number; targets: { id: string; generation: string }[];
+  timeZone: string; localDate: string; dueAt: number; targets: PushTarget[];
 }
 interface State { sleepDate: string; endMs: number; admittedAt: number; pending?: Batch; dueAt?: number; lastClaimId?: string; }
 // Preserve the receipt across sender upgrades, including legacy records with a scheduled deadline.
@@ -83,8 +81,9 @@ export async function admitMorningCheckIn(uid: string, candidate: MorningCheckIn
     // Check the bounded receipt before loading devices or provider/session metadata for duplicate saves.
     if (state && (window.localDate <= state.sleepDate || candidate.startMs <= state.endMs
       || now - state.admittedAt < MORNING_CHECK_IN.cooldownMs)) return;
-    const [registrations, source, generation] = await Promise.all([
-      tx.get(db.collection(`users/${uid}/pushSubscriptions`).where('origin', 'in', [...WEB_PUSH_ORIGINS]).limit(MORNING_CHECK_IN.deviceLimit)),
+
+    const [targets, source, generation] = await Promise.all([
+      notificationTargets(db, tx, uid, config, MORNING_CHECK_IN.deviceLimit),
       tx.get(db.doc(`${SLEEP_SYNC_QUEUE_COLLECTION_NAME}/${queue.id}`)), currentSleep(db, tx, uid, candidate, now),
     ]);
     const liveQueue = source.data() as SleepSyncQueueItemInterface | undefined;
@@ -92,8 +91,6 @@ export async function admitMorningCheckIn(uid: string, candidate: MorningCheckIn
       || liveQueue.morningCheckInOrigin !== 'live' || liveQueue.provider !== candidate.provider
       || liveQueue.providerUserId !== candidate.providerUserId || liveQueue.userID !== undefined && liveQueue.userID !== uid
       || liveQueue.dateCreated !== queue.dateCreated || (liveQueue.queueRevision ?? null) !== (queue.queueRevision ?? null)) return;
-    const targets = registrations.docs.filter(doc => isPushId(doc.id) && isPushRegistration(doc.data())
-      && doc.data().vapidPublicKey === config.publicKey).map(doc => ({ id: doc.id, generation: doc.data().generation as string }));
     if (!targets.length) return;
     // Slow reads can cross noon. Check before using up the account's daily slot and cooldown.
     const admittedAt = deps.now();
@@ -120,6 +117,7 @@ export async function sendMorningCheckIn(uid: string, deps: MorningCheckInDepend
     if (guard.shouldSkip) { if (snapshot.exists) tx.delete(ref); return null; }
     if (!state || !batch || batch.dueAt > now || (admittedId !== undefined && batch.id !== admittedId)) return null;
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data(), MORNING_CHECK_IN_CATEGORY);
+    checkBrowserKey(config, batch.targets);
     const valid = config.enabled && currentWindow(batch, preference, now)
       && await currentSleep(db, tx, uid, batch.candidate, now, batch.connectionGeneration);
     delete state.pending; delete state.dueAt;
@@ -129,35 +127,25 @@ export async function sendMorningCheckIn(uid: string, deps: MorningCheckInDepend
   });
   if (!claim) return;
   if (!claim.valid) { deps.outcome('cancelled'); return; }
-  const attemptedEndpoints = new Set<string>(); let failed = false;
-  for (let offset = 0; offset < claim.batch.targets.length; offset += 5) {
-    const results = await Promise.allSettled(claim.batch.targets.slice(offset, offset + 5).map(async target => {
-      const registrationRef = db.doc(`users/${uid}/pushSubscriptions/${target.id}`);
-      const ready = await db.runTransaction(async tx => {
-        const guard = await getUserDeletionGuardStateInTransaction(db, tx, uid, deps.now());
-        const [snapshot, preferenceSnapshot, registrationSnapshot, generation] = await Promise.all([
-          tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, MORNING_CHECK_IN_CATEGORY))), tx.get(registrationRef),
-          currentSleep(db, tx, uid, claim.batch.candidate, deps.now(), claim.batch.connectionGeneration),
-        ]);
-        const preference = readNotificationCategoryPreference(preferenceSnapshot.data(), MORNING_CHECK_IN_CATEGORY); const registration = registrationSnapshot.data();
-        if (guard.shouldSkip || !currentWindow(claim.batch, preference, deps.now())
-          || snapshot.data()?.lastClaimId !== claim.batch.id || !generation
-          || !isPushRegistration(registration) || !isAutomaticPushOrigin(registration.origin)
-          || registration.generation !== target.generation || registration.vapidPublicKey !== config.publicKey) return null;
-        return registration;
-      });
+
+  await deliverNotifications(uid, MORNING_CHECK_IN_CATEGORY, claim.batch.targets, deps, config, async (tx, _target, origin) => {
+    const guard = await getUserDeletionGuardStateInTransaction(db, tx, uid, deps.now());
+
+    const [snapshot, preferenceSnapshot, generation] = await Promise.all([
+      tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, MORNING_CHECK_IN_CATEGORY))),
+      currentSleep(db, tx, uid, claim.batch.candidate, deps.now(), claim.batch.connectionGeneration),
+    ]);
+
+    const preference = readNotificationCategoryPreference(preferenceSnapshot.data(), MORNING_CHECK_IN_CATEGORY);
+
+    if (guard.shouldSkip || !currentWindow(claim.batch, preference, deps.now())
+      || snapshot.data()?.lastClaimId !== claim.batch.id || !generation) return null;
+
+    return { payload: morningCheckInPayload(origin), ttlSeconds: () => {
       const now = deps.now();
       const window = morningCheckInWindow(claim.batch.candidate.endMs, now, claim.batch.timeZone);
-      const ttlSeconds = Math.min(window?.ttlSeconds ?? 0, Math.floor((claim.batch.dueAt + MORNING_CHECK_IN.expiryMs - now) / 1000));
-      if (!ready || ttlSeconds < 1 || attemptedEndpoints.has(ready.endpoint)) { deps.outcome('cancelled'); return; }
-      attemptedEndpoints.add(ready.endpoint);
-      let outcome: 'accepted' | 'expired' | 'failed';
-      try { await deps.send(ready, JSON.stringify(morningCheckInPayload(ready.origin)), ttlSeconds); outcome = 'accepted'; }
-      catch (error) { const status = (error as { statusCode?: unknown } | null)?.statusCode; outcome = status === 404 || status === 410 ? 'expired' : 'failed'; }
-      deps.outcome(outcome);
-      if (outcome === 'expired') await removeExpiredDevice(db, uid, target.id, target.generation, MORNING_CHECK_IN_CATEGORY, deps.now());
-    }));
-    if (results.some(result => result.status === 'rejected')) failed = true;
-  }
-  if (failed) throw new Error('Morning check-in device processing failed.');
+
+      return Math.min(window?.ttlSeconds ?? 0, Math.floor((claim.batch.dueAt + MORNING_CHECK_IN.expiryMs - now) / 1000));
+    } };
+  });
 }

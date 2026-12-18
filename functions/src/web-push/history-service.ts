@@ -1,27 +1,20 @@
-import { removeExpiredAndroidDevice, removeExpiredDevice } from './device-removal';
-import type { Message } from 'firebase-admin/messaging';
-import { ANDROID_HISTORY_CHANNEL, ANDROID_HISTORY_KIND, ANDROID_PUSH_COLLECTION, isAndroidPushRegistration, type AndroidPushRegistration } from '../../../shared/android-push';
+import { checkBrowserKey, deliverNotifications, matchesSelection, notificationTargets, type PushDependencies, type PushOutcome } from './notification-devices';
 import { historyRangeOptions } from '../../../shared/connection-history';
 import { ACTIVITY_PUSH } from './activity-policy';
 import { notificationExpiry } from './retention';
-import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import type { Transaction } from 'firebase-admin/firestore';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import type { ConnectionHistoryRun } from '../connection-history/model';
-import { isPushId, isPushRegistration, isAutomaticPushOrigin, type PushRegistration } from '../../../shared/web-push';
+import { isAutomaticPushOrigin } from '../../../shared/web-push';
 import { buildHistoryNotificationPayload, isHistoryNotificationTarget, supportsHistoryNotification,
-  historyNotificationBody, type HistoryNotificationConsent, type HistoryNotificationResult } from '../../../shared/history-import-notifications';
+  type HistoryNotificationResult } from '../../../shared/history-import-notifications';
 import { notificationPreferencePath, readNotificationCategoryPreference } from '../../../shared/notification-categories';
 
 const DAY_MS = 86400000;
-export type HistoryPushOutcome = 'accepted' | 'expired' | 'failed' | 'cancelled' | 'limited';
-export interface HistoryPushDependencies {
-  db: Firestore;
-  now(): number;
-  configuration(): Promise<{ enabled: boolean; publicKey: string; browserKeyUnavailable?: boolean }>;
-  sendAndroid(registration: AndroidPushRegistration, installationId: string, result: HistoryNotificationResult): Promise<void>;
-  send(registration: PushRegistration, payload: string): Promise<unknown>;
-  outcome(value: HistoryPushOutcome): void;
-}
+
+export type HistoryPushOutcome = PushOutcome;
+
+export type HistoryPushDependencies = PushDependencies;
 interface Receipt { runId: string; createdAt: number; attemptedAt: number; outcome: HistoryPushOutcome | 'claimed'; }
 interface HistoryPushState { attempts: number[]; providers: Record<string, Receipt>; }
 
@@ -53,59 +46,12 @@ export function historyNotificationResult(run: ConnectionHistoryRun): HistoryNot
   return result;
 }
 
-export function androidHistoryNotificationMessage(registration: AndroidPushRegistration, installationId: string,
-  serviceName: string, result: HistoryNotificationResult): Message {
-  return {
-    token: registration.token,
-    notification: { title: 'Quantified Self', body: historyNotificationBody(result) },
-    data: { kind: ANDROID_HISTORY_KIND, installationId, serviceName },
-    android: { ttl: 3_600_000, priority: 'high',
-      notification: { channelId: ANDROID_HISTORY_CHANNEL, tag: ANDROID_HISTORY_CHANNEL } },
-  };
-}
-
 function browserConsent(run: ConnectionHistoryRun) {
   if (run.rangePreset !== 'custom' || !run.notification) return null;
   const { origin, categoryRevision, ...target } = run.notification;
 
   return isAutomaticPushOrigin(origin) && isHistoryNotificationTarget(target)
     && Number.isSafeInteger(categoryRevision) && categoryRevision >= 0 ? run.notification : null;
-}
-
-interface BrowserTarget { registration: PushRegistration; consent: HistoryNotificationConsent; }
-
-interface AndroidTarget { id: string; registration: AndroidPushRegistration; }
-
-async function deliverBrowser(deps: HistoryPushDependencies, run: ConnectionHistoryRun,
-  target: BrowserTarget, result: HistoryNotificationResult): Promise<HistoryPushOutcome> {
-  const { registration, consent } = target;
-
-  try {
-    await deps.send(registration, JSON.stringify(buildHistoryNotificationPayload(consent.origin, run.serviceName, result)));
-
-    return 'accepted';
-  } catch (error) {
-    if (!(error instanceof Object) || !('statusCode' in error) || (error.statusCode !== 404 && error.statusCode !== 410)) return 'failed';
-
-    await removeExpiredDevice(deps.db, run.userID, consent.installationId, consent.generation, 'history_import', deps.now());
-
-    return 'expired';
-  }
-}
-
-async function deliverAndroid(deps: HistoryPushDependencies, uid: string,
-  target: AndroidTarget, result: HistoryNotificationResult): Promise<HistoryPushOutcome> {
-  try {
-    await deps.sendAndroid(target.registration, target.id, result);
-
-    return 'accepted';
-  } catch (error) {
-    if (!(error instanceof Object) || !('code' in error) || error.code !== 'messaging/registration-token-not-registered') return 'failed';
-
-    await removeExpiredAndroidDevice(deps.db, uid, target.id, target.registration, deps.now());
-
-    return 'expired';
-  }
 }
 
 /** One bounded receipt per provider. Older runs never displace a newer receipt, even after explicit Retry.
@@ -120,18 +66,14 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
   const stateRef = db.doc(`users/${expected.userID}/pushState/historyCompletion`);
   const metaRef = db.doc(`users/${expected.userID}/meta/${expected.serviceName}`);
   const consent = browserConsent(expected);
-  const registrationRef = consent ? db.doc(`users/${expected.userID}/pushSubscriptions/${consent.installationId}`) : null;
-
-  const devices = db.collection(`users/${expected.userID}/${ANDROID_PUSH_COLLECTION}`)
-    .where('activitySync', '==', true).limit(ACTIVITY_PUSH.deviceLimit);
   const current = async (tx: Transaction, claimed = false) => {
     const guard = await getUserDeletionGuardStateInTransaction(db, tx, expected.userID);
 
     if (guard.shouldSkip) return null;
 
-    const [snapshot, registrationSnapshot, metaSnapshot, preferenceSnapshot, android] = await Promise.all([
-      tx.get(runRef), registrationRef ? tx.get(registrationRef) : null, tx.get(metaRef),
-      tx.get(db.doc(notificationPreferencePath(expected.userID, 'history_import'))), tx.get(devices),
+    const [snapshot, metaSnapshot, preferenceSnapshot] = await Promise.all([
+      tx.get(runRef), tx.get(metaRef),
+      tx.get(db.doc(notificationPreferencePath(expected.userID, 'history_import'))),
     ]);
     const run = snapshot.data() as ConnectionHistoryRun | undefined;
     const meta = metaSnapshot.data();
@@ -151,31 +93,17 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
 
     // Browser consent stays bound to the exact manual request and site.
     const live = browserConsent(run);
-    const registration = registrationSnapshot?.data();
 
     const browser = consent && live && live.origin === consent.origin && live.installationId === consent.installationId
       && live.generation === consent.generation && live.categoryRevision === consent.categoryRevision
-      && preference.revision === consent.categoryRevision && isPushRegistration(registration)
-      && registration.origin === consent.origin && registration.generation === consent.generation
-      && registration.vapidPublicKey === config.publicKey ? { registration, consent } : null;
+      && preference.revision === consent.categoryRevision ? consent : null;
 
     // Compare Firestore commit times. A new registration, rotation or off/on toggle
     // after admission cannot opt an older run into automatic delivery.
     const started = snapshot.createTime?.toMillis() ?? -1;
     const unchanged = !preferenceSnapshot.exists || (preferenceSnapshot.updateTime?.toMillis() ?? Infinity) < started;
 
-    const native = unchanged ? android.docs.flatMap(doc => {
-      const device = doc.data();
-
-      return doc.updateTime.toMillis() < started && isPushId(doc.id) && isAndroidPushRegistration(device) && device.activitySync
-        ? [{ id: doc.id, registration: device }] : [];
-    }) : [];
-
-    if (!browser && !native.length) return null;
-
-    if (browser && config.browserKeyUnavailable && !native.length && !claimed) throw new Error('Notification key unavailable.');
-
-    return { result, browser, native };
+    return { result, browser, automaticBefore: unchanged && started >= 0 ? started : null };
   };
   const claim = await db.runTransaction(async tx => {
     const live = await current(tx);
@@ -183,6 +111,10 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
     if (!live) return null;
     const previous = state?.providers?.[expected.serviceName];
     if (previous && previous.createdAt >= expected.dateCreated) return null;
+    const targets = await notificationTargets(db, tx, expected.userID, config, ACTIVITY_PUSH.deviceLimit, live);
+
+    if (!targets.length) return null;
+    checkBrowserKey(config, targets);
     const now = deps.now();
     const attempts = (state?.attempts ?? []).filter(at => at > now - DAY_MS);
     const limited = attempts.length >= 2;
@@ -192,43 +124,23 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
     tx.update(metaRef, { historyNotificationRunCreatedAtMs: expected.dateCreated });
     tx.set(stateRef, { expireAt: notificationExpiry(now), attempts: limited ? attempts : [...attempts, now],
       providers: { ...state?.providers, [expected.serviceName]: receipt } });
-    return { ...live, limited };
+
+    return { targets, limited };
   });
   if (!claim) return;
   if (claim.limited) { deps.outcome('limited'); return; }
-  const ready = await db.runTransaction(async tx => {
+
+  const outcomes = await deliverNotifications(expected.userID, 'history_import', claim.targets, deps, config, async (tx, target, origin) => {
     const live = await current(tx, true);
     const state = (await tx.get(stateRef)).data() as HistoryPushState | undefined;
+    const receipt = state?.providers?.[expected.serviceName];
 
-    return state?.providers?.[expected.serviceName]?.runId === runId
-      && state.providers[expected.serviceName].outcome === 'claimed' ? live : null;
+    if (!live || receipt?.runId !== runId || receipt.outcome !== 'claimed'
+      || !matchesSelection(target, origin, live)) return null;
+
+    return { payload: buildHistoryNotificationPayload(origin, expected.serviceName, live.result), ttlSeconds: () => 3600 };
   });
 
-  // One claim covers the whole import. Revalidate each target and isolate transport failures.
-  const deliveries: Promise<HistoryPushOutcome>[] = [];
-
-  if (ready?.browser && claim.browser) {
-    deliveries.push(config.browserKeyUnavailable ? Promise.resolve('failed')
-      : deliverBrowser(deps, expected, ready.browser, ready.result));
-  }
-
-  const tokens = new Set<string>();
-
-  for (const target of ready?.native ?? []) {
-    const { id, registration } = target;
-
-    if (tokens.has(registration.token) || !claim.native.some(previous => previous.id === id
-      && previous.registration.generation === registration.generation && previous.registration.token === registration.token)) continue;
-
-    tokens.add(registration.token);
-    deliveries.push(deliverAndroid(deps, expected.userID, target, claim.result));
-  }
-
-  const outcomes = await Promise.all(deliveries.map(delivery => delivery.catch(() => 'failed' as const)));
-
-  if (!outcomes.length) outcomes.push('cancelled');
-
-  for (const status of outcomes) deps.outcome(status);
   const outcome = outcomes.includes('failed') ? 'failed' : outcomes.includes('accepted') ? 'accepted' : outcomes[0];
   await db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, expected.userID)).shouldSkip) return;

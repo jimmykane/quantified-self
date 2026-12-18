@@ -1,4 +1,4 @@
-# Browser notifications
+# Browser and Android notifications
 
 ## Current sending, queue and retention model
 
@@ -14,7 +14,7 @@ limits. The worker queries at most 25 due records, caches configuration only for
 one backlog/heartbeat policy. The shared worker clears retired Sleep synced batches and drains older Training results.
 The two former delivery/Training scheduled Functions are removed from source. Route notifications remain reverted.
 
-The existing handlers use a shared Web Push transport and claim before network I/O. Direct manual results retain
+All seven categories share the same device selection and delivery code and claim before network I/O. Direct manual results retain
 the existing account delivery budget and initiating-device consent; automatic failures keep their grouping window.
 Notification transport errors never cause a completed provider import/upload to be retried. Preference/device/key,
 connection and account deletion checks still apply before sending. An ambiguous send is never replayed.
@@ -57,9 +57,37 @@ retrying that run or an older one stays silent. [Firestore TTL documentation](ht
 
 ## Product boundary
 
-Settings → Notifications supports explicit device opt-in, disable, and a self-test for every signed-in account. A separately gated, explicit per-import option can notify the initiating device when a manually started Suunto, COROS or Wahoo activity-history import ends. A separate New activities synced category groups recent live-provider imports. Activity delivery covers opted-in manual send results and grouped automatic-send failures. Training sync groups actionable upcoming-workout failures and connection problems. Training send results reports explicit sends, initial Enable sync and manual retries. Morning check-in sends after a newly saved main sleep during the opted-in account’s local morning. Connection issues groups new reconnect-required episodes in the shared minute worker. Billing and marketing alerts are outside this notification system. Android receives new activity alerts and history results through FCM after device opt-in. Settings lists account-owned device registrations with individual disable controls. There is no notification inbox; automatic alerts use bounded private pending batches. Browser permission alone is not account consent. Managed impersonation sessions cannot register devices or send tests.
+Settings → Notifications supports explicit device opt-in, disable, and a self-test for every signed-in account. A separately gated, explicit per-import option can notify the initiating device when a manually started Suunto, COROS or Wahoo activity-history import ends. A separate New activities synced category groups recent live-provider imports. Activity delivery covers opted-in manual send results and grouped automatic-send failures. Training sync groups actionable upcoming-workout failures and connection problems. Training send results reports explicit sends, initial Enable sync and manual retries. Morning check-in sends after a newly saved main sleep during the opted-in account’s local morning. Connection issues groups new reconnect-required episodes in the shared minute worker. Billing and marketing alerts are outside this notification system. Android receives all seven categories through FCM after device opt-in. Settings lists account-owned device registrations with individual disable controls. There is no notification inbox; automatic alerts use bounded private pending batches. Browser permission alone is not account consent. Managed impersonation sessions cannot register devices or send tests.
 
 Production and beta share Firebase and one VAPID key pair. Registrations retain their exact origin; permission must be granted on each site/device. Self-tests target only the current installation and click through to that site's `/settings?section=notifications`. Automatic senders call `isAutomaticPushOrigin`, which admits both production and beta, excluding localhost and arbitrary origins. Both sites share category preferences, batching and account-wide rate limits. Each subscription gets a destination on its registered site. Enabling both sites in one browser can produce one notification from each site. Do not add a preferred-site setting or infer shared device identity across origins.
+
+## Shared delivery to registered devices
+
+Each account has one category list and can register multiple browsers and Android installations.
+The category sender checks the source, preference, grouping window and budget once per alert.
+`functions/src/web-push/notification-devices.ts` selects up to ten registrations using the existing activity
+limit. It includes at least one device of each eligible type when both are available. Private pending batches
+store installation IDs and generations, the browser origin where available and a transport marker for Android.
+Older batches without that marker still address the original browser installations.
+
+At delivery the sender rechecks the owner, source, preference revision and registration in a transaction.
+It reserves each endpoint or token once and sends in groups of up to five. A failed delivery on one device
+leaves the others eligible. Expired tokens are removed only if the attempted token and generation still match.
+The browser and FCM messages share text, tag, lifetime and default destination. The APK accepts only the
+category's allowlisted local path after checking the signed-in installation. Existing activity alerts keep
+their installed APK format so that a single workout opens under the active user without putting a UID in FCM.
+
+The existing `activitySync: true` field identifies Android registrations enabled for category alerts.
+Test-only registrations remain test-only. Category switches and limits are shared across devices.
+The existing activity rollout switch still governs new Android opt-ins and New activities synced.
+Other categories use the same operational switches on both transports. No additional device preferences,
+Rules, indexes, schedules or configuration changes are required.
+
+For rollout, distribute the updated signed APK and verify FCM send access for the existing sender identities.
+The shared code runs in the minute worker, direct senders, Training confirmation and provider lifecycle handlers.
+Use the [complete Functions release](function-secret-management.md#complete-production-deployment) after
+separate approval. A history-only deployment leaves other categories on the previous behavior.
+Check foreground, background and closed-app taps on a signed device. Never replay previous results.
 
 ## Notification click routing
 
@@ -260,7 +288,7 @@ to public connection-state meanings, provider credentials/consent, account delet
 ## Morning check-in
 
 The **Good morning** notification is a default-on account category, `morning_check_in`. The first successfully
-verified Web Push registration on the updated frontend saves the browser’s named IANA time zone at revision one
+verified browser or Android registration saves the device’s named IANA time zone at revision one
 if the preference is missing. Existing registrations initialize the preference when their users next open the
 updated app on a registered device. The transaction preserves any saved Morning check-in setting. If there is no
 setting yet, it carries forward an explicit opt-out from Sleep synced. Turning the category off removes the zone.
@@ -291,7 +319,7 @@ shared minute worker can clear legacy pending records, which lack the Morning ch
 The sender claims before transport and checks the preference revision, time zone, morning window, provider authority
 and device generation again before sending. A claim expires after ten minutes or at local noon, whichever is
 earlier. The push service’s TTL is capped by that deadline. Delivery targets up to ten registered devices across
-beta and production on their registered origins. In-flight or already accepted alerts can still appear after a
+Android and both browser sites. In-flight or already accepted alerts can still appear after a
 preference change. No scores, sleep times or other metrics appear in the payload.
 
 The alert opens `/dashboard?focus=readiness` and focuses the existing Today Readiness view without automatic
@@ -363,25 +391,15 @@ It waits for all steps, including any Sleep, Health or routes in a connection im
 that stopped early take precedence over a completed scan with issues. Garmin stays silent because the coordinator
 only knows whether the requests finished. No provider, OAuth or queue changes are required.
 
-The sender queries up to ten existing owner registrations with `activitySync: true`, the existing distinction
-between enabled devices and test-only registrations. The account-wide `history_import` category governs delivery.
-The server compares Firestore update times with the run's creation time to exclude later registrations, token
-rotations and off/on changes. After the shared claim it checks eligibility again, matches installation, token and
-generation, and deduplicates tokens. A browser checkbox applies only to the browser. Both transports can deliver
-the same result while consuming one of the two account attempts. A browser signing failure cannot block FCM.
-Only a confirmed unregistered token allows removal of the exact attempted Android generation.
+The observer compares registration and category update times with the run's Firestore creation time.
+New Android registrations, token rotations and off/on changes cannot opt an old import into delivery.
+The browser checkbox selects the initiating browser. Both deliveries use a single account attempt.
+The existing `web_push_enabled` and `web_push_history_import_enabled` switches apply to both transports.
+The browser also requires a matching VAPID key.
 
-The message uses the shared result text, a one-hour lifetime and the History imports channel. Tap data carries
-only the kind, installation ID and supported service. The APK constructs the local Connections link after checking
-the signed-in installation. Existing `[HistoryImportPush]` outcomes count device attempts. The receipt records
-a failure if any send failed. A partial failure never replays successful sends. Monitoring is unchanged because
-the same function, fixed outcomes, native failure alerts and coordinator backlog remain in use.
-
-For this change, distribute the updated signed APK and verify FCM send access for the existing function identity.
-After separate approval, run `npm run firebase -- deploy --only functions:sendHistoryImportNotification --project quantified-self-io`.
-Both transports use the existing `web_push_enabled` and `web_push_history_import_enabled` switches. Only the
-browser needs a matching VAPID key. No Rules, index or Remote Config changes are required. Older APKs lack the
-new tap handler. Verify display and tap routing on a signed device in a separately authorized test.
+Tapping the one-hour notification opens that provider's history details. The existing `[HistoryImportPush]`
+outcomes count device attempts. The receipt records a failure if any send failed. A partial failure never
+replays successful sends. See [shared delivery and rollout](#shared-delivery-to-registered-devices).
 
 ### Release and rollback
 
@@ -587,7 +605,7 @@ batch exposes only `notificationRequested: true`. No new CRUD callable or provid
 `queueActivitySendNotification` observes `users/{uid}/activitySends/{batchId}`. Only an opted-in non-stopped transition
 to complete enters admission; retries re-read the current batch, private operation and a one-row masked issue query.
 The result says **finished** or **needs attention**, never that all recordings were delivered merely because processing
-ended. Twenty files produce at most one result for their batch. The initiating device is the only target. One result
+ended. Twenty files produce at most one result for their batch. The selected browser and enabled Android devices receive the same result. An unchecked send stays silent on every device. One result
 opens its exact Send activities batch; grouped manual results open Recent sends. Stop cancels pending notification work.
 An explicit retry of the same batch does not create another notification after admission/attempt.
 Retry and Check status invalidate the completed notification snapshot in the same transaction that resumes queue
@@ -617,7 +635,7 @@ references, four attempt timestamps and 256 suppression receipts. Manual batch r
 failure receipts expire with their 24-hour source eligibility, so old failure bursts cannot fill the state for a month. No endpoints,
 metrics, titles, filenames or raw errors enter this state or telemetry. The first automatic failure fixes a two-minute window;
 the shared minute worker sends grouped failures after roughly two to three minutes. Completed manual batch results send directly from their existing trigger. Per-result targets preserve initiating-device
-consent when manual results share a window with automatic failures. Browser endpoint aliases receive at most one push.
+consent when manual results share a window with automatic failures. Duplicate browser endpoints or Android tokens receive at most one push.
 There is at most **one delivery batch attempt per 15 minutes and four per rolling 24 hours per account**, independently
 of import/live-sync/test budgets. Capped or overflow results are suppressed permanently, not queued for a later digest.
 

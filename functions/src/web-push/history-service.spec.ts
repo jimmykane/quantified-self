@@ -8,7 +8,7 @@ import { createHistoryRun, historyProjection, type ConnectionHistoryRun } from '
 import { sendHistoryCompletion, historyNotificationResult, type HistoryPushDependencies } from './history-service';
 import { readHistoryNotificationConsent, validateHistoryNotificationConsent, historyPushConfiguration } from './history-consent';
 import { readNotificationCategoryPreference, isNotificationCategory } from '../../../shared/notification-categories';
-import { buildHistoryNotificationPayload, isHistoryNotificationTarget } from '../../../shared/history-import-notifications';
+import { buildHistoryNotificationPayload, historyNotificationBody, isHistoryNotificationTarget } from '../../../shared/history-import-notifications';
 
 const config = vi.hoisted(() => ({ template: vi.fn() }));
 vi.mock('firebase-admin/remote-config', () => ({ getRemoteConfig: () => ({ getTemplate: config.template }) }));
@@ -242,7 +242,10 @@ describe('Android history results', () => {
     h.rows.set(`users/owner/androidPushRegistrations/${generation}`, device);
     await Promise.all([h.send(), h.send()]);
     expect(h.deps.send).toHaveBeenCalledOnce();
-    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(device, id, 'finished');
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: device.token, data: expect.objectContaining({ installationId: id, category: 'history_import' }),
+      notification: expect.objectContaining({ body: expect.stringContaining('has finished') }),
+    }));
     const state = h.rows.get('users/owner/pushState/historyCompletion');
     expect(state.attempts).toEqual([now]);
     expect(JSON.stringify(state)).not.toContain(device.token);
@@ -258,7 +261,10 @@ describe('Android history results', () => {
 
     if (result === 'attention') Object.assign(step, { status: 'skipped', nextStartMs: h.run.startMs });
     await h.send();
-    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(device, id, result);
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: device.token, data: expect.objectContaining({ installationId: id, category: 'history_import' }),
+      notification: { title: 'Quantified Self', body: historyNotificationBody(result) },
+    }));
     expect(h.deps.send).not.toHaveBeenCalled();
   });
 

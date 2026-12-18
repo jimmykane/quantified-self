@@ -5,7 +5,10 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Auth, user } from 'app/firebase/auth';
 import { Firestore, getDocFromServer, runTransaction } from 'app/firebase/firestore';
-import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_HISTORY_CHANNEL, ANDROID_HISTORY_KIND, ANDROID_PUSH_TEST_KIND } from '@shared/android-push';
+import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_PUSH_TEST_KIND } from '@shared/android-push';
+import { ANDROID_CATEGORY_CHANNELS, ANDROID_CATEGORY_KIND } from '@shared/android-notification-routes';
+import { NOTIFICATION_CATEGORIES } from '@shared/notification-categories';
+import { AppNotificationPreferencesService } from './app.notification-preferences.service';
 import { AndroidNotificationService } from './android-notification.service';
 import { AppFunctionsService } from './app.functions.service';
 import { AppRemoteConfigService } from './app.remote-config.service';
@@ -65,13 +68,16 @@ function setup() {
   const router = { navigated: true, events: new Subject(), navigateByUrl: vi.fn().mockResolvedValue(true) };
   const uuid = vi.fn().mockReturnValueOnce(installationId).mockReturnValueOnce(generation).mockReturnValue(rotated);
   const activitySync = signal(false);
+  const initializeMorningCheckIn = vi.fn();
   TestBed.configureTestingModule({ providers: [
+    { provide: AppNotificationPreferencesService, useValue: { initializeMorningCheckIn } },
     { provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
     { provide: Router, useValue: router }, { provide: AppFunctionsService, useValue: functions },
     { provide: AppRemoteConfigService, useValue: { androidPushEnabled: signal(true), androidActivitySyncEnabled: activitySync } },
     { provide: BrowserCompatibilityService, useValue: { createRandomUUID: uuid } },
   ] });
-  return { activitySync, records, owner, auth, owners, transaction, native, push, functions, router, listeners, removeListener,
+
+  return { initializeMorningCheckIn, activitySync, records, owner, auth, owners, transaction, native, push, functions, router, listeners, removeListener,
     service: () => TestBed.inject(AndroidNotificationService), cleanup: () => TestBed.inject(AuthSessionCleanupService) };
 }
 
@@ -99,6 +105,7 @@ describe('Android notification registration', () => {
     expect(h.transaction.set).not.toHaveBeenCalled();
     expect(await service.enable()).toBe(true);
     expect(h.records.get(path)).toMatchObject(saved);
+    expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
     expect(localStorage.getItem(storedKey)).not.toContain(token);
     expect(await service.sendTest()).toBe(true);
     expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('sendTestPushNotification',
@@ -117,12 +124,13 @@ describe('Android notification registration', () => {
     expect(await service.enable()).toBe(true);
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_ACTIVITY_SYNC_CHANNEL }));
     expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
-    expect(service.activitySyncEnabled()).toBe(true);
+    expect(service.categoryAlertsEnabled()).toBe(true);
     expect(service.canInvite()).toBe(false);
-    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_HISTORY_CHANNEL }));
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
   });
 
-  it('creates the history channel for enabled installations on upgrade without asking again or changing consent', async () => {
+  it('creates all missing notification channels for enabled installations on upgrade without asking again or changing consent', async () => {
     const h = setup();
     retain();
     h.records.set(path, { ...saved, activitySync: true });
@@ -131,8 +139,12 @@ describe('Android notification registration', () => {
     await vi.waitFor(() => expect(service.state()).toBe('enabled'));
     await service.refreshRegistration();
     await service.refreshRegistration();
-    expect(h.push.createChannel).toHaveBeenCalledTimes(2);
-    expect(h.push.createChannel).toHaveBeenLastCalledWith({ id: ANDROID_HISTORY_CHANNEL, name: 'History imports', importance: 4 });
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledWith('owner');
+    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length + 1);
+    expect(new Set(h.push.createChannel.mock.calls.map(([channel]) => channel.name)))
+      .toEqual(new Set(NOTIFICATION_CATEGORIES.map(category => category.label)));
+    expect(h.push.createChannel).toHaveBeenLastCalledWith({ id: ANDROID_CATEGORY_CHANNELS.history_import, name: 'History imports', importance: 4 });
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
     expect(h.transaction.update).not.toHaveBeenCalled();
   });
@@ -149,10 +161,10 @@ describe('Android notification registration', () => {
     expect(h.transaction.update).not.toHaveBeenCalled();
     expect(h.push.createChannel).not.toHaveBeenCalled();
     expect(await service.enableActivitySync()).toBe(true);
-    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_HISTORY_CHANNEL }));
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
     expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
-    expect(service.activitySyncEnabled()).toBe(true);
+    expect(service.categoryAlertsEnabled()).toBe(true);
   });
 
   it('leaves no registration after permission denial', async () => {
@@ -231,24 +243,35 @@ describe('Android notification registration', () => {
     expect(h.router.navigateByUrl).toHaveBeenCalledTimes(2);
   });
 
-  it('opens the allowlisted history dialog only for the current Android installation', async () => {
+  it.each([
+    ['history_import', '/services?serviceName=Suunto%20app&tool=history'],
+    ['activity_delivery', '/send-activities/suunto?batch=batch-1&source=saved'],
+    ['activity_delivery', '/services?serviceName=Suunto%20app'],
+    ['training_send', '/training/plans/plan/p?sync=attention'],
+    ['training_sync', '/training/plans?sync=attention'],
+    ['connection_attention', '/services'],
+    ['morning_check_in', '/dashboard?focus=readiness'],
+  ])('opens the same local destination on %s only for the current Android installation', async (category, destination) => {
     const h = setup();
     retain();
     h.records.set(path, { ...saved, activitySync: true });
     const service = h.service();
     await vi.waitFor(() => expect(service.state()).toBe('enabled'));
 
-    const tap = (id: string, serviceName?: string) => h.listeners.get('pushNotificationActionPerformed')?.({
-      actionId: 'tap', notification: { data: { kind: ANDROID_HISTORY_KIND, installationId: id, serviceName, url: '/settings' } },
+    const tap = (id: string, route: string | undefined, kind = category) => h.listeners.get('pushNotificationActionPerformed')?.({
+      actionId: 'tap', notification: { data: { kind: ANDROID_CATEGORY_KIND, installationId: id, category: kind, path: route } },
     });
 
-    tap(rotated, 'Suunto app');
-    tap(installationId, 'Suunto app&redirect=/settings');
+    tap(rotated, destination);
+    tap(installationId, destination + '&redirect=/settings');
+    tap(installationId, 'https://other.invalid' + destination);
+    tap(installationId, '/training/plans/plan/../settings?sync=attention');
+    tap(installationId, destination, 'unknown');
     tap(installationId, undefined);
-    tap(installationId, 'Suunto app');
-    await vi.waitFor(() => expect(h.router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/services?serviceName=Suunto%20app&tool=history'));
+    tap(installationId, destination);
+    await vi.waitFor(() => expect(h.router.navigateByUrl).toHaveBeenCalledExactlyOnceWith(destination));
     h.auth.currentUser = createOwner('next');
-    tap(installationId, 'Suunto app');
+    tap(installationId, destination);
     await Promise.resolve();
     expect(h.router.navigateByUrl).toHaveBeenCalledOnce();
   });

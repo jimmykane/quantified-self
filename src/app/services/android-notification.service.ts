@@ -6,11 +6,13 @@ import { Auth, user, type FirebaseUserType } from 'app/firebase/auth';
 import { Firestore, doc, getDocFromServer, runTransaction, serverTimestamp } from 'app/firebase/firestore';
 import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
-  ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_HISTORY_CHANNEL, ANDROID_HISTORY_KIND,
+  ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND,
   ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, ANDROID_PUSH_TEST_CHANNEL, ANDROID_PUSH_TEST_KIND,
   isAndroidActivityEventId, isAndroidPushRegistration, isAndroidPushToken, type AndroidPushTestRequest,
 } from '@shared/android-push';
-import { historyNotificationPath, supportsHistoryNotification } from '@shared/history-import-notifications';
+import { ANDROID_CATEGORY_KIND, ANDROID_CATEGORY_CHANNELS, isAndroidCategoryPath } from '@shared/android-notification-routes';
+import { isNotificationCategory, NOTIFICATION_CATEGORIES } from '@shared/notification-categories';
+import { AppNotificationPreferencesService } from './app.notification-preferences.service';
 import { isPushId, WEB_PUSH_SETTINGS_PATH, type PushTestResponse } from '@shared/web-push';
 import { AppFunctionsService } from './app.functions.service';
 import { AppRemoteConfigService } from './app.remote-config.service';
@@ -20,7 +22,7 @@ import { BrowserCompatibilityService } from './browser.compatibility.service';
 type Permission = 'prompt' | 'prompt-with-rationale' | 'granted' | 'denied';
 type Listener = { remove(): Promise<void> };
 
-type Action = { actionId: string; notification?: { data?: { kind?: string; installationId?: unknown; eventId?: unknown; serviceName?: string } } };
+type Action = { actionId: string; notification?: { data?: { kind?: string; installationId?: unknown; eventId?: unknown; category?: unknown; path?: string } } };
 interface NativePush {
   checkPermissions(): Promise<{ receive: Permission }>;
   requestPermissions(): Promise<{ receive: Permission }>;
@@ -56,6 +58,7 @@ export class AndroidNotificationService {
   private readonly destroy = inject(DestroyRef);
   private readonly cleanup = inject(AuthSessionCleanupService);
   private readonly native = nativePlugins();
+  private readonly preferences = this.native ? inject(AppNotificationPreferencesService) : null;
   private readonly permission = signal<Permission | undefined>(undefined);
   private readonly owner = signal<FirebaseUserType | null | undefined>(undefined);
   private readonly impersonating = signal(false);
@@ -66,7 +69,7 @@ export class AndroidNotificationService {
   private observation = 0;
   private refreshTask?: Promise<void>;
   private tokenTask?: Promise<string>;
-  private historyChannel?: Promise<void>;
+  private readonly channels = new Map<string, Promise<void>>();
   private writeTask?: Promise<unknown>;
   private revokeTask?: Promise<boolean>;
 
@@ -88,8 +91,8 @@ export class AndroidNotificationService {
   });
   readonly canEnable = computed(() => this.state() === 'disabled' && !this.operation()
     && !this.registered() && this.installation()?.state !== 'revoking');
-  readonly activitySyncEnabled = computed(() => this.state() === 'enabled'
-    && this.config.androidActivitySyncEnabled() && this.activitySyncConsent());
+  // The stored activitySync bit distinguishes a full installation from a legacy test-only one.
+  readonly categoryAlertsEnabled = computed(() => this.state() === 'enabled' && this.activitySyncConsent());
   readonly canEnableActivitySync = computed(() => this.state() === 'enabled' && !this.operation()
     && this.config.androidActivitySyncEnabled() && !this.activitySyncConsent());
   readonly canInvite = computed(() => this.canEnable() && this.config.androidActivitySyncEnabled()
@@ -113,9 +116,9 @@ export class AndroidNotificationService {
       if (action.actionId !== 'tap' || !isPushId(data?.installationId)) return;
       if (data.kind === ANDROID_PUSH_TEST_KIND) this.openNotification(data.installationId, () => WEB_PUSH_SETTINGS_PATH);
 
-      if (data.kind === ANDROID_HISTORY_KIND && data.serviceName && supportsHistoryNotification(data.serviceName)) {
-        const path = historyNotificationPath(data.serviceName);
+      const path = data.path;
 
+      if (data.kind === ANDROID_CATEGORY_KIND && isNotificationCategory(data.category) && isAndroidCategoryPath(data.category, path)) {
         this.openNotification(data.installationId, () => path);
       }
       if (data.kind === ANDROID_ACTIVITY_SYNC_KIND) {
@@ -253,10 +256,12 @@ export class AndroidNotificationService {
       const saved = snapshot.data();
       if (!isAndroidPushRegistration(saved)) { await this.revoke(owner); return; }
 
-      if (saved.activitySync) await this.ensureHistoryChannel();
+      if (saved.activitySync) await this.ensureCategoryChannels();
 
       if (!this.current(owner, epoch)) return;
       this.activitySyncConsent.set(saved.activitySync === true);
+
+      if (saved.activitySync) void this.preferences?.initializeMorningCheckIn(owner.uid);
       this.confirmed.set(true);
       if (installation.state === 'enabling') this.saveInstallation({ ...installation, state: 'enabled' });
       const token = await this.token();
@@ -300,7 +305,8 @@ export class AndroidNotificationService {
       installation = { uid: owner.uid, id, state: 'enabling' };
       this.saveInstallation(installation);
       await this.native!.push.createChannel({ id: ANDROID_PUSH_TEST_CHANNEL, name: 'Notification tests', importance: 4 });
-      if (activitySync) await this.createActivityChannel();
+
+      if (activitySync) await this.ensureCategoryChannels();
       if (!this.current(owner, epoch)) return false;
       const token = await this.token();
       if (!this.current(owner, epoch) || !this.config.androidPushEnabled()) return false;
@@ -316,6 +322,8 @@ export class AndroidNotificationService {
       if (!this.current(owner, epoch)) return false;
       this.saveInstallation({ ...installation, state: 'enabled' });
       this.activitySyncConsent.set(subscribeToActivity);
+
+      if (subscribeToActivity) void this.preferences?.initializeMorningCheckIn(owner.uid);
       this.confirmed.set(true);
       this.message.set('Notifications enabled on this device.');
       return true;
@@ -332,19 +340,23 @@ export class AndroidNotificationService {
     }
   }
 
-  private async createActivityChannel(): Promise<void> {
-    await this.native!.push.createChannel({ id: ANDROID_ACTIVITY_SYNC_CHANNEL, name: 'New activities synced', importance: 4 });
-    await this.ensureHistoryChannel();
-  }
+  private async ensureCategoryChannels(): Promise<void> {
+    // Upgrades and fresh installs use the same category list. Retry failed OS
+    // channel creation on resume without blocking token rotation.
+    await Promise.all(NOTIFICATION_CATEGORIES.map(({ id: category, label }) => {
+      const id = category === 'activity_sync' ? ANDROID_ACTIVITY_SYNC_CHANNEL : ANDROID_CATEGORY_CHANNELS[category];
+      const existing = this.channels.get(id);
 
-  private ensureHistoryChannel(): Promise<void> {
-    // Existing installations also need this channel after updating the APK.
-    return this.historyChannel ??= this.native!.push.createChannel({
-      id: ANDROID_HISTORY_CHANNEL, name: 'History imports', importance: 4,
-    }).catch(() => {
-      // Retry on resume without interrupting existing notifications or token rotation.
-      this.historyChannel = undefined;
-    });
+      if (existing) return existing;
+
+      const task = this.native!.push.createChannel({ id, name: label, importance: 4 }).catch(() => {
+        this.channels.delete(id);
+      });
+
+      this.channels.set(id, task);
+
+      return task;
+    }));
   }
 
   async enableActivitySync(): Promise<boolean> {
@@ -360,7 +372,7 @@ export class AndroidNotificationService {
       if (!this.current(owner, epoch)) return false;
       this.permission.set(permission);
       if (permission !== 'granted') return false;
-      await this.createActivityChannel();
+      await this.ensureCategoryChannels();
       if (!this.current(owner, epoch)) return false;
       const ref = this.registration(installation);
       const write = runTransaction(this.firestore, async tx => {
@@ -372,10 +384,10 @@ export class AndroidNotificationService {
       this.writeTask = write;
       if (!(await write) || !this.current(owner, epoch)) return false;
       this.activitySyncConsent.set(true);
-      this.message.set('Activity alerts are enabled on this device.');
+      this.message.set('Notifications are enabled on this device.');
       return true;
     } catch {
-      if (this.current(owner, epoch)) this.message.set('Could not enable activity alerts. Please try again.');
+      if (this.current(owner, epoch)) this.message.set('Could not enable notifications. Please try again.');
       return false;
     } finally {
       this.writeTask = undefined;
