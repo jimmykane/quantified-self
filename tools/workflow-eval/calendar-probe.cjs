@@ -64,7 +64,7 @@ async function measure(directory) {
 
   const browser = spawn(binary, ['--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--disable-extensions', '--allow-file-access-from-files', '--host-resolver-rules=MAP * ~NOTFOUND',
-    '--user-data-dir=' + profile, '--remote-debugging-pipe', 'about:blank'],
+    '--use-mock-keychain', '--user-data-dir=' + profile, '--remote-debugging-pipe', 'about:blank'],
   { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: profile, TMPDIR: profile, LANG: 'C.UTF-8' } });
 
   const [, , , input, output] = browser.stdio;
