@@ -278,6 +278,8 @@ export {
 } from './stripe/billing/handlers';
 
 export { sendTestPushNotification } from './web-push';
+
+export { enrollAndroidNotificationDevice } from './web-push/android-enrollment';
 export { sendHistoryImportNotification } from './web-push/history';
 export { sendActivitySyncNotifications } from './web-push/activity';
 

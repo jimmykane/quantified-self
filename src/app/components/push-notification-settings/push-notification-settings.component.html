@@ -12,6 +12,7 @@
         <div class="notification-device-description">
           <span>{{ device.label }}</span>
           <p class="mat-body-small">{{ device.site }}@if (device.current) { · {{ device.transport === 'android' ? 'This device' : 'This browser' }} } · {{ device.id.slice(-8) }}</p>
+          @if (device.transport === 'android') { <p class="mat-body-small">{{ device.categoryAlertsEnabled ? 'Category alerts enabled' : 'Test notifications only' }}</p> }
           @if (device.registeredAt) { <p class="mat-body-small">Registration updated {{ device.registeredAt | date:'medium' }}</p> }
         </div>
         <button mat-stroked-button type="button" [disabled]="!devices.canManage()"
@@ -35,7 +36,7 @@
 </section>
 <section class="notification-categories" aria-labelledby="notification-categories-title">
   <h3 id="notification-categories-title">Notification categories</h3>
-  <p class="mat-body-small">These preferences apply across your account. New activities synced can reach enabled Android devices when available. Other categories are delivered to enabled browsers. Morning check-in is on by default.</p>
+  <p class="mat-body-small">These preferences apply to all your enabled browsers and Android devices. Morning check-in is on by default.</p>
   @for (category of preferences.categories(); track category.id) {
     <div>
       <mat-slide-toggle [checked]="category.enabled" [disabled]="!preferences.canEdit()"

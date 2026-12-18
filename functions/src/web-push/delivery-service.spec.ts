@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
-import type { Firestore, Transaction, DocumentData } from 'firebase-admin/firestore';
+
+import { Firestore, type Transaction, type DocumentData } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
 import { DELIVERY_PUSH, type DeliveryCandidate } from './delivery-policy';
 import { admitDeliveryNotification, sendDeliveryNotification, sendManualDeliveryNotification, type DeliveryPushDependencies } from './delivery-service';
 
@@ -12,10 +14,11 @@ function harness() {
   let clock = now, commits = 0, lock = Promise.resolve();
   const rows = new Map<string, DocumentData>([['users/owner', {}]]);
   const hooks: { afterCommit(count: number): void; beforeRead(path: string): void } = { afterCommit: () => {}, beforeRead: () => {} };
-  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
+  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
   const query = (path: string, field: string, values: unknown, max = 100) => ({ query: path, field, values, max,
     limit: (size: number) => query(path, field, values, size), select: () => query(path, field, values, max) });
-  const db = { doc: (path: string) => ({ path }), collection: (path: string) => ({
+
+  const db = Object.assign(new Firestore({ projectId: 'demo-notifications' }), { doc: (path: string) => ({ path }), collection: (path: string) => ({
     doc: (id: string) => ({ path: `${path}/${id}` }), where: (field: string, _op: string, values: unknown) => query(path, field, values) }),
     runTransaction: (fn: (tx: Transaction) => Promise<unknown>) => {
       const run = lock.then(async () => {
@@ -27,14 +30,21 @@ function harness() {
             && (Array.isArray(ref.values) ? ref.values.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.values)).slice(0, ref.max).map(snapshot);
           return { docs, empty: !docs.length };
         };
-        const tx = { get: read, getAll: async (ref: TestRef, options: { fieldMask: string[] }) => {
-          expect(options).toEqual({ fieldMask: ['startDate'] }); return [await read(ref)];
+
+        const tx = { get: read, getAll: async (ref: TestRef, ...rest: (TestRef | { fieldMask: string[] })[]) => {
+          if (ref.path?.startsWith('users/owner/androidPushRegistrations/')) {
+            return Promise.all([ref, ...rest].flatMap(item => 'path' in item ? [read(item)] : []));
+          }
+
+          expect(rest).toEqual([{ fieldMask: ['startDate'] }]);
+
+          return [await read(ref)];
         }, set: ({ path }: TestRef, value: DocumentData) => writes.push(() => rows.set(path!, structuredClone(value))),
         delete: ({ path }: TestRef) => writes.push(() => rows.delete(path!)) };
         const result = await fn(tx as unknown as Transaction); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
       }); lock = run.then(() => undefined, () => undefined); return run;
     },
-  } as unknown as Firestore;
+  });
   const deps: DeliveryPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey: key })), send: vi.fn(async () => ({})), outcome: vi.fn() };
   const register = (device = id, endpoint = device) => rows.set(`users/owner/pushSubscriptions/${device}`, { schemaVersion: 1, generation, origin, vapidPublicKey: key,
     endpoint: `https://web.push.apple.com/${endpoint}`, keys: { p256dh: key, auth: 'A'.repeat(22) } });
@@ -62,6 +72,41 @@ function harness() {
 }
 
 describe('activity delivery notifications', () => {
+  it.each([true, false])('mirrors only a requested manual result to phones and the selected browser (requested=%s)', async requested => {
+    const h = harness();
+    h.register('00000000-0000-4000-8000-000000000003');
+    h.rows.set(`users/owner/androidPushRegistrations/${id}`, { schemaVersion: 1, generation, token: 'token_' + id, activitySync: true });
+    h.deps.sendAndroid = vi.fn();
+
+    if (!requested) delete h.batch().notificationRequested;
+    await sendManualDeliveryNotification('owner', h.candidate, h.deps);
+    expect(h.deps.send).toHaveBeenCalledTimes(Number(requested));
+    expect(h.deps.sendAndroid).toHaveBeenCalledTimes(Number(requested));
+
+    if (requested) {
+      expect(h.deps.sendAndroid).toHaveBeenCalledWith(expect.objectContaining({
+        data: { installationId: id, category: 'activity_delivery', kind: 'qs-android-category', path: '/send-activities/suunto?batch=batch&source=files' },
+      }));
+      expect(h.state().attempts).toHaveLength(1);
+    }
+  });
+
+  it('sends an automatic failure once to the original Android generation only', async () => {
+    const h = harness();
+    h.rows.delete(`users/owner/pushSubscriptions/${id}`);
+
+    for (const device of [id, generation]) h.rows.set(`users/owner/androidPushRegistrations/${device}`,
+      { schemaVersion: 1, generation, token: 'token_' + device, activitySync: true });
+    h.deps.sendAndroid = vi.fn();
+    await h.admit(h.seed('automatic', 'job'));
+    h.rows.get(`users/owner/androidPushRegistrations/${generation}`).generation = id;
+    h.advance();
+    await h.send();
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: 'token_' + id, data: expect.objectContaining({ path: '/services?serviceName=Suunto%20app' }),
+    }));
+  });
+
   it('sends a completed manual result immediately and competing replays cannot send it again', async () => {
     const h = harness();
     await Promise.all([sendManualDeliveryNotification('owner', h.candidate, h.deps), sendManualDeliveryNotification('owner', h.candidate, h.deps)]);

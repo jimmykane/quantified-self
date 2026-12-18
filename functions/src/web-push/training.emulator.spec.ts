@@ -48,6 +48,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('training notification tra
       observe: (candidate: TrainingCandidate) => observeTrainingNotification('owner', candidate, deps),
       send: () => sendTrainingNotification('owner', deps) };
   }
+
+  it('delivers the same Training attention alert to the browser and Android under one budget', async () => {
+    const h = await setup();
+    await db.doc(`${h.root}/androidPushRegistrations/${device}`).set({ schemaVersion: 1, generation, activitySync: true, token: 'token_' + device });
+    await db.doc(`${h.root}/pushState/androidDevices`).set({ schemaVersion: 1, installationIds: [device] });
+    h.deps.sendAndroid = vi.fn();
+    await h.observe(await h.seed());
+    h.advance();
+    await h.send();
+    expect(h.deps.send).toHaveBeenCalledOnce();
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      data: { category: 'training_sync', kind: 'qs-android-category', installationId: device, path: '/training/plans?sync=attention' },
+    }));
+    expect((await h.state.get()).get('attempts')).toHaveLength(1);
+  });
+
   it('groups twenty workouts and deduplicates competing admissions and claims', async () => {
     const h = await setup(), candidate = await h.seed(); await Promise.all([h.observe(candidate), h.observe(candidate)]);
     for (let i = 1; i < 20; i++) await h.observe(await h.seed(`workout${i}`));
