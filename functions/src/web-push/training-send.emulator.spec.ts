@@ -71,6 +71,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('explicit Training send no
   });
   afterAll(async () => { for (const id of users) await db.recursiveDelete(db.doc(`users/${id}`)); await db.terminate(); });
 
+  it('captures an Android-only plan result at confirmation and sends one summary without storing tokens', async () => {
+    await db.doc(`${root}/pushSubscriptions/${device}`).delete(); // Synthetic browser registration leaf.
+    await db.doc(`${root}/androidPushRegistrations/${device}`).set({ schemaVersion: 1, generation, activitySync: true, token: 'token_' + device });
+    await db.doc(`${root}/pushState/androidDevices`).set({ schemaVersion: 1, installationIds: [device] });
+    deps.sendAndroid = vi.fn();
+    await plan(2);
+    const targets = (await stateRef('plan', 'p').get()).get('targets');
+    expect(targets).toEqual([{ transport: 'android', id: device, generation }]);
+    await drain(); await deliver(); await flush('plan', 'p'); await flush('plan', 'p');
+    expect(deps.send).not.toHaveBeenCalled();
+    expect(deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      data: { category: 'training_send', kind: 'qs-android-category', installationId: device, path: '/training/plans/plan/p?sync=attention' },
+      notification: { title: 'Quantified Self', body: 'Your 2 workouts were sent to Garmin.' },
+    }));
+  });
+
   it('sends directly on the final committed workout outcome without entering the scheduled queue', async () => {
     await plan(2); await drain(); now += 1000;
     const rows = await ledgers();

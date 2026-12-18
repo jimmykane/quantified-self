@@ -169,9 +169,149 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     Object.assign(run.steps[0], { status: 'processed', done: true, count: 2000, nextStartMs: run.endMs + 1 });
     await ref.set(run); await meta.set({ connectionHistoryImport: historyProjection(run) }, { merge: true });
     const deps: HistoryPushDependencies = { db: mocks.db, now: Date.now, configuration: async () => ({ enabled: true, publicKey }),
-      send: vi.fn(async () => ({})), outcome: vi.fn() };
+      send: vi.fn(async () => ({})), sendAndroid: vi.fn().mockResolvedValue(undefined), outcome: vi.fn() };
     return { run, deps };
   }
+
+  it('claims once for both transports, uses the latest installation and excludes new devices after admission', async () => {
+    const collection = mocks.db.collection('users/owner/androidPushRegistrations');
+    const id = '00000000-0000-4000-8000-000000000002';
+    const device = { schemaVersion: 1, generation: randomUUID(), token: 'synthetic_android_history_registration', activitySync: true };
+
+    // The stale installation sorts first. Firestore commit times decide which one handles the tap.
+    await collection.doc('00000000-0000-4000-8000-000000000001').set({ ...device, generation: randomUUID() });
+    await collection.doc(id).set(device);
+    const { run, deps } = await completedNotificationRun();
+    const later = randomUUID();
+    await collection.doc(later).set({ ...device, token: device.token + '_later' });
+    await mocks.db.doc('users/owner/pushState/androidDevices').set({
+      schemaVersion: 1, installationIds: ['00000000-0000-4000-8000-000000000001', id, later],
+    });
+    await Promise.all([sendHistoryCompletion(run.id, run, deps), sendHistoryCompletion(run.id, run, deps)]);
+    expect(deps.send).toHaveBeenCalledOnce();
+    expect(deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: device.token, data: expect.objectContaining({ installationId: id, category: 'history_import' }),
+      notification: expect.objectContaining({ body: expect.stringContaining('has finished') }),
+    }));
+    expect((await mocks.db.doc('users/owner/pushState/historyCompletion').get()).get('attempts')).toHaveLength(1);
+  }, 30000);
+
+  it.each(['another installation rotates onto its token', 'its commit time moves past the cutoff'] as const)('cancels the claimed Android target when %s', async reason => {
+    const db = mocks.db;
+    const collection = db.collection('users/owner/androidPushRegistrations');
+    const original = collection.doc(randomUUID());
+    const rotating = collection.doc(randomUUID());
+    const generation = randomUUID();
+    const token = 'synthetic_android_history_owner_token';
+    await original.set({ schemaVersion: 1, generation, token, activitySync: true });
+
+    const { run, deps } = await completedNotificationRun();
+    const browsers = db.collection('users/owner/pushSubscriptions');
+    const selected = (await browsers.doc(run.notification!.installationId).get()).data();
+
+    await browsers.doc(randomUUID()).set({ ...selected, generation: randomUUID(), endpoint: 'https://web.push.apple.com/not-selected' });
+    await rotating.set({ schemaVersion: 1, generation: randomUUID(), token: token + '_other', activitySync: true });
+    await db.doc('users/owner/pushState/androidDevices').set({
+      schemaVersion: 1, installationIds: [original.id, rotating.id],
+    });
+    const transact = db.runTransaction.bind(db);
+    vi.spyOn(db, 'runTransaction').mockImplementationOnce(async (update, options) => {
+      const claim = await transact(update, options);
+
+      expect((await db.doc('users/owner/pushState/historyCompletion').get())
+        .get(`providers.${run.serviceName}.outcome`)).toBe('claimed');
+
+      if (reason === 'another installation rotates onto its token') {
+        await rotating.update({ token, generation: randomUUID(), updatedAt: FieldValue.serverTimestamp() });
+      } else {
+        // A privileged metadata write can change the commit time with the generation unchanged.
+        await original.update({ updatedAt: FieldValue.serverTimestamp() });
+      }
+
+      return claim;
+    });
+
+    await sendHistoryCompletion(run.id, run, deps);
+    await sendHistoryCompletion(run.id, run, deps);
+
+    expect((await original.get()).data()).toMatchObject({ generation, token, activitySync: true });
+    expect(deps.sendAndroid).not.toHaveBeenCalled();
+    expect(deps.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ generation: run.notification!.generation, origin: run.notification!.origin }),
+      expect.any(String), 3600,
+    );
+    expect(deps.outcome).toHaveBeenCalledWith('cancelled');
+  });
+
+  it.each(['claim', 'send validation'] as const)('handles an Android registration read failure during %s', async phase => {
+    const db = mocks.db;
+    const android = db.collection('users/owner/androidPushRegistrations').doc(randomUUID());
+    const generation = randomUUID();
+    await android.set({ schemaVersion: 1, generation, token: 'synthetic_android_history_read_failure', activitySync: true });
+    await db.doc('users/owner/pushState/androidDevices').set({ schemaVersion: 1, installationIds: [android.id] });
+    const { run, deps } = await completedNotificationRun();
+
+    const readFailure = new Error('Synthetic private registration read detail');
+    const failedRead = vi.fn();
+    const rejectedTransactionCallback = vi.fn();
+    const transact = db.runTransaction.bind(db);
+    let claimCommitted = false;
+
+    const transactionSpy = vi.spyOn(db, 'runTransaction').mockImplementation(async (update, options) => {
+      const injectFailure = phase === (claimCommitted ? 'send validation' : 'claim');
+
+      const result = await transact(async tx => {
+        if (injectFailure) {
+          const readAll = tx.getAll.bind(tx);
+          vi.spyOn(tx, 'getAll').mockImplementation((...refs) => {
+            if (refs.some(ref => 'path' in ref && ref.path === android.path)) {
+              failedRead();
+
+              return Promise.reject(readFailure);
+            }
+
+            return readAll(...refs);
+          });
+        }
+
+        return update(tx).catch(error => {
+          rejectedTransactionCallback(error);
+          throw error;
+        });
+      }, options);
+
+      if (!claimCommitted) {
+        const browserTarget = expect.objectContaining({ id: run.notification!.installationId });
+        const androidTarget = expect.objectContaining({ id: android.id, generation, transport: 'android' });
+        expect(result).toMatchObject({ targets: phase === 'claim' ? [browserTarget] : [androidTarget, browserTarget] });
+        claimCommitted = true;
+      }
+
+      return result;
+    });
+
+    const completion = sendHistoryCompletion(run.id, run, deps);
+
+    if (phase === 'send validation') {
+      await expect(completion).rejects.toThrow(/^Notification device processing failed\.$/);
+      expect(rejectedTransactionCallback).toHaveBeenCalledExactlyOnceWith(readFailure);
+    } else {
+      await completion;
+      expect(rejectedTransactionCallback).not.toHaveBeenCalled();
+    }
+
+    transactionSpy.mockRestore();
+    await sendHistoryCompletion(run.id, run, deps);
+
+    expect(failedRead).toHaveBeenCalledOnce();
+    expect(deps.sendAndroid).not.toHaveBeenCalled();
+    expect(deps.send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ generation: run.notification!.generation, origin: run.notification!.origin }),
+      expect.any(String), 3600,
+    );
+    expect(deps.outcome).toHaveBeenCalledExactlyOnceWith('accepted');
+  });
+
   it('does not revive an existing import after the account category is switched off and back on', async () => {
     const { run, deps } = await completedNotificationRun();
     expect(run.notification?.categoryRevision).toBe(0);

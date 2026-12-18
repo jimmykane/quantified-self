@@ -319,16 +319,20 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await db.doc(`users/${uid}/pushSubscriptions/device`).set({ synthetic: true });
         await db.doc(`users/${uid}/androidPushRegistrations/device`).set({ synthetic: true });
         await db.doc(`users/${uid}/pushState/testRateLimit`).set({ synthetic: true });
+        await db.doc(`users/${uid}/pushState/androidDevices`).set({ schemaVersion: 1, installationIds: [] });
         await db.doc(`users/${other}/pushSubscriptions/device`).set({ synthetic: true });
         await db.doc(`users/${other}/androidPushRegistrations/device`).set({ synthetic: true });
+        await db.doc(`users/${other}/pushState/androidDevices`).set({ schemaVersion: 1, installationIds: [] });
         await beginAccountDataCleanup(db, uid);
         await deleteAccountFirestoreRoot(db, uid, 'users');
         await assertAccountFirestoreRootAbsent(db, uid, 'users');
         expect((await db.doc(`users/${uid}/pushSubscriptions/device`).get()).exists).toBe(false);
         expect((await db.doc(`users/${uid}/pushState/testRateLimit`).get()).exists).toBe(false);
+        expect((await db.doc(`users/${uid}/pushState/androidDevices`).get()).exists).toBe(false);
         expect((await db.doc(`users/${uid}/androidPushRegistrations/device`).get()).exists).toBe(false);
         expect((await db.doc(`users/${other}/pushSubscriptions/device`).get()).exists).toBe(true);
         expect((await db.doc(`users/${other}/androidPushRegistrations/device`).get()).exists).toBe(true);
+        expect((await db.doc(`users/${other}/pushState/androidDevices`).get()).exists).toBe(true);
     }, 30_000);
 
     it('removes 4,955 deep Health/Sleep/reservation descendants, including absent parents, without crossing owners', async () => {

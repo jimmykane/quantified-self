@@ -3,7 +3,7 @@ export const MORNING_CHECK_IN_CATEGORY = 'morning_check_in';
 /** Account preferences are separate from browser permission and each sender's consent. */
 export const NOTIFICATION_CATEGORIES = [{
   id: 'history_import', label: 'History imports',
-  description: 'Results of history imports you explicitly ask to be notified about.',
+  description: 'Suunto, COROS and Wahoo import results arrive automatically on enabled Android devices. For a browser alert, select the checkbox when importing activities.',
 }, {
   id: 'activity_sync', label: 'New activities synced',
   description: 'Recent workouts from connected services, grouped to limit alerts. History imports are excluded.',

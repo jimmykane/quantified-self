@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { PlannedWorkoutProviderId } from '../../../shared/planned-workout-providers';
 import { PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1 } from '../../../shared/planned-workout-providers';
 import { deliverySettingsId, type TrainingDeliveryScope } from '../../../shared/training-provider-delivery';
+import type { PushTarget } from './notification-devices';
 import { isAutomaticPushOrigin } from '../../../shared/web-push';
 
 export const TRAINING_SEND = { lifetimeMs: 86400000, expiryMs: 600000, deviceLimit: 10, memberLimit: 400 } as const;
@@ -20,7 +21,7 @@ export interface TrainingSendState {
   settingsRevision: number; destinationKey: string; connectionEpoch: number; categoryRevision: number;
   createdAt: number; remaining: number; sent: number; failed: number;
   members: Record<string, TrainingSendMember>;
-  targets: { id: string; generation: string; origin: string }[];
+  targets: PushTarget[];
   dueAt?: number; readyAt?: number; finished?: boolean; claimId?: string;
 }
 export const trainingSendTerminal = (status: string): TrainingSendMember['result'] | 'cancelled' =>
