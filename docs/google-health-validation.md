@@ -31,6 +31,8 @@ The sample includes today and the previous 29 local calendar days. [Exercise dis
 
 ## Reading the result
 
+If `identity` returns `account_not_linked` (HTTP 400), consent worked but the account has no active Google Health link. [Google’s troubleshooting guide](https://developers.google.com/health/troubleshooting) covers first-time mobile app setup and legacy Fitbit migration. Do not retry until linking is complete.
+
 - `activityOnly` reports whether the first token actually excluded location. `truncated` indicates another page was available. `no_exercises` can mean a missing sync or an empty window. Check the linked Health profile before concluding that a sport is unsupported.
 - `sampled` indicates the run completed. Check each export separately. `invalid_xml`, `unavailable`, `too_large`, parser failures and skipped cases cannot demonstrate fidelity. Inspect `downloadMs` and `bytes` for transfer cost. Per-request latency does not measure the delay between recording and export availability.
 - `default` uses current QS defaults. `preserveSport` switches off only `tcx.inferIndoorWithoutPosition`. Compare each source lap and stream with the corresponding QS result. A missing position can also mean a redacted track. Sport groups are sampling labels, never a production mapping.

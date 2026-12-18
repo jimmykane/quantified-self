@@ -78,7 +78,10 @@ export function safeCode(error) {
 export async function validateAccount(authorize, makeClient = (grant, abort) => new GoogleHealthClient(grant, abort), signal) {
   const report = { reads: 0, summaries: 0, truncated: false, workouts: [] };
 
-  const read = request => {
+  let stage = 'activity_consent';
+
+  const read = (operation, request) => {
+    stage = operation;
     signal?.throwIfAborted();
     report.reads++;
 
@@ -91,13 +94,13 @@ export async function validateAccount(authorize, makeClient = (grant, abort) => 
     if (!initial.scopes.includes(ACTIVITY_SCOPE)) return { ...report, outcome: 'activity_denied' };
     report.activityOnly = !initial.scopes.includes(LOCATION_SCOPE);
     const api = makeClient(initial, signal);
-    const owner = await read(() => api.identity());
+    const owner = await read('identity', () => api.identity());
     const [start, end] = civilWindow();
     const distinct = new Map();
     let cursor = '';
 
     for (let page = 0; page < 2; page++) {
-      const { points, nextPageToken } = await read(() => api.listExercises(owner, start, end, cursor));
+      const { points, nextPageToken } = await read('list', () => api.listExercises(owner, start, end, cursor));
       report.summaries += points.length;
 
       for (const point of points) distinct.set(point.id, point);
@@ -114,6 +117,7 @@ export async function validateAccount(authorize, makeClient = (grant, abort) => 
     const selected = selectWorkouts([...distinct.values()]);
     report.workouts = selected.map(({ features }) => ({ ...features, exports: [] }));
 
+    stage = 'location_consent';
     const detail = await authorize(true);
 
     if (![ACTIVITY_SCOPE, LOCATION_SCOPE].every(scope => detail.scopes.includes(scope))) {
@@ -122,7 +126,7 @@ export async function validateAccount(authorize, makeClient = (grant, abort) => 
 
     const exporter = makeClient(detail, signal);
 
-    if (await read(() => exporter.identity()) !== owner) return { ...report, outcome: 'account_changed' };
+    if (await read('confirm_identity', () => exporter.identity()) !== owner) return { ...report, outcome: 'account_changed' };
 
     for (const [index, { point }] of selected.entries()) {
       for (const partialData of [false, true]) {
@@ -132,9 +136,11 @@ export async function validateAccount(authorize, makeClient = (grant, abort) => 
         let bytes;
 
         try {
-          bytes = await read(() => exporter.exportTcx(point.id, partialData));
+          bytes = await read('export', () => exporter.exportTcx(point.id, partialData));
         } catch (error) {
           sample.outcome = safeCode(error);
+
+          if (error instanceof GoogleHealthError) sample.status = error.status;
 
           if (!(error instanceof GoogleHealthError) || !['unavailable', 'malformed', 'http'].includes(error.code)) throw error;
           continue;
@@ -149,6 +155,8 @@ export async function validateAccount(authorize, makeClient = (grant, abort) => 
 
     return { ...report, outcome: 'sampled' };
   } catch (error) {
-    return { ...report, outcome: signal?.aborted ? 'cancelled' : safeCode(error) };
+    const status = error instanceof GoogleHealthError ? error.status : undefined;
+
+    return { ...report, stage, status, outcome: signal?.aborted ? 'cancelled' : safeCode(error) };
   }
 }

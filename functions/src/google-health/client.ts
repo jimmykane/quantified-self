@@ -9,7 +9,7 @@ const EXERCISES = 'dataTypes/exercise/dataPoints';
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
 
 type Failure = 'expired' | 'forbidden' | 'unavailable' | 'rate_limit' | 'server' | 'http'
-  | 'timeout' | 'transport' | 'too_large' | 'malformed' | 'invalid_id' | 'missing_scope';
+  | 'account_not_linked' | 'timeout' | 'transport' | 'too_large' | 'malformed' | 'invalid_id' | 'missing_scope';
 
 export class GoogleHealthError extends Error {
   constructor(readonly code: Failure, readonly status?: number) {
@@ -64,11 +64,24 @@ const statuses = new Map<number, Failure>([
   [401, 'expired'], [403, 'forbidden'], [404, 'unavailable'], [429, 'rate_limit'],
 ]);
 
+const unlinkedProfile = z.object({
+  statusCode: z.literal(400),
+  error: z.object({
+    error: z.object({
+      status: z.literal('FAILED_PRECONDITION'),
+      details: z.array(z.object({ reason: z.string().optional() }))
+        .refine(items => items.some(item => item.reason === 'ACCOUNT_NOT_LINKED')),
+    }),
+  }),
+});
+
 // The shared HTTP error can contain a response body. Retain only its status.
 function safeFailure(error: Error): GoogleHealthError {
   if (error instanceof ResponseBodyTooLargeError) return new GoogleHealthError('too_large');
 
   if (error instanceof Error && error.name === 'AbortError') return new GoogleHealthError('timeout');
+
+  if (unlinkedProfile.safeParse(error).success) return new GoogleHealthError('account_not_linked', 400);
 
   const { data } = z.object({ statusCode: z.int().min(100).max(599) }).safeParse(error);
 

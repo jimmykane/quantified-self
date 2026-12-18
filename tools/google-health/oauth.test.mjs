@@ -94,28 +94,40 @@ test('only the privately owned development client and exact localhost redirect a
   assert.throws(() => readClient(dir));
 });
 
-test('loopback callback accepts an attempt once and releases both sockets even after cancellation', async () => {
+test('cancellation and early identity failure release both listeners and finish the browser response', async () => {
   for (const cancel of [true, false]) {
     const controller = new AbortController();
+    const waiting = Promise.withResolvers();
 
-    const run = withLocalConsent(fakeOAuth(), accept => accept(false), async url => {
-      if (cancel) return controller.abort();
-      const start = await fetch(url, { redirect: 'manual' });
-      const params = callbackParams({ url: start.headers.get('location') });
-      await fetch(redirect + '?' + params, { redirect: 'manual' }).catch(() => {});
-    }, controller.signal);
+    const session = withLocalConsent(fakeOAuth(), async accept => {
+      await accept(false);
 
-    if (cancel) await assert.rejects(run, /cancelled/);
-    else assert.equal((await run).accessToken, 'synthetic');
+      return { outcome: 'account_not_linked' };
+    }, waiting.resolve, controller.signal);
+
+    const url = await Promise.race([waiting.promise, session]);
+
+    if (cancel) {
+      controller.abort();
+      await assert.rejects(session, /cancelled/);
+      continue;
+    }
+
+    const start = await fetch(url, { redirect: 'manual' });
+    const params = callbackParams({ url: start.headers.get('location') });
+    const page = await fetch(redirect + '?' + params);
+    assert.equal(page.url, url);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Link this account/);
+    assert.equal((await session).outcome, 'account_not_linked');
   }
 });
 
 test('two-stage loopback flow uses fresh state and a clean intermediate URL', async () => {
   const controller = new AbortController();
   const waiting = Promise.withResolvers();
-  const oauth = fakeOAuth();
 
-  const session = withLocalConsent(oauth, async accept => {
+  const session = withLocalConsent(fakeOAuth(), async accept => {
     await accept(false);
 
     return accept(true);
@@ -138,6 +150,8 @@ test('two-stage loopback flow uses fresh state and a clean intermediate URL', as
       assert.equal(result.headers.get('cache-control'), 'no-store');
     }
 
+    const final = await fetch(url, { redirect: 'manual' });
+    assert.equal(final.status, 200);
     await session;
   } finally {
     controller.abort();

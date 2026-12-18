@@ -91,3 +91,58 @@ test('exercises the worker and both parsing modes without revealing raw data', a
 
   assert.doesNotMatch(JSON.stringify(report), /private-canary|secret/);
 });
+
+test('unlinked profiles stop at identity with a safe reason and no workout or location request', async () => {
+  const report = await validateAccount(scope, () => ({
+    ...basic, identity: async () => { throw new GoogleHealthError('account_not_linked', 400); },
+  }));
+
+  assert.equal(report.stage, 'identity');
+  assert.equal(report.outcome, 'account_not_linked');
+  assert.equal(report.status, 400);
+  assert.equal(report.reads, 1);
+  assert.deepEqual(report.workouts, []);
+});
+
+test('compares both media responses through the HTTP client and QS parser without exposing source values', async t => {
+  const start = '2026-03-01T10:00:00Z';
+  const end = '2026-03-01T10:00:02Z';
+  const id = '9876543210987654321';
+
+  const exercise = {
+    exerciseType: 'RUNNING', interval: { startTime: start, endTime: end }, activeDuration: '2s',
+    metricsSummary: { distanceMillimeters: '12000' }, exerciseMetadata: { hasGps: false }, displayName: 'private-canary',
+  };
+
+  const track = '<Track><Trackpoint><Time>' + start + '</Time><HeartRateBpm><Value>120</Value></HeartRateBpm></Trackpoint>'
+    + '<Trackpoint><Time>' + end + '</Time><HeartRateBpm><Value>123</Value></HeartRateBpm></Trackpoint></Track>';
+
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.endsWith('/identity')) return Response.json({ healthUserId: '123' });
+
+    if (url.includes('/dataPoints?')) {
+      return Response.json({ dataPoints: [{ name: 'users/123/dataTypes/exercise/dataPoints/' + id, exercise }] });
+    }
+
+    assert.ok(url.includes('/' + id + ':exportExerciseTcx?alt=media'));
+
+    const tcx = '<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">'
+      + '<Activities><Activity Sport="Running"><Lap StartTime="' + start + '">'
+      + '<TotalTimeSeconds>2</TotalTimeSeconds><DistanceMeters>12</DistanceMeters><Calories>3</Calories>'
+      + (url.endsWith('&partialData=true') ? track : '')
+      + '</Lap></Activity></Activities></TrainingCenterDatabase>';
+
+    return new Response(tcx, { headers: { 'Content-Type': 'application/tcx+xml' } });
+  });
+
+  const report = await validateAccount(detail => ({ ...scope(detail), accessToken: 'private-canary', expiresAt: Date.now() + 60_000 }));
+  assert.equal(report.outcome, 'sampled');
+  assert.equal(report.reads, 5);
+  const [standard, partial] = report.workouts[0].exports;
+  assert.equal(standard.default.legs[0].trackpoints, 0);
+  assert.equal(partial.preserveSport.summary.distance, 'match');
+  assert.equal(partial.preserveSport.legs[0].streams['Heart Rate'].matched, 2);
+  assert.equal(partial.default.legs[0].indoor, true);
+  assert.equal(partial.preserveSport.legs[0].indoor, false);
+  assert.doesNotMatch(JSON.stringify(report), /private-canary|9876543210987654321|2026-03-01/);
+});

@@ -99,7 +99,13 @@ function answer(res, status, message, headers = {}) {
 // A clean local URL between stages keeps callback codes out of links and avoids printing authorization URLs.
 export async function withLocalConsent(oauth, run, ready, signal) {
   let pending;
-  let detailReturned = false;
+  let onReturn;
+  let checking;
+  let result;
+
+  const finish = res => answer(res, 200, result?.outcome === 'account_not_linked'
+    ? 'Google sign-in succeeded. Link this account in the Google Health mobile app before trying again.'
+    : 'Google returned to QS. Check the local command for results. You can close this tab.');
 
   const serve = (req, res) => {
     if (req.method !== 'GET' || req.headers.host !== 'localhost:8080' || !req.url?.startsWith('/')) {
@@ -107,9 +113,15 @@ export async function withLocalConsent(oauth, run, ready, signal) {
     }
 
     if (req.url === '/') {
-      if (detailReturned) return answer(res, 200, 'Google returned to QS. Check the local command for results. You can close this tab.');
+      if (onReturn) {
+        const resume = onReturn;
+        onReturn = undefined;
+        resume(res);
 
-      if (!pending) return answer(res, 200, 'Checking the response…', { Refresh: '2; url=/' });
+        return;
+      }
+
+      if (!pending) return answer(res, 200, 'Checking the response. See the local command for results.');
 
       return answer(res, 302, '', { Location: pending.flow.url });
     }
@@ -117,10 +129,17 @@ export async function withLocalConsent(oauth, run, ready, signal) {
     if (!req.url.startsWith('/oauth2callback?') || !pending) return answer(res, 404, 'No pending callback.');
     const attempt = pending;
     pending = undefined;
-    detailReturned = attempt.detail;
+    const params = new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1));
+
+    // Start the exchange on the clean return page. Hold that page until the next grant
+    // or a terminal result, so an early API failure cannot strand a browser refresh.
+    onReturn = response => {
+      if (attempt.detail) finish(response);
+      else checking = response;
+      attempt.flow.exchange(params).then(attempt.resolve, attempt.reject);
+    };
+
     answer(res, 303, '', { Location: '/' });
-    attempt.flow.exchange(new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1)))
-      .then(attempt.resolve, attempt.reject);
   };
 
   const servers = [createServer(serve), createServer(serve)];
@@ -132,7 +151,7 @@ export async function withLocalConsent(oauth, run, ready, signal) {
       await once(server, 'listening');
     }
 
-    return await run(async detail => {
+    result = await run(async detail => {
       const flow = await beginConsent(oauth, detail);
       signal.throwIfAborted();
       const wait = AbortSignal.any([signal, AbortSignal.timeout(ttl)]);
@@ -142,9 +161,17 @@ export async function withLocalConsent(oauth, run, ready, signal) {
         pending = { flow, detail, resolve: resolveGrant, reject };
 
         if (!detail) ready('http://localhost:8080/');
+
+        if (checking) {
+          answer(checking, 302, '', { Location: flow.url });
+          checking = undefined;
+        }
       });
     });
+
+    return result;
   } finally {
+    if (checking) finish(checking);
     pending = undefined;
     await Promise.all(servers.map(server => new Promise(resolveClosed => {
       server.close(resolveClosed);

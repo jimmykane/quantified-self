@@ -83,6 +83,22 @@ describe('Google Health v4 reads', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
     });
 
+  it('recognizes an unlinked Health account without exposing provider messages or metadata', async () => {
+    const details = [{ reason: 'ACCOUNT_NOT_LINKED', metadata: { redirect_uri: 'private' } }];
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({
+      error: { code: 400, status: 'FAILED_PRECONDITION', details, message: 'private' },
+    }, { status: 400 })).mockResolvedValueOnce(Response.json({
+      error: { code: 400, status: 'INVALID_ARGUMENT', message: 'private' },
+    }, { status: 400 })));
+
+    const failure = await client().identity().catch((error: Error) => error);
+
+    expect(failure).toMatchObject({ status: 400, code: 'account_not_linked' });
+    expect(JSON.stringify(failure)).not.toContain('private');
+    await expect(client().identity()).rejects.toMatchObject({ status: 400, code: 'http' });
+  });
+
   it('sanitizes timeouts and redirect failures', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new DOMException('secret', 'AbortError'))
       .mockRejectedValueOnce(new TypeError('secret redirect')));
