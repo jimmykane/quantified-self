@@ -31,21 +31,34 @@ function lapTotal(laps, tag) {
   }, 0);
 }
 
-// A raw reading is retained only when the corresponding QS second contains that value.
-// Separate collisions and unpaired samples from readings introduced during processing.
+function reading(point, type) {
+  const raw = value(point, fields[type]) ?? (type === 'Cadence' ? value(point, 'RunCadence') : undefined);
+  const number = numeric(raw);
+
+  if (type === 'Latitude' && Math.abs(number) > 90) return NaN;
+
+  if (type === 'Longitude' && Math.abs(number) > 180) return NaN;
+
+  return number;
+}
+
+// A GPS sample needs both coordinates at the same trackpoint and in the same QS second.
 function compareStreams(track, activity) {
   const streams = {};
   const times = track.map(p => Date.parse(value(p, 'Time')));
+  const types = Object.keys(fields);
+  const data = Object.fromEntries(types.map(type => [type, activity?.hasStreamData(type) ? activity.getStreamData(type) : []]));
 
-  for (const [type, tag] of Object.entries(fields)) {
-    const data = activity?.hasStreamData(type) ? activity.getStreamData(type) : [];
+  for (const type of [...types, 'GPS']) {
+    const keys = type === 'GPS' ? ['Latitude', 'Longitude'] : [type];
+    const tolerance = ['Latitude', 'Longitude', 'GPS'].includes(type) ? 1e-7 : 0.001;
     const slots = new Set();
     let raw = 0, matched = 0, collisions = 0, unplaced = 0, gaps = 0, last;
 
     for (const [i, point] of track.entries()) {
-      const reading = numeric(value(point, tag) ?? (type === 'Cadence' ? value(point, 'RunCadence') : undefined));
+      const readings = keys.map(key => reading(point, key));
 
-      if (!Number.isFinite(reading)) continue;
+      if (!readings.every(Number.isFinite)) continue;
       raw++;
 
       if (Number.isFinite(times[i]) && times[i] - last > 1000) gaps++;
@@ -55,16 +68,18 @@ function compareStreams(track, activity) {
 
       const second = activity.getDateIndex(new Date(last));
 
+      if (!Number.isInteger(second) || second < 0) { unplaced++; continue; }
+
       if (slots.has(second)) { collisions++; continue; }
 
       slots.add(second);
 
-      if (agreement(reading, data[second], type === 'Latitude' || type === 'Longitude' ? 1e-7 : 0.001) === 'match') matched++;
+      if (keys.every((key, j) => agreement(readings[j], data[key][second], tolerance) === 'match')) matched++;
     }
 
     let parsed = 0, additional = 0;
-    data.forEach((v, i) => {
-      if (!Number.isFinite(v)) return;
+    data[keys[0]].forEach((_, i) => {
+      if (!keys.every(key => Number.isFinite(data[key][i]))) return;
       parsed++;
 
       if (!slots.has(i)) additional++;
@@ -74,6 +89,51 @@ function compareStreams(track, activity) {
   }
 
   return streams;
+}
+
+function compareCoverage({ default: standard, preserveSport }, hasGps) {
+  const trackpoints = standard.legs.reduce((count, leg) => count + leg.trackpoints, 0);
+
+  function channel(type) {
+    const total = (mode, key) => mode.legs.reduce((count, leg) => count + (leg.streams[type]?.[key] ?? 0), 0);
+    const samples = total(standard, 'raw');
+
+    function original() {
+      if (!trackpoints) return 'no_trackpoints';
+
+      if (!samples && type === 'GPS') {
+        if (standard.legs.some(({ streams }) => streams.Latitude?.raw || streams.Longitude?.raw)) return 'incomplete';
+
+        if (hasGps === false) return 'not_expected';
+      }
+
+      if (!samples) return 'missing';
+
+      return samples < trackpoints ? 'incomplete' : 'present';
+    }
+
+    function retained(mode) {
+      if (mode.outcome === 'activity_count_changed') return { status: 'inconclusive' };
+
+      if (mode.outcome !== 'parsed') return { status: 'unavailable' };
+      const parsed = total(mode, 'parsed');
+
+      if (!samples) return { status: 'no_source', parsed };
+      const matched = total(mode, 'matched');
+
+      if (total(mode, 'collisions') || total(mode, 'unplaced')) return { status: 'inconclusive', parsed, matched };
+
+      if (!parsed) return { status: 'missing', parsed, matched };
+
+      if (!matched) return { status: 'no_match', parsed, matched };
+
+      return { status: matched === samples ? 'retained' : 'incomplete', parsed, matched };
+    }
+
+    return { tcx: { status: original(), samples }, default: retained(standard), preserveSport: retained(preserveSport) };
+  }
+
+  return { trackpoints, gps: channel('GPS'), heartRate: channel('Heart Rate') };
 }
 
 export function sportGroup(type) {
@@ -181,5 +241,5 @@ export async function inspectExport(bytes, exercise) {
     };
   }
 
-  return result;
+  return { ...result, coverage: compareCoverage(result, exercise.exerciseMetadata?.hasGps) };
 }

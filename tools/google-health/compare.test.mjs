@@ -24,7 +24,9 @@ test('lapless and mixed files cannot report partial success', async () => {
   for (const body of [empty, empty + leg, leg + empty]) {
     const result = await inspectExport(doc(body), {});
 
-    for (const mode of Object.values(result)) {
+    assert.equal(result.coverage.heartRate.default.status, 'unavailable');
+
+    for (const mode of [result.default, result.preserveSport]) {
       assert.equal(mode.outcome, body === empty ? 'EVENT_EMPTY_ERROR' : 'PARSING_LIB_ERROR');
     }
 
@@ -49,4 +51,20 @@ test('compares samples and summary units without exposing source values, dates o
   assert.equal(summary.avgHeartRate, 'no_source');
   assert.equal(legs[0].lapStartMatches, 1);
   assert.doesNotMatch(JSON.stringify(result), /private-canary|2026-03|12000|123/);
+});
+
+test('counts paired positions per trackpoint and separates sparse TCX coverage from QS retention', async () => {
+  const position = '<Position><LatitudeDegrees>51.1</LatitudeDegrees><LongitudeDegrees>4.1</LongitudeDegrees></Position>';
+  const sparse = leg.replace('<HeartRateBpm>', position + '<HeartRateBpm>').replace('<HeartRateBpm><Value>123</Value></HeartRateBpm>', '');
+  const { coverage } = await inspectExport(doc(sparse), {});
+
+  assert.equal(coverage.trackpoints, 2);
+
+  for (const channel of [coverage.gps, coverage.heartRate]) {
+    assert.deepEqual(channel.tcx, { status: 'incomplete', samples: 1 });
+    assert.equal(channel.default.status, 'retained');
+    assert.equal(channel.preserveSport.matched, 1);
+  }
+
+  assert.doesNotMatch(JSON.stringify(coverage), /51\.1|4\.1|120/);
 });

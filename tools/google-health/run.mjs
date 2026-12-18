@@ -10,7 +10,13 @@ export function civilWindow(now = new Date()) {
   return [day(-29), day(1)];
 }
 
+// Only documented platform names can leave the validator. Never forward provider strings by default.
+const platforms = new Set([
+  'FITBIT', 'HEALTH_CONNECT', 'HEALTH_KIT', 'FIT', 'FITBIT_WEB_API', 'NEST', 'GOOGLE_WEB_API', 'GOOGLE_PARTNER_INTEGRATION',
+]);
+
 function traits({ exercise, dataSource }) {
+  const sourcePlatform = platforms.has(dataSource?.platform) ? dataSource.platform : null;
   const sport = sportGroup(exercise.exerciseType);
   const gps = exercise.exerciseMetadata?.hasGps;
   const paused = exercise.exerciseEvents?.some(event => ['PAUSE', 'AUTO_PAUSE'].includes(event.exerciseEventType));
@@ -18,8 +24,8 @@ function traits({ exercise, dataSource }) {
   return {
     sport, gps: gps ?? null,
     splitOrPause: !!paused || exercise.splitSummaries?.length > 1,
-    sourceKnown: !!dataSource?.platform, deviceKnown: !!dataSource?.device,
-    manualOrApi: ['MANUAL_ENTRY', 'MANUALLY_ENTERED'].includes(dataSource?.recordingMethod) || dataSource?.platform === 'GOOGLE_WEB_API',
+    sourcePlatform, sourceKnown: sourcePlatform !== null, deviceKnown: !!dataSource?.device,
+    manual: ['MANUAL_ENTRY', 'MANUALLY_ENTERED'].includes(dataSource?.recordingMethod),
   };
 }
 
@@ -30,7 +36,7 @@ export function selectWorkouts(points) {
   for (const match of [
     f => f.sport === 'run' && f.gps, f => f.sport === 'ride' && f.gps,
     f => f.gps === false && !['strength', 'swim'].includes(f.sport),
-    f => f.sport === 'strength', f => f.sport === 'swim', f => f.splitOrPause || f.manualOrApi,
+    f => f.sport === 'strength', f => f.sport === 'swim', f => f.splitOrPause || f.manual,
     f => f.gps, f => f.gps === false, f => f.sport === 'run', f => f.sport === 'ride',
   ]) {
     if (selected.size === 6) break;
@@ -115,7 +121,9 @@ export async function validateAccount(authorize, makeClient = (grant, abort) => 
 
     if (!distinct.size) return { ...report, outcome: 'no_exercises' };
     const selected = selectWorkouts([...distinct.values()]);
-    report.workouts = selected.map(({ features }) => ({ ...features, exports: [] }));
+    report.workouts = selected.map(({ features: { manual, ...features } }) => ({
+      ...features, manualOrApi: manual || features.sourcePlatform === 'GOOGLE_WEB_API', exports: [],
+    }));
 
     stage = 'location_consent';
     const detail = await authorize(true);
@@ -130,7 +138,7 @@ export async function validateAccount(authorize, makeClient = (grant, abort) => 
 
     for (const [index, { point }] of selected.entries()) {
       for (const partialData of [false, true]) {
-        const sample = { partialData };
+        const sample = { partialData, coverage: { status: 'unavailable' } };
         report.workouts[index].exports.push(sample);
         const startMs = performance.now();
         let bytes;

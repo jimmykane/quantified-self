@@ -22,6 +22,19 @@ test('30 civil days including today across daylight saving, with diverse selecti
   assert.deepEqual(selected.slice(0, 3).map(item => item.features.sport), ['ride', 'strength', 'swim']);
 });
 
+test('platform never affects selection and only known platform names reach the report', async () => {
+  const sources = ['private-canary', 'HEALTH_CONNECT', 'HEALTH_KIT', 'FITBIT', undefined, 'FIT', 'GOOGLE_WEB_API', 'HEALTH_KIT'];
+
+  const points = sources.map((platform, index) => ({
+    ...point(index), dataSource: { platform, device: { displayName: 'private-canary' }, application: { packageName: 'private-canary' } },
+  }));
+
+  const report = await validateAccount(() => scope(false), () => ({ ...basic, listExercises: async () => ({ points }) }));
+
+  assert.deepEqual(report.workouts.map(workout => workout.sourcePlatform), [null, 'HEALTH_CONNECT', 'HEALTH_KIT', 'FITBIT', null, 'FIT']);
+  assert.doesNotMatch(JSON.stringify(report), /private-canary/);
+});
+
 test('two pages, at most six distinct workouts and twelve export requests, no retries or private output', async () => {
   const exports = [];
   let pages = 0;
@@ -44,6 +57,7 @@ test('two pages, at most six distinct workouts and twelve export requests, no re
   assert.equal(report.reads, 16);
   assert.equal(report.truncated, true);
   assert.equal(exports.length, 12);
+  assert.equal(report.workouts[0].exports[0].coverage.status, 'unavailable');
   assert.equal(new Set(exports.map(([id]) => id)).size, 6);
   assert.deepEqual(exports.map(([, partial]) => partial), Array.from({ length: 12 }, (_, i) => i % 2 === 1));
   assert.doesNotMatch(JSON.stringify(report), /secret|next1/);
@@ -140,6 +154,12 @@ test('compares both media responses through the HTTP client and QS parser withou
   assert.equal(report.reads, 5);
   const [standard, partial] = report.workouts[0].exports;
   assert.equal(standard.default.legs[0].trackpoints, 0);
+  assert.equal(standard.coverage.heartRate.tcx.status, 'no_trackpoints');
+  assert.equal(partial.coverage.gps.tcx.status, 'not_expected');
+  assert.equal(partial.coverage.gps.default.status, 'no_source');
+  assert.deepEqual(partial.coverage.heartRate.tcx, { status: 'present', samples: 2 });
+  assert.equal(partial.coverage.heartRate.preserveSport.status, 'retained');
+  assert.equal(partial.coverage.heartRate.preserveSport.matched, 2);
   assert.equal(partial.preserveSport.summary.distance, 'match');
   assert.equal(partial.preserveSport.legs[0].streams['Heart Rate'].matched, 2);
   assert.equal(partial.default.legs[0].indoor, true);
