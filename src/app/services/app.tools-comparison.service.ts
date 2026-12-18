@@ -13,6 +13,7 @@ import {
 } from '@shared/tool-comparison-id';
 import { isSupportedActivityFileBaseExtension } from '@shared/activity-file-formats';
 import { environment } from '../../environments/environment';
+import { decompressGzipForHash, hasGzipMagic, sha256Hex } from '../helpers/file-content-hash.helper';
 import { AppCheckReadinessService } from './app-check-readiness.service';
 import { AppEventService, EventQueryCursor } from './app.event.service';
 
@@ -101,20 +102,6 @@ function resolveExtensionFromFilename(filename: string): string {
     return `${parts[parts.length - 2]}.gz`;
   }
   return last;
-}
-
-function hasGzipMagic(bytes: Uint8Array): boolean {
-  return bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
-}
-
-function concatenateUint8ArrayChunks(chunks: Uint8Array[], totalLength: number): Uint8Array {
-  const result = new Uint8Array(totalLength);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return result;
 }
 
 function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
@@ -344,7 +331,7 @@ export class AppToolsComparisonService {
         return null;
       }
 
-      const contentHash = await this.sha256Hex(buildToolComparisonContentHashParts(
+      const contentHash = await sha256Hex(buildToolComparisonContentHashParts(
         getToolComparisonBaseExtension(file.extension),
         payloadForHash,
       ));
@@ -354,7 +341,7 @@ export class AppToolsComparisonService {
       contentHashes.push(contentHash);
     }
 
-    return this.sha256Hex(buildToolComparisonEventIDHashParts(userID, contentHashes));
+    return sha256Hex(buildToolComparisonEventIDHashParts(userID, contentHashes));
   }
 
   private async resolvePayloadForComparisonHash(
@@ -366,72 +353,10 @@ export class AppToolsComparisonService {
       return null;
     }
     if (file.extension.toLowerCase().endsWith('.gz') || hasGzipMagic(bytes)) {
-      return this.decompressGzipForComparisonHash(bytes, maxPayloadForHashBytes);
+      return decompressGzipForHash(bytes, maxPayloadForHashBytes);
     }
 
     return bytes;
-  }
-
-  private async decompressGzipForComparisonHash(
-    bytes: Uint8Array,
-    maxPayloadForHashBytes: number,
-  ): Promise<Uint8Array | null> {
-    if (typeof globalThis.DecompressionStream !== 'function' || typeof globalThis.ReadableStream !== 'function') {
-      return null;
-    }
-
-    try {
-      const compressedStream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(bytes);
-          controller.close();
-        },
-      });
-      const gzipStream = new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>;
-      const stream = compressedStream.pipeThrough(gzipStream);
-      const reader = stream.getReader();
-      const chunks: Uint8Array[] = [];
-      let totalLength = 0;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          break;
-        }
-        totalLength += value.byteLength;
-        if (totalLength > maxPayloadForHashBytes) {
-          await reader.cancel().catch(() => undefined);
-          return null;
-        }
-        chunks.push(value);
-      }
-
-      return concatenateUint8ArrayChunks(chunks, totalLength);
-    } catch {
-      return null;
-    }
-  }
-
-  private async sha256Hex(parts: ReadonlyArray<string | Uint8Array>): Promise<string | null> {
-    const subtle = globalThis.crypto?.subtle;
-    if (!subtle) {
-      return null;
-    }
-
-    const textEncoder = new TextEncoder();
-    const encodedParts = parts.map(part => typeof part === 'string' ? textEncoder.encode(part) : part);
-    const totalLength = encodedParts.reduce((sum, part) => sum + part.byteLength, 0);
-    const combined = new Uint8Array(totalLength);
-    let offset = 0;
-    for (const part of encodedParts) {
-      combined.set(part, offset);
-      offset += part.byteLength;
-    }
-
-    const digest = await subtle.digest('SHA-256', combined);
-    return Array.from(new Uint8Array(digest))
-      .map(byte => byte.toString(16).padStart(2, '0'))
-      .join('');
   }
 
   private resolveFunctionUrl(region: string, functionName: string, projectID: string): string {

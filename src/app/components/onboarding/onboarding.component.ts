@@ -1,3 +1,4 @@
+import { AnalyzeSetupService, analyzeVariant } from '../../services/analyze-setup.service';
 import { Component, DestroyRef, ElementRef, Injector, Input, OnChanges, OnInit, SimpleChanges, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -88,6 +89,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
     private route = inject(ActivatedRoute);
     private _formBuilder = inject(FormBuilder);
     private logger = inject(LoggerService);
+    private readonly analyzeSetup = inject(AnalyzeSetupService);
     private analyticsService = inject(AppAnalyticsService);
     private destroyRef = inject(DestroyRef);
     private readonly completionQueryParams = toSignal(
@@ -121,7 +123,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
     readonly needsSyncPlan = computed(() => this.completionTarget().syncSetup && !this.hasProMembership());
     readonly continueLabel = computed(() => this.needsSyncPlan() ? 'Choose a Pro plan'
         : this.needsAnalysisPlan() ? 'Choose a plan'
-        : this.isCompareFlow() ? (this.hasPaidMembership() ? 'Open Compare' : 'Continue free')
+        : this.isCompareFlow() ? 'Open comparison tool'
             : 'Continue to ' + this.completionTarget().label);
 
     get completionPath(): string { return this.completionTarget().path; }
@@ -365,6 +367,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
         this.errorMessage.set('');
         this.haptics.selection();
         const user = Object.assign(Object.create(Object.getPrototypeOf(this.user)), this.user) as AppUserInterface;
+        const firstSetup = !user.onboardingCompleted;
         const submittedValues: Partial<AppUserInterface> = {};
         this.policies.forEach(policy => {
             if (!policy.formControlName) return;
@@ -385,7 +388,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
                 (this.user as AppUserInterface)[key] === value) ? null : { uid: user.uid, values: submittedValues };
             this.user = Object.assign(Object.create(Object.getPrototypeOf(this.user)), this.user, submittedValues);
             this.termsFormGroup.markAsPristine();
-            const navigated = await this.navigateAfterOnboarding(true, true, submittedValues);
+            const navigated = await this.navigateAfterOnboarding(true, true, submittedValues, firstSetup);
             if (!navigated) throw new Error('Account setup saved but navigation was cancelled.');
             if (this.authService.currentUser?.uid === user.uid) this.haptics.success();
         } catch (error) {
@@ -452,7 +455,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
     }
 
     private async navigateAfterOnboarding(waitForSavedProfile = false, recordCompletion = false,
-        submittedConsent?: Partial<AppUserInterface>): Promise<boolean> {
+        submittedConsent?: Partial<AppUserInterface>, firstSetup = recordCompletion): Promise<boolean> {
         const uid = this.user.uid;
         const flow = this.trackingFlow();
         let failureStage: 'profile' | 'navigation' = 'profile';
@@ -503,6 +506,10 @@ export class OnboardingComponent implements OnInit, OnChanges {
                 // Retry the bounded choice only after the saved profile has established consent.
                 // No events are queued or transmitted for people who decline analytics.
                 this.trackSelection();
+
+                if (firstSetup && this.needsAnalysisPlan() && this.analyzeSetup.begin(uid)) {
+                    this.analyticsService.logAnalyzeSetup(uid, `onboarding_analyze_${analyzeVariant(uid)}`);
+                }
                 this.analyticsService.logOnboardingFlow(flow, 'consent_saved', { destination });
                 this.analyticsService.logEvent('onboarding_step', { step_index: 1, step_label: 'Legal consent',
                     onboarding_goal: flow, destination });

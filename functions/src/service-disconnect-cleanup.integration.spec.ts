@@ -20,6 +20,7 @@ import * as connectionMeta from './service-connection-meta';
 import { getTokenData } from './tokens';
 import { deauthorizeServiceForUser, getServiceOAuth2CodeRedirectAndSaveStateToUser, retryInterruptedExplicitDisconnects } from './OAuth2';
 import { getServiceTokenRootDocumentRef } from './service-token-store';
+import { buildSuuntoHealthWebhookAccountBinding, getSuuntoHealthWebhookAccountBindingRef } from './suunto/health-webhook-binding';
 import { clearServiceDisconnectPending } from './service-disconnect-pending';
 import { cleanupServiceDisconnectTasksForUser, processServiceDisconnectCleanup, retryServiceDisconnectCleanup, SERVICE_DISCONNECT_CLEANUP_COLLECTION } from './service-disconnect-cleanup';
 import { processSleepSyncQueueItem } from './sleep/queue';
@@ -231,16 +232,46 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
     expect((await taskRef.get()).exists).toBe(false);
   });
 
-  it.each([false, true])('skips shared provider-only rows and other owners without blocking owned cleanup (deleting: %s)', async deleting => {
+  it.each([false, true])('revokes Suunto once and removes only the original duplicate credential (reconnected: %s)', async reconnect => {
+    const otherUID = `other-${uid}`;
+    const otherRoot = getServiceTokenRootDocumentRef(otherUID, service);
+    const otherToken = otherRoot.collection('tokens').doc(providerID);
+    const binding = getSuuntoHealthWebhookAccountBindingRef(db, providerID, otherUID);
+
+    async function connect(generation: string) {
+      const batch = db.batch();
+      batch.set(otherRoot, { activeOAuthCredentialGeneration: generation });
+      batch.set(otherToken, { serviceName: service, userName: providerID, tokenCredentialGeneration: generation });
+      batch.set(binding, buildSuuntoHealthWebhookAccountBinding(otherUID, providerID, generation, 'oauth_callback'));
+      await batch.commit();
+    }
+
+    await connect('original');
+
+    const revoke = vi.spyOn(providerRequests, 'get').mockClear().mockImplementationOnce(async () => {
+      if (reconnect) await connect('replacement');
+
+      return {};
+    });
+
+    await deauthorizeServiceForUser(uid, service);
+
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect((await token().get()).exists).toBe(false);
+    expect((await otherToken.get()).exists).toBe(reconnect);
+    expect((await binding.get()).exists).toBe(reconnect);
+  });
+
+  it.each([false, true])('protects a new owner and shared provider-only rows during deferred cleanup (deleting: %s)', async deleting => {
     const shared = queue().doc(`a-${uid}`);
     const other = queue().doc(`b-${uid}`);
     const owned = queue().doc(`c-${uid}`);
     await shared.set({ userName: providerID });
     await other.set({ userName: providerID, firebaseUserID: 'other-test-user' });
     await owned.set({ userName: providerID, firebaseUserID: uid });
+    await deauthorizeServiceForUser(uid, service);
     await getServiceTokenRootDocumentRef(`other-${uid}`, service).collection('tokens').doc(providerID)
       .set({ userName: providerID, serviceName: service });
-    await deauthorizeServiceForUser(uid, service);
     const ref = (await tasks().get()).docs[0].ref;
     if (deleting) {
       await db.doc(`userDeletionTombstones/${uid}`).set({ requestedAt: Date.now() });

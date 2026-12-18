@@ -394,6 +394,21 @@ describe('generateDayWorkout callable', () => {
     expect(options.system).toContain('Above-range HRV is informational');
     expect(options.system).toContain('Do not reduce workout intensity or recommend rest solely because HRV is higher');
   });
+  it('distinguishes load metrics from current recovery in the event advice request', async () => {
+    const { generate } = mockSdkOutputs(JSON.stringify({ kind: 'event-advice', rationale: 'Follow your practiced routine.' }));
+    const context = await dependencies().context('owner', request, new Date());
+
+    try {
+      await generateDayWorkoutSuggestion(request, { ...context, adviceOnly: true });
+
+      for (const instruction of ['Negative Form means recent load is higher than longer-term load',
+        'even a falling ramp can coincide with negative Form',
+        'A load-only snapshot cannot establish whether the athlete is rested or fatigued',
+        'say that current recovery is uncertain']) {
+        expect(generate).toHaveBeenCalledWith(expect.objectContaining({ system: expect.stringContaining(instruction) }));
+      }
+    } finally { generate.mockReset(); }
+  });
   it('instructs generation to use automatic recovery evidence without treating missing or future signals as known', () => {
     for (const signal of ['freshness (Form)', 'ramp rate', 'sleep duration/quality', 'HRV personalRange',
       'overnightHeartRate', 'readiness score/confidence', 'activities already completed today']) {
@@ -403,6 +418,8 @@ describe('generateDayWorkout callable', () => {
     expect(DAY_WORKOUT_SYSTEM).toContain('never assume higher is always better');
     expect(DAY_WORKOUT_SYSTEM).toContain('Above-range HRV is informational');
     expect(DAY_WORKOUT_SYSTEM).toContain('Do not reduce workout intensity or recommend rest solely because HRV is higher');
+    expect(DAY_WORKOUT_SYSTEM).toContain('explicitly describe it as informational in a separate sentence');
+    expect(DAY_WORKOUT_SYSTEM).toContain('leave the actual duration and any typical-session figures to the server');
     expect(DAY_WORKOUT_SYSTEM).toContain('The seven-day ramp is the change in chronic training load (CTL) over a week');
     expect(DAY_WORKOUT_SYSTEM).toContain('A negative ramp alone is not evidence of recent fatigue and must never justify a recovery workout or rest');
     expect(DAY_WORKOUT_SYSTEM).toContain('If evidence.daily.recentLoad is present');
@@ -669,4 +686,58 @@ it('sends Auto without a numeric budget or timing anchor and constrains its endu
     const schema = JSON.stringify(options.output.jsonSchema);
     expect(schema).toContain('"time"'); expect(schema).not.toContain('"manual"'); expect(schema).not.toContain('"distance"');
   } finally { mock.mockReset(); }
+});
+
+it('gives a strict timed workout its numeric cap and retries with the expanded overage', async () => {
+  const strictRequest = { ...request, controls: { ...request.controls, minutes: 20, timing: 'strict' as const } };
+
+  const timed = (seconds: number) => JSON.stringify({
+    kind: 'workout', title: 'Easy run', rationale: 'Keep an easy effort.',
+    structure: { version: 1, sport: strictRequest.controls.sport, nodes: [
+      { kind: 'repeat', id: 'group', count: 2, steps: [
+        { kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds }, targets: [] },
+      ] },
+    ] },
+  });
+
+  const { generate, provider } = mockSdkOutputs(timed(750), timed(600));
+  const deps = dependencies();
+  deps.generate = generateDayWorkoutSuggestion;
+
+  try {
+    const result = await runGenerateDayWorkout(strictRequest, auth, deps);
+    // SAFETY: this mock receives the prompt and decoder supplied by generateDayWorkoutSuggestion.
+    const [first, retry] = generate.mock.calls.map(([options]) => options as { prompt: string; output: { jsonSchema: object } });
+    expect(JSON.parse(first.prompt).strictTiming.maximumTotalSeconds).toBe(1200);
+    expect(JSON.stringify(first.output.jsonSchema)).not.toContain('"distance"');
+    expect(JSON.parse(retry.prompt).correction).toContain('1500 seconds with repeats expanded');
+    expect(JSON.parse(retry.prompt).correction).toContain('1200 seconds');
+    expect(result.kind).toBe('workout');
+    expect(provider).toHaveBeenCalledTimes(2);
+  } finally { generate.mockReset(); }
+});
+
+it.each([
+  [null, 'Usual duration is unknown for this sport.'],
+  [{ source: 'weekday', typicalDurationSeconds: 2400 }, 'Recorded sessions on this weekday typically last 40 min.'],
+])('grounds Auto timing in the recipe and recorded routine (%j)', async (durationBaseline, expected) => {
+  const deps = dependencies();
+  const autoRequest = { ...request, controls: defaultDayWorkoutControls('2026-10-28', 'UTC') };
+  vi.mocked(deps.context).mockResolvedValue({
+    evidence: { daily: { trainingRoutine: { durationBaseline } } },
+    usedContext: [], missingContext: [], previousStrength: [], references: [],
+  });
+  vi.mocked(deps.generate).mockResolvedValue({
+    kind: 'workout', title: 'Easy run',
+    rationale: 'Keep an easy effort. HRV above its usual range is informational. This workout is 30 minutes based on your typical routine.',
+    structure: { version: 1, sport: autoRequest.controls.sport, nodes: [
+      { kind: 'repeat', id: 'group', count: 2, steps: [
+        { kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds: 1500 }, targets: [] },
+      ] },
+    ] },
+  });
+
+  const result = await runGenerateDayWorkout(autoRequest, auth, deps);
+
+  expect(result.rationale).toBe(`Keep an easy effort. HRV above its usual range is informational. Planned duration is 50 min. ${expected}`);
 });

@@ -396,12 +396,20 @@ async function persistProcessingMetadata(userID: string, eventID: string, source
   );
 }
 
-async function persistManualUploadOrigin(userID: string, eventID: string, sourceWrite: TrainingLoadSourceWrite): Promise<void> {
+async function persistManualUploadOrigin(
+  userID: string,
+  eventID: string,
+  sourceWrite: TrainingLoadSourceWrite,
+  attemptHeader: string | undefined,
+): Promise<void> {
+  // The event ID is stable across uploads. Clear the previous attempt on legacy requests, too.
+  const attemptId = attemptHeader && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptHeader)
+    ? attemptHeader : null;
   await setEventDocumentIfUserActive(
     userID,
     'activity_upload_origin_metadata',
     admin.firestore().doc(`users/${userID}/events/${eventID}/metaData/manualUploadOrigin`),
-    { kind: 'manualUpload', version: 1 },
+    { kind: 'manualUpload', version: 1, attemptId },
     { merge: true },
     undefined,
     sourceWrite.assertCurrent,
@@ -526,7 +534,7 @@ export const uploadActivity = onRequest({
     const writer = new EventWriter(getFirestoreAdapter(userID, sourceWrite), getStorageAdapter(userID));
     await writer.writeAllEventData(userID, event, originalFile);
     await persistProcessingMetadata(userID, eventID, sourceWrite);
-    await persistManualUploadOrigin(userID, eventID, sourceWrite);
+    await persistManualUploadOrigin(userID, eventID, sourceWrite, request.header('X-Upload-Attempt-Id'));
 
     response.status(200).json({
       eventId: eventID,

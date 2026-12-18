@@ -1,0 +1,33 @@
+<section aria-live="polite">
+  @if (!current()) {
+    <p>Checking for activities…</p>
+  } @else if (current().failed) {
+    <p>We couldn’t load your activities.</p>
+    <button mat-button type="button" (click)="retry()">Try again</button>
+  } @else if (activities().length) {
+    <h2>Latest activities</h2>
+    <p>{{ importNotice() || 'Open a workout now. More can arrive in the background.' }}</p>
+    @for (activity of activities(); track activity.id) {
+      <app-calendar-activity-row [activity]="activity" />
+    }
+  } @else if (importNotice()) {
+    <h2>Garmin permissions</h2>
+    <p>{{ importNotice() }}</p>
+  } @else {
+    <h2>Waiting for your first activity</h2>
+    <p>{{ includeHistory() ? 'You can leave this page. Workouts will appear as your service sends them.' :
+      'Your next workout will appear here after you sync it with your service.' }}</p>
+  }
+</section>
+<ng-content />
+@if (current() && !current().failed && !activities().length) {
+  <button mat-stroked-button type="button" [attr.aria-expanded]="showSample()"
+    (click)="haptics.selection(); showSample.set(!showSample())">
+    {{ showSample() ? 'Hide sample workout' : 'Explore a sample workout' }}
+  </button>
+  @if (showSample()) {
+    <h2>Sample workout</h2>
+    <p>Explore the example charts while you wait. This sample won’t appear in your activities.</p>
+    <app-public-feature-preview previewKey="workout-analysis" />
+  }
+}

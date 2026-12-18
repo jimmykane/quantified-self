@@ -76,6 +76,17 @@ describe('AppAnalyticsService', () => {
         (environment as any).forceAnalyticsCollection = false;
     });
 
+    it('uses the existing collection gate and sends only the comparison sample stage', () => {
+        service.logToolCompareSample('open');
+        expect(logEvent).not.toHaveBeenCalled();
+        environment.forceAnalyticsCollection = true;
+        userSubject.next(null);
+        service.logToolCompareSample('open');
+        service.logToolCompareSample('rendered');
+        expect(logEvent).toHaveBeenNthCalledWith(1, {}, 'tool_compare_sample', { stage: 'open' });
+        expect(logEvent).toHaveBeenNthCalledWith(2, {}, 'tool_compare_sample', { stage: 'rendered' });
+    });
+
     it('records guide interactions only for the current consenting user', () => {
         mockAuthService.currentUser = { uid: 'owner' };
         expect(service.logMcpGuideAction('mcp_guide_setup_clicked')).toBe(false);
@@ -86,6 +97,19 @@ describe('AppAnalyticsService', () => {
         mockAuthService.currentUser = { uid: 'other' };
         expect(service.logMcpGuideAction('mcp_question_copied', 'race')).toBe(false);
         expect(logEvent).toHaveBeenCalledTimes(2);
+    });
+
+    it('measures Analyze milestones only for the consenting owner, without new identifiers', () => {
+        mockAuthService.currentUser = { uid: 'owner' };
+        userSubject.next(Object.assign(new User('owner'), { acceptedTrackingPolicy: false }));
+        expect(service.logAnalyzeSetup('owner', 'onboarding_offer_viewed')).toBe(false);
+        userSubject.next(Object.assign(new User('owner'), { acceptedTrackingPolicy: true }));
+        expect(service.logAnalyzeSetup('owner', 'onboarding_analyze_plan_first')).toBe(true);
+        expect(service.logAnalyzeSetup('other', 'first_workout_available')).toBe(false);
+        mockAuthService.currentUser = { uid: 'other' };
+        expect(service.logAnalyzeSetup('owner', 'first_workout_available')).toBe(false);
+        expect(logEvent).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(vi.mocked(logEvent).mock.calls[0].slice(1))).not.toContain('owner');
     });
 
     it('requires saved consent and a matching live identity for owned result views', () => {

@@ -87,15 +87,20 @@ function destinationGuide(
 export const STRAVA_IMPORT_GUIDE_PAGES = {
   importStravaToSuunto: destinationGuide('importStravaToSuunto', 'Suunto', 'suunto', 'Check that the receiving Suunto account is correct before confirming.'),
   importStravaToWahoo: destinationGuide('importStravaToWahoo', 'Wahoo', 'wahoo', 'Wahoo may continue processing after it accepts an upload.'),
-  importStravaToCoros: destinationGuide('importStravaToCoros', 'COROS', 'coros', 'COROS may continue processing after it accepts an upload; some sports can be mapped to a supported destination type, as shown in the review.'),
+  importStravaToCoros: {
+    ...destinationGuide('importStravaToCoros', 'COROS', 'coros', 'COROS may continue processing after accepting a file. Check the workout date and sport in COROS. Review any sport changes shown before sending the rest of the batch.'),
+    title: 'Strava to COROS: Transfer FIT Files and Activity History',
+    description: 'Export your Strava workouts and send FIT or FIT.gz files to COROS with Quantified Self Pro. Check which files qualify and verify each transfer.',
+    intro: 'For one run, choose Export Original on Strava. For a full history, unzip your account download first. In Quantified Self Pro, connect COROS and try one FIT or FIT.gz file under Send activities → Local files. GPX and TCX files cannot be sent this way.',
+  },
   importStravaToGarmin: {
     key: 'importStravaToGarmin',
     path: PUBLIC_GUIDE_PATHS.importStravaToGarmin,
     eyebrow: 'Strava to Garmin',
-    title: 'Strava to Garmin Connect: Import Your Activity Files',
-    description: 'Export individual Strava activities and import supported FIT, TCX or GPX files on Garmin Connect. Optionally keep a copy in Quantified Self for analysis.',
+    title: 'Strava to Garmin Connect: Import FIT, TCX or GPX Files',
+    description: 'Move a workout from Strava to Garmin Connect for free. Find Export Original, import the file on the web and fix common GPX, ZIP and duplicate errors.',
     h1: 'How to transfer Strava activities to Garmin Connect',
-    intro: 'Export your workouts from Strava, then import the extracted activity files on Garmin Connect’s website. You can also upload a copy to Quantified Self for analysis.',
+    intro: 'On the Strava website, open your workout and choose Export Original. In Garmin Connect on the web, choose Import Data and select the FIT, TCX or timestamped GPX file.',
     accessNote: 'Garmin activity import happens on Garmin Connect. Quantified Self does not send completed activities to Garmin, so you do not need QS Pro or a QS Garmin connection for this transfer.',
     chips: ['Strava account export', 'Garmin file import', 'FIT, TCX or GPX'],
     actions: [
@@ -106,10 +111,10 @@ export const STRAVA_IMPORT_GUIDE_PAGES = {
       {
         eyebrow: '1 · Export from Strava',
         title: 'Export the recordings you want to move',
-        copy: 'Garmin advises exporting Strava activities individually for manual import. Quantified Self has no Strava connection and cannot send completed activities to Garmin.',
+        copy: 'Start with one workout you can identify by date and distance. For example, if Sunday’s ride downloads as ride.fit.gz, decompress it to ride.fit before importing.',
         items: [
           { icon: 'download', title: 'Export each selected activity', copy: 'On Strava’s website, open your own activity, select its three-dot menu and choose Export Original. Keep the downloaded recording and repeat for the other workouts you want to move.' },
-          { icon: 'folder_open', title: 'Keep an account backup if needed', copy: 'Strava’s Settings → My Account → Download your account lets you request a bulk archive by email. You can extract supported recordings for your QS archive, but do not assume every bulk-export file will work in Garmin Connect. Follow Garmin’s individual-export guidance for this transfer.' },
+          { icon: 'folder_open', title: 'Keep an account backup if needed', copy: 'Strava’s Settings → My Account → Download your account lets you request a bulk archive by email. Keep a copy of the archive and extract the recordings you want to use.' },
         ],
       },
       {
@@ -132,13 +137,13 @@ export const STRAVA_IMPORT_GUIDE_PAGES = {
     ],
     faqItems: [
       { question: 'Can QS send my Strava workouts to Garmin?', answer: 'No. QS sends completed activities to Suunto, Wahoo and COROS, not Garmin. For Garmin, import the files directly on Garmin Connect. Connecting Garmin to QS does not create an activity-upload destination.' },
-      { question: 'Can I use the entire Strava export?', answer: 'Garmin advises exporting Strava activities individually for manual import. Use Export Original from each activity on Strava’s website. A bulk archive can serve as a backup or source of recordings for QS, but compatibility with Garmin is not guaranteed. Do not upload the full account ZIP or activities.csv to Garmin.' },
+      { question: 'Can I use the entire Strava export?', answer: 'Unzip the archive first. Choose an individual recording in a supported format. Garmin Connect cannot import the full account ZIP or activities.csv as an activity.' },
+      { question: 'Why did Garmin Connect reject my file?', answer: 'Check the activity date in Garmin Connect for a duplicate. If a GPX file contains only a route with no timestamps, go back to the recorded activity in Strava and try Export Original. Check the file limits in Garmin’s import instructions below.' },
       { question: 'Will Strava features and Garmin training metrics match?', answer: 'Do not expect Strava comments, kudos, segments or photos to transfer with a workout file. Garmin controls which recorded fields and training metrics it accepts or calculates. A successful file import does not guarantee every Garmin device-specific metric.' },
     ],
     sources: [
       STRAVA_EXPORT_HELP,
       { label: 'Garmin: import activity files', url: 'https://support.garmin.com/en-GB/?faq=Ht3ZP52Kju075uKvqTqu99' },
-      { label: 'Garmin: Strava export guidance', url: 'https://support.garmin.com/en-GB/?faq=Zo1qlMlLJg9AqhY8fvV5IA' },
       { label: 'Garmin: fix an activity import', url: 'https://support.garmin.com/en-GB/?faq=j3epr66mmJ0V26Yq0SO6IA' },
     ],
     closingTitle: 'Keep your recordings useful across services',

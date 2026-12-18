@@ -12,7 +12,7 @@ import { APP_STORAGE } from './storage/app.storage.token';
 
 import { environment } from '../../environments/environment';
 
-export type ToolCompareEntrySource = 'side_nav' | 'tools_hub_hero' | 'tools_hub_card';
+export type ToolCompareEntrySource = 'side_nav' | 'tools_hub_hero' | 'tools_hub_card' | 'home_comparison';
 export type ToolCompareDestination = 'compare' | 'saved';
 export type ToolCompareView = 'new' | 'saved';
 export type ToolCompareSignInSource = 'guest_cta' | 'guest_create' | 'saved_action';
@@ -223,6 +223,13 @@ export class AppAnalyticsService {
         return this.logEvent(event, question ? { question_id: question } : undefined);
     }
 
+    logAnalyzeSetup(owner: string, event: 'onboarding_analyze_provider_first' | 'onboarding_analyze_plan_first'
+        | 'onboarding_offer_viewed' | 'first_workout_available' | 'onboarding_checkout_returned'
+        | 'onboarding_access_pending' | 'onboarding_connect_failed' | 'onboarding_setup_skipped' | 'onboarding_analyze_resumed'): boolean {
+        return !!owner && owner === this.consentingOwner && owner === this.authService.currentUser?.uid
+            && this.logEvent(event);
+    }
+
     logOwnedResultView(owner: string, event: 'recorded_workout_opened' | 'comparison_result_opened'): boolean {
         return !!owner && owner === this.consentingOwner && owner === this.authService.currentUser?.uid
             && this.logEvent(event);
@@ -382,6 +389,10 @@ export class AppAnalyticsService {
             view,
             signed_in: signedIn,
         }));
+    }
+
+    logToolCompareSample(stage: 'open' | 'rendered'): void {
+        this.logEvent('tool_compare_sample', { stage });
     }
 
     logToolCompareEntry(source: ToolCompareEntrySource, signedIn?: boolean): void {

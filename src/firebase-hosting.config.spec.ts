@@ -411,8 +411,8 @@ describe('Firebase Hosting configuration', () => {
     // Activity Help explains automatic display of the sole recorded intensity metric (2026-11-22).
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
-    // The Updates bell shows release notes and app updates. Device controls are in Settings.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-15');
+    // Getting Started covers guided Connections and Compare.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-17');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -542,7 +542,7 @@ describe('Firebase Hosting configuration', () => {
   });
 
   it('records the GPX comparison copy update in sitemap', () => {
-    expect(sitemapLastmodForUrl(`${siteOrigin}/tools/compare`)).toBe('2026-11-20');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/tools/compare`)).toBe('2026-12-17');
   });
 
   it('records the route-delivery feature launch and the newer guide setup fix in sitemap', () => {
@@ -580,15 +580,15 @@ describe('Firebase Hosting configuration', () => {
     // Final inactivity reminder retains the original deletion deadline (2026-11-18).
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
-    // The Updates bell shows release notes and app updates. Device controls are in Settings.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-15');
+    // Getting Started covers guided Connections and Compare.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-17');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
     // The hero preview now names the charts: Training load and recovery (2026-11-10).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-06');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/health`)).toBe('2026-10-15');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/activity-calendar`)).toBe('2026-11-12');
@@ -599,30 +599,31 @@ describe('Firebase Hosting configuration', () => {
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/ai-insights`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/mcp-server`)).toBe('2026-11-26');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations`)).toBe('2026-09-02');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/garmin`)).toBe('2026-11-26');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/suunto`)).toBe('2026-10-13');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/garmin`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/suunto`)).toBe('2026-12-17');
     // COROS and Help describe eligible Ice Skating-to-Generic copies without requiring GPS.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/coros`)).toBe('2026-12-04');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/wahoo`)).toBe('2026-10-24');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/coros`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/wahoo`)).toBe('2026-12-17');
     // The overview links directly to the GPX and FIT comparison tool.
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/workout-data-comparison`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/supported-activities`)).toBe('2026-10-17');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides`)).toBe('2026-11-26');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/compare-garmin-suunto-gps`)).toBe('2026-12-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/garmin-data-chatgpt`)).toBe('2026-11-26');
     // Strava guide review clarifies destination-specific setup, local/saved sends and Garmin’s individual-export guidance.
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/strava-to-suunto`)).toBe('2026-11-01');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/strava-to-garmin`)).toBe('2026-11-01');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/strava-to-garmin`)).toBe('2026-12-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/strava-to-wahoo`)).toBe('2026-11-01');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/strava-to-coros`)).toBe('2026-11-01');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/strava-to-coros`)).toBe('2026-12-17');
     // History wording separates request acceptance from delivery without a duration estimate.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/sync-garmin-to-suunto`)).toBe('2026-11-16');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/sync-garmin-to-wahoo`)).toBe('2026-11-03');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/sync-garmin-to-suunto`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/sync-garmin-to-wahoo`)).toBe('2026-12-17');
     // COROS guide clarifies the history limit and keeps its setup tab through signup.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/sync-coros-to-suunto`)).toBe('2026-10-25');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/import-activities-to-suunto`)).toBe('2026-10-24');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/sync-coros-to-suunto`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/import-activities-to-suunto`)).toBe('2026-12-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/import-activities-to-wahoo`)).toBe('2026-11-03');
     // Wahoo-to-Suunto distinguishes delivery paths and preserves setup context through sign-in/onboarding.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/sync-wahoo-to-suunto`)).toBe('2026-11-12');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/sync-wahoo-to-suunto`)).toBe('2026-12-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/centralize-garmin-suunto-coros-workout-data`)).toBe('2026-07-21');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/training-analysis`)).toBe('2026-11-12');
     // Discovery links use fragments of the existing public feature URL. The signed-in enrollment
@@ -679,8 +680,8 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Settings help covers immediate theme saves and editing while the shared progress bar runs.
     // Help describes Android workspace navigation and Activity sharing.
-    // The Updates bell shows release notes and app updates. Device controls are in Settings.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-15');
+    // Getting Started covers guided Connections and Compare.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');
     // Retention copy identifies protected paid access without naming plans.

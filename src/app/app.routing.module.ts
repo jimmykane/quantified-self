@@ -21,9 +21,9 @@ import {
   PUBLIC_GUIDE_PATHS,
 } from './components/public-seo/public-seo-pages.paths';
 import type { PublicSeoPageKey } from './components/public-seo/public-seo-pages.paths';
-import { lazyPublicPricingJsonLdResolver } from './resolvers/lazy-route.resolver';
+import { lazyAnalyzeSetupResolver, lazyPublicPricingJsonLdResolver } from './resolvers/lazy-route.resolver';
 import { PublicLayoutComponent } from './components/public-layout/public-layout.component';
-import { HOME_SEO_DESCRIPTION, HOME_SEO_JSON_LD } from './shared/home-seo';
+import { HOME_SEO_DESCRIPTION, HOME_SEO_JSON_LD, HOME_SEO_TITLE } from './shared/home-seo';
 import { PUBLIC_ENTRY_REDIRECTS } from './shared/public-entry-redirects';
 
 const SEO_RESOLVED_KEYS = ['title', 'description', 'jsonLd'] as const;
@@ -186,6 +186,7 @@ const topLevelRoutes: Routes = [
   },
   {
     path: 'subscriptions',
+    resolve: { analyzeSetup: lazyAnalyzeSetupResolver },
     loadComponent: () => import('./components/pricing/pricing.component').then(m => m.PricingComponent),
     canMatch: [authGuard],
     data: {
@@ -195,6 +196,7 @@ const topLevelRoutes: Routes = [
   },
   {
     path: 'payment/success',
+    resolve: { analyzeSetup: lazyAnalyzeSetupResolver },
     loadComponent: () => import('./components/payment-success/payment-success.component').then(m => m.PaymentSuccessComponent),
     canMatch: [authGuard],
     data: { title: 'Payment Success' }
@@ -527,6 +529,12 @@ const topLevelRoutes: Routes = [
     },
   },
   {
+    path: PUBLIC_GUIDE_PATHS.compareGarminSuunto,
+    loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
+    resolve: publicSeoRouteData('compareGarminSuunto'),
+    data: { preload: true },
+  },
+  {
     path: PUBLIC_GUIDE_PATHS.garminChatgpt,
     loadComponent: () => import('./components/public-seo/garmin-chatgpt-guide.component').then(m => m.GarminChatgptGuideComponent),
     resolve: publicSeoRouteData('garminChatgpt'),
@@ -595,6 +603,7 @@ const topLevelRoutes: Routes = [
   },
   {
     path: 'payment/cancel',
+    resolve: { analyzeSetup: lazyAnalyzeSetupResolver },
     loadComponent: () => import('./components/payment-cancel/payment-cancel.component').then(m => m.PaymentCancelComponent),
     canMatch: [authGuard, onboardingGuard],
     data: { title: 'Payment Cancelled' }
@@ -613,6 +622,7 @@ const topLevelRoutes: Routes = [
   },
   {
     path: 'services',
+    resolve: { analyzeSetup: lazyAnalyzeSetupResolver },
     loadChildren: () => import('./modules/services.module').then(module => module.ServicesModule),
     data: { title: 'Services', preload: true },
     canMatch: [authGuard, onboardingGuard]
@@ -834,7 +844,7 @@ const topLevelRoutes: Routes = [
     path: '',
     loadComponent: () => import('./components/home/home.component').then(component => component.HomeComponent),
     data: {
-      title: 'Training Analysis & Workout Planning',
+      title: HOME_SEO_TITLE,
       description: HOME_SEO_DESCRIPTION,
       jsonLd: HOME_SEO_JSON_LD,
     },

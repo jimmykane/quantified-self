@@ -2,7 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { marked } from 'marked';
-import { COROS_INTEGRATION_PRERENDER_METADATA, GARMIN_CHATGPT_PRERENDER_METADATA, ACTIVITY_MAP_PRERENDER_METADATA, PRICING_PRERENDER_METADATA, RELEASES_PRERENDER_METADATA, TOOLS_COMPARE_PRERENDER_METADATA, TRAINING_PLANS_PRERENDER_METADATA } from './public-prerender-metadata.mjs';
+import {
+  ACTIVITY_MAP_PRERENDER_METADATA,
+  COROS_INTEGRATION_PRERENDER_METADATA,
+  GARMIN_CHATGPT_PRERENDER_METADATA,
+  HOME_PRERENDER_METADATA,
+  PRICING_PRERENDER_METADATA,
+  RELEASES_PRERENDER_METADATA,
+  GUIDE_PRERENDER_METADATA,
+  TOOLS_COMPARE_PRERENDER_METADATA,
+  TRAINING_PLANS_PRERENDER_METADATA,
+} from './public-prerender-metadata.mjs';
 
 const outputDirectory = path.resolve(process.argv[2] ?? 'dist/browser');
 const indexPath = path.join(outputDirectory, 'index.html');
@@ -375,6 +385,7 @@ function assertPrerenderedDocuments() {
 
     if (route === '/') {
       assertHomeFlowAnimations(documentRef);
+      assertPublicSnapshotMetadata(documentRef, route, HOME_PRERENDER_METADATA);
     }
 
     assertDocumentValue(route, 'title', documentRef.title);
@@ -421,6 +432,20 @@ function assertPrerenderedDocuments() {
         if (!showcase?.querySelector(`a[href="${TRAINING_PLANS_ROUTE}#${fragment}"]`) || showcase.closest('[data-nosnippet]')) {
           throw new Error(`Prerendered ${route} is missing its public catalog link to #${fragment}.`);
         }
+      }
+    }
+
+    const guideMetadata = GUIDE_PRERENDER_METADATA[route];
+
+    if (guideMetadata) {
+      assertPublicSnapshotMetadata(documentRef, route, guideMetadata);
+      const schema = JSON.parse(jsonLdScripts[0].textContent);
+      const steps = schema.mainEntity?.find(entity => entity['@type'] === 'HowTo')?.step;
+      const visibleSteps = documentRef.querySelectorAll('.how-to-list li');
+
+      if (!steps?.length || steps.length !== visibleSteps.length
+        || steps.some((step, index) => !visibleSteps[index].textContent.includes(step.text))) {
+        throw new Error('Prerendered guide steps differ from the HowTo schema on ' + route);
       }
     }
     if (route === '/guides/garmin-data-chatgpt') {
@@ -474,8 +499,13 @@ function assertPrerenderedDocuments() {
 }
 
 function assertPublicSnapshotMetadata(documentRef, route, metadata) {
+  const title = route === '/' ? metadata.title : `${metadata.title} - Quantified Self`;
   for (const [label, actual, expected] of [
-    ['title', documentRef.title, `${metadata.title} - Quantified Self`],
+    ['title', documentRef.title, title],
+    ['Open Graph title', documentRef.querySelector('meta[property="og:title"]')?.content, title],
+    ['Twitter title', documentRef.querySelector('meta[name="twitter:title"]')?.content, title],
+    ['Open Graph description', documentRef.querySelector('meta[property="og:description"]')?.content, metadata.description],
+    ['Twitter description', documentRef.querySelector('meta[name="twitter:description"]')?.content, metadata.description],
     ['description', documentRef.querySelector('meta[name="description"]')?.getAttribute('content'), metadata.description],
     ['H1', documentRef.querySelector('h1')?.textContent?.trim(), metadata.h1],
     ['canonical', documentRef.querySelector('link[rel="canonical"]')?.getAttribute('href'), `https://quantified-self.io${route}`],
@@ -550,20 +580,12 @@ function assertPricingDocument(documentRef) {
 }
 
 function assertToolsCompareDocument(documentRef) {
-  const expectedTitle = `${TOOLS_COMPARE_PRERENDER_METADATA.title} - Quantified Self`;
-  for (const [label, actual, expected] of [
-    ['title', documentRef.title, expectedTitle],
-    ['H1', documentRef.querySelector('h1')?.textContent?.trim(), TOOLS_COMPARE_PRERENDER_METADATA.h1],
-    ['canonical', documentRef.querySelector('link[rel="canonical"]')?.getAttribute('href'), 'https://quantified-self.io/tools/compare'],
-    ['description', documentRef.querySelector('meta[name="description"]')?.getAttribute('content'), TOOLS_COMPARE_PRERENDER_METADATA.description],
-    ['Open Graph title', documentRef.querySelector('meta[property="og:title"]')?.getAttribute('content'), expectedTitle],
-    ['Twitter title', documentRef.querySelector('meta[name="twitter:title"]')?.getAttribute('content'), expectedTitle],
-    ['Open Graph description', documentRef.querySelector('meta[property="og:description"]')?.getAttribute('content'), TOOLS_COMPARE_PRERENDER_METADATA.description],
-    ['Twitter description', documentRef.querySelector('meta[name="twitter:description"]')?.getAttribute('content'), TOOLS_COMPARE_PRERENDER_METADATA.description],
-  ]) {
-    if (actual !== expected) {
-      throw new Error(`Prerendered /tools/compare has unexpected ${label}.`);
-    }
+  assertPublicSnapshotMetadata(documentRef, '/tools/compare', TOOLS_COMPARE_PRERENDER_METADATA);
+
+  if (!documentRef.querySelector('a[href="/guides/compare-garmin-suunto-gps"]')
+    || !documentRef.querySelector('button[aria-controls="comparison-sample"][aria-expanded="false"]')
+    || documentRef.querySelector('app-reviewer-benchmark-preview')) {
+    throw new Error('Expected a crawlable comparison guide and a collapsed guest sample on /tools/compare.');
   }
   const pageText = documentRef.body.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   for (const copy of TOOLS_COMPARE_PRERENDER_METADATA.visibleCopy) {

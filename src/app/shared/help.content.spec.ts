@@ -121,7 +121,7 @@ describe('help.content', () => {
     expect(content).toContain('**Compare device recordings**');
     expect(content).toContain('**Take a quick tour**');
     expect(content).toContain('without the tour, watch setup, or pricing step');
-    expect(content).toContain('**Continue free**');
+    expect(content).toContain('**Open comparison tool**');
     expect(content).toContain('Your existing plan stays the same');
     expect(content).toContain('Opening a Saved comparisons link takes you back to that list after setup');
     expect(content).toContain('**Explore more of QS**');
@@ -133,7 +133,9 @@ describe('help.content', () => {
     expect(content).toContain('**Set up activity sync** expanded');
     expect(content).toContain('does not connect a service or enable delivery');
     expect(content).toContain('Your starting point is kept when you reload or return from checkout');
-    expect(content).toContain('**Continue with Starter**');
+    expect(content).toContain('**Upload a file for free**');
+    expect(content).toContain('**Check access again**');
+    expect(content).toContain('newest by workout start');
     expect(content).toContain('Connections shows the relevant Pro offer');
     expect(content).toContain('takes Starter members to Pro plan selection');
     expect(content).toContain('If you already have Pro access');
@@ -229,7 +231,7 @@ describe('help.content', () => {
     expect(content).toContain('Extract the account ZIP');
     expect(content).toContain('keep the destination tab selected through sign-in and required onboarding');
     expect(content).toContain('**Connections → your destination → Send past activities**');
-    expect(content).toContain('Garmin advises exporting Strava activities individually');
+    expect(content).toContain('choose **Export Original**. Decompress any .gz file first.');
     expect(content).toContain('GPX and TCX uploads can be analyzed in QS but are not converted to FIT');
     expect(content).toContain('QS does not send completed activities to Garmin');
   });
@@ -2279,9 +2281,9 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('Distance values in dashboards, event charts, activity chips, and CSV exports');
     expect(gettingStartedSection?.content).toContain('Dashboard **Action prompts**');
     expect(gettingStartedSection?.content).toContain('**Your units and preferences**');
-    expect(gettingStartedSection?.content).toContain('The card stays off membership and training plan pages');
+    expect(gettingStartedSection?.content).toContain('only on your own Dashboard');
     expect(gettingStartedSection?.content).toContain('**Keep defaults**');
-    expect(gettingStartedSection?.content).toContain('same optional review');
+    expect(gettingStartedSection?.content).toContain('whichever onboarding option you chose');
     expect(gettingStartedSection?.content).not.toContain('Keep current units');
     expect(gettingStartedSection?.content).toContain('preserves your weight and week-start choices');
     expect(gettingStartedSection?.content).toContain('before your first activity');
@@ -2535,6 +2537,8 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('[Workout File Analyzer](/features/fit-gpx-tcx-file-analyzer)');
     expect(gettingStartedSection?.content).toContain('[FIT and GPX Route Files](/features/fit-gpx-route-files)');
     expect(gettingStartedSection?.content).toContain('[File Comparison Tool](/tools/compare)');
+    expect(gettingStartedSection?.content).toContain('**Show sample comparison**');
+    expect(gettingStartedSection?.content).toContain('/guides/compare-garmin-suunto-gps');
     expect(gettingStartedSection?.content).toContain('**Complete account setup**');
     expect(gettingStartedSection?.content).toContain('accept the required policies before selecting files');
     expect(gettingStartedSection?.content).toContain('**Continue to Compare** finishes free account setup');
@@ -2856,7 +2860,7 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('Bulk sends upload routes one at a time');
     expect(serviceConnectionsSection?.content).toContain('Garmin to Suunto activity sync requires');
     expect(serviceConnectionsSection?.content).toContain('allow Activity Export in Garmin');
-    expect(serviceConnectionsSection?.content).toContain('open **Send past activities** under the destination service in Services');
+    expect(serviceConnectionsSection?.content).toContain('open **Send past activities** under the destination in **Connections**');
     expect(serviceConnectionsSection?.content).toContain('Only retained FIT files are eligible');
     expect(serviceConnectionsSection?.content).toContain('Preview checks saved activities in batches');
     expect(serviceConnectionsSection?.content).toContain('**Send** becomes available after the full preview finishes');
@@ -2967,7 +2971,7 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('cycling-family routes use bike');
     expect(serviceConnectionsSection?.content).toContain('exact-file and semantic FIT fingerprints');
     expect(serviceConnectionsSection?.content).toContain('expire after about 120 days');
-    expect(serviceConnectionsSection?.content).toContain('**Activity sync settings → To Suunto** under COROS in **Connections**');
+    expect(serviceConnectionsSection?.content).toContain('**Set up automatic sending → To Suunto** under COROS in **Connections**');
     expect(serviceConnectionsSection?.content).toContain('Automatic sync runs only for newly imported COROS activities');
     expect(serviceConnectionsSection?.content).toContain('**Send past activities** is available under the Suunto or Wahoo destination card');
     expect(serviceConnectionsSection?.content).toContain('send past activities while automatic activity sync is off');

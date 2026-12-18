@@ -7,12 +7,13 @@ import type { PublicSeoPageKey } from './public-seo-pages.paths';
 import type { PublicFeaturePreviewKey } from './public-feature-preview.types';
 import { STRAVA_IMPORT_GUIDE_PAGES } from './strava-import-guides.content';
 import { WAHOO_GARMIN_GUIDE_CONTENT } from './wahoo-garmin-guide.content';
+import { GARMIN_SUUNTO_COMPARISON_GUIDE } from './garmin-suunto-comparison-guide.content';
 import { GARMIN_CHATGPT_GUIDE } from './garmin-chatgpt-guide.content';
 import { HEALTH_FEATURE_CONTENT } from './health-feature.content';
 import { PUBLIC_CATALOG_FRAGMENT, PUBLIC_TRAINING_PLANS, publicPlanFragment } from './public-training-catalog.content';
 import { TRAINING_PLANS_PAGE_SECTIONS, TRAINING_PLANS_SEO_CONTENT } from './training-plans-page.content';
 import { WORKOUT_GENERATION_SECTION } from './workout-generation.content';
-import { COROS_SETUP_QUERY_PARAMS, WAHOO_SETUP_QUERY_PARAMS } from '../../helpers/service-setup-redirect.helper';
+import { COROS_SETUP_QUERY_PARAMS, SUUNTO_SETUP_QUERY_PARAMS, WAHOO_SETUP_QUERY_PARAMS } from '../../helpers/service-setup-redirect.helper';
 
 export {
   PUBLIC_FEATURE_PATHS,
@@ -1147,7 +1148,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     title: 'Training Data Sync Guides',
     description: 'Export Strava history to Suunto, Garmin, Wahoo or COROS. Follow activity-import, Garmin to Suunto activity sync, route-transfer and workout-archive guides.',
     h1: 'Training data sync guides',
-    intro: 'Move your Strava history using exported activity files, or choose the guide that matches the workflow you need: import activities to Suunto or Wahoo, sync Garmin activities to Wahoo, sync Garmin, COROS, or Wahoo activities to Suunto, send Suunto routes to Garmin courses, or build a centralized multi-provider workout archive.',
+    intro: 'Move your Strava history, sync new workouts or build a centralized multi-provider workout archive. Recorded the same run on two watches? Compare your Garmin and Suunto GPS tracks.',
     chips: ['Import to Suunto', 'Import to Wahoo', 'Garmin to Wahoo', 'Garmin to Suunto', 'COROS to Suunto', 'Wahoo to Suunto', 'Past activity sync'],
     actions: [
       routeAction('Import to Suunto', '/guides/import-activities-to-suunto', 'flat', 'arrow_forward'),
@@ -1156,6 +1157,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       routeAction('Garmin to Wahoo', '/guides/sync-garmin-to-wahoo'),
       routeAction('COROS to Suunto', '/guides/sync-coros-to-suunto'),
       routeAction('Wahoo to Suunto', '/guides/sync-wahoo-to-suunto'),
+      routeAction('Compare Garmin and Suunto GPS', '/' + PUBLIC_GUIDE_PATHS.compareGarminSuunto),
       routeAction('Wahoo + Garmin Analysis', '/guides/wahoo-garmin-training-data'),
       routeAction('Analyze Garmin rides with ChatGPT', '/' + PUBLIC_GUIDE_PATHS.garminChatgpt),
       routeAction('Suunto Routes to Garmin', '/guides/sync-suunto-routes-to-garmin-courses'),
@@ -1262,64 +1264,66 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     ],
   },
   wahooGarminTrainingData: WAHOO_GARMIN_GUIDE_CONTENT,
+  compareGarminSuunto: GARMIN_SUUNTO_COMPARISON_GUIDE,
   garminChatgpt: GARMIN_CHATGPT_GUIDE,
   syncGarminToSuunto: {
     key: 'syncGarminToSuunto',
     path: PUBLIC_GUIDE_PATHS.syncGarminToSuunto,
     eyebrow: 'Garmin to Suunto Guide',
-    title: 'How to Sync Garmin Data to Suunto Automatically',
-    description: 'Sync Garmin activities to Suunto with Quantified Self Pro. Connect both accounts for automatic sync, or preview and send saved FIT workouts by date.',
-    h1: 'How to sync Garmin data to Suunto automatically',
-    intro: 'Keep your Garmin workouts in Suunto without uploading each file yourself. Connect both accounts in Quantified Self, enable automatic activity sync for new Garmin imports, or choose saved workouts to send by date.',
+    title: 'Sync Garmin Connect to Suunto Automatically',
+    description: 'Sync new Garmin Connect activities to the Suunto app with Pro. Transfer past FIT workouts by date and check why a run or ride is missing.',
+    h1: 'How to sync Garmin Connect activities to Suunto',
+    intro: 'Record a run on your Garmin watch or a ride on your Edge and send it to the Suunto app automatically. For workouts already in your history, preview a date range and choose what to send.',
     accessNote: 'Garmin and Suunto connections and cross-service sync require Pro. Review current billing options and any eligible trial before checkout. Manual uploads and analysis are available with Starter.',
+    freeOfferDescription: 'Starter includes manual uploads and analysis. Sending Garmin activities to Suunto requires Pro.',
     chips: ['Garmin', 'Suunto', 'Automatic activity sync', 'Past activity sync', 'Pro'],
     actions: [
       routeAction('See Pro Options', '/pricing', 'flat', 'arrow_forward'),
-      routeAction('Start Setup', '/services'),
+      { ...routeAction('Start Setup', '/services'), queryParams: { serviceName: 'Garmin API', setup: 'sync' } },
       routeAction('Sync Help', '/help', 'stroked', undefined, 'service-connections'),
     ],
     sections: [
       {
         eyebrow: 'Setup',
         title: 'Choose how Garmin activities are sent to Suunto',
-        copy: 'Start with a Pro account, then open Services. Automatic sync and one-time sends are separate choices.',
+        copy: 'Set up automatic sending under Garmin. For a one-time transfer, start under Suunto.',
         items: [
           {
             icon: 'login',
             title: 'Connect Garmin and Suunto',
-            copy: 'In Services, connect Garmin and Suunto. Allow Activity Export when Garmin asks for permissions, and check that both connections are active.',
+            copy: 'In Connections, connect Garmin and Suunto. Allow Activity Export when Garmin asks for permissions, and check that both connections are active.',
           },
           {
             icon: 'toggle_on',
             title: 'Turn on automatic activity sync',
-            copy: 'In Garmin Services, enable Suunto as an automatic activity destination. Newly imported Garmin FIT activities are then queued for Suunto using their saved original files.',
+            copy: 'Under Garmin, choose Set up automatic sending, then To Suunto. Turn on Automatically send new Garmin activities to Suunto. Keep both accounts connected.',
           },
           {
             icon: 'published_with_changes',
             title: 'Preview and send past activities',
-            copy: 'Under Suunto in Services, open Send past activities. Select Garmin imports, choose dates, and run Preview. Review the ready-to-send and skipped counts, then choose Send. Preview sends nothing.',
+            copy: 'Under Suunto in Connections, open Send past activities. Choose Saved activities and select Garmin API in Activity sources. Set the dates and choose Preview saved activities. Preview sends nothing. Review exclusions before you confirm Send.',
           },
         ],
       },
       {
         eyebrow: 'Expectations',
-        title: 'Know what sync does and does not do',
-        copy: 'Automatic sync requires both connections. Sending a saved import only requires the Suunto destination to remain connected.',
+        title: 'Why a Garmin workout might be missing',
+        copy: 'First check whether the workout appears in Quantified Self. If it does, check the original file and its delivery status.',
         items: [
           {
             icon: 'history',
             title: 'Import older Garmin history first',
-            copy: 'For workouts missing from Quantified Self, request Garmin history before sending them to Suunto. Garmin allows the latest rolling five years, with one history request every 30 days. Garmin sends available records separately after accepting history requests.',
+            copy: 'Use Import history under Garmin for the latest rolling five years. You can request history once every 30 days. Garmin sends available records separately after accepting the request.',
           },
           {
             icon: 'description',
             title: 'Retained FIT activities only',
-            copy: 'Past sends skip unsupported or missing original files and activities already sent or queued. GPX routes, TCX files, and merged or derived events are not eligible. A queued send still needs Suunto to accept it.',
+            copy: 'The preview skips missing originals, GPX routes, TCX files, merged workouts and previous deliveries. If you uploaded a FIT file yourself, select Uploaded to QS instead of Garmin API.',
           },
           {
             icon: 'vpn_key',
             title: 'Reconnect if permissions change',
-            copy: 'If Garmin or Suunto revokes access, reconnect the provider and turn automatic activity sync back on.',
+            copy: 'If you see Reconnect required, reconnect the affected account. Check Garmin Activity Export and turn automatic sending back on.',
           },
         ],
       },
@@ -1327,47 +1331,49 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     faqItems: [
       {
         question: 'Can I sync Garmin data to Suunto automatically?',
-        answer: 'Yes. With Pro, connect Garmin and Suunto in Quantified Self, allow Garmin Activity Export, and enable Suunto as an automatic destination in Garmin Services. Newly imported Garmin FIT activities can then be sent to Suunto.',
+        answer: 'Yes. With Pro, connect Garmin and Suunto in Quantified Self, allow Garmin Activity Export, and enable To Suunto under Garmin in Connections. Newly imported Garmin FIT activities can then be sent to Suunto.',
       },
       {
         question: 'Does Garmin to Suunto sync include my old Garmin history?',
-        answer: 'Enabling automatic sync does not send workouts already saved in Quantified Self. Use Send past activities under Suunto in Services for those workouts. If older workouts are missing, import Garmin history first; the available window is the latest rolling five years. Garmin sends available records separately; request acceptance does not confirm delivery.',
+        answer: 'When you request Garmin activity history, Quantified Self saves recordings from before that request without forwarding them automatically. This can include a late upload. Wait for the workout to appear, then use Send past activities under Suunto.',
       },
       {
         question: 'Can I sync past activities while automatic sync is off?',
-        answer: 'Yes. Keep Suunto connected, select Garmin imports and dates in Send past activities, then preview and confirm Send. Garmin does not need to remain connected for imports already saved with an eligible original FIT file. This does not enable automatic sync.',
+        answer: 'Yes. Keep Suunto connected and use Send past activities. Garmin does not need to remain connected for workouts already saved with an eligible original FIT file.',
       },
       {
         question: 'Is Garmin to Suunto sync free?',
-        answer: 'Service connections and cross-service sync require Pro. The pricing page shows current monthly and yearly options and any trial offer; eligibility is confirmed after sign-in. Starter includes manual file uploads and analysis.',
+        answer: 'You can upload and analyze files on Starter. Connecting Garmin and sending workouts to Suunto require Pro.',
       },
       {
         question: 'What if a workout does not appear in Suunto?',
-        answer: 'Check that Suunto is connected and that the workout has a retained original FIT file. For a past send, review the preview exclusions and the Scheduled and Could not schedule counts in Services. Scheduling complete confirms queueing, not delivery; check Suunto for the delivered workout. If access was revoked or a provider was disconnected, reconnect and enable the automatic destination again.',
+        answer: 'Open Activity actions and choose Delivery status for the saved workout. For a batch, open Recent sends. Queued and Waiting for provider mean delivery is still pending. Delivered means Suunto confirmed receipt. If the result is uncertain, check the Suunto app before trying again.',
       },
     ],
     closingTitle: 'Ready to send Garmin workouts to Suunto?',
-    closingCopy: 'Choose Pro for connected services, then set up automatic Garmin imports or preview a one-time send of saved workouts. Review the current price and billing terms before continuing to checkout.',
+    closingCopy: 'Have a FIT file on your computer? You can send it directly with a Suunto connection and Pro, even without connecting Garmin.',
     closingActions: [
       routeAction('See Pro Options', '/pricing', 'flat', 'arrow_forward'),
+      routeAction('Import FIT files to Suunto', '/guides/import-activities-to-suunto'),
+      routeAction('Compare Garmin and Suunto GPS', '/' + PUBLIC_GUIDE_PATHS.compareGarminSuunto),
       routeAction('Garmin Integration', '/integrations/garmin'),
     ],
     howToSteps: [
-      'Choose Pro, then connect Garmin and Suunto in Services with Garmin Activity Export permission.',
-      'Enable Suunto as an automatic activity destination in Garmin Services for new Garmin FIT imports.',
+      'With Pro, connect Garmin and Suunto in Connections and allow Garmin Activity Export.',
+      'For new workouts, open Set up automatic sending under Garmin and enable To Suunto.',
       'If older workouts are missing, request the available Garmin history and wait for the imports to arrive.',
-      'For saved workouts, open Send past activities under Suunto, select Garmin imports and dates, preview, then confirm Send.',
+      'For past workouts, open Send past activities under Suunto. Choose Saved activities, Garmin API and dates, then Preview saved activities. Review the list, confirm Send and check Recent sends.',
     ],
   },
   syncGarminToWahoo: {
     key: 'syncGarminToWahoo',
     path: PUBLIC_GUIDE_PATHS.syncGarminToWahoo,
     eyebrow: 'Garmin to Wahoo Guide',
-    title: 'How to Sync Garmin Activities to Wahoo Automatically',
-    description: 'Sync Garmin activities to Wahoo with Quantified Self Pro. Connect both accounts for automatic FIT activity sync, or preview and send older workouts by date.',
+    title: 'Sync Garmin Connect to Wahoo: New and Past Activities',
+    description: 'Automatically sync new Garmin rides and runs to Wahoo with Quantified Self Pro. Preview older FIT workouts by date and find missing activities.',
     h1: 'Sync Garmin activities to Wahoo',
     freeOfferDescription: 'Starter includes manual uploads and analysis in Quantified Self. Garmin-to-Wahoo connections and activity sync require Pro.',
-    intro: 'Send recorded Garmin FIT workouts to your Wahoo account. Choose automatic sync for new imports or a one-time transfer of saved activities.',
+    intro: 'To sync new Garmin Connect workouts, turn on automatic sending under Garmin. For a ride you already recorded, open Wahoo → Send past activities and preview the date of the ride. Both options send FIT files to your Wahoo account.',
     accessNote: 'Garmin and Wahoo connections and activity sync require Pro. Review current prices and any eligible trial before checkout.',
     chips: ['Garmin', 'Wahoo', 'FIT activities', 'Pro'],
     actions: [
@@ -1381,7 +1387,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
         title: 'Automatic sync or a one-time history transfer',
         copy: 'Connect Garmin and Wahoo in Connections with Pro access. Allow Activity Export for Garmin and activity write access for Wahoo. Connecting an account does not turn on automatic sync.',
         items: [
-          { icon: 'sync_alt', title: 'Send new Garmin activities automatically', copy: 'Under Garmin in Connections, enable Wahoo as an automatic activity destination. Eligible new Garmin imports are queued using their saved original FIT files.' },
+          { icon: 'sync_alt', title: 'Send new Garmin activities automatically', copy: 'Under Garmin in Connections, open Set up automatic sending and turn on To Wahoo. Eligible new Garmin imports are queued using their saved original FIT files.' },
           { icon: 'history', title: 'Preview older Garmin workouts', copy: 'Import missing Garmin history first and wait for the activities to arrive. In Connections, open Wahoo → Send past activities → Saved activities. Choose Garmin API under Activity sources and your dates, then choose Preview saved activities. Preview sends nothing.' },
           { icon: 'published_with_changes', title: 'Review before sending', copy: 'Review the ready-to-send and skipped activities, then confirm Send to Wahoo. Confirmation starts queueing, not delivery. Follow individual results in Recent sends and check Wahoo for the delivered workout after processing.' },
         ],
@@ -1400,6 +1406,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     faqItems: [
       { question: 'Can Garmin activities sync to Wahoo automatically?', answer: 'Yes. With Pro, connect Garmin and Wahoo and explicitly enable Wahoo as a Garmin activity destination. Eligible new Garmin FIT imports can then be sent to your Wahoo account automatically.' },
       { question: 'Can I send older Garmin workouts to Wahoo?', answer: 'Yes. First import any missing Garmin history into Quantified Self. In Connections, open Wahoo → Send past activities → Saved activities. Choose Garmin API under Activity sources and a date range, then Preview saved activities, review the results and confirm Send to Wahoo. This one-time send does not enable future automatic sync.' },
+      { question: 'Why is my Garmin ride missing from the Wahoo preview?', answer: 'Check the ride date and Activity sources. Choose Garmin API for a ride imported from Garmin Connect or Uploaded to QS for a FIT file you added yourself. Preview again and check skipped activities and Recent sends before retrying.' },
       { question: 'Does Garmin need to stay connected for a saved activity transfer?', answer: 'A saved Garmin import can be sent after Garmin is disconnected if its original FIT remains available. Wahoo must still be connected and you need Pro access. Automatic sync of new Garmin activities requires both connections.' },
       { question: 'Will these uploads come back as Wahoo-recorded workouts?', answer: 'Wahoo does not expose completed workouts that it identifies as coming from third-party applications through its API. Those uploads are not re-imported as Wahoo-recorded activities.' },
       { question: 'Does this move Garmin routes, training plans, Sleep, or Health?', answer: 'No. This guide covers recorded FIT activities. GPX and FIT routes, planned workouts, Sleep, and Health use separate workflows and permissions. Sending an activity to your Wahoo account is not a planned-workout or route download to an ELEMNT device.' },
@@ -1414,7 +1421,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     ],
     howToSteps: [
       'Review Pro options, then connect Garmin and Wahoo in Connections and approve the required activity permissions.',
-      'For future activity sync, enable Wahoo as an automatic activity destination under Garmin in Connections.',
+      'For new activities, open Set up automatic sending under Garmin in Connections and enable To Wahoo.',
       'For a one-time history transfer, import missing Garmin activities first. In Connections, open Wahoo → Send past activities → Saved activities, choose Garmin API under Activity sources and your dates, then Preview saved activities.',
       'Review the ready-to-send and skipped activities, then confirm Send to Wahoo. Follow individual results in Recent sends; queueing is not delivery, so check Wahoo after processing.',
     ],
@@ -1423,8 +1430,8 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     key: 'syncCorosToSuunto',
     path: PUBLIC_GUIDE_PATHS.syncCorosToSuunto,
     eyebrow: 'COROS to Suunto Guide',
-    title: 'How to Sync COROS Workouts to Suunto Automatically',
-    description: 'Sync COROS FIT activities to Suunto with Quantified Self Pro. Set up automatic sync, import recent COROS history, or preview and send saved workouts by date.',
+    title: 'Sync COROS Workouts to Suunto',
+    description: 'Sync new COROS workouts to the Suunto app with Pro. Import the last three months from COROS or send older FIT activities already saved in Quantified Self.',
     h1: 'Sync COROS activities to Suunto',
     intro: 'Bring your COROS workouts into Suunto. Set up automatic sync for new eligible FIT imports, or review and send activities already saved in Quantified Self.',
     accessNote: 'Provider connections and activity sync require Pro. Review current pricing and any eligible trial before checkout.',
@@ -1448,7 +1455,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
           {
             icon: 'toggle_on',
             title: 'Enable Suunto as the destination',
-            copy: 'Under COROS, open Activity sync settings, choose To Suunto, and enable automatic activity sync. Both connections must stay active for new eligible COROS imports to be sent.',
+            copy: 'Under COROS, open Set up automatic sending, choose To Suunto, and enable automatic activity sync. Both connections must stay active for new eligible COROS imports to be sent.',
           },
           {
             icon: 'check_circle',
@@ -1505,7 +1512,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     faqItems: [
       {
         question: 'Can COROS workouts sync to Suunto automatically?',
-        answer: 'Yes. With Pro, connect both accounts in Connections. Under COROS, open Activity sync settings, choose To Suunto, and enable automatic activity sync. Only new eligible COROS FIT imports are sent; connecting the accounts alone does not enable this.',
+        answer: 'Yes. With Pro, connect both accounts in Connections. Under COROS, open Set up automatic sending, choose To Suunto, and enable automatic activity sync. Only new eligible COROS FIT imports are sent. You must enable sync after connecting the accounts.',
       },
       {
         question: 'How much COROS history can I import?',
@@ -1533,11 +1540,12 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     closingActions: [
       { ...routeAction('Get Started', '/services', 'flat', 'arrow_forward'), queryParams: COROS_SETUP_QUERY_PARAMS },
       routeAction('View Pricing', '/pricing'),
+      routeAction('Import FIT files to Suunto', '/guides/import-activities-to-suunto'),
       routeAction('COROS Integration', '/integrations/coros'),
     ],
     howToSteps: [
       'Get Pro, open Connections, and authorize COROS and Suunto. Review any optional history-import checkbox and range before connecting.',
-      'For future eligible COROS imports, open Activity sync settings under COROS, choose To Suunto, and enable automatic activity sync.',
+      'For future eligible COROS imports, open Set up automatic sending under COROS, choose To Suunto, and enable automatic activity sync.',
       'If recent COROS history is missing, import it first using History import under COROS. The provider API limits history imports to the latest rolling 3 months.',
       'For saved workouts, open Send past activities under Suunto, choose Saved activities, select COROS API and your dates, then choose Preview saved activities.',
       'Review ready and excluded activities, then confirm Send. Follow Recent sends and check Suunto for delivery; preview and queueing alone do not confirm delivery.',
@@ -1547,10 +1555,10 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     key: 'syncWahooToSuunto',
     path: PUBLIC_GUIDE_PATHS.syncWahooToSuunto,
     eyebrow: 'Wahoo to Suunto Guide',
-    title: 'How to Sync Wahoo Activities to Suunto Automatically',
-    description: 'Sync Wahoo FIT activities to Suunto with Quantified Self Pro. Set up automatic imports or preview and send saved workouts by date, with clear transfer limits.',
+    title: 'Sync Wahoo ELEMNT Rides to Suunto',
+    description: 'Send Wahoo FIT activities to Suunto with Pro. Sync new ELEMNT rides automatically, transfer older rides by date and check missing recordings.',
     h1: 'Sync Wahoo activities to Suunto',
-    intro: 'Bring your Wahoo-recorded workouts into Suunto. Set up automatic sync for new eligible FIT imports, or review and send older activities already saved in Quantified Self.',
+    intro: 'Record your ride on a Wahoo bike computer and keep it alongside the runs you record on your Suunto watch. Choose automatic sync for new rides or a one-time transfer for older ones.',
     accessNote: 'Provider connections and activity sync require Pro. Review current pricing and any eligible trial before checkout.',
     freeOfferDescription: 'Starter includes manual uploads and analysis in Quantified Self. Wahoo-to-Suunto connections and activity sync require Pro.',
     chips: ['Wahoo', 'Suunto', 'FIT activities', 'Pro'],
@@ -1572,7 +1580,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
           {
             icon: 'toggle_on',
             title: 'Enable Suunto as the destination',
-            copy: 'Under Wahoo, open Activity sync settings, choose To Suunto, and enable automatic activity sync. Both connections must stay active for new eligible Wahoo imports to be sent.',
+            copy: 'Under Wahoo, open Set up automatic sending, choose To Suunto, and enable automatic activity sync. Both connections must stay active for new eligible Wahoo imports to be sent.',
           },
           {
             icon: 'check_circle',
@@ -1648,7 +1656,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     faqItems: [
       {
         question: 'Can Wahoo activities sync to Suunto automatically?',
-        answer: 'Yes. With Pro, connect both accounts in Connections. Under Wahoo, open Activity sync settings, choose To Suunto, and enable automatic activity sync. Only new eligible Wahoo FIT imports are sent; connecting the accounts alone does not enable this.',
+        answer: 'Yes. With Pro, connect both accounts in Connections. Under Wahoo, open Set up automatic sending, choose To Suunto, and enable automatic activity sync. Only new eligible Wahoo FIT imports are sent. You must enable sync after connecting the accounts.',
       },
       {
         question: 'Can I sync old Wahoo activities to Suunto?',
@@ -1680,12 +1688,13 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     closingActions: [
       { ...routeAction('Get Started', '/services', 'flat', 'arrow_forward'), queryParams: WAHOO_SETUP_QUERY_PARAMS },
       routeAction('View Pricing', '/pricing'),
+      routeAction('Import FIT files to Suunto', '/guides/import-activities-to-suunto'),
       routeAction('Wahoo Integration', '/integrations/wahoo'),
       routeAction('Wahoo + Garmin guide', '/guides/wahoo-garmin-training-data', 'stroked', 'arrow_forward'),
     ],
     howToSteps: [
       'With Pro, connect Wahoo and Suunto in Connections and review the optional history import.',
-      'For new Wahoo FIT imports, open Activity sync settings under Wahoo, choose To Suunto, and enable automatic sync.',
+      'For new Wahoo FIT imports, open Set up automatic sending under Wahoo, choose To Suunto, and enable automatic sync.',
       'For older workouts missing from Quantified Self, import Wahoo history and wait for eligible activities to arrive.',
       'Under Suunto, open Send past activities, select Saved activities, Wahoo API and dates, then preview without sending.',
       'Review the ready and excluded activities, confirm Send, then check Recent sends and Suunto for the result.',
@@ -1695,53 +1704,55 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     key: 'importActivitiesToSuunto',
     path: PUBLIC_GUIDE_PATHS.importActivitiesToSuunto,
     eyebrow: 'Suunto Activity Import Guide',
-    title: 'Import Activities to Suunto: FIT Files and Sync',
-    description: 'Import FIT activities to Suunto manually, or sync new and past Garmin, COROS, and Wahoo activities with Quantified Self.',
+    title: 'Import FIT Files and Past Activities to Suunto',
+    description: 'Import FIT activities to Suunto with Pro. Upload FIT or FIT.gz files, transfer past workouts by date or sync new Garmin, COROS and Wahoo recordings.',
     h1: 'How to import activities to Suunto',
-    intro: 'Use Quantified Self to send a selected FIT activity to Suunto, automatically deliver eligible new Garmin, COROS, or Wahoo activities, or choose a date range for activities already in your account archive.',
+    intro: 'Have a FIT file? Send it straight to the Suunto app. If the workout is already in Quantified Self, select it by date. To keep future workouts in sync, turn on automatic sending under the device provider.',
+    accessNote: 'Sending activities to Suunto requires Pro and a connected Suunto account. You can upload and analyze files in Quantified Self on Starter.',
+    freeOfferDescription: 'Starter includes file analysis. Sending activities to Suunto requires Pro.',
     chips: ['Suunto', 'FIT activities', 'Garmin', 'COROS', 'Wahoo', 'Pro'],
     actions: [
-      routeAction('Start Setup', '/services', 'flat', 'arrow_forward'),
+      { ...routeAction('Start Setup', '/services', 'flat', 'arrow_forward'), queryParams: SUUNTO_SETUP_QUERY_PARAMS },
       routeAction('Suunto Integration', '/integrations/suunto'),
       routeAction('Sync Help', '/help', 'stroked', undefined, 'service-connections'),
     ],
     sections: [
       {
         eyebrow: 'FIT Activity Upload',
-        title: 'Import a selected FIT activity to Suunto',
-        copy: 'Connect Suunto in Quantified Self, then use its Uploads tool when you need to send one selected FIT activity for a missing session, one-off correction, or migration.',
+        title: 'How to upload a FIT file to the Suunto app',
+        copy: 'Use Local files for recordings on your device. This sends a temporary copy to Suunto without adding the workout to your Quantified Self history.',
         items: [
           {
             icon: 'login',
             title: 'Connect Suunto',
-            copy: 'Sign in with Pro access, connect Suunto in Services, and keep the connection active before starting an activity upload.',
+            copy: 'Open Connections, choose Suunto and authorize the account where you want the workouts to appear.',
           },
           {
             icon: 'upload_file',
             title: 'Select a FIT activity',
-            copy: 'Open Suunto Services, choose Uploads, and select the FIT activity file you want to send. This is an activity workflow, not a route upload.',
+            copy: 'Under Suunto, choose Send activities and select Local files. Use Choose FIT files to select up to 50 FIT or FIT.gz recordings per batch.',
           },
           {
             icon: 'sync',
-            title: 'Check each upload status',
-            copy: 'Suunto FIT activity uploads show a status for each file, with retry controls when a file needs another attempt.',
+            title: 'Review and send',
+            copy: 'Choose Review prepared activities. Check the destination and the recordings, confirm Send and follow each file in Recent sends. Delivered means Suunto confirmed receipt.',
           },
         ],
       },
       {
         eyebrow: 'Provider Activity Sync',
         title: 'Send activities from Garmin, COROS, or Wahoo',
-        copy: 'Connect the source provider and Suunto, then decide whether eligible future activities should be sent automatically or whether you only need a selected history range.',
+        copy: 'Keep Suunto connected for both options. You only need the source connection for new imports or to request missing history.',
         items: [
           {
             icon: 'sync_alt',
             title: 'Turn on automatic activity sync',
-            copy: 'In the source provider’s Services tools, turn on automatic activity sync to send eligible new Garmin, COROS, or Wahoo activities to Suunto after Quantified Self imports them.',
+            copy: 'In Connections, open Garmin, COROS or Wahoo. Choose Set up automatic sending, select To Suunto and enable automatic sync for eligible new imports.',
           },
           {
             icon: 'published_with_changes',
-            title: 'Sync past activities by date',
-            copy: 'Use Sync past activities in the source provider’s Services tools to choose a date range for activities already stored in Quantified Self. This does not turn on future automatic sync.',
+            title: 'Send past activities by date',
+            copy: 'Under Suunto in Connections, open Send past activities. Choose Saved activities, set your dates and filter Activity sources if needed. Choose Preview saved activities. Preview sends nothing. Review the list and confirm Send.',
           },
           {
             icon: 'route',
@@ -1754,33 +1765,34 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
     faqItems: [
       {
         question: 'Can I import a FIT activity to Suunto?',
-        answer: 'Yes. With Pro access and an active Suunto connection, open Uploads in Suunto Services and select the FIT activity file you want to send.',
+        answer: 'Yes. With Pro, choose Send activities under Suunto, then Local files. Use the activity recording from your device. Each file must fit within 20 MiB both compressed and expanded.',
       },
       {
         question: 'Can I automatically sync Garmin, COROS, or Wahoo activities to Suunto?',
-        answer: 'Yes. Connect Suunto and the source provider, then turn on automatic activity sync in that source provider’s Services tools. Eligible new activities are sent after they arrive in Quantified Self.',
+        answer: 'Yes. Connect both accounts and enable To Suunto under the source provider. To transfer workouts you already have, use Send past activities separately.',
       },
       {
         question: 'Can I import past activities to Suunto?',
-        answer: 'Yes. Use Sync past activities in the source provider’s Services tools and choose a date range for activities already stored in Quantified Self. Future automatic sync stays off unless you enable it separately.',
+        answer: 'Yes. Use Send past activities under Suunto. If you uploaded the recording yourself, choose Uploaded to QS in Activity sources, even for a Garmin file. The preview excludes merged workouts, missing FIT originals and previous deliveries.',
       },
       {
         question: 'Can I import a GPX route to Suunto as an activity?',
-        answer: 'No. Routes and activities are separate workflows. Use a FIT activity file for an activity upload; GPX and FIT route delivery sends a route to Suunto instead.',
+        answer: 'No. A GPX route gives you a course to follow. Use the original FIT recording for a completed workout.',
       },
     ],
-    closingTitle: 'Choose a FIT upload or connected-provider activity sync',
-    closingCopy: 'Send one selected FIT activity when you need a manual import, or connect Garmin, COROS, or Wahoo when you want eligible activities sent automatically or from a selected date range.',
+    closingTitle: 'Set up automatic sync to Suunto',
+    closingCopy: 'Choose the device that recorded your activities for setup instructions and history limits.',
     closingActions: [
-      routeAction('Suunto Integration', '/integrations/suunto', 'flat', 'arrow_forward'),
+      routeAction('Garmin to Suunto', '/guides/sync-garmin-to-suunto', 'flat', 'arrow_forward'),
+      routeAction('COROS to Suunto', '/guides/sync-coros-to-suunto'),
       routeAction('Wahoo to Suunto', '/guides/sync-wahoo-to-suunto'),
       routeAction('All Guides', '/guides'),
     ],
     howToSteps: [
       'Connect Suunto to Quantified Self with Pro access.',
-      'For one activity file, open Uploads in Suunto Services and select a FIT activity.',
-      'For provider sync, connect Garmin, COROS, or Wahoo and turn on automatic activity sync in its Services tools.',
-      'Use Sync past activities in the source provider’s Services tools when you need an existing date range.',
+      'For files on your device, open Send activities under Suunto, choose Local files and select your FIT recordings. Review the files and confirm Send.',
+      'For saved workouts, use Send past activities under Suunto. Choose Saved activities, set the dates, then choose Preview saved activities. Review and confirm Send.',
+      'For future workouts, connect Garmin, COROS or Wahoo and enable To Suunto under Set up automatic sending.',
     ],
   },
   importActivitiesToWahoo: {
@@ -2201,6 +2213,7 @@ export const PUBLIC_SEO_ROUTE_DATA: Record<PublicSeoPageKey, PublicSeoRouteData>
   syncCorosToSuunto: buildRouteData(PUBLIC_SEO_PAGES.syncCorosToSuunto),
   syncWahooToSuunto: buildRouteData(PUBLIC_SEO_PAGES.syncWahooToSuunto),
   wahooGarminTrainingData: buildRouteData(PUBLIC_SEO_PAGES.wahooGarminTrainingData),
+  compareGarminSuunto: buildRouteData(PUBLIC_SEO_PAGES.compareGarminSuunto),
   garminChatgpt: buildRouteData(PUBLIC_SEO_PAGES.garminChatgpt),
   importActivitiesToSuunto: buildRouteData(PUBLIC_SEO_PAGES.importActivitiesToSuunto),
   importActivitiesToWahoo: buildRouteData(PUBLIC_SEO_PAGES.importActivitiesToWahoo),

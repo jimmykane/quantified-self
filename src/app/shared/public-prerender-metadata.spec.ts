@@ -1,13 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { COROS_INTEGRATION_PRERENDER_METADATA, GARMIN_CHATGPT_PRERENDER_METADATA, ACTIVITY_MAP_PRERENDER_METADATA, PRICING_PRERENDER_METADATA, RELEASES_PRERENDER_METADATA, TOOLS_COMPARE_PRERENDER_METADATA, TRAINING_PLANS_PRERENDER_METADATA } from '../../../tools/public-prerender-metadata.mjs';
+import {
+  ACTIVITY_MAP_PRERENDER_METADATA,
+  COROS_INTEGRATION_PRERENDER_METADATA,
+  GARMIN_CHATGPT_PRERENDER_METADATA,
+  HOME_PRERENDER_METADATA,
+  PRICING_PRERENDER_METADATA,
+  RELEASES_PRERENDER_METADATA,
+  GUIDE_PRERENDER_METADATA,
+  TOOLS_COMPARE_PRERENDER_METADATA,
+  TRAINING_PLANS_PRERENDER_METADATA,
+} from '../../../tools/public-prerender-metadata.mjs';
 import { TRAINING_PLANS_SEO_CONTENT } from '../components/public-seo/training-plans-page.content';
 import { PUBLIC_SEO_PAGES } from '../components/public-seo/public-seo-pages.content';
 import { PROVIDER_INTEGRATION_PAGES, PROVIDER_INTEGRATION_ROUTE_DATA } from '../components/integrations/integration-pages.content';
+import { HOME_SEO_TITLE, HOME_SEO_DESCRIPTION } from './home-seo';
 
 describe('public prerender metadata', () => {
+  it('uses the complete home title and description before Angular starts', () => {
+    const shell = readFileSync(new URL('../../index.html', import.meta.url), 'utf8').replaceAll('&amp;', '&').replace(/\s+/g, ' ');
+    expect(HOME_PRERENDER_METADATA).toMatchObject({ title: HOME_SEO_TITLE, description: HOME_SEO_DESCRIPTION });
+    expect(shell).toContain('<title>' + HOME_SEO_TITLE + '</title>');
+
+    for (const prefix of ['property="og:', 'name="twitter:']) {
+      expect(shell).toContain(prefix + 'title" content="' + HOME_SEO_TITLE + '"');
+      expect(shell).toContain(prefix + 'description" content="' + HOME_SEO_DESCRIPTION + '"');
+    }
+
+    expect(shell).toContain('name="description" content="' + HOME_SEO_DESCRIPTION + '"');
+  });
+
   it.each(['title', 'description', 'h1'] as const)('keeps the Garmin and ChatGPT guide %s in sync', key => {
     expect(GARMIN_CHATGPT_PRERENDER_METADATA[key]).toBe(PUBLIC_SEO_PAGES.garminChatgpt[key]);
+  });
+
+  it.each(Object.entries(GUIDE_PRERENDER_METADATA))('keeps %s in sync with its rendered guide', (route, metadata) => {
+    const page = Object.values(PUBLIC_SEO_PAGES).find(candidate => '/' + candidate.path === route);
+    expect(page).toMatchObject(metadata);
+    expect(page?.howToSteps?.length).toBeGreaterThan(0);
   });
 
   it('keeps COROS integration metadata aligned with the build verifier', () => {

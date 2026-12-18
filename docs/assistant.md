@@ -798,6 +798,63 @@ bash scripts/test-setup-ttl.sh
 
 Also run the public Help/SEO content tests whenever capabilities, privacy, retention, or plan messaging changes.
 
+### Model output evaluation
+
+The [development evaluation runner](../tools/model-eval/cli.cjs) covers daily suggestions, manual workout generation,
+and Assistant chat with 24 synthetic cases. The Functions unit suite exercises production validators, MCP schemas,
+and scoring with predetermined model responses. A passing offline run establishes that the checks work. A live run
+uses the model configured in each selected source revision to collect answers for review.
+
+Run the offline checks and list the available cases from the evaluation checkout.
+
+```bash
+npm --prefix functions test -- src/assistant/model-eval.spec.ts
+node tools/model-eval/cli.cjs list
+```
+
+For a live comparison, install root and Functions dependencies in both clean, committed checkouts. Use a dedicated
+development Gemini key stored outside the repository as `QS_EVAL_GEMINI_API_KEY`. The following example loads that key
+from an external file and writes to a new private report directory. Set `EVAL_BASE_CHECKOUT` to the baseline checkout.
+
+```bash
+EVAL_REPORT_DIR="$(mktemp -d)"
+node --env-file="$HOME/.config/quantified-self/model-eval.env" tools/model-eval/cli.cjs run \
+  --live --all --repeat-high-risk --checkout "$EVAL_BASE_CHECKOUT" --out "$EVAL_REPORT_DIR/base.json"
+node --env-file="$HOME/.config/quantified-self/model-eval.env" tools/model-eval/cli.cjs run \
+  --live --all --repeat-high-risk --out "$EVAL_REPORT_DIR/candidate.json"
+node tools/model-eval/cli.cjs compare \
+  --base "$EVAL_REPORT_DIR/base.json" --candidate "$EVAL_REPORT_DIR/candidate.json" \
+  --out "$EVAL_REPORT_DIR/review.md" --key-out "$EVAL_REPORT_DIR/key.json"
+```
+
+Each run builds a clean selected revision, including a check for untracked files. Omit `--repeat-high-risk` for one run per case or replace `--all` with
+`--case CASE_ID` for a smoke check. The runner writes its report even when an automated check fails. The comparison
+requires matching fixtures and evaluation rules and returns a failing exit status for a new automated regression.
+Review the responses and the evidence for each one in `review.md` before opening the answer key.
+A fabricated consequential fact or unsupported claim of an applied mutation blocks release review even when the
+automated checks pass. Include the revisions, fixture version, and reviewed findings when sharing a synthetic example
+in a PR. Assistant model rounds count calls to the SDK, and token totals include the rounds that report usage.
+
+#### Run a live comparison in GitHub Actions
+
+Once the [Model evaluation workflow](../.github/workflows/model-evaluation.yml) reaches `main`, open it in
+**Actions → Model evaluation → Run workflow** and leave the workflow branch on `main`. Enter the full commit SHAs for
+the baseline and candidate. Both commits must already be in `main` or `develop` history. Use the local runner for
+changes that are still on a PR branch.
+
+- **Smoke** runs three cases per revision, one each for the daily suggestion, manual workout, and Assistant.
+- **Full** runs all 24 cases per revision and repeats the high-risk cases. Each case can make multiple model calls.
+
+A repository admin must first create the `model-evaluation` GitHub environment, allow only the `main` branch,
+require a reviewer, and add `MODEL_EVAL_GEMINI_API_KEY` as an environment secret. Use a separate Gemini key with a
+dedicated project and quota for evaluations. The required PR checks continue to use controlled responses.
+
+The Actions summary identifies the compared commits and flags any failed checks, including new regressions. Download
+`model-evaluation-review` for the blinded comparison and use `model-evaluation-results` after scoring to reveal the
+answers and inspect retries, model rounds, latency, and token usage. If either revision cannot finish, the run data
+artifact still contains any completed report. Artifacts expire after seven days and can be
+downloaded by people with repository read access. Evaluation cases must use synthetic data.
+
 ## Deliberately deferred capabilities
 
 The initial version does not include streaming responses, multiple named conversations, proactive notifications,

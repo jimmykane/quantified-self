@@ -12,6 +12,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { BehaviorSubject } from 'rxjs';
 import { ASSISTANT_REQUEST_LIMITS, USAGE_LIMITS, ROUTE_USAGE_LIMITS } from '@shared/limits';
 import { AppAuthService } from '../../authentication/app.auth.service';
+import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
@@ -40,6 +41,7 @@ describe('HomeComponent', () => {
       providers: [
         { provide: AppAuthService, useValue: { user$: userSubject.asObservable() } },
         { provide: AppHapticsService, useValue: { selection } },
+        { provide: AppAnalyticsService, useValue: { logToolCompareEntry: vi.fn() } },
         { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
         // Keep artwork loading independent of navigation; TerrainComponent covers readiness and failure.
         { provide: TERRAIN_RENDERER_LOADER, useValue: () => new Promise<never>(() => undefined) },
@@ -117,6 +119,7 @@ describe('HomeComponent', () => {
     expect(hero.querySelector('.brand-name')?.textContent).toBe('Quantified Self');
     const terrain = fixture.debugElement.query(By.directive(TerrainComponent));
     expect(terrain).toBeTruthy();
+    expect(terrain.componentInstance.staticWhenReduced()).toBe(true);
     expect(terrain.nativeElement.closest('.hero-content')).toBeTruthy();
     expect(terrain.nativeElement.parentElement.getAttribute('aria-hidden')).toBe('true');
     expect(hero.querySelector('app-public-feature-preview')).toBeTruthy();
@@ -145,13 +148,27 @@ describe('HomeComponent', () => {
     renderHome();
     const paths = Array.from(fixture.nativeElement.querySelectorAll('a[href]'))
       .map((link: Element) => link.getAttribute('href')!);
-    expect(paths.every(path => path === '/login' || path === '/integrations' || path === '/pricing'
+
+    const newLinks = ['/tools/compare', '/guides/sync-garmin-to-suunto', '/guides/sync-garmin-to-wahoo',
+      '/guides/strava-to-garmin', '/guides/strava-to-coros'];
+
+    expect(paths).toEqual(expect.arrayContaining(newLinks));
+    expect(paths.every(path => newLinks.includes(path) || path === '/login' || path === '/integrations' || path === '/pricing'
       || path === '/help' || path === '/help#data-and-privacy'
       || path === '/guides/sync-wahoo-to-suunto' || path === '/guides/wahoo-garmin-training-data'
       || fixture.componentInstance.features.some(feature => path === '#home-' + feature.id)
       || path.startsWith('/features/'))).toBe(true);
     expect(paths).not.toContain('/demo');
     expect(fixture.nativeElement.querySelector('nav[aria-label="Homepage features"]')).toBeTruthy();
+  });
+
+  it('takes visitors straight to Compare and records the homepage entry', () => {
+    renderHome();
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('#home-comparisons a[href="/tools/compare"]');
+    link.click();
+    expect(TestBed.inject(AppAnalyticsService).logToolCompareEntry).toHaveBeenCalledExactlyOnceWith('home_comparison');
+    expect(selection).not.toHaveBeenCalled();
   });
 
   it('prepares homepage examples ahead of scrolling instead of presenting gray blocks', () => {
@@ -280,7 +297,7 @@ describe('HomeComponent', () => {
   it('leads with signup, keeps Starter access explicit and leaves pricing in membership', () => {
     renderHome();
     const hero = fixture.nativeElement.querySelector('.hero-section') as HTMLElement;
-    expect(hero.querySelector('.hero-subtitle')?.textContent).toBe('Bring your Garmin, Suunto, COROS and Wahoo activities together. Understand your training, explore insights with AI, and keep your original files under your control.');
+    expect(hero.querySelector('.hero-subtitle')?.textContent).toBe('Bring Garmin, Suunto, COROS and Wahoo workouts into one dashboard. Compare GPS tracks, monitor training load and control what AI tools can read via MCP.');
     expect(hero.querySelector('.hero-access-note')?.textContent).toContain('manual uploads and training analysis on free Starter');
     expect(hero.querySelector('.hero-access-note')?.textContent).toContain('Provider connections and automatic sync require Pro');
     const integrations = fixture.nativeElement.querySelector('#home-integrations') as HTMLElement;

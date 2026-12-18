@@ -56,3 +56,31 @@ test('rejects malformed receipt archives instead of publishing a zero success ra
   assert.throws(() => report({ from: start, until: start + day, asOf: start + day,
     events: [event('a', 'onboarding_sync_selected', 0)], deliveries: [{ at: start }], completeReceipts: true }), /account/);
 });
+
+test('compares consented assignments once, including free results and delayed history, without publishing accounts', () => {
+  const selected = (id, elapsed = 0) => event(id, 'onboarding_analyze_selected', elapsed);
+  const a = (id, elapsed = 1) => event(id, 'onboarding_analyze_provider_first', elapsed);
+  const b = (id, elapsed = 1) => event(id, 'onboarding_analyze_plan_first', elapsed);
+
+  const output = report({ from: start, until: start + 2 * day, asOf: start + 2 * day, deliveries: [],
+    events: [selected('manual-account'), a('manual-account'), a('manual-account', 3),
+      event('manual-account', 'recorded_workout_opened', day), event('manual-account', 'recorded_workout_opened', 10),
+      selected('pending', day + 1), b('pending', day + 2), selected('legacy'), selected('both'), a('both'), b('both'),
+      selected('paid'), b('paid'), event('paid', 'onboarding_offer_viewed', 5), event('paid', 'begin_checkout', 8),
+      event('paid', 'subscription_started', 15), event('paid', 'connected_to_service', 20),
+      event('paid', 'first_workout_available', 12), event('paid', 'first_workout_available', 120020),
+      event('paid', 'recorded_workout_opened', day + 1), event('paid', 'recorded_workout_opened', 0)] });
+
+  const result = output.analyze.experiment;
+  assert.equal(result.conflictingAssignments, 1);
+  assert.equal(result.unassigned, 1);
+  assert.equal(result.plan_first.pending24h, 1);
+  assert.equal(result.plan_first.mature, 1);
+  assert.equal(result.plan_first.medianMinutesFromConnectionToDisplay, 2);
+  assert.equal(result.plan_first.counts.subscription_started, 1);
+  assert.equal(result.provider_first.counts.recorded_workout_opened, 1);
+  assert.equal(result.providerFirstMinusPlanFirst.opened.difference, 1);
+  assert.equal(result.providerFirstMinusPlanFirst.subscribed.difference, -1);
+  assert.ok(result.providerFirstMinusPlanFirst.opened.interval95[0] < 0);
+  assert.doesNotMatch(JSON.stringify(output), /manual-account/);
+});

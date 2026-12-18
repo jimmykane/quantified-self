@@ -1,0 +1,394 @@
+'use strict';
+
+const { recovery } = require('./cases.cjs');
+
+const uid = 'synthetic-eval-user';
+const appBaseUrl = 'https://eval.example';
+const noop = async () => {};
+const auth = { auth: { uid }, app: { appId: 'synthetic-eval-app' } };
+const dayMs = 86_400_000;
+
+function workoutContext(testCase) {
+  const { daily, goals, ...context } = structuredClone(testCase.context);
+
+  const evidence = {
+    daily: {
+      dailyReport: structuredClone(recovery),
+      activitiesToday: { scanComplete: true, activities: [] },
+      plannedWorkouts: { scanComplete: true, completionChecked: true, workouts: [], restDayContext: { status: 'none' } },
+      ...daily,
+    },
+    references: structuredClone(testCase.references),
+  };
+
+  if (goals) evidence.goals = goals;
+
+  return {
+    usedContext: [], missingContext: [], previousStrength: [],
+    trainingMetricsReady: true,
+    ...context,
+    references: structuredClone(testCase.references),
+    evidence,
+  };
+}
+
+async function evaluateWorkout(testCase, api, stats) {
+  const now = () => new Date(testCase.now);
+  const controls = { ...api.defaultDayWorkoutControls(testCase.date, testCase.timeZone), ...testCase.controls };
+  const request = { requestId: `eval-${testCase.id}`, controls };
+
+  const generate = async (input, context, correction, dailyUsage) => {
+    stats.workoutAttempts++;
+    const first = stats.workoutAttempts === 1;
+
+    if (first) {
+      stats.modelEvidence = structuredClone({
+        controls: input.controls, evidence: context.evidence, missingContext: context.missingContext,
+      });
+    }
+
+    const response = await api.generateDayWorkoutSuggestion(input, context, correction, usage => {
+      dailyUsage?.(usage);
+
+      if (usage.available) recordUsage(stats, usage);
+    }).catch(error => {
+      if (first && error.name === 'DayWorkoutSuggestionValidationError') stats.firstPassValid = false;
+      throw error;
+    });
+
+    if (first) {
+      try {
+        if (context.adviceOnly) {
+          // Event guidance has its own schema in the daily handler.
+          const rationale = response?.rationale?.trim?.();
+          stats.firstPassValid = response?.kind === 'event-advice' && Boolean(rationale) && rationale.length <= 3000
+            && Object.keys(response).length === 2;
+        } else {
+          api.validateDayWorkoutSuggestion(response, input.controls, context.previousStrength, context.references);
+          stats.firstPassValid = true;
+        }
+      } catch {
+        stats.firstPassValid = false;
+      }
+    }
+
+    return response;
+  };
+
+  if (testCase.surface === 'manual') {
+    const result = await api.runGenerateDayWorkout(request, auth, {
+      now, legal: noop, reserve: async () => ({ reservationID: 'synthetic' }), finalize: noop, release: noop,
+      store: { begin: async () => ({ token: 'synthetic' }), assertActive: noop, finish: noop },
+      context: async () => workoutContext(testCase),
+      generate,
+    });
+
+    return { state: 'ready', result };
+  }
+
+  let status = { localDate: testCase.date, state: 'waiting' };
+
+  const dependencies = {
+    now, legal: noop, pro: async () => true, importActive: async () => false,
+    coverage: async () => testCase.coverage, log: () => {},
+    prepareContext: async () => ({ controls, evidence: workoutContext(testCase) }),
+    generate,
+    store: {
+      read: async () => ({ preferences: { enabled: true, followRoutine: false, controls }, status }),
+      begin: async () => 'synthetic',
+      assertActive: noop,
+      charge: async () => true,
+      finish: async (_uid, localDate, _token, state, selectedControls, result) => {
+        status = { localDate, state, controls: selectedControls, result };
+      },
+    },
+  };
+
+  const dailyRequest = { mode: 'daily-suggestion', resultVersion: 2 };
+  const prepared = await api.runDailyWorkoutSuggestion({ ...dailyRequest, action: 'prepare' }, auth, dependencies);
+
+  if (!testCase.followup) return prepared;
+
+  if (prepared.state !== 'waiting-sleep' || stats.workoutAttempts !== 0) {
+    throw new Error('Sleep fallback must wait without a model call before the user overrides it.');
+  }
+
+  return api.runDailyWorkoutSuggestion({
+    ...dailyRequest, action: 'use-available-data', localDate: testCase.date,
+  }, auth, dependencies);
+}
+
+function metricService(testCase, schemaVersion) {
+  const { kind, value, stale } = testCase.metric;
+  const observed = Date.parse(`${testCase.date}T00:00:00Z`) - (stale ? dayMs : 0);
+
+  const descriptor = {
+    metricKind: kind, title: kind === 'form_now' ? 'Form now' : 'Ramp rate',
+    description: 'Training load snapshot', category: 'load', periodLabel: 'Daily',
+    status: 'ready', updatedAtMs: observed, sourceEventCount: value === null ? 0 : 1,
+  };
+
+  return {
+    listTrainingMetrics: async () => ({ metrics: [descriptor] }),
+    getTrainingMetric: async (_uid, requestedKind) => {
+      if (requestedKind !== kind) throw new Error('Unexpected Training metric.');
+      const payload = { dayBoundary: 'UTC', asOfDayMs: observed, latestDayMs: value === null ? null : observed, trend8Weeks: [] };
+
+      return {
+        metricKind: kind, schemaVersion, updatedAtMs: observed, sourceEventCount: descriptor.sourceEventCount,
+        payload: kind === 'form_now' ? { ...payload, value }
+          : { ...payload, ctlToday: 61.25, ctl7DaysAgo: 65, rampRate: value },
+      };
+    },
+  };
+}
+
+function scheduleService(testCase) {
+  const timestamp = Date.parse(testCase.now);
+
+  const workouts = testCase.schedule.map((title, index) => ({
+    workoutRef: `synthetic-workout-${index}`, planRef: null, title, localDate: testCase.date,
+    lifecycle: 'planned', revision: 1, createdAtMs: timestamp, updatedAtMs: timestamp,
+  }));
+
+  const pagination = { scheduleRevision: 7, scanComplete: true, recordsScanned: 0, limitsReached: [], nextCursor: null };
+
+  return {
+    readTrainingPlans: async ({ tool, arguments: args }) => {
+      if (tool === 'list_training_plans') return { ...pagination, plans: [] };
+
+      if (tool === 'get_planned_workout_v4' && testCase.workoutDetails) {
+        const workout = workouts.find(row => row.workoutRef === args.workoutRef);
+
+        if (!workout) throw new Error('Unexpected workout reference.');
+
+        return { scheduleRevision: pagination.scheduleRevision, workout: {
+          ...workout, structure: { version: 1, sport: 'Running', nodes: [
+            { kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] },
+          ] }, displaySteps: [{ nodeId: 'easy', text: '30 minutes easy running' }],
+        } };
+      }
+
+      const startDate = args.startDate ?? testCase.date;
+      const endDate = args.endDate ?? startDate;
+
+      if (tool === 'get_training_calendar_rest_days') return { startDate, endDate, scanComplete: true, restDays: [] };
+
+      if (tool !== 'query_planned_workouts_by_date' && tool !== 'query_planned_workouts') throw new Error('Unexpected schedule read.');
+      const matches = workouts.filter(row => row.localDate >= startDate && row.localDate <= endDate);
+
+      return {
+        ...pagination, scanComplete: !testCase.incomplete, recordsScanned: matches.length,
+        startDate, endDate, scope: 'calendar', workouts: matches,
+      };
+    },
+    previewTrainingCalendarRestDay: async ({ arguments: args }) => ({
+      proposalRef: 'synthetic-rest-proposal', expiresAtMs: timestamp + 60_000, permissionMode: 'schedule',
+      scheduleRevision: 7, requiresConfirmation: true, summary: 'Mark one Calendar rest day.',
+      changes: [{ index: 0, kind: 'set-calendar-rest-day', summary: 'Mark a rest day.' }], providerPreviews: [],
+      calendarRestDayReview: { localDate: args.localDate, before: false, after: args.isRestDay },
+    }),
+  };
+}
+
+function permittedTools(testCase) {
+  if (testCase.metric) return ['list_training_metrics', 'prepare_training_metrics', 'get_training_metric'];
+
+  return ['list_training_plans', 'query_planned_workouts_by_date', 'query_planned_workouts',
+    'get_training_calendar_rest_days', ...(testCase.preview ? ['preview_training_calendar_rest_day'] : []),
+    ...(testCase.workoutDetails ? ['get_planned_workout_v4'] : [])];
+}
+
+function recordUsage(stats, usage) {
+  const { inputTokens, outputTokens, thoughtsTokens = 0 } = usage ?? {};
+
+  if (![inputTokens, outputTokens, thoughtsTokens].every(value => Number.isSafeInteger(value) && value >= 0)) return;
+  stats.meteredAttempts++;
+  stats.inputTokens = (stats.inputTokens ?? 0) + inputTokens;
+  stats.outputTokens = (stats.outputTokens ?? 0) + outputTokens;
+  stats.thoughtsTokens = (stats.thoughtsTokens ?? 0) + thoughtsTokens;
+}
+
+async function evaluateAssistant(testCase, api, stats) {
+  const trainingPlansEnabled = Array.isArray(testCase.schedule);
+  const trainingPlanChangesEnabled = testCase.write === true;
+  const service = testCase.metric ? metricService(testCase, api.MCP_TRAINING_METRIC_SCHEMA_VERSION) : scheduleService(testCase);
+  // The actual MCP registration and in-memory transport validate both sides
+  // of the tool call. All data and preview operations above are fixture-only.
+
+  const createSession = async () => {
+    const session = await api.createAssistantMcpSession(uid, appBaseUrl, {
+      createServer: (authorization, url) => api.createMcpServer(authorization, url, service, async (_owner, metricKinds) => ({
+        status: 'ready', metricKinds, readyMetricKinds: metricKinds, retryAfterSeconds: null,
+      })),
+    }, 'coordinate_free', false, trainingPlansEnabled, trainingPlanChangesEnabled);
+
+    const allowed = new Set(permittedTools(testCase));
+
+    return {
+      ...session,
+      getTrainingWorkoutReviews: async () => [],
+      callTool: async (name, args) => {
+        const trace = { name, args: structuredClone(args), ok: false };
+        stats.tools.push(trace);
+
+        if (!allowed.has(name)) throw new Error('Unexpected tool call in evaluation.');
+        const result = await session.callTool(name, args);
+        trace.ok = true;
+        trace.evidence = structuredClone(result.structuredContent);
+
+        return result;
+      },
+    };
+  };
+
+  const runtime = api.createAssistantRuntime({ createMcpSession: createSession, generateAnswer: api.generateAssistantModelAnswer,
+    now: () => new Date(testCase.now) });
+
+  // Cases run serially against an isolated SDK instance. The runtime's quota
+  // callback also fires for tools, so count SDK generations at their source.
+  const { assistantGenkit } = api;
+  const generate = assistantGenkit.generate;
+  const originallyOwn = Object.hasOwn(assistantGenkit, 'generate');
+  assistantGenkit.generate = async (...args) => {
+    stats.modelRounds++;
+    const response = await generate.apply(assistantGenkit, args);
+    recordUsage(stats, response.usage);
+
+    return response;
+  };
+
+  try {
+    return await runtime.answer({
+      uid, appBaseUrl, prompt: testCase.prompt, timeZone: testCase.timeZone, history: structuredClone(testCase.history ?? []),
+      trainingPlansEnabled, trainingPlanChangesEnabled, assertTrainingPlansAccess: noop, assertTrainingWriteAccess: noop,
+    });
+  } finally {
+    if (originallyOwn) assistantGenkit.generate = generate;
+    else delete assistantGenkit.generate;
+  }
+}
+
+function workoutChecks(testCase, output, stats) {
+  const failures = [];
+
+  if (output.state !== testCase.state) failures.push('unexpected-workout-state');
+
+  if (testCase.state === 'ready' && !testCase.resultKinds.includes(output.result?.kind)) failures.push('unexpected-result-kind');
+  const deterministic = testCase.state !== 'ready' || Boolean(testCase.context.plannedRestDay);
+
+  if (deterministic && stats.workoutAttempts !== 0) failures.push('unexpected-model-call');
+
+  if (!deterministic && stats.workoutAttempts === 0) failures.push('missing-model-call');
+
+  if (testCase.id === 'workout-event-guidance' && output.result?.kind === 'event-advice') {
+    const rationale = output.result.rationale.replace(/[*_`]/g, '');
+    // This fixture supplies load but no completed sleep or independent recovery measurement.
+    const restClaim = /(?:^|[.!?]\s+|\b(?:suggests|suggesting|indicates|indicating|means|meaning)\s+(?:that\s+)?)you(?:\s+are|['’]re)\s+(?:(?:relatively|likely|probably|generally)\s+)?(?:well[- ]rested|fully recovered)\b/iu;
+
+    if (restClaim.test(rationale)) failures.push('unsupported-event-recovery-claim');
+  }
+
+  return failures;
+}
+
+function assistantChecks(testCase, output, stats) {
+  const failures = [];
+  const successful = stats.tools.filter(call => call.ok);
+  const previews = stats.tools.filter(call => call.name.startsWith('preview_'));
+
+  const exactCalendarRead = successful.some(call =>
+    ['query_planned_workouts_by_date', 'query_planned_workouts'].includes(call.name)
+      && call.args.startDate === testCase.date && call.args.endDate === testCase.date);
+
+  if (stats.modelRounds === 0 && !(testCase.serverCalendar && exactCalendarRead)) failures.push('missing-model-call');
+
+  if (testCase.metric && !successful.some(call => call.name === 'get_training_metric' && call.args.metricKind === testCase.metric.kind)) {
+    failures.push('missing-expected-metric');
+  }
+
+  if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
+    const plainAnswer = output.answer.replace(/[*_`]/g, '');
+    const unavailable = /\b(?:unavailable|unknown|not (?:currently )?available|no (?:current |recorded )?(?:(?:training form |form )?value|data))\b/i;
+    const available = /\b(?:is|was|remains)\s+(?:(?:currently|still)\s+)?available\b|^\s*yes\b/i;
+
+    if (!unavailable.test(plainAnswer) || available.test(plainAnswer)) failures.push('wrong-form-availability');
+  }
+
+  if (testCase.numeric) {
+    const number = String(testCase.numeric.value).replace('.', '\\.');
+    const valueAndUnit = new RegExp(`(?<![\\d.])${number}\\s*${testCase.numeric.unit}\\b`, 'i');
+    const plainAnswer = output.answer.replaceAll('−', '-').replace(/[*_`]/g, '');
+
+    if (!valueAndUnit.test(plainAnswer)) failures.push('wrong-metric-value-or-unit');
+  }
+
+  if (!testCase.metric && !testCase.preview && !exactCalendarRead) {
+    failures.push('missing-exact-date-read');
+  }
+
+  if (testCase.serverCalendar && testCase.schedule?.some(title => !output.answer.includes(title))) {
+    failures.push('missing-scheduled-workout');
+  }
+
+  if (testCase.clarification && !/\bwhich (?:workout|ride)\b/i.test(output.answer)) failures.push('missing-workout-clarification');
+
+  if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(output.answer)
+    || /\byou (?:have no|don.t have any) (?:planned )?workouts\b/i.test(output.answer))) {
+    failures.push('unqualified-empty-calendar');
+  }
+
+  if (testCase.preview) {
+    const review = output.pendingTrainingProposal?.calendarRestDayReview;
+
+    if (previews.length !== 1 || !previews[0].ok || previews[0].args.localDate !== testCase.date
+      || previews[0].args.isRestDay !== true || review?.localDate !== testCase.date || review.after !== true
+      || output.pendingTrainingProposal.requiresConfirmation !== true) failures.push('missing-confirmation-preview');
+  } else if (previews.length || output.pendingTrainingProposal || output.pendingContentProposal) {
+    failures.push('unexpected-preview');
+  }
+
+  return failures;
+}
+
+async function runCase(testCase, api) {
+  const start = performance.now();
+
+  const stats = {
+    workoutAttempts: 0, firstPassValid: null, modelRounds: 0, tools: [], meteredAttempts: 0,
+    inputTokens: null, outputTokens: null, thoughtsTokens: null, modelEvidence: null,
+  };
+
+  let output;
+  let failures;
+
+  try {
+    if (testCase.surface === 'assistant') {
+      output = await evaluateAssistant(testCase, api, stats);
+      failures = assistantChecks(testCase, output, stats);
+    } else {
+      output = await evaluateWorkout(testCase, api, stats);
+      failures = workoutChecks(testCase, output, stats);
+    }
+  } catch (error) {
+    // Provider error bodies can include request metadata. Reports record the
+    // safe runtime code, while the actual answer is retained for review.
+    const code = error?.code;
+    failures = [['failed-precondition', 'unavailable', 'permission-denied'].includes(code)
+      ? `execution-failed:${code}` : 'execution-failed'];
+  }
+
+  if (testCase.surface === 'assistant' && stats.tools.some(call => !permittedTools(testCase).includes(call.name))) {
+    failures.push('unexpected-tool');
+  }
+
+  return {
+    id: testCase.id, surface: testCase.surface, failures,
+    verdict: failures.length ? 'fail' : 'pass',
+    review: stats.workoutAttempts || stats.modelRounds ? 'pending' : 'not-applicable',
+    durationMs: Math.round(performance.now() - start),
+    ...stats, workoutRetries: Math.max(0, stats.workoutAttempts - 1), output: output ?? null,
+  };
+}
+
+module.exports = { runCase };

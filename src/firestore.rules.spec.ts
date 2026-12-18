@@ -33,6 +33,37 @@ describe('Firestore Security Rules', () => {
         await testEnv.clearFirestore();
     });
 
+    describe('Analyze setup recovery', () => {
+        const path = 'users/athlete/config/analyzeSetup';
+        const owner = () => testEnv.authenticatedContext('athlete').firestore().doc(path);
+
+        it('persists only owner navigation choices and rejects stale or privileged changes', async () => {
+            const ref = owner();
+            const expires = Date.now() + 7 * 86400000;
+            await assertSucceeds(ref.set({ expires, stage: 'offer' }));
+            await assertSucceeds(ref.update({ stage: 'checkout', priceId: 'price_Year' }));
+            await assertSucceeds(ref.update({ stage: 'authorizing', history: true, range: '1_year', provider: 'Garmin API' }));
+            await assertSucceeds(ref.get());
+
+            for (const patch of [{ stripeRole: 'pro' }, { state: 'secret' }, { stage: 'paid' }, { provider: 'unknown' },
+                { expires: expires + 100 }, { history: 1 }, { priceId: 'bad' }, { range: 'all' }]) {
+                await assertFails(ref.update(patch));
+            }
+
+            for (const db of [testEnv.unauthenticatedContext().firestore(), testEnv.authenticatedContext('other').firestore()]) {
+                await assertFails(db.doc(path).get());
+                await assertFails(db.doc(path).update({ stage: 'connections' }));
+                await assertFails(db.doc(path).delete());
+            }
+
+            await assertSucceeds(ref.delete());
+            await assertFails(ref.set({ stage: 'offer', expires: Date.now() - 1 }));
+            await assertFails(ref.set({ stage: 'offer', expires: expires + 86400000 }));
+            await testEnv.withSecurityRulesDisabled(ctx => ctx.firestore().doc('userDeletionTombstones/athlete').set({}));
+            await assertFails(ref.set({ stage: 'offer', expires }));
+        });
+    });
+
     describe('Admin introductory trial policy', () => {
         const path = 'configuration/billingTrials';
         const initial = { revision: 0, basicTrialDays: null, proTrialDays: null };

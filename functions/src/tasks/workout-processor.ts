@@ -67,7 +67,7 @@ export const processWorkoutTask = onTaskDispatched({
             }
             if (await isQueueItemDeletedForUserCleanup(collectionName, queueItemId)) {
                 outcome = 'cleanup_removed';
-                logger.warn(`[TaskWorker] Queue item ${queueItemId} in ${collectionName} was deleted during account cleanup. Stopping retry.`);
+                logger.info(`[TaskWorker] Queue item ${queueItemId} in ${collectionName} was deleted during account cleanup. Stopping retry.`);
                 return;
             }
 
@@ -137,10 +137,11 @@ export const processWorkoutTask = onTaskDispatched({
                     logger.info(`[TaskWorker] Successfully processed ${serviceName} item: ${queueItemId}`);
                     break;
                 case QueueResult.Skipped:
-                    logger.warn(`[TaskWorker] Skipped ${serviceName} item ${queueItemId} because the owning user is missing or deletion is in progress.`);
                     if ((await markQueueItemSkipped(queueItemForProcessing, undefined, QUEUE_SKIPPED_REASONS.WorkerReturnedSkipped)) === QueueResult.Failed) {
                         throw new Error(`Fatal failure updating skipped state for ${serviceName} item: ${queueItemId}`);
                     }
+
+                    logger.warn(`[TaskWorker] Skipped ${serviceName} item ${queueItemId} because the owning user is missing or deletion is in progress.`);
                     outcome = 'acknowledged';
                     break;
                 case QueueResult.Deferred:
@@ -157,18 +158,29 @@ export const processWorkoutTask = onTaskDispatched({
                     break;
                 case QueueResult.RetryIncremented:
                     outcome = 'retry';
-                    logger.warn(`[TaskWorker] Item ${queueItemId} for ${serviceName} failed and retry count was incremented.`);
                     throw new Error(`Item ${queueItemId} failed and was scheduled for retry.`);
                 case QueueResult.Failed:
-                    logger.error(`[TaskWorker] Fatal failure updating state for ${serviceName} item: ${queueItemId}`);
                     throw new Error(`Fatal failure updating state for ${serviceName} item: ${queueItemId}`);
 
                 default:
-                    logger.error(`[TaskWorker] Unexpected result for ${serviceName} item: ${queueItemId}: ${result}`);
                     throw new Error(`Unexpected result for ${queueItemId}: ${result}`);
             }
 
         } catch (error) {
+            // Cleanup can remove a row while the worker is still processing it.
+            // A marker may outlive that row, so verify that the queue ID is still absent.
+            if (await isQueueItemDeletedForUserCleanup(collectionName, queueItemId)
+                && (await queueRef.get().catch(() => undefined))?.exists === false) {
+                outcome = 'cleanup_removed';
+                logger.info(`[TaskWorker] Queue item ${queueItemId} in ${collectionName} was deleted during processing. Stopping retry.`);
+
+                return;
+            }
+
+            if (outcome === 'retry') {
+                logger.warn(`[TaskWorker] Item ${queueItemId} for ${serviceName} failed and retry count was incremented.`);
+            }
+
             logger.error(`[TaskWorker] Error processing ${serviceName} item ${queueItemId}:`, error);
             // Throwing an error here triggers the Cloud Task retry with exponential backoff
             throw error;

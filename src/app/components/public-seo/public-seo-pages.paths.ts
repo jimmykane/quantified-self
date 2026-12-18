@@ -20,6 +20,7 @@ export type PublicSeoPageKey =
   | 'syncCorosToSuunto'
   | 'syncWahooToSuunto'
   | 'wahooGarminTrainingData'
+  | 'compareGarminSuunto'
   | 'garminChatgpt'
   | 'importActivitiesToSuunto'
   | 'importActivitiesToWahoo'
@@ -51,6 +52,7 @@ export const PUBLIC_GUIDE_PATHS = {
   syncCorosToSuunto: 'guides/sync-coros-to-suunto',
   syncWahooToSuunto: 'guides/sync-wahoo-to-suunto',
   wahooGarminTrainingData: 'guides/wahoo-garmin-training-data',
+  compareGarminSuunto: 'guides/compare-garmin-suunto-gps',
   garminChatgpt: 'guides/garmin-data-chatgpt',
   importActivitiesToSuunto: 'guides/import-activities-to-suunto',
   importActivitiesToWahoo: 'guides/import-activities-to-wahoo',

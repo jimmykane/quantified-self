@@ -1,5 +1,21 @@
 # Sports-Lib Reparse Runbook
 
+## Sports Lib 23.13.0 and TCX imports
+
+The app and Functions pin Sports Lib 23.13.0. Both resolve `fit-file-parser` to 7.0.0, which includes fixes
+for null-terminated FIT strings and monitoring timestamps since 6.2.8. Functions pins 7.0.0 directly so its
+FIT readers and encoder share one installation with Sports Lib. This alignment leaves the reparse target at 23.13.0.
+
+QS keeps the default indoor inference for TCX activities without positions. Each trackpoint uses its own
+cadence, falling back to its extension when needed. A summary-only lap is valid. If no activity has a lap,
+the importer returns `EVENT_EMPTY_ERROR`. If only some activities have laps, it rejects the whole file with
+`PARSING_LIB_ERROR` to avoid saving a partial workout.
+
+Existing records remain readable. No bulk activity or route reparse, summary migration or Training rebuild
+is required. To recover missing cadence in a saved workout, reparse the affected original TCX through the
+existing event workflow and refresh its summary. The reparse target follows the installed version. Check
+enabled scanners before deployment because older records may become eligible. Queue settings are unchanged.
+
 ## Sports Lib 23.12.1: FIT developer metadata security fix
 
 Root and Functions pin the same published 23.12.1 artifact with matching lockfile integrity. Both trees resolve

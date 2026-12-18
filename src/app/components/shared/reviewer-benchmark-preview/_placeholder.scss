@@ -1,0 +1,8 @@
+// Both entry points reserve the same space until the deferred example mounts.
+@mixin reviewer-placeholder {
+  min-height: 70rem;
+
+  @media (max-width: 799.98px) {
+    min-height: 106rem;
+  }
+}

@@ -1,3 +1,4 @@
+import { AnalyzeSetupService, analyzeHistoryRange } from '../../services/analyze-setup.service';
 import {
   ChangeDetectorRef,
   Directive,
@@ -31,6 +32,7 @@ import { ConfirmationDialogComponent, ConfirmationDialogData } from '../confirma
 import equal from 'fast-deep-equal';
 import {
   SERVICE_OAUTH_COMPLETION_OUTCOMES,
+  isReconnectRequiredServiceConnection,
   serviceConnectionAccountsFromMeta,
   SUUNTO_OAUTH_RESTART_REQUIRED_REASON,
   ServiceConnectionAccountProjection,
@@ -50,6 +52,13 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   @Input() hasProAccess!: boolean;
   @Input() isAdmin: boolean = false;
   @Input() showAdvancedTools = true;
+  @Input() guided = false;
+  private readonly setup = inject(AnalyzeSetupService);
+  private get guidedSetup() {
+    const current = this.guided && this.user ? this.setup.forOwner(this.user.uid) : null;
+
+    return current?.provider === this.serviceName ? current : null;
+  }
   @Input() showConnectionSummary = true;
   @Input() proOffer: ProMembershipOffer | null = null;
   @Input() activeProviderTool = 'history';
@@ -63,6 +72,13 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   public selectedTabIndex = 0;
   public serviceNames = ServiceNames;
   public isConnecting = false;
+  setHistoryChoice(history: boolean, range: ConnectionHistoryRangePreset): void {
+    this.importRecentHistory = history;
+    this.importHistoryRange = range;
+
+    if (this.guidedSetup) void this.setup.update(this.user.uid, { history, range });
+  }
+
   public importRecentHistory = true;
   public importHistoryRange: ConnectionHistoryRangePreset = CONNECTION_HISTORY_DEFAULT_RANGE;
   public reconnectRequested = false;
@@ -101,8 +117,9 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     if (this.connectionViewUserId !== this.user?.uid) {
       this.connectionViewUserId = this.user?.uid;
       this.connectionViewRevision++;
-      this.importRecentHistory = true;
-      this.importHistoryRange = CONNECTION_HISTORY_DEFAULT_RANGE;
+      const setup = this.guidedSetup;
+      this.importRecentHistory = setup?.history ?? true;
+      this.importHistoryRange = setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
       this.disconnectConfirmation?.close(false);
       this.disconnectConfirmation = undefined;
       this.serviceTokens = undefined;
@@ -168,6 +185,14 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         .every(key => this.route.snapshot.queryParamMap.get(key) === callbackParams.get(key));
       this.isConnecting = true;
       try {
+        // An explicit refusal ends this attempt before token exchange. The finally block still clears the callback.
+        if (this.guidedSetup && callbackParams.get('error') === 'access_denied') {
+          this.snackBar.open('Access was declined. Pro is still active. Try again or choose another service.',
+            undefined, { duration: 10000 });
+          this.hapticsService.error();
+
+          return;
+        }
         const completion = await this.requestAndSetToken(callbackParams);
         if (!isCurrentView()) return;
         if (
@@ -200,6 +225,9 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         }
         this.analyticsService.logEvent('connected_to_service', { serviceName: this.serviceName });
         this.forceConnected = true;
+
+        // Suunto derives its connected flag separately, before the next metadata snapshot.
+        if (this.guided) this.onServiceDataChanged();
         this.emitConnectionState();
         this.snackBar.open(completion.historyImport
           ? 'Connected! Sit back while we bring in your selected history. You can keep using the app or close this page.'
@@ -246,7 +274,19 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
             // Live metadata must not consume this callback again before its URL is cleared.
             // A completed callback must not replace navigation the user made in the meantime.
             if (isCurrentCallback()) {
-              await this.router.navigate(['services'], { queryParams: { serviceName: serviceName }, queryParamsHandling: '' });
+              const guided = this.guidedSetup;
+
+              if (guided?.stage === 'authorizing') {
+                if (!this.forceConnected) this.analyticsService.logAnalyzeSetup(guided.uid, 'onboarding_connect_failed');
+
+                const cleared = await this.router.navigate(['services'], {
+                  queryParams: { serviceName, setup: 'analyze' }, queryParamsHandling: '', replaceUrl: true,
+                });
+
+                if (cleared && isCurrentView()) this.setup.update(guided.uid, { stage: 'connections' });
+              } else {
+                await this.router.navigate(['services'], { queryParams: { serviceName }, queryParamsHandling: '' });
+              }
             }
           } finally {
             if (isCurrentView()) {
@@ -261,6 +301,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       if (!isCurrentView()) return;
       this.isLoading = false;
       this.connectionReadError = true;
+
+      if (this.guided) this.connectionStateChanged.emit(false);
       this.logger.error('Service connection status unavailable', { serviceName: this.serviceName },
         new Error('Service connection status unavailable'));
     } });
@@ -326,10 +368,23 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         isCurrentView,
       );
       if (!isCurrentView()) return;
+
+      if (this.guidedSetup) {
+        await this.setup.update(this.user.uid, {
+          stage: 'authorizing', history: this.importRecentHistory, range: this.importHistoryRange,
+        });
+
+        if (!isCurrentView()) return;
+      }
       // Get the redirect url for the unsigned token created with the post
       this.windowService.windowRef.location.href = this.buildRedirectURIFromServiceToken(tokenAndURI);
     } catch (e: any) {
       if (!isCurrentView()) return;
+
+      if (this.guidedSetup) {
+        this.setup.update(this.user.uid, { stage: 'connections' });
+        this.analyticsService.logAnalyzeSetup(this.user.uid, 'onboarding_connect_failed');
+      }
       this.isConnecting = false;
       this.logger.error(e);
       const status = e?.status;
@@ -551,6 +606,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   }
 
   private emitConnectionState(): void {
-    this.connectionStateChanged.emit(this.isConnectedToService());
+    // A retained account may still need the provider's Reconnect action.
+    const needsReconnect = this.guided && isReconnectRequiredServiceConnection(this.serviceMeta);
+    this.connectionStateChanged.emit(!needsReconnect && this.isConnectedToService());
   }
 }

@@ -7,7 +7,7 @@ import { Subject, of } from 'rxjs';
 import { DOCUMENT } from '@angular/common';
 import { PLATFORM_ID } from '@angular/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { HOME_SEO_JSON_LD } from '../shared/home-seo';
+import { HOME_SEO_JSON_LD, HOME_SEO_TITLE } from '../shared/home-seo';
 import { PUBLIC_SEO_ROUTE_DATA } from '../components/public-seo/public-seo-pages.content';
 
 describe('SeoService', () => {
@@ -210,7 +210,7 @@ describe('SeoService', () => {
             fragment: null,
             toString: () => '/'
         });
-        mockActivatedRoute.data = of({ title: 'Home' });
+        mockActivatedRoute.data = of({ title: HOME_SEO_TITLE, description: HOME_SEO_JSON_LD.description });
 
         // Mock querySelector to return null so it creates new script
         mockDocument.querySelector = vi.fn().mockReturnValue(null);
@@ -229,8 +229,10 @@ describe('SeoService', () => {
         expect(mockDocument.head.appendChild).toHaveBeenCalledWith(mockScript);
         expect(mockScript.textContent).toContain('"@type":"SoftwareApplication"');
         expect(JSON.parse(mockScript.textContent)).toEqual(HOME_SEO_JSON_LD);
-        expect(mockScript.textContent).toContain('generate AI workouts and build plans');
-        expect(mockScript.textContent).toContain('Pro includes opt-in daily workout suggestions.');
+        expect(titleServiceSpy.setTitle).toHaveBeenCalledWith(HOME_SEO_TITLE);
+        expect(metaServiceSpy.updateTag).toHaveBeenCalledWith({ property: 'og:title', content: HOME_SEO_TITLE });
+        expect(metaServiceSpy.updateTag).toHaveBeenCalledWith({ name: 'twitter:title', content: HOME_SEO_TITLE });
+        expect(mockScript.textContent).toContain('control what AI tools can read via MCP');
         expect(mockScript.textContent).not.toMatch(/\bprivate\b/i);
         expect(mockScript.textContent).toContain('Week, Month, and Year activity calendar with duration-scaled activity groups');
         expect(mockScript.textContent).toContain('Curated training analysis for readiness, load, intensity, durability, sleep context, and best builds');

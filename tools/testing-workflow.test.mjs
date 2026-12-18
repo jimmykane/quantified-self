@@ -8,11 +8,167 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { load } from 'js-yaml';
 import { androidArtifactDirectory, androidBuildDirectory } from './android/android-device.mjs';
+import { fixtureVersion } from './model-eval/cases.cjs';
+import { evaluationDigest, fixtureDigest } from './model-eval/report.cjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflow = file => load(readFileSync(resolve(root, '.github/workflows', file), 'utf8'));
 const testing = workflow('testing.yaml');
 const shared = workflow('_run-tests.yml');
+
+test('paid model evaluation is manual and only exposes the evaluation key to the paid step', () => {
+  const modelEvaluation = workflow('model-evaluation.yml');
+  assert.deepEqual(Object.keys(modelEvaluation.on), ['workflow_dispatch']);
+  const suite = modelEvaluation.on.workflow_dispatch.inputs.suite;
+  assert.equal(suite.default, 'smoke');
+  assert.deepEqual(suite.options, ['smoke', 'full']);
+  assert.deepEqual(modelEvaluation.permissions, { contents: 'read' });
+  assert.equal(modelEvaluation.concurrency['cancel-in-progress'], false);
+
+  const job = modelEvaluation.jobs.compare;
+  assert.equal(job.if, "github.ref == 'refs/heads/main'");
+  assert.deepEqual(job.environment, { name: 'model-evaluation', deployment: false });
+  assert.equal(job.steps[0].with['persist-credentials'], false);
+  const secretSteps = job.steps.filter(step => JSON.stringify(step).includes('secrets.'));
+  assert.equal(secretSteps.length, 1);
+  assert.equal(secretSteps[0].name, 'Collect model responses');
+  assert.deepEqual(secretSteps[0].env, { QS_EVAL_GEMINI_API_KEY: '${{ secrets.MODEL_EVAL_GEMINI_API_KEY }}' });
+});
+
+test('manual model evaluation rejects commits outside main and develop before building them', t => {
+  const checkout = mkdtempSync(resolve(tmpdir(), 'qs-eval-revisions-'));
+  t.after(() => rmSync(checkout, { recursive: true, force: true }));
+
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd: checkout, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+
+    return result.stdout.trim();
+  };
+
+  git('init', '-q');
+
+  const commit = message => {
+    git('-c', 'user.name=Evaluation', '-c', 'user.email=eval@example.invalid',
+      'commit', '--allow-empty', '--no-gpg-sign', '-qm', message);
+
+    return git('rev-parse', 'HEAD');
+  };
+
+  const main = commit('Main');
+  git('update-ref', 'refs/remotes/origin/main', main);
+  const develop = commit('Develop');
+  git('update-ref', 'refs/remotes/origin/develop', develop);
+  const unmerged = commit('Unmerged');
+
+  const prepare = workflow('model-evaluation.yml').jobs.compare.steps
+    .find(step => step.name === 'Validate revisions and prepare isolated checkouts').run;
+
+  const githubEnv = resolve(checkout, 'actions.env');
+
+  const run = candidate => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', prepare], {
+    cwd: checkout, encoding: 'utf8',
+    env: { PATH: process.env.PATH, BASELINE_SHA: main, CANDIDATE_SHA: candidate, RUNNER_TEMP: checkout, GITHUB_ENV: githubEnv },
+  });
+
+  assert.match(run('HEAD').stderr, /full lowercase commit SHAs/);
+  assert.match(run(unmerged).stderr, /main or develop history/);
+  const allowed = run(develop);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  const workspace = readFileSync(githubEnv, 'utf8').trim().slice('EVAL_ROOT='.length);
+  const expected = [[resolve(workspace, 'baseline'), main], [resolve(workspace, 'candidate'), develop]];
+
+  for (const [path, revision] of expected) assert.equal(git('-C', path, 'rev-parse', 'HEAD'), revision);
+});
+
+test('the model runner accepts only the manual workflow on main in CI', () => {
+  const workflowEnv = { CI: 'true', GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main' };
+
+  const run = (env, args = []) => spawnSync(process.execPath, [
+    'tools/model-eval/cli.cjs', 'run', '--live', '--case', 'workout-strict-time', '--out', '/unused.json', ...args,
+  ], { cwd: root, encoding: 'utf8', env }).stderr;
+
+  assert.match(run({}), /dedicated development key/);
+  assert.match(run(workflowEnv), /local development shell/);
+  assert.match(run({}, ['--github-actions']), /only from the manual/);
+  assert.match(run({ ...workflowEnv, GITHUB_EVENT_NAME: 'push' }, ['--github-actions']), /only from the manual/);
+  assert.match(run({ ...workflowEnv, GITHUB_REF: 'refs/heads/develop' }, ['--github-actions']), /only from the manual/);
+  assert.match(run({ ...workflowEnv, K_SERVICE: 'deployed' }, ['--github-actions']), /deployed service/);
+  assert.match(run(workflowEnv, ['--github-actions']), /dedicated development key/);
+});
+
+test('model evaluation preserves the blinded report on a new regression', t => {
+  const directory = mkdtempSync(resolve(tmpdir(), 'qs-eval-artifacts-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const reports = resolve(directory, 'reports');
+  mkdirSync(reports);
+  const output = resolve(directory, 'outputs');
+  const summary = resolve(directory, 'summary');
+  const githubEnv = resolve(directory, 'actions.env');
+  const baseline = 'a'.repeat(40);
+  const candidate = 'b'.repeat(40);
+  const job = workflow('model-evaluation.yml').jobs.compare;
+
+  const execute = (step, prefix = '', extraEnv = {}) => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', prefix + step.run], {
+    cwd: root, encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH, EVAL_ROOT: directory, EVAL_SUITE: 'smoke', BASELINE_SHA: baseline,
+      CANDIDATE_SHA: candidate, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary, GITHUB_ENV: githubEnv, ...extraEnv,
+    },
+  });
+
+  const collect = job.steps.find(step => step.name === 'Collect model responses');
+  const collectOutput = resolve(directory, 'collect-outputs');
+  const writeReport = 'node() { printf "%s\\n" "$*"; printf "{}\\n" > "${@: -1}";';
+  const calls = execute(collect, `${writeReport} return 1; }\n`, { GITHUB_OUTPUT: collectOutput });
+
+  assert.equal(calls.status, 0, calls.stderr);
+  assert.match(readFileSync(githubEnv, 'utf8'), /EVAL_CHECKS_FAILED=true/);
+  assert.deepEqual(calls.stdout.trim().split('\n'), ['baseline', 'candidate'].map(side =>
+    'tools/model-eval/cli.cjs run --live --github-actions --case workout-recent-load-negative-ramp ' +
+      `--case workout-strict-time --case assistant-rest-preview --checkout ${directory}/${side} --out ${reports}/${side}.json`));
+  const full = execute(collect, `${writeReport} }\n`, { EVAL_SUITE: 'full', GITHUB_OUTPUT: collectOutput });
+  assert.equal(full.status, 0, full.stderr);
+  assert.equal(full.stdout.match(/--all --repeat-high-risk/g)?.length, 2);
+  rmSync(resolve(reports, 'baseline.json'));
+  rmSync(resolve(reports, 'candidate.json'));
+  rmSync(collectOutput);
+  const missingReport = execute(collect, 'node() { return 1; }\n', { GITHUB_OUTPUT: collectOutput });
+  assert.equal(missingReport.status, 2, missingReport.stderr);
+  assert.match(missingReport.stderr, /baseline run did not write/);
+
+  const partial = execute(collect, 'node() { case "${@: -1}" in */candidate.json) return 2;; esac; ' +
+    'printf "{}\\n" > "${@: -1}"; }\n', { GITHUB_OUTPUT: collectOutput });
+
+  assert.equal(partial.status, 2, partial.stderr);
+  assert.equal(readFileSync(collectOutput, 'utf8'), 'has_run_data=true\n');
+  assert.equal(readFileSync(resolve(reports, 'baseline.json'), 'utf8'), '{}\n');
+
+  for (const [side, revision, verdict] of [['baseline', baseline, 'pass'], ['candidate', candidate, 'fail']]) {
+    writeFileSync(resolve(reports, `${side}.json`), JSON.stringify({
+      revision, model: 'synthetic', fixtureVersion, fixtureDigest, evaluationDigest,
+      rows: [{ id: 'workout-strict-time', surface: 'manual', repetition: 1, verdict,
+        failures: verdict === 'fail' ? ['unexpected-workout-state'] : [] }],
+    }));
+  }
+
+  const comparison = execute(job.steps.find(step => step.id === 'compare'));
+  assert.equal(comparison.status, 1, comparison.stderr);
+  assert.equal(readFileSync(output, 'utf8'), 'report_ready=true\n');
+  assert.match(readFileSync(summary, 'utf8'), /New automated regressions found/);
+  assert.match(readFileSync(resolve(reports, 'review.md'), 'utf8'), /^# Blinded evaluation/);
+  assert.deepEqual(JSON.parse(readFileSync(resolve(reports, 'key.json'), 'utf8')).regressions, ['workout-strict-time/1']);
+
+  const sameFailures = execute(job.steps.find(step => step.id === 'compare'), 'node() { return 0; }\n',
+    { EVAL_CHECKS_FAILED: 'true' });
+
+  assert.equal(sameFailures.status, 1, sameFailures.stderr);
+  assert.match(readFileSync(summary, 'utf8'), /Automated checks failed on one or both revisions/);
+  const uploads = job.steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'));
+  assert.deepEqual(uploads.map(step => step.with.name), ['model-evaluation-review', 'model-evaluation-results']);
+  assert.equal(uploads[0].if, "${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}");
+  assert.equal(uploads[1].if, "${{ !cancelled() && steps.collect.outputs.has_run_data == 'true' }}");
+});
 
 function packageTagFixture(t) {
   const directory = mkdtempSync(resolve(tmpdir(), 'qs-package-tag-'));

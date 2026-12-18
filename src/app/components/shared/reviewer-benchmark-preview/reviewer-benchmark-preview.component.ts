@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, output, signal, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { AppThemes, ChartCursorBehaviours, XAxisTypes } from '@sports-alliance/sports-lib';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../../helpers/echarts-tooltip-interaction.helper';
@@ -36,6 +36,7 @@ export class ReviewerBenchmarkPreviewComponent {
   });
   private rrRenderVersion = 0;
 
+  readonly rendered = output<void>();
   readonly darkTheme = computed(() => this.themeService.appTheme() === AppThemes.Dark);
   readonly heartRatePanel = REVIEWER_BENCHMARK_HEART_RATE_PANEL;
   readonly altitudePanel = REVIEWER_BENCHMARK_ALTITUDE_PANEL;
@@ -48,6 +49,7 @@ export class ReviewerBenchmarkPreviewComponent {
   readonly rrChartUnavailable = signal(false);
 
   constructor() {
+    afterNextRender(() => this.rendered.emit());
     effect(() => this.refreshRRChart());
     this.destroyRef.onDestroy(() => { this.rrRenderVersion++; this.rrHost.dispose(); });
   }

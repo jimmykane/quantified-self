@@ -193,6 +193,22 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
     return this.hasTokenWithPermissions(['ACTIVITY_EXPORT']);
   }
 
+  get activityImportNotice(): string | null {
+    if (!this.hasPermissionsLoaded) {
+      return 'Garmin hasn’t reported your permissions yet. You can check them in Garmin Connect.';
+    }
+
+    if (!this.hasGarminActivityExportPermission) {
+      return 'To import workouts, allow Activity Sync for Quantified Self in Garmin Connect.';
+    }
+
+    if (this.importRecentHistory && !this.hasTokenWithPermissions(GARMIN_ACTIVITY_HISTORY_REQUIRED_PERMISSIONS)) {
+      return 'New workouts can sync. To import past workouts, allow History Importer on the same Garmin account as Activity Sync.';
+    }
+
+    return null;
+  }
+
   getPermissionLabel(permission: string): string {
     return this.permissionLabels[permission] || permission;
   }

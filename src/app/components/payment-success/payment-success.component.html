@@ -48,10 +48,14 @@
     </mat-card-content>
 
     <mat-card-actions>
-      @if (assignedRole && onboardingResume) {
+      @if (analyze && isRefreshing) {
+      <button mat-flat-button disabled>Checking access…</button>
+      } @else if (analyze && !assignedRole) {
+      <button mat-flat-button class="qs-mat-primary" [disabled]="isRefreshing" (click)="retryAccess()">Check access again</button>
+      } @else if (assignedRole && onboardingResume) {
       <button mat-flat-button class="qs-mat-primary" [routerLink]="onboardingResume">Continue setup</button>
       } @else if (assignedRole === 'pro') {
-      <button mat-flat-button class="qs-mat-primary" routerLink="/services" [queryParams]="syncSetup ? { setup: 'sync' } : null">
+      <button mat-flat-button class="qs-mat-primary" routerLink="/services" [queryParams]="analyze ? { setup: 'analyze', serviceName: analyze.provider } : syncSetup ? { setup: 'sync' } : null">
         Open Connections
       </button>
       } @else {

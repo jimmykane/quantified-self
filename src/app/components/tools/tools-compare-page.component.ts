@@ -74,6 +74,9 @@ import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.servi
 import type { BenchmarkGenerationFailureReason } from '../../services/app.benchmark-flow.service';
 import { BENCHMARK_NO_OVERLAP_MESSAGE } from '../../services/app.benchmark.service';
 import { AppBreakpoints } from '../../constants/breakpoints';
+import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
+import { ReviewerBenchmarkPreviewComponent } from '../shared/reviewer-benchmark-preview/reviewer-benchmark-preview.component';
+import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppProcessingService } from '../../services/app.processing.service';
 import { BenchmarkReviewService } from '../../services/benchmark-review.service';
@@ -249,6 +252,9 @@ const PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover: none)
     ActivityTypeIconComponent,
     DataTypeIconComponent,
     PageHeaderComponent,
+    AppChartSharedModule,
+    DeferredLoadErrorComponent,
+    ReviewerBenchmarkPreviewComponent,
   ],
   templateUrl: './tools-compare-page.component.html',
   styleUrls: ['./tools-compare-page.component.scss'],
@@ -348,6 +354,7 @@ export class ToolsComparePageComponent implements OnInit {
   } as const;
   private readonly resolvedAuthState = this.route.snapshot.data['toolsCompareAuth'] as ToolsCompareAuthResolverData | undefined;
   private readonly initialTabIndex = this.route.snapshot.data['defaultTab'] === 'saved' ? 1 : 0;
+  readonly sampleOpen = signal(false);
   readonly guestSignInRedirectUrl = this.initialTabIndex === 1 ? '/tools/compare/saved' : '/tools/compare';
   readonly showSavedComparisonsFirst = this.initialTabIndex === 1;
   private readonly hydratingActivitySummaryEventIDs = new Set<string>();
@@ -582,6 +589,7 @@ export class ToolsComparePageComponent implements OnInit {
         this.currentUser.set(user);
 
         if (authScopeChanged) {
+          this.sampleOpen.set(false);
           this.resetComparisonData();
         }
         if (!user || (previousUserID && previousUserID !== nextUserID)) {
@@ -592,6 +600,20 @@ export class ToolsComparePageComponent implements OnInit {
           void this.loadInitialComparisonPage(user);
         }
       });
+  }
+
+  toggleSample(): void {
+    this.sampleOpen.update(open => !open);
+
+    if (this.sampleOpen()) {
+      this.analyticsService.logToolCompareSample('open');
+    }
+  }
+
+  onSampleRendered(): void {
+    if (this.showGuestExperience() && this.sampleOpen()) {
+      this.analyticsService.logToolCompareSample('rendered');
+    }
   }
 
   onFilesSelected(event: Event): void {

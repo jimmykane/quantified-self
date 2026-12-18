@@ -18,6 +18,31 @@ This does not change Authentication, Firestore, Performance, provider connection
 Keep the production hostname and stream filters in analytical reports even after deployment: older mixed-property
 data remains, and client-side code cannot prevent another integration from sending to the same property.
 
+## Guest comparison and search follow-up
+
+On `/tools/compare`, `tool_compare_sample` records `stage=open` when a guest expands the sample and
+`stage=rendered` when the deferred example mounts. A failed component import cannot emit the second stage.
+This tracks the example appearing, without checking every chart or how long the visitor reads it.
+The direct homepage link emits `tool_compare_entry` with `interaction_source=home_comparison`.
+These events use the existing collection boundary. They add no file names, workout content or identity fields.
+
+Run the [GA4 session query](../tools/compare-sample.sql) against finalized daily exports for the production
+stream. It counts each browser session once per ordered stage. The third stage measures a click to sign in
+for Compare. The last requires a successful new comparison. Reopening an existing result does not qualify.
+Use new comparison sessions divided by rendered sessions when that denominator is positive.
+Blocked analytics, missing session IDs, tied timestamps, changes of browser or session and events outside
+the date range can hide conversions. The sequence alone cannot establish that the sample caused a signup.
+
+Record the first successful production Hosting release for each change and check the live HTML.
+At 14 and 28 complete Search Console days after release, exclude release day and compare with the same
+number of complete days immediately before release. Filter Web results by exact canonical homepage or
+guide URL and by desktop and mobile separately. Record clicks, impressions, CTR and average position.
+Split visible homepage queries with the case-insensitive brand pattern `quantified[ ._-]*self` and its
+inverse. Inspect the ambiguous generic phrase “quantified self” separately from navigational variants.
+Report page totals independently because anonymized queries are missing from both filters.
+Check Google’s selected canonical, last crawl and displayed title before interpreting a change in CTR.
+Compare desktop and mobile Core Web Vitals groups once the full rolling window has elapsed.
+
 ## Garmin and ChatGPT guide
 
 Search Console can report search clicks to `/guides/garmin-data-chatgpt`. The consented frontend event
@@ -120,6 +145,22 @@ three prefixes and their destination suffixes. Event counts include retry attemp
 are not an ordered same-session conversion cohort. The `onboarding_goal`, `destination` and `failure_stage`
 parameters can additionally be registered as event-scoped dimensions after reviewing existing GA4 definitions,
 but no administrative setting is changed by this code. Normal GA4 processing delays still apply.
+
+### Analyze onboarding experiment
+
+`ANALYZE_SETUP_ENABLED` in `src/app/services/analyze-setup.service.ts` gates guided Analyze setup. Its default is enabled. Set the factory to false and rebuild to restore the previous membership and payment return flow. Existing accounts with paid access, explicit destinations, Compare, Explore and Sync keep their routes. Each new or Starter account completing Analyze receives a stable 50/50 assignment from its account ID and versioned salt. Keep the salt fixed during the test. Changing it requires a new measurement window.
+
+- **Provider first** asks for a fitness service before presenting Pro and names the choice in the offer. **Plan first** presents the same catalog first, then asks in Connections. Both allow free upload or leaving for Dashboard.
+- The owner-only Firestore document `users/{uid}/config/analyzeSetup` records the setup step, expiry, provider, price and history choices for recovery. The seven-day window starts with setup and does not slide. Sign-out and account changes clear the tab copy. Dismissal removes the account record. Expiry stops recovery and does not schedule physical deletion. Deploy the matching Firestore rules before relying on recovery. A failed read or write leaves the tab fallback available.
+- On a guided return, recover the choices before processing the route. An OAuth callback still requires a matching owner, provider and authorization step. The server validates the original one-hour OAuth attempt. Ordinary destinations retain their navigation. A bare Stripe return still requires a pending checkout in that tab. Only a verified Pro claim triggers the guided payment return. Validate the selected price against the active catalog.
+- On an empty owner Dashboard, the reminder opens the offer, Connections or first-workout progress using live access and connection state. It never starts checkout, OAuth or an import. A successful reminder navigation emits `onboarding_analyze_resumed` with analytics consent. Existing first-workout availability and recorded-workout opens measure the outcome. Recovery does not repeat experiment assignment.
+- The owner-scoped summary listener checks the latest ten events by workout start and shows up to three distinct original recordings. A sample uses the existing public chart preview. Neither the sample nor import job completion counts as a workout open.
+
+Use the same production GA4 export and reporting command below. No new custom dimensions are needed. The experiment emits fixed event names through the consented owner gate. No new event parameters, workout data or account IDs are sent. The report retains the original goal totals. Under `flows.analyze.experiment`, join the first consented Analyze selection to `onboarding_analyze_provider_first` or `onboarding_analyze_plan_first`. Check the split, unassigned accounts, and conflicting assignments before interpreting results. Conflicts and unassigned accounts stay out of both arms.
+
+Compare the proportion of mature assigned accounts opening a real workout within 24 hours of selection, including Starter uploads. Each step counts distinct accounts after assignment, regardless of earlier steps. Compare `onboarding_offer_viewed`, `begin_checkout`, `subscription_started`, `service_connect_start`, `connected_to_service`, `first_workout_available` and `recorded_workout_opened`. Review checkout returns, pending access, failed connections and skips separately. A checkout return to the offer is not proof of a declined payment. Subscription starts require existing active or trialing subscription evidence. First availability measures the browser seeing a qualifying summary. It cannot measure delivery while the user is away.
+
+Review 28 days of selections after another 24 hours of follow-up with finalized exports. The report gives provider-first minus plan-first proportions with 95% Newcombe intervals for opens and subscription starts. Review subscription impact alongside opens. If the differences remain uncertain, report that uncertainty. The connection-to-display median only covers accounts with both observations in order within the window. A previously recorded workout can already be available.
 
 ### First result within 24 hours
 

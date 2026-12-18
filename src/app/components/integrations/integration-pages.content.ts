@@ -224,6 +224,8 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
     closingCopy: 'Start with Garmin, add route sending or Suunto and COROS workflows when needed, and keep sync, history, and analysis in one training dashboard.',
     relatedGuideActions: [
       { label: 'Garmin to Wahoo Activity Sync', routerLink: '/guides/sync-garmin-to-wahoo' },
+      { label: 'Sync Garmin to Suunto', routerLink: '/guides/sync-garmin-to-suunto' },
+      { label: 'Strava to Garmin Connect', routerLink: '/guides/strava-to-garmin' },
       { label: 'Analyze Garmin rides with ChatGPT', routerLink: '/guides/garmin-data-chatgpt' },
     ],
   },
@@ -394,6 +396,8 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
     closingTitle: 'Connect once, then keep your services aligned',
     closingCopy: 'New Garmin and COROS workouts can move to Suunto automatically after setup. Suunto routes can be imported into Quantified Self and sent to Garmin, Wahoo, or COROS.',
     relatedGuideActions: [
+      { label: 'Sync Garmin to Suunto', routerLink: '/guides/sync-garmin-to-suunto' },
+      { label: 'Strava to Suunto', routerLink: '/guides/strava-to-suunto' },
       { label: 'Import Activities to Suunto', routerLink: '/guides/import-activities-to-suunto' },
     ],
   },
@@ -535,6 +539,10 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
     ],
     closingTitle: 'Connect COROS, then keep service data aligned',
     closingCopy: 'Use COROS on its own or with Garmin, Suunto, and Wahoo, then keep current and past activity and route delivery, recovery, and analysis in one training dashboard.',
+    relatedGuideActions: [
+      { label: 'Strava to COROS', routerLink: '/guides/strava-to-coros' },
+      { label: 'Sync COROS to Suunto', routerLink: '/guides/sync-coros-to-suunto' },
+    ],
   },
   wahoo: {
     slug: 'wahoo',
@@ -699,6 +707,7 @@ export const PROVIDER_INTEGRATION_PAGES: Record<IntegrationProviderKey, Provider
     closingTitle: 'Connect Wahoo and keep planned and completed workouts together',
     closingCopy: 'Send compatible planned workouts, import Wahoo FIT activities, sync retained activities to Suunto or COROS, deliver selected activities and routes to Wahoo, and analyze everything in the same archive.',
     relatedGuideActions: [
+      { label: 'Strava to Wahoo', routerLink: '/guides/strava-to-wahoo' },
       { label: 'Import Activities to Wahoo', routerLink: '/guides/import-activities-to-wahoo' },
       { label: 'Garmin to Wahoo Activity Sync', routerLink: '/guides/sync-garmin-to-wahoo' },
     ],

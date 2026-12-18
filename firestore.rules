@@ -188,6 +188,29 @@ service cloud.firestore {
            
       }
 
+      // Owner-only Analyze navigation preferences. No credentials, claims or import commands.
+      match /config/analyzeSetup {
+        function validSetup() {
+          let d = request.resource.data;
+          let provider = d.get('provider', null);
+          let range = d.get('range', null);
+          return d.keys().hasOnly(['expires', 'stage', 'provider', 'range', 'history', 'priceId'])
+            && d.stage in ['offer', 'checkout', 'connections', 'authorizing']
+            && d.expires is int && d.expires > request.time.toMillis()
+            && d.expires <= request.time.toMillis() + (7 * 86400000 + 300000) // seven days plus clock skew
+            && provider in [null, 'Garmin API', 'Suunto app', 'COROS API', 'Wahoo API']
+            && (d.stage != 'authorizing' || provider != null)
+            && (d.get('history', null) == null || (provider != null && d.history is bool))
+            && (range == null || (provider != null && range in ['30_days', '60_days', '90_days', '1_year', '2_years', 'maximum']))
+            && (d.get('priceId', null) == null || (d.priceId is string && d.priceId.matches('^price_[A-Za-z0-9_]{1,180}$')));
+        }
+        allow get: if isOwner();
+        allow create: if mayWriteAccount(userID) && validSetup();
+        allow update: if mayWriteAccount(userID) && validSetup()
+          && (request.resource.data.expires == resource.data.expires || resource.data.expires <= request.time.toMillis());
+        allow delete: if mayWriteAccount(userID);
+      }
+
       // Config Settings (Private / Owner Read-Write). Client-owned appSettings,
       // including Training destination and shortcut preferences, use this path.
       // Metric-affecting trainingSettings stay server-owned so benchmark changes

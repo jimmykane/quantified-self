@@ -109,12 +109,21 @@ describe('public-seo-pages.content', () => {
     expect(page.howToSteps).toHaveLength(5);
   });
 
+  it('explains which originals and sources qualify before a transfer', () => {
+    const coros = PUBLIC_SEO_PAGES.importStravaToCoros;
+    expect(coros.intro).toContain('FIT or FIT.gz');
+    expect(coros.intro).toContain('GPX and TCX files cannot be sent');
+    const wahoo = PUBLIC_SEO_PAGES.syncGarminToWahoo;
+    expect(wahoo.howToSteps[1]).toContain('To Wahoo');
+    expect(wahoo.faqItems.some(({ answer }) => answer.includes('Garmin API') && answer.includes('Uploaded to QS'))).toBe(true);
+  });
+
   it('uses Garmin’s native import without promising a QS activity destination', () => {
     const page = PUBLIC_SEO_PAGES.importStravaToGarmin;
     const copy = JSON.stringify(page);
     expect(page.accessNote).toContain('does not send completed activities to Garmin');
     expect(page.accessNote).toContain('do not need QS Pro');
-    expect(copy).toContain('Garmin advises exporting Strava activities individually');
+    expect(copy).toContain('decompress it to ride.fit');
     expect(page.howToSteps?.[0]).toContain('Export Original');
     expect(copy).toContain('upload icon → Import Data');
     expect(copy).toContain('GPX recordings need timestamps');
@@ -135,6 +144,22 @@ describe('public-seo-pages.content', () => {
         expect(page.howToSteps?.[0]).toContain('Download your account');
         expect(page.howToSteps?.[1]).toContain('unzip');
       }
+    },
+  );
+
+  it.each(['syncGarminToSuunto', 'syncCorosToSuunto', 'syncWahooToSuunto', 'importActivitiesToSuunto'] as const)(
+    'explains the current Suunto destination workflow in %s', key => {
+      const page = PUBLIC_SEO_PAGES[key];
+      const copy = JSON.stringify(page);
+      expect(page.description.length).toBeLessThanOrEqual(160);
+      expect(page.freeOfferDescription).toContain('Pro');
+
+      for (const label of ['Set up automatic sending', 'To Suunto', 'Send past activities', 'Saved activities',
+        'Preview saved activities', 'Recent sends']) {
+        expect(copy).toContain(label);
+      }
+
+      expect(copy).not.toMatch(/Sync past activities|Uploads in Suunto Services/);
     },
   );
 
@@ -277,6 +302,7 @@ describe('public-seo-pages.content', () => {
       syncCorosToSuunto: 'guides/sync-coros-to-suunto',
       syncWahooToSuunto: 'guides/sync-wahoo-to-suunto',
       wahooGarminTrainingData: 'guides/wahoo-garmin-training-data',
+      compareGarminSuunto: 'guides/compare-garmin-suunto-gps',
       garminChatgpt: 'guides/garmin-data-chatgpt',
       importActivitiesToSuunto: 'guides/import-activities-to-suunto',
       importActivitiesToWahoo: 'guides/import-activities-to-wahoo',
@@ -574,7 +600,7 @@ describe('public-seo-pages.content', () => {
     expect(PUBLIC_SEO_PAGES.guidesHub.description).toContain('Strava history to Suunto, Garmin, Wahoo or COROS');
     expect(PUBLIC_SEO_PAGES.guidesHub.intro).toContain('centralized multi-provider workout archive');
 
-    expect(PUBLIC_SEO_PAGES.syncGarminToSuunto.h1).toBe('How to sync Garmin data to Suunto automatically');
+    expect(PUBLIC_SEO_PAGES.syncGarminToSuunto.h1).toBe('How to sync Garmin Connect activities to Suunto');
     expect(PUBLIC_SEO_PAGES.syncGarminToSuunto.howToSteps).toHaveLength(4);
     const garminGuide = PUBLIC_SEO_PAGES.syncGarminToSuunto;
     expect(garminGuide.actions[0]).toMatchObject({ routerLink: '/pricing', variant: 'flat' });
@@ -588,10 +614,10 @@ describe('public-seo-pages.content', () => {
     expect(garminGuideCopy).toContain('Garmin sends available records separately');
     expect(garminGuideCopy).not.toMatch(/hours\s+(?:or|to)\s+days/i);
     expect(garminGuideCopy).toContain('Retained FIT activities only');
-    expect(garminGuideCopy).toContain('Scheduling complete confirms queueing, not delivery');
-    expect(garminGuideCopy).toContain('Scheduled and Could not schedule');
-    expect(garminGuideCopy).toContain('check Suunto for the delivered workout');
-    expect(garminGuideCopy).not.toContain('delivery result in Services');
+    expect(garminGuideCopy).toContain('Garmin API in Activity sources');
+    expect(garminGuideCopy).toContain('Delivery status');
+    expect(garminGuideCopy).toContain('Delivered means Suunto confirmed receipt');
+    expect(garminGuideCopy).not.toContain('Could not schedule');
     expect(garminGuideCopy).toContain('Garmin does not need to remain connected');
     expect(garminGuideCopy).not.toContain('Sync past activities');
 
@@ -658,6 +684,7 @@ describe('public-seo-pages.content', () => {
 
     expect(guideHubLinks).toContain('/guides/garmin-data-chatgpt');
     expect(PUBLIC_SEO_PAGES.mcpServer.actions.map(action => action.routerLink)).toContain('/guides/garmin-data-chatgpt');
+    expect(guideHubLinks).toContain('/guides/compare-garmin-suunto-gps');
     expect(guideHubLinks).toContain('/guides/sync-garmin-to-suunto');
     expect(guideHubLinks).toContain('/guides/sync-coros-to-suunto');
     expect(guideHubLinks).toContain('/guides/sync-wahoo-to-suunto');
