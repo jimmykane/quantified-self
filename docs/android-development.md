@@ -161,9 +161,10 @@ In the signed beta APK, **Enable on this device** under **Settings → Notificat
 registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
 on web and in the APK. The row can be disabled from either surface. A self-test opens Notifications when tapped.
 
-When the Android activity-sync rollout is enabled, new opt-ins also register for all enabled notification categories. A device
-previously enabled for tests can select **Enable category alerts** under **Settings → Notifications**. The Dashboard
-offers the same invitation as web to connected accounts with unasked Android permission after other setup prompts
+New opt-ins register for all enabled account categories even when activity sync alerts are paused.
+Previously test-only devices can opt in with **Enable category alerts** under **Settings → Notifications**.
+The activity sync switch controls the Dashboard invitation and new activity alerts.
+The Dashboard offers the invitation to connected accounts with unasked Android permission after other setup prompts
 are cleared. The Android permission request starts when the user selects **Enable on this device**. A single
 activity alert opens that workout in the APK. A grouped alert opens Activities.
 

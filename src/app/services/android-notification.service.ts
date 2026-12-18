@@ -64,7 +64,7 @@ export class AndroidNotificationService {
   private readonly impersonating = signal(false);
   private readonly installation = signal(this.readInstallation());
   private readonly confirmed = signal(false);
-  private readonly activitySyncConsent = signal(false);
+  private readonly categoryConsent = signal(false);
   private epoch = 0;
   private observation = 0;
   private refreshTask?: Promise<void>;
@@ -73,7 +73,7 @@ export class AndroidNotificationService {
   private writeTask?: Promise<unknown>;
   private revokeTask?: Promise<boolean>;
 
-  readonly operation = signal<'enable' | 'disable' | 'test' | 'activity' | null>(null);
+  readonly operation = signal<'enable' | 'disable' | 'test' | 'categories' | null>(null);
   readonly message = signal('');
   readonly registered = computed(() => {
     const installation = this.installation();
@@ -92,11 +92,10 @@ export class AndroidNotificationService {
   readonly canEnable = computed(() => this.state() === 'disabled' && !this.operation()
     && !this.registered() && this.installation()?.state !== 'revoking');
   // The stored activitySync bit distinguishes a full installation from a legacy test-only one.
-  readonly categoryAlertsEnabled = computed(() => this.state() === 'enabled' && this.activitySyncConsent());
-  readonly canEnableActivitySync = computed(() => this.state() === 'enabled' && !this.operation()
-    && this.config.androidActivitySyncEnabled() && !this.activitySyncConsent());
-  readonly canInvite = computed(() => this.canEnable() && this.config.androidActivitySyncEnabled()
-    && this.permission() === 'prompt');
+  readonly categoryAlertsEnabled = computed(() => this.state() === 'enabled' && this.categoryConsent());
+  readonly canEnableCategoryAlerts = computed(() => this.state() === 'enabled' && !this.operation()
+    && this.config.androidPushEnabled() && !this.categoryConsent());
+  readonly canInvite = computed(() => this.canEnable() && this.permission() === 'prompt');
   readonly canDisable = computed(() => !this.operation() && !this.impersonating()
     && !!this.owner() && this.installation()?.uid === this.owner()?.uid);
   readonly canTest = computed(() => this.state() === 'enabled' && !this.operation() && this.config.androidPushEnabled());
@@ -259,7 +258,7 @@ export class AndroidNotificationService {
       if (saved.activitySync) await this.ensureCategoryChannels();
 
       if (!this.current(owner, epoch)) return;
-      this.activitySyncConsent.set(saved.activitySync === true);
+      this.categoryConsent.set(saved.activitySync === true);
 
       if (saved.activitySync) void this.preferences?.initializeMorningCheckIn(owner.uid);
       this.confirmed.set(true);
@@ -292,7 +291,6 @@ export class AndroidNotificationService {
     this.operation.set('enable');
     this.message.set('');
     let installation: Installation | undefined;
-    const activitySync = this.config.androidActivitySyncEnabled();
     try {
       const { receive } = await this.native!.push.requestPermissions();
       if (!this.current(owner, epoch)) return false;
@@ -306,24 +304,26 @@ export class AndroidNotificationService {
       this.saveInstallation(installation);
       await this.native!.push.createChannel({ id: ANDROID_PUSH_TEST_CHANNEL, name: 'Notification tests', importance: 4 });
 
-      if (activitySync) await this.ensureCategoryChannels();
+      await this.ensureCategoryChannels();
       if (!this.current(owner, epoch)) return false;
       const token = await this.token();
       if (!this.current(owner, epoch) || !this.config.androidPushEnabled()) return false;
       const ref = this.registration(installation);
-      const subscribeToActivity = activitySync && this.config.androidActivitySyncEnabled();
+
       this.writeTask = runTransaction(this.firestore, async tx => {
         const existing = await tx.get(ref);
-        if (!this.current(owner, epoch) || existing.exists()) throw new Error('Notification registration changed.');
-        tx.set(ref, { schemaVersion: 1, generation, token, updatedAt: serverTimestamp(),
-          ...(subscribeToActivity ? { activitySync: true } : {}) });
+
+        if (!this.current(owner, epoch) || !this.config.androidPushEnabled() || existing.exists()) {
+          throw new Error('Notification registration changed.');
+        }
+
+        tx.set(ref, { schemaVersion: 1, generation, token, updatedAt: serverTimestamp(), activitySync: true });
       });
       await this.writeTask;
       if (!this.current(owner, epoch)) return false;
       this.saveInstallation({ ...installation, state: 'enabled' });
-      this.activitySyncConsent.set(subscribeToActivity);
-
-      if (subscribeToActivity) void this.preferences?.initializeMorningCheckIn(owner.uid);
+      this.categoryConsent.set(true);
+      void this.preferences?.initializeMorningCheckIn(owner.uid);
       this.confirmed.set(true);
       this.message.set('Notifications enabled on this device.');
       return true;
@@ -359,13 +359,14 @@ export class AndroidNotificationService {
     }));
   }
 
-  async enableActivitySync(): Promise<boolean> {
+  async enableCategoryAlerts(): Promise<boolean> {
     const owner = this.owner(), installation = this.installation(), epoch = this.epoch;
-    if (!owner || !installation || !this.canEnableActivitySync() || !this.current(owner, epoch)) return false;
-    this.operation.set('activity');
+
+    if (!owner || !installation || !this.canEnableCategoryAlerts() || !this.current(owner, epoch)) return false;
+    this.operation.set('categories');
     this.message.set('');
     try {
-      // A test-only installation already has permission. Verify it and create the channel before recording consent.
+      // A test-only installation already has permission. Verify it and create the channels before recording consent.
       await this.refreshTask;
       if (!this.current(owner, epoch)) return false;
       const permission = await this.readPermission();
@@ -377,13 +378,14 @@ export class AndroidNotificationService {
       const ref = this.registration(installation);
       const write = runTransaction(this.firestore, async tx => {
         const saved = (await tx.get(ref)).data();
-        if (!this.current(owner, epoch) || !this.config.androidActivitySyncEnabled() || !isAndroidPushRegistration(saved)) return false;
+
+        if (!this.current(owner, epoch) || !this.config.androidPushEnabled() || !isAndroidPushRegistration(saved)) return false;
         if (!saved.activitySync) tx.update(ref, { activitySync: true, updatedAt: serverTimestamp() });
         return true;
       });
       this.writeTask = write;
       if (!(await write) || !this.current(owner, epoch)) return false;
-      this.activitySyncConsent.set(true);
+      this.categoryConsent.set(true);
       this.message.set('Notifications are enabled on this device.');
       return true;
     } catch {
@@ -404,7 +406,7 @@ export class AndroidNotificationService {
     if (this.revokeTask) return this.revokeTask;
     this.epoch++;
     this.confirmed.set(false);
-    this.activitySyncConsent.set(false);
+    this.categoryConsent.set(false);
     const installation = this.installation();
     if (!installation) return Promise.resolve(true);
     const revoking: Installation = { ...installation, state: 'revoking' };

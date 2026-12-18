@@ -10,7 +10,7 @@ export const ANDROID_NOTIFICATION_DEVICE = new InjectionToken<boolean>('Android 
   providedIn: 'root', factory: () => isAndroidBeta,
 });
 
-type DeviceAction = 'enable' | 'disable' | 'test' | 'refresh' | 'activity';
+type DeviceAction = 'enable' | 'disable' | 'test' | 'refresh' | 'categories';
 
 @Component({
   selector: 'app-notification-device-controls',
@@ -32,7 +32,7 @@ export class NotificationDeviceControlsComponent {
   private readonly pending = signal<DeviceAction | null>(null);
   readonly operation = computed(() => this.pending() || this.push.operation());
   readonly busy = computed(() => !!this.operation() || this.deviceListBusy());
-  readonly canEnableActivitySync = computed(() => this.native?.canEnableActivitySync() ?? false);
+  readonly canEnableCategoryAlerts = computed(() => this.native?.canEnableCategoryAlerts() ?? false);
   readonly canRefresh = computed(() => this.push.state() === 'unavailable' && !this.push.canEnable());
   readonly showEnable = computed(() => {
     const state = this.push.state();
@@ -67,7 +67,7 @@ export class NotificationDeviceControlsComponent {
     try {
       // Start the permission request in the original click, before asynchronous work.
       const result = await (action === 'refresh' ? this.push.refreshRegistration()
-        : action === 'activity' ? this.native!.enableActivitySync()
+        : action === 'categories' ? this.native!.enableCategoryAlerts()
           : action === 'test' ? this.push.sendTest() : this.push[action]());
       if (this.destroy.destroyed || this.auth.currentUser !== owner || action === 'refresh') return;
       if (result === false) this.haptics.error();
@@ -88,7 +88,7 @@ export class NotificationDeviceControlsComponent {
       case 'disable': return this.push.canDisable();
       case 'test': return this.push.canTest();
       case 'refresh': return this.canRefresh();
-      case 'activity': return this.canEnableActivitySync();
+      case 'categories': return this.canEnableCategoryAlerts();
     }
   }
 }

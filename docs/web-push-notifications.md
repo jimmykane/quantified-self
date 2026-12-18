@@ -69,6 +69,9 @@ The category sender checks the source, preference, grouping window and budget on
 limit. It includes at least one device of each eligible type when both are available. Private pending batches
 store installation IDs and generations, the browser origin where available and a transport marker for Android.
 Older batches without that marker still address the original browser installations.
+When multiple registrations have the same FCM token, the most recently updated installation in the query
+handles the tap. The sender resolves duplicates by Firestore commit time before checking the import start
+time, so it cannot deliver an older import through a stale registration.
 
 At delivery the sender rechecks the owner, source, preference revision and registration in a transaction.
 It reserves each endpoint or token once and sends in groups of up to five. A failed delivery on one device
@@ -78,8 +81,9 @@ category's allowlisted local path after checking the signed-in installation. Exi
 their installed APK format so that a single workout opens under the active user without putting a UID in FCM.
 
 The existing `activitySync: true` field identifies Android registrations enabled for category alerts.
-Test-only registrations remain test-only. Category switches and limits are shared across devices.
-The existing activity rollout switch still governs new Android opt-ins and New activities synced.
+Older test-only registrations require explicit opt-in. Category switches and limits are shared across devices.
+The Android activity rollout switch controls the Dashboard invitation and New activities synced.
+Users can register a device in Settings for the other categories while activity alerts are paused.
 Other categories use the same operational switches on both transports. No additional device preferences,
 Rules, indexes, schedules or configuration changes are required.
 
@@ -293,7 +297,7 @@ if the preference is missing. Existing registrations initialize the preference w
 updated app on a registered device. The transaction preserves any saved Morning check-in setting. If there is no
 setting yet, it carries forward an explicit opt-out from Sleep synced. Turning the category off removes the zone.
 Turning it on again saves that device’s current time zone.
-Browser permission and a verified registration are required. Firestore Rules require a bounded time zone identifier
+Device permission and a verified registration are required. Firestore Rules require a bounded time zone identifier
 on an enabled revision. The browser validates the zone it captures, and the sender skips zones its runtime cannot
 resolve. The saved preference remains editable on browsers with different time zone databases. Older clients can
 still manage the retired `sleep_sync` preference.
@@ -305,7 +309,8 @@ authenticated Garmin and Suunto webhook work with `morningCheckInOrigin: 'live'`
 history and backfill work. A newly saved, usable main sleep must end on the current local date, and dispatch
 must occur from **05:00 until noon** in the saved zone. Early or late arrivals, naps, updates and older nights
 are skipped. There is no later catch-up delivery. Notification failures leave successful ingestion and its retry
-outcome intact.
+outcome intact. If only browsers are eligible and signing is unavailable, the sender leaves the daily slot free
+for a later eligible save. Enabled Android devices can still receive the check-in during a browser signing failure.
 
 Admission checks queue ownership and revision, canonical sleep metadata, provider connection and generation, account
 deletion guards, the enabled preference and its saved time zone, and the device registrations. It suppresses sleeps covered by a connection
@@ -554,7 +559,7 @@ Android and web share admission, grouping, the account-wide category, the cooldo
 When both transports have eligible devices, selection reserves one place for Android, then fills from web and
 remaining Android devices. The first entry in a batch captures the recipient installation IDs and generations.
 Each delivery rechecks the owner, category revision, deletion guard, activity and current registration. Matching
-FCM tokens are deduplicated within the batch. An Android registration without activity consent stays eligible
+FCM tokens are deduplicated within the batch. An Android registration without category consent stays eligible
 for self-tests. An FCM token reported as unregistered is removed only if its attempted generation
 and token still match. No token, activity title or training metric is included in logs or in the displayed alert.
 

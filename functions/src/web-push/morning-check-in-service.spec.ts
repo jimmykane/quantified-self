@@ -75,6 +75,30 @@ function harness(initialNow = now) {
 }
 
 describe('Morning check-in notifications', () => {
+  it('preserves the morning slot when a browser-only admission has no signing key', async () => {
+    const h = harness();
+    vi.mocked(h.deps.configuration).mockResolvedValueOnce({ enabled: true, publicKey, browserKeyUnavailable: true });
+
+    await expect(h.admit()).rejects.toThrow('Notification key unavailable.');
+    expect(h.state()).toBeUndefined();
+    expect(await h.admit()).toBeTruthy();
+    await h.send();
+    expect(h.deps.send).toHaveBeenCalledOnce();
+  });
+
+  it('still delivers one Android check-in when browser signing is unavailable', async () => {
+    const h = harness();
+    h.rows.set(`users/owner/androidPushRegistrations/${id}`, { schemaVersion: 1, generation, token: 'token_' + id, activitySync: true });
+    h.deps.sendAndroid = vi.fn();
+    vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: true, publicKey, browserKeyUnavailable: true });
+
+    expect(await h.admit()).toBeTruthy();
+    await h.send();
+    expect(h.deps.sendAndroid).toHaveBeenCalledOnce();
+    expect(h.deps.send).not.toHaveBeenCalled();
+    expect(await h.admit()).toBeUndefined();
+  });
+
   it('shares the local noon deadline with Android-only accounts and honors opt-out before sending', async () => {
     for (const enabled of [true, false]) {
       const h = harness(Date.UTC(2026, 10, 16, 11, 59, 55));

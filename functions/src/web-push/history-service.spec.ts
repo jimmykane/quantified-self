@@ -2,7 +2,7 @@ import { info } from 'firebase-functions/logger';
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
 
-import { Firestore } from 'firebase-admin/firestore';
+import { Firestore, Timestamp } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { createHistoryRun, historyProjection, type ConnectionHistoryRun } from '../connection-history/model';
 import { sendHistoryCompletion, historyNotificationResult, type HistoryPushDependencies } from './history-service';
@@ -37,7 +37,7 @@ function harness() {
 
   const snapshot = (path: string) => ({
     id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)),
-    createTime: { toMillis: () => run.dateCreated }, updateTime: { toMillis: () => rows.get(path)?.updatedAt ?? now - 2000 },
+    createTime: Timestamp.fromMillis(run.dateCreated), updateTime: Timestamp.fromMillis(rows.get(path)?.updatedAt ?? now - 2000),
   });
 
   const db = Object.assign(new Firestore({ projectId: 'demo-history-push' }), {
@@ -235,6 +235,35 @@ describe('Android history results', () => {
 
     return h;
   }
+
+  it.each([false, true])('uses the latest installation for the same token regardless of read order (newest first %s)', async newestFirst => {
+    const h = harness();
+    const latest = `users/owner/androidPushRegistrations/${generation}`;
+
+    // Distinct Firestore writes can share the same millisecond.
+    const entries = [
+      { path, updatedAt: now - 2000, generation },
+      { path: latest, updatedAt: now - 2000 + 0.5, generation: runId },
+    ];
+
+    for (const entry of newestFirst ? entries.reverse() : entries) {
+      h.rows.set(entry.path, { ...device, generation: entry.generation, updatedAt: entry.updatedAt });
+    }
+
+    await h.send();
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      token: device.token, data: expect.objectContaining({ installationId: generation }),
+    }));
+  });
+
+  it('never falls back to a stale installation when the same token was registered again after the import started', async () => {
+    const h = androidRun();
+    h.rows.set(`users/owner/androidPushRegistrations/${generation}`, { ...device, generation: runId, updatedAt: now });
+
+    await h.send();
+    expect(h.deps.sendAndroid).not.toHaveBeenCalled();
+    expect(h.rows.has('users/owner/pushState/historyCompletion')).toBe(false);
+  });
 
   it('shares one rate-limit attempt across the chosen browser and unique Android devices under redelivery', async () => {
     const h = harness();

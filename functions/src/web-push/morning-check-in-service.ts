@@ -92,6 +92,10 @@ export async function admitMorningCheckIn(uid: string, candidate: MorningCheckIn
       || liveQueue.providerUserId !== candidate.providerUserId || liveQueue.userID !== undefined && liveQueue.userID !== uid
       || liveQueue.dateCreated !== queue.dateCreated || (liveQueue.queueRevision ?? null) !== (queue.queueRevision ?? null)) return;
     if (!targets.length) return;
+
+    // Direct check-ins have no scheduled retry. Check browser-only delivery before reserving the day.
+    checkBrowserKey(config, targets);
+
     // Slow reads can cross noon. Check before using up the account's daily slot and cooldown.
     const admittedAt = deps.now();
     if (admittedAt - queue.dateCreated > MORNING_CHECK_IN.recentMs

@@ -98,21 +98,23 @@ describe('Android notification registration', () => {
     expect(h.removeListener).toHaveBeenCalledTimes(2);
   });
 
-  it('requires explicit opt-in even when Android permission was already granted and tests only the owner registration', async () => {
+  it('enables categories when the activity sender is paused and sends a test only to this installation', async () => {
     const h = setup(), service = h.service();
     await vi.waitFor(() => expect(service.state()).toBe('disabled'));
     expect(h.native.notificationToken).not.toHaveBeenCalled();
     expect(h.transaction.set).not.toHaveBeenCalled();
     expect(await service.enable()).toBe(true);
-    expect(h.records.get(path)).toMatchObject(saved);
-    expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
+    expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
+    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(localStorage.getItem(storedKey)).not.toContain(token);
     expect(await service.sendTest()).toBe(true);
     expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('sendTestPushNotification',
       { transport: 'android', installationId }, { canExecute: expect.any(Function) });
   });
 
-  it('invites an unasked installation and registers activity consent only after a permission gesture', async () => {
+  it('invites an unasked installation and registers categories only after a permission gesture', async () => {
     const h = setup();
     h.activitySync.set(true);
     h.push.checkPermissions.mockResolvedValue({ receive: 'prompt' });
@@ -149,18 +151,17 @@ describe('Android notification registration', () => {
     expect(h.transaction.update).not.toHaveBeenCalled();
   });
 
-  it('requires explicit upgrade for an existing test-only registration with no new permission prompt', async () => {
+  it('allows explicit upgrade of a test-only device without an activity rollout or another permission prompt', async () => {
     const h = setup();
     retain();
     h.records.set(path, saved);
-    h.activitySync.set(true);
     const service = h.service();
-    await vi.waitFor(() => expect(service.canEnableActivitySync()).toBe(true));
+    await vi.waitFor(() => expect(service.canEnableCategoryAlerts()).toBe(true));
     expect(service.canInvite()).toBe(false);
     expect(h.transaction.set).not.toHaveBeenCalled();
     expect(h.transaction.update).not.toHaveBeenCalled();
     expect(h.push.createChannel).not.toHaveBeenCalled();
-    expect(await service.enableActivitySync()).toBe(true);
+    expect(await service.enableCategoryAlerts()).toBe(true);
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
     expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });

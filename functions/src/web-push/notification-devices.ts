@@ -1,4 +1,4 @@
-import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import type { Firestore, Timestamp, Transaction } from 'firebase-admin/firestore';
 import type { Message } from 'firebase-admin/messaging';
 import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_PUSH_COLLECTION,
   isAndroidActivityEventId, isAndroidPushRegistration } from '../../../shared/android-push';
@@ -83,14 +83,22 @@ export async function notificationTargets(db: Firestore, tx: Transaction, uid: s
     return matchesSelection(target, device.origin, selection) ? [target] : [];
   });
 
-  const android = (native?.docs ?? []).flatMap(doc => {
+  // A reinstall can leave two installation IDs for one FCM token. Only the newest
+  // can handle the tap. Resolve ownership before applying the import cutoff or cap.
+  const latest = new Map<string, { target: PushTarget; updated: Timestamp }>();
+
+  for (const doc of native?.docs ?? []) {
     const device = doc.data();
 
-    if (automaticBefore != null && !(doc.updateTime.toMillis() < automaticBefore)) return [];
+    if (!isPushId(doc.id) || !isAndroidPushRegistration(device) || !device.activitySync) continue;
+    const previous = latest.get(device.token);
 
-    return isPushId(doc.id) && isAndroidPushRegistration(device) && device.activitySync
-      ? [{ id: doc.id, generation: device.generation, transport: 'android' as const }] : [];
-  });
+    if (previous && previous.updated >= doc.updateTime) continue;
+    latest.set(device.token, { target: { id: doc.id, generation: device.generation, transport: 'android' }, updated: doc.updateTime });
+  }
+
+  const android = [...latest.values()].flatMap(({ target, updated }) =>
+    automaticBefore == null || updated.toMillis() < automaticBefore ? [target] : []);
 
   // Keep the existing combined device cap and reserve room for each transport.
   return [...android.slice(0, 1), ...browsers, ...android.slice(1)].slice(0, limit);

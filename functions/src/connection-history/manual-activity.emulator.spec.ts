@@ -173,10 +173,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     return { run, deps };
   }
 
-  it('claims once for both transports and excludes devices registered after admission', async () => {
+  it('claims once for both transports, uses the latest installation and excludes new devices after admission', async () => {
     const collection = mocks.db.collection('users/owner/androidPushRegistrations');
-    const id = randomUUID();
+    const id = '00000000-0000-4000-8000-000000000002';
     const device = { schemaVersion: 1, generation: randomUUID(), token: 'synthetic_android_history_registration', activitySync: true };
+
+    // The stale installation sorts first. Firestore commit times decide which one handles the tap.
+    await collection.doc('00000000-0000-4000-8000-000000000001').set({ ...device, generation: randomUUID() });
     await collection.doc(id).set(device);
     const { run, deps } = await completedNotificationRun();
     await collection.doc(randomUUID()).set({ ...device, token: device.token + '_later' });
