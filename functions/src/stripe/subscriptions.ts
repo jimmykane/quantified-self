@@ -68,6 +68,7 @@ const SUBSCRIPTION_ENFORCED_SERVICE_NAMES: ReadonlyArray<ServiceNames> = [
     ServiceNames.COROSAPI,
     ServiceNames.GarminAPI,
     ServiceNames.WahooAPI,
+    ServiceNames.GoogleHealthAPI,
 ];
 
 const clearPendingServiceDisconnectsForRestoredEntitlement = async (

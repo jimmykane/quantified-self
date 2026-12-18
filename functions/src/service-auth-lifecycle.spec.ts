@@ -3,6 +3,8 @@ import { Auth2ServiceTokenInterface, ServiceNames } from '@sports-alliance/sport
 import * as logger from 'firebase-functions/logger';
 import * as authFactory from './auth/factory';
 
+vi.unmock('@sports-alliance/sports-lib');
+
 const {
   mockMarkServiceReconnectRequired,
   mockClearServiceConnectionState,
@@ -271,6 +273,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
   it.each(([
     [ServiceNames.GarminAPI, 'GarminAPI'], [ServiceNames.SuuntoApp, 'SuuntoApp'],
     [ServiceNames.COROSAPI, 'COROSAPI'], [ServiceNames.WahooAPI, 'WahooAPI'],
+    [ServiceNames.GoogleHealthAPI, 'GoogleHealthAPI'],
   ] as const).flatMap(([service, provider]) => [
     [service, SERVICE_AUTH_CLEANUP_REASONS.UserDisconnect, 'disconnect', 'explicit', provider],
     [service, SERVICE_AUTH_CLEANUP_REASONS.SubscriptionEnforcement, 'disconnect', 'subscription', provider],
@@ -1207,6 +1210,22 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       { preserveOAuthFlowContext: false },
     );
     expect(mockClearServiceConnectionState).not.toHaveBeenCalled();
+  });
+
+  it('revokes an expired Google Health grant directly during account deletion without refreshing it', async () => {
+    const service = ServiceNames.GoogleHealthAPI;
+    const token = { serviceName: service, accessToken: 'expired', refreshToken: 'offline', expiresAt: 1 };
+    tokenCollectionRef.get.mockResolvedValueOnce({
+      empty: false, size: 1, docs: [{ id: 'key', data: () => token }],
+    });
+    mockDeleteLocalServiceToken.mockResolvedValueOnce({
+      tokenRootDeleted: true, tokenRootPreservedForOAuthFlow: false, remainingTokenCount: 0,
+    });
+
+    await cleanupServiceConnectionForUser('owner', service, SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion);
+    expect(mockAdapterDeauthorize).toHaveBeenCalledWith(expect.objectContaining({ serviceName: service, refreshToken: 'offline' }));
+    expect(mockRefreshOAuthToken).not.toHaveBeenCalled();
+    expect(mockDeleteLocalServiceToken).toHaveBeenCalledWith('owner', service, 'key', { preserveOAuthFlowContext: false });
   });
 
   it('account deletion deauthorizes Wahoo with its stored provider identity', async () => {

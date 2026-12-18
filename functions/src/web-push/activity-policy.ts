@@ -34,6 +34,8 @@ export function liveActivitySource(uid: string, candidate: ActivityPushCandidate
     || queue.dateCreated !== candidate.queueCreatedAt || (queue.queueRevision ?? null) !== candidate.queueRevision
     || (queue.firebaseUserID !== undefined && queue.firebaseUserID !== uid)
     || meta.connectionState !== 'connected' || typeof meta.connectionStateGeneration !== 'string' || !meta.connectionStateGeneration) return false;
+
+  if (candidate.service === ServiceNames.GoogleHealthAPI) return false;
   const providerField = { [ServiceNames.SuuntoApp]: 'userName', [ServiceNames.COROSAPI]: 'openId',
     [ServiceNames.GarminAPI]: 'userID', [ServiceNames.WahooAPI]: 'wahooUserID' }[candidate.service];
   if (!providerField || !queue[providerField] || String(queue[providerField]) !== meta.providerUserId) return false;

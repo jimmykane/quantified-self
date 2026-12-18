@@ -171,5 +171,6 @@ export const HISTORY_ADAPTERS: Record<ServiceNames, Record<string, Record<number
     activities: { 1: { execute: executeActivityHistory, downstream: 'activities' } },
     daily: { 1: { execute: executeSleepHealthHistory, downstream: 'sleep' } },
   },
+  [ServiceNames.GoogleHealthAPI]: {},
   [ServiceNames.WahooAPI]: { activities: { 1: { execute: executeActivityHistory, downstream: 'activities' } } },
 };

@@ -522,6 +522,14 @@ export function buildStoredServiceToken(
         dateRefreshed: tokenData.dateRefreshed,
         dateCreated: tokenData.dateCreated,
       } as GarminAPIAuth2ServiceTokenInterface;
+    case ServiceNames.GoogleHealthAPI:
+      // Revoke the stored refresh token directly, even when the access token has expired.
+      return {
+        id: tokenData.id, serviceName, accessToken: tokenData.accessToken,
+        refreshToken: tokenData.refreshToken, expiresAt: tokenData.expiresAt,
+        scope: tokenData.scope, tokenType: tokenData.tokenType,
+        dateRefreshed: tokenData.dateRefreshed, dateCreated: tokenData.dateCreated,
+      };
     case ServiceNames.WahooAPI:
       return {
         serviceName,
@@ -567,7 +575,8 @@ async function buildServiceTokenForCleanup(
   tokenData: Auth2ServiceTokenInterface,
   reason: ServiceAuthCleanupReason,
 ): Promise<CleanupServiceTokenResolution> {
-  if (reason !== SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion || !shouldRefreshBeforeAccountDeletionDeauth(tokenData)) {
+  if (serviceName === ServiceNames.GoogleHealthAPI
+    || reason !== SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion || !shouldRefreshBeforeAccountDeletionDeauth(tokenData)) {
     return {
       serviceToken: buildStoredServiceToken(serviceName, tokenData),
     };

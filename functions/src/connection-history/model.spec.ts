@@ -85,12 +85,18 @@ describe('connection history contract', () => {
     for (const value of ['true', 1, null, {}]) expect(() => parseImportRecentHistory(value)).toThrow();
   });
   it('offers only provider-valid range presets and defaults older checked clients to 30 days', () => {
-    for (const service of Object.values(ServiceNames)) {
+    for (const service of Object.values(ServiceNames).filter(service => service !== ServiceNames.GoogleHealthAPI)) {
       expect(parseImportHistoryRange(undefined, service)).toBe('30_days');
       expect(parseImportHistoryRange('maximum', service)).toBe('maximum');
     }
     expect(historyRangeOptions(ServiceNames.COROSAPI).map(option => option.value)).toEqual(['30_days', '60_days', 'maximum']);
     expect(() => parseImportHistoryRange('90_days', ServiceNames.COROSAPI)).toThrow();
+  });
+  it('offers no Google Health range presets and rejects an explicit maximum', () => {
+    const service = ServiceNames.GoogleHealthAPI;
+    expect(historyRangeOptions(service)).toEqual([]);
+    expect(parseImportHistoryRange(undefined, service)).toBe('30_days');
+    expect(() => parseImportHistoryRange('maximum', service)).toThrow();
   });
   it('resolves longer fixed and calendar ranges without changing their connection-time end', () => {
     const connection = Date.parse('2024-03-31T12:34:56.789Z');

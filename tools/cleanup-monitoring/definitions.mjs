@@ -3,7 +3,7 @@ import { validateTarget } from '../monitoring/target.mjs';
 
 export const OWNER = 'qs-cleanup-monitoring-v1';
 export const metricType = key => `logging.googleapis.com/user/qs_cleanup_${key}_v1`;
-export const PROVIDERS = ['GarminAPI', 'SuuntoApp', 'COROSAPI', 'WahooAPI', 'all'];
+export const PROVIDERS = ['GarminAPI', 'SuuntoApp', 'COROSAPI', 'WahooAPI', 'GoogleHealthAPI', 'all'];
 export const LANES = ['operational', 'subscription', 'explicit', 'health_projection', 'route_restore', 'queue_release', 'wahoo_release', 'scheduler'];
 const choices = values => `(${values.map(v => `"${v}"`).join(' OR ')})`;
 const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/account-cleanup-monitoring.md';

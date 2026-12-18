@@ -1,6 +1,9 @@
 type FunctionModule = Record<string, unknown>;
 type ModuleLoader = () => FunctionModule;
 
+const loadGoogleHealthAuth = (): typeof import('./google-health/auth/wrapper') =>
+  module.require('./google-health/auth/wrapper');
+
 const loadMarketingHandlers = (): FunctionModule =>
   module.require('./admin/marketing/handlers') as FunctionModule;
 const loadAdminUsersHandlers = (): FunctionModule =>
@@ -232,6 +235,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   deauthorizeGarminAPI: () => module.require('./garmin/auth/wrapper') as FunctionModule,
   deauthorizeGarminAPIUsers: () => module.require('./garmin/auth/wrapper') as FunctionModule,
   deauthorizeSuuntoApp: () => module.require('./suunto/auth/wrapper') as FunctionModule,
+  deauthorizeGoogleHealthAPI: loadGoogleHealthAuth,
   deauthorizeWahooAPI: () => module.require('./wahoo/auth/wrapper') as FunctionModule,
   decideMcpAuthorization: () => module.require('./mcp/callables') as FunctionModule,
   deleteManualHealthMeasurement: () => ({
@@ -254,6 +258,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   getGarminHealthSyncAvailability: () => module.require('./garmin/health-availability') as FunctionModule,
   getMcpAuthorizationRequest: () => module.require('./mcp/callables') as FunctionModule,
   getSuuntoHealthSyncAvailability: () => module.require('./suunto/health-availability') as FunctionModule,
+  getGoogleHealthAPIAuthRequestTokenRedirectURI: loadGoogleHealthAuth,
   getWahooAPIAuthRequestTokenRedirectURI: () => module.require('./wahoo/auth/wrapper') as FunctionModule,
   getWahooAPIConnectionAccount: () => module.require('./wahoo/auth/wrapper') as FunctionModule,
   getWahooAPIWorkoutFileUploadStatus: () => module.require('./wahoo/activities') as FunctionModule,
@@ -282,6 +287,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   reprocessRoute: () => module.require('./routes/reprocess-route') as FunctionModule,
   requestAndSetCOROSAPIAccessToken: () => module.require('./coros/auth/wrapper') as FunctionModule,
   requestAndSetGarminAPIAccessToken: () => module.require('./garmin/auth/wrapper') as FunctionModule,
+  requestAndSetGoogleHealthAPIAccessToken: loadGoogleHealthAuth,
   requestAndSetWahooAPIAccessToken: () => module.require('./wahoo/auth/wrapper') as FunctionModule,
   resetAssistantConversation: () => module.require('./assistant/callable') as FunctionModule,
   revokeMcpConnection: () => module.require('./mcp/callables') as FunctionModule,

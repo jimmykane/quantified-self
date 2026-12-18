@@ -1,0 +1,38 @@
+@if (connectionReadError) {
+  <app-status-info type="warning" title="Connection status unavailable" role="alert">
+    We couldn't check your Google Health connection.
+    <button mat-button type="button" [disabled]="isLoading || isConnecting || isDisconnecting"
+      (click)="retryConnectionRead()">Retry</button>
+  </app-status-info>
+} @else {
+  <div class="service-container">
+    <app-service-connection-status
+      serviceLabel="Google Health"
+      [description]="isDisconnectPending ? 'QS is retrying your disconnect request.' : enabled
+        ? 'Allow QS to read activity and location data, including when you’re away. Workout imports are not enabled yet.'
+        : 'New Google Health connections are currently disabled.'"
+      [connected]="isConnectedToService()"
+      [loading]="isLoading"
+      [compact]="true"
+      [locked]="!canConnectServiceWithCurrentAccess && !isConnectedToService()"
+      [proRequired]="!canConnectServiceWithCurrentAccess && !isConnectedToService()"
+      [statusLabelOverride]="isDisconnectPending ? 'Disconnect pending' : isReconnectRequired ? 'Reconnect required' : null"
+      [statusIconOverride]="isDisconnectPending || isReconnectRequired ? 'sync_problem' : null"
+      [statusTone]="isDisconnectPending || isReconnectRequired ? 'attention' : 'default'">
+      <div connection-actions>
+        @if (enabled && !isDisconnectPending && (!isConnectedToService() || reconnectRequested)) {
+          <button type="button" mat-flat-button class="qs-mat-primary"
+            [disabled]="!user || isLoading || isConnecting || isDisconnecting" (click)="connectWithService($event)">
+            {{ isReconnectRequired || reconnectRequested ? 'Reconnect' : 'Connect' }}
+          </button>
+        }
+        @if (isConnectedToService() || isReconnectRequired) {
+          <button type="button" mat-button
+            [disabled]="!user || isLoading || isConnecting || isDisconnecting" (click)="deauthorizeService($event)">
+            Disconnect
+          </button>
+        }
+      </div>
+    </app-service-connection-status>
+  </div>
+}

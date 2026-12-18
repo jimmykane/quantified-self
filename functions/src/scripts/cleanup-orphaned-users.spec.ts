@@ -1,4 +1,7 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+
+vi.unmock('@sports-alliance/sports-lib');
+
 import * as admin from 'firebase-admin';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { cleanupOrphanedUsers } from './cleanup-orphaned-users';
@@ -209,5 +212,7 @@ describe('cleanupOrphanedUsers', () => {
         expect(OAuth2.deauthorizeServiceForUser).toHaveBeenCalledWith('orphaned-user', ServiceNames.GarminAPI);
         expect(OAuth2.deauthorizeServiceForUser).toHaveBeenCalledWith('orphaned-user', ServiceNames.WahooAPI);
         expect(mockRecursiveDelete).toHaveBeenCalledWith(expect.objectContaining({ path: 'wahooAPIAccessTokens/orphaned-user' }));
+        expect(OAuth2.deauthorizeServiceForUser).toHaveBeenCalledWith('orphaned-user', ServiceNames.GoogleHealthAPI);
+        expect(mockRecursiveDelete).toHaveBeenCalledWith(expect.objectContaining({ path: 'googleHealthAPIAccessTokens/orphaned-user' }));
     });
 });
