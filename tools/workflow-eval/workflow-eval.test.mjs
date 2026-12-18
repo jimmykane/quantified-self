@@ -287,6 +287,7 @@ test('resume retries only incomplete trial identities and preserves completed mo
   const report = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'));
   assert.equal(report.calls, 6);
   assert.equal(report.phases[0].before.find(row => row.client === 'codex').checks.find(check => check.id === 'approval-gate').pass, false);
+  await assert.rejects(runEvaluation({ ...config, resume: true, fixtureDigest: 'updated-evaluator' }, adapters), /Checkpoint does not match/);
   await assert.rejects(runEvaluation({ ...config, resume: true, models: { ...config.models, claude: 'other' } }, adapters), /Checkpoint does not match/);
 });
 

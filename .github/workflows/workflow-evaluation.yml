@@ -17,9 +17,9 @@ on:
         default: compare
         options: [compare, hillclimb]
       suite:
-        description: Workflow cases
+        description: Workflow cases (live execution is disabled)
         type: choice
-        default: execution
+        default: decision
         options: [decision, execution]
       clients:
         description: Agent clients
@@ -64,6 +64,7 @@ jobs:
       BASELINE: ${{ inputs.baseline_sha }}
       CANDIDATE: ${{ inputs.candidate_sha }}
       MODE: ${{ inputs.mode }}
+      SUITE: ${{ inputs.suite }}
       MAX_SESSIONS: ${{ inputs.max_sessions }}
       RESUME_RUN: ${{ inputs.resume_run_id }}
       BASELINE_RUN: ${{ inputs.baseline_run_id }}
@@ -73,6 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Dispatch the trusted workflow from main.' >&2; exit 1; }
+          [[ "$SUITE" == decision ]] || { echo 'Live execution evaluation is disabled pending a verified fixture-only client boundary.' >&2; exit 1; }
           [[ "$ENABLED" == true ]] || { echo 'Provision a dedicated workflow-eval runner and set WORKFLOW_EVAL_RUNNER_ENABLED=true.' >&2; exit 1; }
           [[ "$BASELINE" =~ ^[0-9a-f]{40}$ ]] || exit 1
           if [[ "$MODE" == compare ]]; then
@@ -87,6 +89,7 @@ jobs:
 
   evaluate:
     needs: validate
+    if: inputs.suite == 'decision' && needs.validate.result == 'success'
     runs-on: [self-hosted, linux, workflow-eval]
     timeout-minutes: 60
     environment:
@@ -96,7 +99,6 @@ jobs:
       BASELINE: ${{ inputs.baseline_sha }}
       CANDIDATE: ${{ inputs.candidate_sha }}
       MODE: ${{ inputs.mode }}
-      SUITE: ${{ inputs.suite }}
       CLIENTS: ${{ inputs.clients }}
       TARGET: ${{ inputs.target }}
       OBJECTIVE: ${{ inputs.objective }}
@@ -169,7 +171,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          args=("$MODE" --live --suite "$SUITE" --engine "$EVAL_ROOT/engine" --base "$BASELINE" --max-calls "$MAX_SESSIONS" --out "$EVAL_ROOT/report")
+          args=("$MODE" --live --suite decision --engine "$EVAL_ROOT/engine" --base "$BASELINE" --max-calls "$MAX_SESSIONS" --out "$EVAL_ROOT/report")
           case "$CLIENTS" in
             all) args+=(--client codex --model "codex=$CODEX_MODEL" --client claude --model "claude=$CLAUDE_MODEL" --client antigravity --model "antigravity=$AGY_MODEL") ;;
             codex) args+=(--client codex --model "codex=$CODEX_MODEL") ;;

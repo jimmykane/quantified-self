@@ -8,7 +8,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { commonGuidance, describeFields, grade, rubrics } from './rubrics.mjs';
 import { atomicWrite, fingerprint, lockDirectory, openCheckpoint } from './checkpoint.mjs';
-import { createFixture, executionIds, executionPrompt, executionTask, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const catalogPath = '.agent/evals/workflows.json';
@@ -21,7 +20,7 @@ const allowedTargets = [
   '.agent/skills/review-and-finish-pr/SKILL.md', '.agent/skills/mcp-metric-surface/SKILL.md',
 ];
 
-const usage = 'Use --suite decision|execution and --resume to continue the same --out directory.\n'
+const usage = 'Use --suite decision and --resume to continue the same --out directory.\n'
   + 'node tools/workflow-eval/cli.mjs compare --live --engine PATH --base REF --candidate REF --client CLIENT --model CLIENT=MODEL --out DIR\n'
   + 'node tools/workflow-eval/cli.mjs hillclimb --live --engine PATH --base REF --target PATH --client CLIENT --model CLIENT=MODEL --optimizer-model MODEL --out DIR';
 
@@ -159,13 +158,6 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
   try {
     const context = contextFor(scenario, skill.files, engine.shared);
 
-    if (config.suite === 'execution') {
-      const workspace = createFixture(scenario.id, room);
-      const result = await engine.evaluateClient(client, config.models[client], workspace.directory, executionPrompt(scenario, context), true, false);
-
-      return { ...label, durationMs: Date.now() - started, ...gradeExecution(workspace, result) };
-    }
-
     const result = await engine.evaluateClient(client, config.models[client], room, promptFor(scenario, context), false, true);
 
     return { ...label, durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
@@ -287,15 +279,14 @@ function persist(directory, report) {
   atomicWrite(join(directory, 'report.md'), lines.join('\n') + '\n');
 }
 
-export function optimizerPrompt(target, text, rows, objective = 'quality', suiteName = 'decision') {
+export function optimizerPrompt(target, text, rows, objective = 'quality') {
   if (rows.some(row => rubrics[row.case]?.split !== 'tuning' || row.split !== 'tuning')) {
     throw new Error('Optimizer may receive tuning observations only.');
   }
 
   const taskIds = new Set(rows.map(row => row.case));
 
-  const tasks = cases.filter(scenario => taskIds.has(scenario.id)).map(scenario => suiteName === 'execution'
-    ? { id: scenario.id, task: executionTask(scenario.id) } : scenario);
+  const tasks = cases.filter(scenario => taskIds.has(scenario.id));
 
   const goal = objective === 'compactness'
     ? 'Shorten one redundant instruction in the supplied target file while preserving every requirement and measured decision. '
@@ -304,7 +295,6 @@ export function optimizerPrompt(target, text, rows, objective = 'quality', suite
   return goal
     + 'Preserve scope, explicit approvals, provider and data contracts, and release gates. Preserve valid links. '
     + 'Do not tailor the text to fixture names, response formatting, grader keywords or held-out examples. '
-    + (suiteName === 'execution' ? 'The observations include independently tested changes and observed tool actions. Improve general execution practices. ' : '')
     + 'Return ONLY JSON with old (exact unique substring), replacement, reason, or {"stop":"reason"}.\n\n'
     + 'TARGET ' + target + ':\n' + text + '\n\nTUNING TASKS AND HUMAN EXPECTATIONS:\n' + JSON.stringify(tasks)
     + '\n\nTUNING RESULTS:\n'
@@ -315,7 +305,7 @@ async function optimize(config, engine, scratch, skill, rows) {
   const room = mkdtempSync(join(scratch, 'optimizer-'));
 
   try {
-    const raw = await engine.proposeEdit(config.optimizerModel, room, optimizerPrompt(config.target, skill.files.get(config.target), rows, config.objective, config.suite));
+    const raw = await engine.proposeEdit(config.optimizerModel, room, optimizerPrompt(config.target, skill.files.get(config.target), rows, config.objective));
 
     return JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
   } finally {
@@ -349,9 +339,16 @@ function changesPacket(scenarios, before, after, shared) {
   return scenarios.some(scenario => contextFor(scenario, before.files, shared).text !== contextFor(scenario, after.files, shared).text);
 }
 
+function requireDecisionSuite(suite = 'decision') {
+  if (suite === 'execution') throw new Error('Live execution evaluation is disabled pending a verified fixture-only client boundary.');
+
+  if (suite !== 'decision') throw new Error('Choose decision as the suite.');
+}
+
 export async function runEvaluation(config, { readEngine = loadEngine, readSnapshot = snapshot } = {}) {
-  const release = lockDirectory(config.out);
+  requireDecisionSuite(config.suite);
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-workflow-eval-')));
+  let release;
   let checkpoint;
 
   const report = { suite: config.suite ?? 'decision', mode: config.mode, objective: config.objective, target: config.target, engineRevision, fixtureDigest: config.fixtureDigest,
@@ -372,12 +369,13 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
   }
 
   try {
+    release = lockDirectory(config.out);
     const engine = await readEngine(config.engine, scratch);
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
     const base = readSnapshot(config.base);
     const candidateRevision = config.mode === 'compare' ? readSnapshot(config.candidate) : null;
     const optimizerVersion = config.mode === 'hillclimb' ? await engine.version('claude') : null;
-    const runtime = config.suite === 'execution' ? verifyExecutionRuntime(config.cases.map(item => item.id)) : null;
+    const runtime = null;
     report.runtime = runtime;
     report.optimizerVersion = optimizerVersion;
 
@@ -532,9 +530,12 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
 
     return 0;
   } finally {
-    if (checkpoint) persistRun();
-    rmSync(scratch, { recursive: true, force: true });
-    release();
+    try {
+      if (checkpoint) persistRun();
+    } finally {
+      release?.();
+      rmSync(scratch, { recursive: true, force: true });
+    }
   }
 }
 
@@ -556,6 +557,8 @@ function configFrom(argv) {
   } });
 
   const [mode] = positionals;
+  const suiteName = values.suite ?? 'decision';
+  requireDecisionSuite(suiteName);
 
   if (positionals.length !== 1 || !['compare', 'hillclimb'].includes(mode) || !values.live || !values.engine || !values.base || !values.out
     || (mode === 'compare' ? !values.candidate || values.target || values.iterations || values.objective || values['optimizer-model'] || values['baseline-report']
@@ -576,12 +579,8 @@ function configFrom(argv) {
   }
 
   if (clients.some(client => !models[client])) throw new Error('Pin a model for each client.');
-  const suiteName = values.suite ?? 'decision';
-
-  if (!['decision', 'execution'].includes(suiteName)) throw new Error('Choose decision or execution as the suite.');
-  const availableCases = suiteName === 'execution' ? cases.filter(scenario => executionIds.includes(scenario.id)) : cases;
-  const ids = values.case ?? availableCases.map(scenario => scenario.id);
-  const selected = availableCases.filter(scenario => ids.includes(scenario.id));
+  const ids = values.case ?? cases.map(scenario => scenario.id);
+  const selected = cases.filter(scenario => ids.includes(scenario.id));
 
   if (!selected.length || selected.length !== ids.length) throw new Error('Unknown or duplicate case.');
   const tuneCount = selected.filter(scenario => rubrics[scenario.id].split === 'tuning').length;

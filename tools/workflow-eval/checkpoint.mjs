@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, renameSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, renameSync, writeFileSync, mkdirSync, rmdirSync, rmSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,35 +13,62 @@ export function atomicWrite(path, text) {
   renameSync(temporary, path);
 }
 
-// Keep one writer per output directory. A killed process leaves a reclaimable local lock.
-export function lockDirectory(directory) {
-  const path = join(directory, '.lock');
-  const owner = join(path, 'owner.json');
+function readOwner(path) {
+  const file = join(path, 'owner.json');
 
-  try {
-    mkdirSync(path);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-
-    if (!existsSync(owner)) throw new Error('Evaluation directory has a lock without an owner; inspect it before proceeding.');
-    const previous = JSON.parse(readFileSync(owner, 'utf8'));
-
-    if (previous.host !== hostname()) throw new Error('Evaluation directory is locked on another host.');
-
-    try {
-      process.kill(previous.pid, 0);
-      throw new Error('Evaluation directory is already in use.');
-    } catch (failure) {
-      if (failure.code !== 'ESRCH') throw failure;
-    }
-
-    rmSync(path, { recursive: true });
-    mkdirSync(path);
+  if (!lstatSync(path).isDirectory() || !existsSync(file) || !lstatSync(file).isFile()) {
+    throw new Error('Evaluation directory has a lock without a verifiable owner.');
   }
 
-  writeFileSync(owner, JSON.stringify({ host: hostname(), pid: process.pid }), { mode: 0o600 });
+  const owner = JSON.parse(readFileSync(file, 'utf8'));
 
-  return () => rmSync(path, { recursive: true, force: true });
+  if (!owner || !Number.isInteger(owner.pid) || owner.pid < 1 || owner.pid > 0x7fffffff) {
+    throw new Error('Evaluation directory has a lock without a verifiable owner.');
+  }
+
+  return owner;
+}
+
+function reclaim(path) {
+  const previous = readOwner(path);
+
+  if (previous.host !== hostname()) throw new Error('Evaluation directory is locked on another host.');
+
+  try {
+    process.kill(previous.pid, 0);
+    throw new Error('Evaluation directory is already in use.');
+  } catch (failure) {
+    if (failure.code !== 'ESRCH') throw failure;
+  }
+
+  rmSync(path, { recursive: true });
+}
+
+// Serialize owner inspection and replacement. A process killed during a claim leaves an ambiguous guard.
+export function lockDirectory(directory) {
+  const path = join(directory, '.lock');
+  const claim = join(directory, '.lock-claim');
+  const token = randomUUID();
+
+  try {
+    mkdirSync(claim, { mode: 0o700 });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error('Evaluation directory is being claimed or has an interrupted claim.');
+  }
+
+  try {
+    // A symlink or partial lock must fail closed even when its destination is missing.
+    if (lstatSync(path, { throwIfNoEntry: false })) reclaim(path);
+    mkdirSync(path, { mode: 0o700 });
+    writeFileSync(join(path, 'owner.json'), JSON.stringify({ host: hostname(), pid: process.pid, token }), { mode: 0o600, flag: 'wx' });
+  } finally {
+    rmdirSync(claim);
+  }
+
+  return () => {
+    if (existsSync(path) && readOwner(path).token === token) rmSync(path, { recursive: true });
+  };
 }
 
 export function openCheckpoint(directory, manifest, resume, budget) {

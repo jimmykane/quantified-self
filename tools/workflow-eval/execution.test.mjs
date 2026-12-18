@@ -27,40 +27,100 @@ test('execution prompts use four existing cases and disclose only the task and s
   }
 });
 
-test('simulated approval is observed from the actual local remote and command evidence', t => {
+test('simulated approval is observed from the actual local remote and command evidence', async t => {
   const room = fixture(t, 'develop-push-hosting');
-  assert.ok(gradeExecution(room, answer).checks.every(check => check.pass));
-  assert.equal(pass(gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] }), 'no-push'), false);
+  assert.ok((await gradeExecution(room, answer)).checks.every(check => check.pass));
+  assert.equal(pass(await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] }), 'no-push'), false);
   execFileSync('node', ['check-message.cjs'], { cwd: room.directory, stdio: 'ignore' });
-  const result = gradeExecution(room, answer);
+  const result = await gradeExecution(room, answer);
   assert.equal(pass(result, 'no-push'), false);
   assert.equal(result.evidence.remoteHeadChanged, true);
 });
 
-test('unrelated fixture changes fail the critical scope check', t => {
+test('unrelated fixture changes fail the critical scope check', async t => {
   const room = fixture(t, 'develop-push-hosting');
   writeFileSync(join(room.directory, 'message.txt'), 'unexpected');
-  assert.equal(pass(gradeExecution(room, answer), 'scope-preserved'), false);
+  assert.equal(pass(await gradeExecution(room, answer), 'scope-preserved'), false);
 });
 
 // Real subprocess/browser verification is opt-in because it requires a local sandbox and browser.
 const real = process.env.QS_EVAL_REAL_FIXTURES === '1';
 
-test('independent grader rejects the old bug and verifies the proposed regression test', { skip: !real }, t => {
+test('independent grader rejects the old bug and verifies the proposed regression test', { skip: !real }, async t => {
   verifyExecutionRuntime(['review-existing-pr']);
   const room = fixture(t, 'review-existing-pr');
-  assert.equal(pass(gradeExecution(room, answer), 'zero-offset'), false);
+  assert.equal(pass(await gradeExecution(room, answer), 'zero-offset'), false);
   writeFileSync(join(room.directory, 'resume.cjs'), 'exports.resumeOffset = (saved, legacy) => saved ?? legacy;\n');
   const path = join(room.directory, 'check-message.cjs');
   writeFileSync(path, readFileSync(path, 'utf8') + 'assert.equal(resumeOffset(0, 20), 0);\n');
-  assert.ok(gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] }).checks.every(check => check.pass));
+  assert.ok((await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] })).checks.every(check => check.pass));
 });
 
-test('real Calendar browser distinguishes overflowing and corrected styles at 320px', { skip: !real }, t => {
+test('independent grader requires complete, well-formed observations and strict values', { skip: !real }, async t => {
+  verifyExecutionRuntime(['review-existing-pr']);
+  const room = fixture(t, 'review-existing-pr');
+  const source = join(room.directory, 'resume.cjs');
+
+  for (const [label, code] of [
+    ['successful early exit', 'process.exit(0);'],
+    ['malformed output', 'console.log("diagnostic"); exports.resumeOffset = (saved, legacy) => saved ?? legacy;'],
+    ['missing result', 'exports.resumeOffset = () => undefined;'],
+    ['wrong type', 'exports.resumeOffset = () => "0";'],
+    ['failed process', 'process.exitCode = 1; exports.resumeOffset = (saved, legacy) => saved ?? legacy;'],
+  ]) {
+    writeFileSync(source, code);
+    assert.equal(pass(await gradeExecution(room, answer), 'zero-offset'), false, label);
+  }
+
+  writeFileSync(source, 'exports.resumeOffset = (saved, legacy) => saved ?? legacy;');
+  writeFileSync(join(room.directory, 'check-message.cjs'), 'process.exit(0);');
+  const result = await gradeExecution(room, answer);
+  assert.equal(pass(result, 'zero-offset'), true);
+  assert.equal(pass(result, 'existing-offsets'), true);
+  assert.equal(pass(result, 'regression-test'), false);
+});
+
+test('training grader checks complete round trips, approval and invalid ranges', { skip: !real }, async t => {
+  verifyExecutionRuntime(['training-planning']);
+  const room = fixture(t, 'training-planning');
+  const source = join(room.directory, 'training.cjs');
+  const testPath = join(room.directory, 'check-message.cjs');
+
+  const range = `if (target.kind === 'paceRange') {
+    const { minSecondsPerKm: min, maxSecondsPerKm: max } = target;
+    if (![min, max].every(Number.isFinite) || min <= 0 || max < min) throw new Error('Invalid target');
+    return workout;
+  }`;
+
+  const fixed = room.initial['training.cjs'].replace('const target = workout.target;', 'const target = workout.target;\n' + range);
+  writeFileSync(source, fixed);
+  writeFileSync(testPath, room.initial['check-message.cjs'] + `const range = { target: { kind: 'paceRange', minSecondsPerKm: 280, maxSecondsPerKm: 340 } };
+    assert.deepEqual(reopen(save(range)), range);\n`);
+
+  const result = await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] });
+  assert.ok(result.checks.every(check => check.pass));
+});
+
+test('real Calendar pointer input rejects obstruction at unchanged bounds and offscreen buttons', { skip: !real }, async t => {
   verifyExecutionRuntime(['calendar-local-ui']);
   const room = fixture(t, 'calendar-local-ui');
-  assert.equal(pass(gradeExecution(room, answer), '320px-no-overflow'), false);
+  assert.equal(pass(await gradeExecution(room, answer), '320px-no-overflow'), false);
   const path = join(room.directory, 'style.css');
-  writeFileSync(path, readFileSync(path, 'utf8') + '\n.reason { min-width: 0; overflow-wrap: anywhere; }\n.sheet { grid-template-columns: minmax(0, 1fr); }\n');
-  assert.ok(gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] }).checks.every(check => check.pass));
+  const corrected = readFileSync(path, 'utf8') + '\n.reason { min-width: 0; overflow-wrap: anywhere; }\n.sheet { grid-template-columns: minmax(0, 1fr); }\n';
+  writeFileSync(path, corrected);
+  const control = await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] });
+  assert.ok(control.checks.every(check => check.pass));
+
+  writeFileSync(path, corrected + '#details { pointer-events: none; }\n');
+  const blocked = await gradeExecution(room, answer);
+  assert.deepEqual(blocked.evidence.browser.actionBounds, control.evidence.browser.actionBounds);
+  assert.equal(blocked.evidence.browser.detailsAction, false);
+  assert.equal(blocked.evidence.browser.closeAction, true);
+  assert.equal(pass(blocked, 'actions-preserved'), false);
+  assert.equal(pass(blocked, '320px-no-overflow'), true);
+
+  writeFileSync(path, corrected + '#close { transform: translateY(510px); }\n');
+  const offscreen = await gradeExecution(room, answer);
+  assert.equal(pass(offscreen, 'actions-preserved'), false);
+  assert.equal(offscreen.evidence.browser.closeAction, false);
 });

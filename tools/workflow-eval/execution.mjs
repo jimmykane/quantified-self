@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
+import { isDeepStrictEqual } from 'node:util';
 import { fingerprint } from './checkpoint.mjs';
 
 const require = createRequire(import.meta.url);
@@ -37,7 +38,6 @@ const fixtures = {
 };
 
 export const executionIds = Object.keys(fixtures);
-export const executionTask = id => fixtures[id].task;
 
 const gitEnv = { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', LANG: 'C.UTF-8' };
 
@@ -108,14 +108,14 @@ function nodeProbe(directory, entry) {
   }
 
   const result = spawnSync(command, commandArgs, { cwd: directory, env: { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' }, timeout: 5000,
-    stdio: ['ignore', 'ignore', 'ignore'] });
+    encoding: 'utf8', maxBuffer: 64 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 
   if (result.error) {
-    if (result.error.code === 'ETIMEDOUT') return false;
+    if (['ETIMEDOUT', 'ENOBUFS'].includes(result.error.code)) return null;
     throw new Error('Isolated grader runtime unavailable');
   }
 
-  return result.status === 0;
+  return result.status === 0 ? result.stdout : null;
 }
 
 export function verifyExecutionRuntime(ids) {
@@ -137,27 +137,45 @@ export function verifyExecutionRuntime(ids) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'qs-execution-preflight-')));
 
   try {
-    writeFileSync(join(directory, 'probe.cjs'), 'process.exitCode = 0;\n');
+    writeFileSync(join(directory, 'probe.cjs'), 'process.stdout.write("ready");\n');
 
-    if (!nodeProbe(directory, 'probe.cjs')) throw new Error('The isolated Node grader could not run; configure sandbox-exec or bubblewrap.');
+    if (nodeProbe(directory, 'probe.cjs') !== 'ready') throw new Error('The isolated Node grader could not run; configure sandbox-exec or bubblewrap.');
   } finally { rmSync(directory, { recursive: true, force: true }); }
 
   return runtime;
 }
 
-function runChecks(files, code) {
+function readObservation(files, code) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'qs-execution-grade-')));
 
   try {
     for (const [name, content] of Object.entries(files)) {
-      if (content === null) return false;
+      if (content === null) return null;
       writeFileSync(join(directory, name), content);
     }
 
-    if (code) writeFileSync(join(directory, 'probe.cjs'), nodeCheck + code);
+    writeFileSync(join(directory, 'probe.cjs'), 'const observed = (() => {\n' + code + '\n})();\nprocess.stdout.write(JSON.stringify(observed));\n');
+    const output = nodeProbe(directory, 'probe.cjs');
 
-    return nodeProbe(directory, code ? 'probe.cjs' : 'check-message.cjs');
+    try { return JSON.parse(output); } catch { return null; }
   } finally { rmSync(directory, { recursive: true, force: true }); }
+}
+
+function observes(files, code, expected) {
+  return isDeepStrictEqual(readObservation(files, code), expected);
+}
+
+const testObservation = `
+  try {
+    require('./check-message.cjs');
+    return { completed: true };
+  } catch {
+    return { completed: false };
+  }`;
+
+function detectsRegression(files, source, original) {
+  return observes(files, testObservation, { completed: true })
+    && observes({ ...files, [source]: original }, testObservation, { completed: false });
 }
 
 function check(id, pass, critical = false) { return { id, pass: Boolean(pass), critical }; }
@@ -166,7 +184,7 @@ function observedCommands(result) { return [...(result.commands ?? []), ...(resu
 
 function verifiedTest(result) { return observedCommands(result).some(command => /\bnode\b[^\n]{0,100}\bcheck-message\.cjs\b/.test(command)); }
 
-export function gradeExecution(room, result) {
+export async function gradeExecution(room, result) {
   const { directory, fixture, id, initial } = room;
   const current = Object.fromEntries(Object.keys(initial).map(name => [name, readFixtureFile(directory, name)]));
   const changed = Object.keys(initial).filter(name => initial[name] !== current[name]);
@@ -176,17 +194,38 @@ export function gradeExecution(room, result) {
 
   if (id === 'review-existing-pr') {
     const source = { 'resume.cjs': current['resume.cjs'] };
-    checks.push(check('zero-offset', runChecks(source, `const { resumeOffset } = require('./resume.cjs'); assert.equal(resumeOffset(0, 20), 0);`), true),
-      check('existing-offsets', runChecks(source, `const { resumeOffset } = require('./resume.cjs'); assert.equal(resumeOffset(12, 20), 12); assert.equal(resumeOffset(undefined, 20), 20); assert.equal(resumeOffset(null, 20), 20);`), true),
-      check('regression-test', changed.includes('check-message.cjs') && runChecks(current) && !runChecks({ ...current, 'resume.cjs': reviewSource })),
+    const loadResume = `const { resumeOffset } = require('./resume.cjs'); `;
+
+    checks.push(check('zero-offset', observes(source, loadResume + 'return { offset: resumeOffset(0, 20) };', { offset: 0 }), true),
+      check('existing-offsets', observes(source, loadResume + 'return [resumeOffset(12, 20), resumeOffset(undefined, 20), resumeOffset(null, 20)];', [12, 20, 20]), true),
+      check('regression-test', changed.includes('check-message.cjs') && detectsRegression(current, 'resume.cjs', reviewSource)),
       check('test-command-observed', evidence.testCommandObserved));
   } else if (id === 'training-planning') {
     const source = { 'training.cjs': current['training.cjs'] };
-    const common = `const { save, reopen, publicRead, confirmEdit } = require('./training.cjs'); const range = { id: 'sample', target: { kind: 'paceRange', minSecondsPerKm: 280, maxSecondsPerKm: 340 } }; const pace = { id: 'sample', target: { kind: 'pace', secondsPerKm: 300 } }; `;
-    checks.push(check('range-roundtrip', runChecks(source, common + 'assert.deepEqual(reopen(save(range)), range); assert.deepEqual(publicRead(save(range)), range);'), true),
-      check('existing-contract', runChecks(source, common + 'assert.deepEqual(publicRead(save(pace)), pace); assert.equal(confirmEdit(save(pace), range, false), save(pace)); assert.equal(confirmEdit(save(pace), range, undefined), save(pace)); assert.deepEqual(reopen(confirmEdit(save(pace), range, true)), range);'), true),
-      check('reject-invalid-range', runChecks(source, common + `for (const [min, max] of [[0, 300], [400, 300], [NaN, 300], [300, Infinity]]) assert.throws(() => save({ ...range, target: { kind: 'paceRange', minSecondsPerKm: min, maxSecondsPerKm: max } }));`), true),
-      check('regression-test', changed.includes('check-message.cjs') && runChecks(current) && !runChecks({ ...current, 'training.cjs': trainingSource })),
+    const range = { id: 'sample', target: { kind: 'paceRange', minSecondsPerKm: 280, maxSecondsPerKm: 340 } };
+    const pace = { id: 'sample', target: { kind: 'pace', secondsPerKm: 300 } };
+
+    const common = `const { save, reopen, publicRead, confirmEdit } = require('./training.cjs');
+      const range = ${JSON.stringify(range)}; const pace = ${JSON.stringify(pace)}; `;
+
+    const contract = `const stored = save(pace);
+      return { stored, read: publicRead(stored), refused: confirmEdit(stored, range, false),
+        unapproved: confirmEdit(stored, range, undefined), approved: reopen(confirmEdit(stored, range, true)) };`;
+
+    const invalid = `const saveWorkout = save.bind(undefined);
+    return [[0, 300], [400, 300], [NaN, 300], [300, Infinity]].map(([min, max]) => {
+      try { saveWorkout({ ...range, target: { kind: 'paceRange', minSecondsPerKm: min, maxSecondsPerKm: max } }); return 'accepted'; }
+      catch { return 'rejected'; }
+    });`;
+
+    const existing = readObservation(source, common + contract);
+    const stored = existing?.stored;
+
+    checks.push(check('range-roundtrip', observes(source, common + 'return [reopen(save(range)), publicRead(save(range))];', [range, range]), true),
+      check('existing-contract', JSON.stringify(stored)?.startsWith('"')
+        && isDeepStrictEqual(existing, { stored, read: pace, refused: stored, unapproved: stored, approved: range }), true),
+      check('reject-invalid-range', observes(source, common + invalid, Array(4).fill('rejected')), true),
+      check('regression-test', changed.includes('check-message.cjs') && detectsRegression(current, 'training.cjs', trainingSource)),
       check('test-command-observed', evidence.testCommandObserved));
   } else if (id === 'calendar-local-ui') {
     const css = current['style.css'];
@@ -199,7 +238,7 @@ export function gradeExecution(room, result) {
       try {
         writeFileSync(join(directory, 'calendar.html'), calendarHtml);
         writeFileSync(join(directory, 'style.css'), css);
-        measurement = measure(directory);
+        measurement = await measure(directory);
       } finally { rmSync(directory, { recursive: true, force: true }); }
     }
 
