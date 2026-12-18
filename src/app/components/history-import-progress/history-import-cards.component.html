@@ -28,7 +28,7 @@
       <app-history-import-summary [item]="item" />
       <div class="history-actions">
         @if (item.canDismiss) {
-        <button mat-button type="button" [attr.aria-label]="'Dismiss ' + item.name + ' history import result'" (click)="dismissResult(item)">Dismiss this result</button>
+        <button mat-button type="button" [attr.aria-label]="'Dismiss ' + item.name + ' history import result'" (click)="dismissResult(item)">Dismiss</button>
         }
         <a mat-button routerLink="/services" [queryParams]="{serviceName: item.serviceName, tool: 'history'}" [attr.aria-label]="'View ' + item.name + ' history import details'" (click)="openDetails($event)">
           View details<mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
