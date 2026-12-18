@@ -1664,6 +1664,34 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    it('keeps Google Health OAuth state and grants server-only and connection status owner-only', async () => {
+        const owner = 'google_owner';
+        const root = 'googleHealthAPIAccessTokens/' + owner;
+        const status = 'users/' + owner + '/meta/Google Health API';
+        const token = root + '/tokens/account';
+
+        await testEnv.withSecurityRulesDisabled(async context => {
+            await context.firestore().doc(root).set({ state: 'synthetic' });
+            await context.firestore().doc(token).set({ refreshToken: 'synthetic' });
+            await context.firestore().doc(status).set({ connectionState: 'connected' });
+        });
+        const db = testEnv.authenticatedContext(owner).firestore();
+        await assertSucceeds(db.doc(status).get());
+
+        for (const other of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext('other')]) {
+            await assertFails(other.firestore().doc(status).get());
+        }
+
+        for (const client of [db, testEnv.unauthenticatedContext().firestore(), testEnv.authenticatedContext('other').firestore()]) {
+            await assertFails(client.doc(status).set({ connectionState: 'connected' }));
+
+            for (const path of [root, token]) {
+                await assertFails(client.doc(path).get());
+                await assertFails(client.doc(path).set({ accessToken: 'forged' }));
+            }
+        }
+    });
+
     describe('Wahoo server-owned integration state', () => {
         const userId = 'wahoo_user';
 

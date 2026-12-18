@@ -118,7 +118,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.connectionViewUserId = this.user?.uid;
       this.connectionViewRevision++;
       const setup = this.guidedSetup;
-      this.importRecentHistory = setup?.history ?? true;
+      this.importRecentHistory = this.serviceName !== ServiceNames.GoogleHealthAPI && (setup?.history ?? true);
       this.importHistoryRange = setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
       this.disconnectConfirmation?.close(false);
       this.disconnectConfirmation = undefined;
@@ -149,7 +149,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       distinctUntilChanged((previous, current) => equal(previous, current)),
       tap((metadata) => {
         if (!isCurrentView()) return;
-        this.serviceTokens = serviceConnectionAccountsFromMeta(metadata, this.serviceName === ServiceNames.WahooAPI);
+        this.serviceTokens = serviceConnectionAccountsFromMeta(metadata,
+          this.serviceName === ServiceNames.WahooAPI || this.serviceName === ServiceNames.GoogleHealthAPI);
         this.serviceMeta = metadata;
         this.onServiceDataChanged();
         this.emitConnectionState();
@@ -286,7 +287,10 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
                 if (cleared && isCurrentView()) this.setup.update(guided.uid, { stage: 'connections' });
               } else {
-                await this.router.navigate(['services'], { queryParams: { serviceName }, queryParamsHandling: '' });
+                await this.router.navigate(['services'], {
+                  queryParams: { serviceName }, queryParamsHandling: '',
+                  replaceUrl: this.serviceName === ServiceNames.GoogleHealthAPI || undefined,
+                });
               }
             }
           } finally {

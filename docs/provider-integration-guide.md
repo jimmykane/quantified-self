@@ -1,5 +1,7 @@
 # Provider Integration Implementation Guide
 
+[Google Health account linking](google-health-validation.md#qs-web-connection) uses the shared web OAuth and disconnect lifecycle behind a disabled rollout flag. It has no import, delivery, history, Android or Health data capability. Keep Google Health out of sync destinations, queue admission, onboarding and public feature claims until each capability is implemented and verified.
+
 Health Sources distinguishes automatic retries from exhausted failures for Garmin, Suunto and COROS; Wahoo remains unsupported for Health. This is status bookkeeping on the existing retry lifecycle. See [Health sync state](unified-health-data.md#sync-state) for the flag, compatibility and transaction contract.
 
 This document is the durable implementation guide for adding or materially changing a connected provider such as Garmin, Suunto, COROS, or Wahoo. It describes the repository-wide contract rather than any one partner API.

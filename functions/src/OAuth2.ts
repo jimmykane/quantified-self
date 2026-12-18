@@ -1,3 +1,4 @@
+import { GoogleHealthGrantError } from './google-health/auth/adapter';
 import { isConnectionHistoryAdmissionEnabled } from './connection-history/admission';
 import { androidProviderCallbackUri, androidProviderStatePrefix, parseAndroidProviderState } from '../../shared/android-provider-return';
 import { ANDROID_PROVIDER_HANDOFF_FIELD, readAndroidProviderCallback } from './android-provider-return';
@@ -618,6 +619,18 @@ async function setOAuthTokenIfUserActive(
     ) {
       throw new OAuthFlowContextMismatchError(serviceName);
     }
+
+    if (serviceName === ServiceNames.GoogleHealthAPI) {
+      // Check both sides in the same transaction that stores the credential. Never transfer an
+      // account or evict another QS user's token through the legacy duplicate cleanup path.
+      const current = await transaction.get(tokenRootRef.collection('tokens').limit(2));
+      const owners = await transaction.get(getServiceAdapter(serviceName).getDuplicateConnectionQuery(tokenID).limit(2));
+
+      if (current.docs.some(doc => doc.id !== tokenID) || owners.docs.some(doc => doc.ref.path !== tokenDocRef.path)) {
+        throw new GoogleHealthGrantError('account_conflict');
+      }
+    }
+
     // A reauthorization replaces the credential generation atomically with
     // the provider token. A refresh worker that started from an older
     // snapshot can therefore never persist over the newly authorized token.
@@ -746,6 +759,9 @@ async function deauthorizeUnpersistedOAuthToken(
   serviceName: ServiceNames,
   response: AccessToken,
 ): Promise<void> {
+  // Revoking an uncommitted Google grant can invalidate an existing connection for the same
+  // account and client. Drop the rejected grant in memory and leave explicit revocation to its owner.
+  if (serviceName === ServiceNames.GoogleHealthAPI) return;
   if (!response?.token?.access_token) {
     return;
   }
@@ -991,7 +1007,9 @@ async function completeServiceOAuth(
         `oauth_clear_disconnect_pending:${serviceName}`,
       );
     }
-    const shouldImportConnectionHistory = claimedOAuthFlowContext.data[OAUTH_HISTORY_FIELD] === true
+
+    const shouldImportConnectionHistory = serviceName !== ServiceNames.GoogleHealthAPI
+      && claimedOAuthFlowContext.data[OAUTH_HISTORY_FIELD] === true
       && isConnectionHistoryAdmissionEnabled();
     const connectionHistoryRunId = crypto.randomUUID();
     const historyContext: HistoryConnectionContext = {
@@ -999,7 +1017,10 @@ async function completeServiceOAuth(
       importRouteHistory: shouldImportConnectionHistory
         && claimedOAuthFlowContext.data[OAUTH_ROUTE_HISTORY_FIELD] === true
         && serviceName === ServiceNames.SuuntoApp,
-      rangePreset: parseImportHistoryRange(claimedOAuthFlowContext.data[OAUTH_HISTORY_RANGE_FIELD], serviceName),
+      rangePreset: parseImportHistoryRange(
+        serviceName === ServiceNames.GoogleHealthAPI ? undefined : claimedOAuthFlowContext.data[OAUTH_HISTORY_RANGE_FIELD],
+        serviceName,
+      ),
       runId: connectionHistoryRunId,
       providerUserId: uniqueId || 'default',
       tokenPath: persistedOAuthCredentialGuard.tokenRef.path,
@@ -1080,7 +1101,7 @@ async function completeServiceOAuth(
     };
   }
 
-  if (uniqueId) {
+  if (uniqueId && serviceName !== ServiceNames.GoogleHealthAPI) {
     try {
       await removeDuplicateConnections(userID, serviceName, uniqueId);
     } catch (e) {
@@ -1145,7 +1166,7 @@ export async function deauthorizeServiceForUser(
           disconnectLifecycleGuard,
           initialTokenQuerySnapshot: disconnectOperation.tokenQuerySnapshot,
           deferOperationalCleanup: true,
-          tokenResolver: (doc) => getTokenData(doc, serviceName, false, {
+          tokenResolver: serviceName === ServiceNames.GoogleHealthAPI ? undefined : (doc) => getTokenData(doc, serviceName, false, {
             recoverTerminalAuthFailure: false,
             // The explicit episode owns this credential even when it took over
             // a subscription-pending root. Ordinary sync still cannot use it;
@@ -1242,7 +1263,7 @@ export async function deauthorizeServiceForSubscriptionEnforcement(
     SERVICE_AUTH_CLEANUP_REASONS.SubscriptionEnforcement,
     {
       missingTokensBehavior: 'ignore',
-      tokenResolver: async (doc) => {
+      tokenResolver: serviceName === ServiceNames.GoogleHealthAPI ? undefined : async (doc) => {
         try {
           return await getTokenData(doc, serviceName, false, {
             recoverTerminalAuthFailure: false,
@@ -1282,7 +1303,7 @@ export async function disconnectServiceForUser(
 /** A cursor also advances past deleted/malformed roots which cannot renew a lease. */
 export async function retryInterruptedExplicitDisconnects(): Promise<void> {
   // Independent providers cannot starve each other if one call times out.
-  await Promise.all([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI].map(async serviceName => {
+  await Promise.all([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI].map(async serviceName => {
     try {
       const collection = getServiceTokenRootDocumentRef('_scan', serviceName).parent;
       const cursorRef = admin.firestore().doc(`pendingServiceDisconnectRetryCursors/${collection.id}_explicit_disconnect`);

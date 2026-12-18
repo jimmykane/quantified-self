@@ -1,0 +1,88 @@
+import { of } from 'rxjs';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpClient } from '@angular/common/http';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { ServiceNames } from '@sports-alliance/sports-lib';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { AppAuthService } from '../../../authentication/app.auth.service';
+import { AppAnalyticsService } from '../../../services/app.analytics.service';
+import { AppEventService } from '../../../services/app.event.service';
+import { AppFileService } from '../../../services/app.file.service';
+import { AppUserService } from '../../../services/app.user.service';
+import { AppWindowService } from '../../../services/app.window.service';
+import { LoggerService } from '../../../services/logger.service';
+import { ServicesGoogleHealthComponent } from './services.google-health.component';
+
+describe('ServicesGoogleHealthComponent', () => {
+  let fixture: ComponentFixture<ServicesGoogleHealthComponent>;
+  let component: ServicesGoogleHealthComponent;
+  const exchange = vi.fn();
+  const navigate = vi.fn();
+  const metadata = vi.fn();
+  const name = ServiceNames.GoogleHealthAPI;
+
+  beforeEach(async () => {
+    exchange.mockReset().mockResolvedValue({ connected: true, outcome: 'connected' });
+    navigate.mockReset().mockResolvedValue(true);
+    metadata.mockReset().mockReturnValue(of(undefined));
+    await TestBed.configureTestingModule({
+      declarations: [ServicesGoogleHealthComponent],
+      providers: [
+        { provide: HttpClient, useValue: {} },
+        { provide: AppFileService, useValue: {} },
+        { provide: AppEventService, useValue: {} },
+        { provide: AppAuthService, useValue: {} },
+        { provide: AppUserService, useValue: { requestAndSetCurrentUserGoogleHealthAPIAccessToken: exchange, getUserMetaForService: metadata } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({}) }, queryParamMap: of(convertToParamMap({})) },
+        },
+        { provide: AppWindowService, useValue: { windowRef: { location: { href: '' } } } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: Router, useValue: { navigate } },
+        { provide: AppAnalyticsService, useValue: { logEvent: vi.fn() } },
+        { provide: LoggerService, useValue: { error: vi.fn() } },
+      ],
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ServicesGoogleHealthComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('completes the owner callback once and replaces the code in browser history', async () => {
+    TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
+      serviceName: name, connect: '1', state: 'state-1', code: 'code-1',
+    });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['services'], {
+      queryParams: { serviceName: name }, queryParamsHandling: '', replaceUrl: true,
+    }));
+    expect(exchange).toHaveBeenCalledExactlyOnceWith('state-1', 'code-1');
+    expect(component.isConnectedToService()).toBe(true);
+    expect(component.importRecentHistory).toBe(false);
+  });
+
+  it('rejects a declined consent without sending a code', async () => {
+    await expect(component.requestAndSetToken(convertToParamMap({ error: 'access_denied', state: 's' }))).rejects.toThrow();
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['connected', true, 'Disconnect'],
+    ['reconnect_required', false, 'Disconnect'],
+    ['disconnect_pending', false, ''],
+    ['disconnected', false, ''],
+  ] as const)('exposes only safe actions during rollback for %s', (connectionState, connected, actions) => {
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+    expect(component.isConnectedToService()).toBe(connected);
+    expect(fixture.nativeElement.textContent.trim()).toBe(actions);
+    expect(fixture.nativeElement.querySelector('app-service-history')).toBeNull();
+  });
+});
