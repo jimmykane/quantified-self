@@ -7,6 +7,7 @@ import { Firestore, doc, getDocFromServer, runTransaction, serverTimestamp } fro
 import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
   ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND,
+  ANDROID_NOTIFICATION_DEVICE_LIMIT, type AndroidEnrollmentRequest, type AndroidEnrollmentResponse,
   ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, ANDROID_PUSH_TEST_CHANNEL, ANDROID_PUSH_TEST_KIND,
   isAndroidActivityEventId, isAndroidPushRegistration, isAndroidPushToken, type AndroidPushTestRequest,
 } from '@shared/android-push';
@@ -309,19 +310,9 @@ export class AndroidNotificationService {
       if (!this.current(owner, epoch)) return false;
       const token = await this.token();
       if (!this.current(owner, epoch) || !this.config.androidPushEnabled()) return false;
-      const ref = this.registration(installation);
 
-      this.writeTask = runTransaction(this.firestore, async tx => {
-        const existing = await tx.get(ref);
+      if (!await this.enroll(owner, epoch, { installationId: id, generation, token })) return false;
 
-        if (!this.current(owner, epoch) || !this.config.androidPushEnabled() || existing.exists()) {
-          throw new Error('Notification registration changed.');
-        }
-
-        tx.set(ref, { schemaVersion: 1, generation, token, updatedAt: serverTimestamp(), activitySync: true });
-      });
-      await this.writeTask;
-      if (!this.current(owner, epoch)) return false;
       this.saveInstallation({ ...installation, state: 'enabled' });
       this.categoryConsent.set(true);
       void this.preferences?.initializeMorningCheckIn(owner.uid);
@@ -362,6 +353,24 @@ export class AndroidNotificationService {
     if (created.includes(false)) throw new Error('Could not create Android notification channels.');
   }
 
+  private async enroll(owner: FirebaseUserType, epoch: number, enrollment: AndroidEnrollmentRequest): Promise<boolean> {
+    const write = this.functions.call<AndroidEnrollmentRequest, AndroidEnrollmentResponse>('enrollAndroidNotificationDevice',
+      enrollment, { canExecute: () => this.current(owner, epoch) && this.config.androidPushEnabled() });
+
+    this.writeTask = write;
+    const { data } = await write;
+
+    if (!this.current(owner, epoch)) return false;
+
+    if (data.status === 'enabled') return true;
+
+    if (data.status !== 'device_limit') throw new Error('Invalid notification enrollment.');
+
+    this.message.set(`You can enable alerts on up to ${ANDROID_NOTIFICATION_DEVICE_LIMIT} Android devices. Disable an Android device with category alerts in Notifications, then try again.`);
+
+    return false;
+  }
+
   async enableCategoryAlerts(): Promise<boolean> {
     const owner = this.owner(), installation = this.installation(), epoch = this.epoch;
 
@@ -378,16 +387,10 @@ export class AndroidNotificationService {
       if (permission !== 'granted') return false;
       await this.ensureCategoryChannels();
       if (!this.current(owner, epoch)) return false;
-      const ref = this.registration(installation);
-      const write = runTransaction(this.firestore, async tx => {
-        const saved = (await tx.get(ref)).data();
+      const saved = (await getDocFromServer(this.registration(installation))).data();
 
-        if (!this.current(owner, epoch) || !this.config.androidPushEnabled() || !isAndroidPushRegistration(saved)) return false;
-        if (!saved.activitySync) tx.update(ref, { activitySync: true, updatedAt: serverTimestamp() });
-        return true;
-      });
-      this.writeTask = write;
-      if (!(await write) || !this.current(owner, epoch)) return false;
+      if (!this.current(owner, epoch) || !isAndroidPushRegistration(saved)
+        || !await this.enroll(owner, epoch, { installationId: installation.id, generation: saved.generation })) return false;
       this.categoryConsent.set(true);
       this.message.set('Notifications are enabled on this device.');
       return true;

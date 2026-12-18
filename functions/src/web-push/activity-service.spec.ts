@@ -4,6 +4,7 @@ vi.unmock('@sports-alliance/sports-lib');
 import { Firestore } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getServiceWorkoutQueueName } from '../shared/queue-names';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
 import { ACTIVITY_PUSH, activityNotificationPayload, liveActivitySource, type ActivityPushCandidate } from './activity-policy';
 import { admitActivityNotification, sendActivityNotification, type ActivityPushDependencies } from './activity-service';
 
@@ -20,7 +21,7 @@ function harness() {
   }]]);
   let lock = Promise.resolve(); let commits = 0;
   const hooks: { afterCommit(count: number): void; beforeRead(path: string): void } = { afterCommit: () => {}, beforeRead: () => {} };
-  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
+  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
   const collection = (path: string) => ({ path, doc: (uid: string) => ({ path: `${path}/${uid}` }),
     where: (field: string, _op: string, value: string | string[] | boolean) => {
       const query = { query: path, field, value };
@@ -41,9 +42,14 @@ function harness() {
               .slice(0, ref.max).map(snapshot) };
             return snapshot(ref.path);
           },
-          getAll: async (ref: any, options: any) => {
-            expect(options).toEqual({ fieldMask: ['startDate', 'endDate'] });
-            if (writes.length) throw new Error('Read after write'); return [snapshot(ref.path)];
+          getAll: async (ref: any, ...rest: any[]) => {
+            if (writes.length) throw new Error('Read after write');
+
+            if (ref.path.startsWith('users/owner/androidPushRegistrations/')) return [ref, ...rest].map(item => snapshot(item.path));
+
+            expect(rest).toEqual([{ fieldMask: ['startDate', 'endDate'] }]);
+
+            return [snapshot(ref.path)];
           },
           set: ({ path }: any, value: unknown) => writes.push(() => rows.set(path, structuredClone(value))),
           delete: ({ path }: any) => writes.push(() => rows.delete(path)),
@@ -187,6 +193,27 @@ describe('new activity notifications', () => {
     const h = harness(); await Promise.all([h.admit(), h.admit(), h.admit()]);
     expect(h.state().pending.entries).toHaveLength(1); h.advance(); await h.send(); h.advance(ACTIVITY_PUSH.cooldownMs);
     await h.admit(h.seed()); h.advance(); await h.send(); expect(h.deps.send).toHaveBeenCalledOnce();
+  });
+
+  it.each(['off', 'seen', 'cooldown', 'deleted'] as const)('does not read notification devices for a %s admission', async reason => {
+    const h = harness();
+    const read = vi.fn();
+    h.hooks.beforeRead = read;
+
+    if (reason === 'off') h.preference(false, 1);
+
+    if (reason === 'seen') h.rows.set('users/owner/pushState/activitySync', {
+      attempts: [], seen: [{ id: h.candidate.eventID, expiresAt: now + 1000 }],
+    });
+
+    if (reason === 'cooldown') h.rows.set('users/owner/pushState/activitySync', { attempts: [now], seen: [] });
+
+    if (reason === 'deleted') h.rows.set('userDeletionTombstones/owner', {});
+
+    await h.admit();
+
+    expect(read).not.toHaveBeenCalledWith('users/owner/pushState/androidDevices');
+    expect(read).not.toHaveBeenCalledWith('users/owner/pushSubscriptions');
   });
   it.each(['unknown source', 'manual history', 'OAuth history', 'old backlog', 'future workout', 'future queue', 'invalid time',
     'before connection', 'missing connection time', 'reconnect backlog', 'manual provider upload', 'provider edit',

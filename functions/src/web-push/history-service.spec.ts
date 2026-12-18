@@ -2,12 +2,13 @@ import { info } from 'firebase-functions/logger';
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
 
-import { Firestore, Timestamp } from 'firebase-admin/firestore';
+import { Firestore, Timestamp, type DocumentData } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { createHistoryRun, historyProjection, type ConnectionHistoryRun } from '../connection-history/model';
 import { sendHistoryCompletion, historyNotificationResult, type HistoryPushDependencies } from './history-service';
 import { readHistoryNotificationConsent, validateHistoryNotificationConsent, historyPushConfiguration } from './history-consent';
 import { ACTIVITY_PUSH } from './activity-policy';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
 import { readNotificationCategoryPreference, isNotificationCategory } from '../../../shared/notification-categories';
 import { buildHistoryNotificationPayload, historyNotificationBody, isHistoryNotificationTarget } from '../../../shared/history-import-notifications';
 
@@ -37,7 +38,7 @@ function harness() {
   const hooks: { afterCommit(count: number): void } = { afterCommit: () => undefined };
 
   const snapshot = (path: string) => ({
-    id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)),
+    id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)),
     createTime: Timestamp.fromMillis(run.dateCreated), updateTime: Timestamp.fromMillis(rows.get(path)?.updatedAt ?? now - 2000),
   });
 
@@ -62,7 +63,8 @@ function harness() {
             && rows.get(key)[ref.field!] === ref.value).slice(0, ref.max).map(snapshot) };
 
           return snapshot(ref.path);
-        }, set: ({ path }: { path: string }, value: unknown) => writes.push(() => rows.set(path, structuredClone(value))),
+        }, getAll: (...refs: { path: string }[]) => refs.map(ref => snapshot(ref.path)),
+        set: ({ path }: { path: string }, value: DocumentData) => writes.push(() => rows.set(path, structuredClone(value))),
         update: ({ path }: { path: string }, value: unknown) => writes.push(() => rows.set(path, { ...rows.get(path), ...structuredClone(value) })),
         delete: ({ path }: { path: string }) => writes.push(() => rows.delete(path)) };
         const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;

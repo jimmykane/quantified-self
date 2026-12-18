@@ -52,6 +52,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('training notification tra
   it('delivers the same Training attention alert to the browser and Android under one budget', async () => {
     const h = await setup();
     await db.doc(`${h.root}/androidPushRegistrations/${device}`).set({ schemaVersion: 1, generation, activitySync: true, token: 'token_' + device });
+    await db.doc(`${h.root}/pushState/androidDevices`).set({ schemaVersion: 1, installationIds: [device] });
     h.deps.sendAndroid = vi.fn();
     await h.observe(await h.seed());
     h.advance();

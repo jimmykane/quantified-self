@@ -12,6 +12,7 @@
         <div class="notification-device-description">
           <span>{{ device.label }}</span>
           <p class="mat-body-small">{{ device.site }}@if (device.current) { · {{ device.transport === 'android' ? 'This device' : 'This browser' }} } · {{ device.id.slice(-8) }}</p>
+          @if (device.transport === 'android') { <p class="mat-body-small">{{ device.categoryAlertsEnabled ? 'Category alerts enabled' : 'Test notifications only' }}</p> }
           @if (device.registeredAt) { <p class="mat-body-small">Registration updated {{ device.registeredAt | date:'medium' }}</p> }
         </div>
         <button mat-stroked-button type="button" [disabled]="!devices.canManage()"

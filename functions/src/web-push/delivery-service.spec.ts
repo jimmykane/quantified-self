@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
-import type { Firestore, Transaction, DocumentData } from 'firebase-admin/firestore';
+
+import { Firestore, type Transaction, type DocumentData } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
 import { DELIVERY_PUSH, type DeliveryCandidate } from './delivery-policy';
 import { admitDeliveryNotification, sendDeliveryNotification, sendManualDeliveryNotification, type DeliveryPushDependencies } from './delivery-service';
 
@@ -12,10 +14,11 @@ function harness() {
   let clock = now, commits = 0, lock = Promise.resolve();
   const rows = new Map<string, DocumentData>([['users/owner', {}]]);
   const hooks: { afterCommit(count: number): void; beforeRead(path: string): void } = { afterCommit: () => {}, beforeRead: () => {} };
-  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
+  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
   const query = (path: string, field: string, values: unknown, max = 100) => ({ query: path, field, values, max,
     limit: (size: number) => query(path, field, values, size), select: () => query(path, field, values, max) });
-  const db = { doc: (path: string) => ({ path }), collection: (path: string) => ({
+
+  const db = Object.assign(new Firestore({ projectId: 'demo-notifications' }), { doc: (path: string) => ({ path }), collection: (path: string) => ({
     doc: (id: string) => ({ path: `${path}/${id}` }), where: (field: string, _op: string, values: unknown) => query(path, field, values) }),
     runTransaction: (fn: (tx: Transaction) => Promise<unknown>) => {
       const run = lock.then(async () => {
@@ -27,14 +30,21 @@ function harness() {
             && (Array.isArray(ref.values) ? ref.values.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.values)).slice(0, ref.max).map(snapshot);
           return { docs, empty: !docs.length };
         };
-        const tx = { get: read, getAll: async (ref: TestRef, options: { fieldMask: string[] }) => {
-          expect(options).toEqual({ fieldMask: ['startDate'] }); return [await read(ref)];
+
+        const tx = { get: read, getAll: async (ref: TestRef, ...rest: (TestRef | { fieldMask: string[] })[]) => {
+          if (ref.path?.startsWith('users/owner/androidPushRegistrations/')) {
+            return Promise.all([ref, ...rest].flatMap(item => 'path' in item ? [read(item)] : []));
+          }
+
+          expect(rest).toEqual([{ fieldMask: ['startDate'] }]);
+
+          return [await read(ref)];
         }, set: ({ path }: TestRef, value: DocumentData) => writes.push(() => rows.set(path!, structuredClone(value))),
         delete: ({ path }: TestRef) => writes.push(() => rows.delete(path!)) };
         const result = await fn(tx as unknown as Transaction); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
       }); lock = run.then(() => undefined, () => undefined); return run;
     },
-  } as unknown as Firestore;
+  });
   const deps: DeliveryPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey: key })), send: vi.fn(async () => ({})), outcome: vi.fn() };
   const register = (device = id, endpoint = device) => rows.set(`users/owner/pushSubscriptions/${device}`, { schemaVersion: 1, generation, origin, vapidPublicKey: key,
     endpoint: `https://web.push.apple.com/${endpoint}`, keys: { p256dh: key, auth: 'A'.repeat(22) } });

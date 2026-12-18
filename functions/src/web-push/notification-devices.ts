@@ -1,11 +1,13 @@
 import type { Firestore, Timestamp, Transaction } from 'firebase-admin/firestore';
 import type { Message } from 'firebase-admin/messaging';
+import { warn } from 'firebase-functions/logger';
 import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_PUSH_COLLECTION,
   isAndroidActivityEventId, isAndroidPushRegistration } from '../../../shared/android-push';
 import { ANDROID_CATEGORY_CHANNELS, ANDROID_CATEGORY_KIND, isAndroidCategoryPath } from '../../../shared/android-notification-routes';
 import { isAutomaticPushOrigin, isPushId, isPushRegistration, WEB_PUSH_ORIGINS, type PushRegistration } from '../../../shared/web-push';
 import type { NotificationCategoryId } from '../../../shared/notification-categories';
 import { removeExpiredAndroidDevice, removeExpiredDevice } from './device-removal';
+import { androidDeviceListPath, listAndroidDevices, readAndroidDeviceList } from './android-devices';
 
 export type PushOutcome = 'accepted' | 'expired' | 'failed' | 'cancelled' | 'limited';
 
@@ -35,6 +37,25 @@ interface Selection {
   browser?: BrowserChoice | null;
   // A null cutoff excludes automatic registrations while preserving an explicit browser choice.
   automaticBefore?: number | null;
+}
+
+let lastAndroidListWarning = -Infinity;
+
+function warnAndroidListUnavailable() {
+  const now = Date.now();
+
+  if (now - lastAndroidListWarning < 60_000) return;
+
+  lastAndroidListWarning = now;
+  warn('[AndroidNotificationDevices]', { outcome: 'list_unavailable' });
+}
+
+async function selectedAndroidDevices(db: Firestore, tx: Transaction, uid: string) {
+  const devices = await listAndroidDevices(db, tx, uid).catch(() => null);
+
+  if (!devices) warnAndroidListUnavailable();
+
+  return devices ?? [];
 }
 
 export function matchesSelection(target: PushTarget, origin: string, { browser, automaticBefore }: Selection) {
@@ -69,10 +90,8 @@ export async function notificationTargets(db: Firestore, tx: Transaction, uid: s
     !config.enabled || browser === null ? [] : browser
       ? tx.get(db.doc(`${root}/pushSubscriptions/${browser.installationId}`)).then(doc => [doc])
       : tx.get(db.collection(`${root}/pushSubscriptions`).where('origin', 'in', [...WEB_PUSH_ORIGINS]).limit(limit)).then(snap => snap.docs),
-    // Read every opted-in registration for this owner in the claim transaction.
-    // Each matching document costs a read, but a later row can change token ownership.
     (config.androidEnabled ?? config.enabled) && automaticBefore !== null
-      ? tx.get(db.collection(`${root}/${ANDROID_PUSH_COLLECTION}`).where('activitySync', '==', true)) : null,
+      ? selectedAndroidDevices(db, tx, uid) : [],
   ]);
 
   const browsers = web.flatMap(doc => {
@@ -89,7 +108,7 @@ export async function notificationTargets(db: Firestore, tx: Transaction, uid: s
   // can handle the tap. Resolve ownership before applying the import cutoff or cap.
   const latest = new Map<string, { target: PushTarget; updated: Timestamp }>();
 
-  for (const doc of native?.docs ?? []) {
+  for (const doc of native) {
     const device = doc.data();
 
     if (!isPushId(doc.id) || !isAndroidPushRegistration(device) || !device.activitySync) continue;
@@ -174,6 +193,14 @@ export async function deliverNotifications(uid: string, category: NotificationCa
 
       if (android) {
         if (!isAndroidPushRegistration(device) || !device.activitySync) return null;
+
+        const listed = await tx.get(deps.db.doc(androidDeviceListPath(uid)))
+          .then(snapshot => readAndroidDeviceList(snapshot.data())).catch(() => null);
+
+        if (!listed) warnAndroidListUnavailable();
+
+        if (!listed?.includes(target.id)) return null;
+
         // Only the local default destination is copied to FCM.
         const prepared = await prepare(tx, target, WEB_PUSH_ORIGINS[0]);
 

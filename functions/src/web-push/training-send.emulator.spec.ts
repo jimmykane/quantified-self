@@ -74,6 +74,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('explicit Training send no
   it('captures an Android-only plan result at confirmation and sends one summary without storing tokens', async () => {
     await db.doc(`${root}/pushSubscriptions/${device}`).delete(); // Synthetic browser registration leaf.
     await db.doc(`${root}/androidPushRegistrations/${device}`).set({ schemaVersion: 1, generation, activitySync: true, token: 'token_' + device });
+    await db.doc(`${root}/pushState/androidDevices`).set({ schemaVersion: 1, installationIds: [device] });
     deps.sendAndroid = vi.fn();
     await plan(2);
     const targets = (await stateRef('plan', 'p').get()).get('targets');

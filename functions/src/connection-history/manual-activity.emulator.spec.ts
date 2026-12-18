@@ -182,7 +182,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     await collection.doc('00000000-0000-4000-8000-000000000001').set({ ...device, generation: randomUUID() });
     await collection.doc(id).set(device);
     const { run, deps } = await completedNotificationRun();
-    await collection.doc(randomUUID()).set({ ...device, token: device.token + '_later' });
+    const later = randomUUID();
+    await collection.doc(later).set({ ...device, token: device.token + '_later' });
+    await mocks.db.doc('users/owner/pushState/androidDevices').set({
+      schemaVersion: 1, installationIds: ['00000000-0000-4000-8000-000000000001', id, later],
+    });
     await Promise.all([sendHistoryCompletion(run.id, run, deps), sendHistoryCompletion(run.id, run, deps)]);
     expect(deps.send).toHaveBeenCalledOnce();
     expect(deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({

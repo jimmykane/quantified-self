@@ -64,7 +64,19 @@ function setup() {
   };
   vi.stubGlobal('location', { origin: 'https://localhost' });
   vi.stubGlobal('Capacitor', { getPlatform: () => 'android', Plugins: { PushNotifications: push, HostedFirebase: native } });
-  const functions = { call: vi.fn().mockResolvedValue({ data: { status: 'accepted' } }) };
+
+  const functions = {
+    call: vi.fn(async (name: string, enrollment: { installationId: string; generation?: string; token?: string }) => {
+      if (name !== 'enrollAndroidNotificationDevice') return { data: { status: 'accepted' } };
+      const target = `users/owner/androidPushRegistrations/${enrollment.installationId}`;
+      records.set(target, {
+        schemaVersion: 1, ...records.get(target), generation: enrollment.generation,
+        token: enrollment.token ?? token, activitySync: true,
+      });
+
+      return { data: { status: 'enabled' } };
+    }),
+  };
   const router = { navigated: true, events: new Subject(), navigateByUrl: vi.fn().mockResolvedValue(true) };
   const uuid = vi.fn().mockReturnValueOnce(installationId).mockReturnValueOnce(generation).mockReturnValue(rotated);
   const activitySync = signal(false);
@@ -107,10 +119,12 @@ describe('Android notification registration', () => {
     expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
     expect(service.categoryAlertsEnabled()).toBe(true);
     expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('enrollAndroidNotificationDevice',
+      { installationId, generation, token }, { canExecute: expect.any(Function) });
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(localStorage.getItem(storedKey)).not.toContain(token);
     expect(await service.sendTest()).toBe(true);
-    expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('sendTestPushNotification',
+    expect(h.functions.call).toHaveBeenLastCalledWith('sendTestPushNotification',
       { transport: 'android', installationId }, { canExecute: expect.any(Function) });
   });
 
@@ -143,6 +157,7 @@ describe('Android notification registration', () => {
     expect(await service.enable()).toBe(false);
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(h.transaction.set).not.toHaveBeenCalled();
+    expect(h.functions.call).not.toHaveBeenCalled();
     expect(h.native.notificationToken).not.toHaveBeenCalled();
     expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
     expect(h.records.size).toBe(0);
@@ -202,6 +217,7 @@ describe('Android notification registration', () => {
     expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length);
     expect(h.transaction.update).not.toHaveBeenCalled();
     expect(h.records.get(path)).toEqual(saved);
+    expect(h.functions.call).not.toHaveBeenCalled();
     expect(service.categoryAlertsEnabled()).toBe(false);
     expect(service.canTest()).toBe(true);
     expect(service.message()).toBe('Could not enable notifications. Please try again.');
@@ -212,6 +228,21 @@ describe('Android notification registration', () => {
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
     expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
     expect(service.categoryAlertsEnabled()).toBe(true);
+  });
+
+  it('keeps a test-only device usable when its account has reached the twenty-device cap', async () => {
+    const h = setup();
+    retain();
+    h.records.set(path, saved);
+    h.functions.call.mockResolvedValueOnce({ data: { status: 'device_limit' } });
+    const service = h.service();
+    await vi.waitFor(() => expect(service.canEnableCategoryAlerts()).toBe(true));
+
+    expect(await service.enableCategoryAlerts()).toBe(false);
+    expect(h.records.get(path)).toEqual(saved);
+    expect(service.canTest()).toBe(true);
+    expect(service.message()).toMatch(/up to 20 Android devices.*Disable an Android device/);
+    expect(await service.enableCategoryAlerts()).toBe(true);
   });
 
   it('rotates a token during refresh even when channel creation fails', async () => {

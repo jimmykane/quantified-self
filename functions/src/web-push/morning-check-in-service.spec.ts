@@ -4,6 +4,7 @@ vi.unmock('@sports-alliance/sports-lib');
 import { Firestore } from 'firebase-admin/firestore';
 import { SLEEP_PROVIDERS, SLEEP_SESSIONS_COLLECTION_ID, SLEEP_SYNC_STATE_COLLECTION_ID, type SleepSession } from '../../../shared/sleep';
 import type { SleepSyncQueueItemInterface } from '../queue/queue-item.interface';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
 import { admitMorningCheckIn, sendMorningCheckIn, type MorningCheckInDependencies } from './morning-check-in-service';
 import { liveSleepQueue, morningCheckInCandidate, morningCheckInWindow, MORNING_CHECK_IN, SLEEP_SERVICE_NAMES, type MorningCheckInCandidate } from './morning-check-in-policy';
 
@@ -18,7 +19,7 @@ function harness(initialNow = now) {
     keys: { p256dh: publicKey, auth: 'A'.repeat(22) },
   }]]);
   const hooks: { beforeRead?: (path: string) => void; afterCommit: (count: number) => void } = { afterCommit: () => {} };
-  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
+  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
 
   const db = Object.assign(new Firestore({ projectId: 'demo-notifications' }), { doc: (path: string) => ({ path }), collection: (path: string) => ({
     doc: (id: string) => ({ path: `${path}/${id}` }),
@@ -43,6 +44,9 @@ function harness(initialNow = now) {
         },
         getAll: async (...args: any[]) => {
           if (writes.length) throw new Error('Read after write');
+
+          if (args[0]?.path?.startsWith('users/owner/androidPushRegistrations/')) return args.map(ref => snapshot(ref.path));
+
           const options = args.pop();
           expect(options.fieldMask).toEqual(['startTimeMs', 'endTimeMs', 'isNap', 'createdAtMs', 'source.provider', 'source.providerUserId', 'lastBackfillEndMs']);
           args.forEach(ref => reads.push(ref.path));

@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import type { Message } from 'firebase-admin/messaging';
-import { Firestore } from 'firebase-admin/firestore';
+import { Firestore, type DocumentData } from 'firebase-admin/firestore';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
 import { admitConnectionNotification, sendConnectionNotification, type ConnectionPushDependencies } from './connection-service';
 import { CONNECTION_PUSH, connectionStatePath, connectionIncidentOwner, reserveTrainingConnectionIncident,
   type ConnectionIncident, type ConnectionService } from './connection-policy';
@@ -16,7 +17,7 @@ function harness() {
     keys: { p256dh: publicKey, auth: 'A'.repeat(22) },
   }]]);
   const hooks = { afterCommit: (_count: number) => {} };
-  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
+  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
   const merge = (old: any, next: any): any => Object.fromEntries(Object.entries({ ...old, ...next }).map(([key, value]) => [key,
     value && typeof value === 'object' && !Array.isArray(value) ? merge(old?.[key] ?? {}, value) : value]));
 
@@ -35,7 +36,8 @@ function harness() {
         if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.values)
             ? ref.values.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.values)).slice(0, ref.max).map(snapshot) };
         return snapshot(ref.path);
-      }, set: ({ path }: any, value: unknown, options?: { merge?: boolean }) => writes.push(() => rows.set(path,
+      }, getAll: (...refs: { path: string }[]) => refs.map(ref => snapshot(ref.path)),
+      set: ({ path }: any, value: DocumentData, options?: { merge?: boolean }) => writes.push(() => rows.set(path,
         options?.merge ? merge(rows.get(path), structuredClone(value)) : structuredClone(value))),
       delete: ({ path }: any) => writes.push(() => rows.delete(path)) };
       const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;

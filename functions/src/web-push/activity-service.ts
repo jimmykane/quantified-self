@@ -53,23 +53,31 @@ export async function admitActivityNotification(uid: string, candidate: Activity
   await db.runTransaction(async tx => {
     const guard = await getUserDeletionGuardStateInTransaction(db, tx, uid, now);
 
-    const [preferenceSnapshot, stateSnapshot, targets, entry] = await Promise.all([
+    if (guard.shouldSkip) return;
+
+    const [preferenceSnapshot, stateSnapshot, entry] = await Promise.all([
       tx.get(db.doc(notificationPreferencePath(uid, 'activity_sync'))), tx.get(ref),
-      notificationTargets(db, tx, uid, config, ACTIVITY_PUSH.deviceLimit),
       currentEntry(db, tx, uid, candidate, now),
     ]);
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data());
-    if (guard.shouldSkip || !preference?.enabled || !entry) return;
-    if (!targets.length) return;
+
+    if (!preference?.enabled || !entry) return;
     const state = readState(stateSnapshot.data() as State | undefined);
     state.attempts = currentAttempts(state, now);
     state.seen = state.seen.filter(row => row.expiresAt >= now);
     if (state.seen.some(row => row.id === entry.eventID) || state.seen.length >= ACTIVITY_PUSH.seenLimit) return;
+
+    const rateLimited = limited(state.attempts, now);
+    const targets = rateLimited ? [] : await notificationTargets(db, tx, uid, config, ACTIVITY_PUSH.deviceLimit);
+
+    if (!rateLimited && !targets.length) return;
+
     state.seen.push({ id: entry.eventID, expiresAt: entry.endMs + ACTIVITY_PUSH.recentMs });
     if (state.pending && (state.pending.categoryRevision !== preference.revision || now > state.pending.dueAt + ACTIVITY_PUSH.batchExpiryMs)) {
       delete state.pending; delete state.dueAt;
     }
-    if (!limited(state.attempts, now)) {
+
+    if (!rateLimited) {
       if (!state.pending) state.pending = { id: randomUUID(), dueAt: now + ACTIVITY_PUSH.groupMs,
         categoryRevision: preference.revision, entries: [], targets };
       if (state.pending.entries.length < ACTIVITY_PUSH.batchLimit) state.pending.entries.push(entry);

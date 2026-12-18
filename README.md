@@ -328,6 +328,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 ### Delivery, monitoring and lifecycle
 
 - [Standard and Declarative Web Push, activity sync/delivery alerts, history-import results and activation](docs/web-push-notifications.md)
+- [Android notification device limit, backfill, and activation](docs/android-notification-device-rollout.md)
 - [Existing-user Health backfill operations](docs/health-backfill-operations.md)
 - [Derived-metrics queue monitoring and activation](docs/training-workspace.md#derived-metrics-cloud-monitoring-831)
 - [Sports Lib activity and route reprocessing monitoring](docs/reparse-monitoring.md)
