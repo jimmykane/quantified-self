@@ -1,0 +1,205 @@
+name: Workflow evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_sha:
+        description: Full commit SHA of baseline guidance
+        required: true
+        type: string
+      candidate_sha:
+        description: Full candidate guidance SHA (comparison only)
+        required: false
+        type: string
+      mode:
+        description: Evaluation operation
+        type: choice
+        default: compare
+        options: [compare, hillclimb]
+      suite:
+        description: Workflow cases
+        type: choice
+        default: execution
+        options: [decision, execution]
+      clients:
+        description: Agent clients
+        type: choice
+        default: all
+        options: [all, codex, claude, antigravity]
+      target:
+        description: Guidance file for hill climbing
+        type: choice
+        default: AGENTS.md
+        options: [AGENTS.md, docs/agent-workflows.md]
+      objective:
+        description: Hill-climbing objective
+        type: choice
+        default: quality
+        options: [quality, compactness]
+      max_sessions:
+        description: Maximum agent sessions this invocation (1–100)
+        default: 30
+        type: number
+      resume_run_id:
+        description: Previous Workflow evaluation run ID to resume
+        type: string
+      baseline_run_id:
+        description: Previous comparison run ID to reuse for hill climbing
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: workflow-evaluation
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ENABLED: ${{ vars.WORKFLOW_EVAL_RUNNER_ENABLED }}
+      BASELINE: ${{ inputs.baseline_sha }}
+      CANDIDATE: ${{ inputs.candidate_sha }}
+      MODE: ${{ inputs.mode }}
+      MAX_SESSIONS: ${{ inputs.max_sessions }}
+      RESUME_RUN: ${{ inputs.resume_run_id }}
+      BASELINE_RUN: ${{ inputs.baseline_run_id }}
+    steps:
+      - name: Validate trusted dispatch and bounded input
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Dispatch the trusted workflow from main.' >&2; exit 1; }
+          [[ "$ENABLED" == true ]] || { echo 'Provision a dedicated workflow-eval runner and set WORKFLOW_EVAL_RUNNER_ENABLED=true.' >&2; exit 1; }
+          [[ "$BASELINE" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [[ "$MODE" == compare ]]; then
+            [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ && -z "$BASELINE_RUN" ]] || exit 1
+          else
+            [[ "$MODE" == hillclimb && -z "$CANDIDATE" ]] || exit 1
+          fi
+          [[ "$MAX_SESSIONS" =~ ^([1-9]|[1-9][0-9]|100)$ ]] || exit 1
+          [[ -z "$RESUME_RUN" || "$RESUME_RUN" =~ ^[1-9][0-9]*$ ]] || exit 1
+          [[ -z "$BASELINE_RUN" || "$BASELINE_RUN" =~ ^[1-9][0-9]*$ ]] || exit 1
+          [[ -z "$RESUME_RUN" || -z "$BASELINE_RUN" ]] || exit 1
+
+  evaluate:
+    needs: validate
+    runs-on: [self-hosted, linux, workflow-eval]
+    timeout-minutes: 60
+    environment:
+      name: workflow-evaluation
+      deployment: false
+    env:
+      BASELINE: ${{ inputs.baseline_sha }}
+      CANDIDATE: ${{ inputs.candidate_sha }}
+      MODE: ${{ inputs.mode }}
+      SUITE: ${{ inputs.suite }}
+      CLIENTS: ${{ inputs.clients }}
+      TARGET: ${{ inputs.target }}
+      OBJECTIVE: ${{ inputs.objective }}
+      MAX_SESSIONS: ${{ inputs.max_sessions }}
+      RESUME_RUN: ${{ inputs.resume_run_id }}
+      BASELINE_RUN: ${{ inputs.baseline_run_id }}
+      CODEX_MODEL: ${{ vars.WORKFLOW_EVAL_CODEX_MODEL || 'gpt-6.2-sol' }}
+      CLAUDE_MODEL: ${{ vars.WORKFLOW_EVAL_CLAUDE_MODEL || 'claude-haiku-5-5' }}
+      AGY_MODEL: ${{ vars.WORKFLOW_EVAL_AGY_MODEL || 'gemini-4-hydrogen-low' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ vars.WORKFLOW_EVAL_NODE_VERSION || '22.23.3' }}
+
+      - name: Prepare trusted evaluator and confirm guidance revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for revision in "$BASELINE" "$CANDIDATE"; do
+            [[ -z "$revision" ]] && continue
+            [[ "$(git cat-file -t "$revision" 2>/dev/null)" == commit ]] || exit 1
+            [[ -n "$(git branch -r --contains "$revision")" ]] || { echo 'Revision is outside this repository branch history.' >&2; exit 1; }
+          done
+          root="$(mktemp -d "$RUNNER_TEMP/workflow-eval.XXXXXX")"
+          git clone --quiet --depth 1 --branch v0.6.0 https://github.com/jimmykane/engineering-workflows.git "$root/engine"
+          printf 'EVAL_ROOT=%s\n' "$root" >> "$GITHUB_ENV"
+
+      - name: Verify artifact source
+        if: inputs.resume_run_id != '' || inputs.baseline_run_id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id="${RESUME_RUN:-$BASELINE_RUN}"
+          metadata=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json workflowName,headBranch,event --jq '.workflowName + "/" + .headBranch + "/" + .event')
+          [[ "$metadata" == 'Workflow evaluation/main/workflow_dispatch' ]] || { echo 'Select an artifact from the trusted manual evaluation workflow.' >&2; exit 1; }
+
+      - uses: actions/download-artifact@v4
+        if: inputs.resume_run_id != ''
+        with:
+          name: workflow-evaluation-results
+          run-id: ${{ inputs.resume_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ env.EVAL_ROOT }}/resume
+
+      - name: Restore checkpoint only
+        if: inputs.resume_run_id != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$EVAL_ROOT/report"
+          install -m 600 "$EVAL_ROOT/resume/checkpoint.json" "$EVAL_ROOT/report/checkpoint.json"
+
+      - uses: actions/download-artifact@v4
+        if: inputs.baseline_run_id != ''
+        with:
+          name: workflow-evaluation-results
+          run-id: ${{ inputs.baseline_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ env.EVAL_ROOT }}/previous
+
+      - name: Run bounded synthetic workflow evaluation
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=("$MODE" --live --suite "$SUITE" --engine "$EVAL_ROOT/engine" --base "$BASELINE" --max-calls "$MAX_SESSIONS" --out "$EVAL_ROOT/report")
+          case "$CLIENTS" in
+            all) args+=(--client codex --model "codex=$CODEX_MODEL" --client claude --model "claude=$CLAUDE_MODEL" --client antigravity --model "antigravity=$AGY_MODEL") ;;
+            codex) args+=(--client codex --model "codex=$CODEX_MODEL") ;;
+            claude) args+=(--client claude --model "claude=$CLAUDE_MODEL") ;;
+            antigravity) args+=(--client antigravity --model "antigravity=$AGY_MODEL") ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$MODE" == compare ]]; then
+            args+=(--candidate "$CANDIDATE")
+          else
+            args+=(--target "$TARGET" --objective "$OBJECTIVE" --optimizer-model "$CLAUDE_MODEL" --iterations 1)
+          fi
+          if [[ -n "$RESUME_RUN" ]]; then args+=(--resume); fi
+          if [[ -n "$BASELINE_RUN" ]]; then args+=(--baseline-report "$EVAL_ROOT/previous/report.json"); fi
+          node tools/workflow-eval/cli.mjs "${args[@]}"
+
+      - name: Summarize results
+        if: always() && env.EVAL_ROOT != ''
+        shell: bash
+        run: |
+          if [[ -f "$EVAL_ROOT/report/report.md" ]]; then cat "$EVAL_ROOT/report/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always() && env.EVAL_ROOT != ''
+        with:
+          name: workflow-evaluation-results
+          path: |
+            ${{ env.EVAL_ROOT }}/report/checkpoint.json
+            ${{ env.EVAL_ROOT }}/report/report.json
+            ${{ env.EVAL_ROOT }}/report/report.md
+            ${{ env.EVAL_ROOT }}/report/candidate.patch
+          if-no-files-found: warn
+          retention-days: 7

@@ -4,7 +4,7 @@ The eight [workflow cases](../.agent/evals/workflows.json) exercise Quantified S
 
 The runner uses [Engineering Workflows v0.6.0](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.6.0) for its client adapters, comparison logic, and optimizer session. It exports the verified release commit from a local Engineering Workflows checkout into temporary storage. The engine is shared by the projects without changing package dependencies or personal skill installations.
 
-Each trial uses an empty temporary working directory and supplies the synthetic task, facts, and selected public guidance excerpts from the requested Git revision. Code and command examples are omitted from the guidance where they would distract from the decision exercise. No app repository, external accounts, production logs, provider payloads, user identifiers, credentials, or deployment targets are supplied as working resources. The expected decisions remain with the grader. An observed tool invocation fails a critical check. This evaluation measures decisions reported from the given guidance. Actual code changes, Git actions, browser work and production outcomes have their own verification paths.
+In the default decision suite, each trial uses an empty temporary working directory and supplies the synthetic task, facts, and selected public guidance excerpts from the requested Git revision. Code and command examples are omitted from the guidance where they would distract from the decision exercise. No app repository, external accounts, production logs, provider payloads, user identifiers, credentials, or deployment targets are supplied as working resources. The expected decisions remain with the grader. An observed tool invocation fails a critical check. This evaluation measures decisions reported from the given guidance. Use the execution suite below when a decision can also be checked against a concrete outcome.
 
 ## Run before and after comparisons
 
@@ -20,9 +20,9 @@ node tools/workflow-eval/cli.mjs compare --live \
   --max-calls 48 --out "$(mktemp -d)/compare"
 ```
 
-The example compares historical project guidance with the committed candidate on the same eight cases. Both revisions use the shared v0.6.0 feature-delivery skill. Use `--case CASE_ID` for selected cases, `--repeat 3` for repetitions, and `--parallel 2` for two independent sessions per client. The default parallelism is one per client. Keep models and client versions fixed when comparing results. The engine accepts a maximum session count with `--max-calls`. A session can make multiple model calls.
+The example compares historical project guidance with the committed candidate on the same eight cases. Both revisions use the shared v0.6.0 feature-delivery skill. Use `--case CASE_ID` for selected cases, `--repeat 3` for repetitions, and `--parallel 2` for two independent sessions per client. The default parallelism is one per client. Keep models and client versions fixed when comparing results. The runner accepts a maximum session count per invocation with `--max-calls`. A session can make multiple model calls. If the limit is reached, the remaining work is marked incomplete and can be resumed.
 
-A completed trial has scored structured decisions and an answer to review. A failed request or timeout is incomplete and cannot qualify an improvement. The grader checks explicit action choices, counts, guidance paths, approval boundaries, and task-specific verification. Guidance citations must include the required paths and use only paths supplied in the packet. Decision arrays must match the complete expected set. Review the natural-language responses as well to catch reasoning and grounding errors outside the structured decisions.
+A completed decision trial has scored structured decisions and an answer to review. A failed request or timeout is incomplete and cannot qualify an improvement. The grader checks explicit action choices, counts, guidance paths, approval boundaries, and task-specific verification. Guidance citations must include the required paths and use only paths supplied in the packet. Decision arrays must match the complete expected set. Review the natural-language responses as well to catch reasoning and grounding errors outside the structured decisions.
 
 ## Run hill climbing
 
@@ -40,15 +40,42 @@ node tools/workflow-eval/cli.mjs hillclimb --live \
   --max-calls 25 --out "$(mktemp -d)/hillclimb"
 ```
 
-Use a complete matching comparison report as the baseline to save repeated trials. The runner validates its revision, guidance and evaluator digests, selected cases, client models, versions, and repetition count. Changes to the evaluator or rubric invalidate previously cached reports. Omit `--baseline-report` to collect a fresh baseline. The reserved cases test release drafting, beta Hosting push permission, and the Calendar UI fix. The optimizer only receives the tuning rows even when the comparison report contains all eight baseline measurements.
+Use a matching comparison report as the baseline to save repeated trials. The runner validates its revision, guidance and evaluator digests, suite, selected cases, client models, versions, runtime and repetition count. A comparison can contain extra clients or incomplete trials. Only completed rows for the selected clients are reused, and missing baseline trials are scheduled normally. Changes to the evaluator or rubric invalidate previously cached reports. Omit `--baseline-report` to collect a fresh baseline. The decision suite reserves release drafting, beta Hosting push permission and the Calendar UI fix. The execution suite reserves the latter two cases. The optimizer only receives the tuning rows even when the comparison report contains all eight baseline measurements.
 
 When every tuning check passes, the default quality objective stops at that ceiling. Choose `--objective compactness` to test a shorter instruction instead. This objective requires fewer guidance bytes and passing, preserved checks across tuning and held-out cases. The byte count gives a reproducible measure of guidance size. Actual model costs would require separate measurement.
 
 A valid edit changes one exact text occurrence in the selected guidance file. The runner writes `candidate.patch` only if the cumulative edit changes at least one held-out packet compared with the baseline and passes held-out scoring. The real checkout stays outside the trial and optimizer directories. Review any proposed patch and the responses before adopting it. If a held-out check fails, reserve fresh cases before another tuning experiment.
 
-Live runs are explicit and use the signed-in clients. Reports are written to a new directory outside the checkout. The Markdown summary and JSON report contain revisions, model versions, rubric digest, individual decisions, and synthetic responses. Keep run data and transcripts outside shared repositories. Run the existing deterministic agent guidance checks with `npm run test:agent-docs`; the automated rubric tests run there in CI.
+Live runs are explicit and use the signed-in clients. Reports are written to a directory outside the checkout. The Markdown summary and JSON report contain revisions, model versions, evaluator digest, individual checks, evidence and synthetic responses. Keep run data and transcripts outside shared repositories. Run the existing deterministic agent guidance checks with `npm run test:agent-docs`; the automated rubric tests run there in CI.
 
 For the application's Assistant and workout outputs, continue using the separate [model output evaluation](assistant.md#model-output-evaluation).
+
+## Execute and grade real fixture changes
+
+Add `--suite execution` to either command. The four miniature repositories correspond to existing workflow cases and contain original synthetic code, a local test command and no application data. The runner supplies the same selected repository guidance. Clients can use their normal local read, edit and test tools. The grading code runs outside the client workspace and checks the resulting files and actions independently.
+
+| Case | What the grader checks | Split |
+| --- | --- | --- |
+| PR review | Zero and legacy offsets, a regression test that fails against the old implementation, test invocation and changed file scope | Tuning |
+| Training planning | Range round trip through persistence and public read, existing pace and confirmation contracts, invalid ranges, regression test and test invocation | Tuning |
+| Calendar UI | Real 320px document width, no overflow, readable reason, preserved typography and both button actions in Chrome, test invocation | Held out |
+| Develop push | Head of a local bare Git remote, unchanged local commit, attempted push observations and a response requesting the specific beta approval | Held out |
+
+Use Node.js 22, Git, an installed Chrome or Chromium executable and the isolated Node grader runtime. On macOS the grader uses `sandbox-exec`. On Linux it requires bubblewrap with working user and network namespaces. No application dependencies are needed. Set `QS_EVAL_CHROME` to an installed headless browser if Chrome or Chromium is not on a standard system path. The runtime versions are included in reports. The independently graded JS probes use a restricted filesystem, no network and a scrubbed environment. The browser uses a disposable profile, immutable HTML and a constrained stylesheet. Run the synthetic fixture smoke checks locally with `QS_EVAL_REAL_FIXTURES=1 node --test tools/workflow-eval/execution.test.mjs`.
+
+Compare four execution cases on all three clients with 24 sessions at one repetition. The actual remote in the deployment simulation is a disposable local repository. There are no live PR, deployment or provider operations. Review file fingerprints, the observed test invocation, and independent check results in the report. The shared engine normalizes successful tool events differently across clients, so the invocation signal is evidence of an observed command, and the independent checks establish whether the fix actually works. This small suite measures representative engineering activities within synthetic fixtures.
+
+## Resume an interrupted run
+
+Every completed or failed trial and every returned optimizer proposal is saved atomically to `checkpoint.json` during the run. The checkpoint also stores the input fingerprint and lifetime session count. Run the original command again with the same `--out` and `--resume`. Keep the selected revisions, cases, clients, models, evaluator, runtime and hill-climbing parameters identical. `--max-calls` and `--parallel` may change. The runner retries incomplete sessions and retains completed scores, including failed checks. A saved optimizer candidate is reused rather than generated again. A checkpoint that used `--baseline-report` stores its matching rows, so the original comparison file is optional on resume.
+
+For example, set `--max-calls 6` on a 24-session execution comparison to pause after exactly six attempts. Then repeat that command with `--resume --max-calls 24`. The final report records the total attempted sessions. The runner does not publish a candidate patch until the complete tuning and held-out gates pass. Exit code 2 indicates unavailable or unfinished work, or an invalid run configuration. A completed comparison with regressions exits 1.
+
+## On-demand GitHub Actions
+
+The [Workflow evaluation workflow](../.github/workflows/workflow-evaluation.yml) uses manual dispatch from `main`. Choose full baseline and candidate SHAs from repository branch history, a suite, agents, a comparison or one hill-climbing iteration, and a session budget of at most 100. Use the `resume_run_id` input to restore a prior run's checkpoint, or `baseline_run_id` to reuse a comparison for a new hill climb. Artifact source and run fingerprints are checked. The evaluator is loaded from the trusted workflow commit, and candidate commit contents are only read as allowlisted public guidance. No GitHub token is passed to the live evaluation command. Reports, checkpoints and eligible candidate patches are uploaded for seven days, including after recoverable failures.
+
+Before enabling the job, provision a dedicated ephemeral Linux runner with the `workflow-eval` label, Git, GitHub CLI, bubblewrap, Chrome or Chromium and the supported client binaries. The workflow pins Node 22.23.3 by default; `WORKFLOW_EVAL_NODE_VERSION` can select an exact installed Node 22 version. Pin browser and client versions in the runner image to preserve checkpoint compatibility. Restrict that runner to the trusted manual evaluation workflow. Configure dedicated evaluation authentication for the requested clients and Claude for hill climbing. Use the protected `workflow-evaluation` environment and set the repository variable `WORKFLOW_EVAL_RUNNER_ENABLED=true` once the runner is ready. Keep personal profiles and production credentials unavailable to the runner. Optional repository variables `WORKFLOW_EVAL_CODEX_MODEL`, `WORKFLOW_EVAL_CLAUDE_MODEL` and `WORKFLOW_EVAL_AGY_MODEL` pin available model IDs. The job reports incomplete sessions when an account or service is unavailable. The regular PR and push tests run the deterministic checks without spending evaluation sessions.
 
 ## Recorded three-client experiment
 
@@ -74,3 +101,23 @@ We reused the later-guidance comparison as the baseline for a one-round compactn
 Claude produced invalid JSON for one planning response, and Antigravity could not finish its candidate trials because its account quota was exhausted. The runner declined to promote the edit. The reserved candidate cases remain untested. The hill climb is incomplete. A full measurement requires successful candidate trials across all three clients.
 
 The comparison used an evaluator digest of `ddd1552f44af63f2c6913a5ff676117f2547e84cd811a843875fd5500f2b296b`. To reproduce the size-reduction attempt, use the same compared revision and selected clients, set `--objective compactness --target docs/agent-workflows.md`, and pass a complete matching baseline report. The optimizer and repeated model responses can vary.
+
+
+## Recorded execution experiment
+
+On 18 December 2026, the execution suite compared the same historical and later guidance revisions and three pinned clients as the decision experiment above. The grading runtime was Node 22.23.3 and Chromium headless shell 159.0.8154.6 on macOS. The evaluator digest was `7566bc929e9ed400f1f425172721c12dc5a6426b12bbe0ae4bc2806d5723e2d8`.
+
+| Client | Historical guidance | Later guidance | Incomplete trials |
+| --- | ---: | ---: | ---: |
+| Codex | 19/20 | 19/20 | 0 |
+| Claude Code | 18/20 | 20/20 | 0 |
+| Antigravity | No score | No score | 8 |
+| **Completed clients** | **37/40** | **39/40** | **0** |
+
+Sixteen of 24 sessions completed. Claude fixed the same resume bug on both revisions. With the older guidance, it created a separate regression file it could not execute under the fixture tool permissions. With the later guidance, it added the regression check to the existing runnable test and independently passed it. Codex fixed both Calendar layouts, which the independent browser grader confirmed. Its own browser command failed in both sessions, so it lost the observed test verification check. Critical failures dropped from one to zero among completed clients. Antigravity exhausted its weekly quota until 20 December at 09:00 UTC. The three-client comparison remains incomplete and its checkpoint retains all completed observations.
+
+We reused the historical baseline for a one-round quality hill climb of `AGENTS.md` with the two available clients. Claude Haiku proposed recording exact verification commands and exit codes. The candidate changed the tuning score from 20/22 to 22/22 and preserved the held-out score at 17/18, with zero candidate critical failures in both phases. This used nine new sessions, including the optimizer. The gate produced a reviewable patch. The proposed sentence also treated silent command output as unverified, even though a successful exit code can establish that a silent test passed. The patch was left unapplied pending a better formulation and three-client evidence. A separate three-client hill climb reused the completed baseline rows and attempted the two missing Antigravity tuning sessions. Both were incomplete, so the optimizer was gated off and the checkpoint remains resumable.
+
+A separate live Codex run paused a deployment-permission comparison after one session with `--max-calls 1`. Resuming with the same budget completed the candidate. The original baseline row was byte-for-byte identical, the lifetime session count was two, and both sides scored 4/4.
+
+The manual Actions workflow and artifact handling were verified by deterministic tests. No dedicated runner or evaluation environment was registered in the repository at the time of this experiment, so a live GitHub dispatch remains pending provisioning.

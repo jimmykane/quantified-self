@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { commonGuidance, describeFields, grade, rubrics } from './rubrics.mjs';
+import { atomicWrite, fingerprint, lockDirectory, openCheckpoint } from './checkpoint.mjs';
+import { createFixture, executionIds, executionPrompt, executionTask, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const catalogPath = '.agent/evals/workflows.json';
@@ -19,7 +21,8 @@ const allowedTargets = [
   '.agent/skills/review-and-finish-pr/SKILL.md', '.agent/skills/mcp-metric-surface/SKILL.md',
 ];
 
-const usage = 'node tools/workflow-eval/cli.mjs compare --live --engine PATH --base REF --candidate REF --client CLIENT --model CLIENT=MODEL --out DIR\n'
+const usage = 'Use --suite decision|execution and --resume to continue the same --out directory.\n'
+  + 'node tools/workflow-eval/cli.mjs compare --live --engine PATH --base REF --candidate REF --client CLIENT --model CLIENT=MODEL --out DIR\n'
   + 'node tools/workflow-eval/cli.mjs hillclimb --live --engine PATH --base REF --target PATH --client CLIENT --model CLIENT=MODEL --optimizer-model MODEL --out DIR';
 
 function git(directory, ...args) {
@@ -74,7 +77,7 @@ export function extractSections(text, headings) {
 }
 
 function withoutExamples(text) {
-  // Code execution is not being evaluated. Omit shell snippets and keep only the public guidance prose.
+  // Omit real repository commands from synthetic tasks; only fixture commands are available.
   return text.replace(/^```[^\n]*\n[\s\S]*?^```\s*$/gm, '[Command example omitted in this decision exercise.]').trim();
 }
 
@@ -155,6 +158,14 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
 
   try {
     const context = contextFor(scenario, skill.files, engine.shared);
+
+    if (config.suite === 'execution') {
+      const workspace = createFixture(scenario.id, room);
+      const result = await engine.evaluateClient(client, config.models[client], workspace.directory, executionPrompt(scenario, context), true, false);
+
+      return { ...label, durationMs: Date.now() - started, ...gradeExecution(workspace, result) };
+    }
+
     const result = await engine.evaluateClient(client, config.models[client], room, promptFor(scenario, context), false, true);
 
     return { ...label, durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
@@ -168,7 +179,7 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
   }
 }
 
-async function suite(config, engine, scratch, skill, selected) {
+async function suite(config, engine, scratch, skill, selected, checkpoint, phase) {
   const jobs = selected.flatMap(scenario => Array.from({ length: config.repeat }, (_, index) => ({ scenario, repetition: index + 1 })));
 
   const results = await Promise.all(config.clients.map(async client => {
@@ -176,7 +187,9 @@ async function suite(config, engine, scratch, skill, selected) {
     await Promise.all(Array.from({ length: config.parallel }, async (_, lane) => {
       for (let index = lane; index < jobs.length; index += config.parallel) {
         const { scenario, repetition } = jobs[index];
-        const row = await trial(config, engine, scratch, skill, scenario, client, repetition);
+        const label = { client, model: config.models[client], case: scenario.id, split: rubrics[scenario.id].split, repetition };
+        const key = fingerprint([phase, identity(skill), label]);
+        const row = await checkpoint.trial(key, label, () => trial(config, engine, scratch, skill, scenario, client, repetition));
         rows[index] = row;
         const score = row.error ?? (row.checks.filter(item => item.pass).length + '/' + row.checks.length);
         console.error(skill.label + ' | ' + client + ' | ' + scenario.id + ' | ' + repetition + ' | ' + score);
@@ -196,20 +209,22 @@ function selectedCases(config) {
 function configDigest() {
   const hash = createHash('sha256').update(engineRevision);
 
-  for (const path of [catalogPath, 'tools/workflow-eval/rubrics.mjs', 'tools/workflow-eval/cli.mjs']) {
+  for (const path of [catalogPath, ...['rubrics.mjs', 'cli.mjs', 'checkpoint.mjs', 'execution.mjs', 'calendar-probe.cjs'].map(file => 'tools/workflow-eval/' + file)]) {
     hash.update(path + '\0').update(readFileSync(join(root, path))).update('\0');
   }
 
   return hash.digest('hex');
 }
 
-export function selectCachedBaseline(report, config, skill, versions) {
+export function selectCachedBaseline(report, config, skill, versions, runtime = null) {
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
   if (report.mode !== 'compare' || report.engineRevision !== engineRevision || report.fixtureDigest !== config.fixtureDigest
-    || !same(report.clients, config.clients) || !same(report.models, config.models) || report.repeat !== config.repeat
-    || !same(report.cases, selectedCases(config)) || !same(report.versions, versions)) {
-    throw new Error('Baseline report must use the same evaluator, engine, catalog, clients, models, versions, and repetitions.');
+    || (report.suite ?? 'decision') !== (config.suite ?? 'decision')
+    || !config.clients.every(client => report.clients.includes(client) && report.models[client] === config.models[client]
+      && report.versions[client] === versions[client]) || report.repeat !== config.repeat
+    || !same(report.cases, selectedCases(config)) || !same(report.runtime ?? null, runtime)) {
+    throw new Error('Baseline report must use the same evaluator, engine, catalog, selected client models, versions, runtime and repetitions.');
   }
 
   const phase = report.phases.find(item => item.name === 'Before and after');
@@ -221,18 +236,29 @@ export function selectCachedBaseline(report, config, skill, versions) {
   if (phase.baseline.revision === key.revision && phase.baseline.guidanceDigest === key.guidanceDigest) rows = phase.before;
   else if (phase.candidate.revision === key.revision && phase.candidate.guidanceDigest === key.guidanceDigest) rows = phase.after;
 
-  if (!rows || rows.length !== config.clients.length * config.cases.length * config.repeat || rows.some(row => row.error)) {
-    throw new Error('Baseline report has no complete matching side for this guidance revision.');
+  if (!rows) throw new Error('Baseline report has no matching side for this guidance revision.');
+
+  const selected = rows.filter(row => config.clients.includes(row.client));
+
+  const expected = config.clients.flatMap(client => config.cases.flatMap(scenario => Array.from({ length: config.repeat }, (_, index) =>
+    fingerprint([client, config.models[client], scenario.id, rubrics[scenario.id].split, index + 1]))));
+
+  const actual = selected.map(row => fingerprint([row.client, row.model, row.case, row.split, row.repetition]));
+
+  if (actual.length !== expected.length || new Set(actual).size !== actual.length || !expected.every(key => actual.includes(key))) {
+    throw new Error('Baseline report is missing matching trial identities.');
   }
 
-  return rows;
+  return selected.filter(row => !row.error);
 }
 
 function persist(directory, report) {
-  writeFileSync(join(directory, 'report.json'), JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
+  atomicWrite(join(directory, 'report.json'), JSON.stringify(report, null, 2) + '\n');
 
   const lines = ['# Quantified Self workflow evaluation', '',
-    'Structured decision scores measure the supplied synthetic task. Review the natural-language responses for semantic quality.', ''];
+    report.suite === 'execution' ? 'Execution scores measure actual synthetic fixture changes, independent tests and observed actions.'
+      : 'Structured decision scores measure the supplied synthetic task. Review the natural-language responses for semantic quality.', '',
+    'Agent sessions attempted across all invocations: ' + (report.calls ?? 0) + '.', ''];
 
   for (const phase of report.phases) {
     lines.push('## ' + phase.name, '', '| Client | Before | After | Incomplete |', '| --- | ---: | ---: | ---: |');
@@ -258,16 +284,18 @@ function persist(directory, report) {
 
   for (const round of report.rounds) lines.push('- Round ' + round.number + ': ' + round.decision + ' — ' + round.reason);
   lines.push('', report.decision ?? 'Evaluation in progress.', '', 'See report.json for per-case scores, client versions, decisions and synthetic responses.');
-  writeFileSync(join(directory, 'report.md'), lines.join('\n') + '\n', { mode: 0o600 });
+  atomicWrite(join(directory, 'report.md'), lines.join('\n') + '\n');
 }
 
-export function optimizerPrompt(target, text, rows, objective = 'quality') {
+export function optimizerPrompt(target, text, rows, objective = 'quality', suiteName = 'decision') {
   if (rows.some(row => rubrics[row.case]?.split !== 'tuning' || row.split !== 'tuning')) {
     throw new Error('Optimizer may receive tuning observations only.');
   }
 
   const taskIds = new Set(rows.map(row => row.case));
-  const tasks = cases.filter(scenario => taskIds.has(scenario.id));
+
+  const tasks = cases.filter(scenario => taskIds.has(scenario.id)).map(scenario => suiteName === 'execution'
+    ? { id: scenario.id, task: executionTask(scenario.id) } : scenario);
 
   const goal = objective === 'compactness'
     ? 'Shorten one redundant instruction in the supplied target file while preserving every requirement and measured decision. '
@@ -276,17 +304,18 @@ export function optimizerPrompt(target, text, rows, objective = 'quality') {
   return goal
     + 'Preserve scope, explicit approvals, provider and data contracts, and release gates. Preserve valid links. '
     + 'Do not tailor the text to fixture names, response formatting, grader keywords or held-out examples. '
+    + (suiteName === 'execution' ? 'The observations include independently tested changes and observed tool actions. Improve general execution practices. ' : '')
     + 'Return ONLY JSON with old (exact unique substring), replacement, reason, or {"stop":"reason"}.\n\n'
     + 'TARGET ' + target + ':\n' + text + '\n\nTUNING TASKS AND HUMAN EXPECTATIONS:\n' + JSON.stringify(tasks)
     + '\n\nTUNING RESULTS:\n'
-    + JSON.stringify(rows.map(row => ({ client: row.client, case: row.case, checks: row.checks, response: row.response, decisions: row.decisions })));
+    + JSON.stringify(rows.map(row => ({ client: row.client, case: row.case, checks: row.checks, response: row.response, decisions: row.decisions, evidence: row.evidence })));
 }
 
 async function optimize(config, engine, scratch, skill, rows) {
   const room = mkdtempSync(join(scratch, 'optimizer-'));
 
   try {
-    const raw = await engine.proposeEdit(config.optimizerModel, room, optimizerPrompt(config.target, skill.files.get(config.target), rows, config.objective));
+    const raw = await engine.proposeEdit(config.optimizerModel, room, optimizerPrompt(config.target, skill.files.get(config.target), rows, config.objective, config.suite));
 
     return JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
   } finally {
@@ -321,50 +350,90 @@ function changesPacket(scenarios, before, after, shared) {
 }
 
 export async function runEvaluation(config, { readEngine = loadEngine, readSnapshot = snapshot } = {}) {
+  const release = lockDirectory(config.out);
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-workflow-eval-')));
+  let checkpoint;
 
-  const report = { mode: config.mode, objective: config.objective, target: config.target, engineRevision, fixtureDigest: config.fixtureDigest,
+  const report = { suite: config.suite ?? 'decision', mode: config.mode, objective: config.objective, target: config.target, engineRevision, fixtureDigest: config.fixtureDigest,
     clients: config.clients, models: config.models, repeat: config.repeat, parallel: config.parallel, cases: selectedCases(config),
     optimizerModel: config.optimizerModel, phases: [], rounds: [], decision: null };
 
   function add(engine, name, before, after, baseline, candidate) {
     const comparison = engine.compareRows(before, after);
     report.phases.push({ name, baseline: identity(baseline), candidate: identity(candidate), before, after, comparison });
-    persist(config.out, report);
+    persistRun();
 
     return comparison;
+  }
+
+  function persistRun() {
+    report.calls = checkpoint?.state.calls ?? 0;
+    persist(config.out, report);
   }
 
   try {
     const engine = await readEngine(config.engine, scratch);
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
     const base = readSnapshot(config.base);
+    const candidateRevision = config.mode === 'compare' ? readSnapshot(config.candidate) : null;
+    const optimizerVersion = config.mode === 'hillclimb' ? await engine.version('claude') : null;
+    const runtime = config.suite === 'execution' ? verifyExecutionRuntime(config.cases.map(item => item.id)) : null;
+    report.runtime = runtime;
+    report.optimizerVersion = optimizerVersion;
+
+    const manifest = { suite: report.suite, mode: config.mode, objective: config.objective, target: config.target,
+      engineRevision, fixtureDigest: config.fixtureDigest, clients: config.clients, models: config.models, versions: report.versions,
+      repeat: config.repeat, cases: report.cases, iterations: config.iterations, optimizerModel: config.optimizerModel, optimizerVersion,
+      base: identity(base), candidate: candidateRevision ? identity(candidateRevision) : null, runtime };
+
+    checkpoint = openCheckpoint(config.out, manifest, config.resume, config.maxCalls ?? 500);
+    persistRun();
 
     if (config.mode === 'compare') {
-      const candidate = readSnapshot(config.candidate);
-      const before = await suite(config, engine, scratch, base, config.cases);
+      const candidate = candidateRevision;
+      const before = await suite(config, engine, scratch, base, config.cases, checkpoint, 'compare-base');
       report.comparisonBaseline = { guidance: identity(base), rows: before };
-      persist(config.out, report);
-      const after = await suite(config, engine, scratch, candidate, config.cases);
+      persistRun();
+      const after = await suite(config, engine, scratch, candidate, config.cases, checkpoint, 'compare-candidate');
       const comparison = add(engine, 'Before and after', before, after, base, candidate);
       report.decision = comparison.improved ? 'Candidate improved the measured score.'
         : comparison.preserved ? 'Candidate preserved the measured score.' : 'Candidate has regressions, critical failures or incomplete trials.';
 
-      return comparison.preserved ? 0 : 1;
+      return !comparison.complete ? 2 : comparison.preserved ? 0 : 1;
     }
 
     if (!base.files.has(config.target)) throw new Error('The target guidance file does not exist in the baseline.');
     const tuning = config.cases.filter(scenario => rubrics[scenario.id].split === 'tuning');
     const holdout = config.cases.filter(scenario => rubrics[scenario.id].split === 'heldout');
 
-    const cached = config.baselineReport
-      ? selectCachedBaseline(JSON.parse(readFileSync(config.baselineReport, 'utf8')), config, base, report.versions) : null;
+    const suppliedBaseline = config.baselineReport
+      ? selectCachedBaseline(JSON.parse(readFileSync(config.baselineReport, 'utf8')), config, base, report.versions, runtime) : null;
+
+    if (config.resume && suppliedBaseline && fingerprint(suppliedBaseline) !== fingerprint(checkpoint.state.baseline ?? null)) {
+      throw new Error('Resume requires the original cached baseline.');
+    }
+
+    if (!config.resume) {
+      checkpoint.state.baseline = suppliedBaseline;
+      checkpoint.save();
+    }
+
+    const cached = checkpoint.state.baseline ?? null;
 
     report.reusedBaseline = Boolean(cached);
     let best = base;
-    let bestRows = cached ? cached.filter(row => row.split === 'tuning') : await suite(config, engine, scratch, base, tuning);
+
+    for (const row of cached ?? []) {
+      const phase = row.split === 'tuning' ? 'tuning-base' : 'heldout-base';
+      const label = { client: row.client, model: row.model, case: row.case, split: row.split, repetition: row.repetition };
+      const key = fingerprint([phase, identity(base), label]);
+      checkpoint.state.trials[key] ??= row;
+    }
+
+    checkpoint.save();
+    let bestRows = await suite(config, engine, scratch, base, tuning, checkpoint, 'tuning-base');
     report.tuningBaseline = { guidance: identity(base), rows: bestRows };
-    persist(config.out, report);
+    persistRun();
 
     for (let number = 1; number <= config.iterations; number++) {
       const score = totals(bestRows);
@@ -384,7 +453,8 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       let text;
 
       try {
-        proposal = await optimize(config, engine, scratch, best, bestRows);
+        const proposalKey = fingerprint(['optimizer', number, identity(best)]);
+        proposal = await checkpoint.proposal(proposalKey, () => optimize(config, engine, scratch, best, bestRows));
 
         if (proposal.stop) {
           report.rounds.push({ number, decision: 'stopped', reason: proposal.stop });
@@ -409,11 +479,11 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       if (!exposedOnTuning || !exposedOnHoldout) {
         const reason = exposedOnTuning ? 'Edit changes no rendered held-out packet.' : 'Edit changes no rendered tuning packet.';
         report.rounds.push({ ...round, decision: 'discarded', reason });
-        persist(config.out, report);
+        persistRun();
         continue;
       }
 
-      const rows = await suite(config, engine, scratch, candidate, tuning);
+      const rows = await suite(config, engine, scratch, candidate, tuning, checkpoint, 'tuning-round-' + number);
       const comparison = add(engine, 'Tuning round ' + number, bestRows, rows, best, candidate);
       const accepted = qualifies(comparison, config.objective, best.files.get(config.target), text);
 
@@ -430,7 +500,7 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
         bestRows = rows;
       }
 
-      persist(config.out, report);
+      persistRun();
     }
 
     if (digestSnapshot(best) === digestSnapshot(base)) {
@@ -445,14 +515,15 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       return 1;
     }
 
-    const before = cached ? cached.filter(row => row.split === 'heldout') : await suite(config, engine, scratch, base, holdout);
-    const after = await suite(config, engine, scratch, best, holdout);
+    const before = await suite(config, engine, scratch, base, holdout, checkpoint, 'heldout-base');
+    const after = await suite(config, engine, scratch, best, holdout, checkpoint, 'heldout-candidate');
     const final = add(engine, 'Held-out confirmation', before, after, base, best);
 
     if (!final.preserved) {
-      report.decision = 'Held-out gate refused the candidate; keep the baseline.';
+      report.decision = final.complete ? 'Held-out gate refused the candidate; keep the baseline.'
+        : 'Held-out trials incomplete; resume to finish the confirmation.';
 
-      return 1;
+      return final.complete ? 1 : 2;
     }
 
     writeFileSync(join(config.out, 'candidate.patch'),
@@ -461,8 +532,9 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
 
     return 0;
   } finally {
-    persist(config.out, report);
+    if (checkpoint) persistRun();
     rmSync(scratch, { recursive: true, force: true });
+    release();
   }
 }
 
@@ -480,7 +552,7 @@ function configFrom(argv) {
     target: { type: 'string' }, out: { type: 'string' }, client: { type: 'string', multiple: true },
     model: { type: 'string', multiple: true }, case: { type: 'string', multiple: true }, repeat: { type: 'string' },
     parallel: { type: 'string' }, iterations: { type: 'string' }, objective: { type: 'string' }, 'max-calls': { type: 'string' },
-    'optimizer-model': { type: 'string' }, 'baseline-report': { type: 'string' },
+    'optimizer-model': { type: 'string' }, 'baseline-report': { type: 'string' }, suite: { type: 'string' }, resume: { type: 'boolean' },
   } });
 
   const [mode] = positionals;
@@ -504,8 +576,12 @@ function configFrom(argv) {
   }
 
   if (clients.some(client => !models[client])) throw new Error('Pin a model for each client.');
-  const ids = values.case ?? cases.map(scenario => scenario.id);
-  const selected = cases.filter(scenario => ids.includes(scenario.id));
+  const suiteName = values.suite ?? 'decision';
+
+  if (!['decision', 'execution'].includes(suiteName)) throw new Error('Choose decision or execution as the suite.');
+  const availableCases = suiteName === 'execution' ? cases.filter(scenario => executionIds.includes(scenario.id)) : cases;
+  const ids = values.case ?? availableCases.map(scenario => scenario.id);
+  const selected = availableCases.filter(scenario => ids.includes(scenario.id));
 
   if (!selected.length || selected.length !== ids.length) throw new Error('Unknown or duplicate case.');
   const tuneCount = selected.filter(scenario => rubrics[scenario.id].split === 'tuning').length;
@@ -521,21 +597,16 @@ function configFrom(argv) {
   const repeat = integer(values.repeat, 1, 5);
   const parallel = integer(values.parallel, 1, 2);
   const iterations = integer(values.iterations, 2, 5);
-  const reserve = selected.length - tuneCount;
-
-  const worst = mode === 'compare' ? 2 * selected.length * clients.length * repeat
-    : ((iterations + (values['baseline-report'] ? 0 : 1)) * tuneCount
-      + (values['baseline-report'] ? reserve : 2 * reserve)) * clients.length * repeat + iterations;
-
-  if (worst > integer(values['max-calls'], 100, 500)) throw new Error('Run exceeds --max-calls; select fewer cases or explicitly raise the limit.');
+  const maxCalls = integer(values['max-calls'], 100, 500);
   const out = resolve(values.out);
   const local = relative(realpathSync(root), join(realpathSync(dirname(out)), basename(out)));
 
-  if ((!isAbsolute(local) && local !== '..' && !local.startsWith('..' + sep)) || existsSync(out)) {
-    throw new Error('Use a new report directory outside this checkout.');
+  if ((!isAbsolute(local) && local !== '..' && !local.startsWith('..' + sep))
+    || (existsSync(out) && (!values.resume || !lstatSync(out).isDirectory())) || (values.resume && !existsSync(join(out, 'checkpoint.json')))) {
+    throw new Error('Use a new report directory outside this checkout, or resume an existing checkpoint there.');
   }
 
-  return { mode, objective, clients, models, cases: selected, repeat, parallel, iterations, out, target, fixtureDigest: configDigest(),
+  return { mode, objective, suite: suiteName, resume: Boolean(values.resume), maxCalls, clients, models, cases: selected, repeat, parallel, iterations, out, target, fixtureDigest: configDigest(),
     engine: resolve(values.engine), base: values.base, candidate: values.candidate,
     optimizerModel: values['optimizer-model'], baselineReport: values['baseline-report'] };
 }
@@ -543,7 +614,8 @@ function configFrom(argv) {
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const config = configFrom(process.argv.slice(2));
-    mkdirSync(config.out, { mode: 0o700 });
+
+    if (!config.resume) mkdirSync(config.out, { mode: 0o700 });
     process.exitCode = await runEvaluation(config);
   } catch (error) {
     console.error(error.message);

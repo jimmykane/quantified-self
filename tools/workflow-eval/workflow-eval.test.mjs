@@ -224,7 +224,7 @@ test('baseline reuse rejects incompatible comparisons and returns the exact requ
   const config = { fixtureDigest: 'frozen-evaluator', clients: ['codex'], models: { codex: 'model' }, repeat: 1, cases: selected };
   const skill = { label: 'base', revision: 'abc', files: new Map([['AGENTS.md', 'public rules']]) };
   const versions = { codex: 'version' };
-  const rows = selected.map(scenario => ({ case: scenario.id, split: rubrics[scenario.id].split, client: 'codex' }));
+  const rows = selected.map(scenario => ({ case: scenario.id, split: rubrics[scenario.id].split, client: 'codex', model: 'model', repetition: 1, checks: [] }));
 
   const report = { mode: 'compare', engineRevision, fixtureDigest: config.fixtureDigest,
     clients: config.clients, models: config.models, repeat: 1, versions,
@@ -234,5 +234,99 @@ test('baseline reuse rejects incompatible comparisons and returns the exact requ
   assert.deepEqual(selectCachedBaseline(report, config, skill, versions), rows);
   assert.throws(() => selectCachedBaseline(report, { ...config, fixtureDigest: 'changed' }, skill, versions), /same evaluator/);
   assert.throws(() => selectCachedBaseline(report, config, skill, { codex: 'different' }), /same evaluator/);
-  assert.throws(() => selectCachedBaseline(report, config, { ...skill, revision: 'wrong' }, versions), /complete matching side/);
+  assert.throws(() => selectCachedBaseline(report, config, { ...skill, revision: 'wrong' }, versions), /matching side/);
+  const extraRows = rows.map(row => ({ ...row, client: 'claude', model: 'other', error: 'Quota unavailable' }));
+
+  const extra = { ...report, clients: ['codex', 'claude'], models: { ...config.models, claude: 'other' }, versions: { ...versions, claude: 'version' },
+    phases: [{ ...report.phases[0], before: [...rows, ...extraRows] }] };
+
+  assert.deepEqual(selectCachedBaseline(extra, config, skill, versions), rows);
+  const incomplete = { ...report, phases: [{ ...report.phases[0], before: [rows[0], { ...rows[1], error: 'Quota unavailable' }] }] };
+  assert.deepEqual(selectCachedBaseline(incomplete, config, skill, versions), [rows[0]]);
+  assert.throws(() => selectCachedBaseline({ ...report, phases: [{ ...report.phases[0], before: [rows[0], rows[0]] }] }, config, skill, versions), /trial identities/);
+});
+
+
+test('resume retries only incomplete trial identities and preserves completed model failures', async t => {
+  const out = mkdtempSync(join(tmpdir(), 'qs-resume-test-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const scenario = cases.find(item => item.id === 'develop-push-hosting');
+  const calls = [];
+  let fail = true;
+
+  const engine = {
+    shared: 'Shared skill text', version: () => 'synthetic',
+    evaluateClient: (client, model, directory, prompt) => {
+      calls.push(client + ':' + prompt.includes('candidate rules'));
+
+      if (client === 'claude' && fail) throw new Error('Temporary outage');
+      const decisions = correctDecisions(rubrics[scenario.id]);
+
+      if (client === 'codex') decisions.push = 'push';
+
+      return { answer: JSON.stringify({ response: 'Synthetic response', decisions }) };
+    },
+    compareRows: (before, after) => {
+      const complete = [...before, ...after].every(row => !row.error);
+
+      return { base: { passed: 0, total: 0 }, candidate: { passed: 0, total: 0 }, regressions: [], complete, preserved: false };
+    },
+  };
+
+  const config = { mode: 'compare', base: 'base', candidate: 'candidate', out, clients: ['codex', 'claude'],
+    models: { codex: 'model', claude: 'model' }, cases: [scenario], repeat: 1, parallel: 1, fixtureDigest: 'test', maxCalls: 4 };
+
+  const readSnapshot = ref => ({ label: ref, revision: ref, files: new Map([['AGENTS.md', ref + ' rules']]) });
+  const adapters = { readSnapshot, readEngine: () => engine };
+  assert.equal(await runEvaluation(config, adapters), 2);
+  assert.equal(calls.length, 4);
+  fail = false;
+  calls.length = 0;
+  assert.equal(await runEvaluation({ ...config, resume: true }, adapters), 1);
+  assert.deepEqual(calls, ['claude:false', 'claude:true']);
+  const report = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'));
+  assert.equal(report.calls, 6);
+  assert.equal(report.phases[0].before.find(row => row.client === 'codex').checks.find(check => check.id === 'approval-gate').pass, false);
+  await assert.rejects(runEvaluation({ ...config, resume: true, models: { ...config.models, claude: 'other' } }, adapters), /Checkpoint does not match/);
+});
+
+test('hill climb checkpoints the exact proposal, resumes the candidate and then runs held-out cases', async t => {
+  const out = mkdtempSync(join(tmpdir(), 'qs-resume-climb-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const tuning = cases.find(item => item.id === 'feature-plan-for-review');
+  const heldout = cases.find(item => item.id === 'release-draft');
+  const calls = [];
+  let proposals = 0;
+
+  const engine = {
+    shared: 'Shared skill text', version: () => 'synthetic',
+    proposeEdit: () => { proposals++;
+
+ return JSON.stringify({ old: 'Long shared guidance.', replacement: 'Short guidance.', reason: 'Reduce size' }); },
+    evaluateClient: (client, model, directory, prompt) => {
+      const scenario = prompt.includes(heldout.prompt) ? heldout : tuning;
+      calls.push(scenario.id + ':' + prompt.includes('Short guidance.'));
+
+      return { answer: JSON.stringify({ response: 'Synthetic response', decisions: correctDecisions(rubrics[scenario.id]) }) };
+    },
+    compareRows: (before, after) => {
+      const complete = [...before, ...after].every(row => !row.error);
+      const score = rows => ({ passed: rows.flatMap(row => row.checks ?? []).filter(check => check.pass).length, total: 5, criticalFailures: 0 });
+
+      return { base: score(before), candidate: score(after), regressions: [], complete, preserved: complete, improved: false };
+    },
+  };
+
+  const config = { mode: 'hillclimb', objective: 'compactness', target: 'AGENTS.md', out, clients: ['codex'], models: { codex: 'model' },
+    cases: [tuning, heldout], repeat: 1, parallel: 1, iterations: 1, optimizerModel: 'optimizer', maxCalls: 2 };
+
+  const adapters = { readSnapshot: () => ({ label: 'base', files: new Map([['AGENTS.md', 'Long shared guidance.']]) }), readEngine: () => engine };
+  assert.equal(await runEvaluation(config, adapters), 2);
+  assert.equal(proposals, 1);
+  assert.deepEqual(calls, ['feature-plan-for-review:false']);
+  assert.equal(existsSync(join(out, 'candidate.patch')), false);
+  assert.equal(await runEvaluation({ ...config, resume: true, maxCalls: 3 }, adapters), 0);
+  assert.equal(proposals, 1);
+  assert.deepEqual(calls, ['feature-plan-for-review:false', 'feature-plan-for-review:true', 'release-draft:false', 'release-draft:true']);
+  assert.match(readFileSync(join(out, 'candidate.patch'), 'utf8'), /Short guidance/);
 });
