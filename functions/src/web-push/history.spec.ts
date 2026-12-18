@@ -5,7 +5,7 @@ import webpush from 'web-push';
 import { createHistoryRun } from '../connection-history/model';
 import { SECRET_PARAMS } from '../secrets';
 import { sendHistoryImportNotification } from './history';
-import { sendHistoryCompletion } from './history-service';
+import { androidHistoryNotificationMessage, sendHistoryCompletion } from './history-service';
 import { historyPushConfiguration } from './history-consent';
 const mocks = vi.hoisted(() => ({ log: vi.fn() }));
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({}) }));
@@ -26,13 +26,12 @@ function event() {
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(sendHistoryCompletion).mockResolvedValue(); });
 afterEach(() => { vi.restoreAllMocks(); });
 describe('history push event adapter', () => {
-  it.each(['checkpoint', 'create', 'delete', 'already terminal', 'unconsented', 'wrong id', 'Garmin'])('ignores %s without configuration or secret access', async kind => {
+  it.each(['checkpoint', 'create', 'delete', 'already terminal', 'wrong id', 'Garmin'])('ignores %s without configuration or secret access', async kind => {
     const input = event(); const run = input.data.after.data();
     if (kind === 'checkpoint') run.processed = false;
     if (kind === 'create') input.data.before.data = () => undefined as never;
     if (kind === 'delete') input.data.after.data = () => undefined as never;
     if (kind === 'already terminal') input.data.before.data = () => run;
-    if (kind === 'unconsented') delete run.notification;
     if (kind === 'wrong id') input.params.runId = 'wrong';
     if (kind === 'Garmin') run.serviceName = ServiceNames.GarminAPI;
     const secret = vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value');
@@ -56,7 +55,30 @@ describe('history push event adapter', () => {
     });
     deps.outcome('accepted'); expect(mocks.log).toHaveBeenCalledWith('[HistoryImportPush]', { telemetryVersion: 1, outcome: 'accepted' });
   });
-  it('does not read the signing key while disabled and rejects mismatched key pairs before sending', async () => {
+  it('delivers an Android-only result without reading browser credentials or including private import data', async () => {
+    const input = event();
+    const run = input.data.after.data();
+    delete run.notification;
+    run.rangePreset = 'maximum';
+    const secret = vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value');
+    vi.mocked(historyPushConfiguration).mockResolvedValue({ enabled: true, publicKey: '' });
+
+    // SAFETY: The trigger reads only the document snapshots and path parameters supplied by event().
+    await sendHistoryImportNotification.run(input as never);
+    const deps = vi.mocked(sendHistoryCompletion).mock.calls[0][2];
+    await deps.configuration();
+    expect(secret).not.toHaveBeenCalled();
+
+    const message = androidHistoryNotificationMessage({ schemaVersion: 1, token: 'synthetic', generation: 'generation' },
+      'installation', run.serviceName, 'issues');
+
+    expect(message).toEqual({
+      token: 'synthetic', notification: { title: 'Quantified Self', body: 'Your history import finished with issues. Open Connections to review the results.' },
+      data: { kind: 'qs-android-history-import', installationId: 'installation', serviceName: ServiceNames.SuuntoApp },
+      android: { ttl: 3_600_000, priority: 'high', notification: { channelId: 'qs-history-import', tag: 'qs-history-import' } },
+    });
+  });
+  it('does not read the signing key while disabled and isolates mismatched key pairs', async () => {
     const secret = vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value');
     await sendHistoryImportNotification.run(event() as never);
     const deps = vi.mocked(sendHistoryCompletion).mock.calls[0][2];
@@ -64,7 +86,7 @@ describe('history push event adapter', () => {
     await expect(deps.configuration()).resolves.toEqual({ enabled: false, publicKey: '' }); expect(secret).not.toHaveBeenCalled();
     secret.mockReturnValue(JSON.stringify(webpush.generateVAPIDKeys()));
     vi.mocked(historyPushConfiguration).mockResolvedValue({ enabled: true, publicKey: 'different' });
-    await expect(deps.configuration()).rejects.toThrow('Notification key mismatch'); expect(webpush.sendNotification).not.toHaveBeenCalled();
+    await expect(deps.configuration()).resolves.toMatchObject({ browserKeyUnavailable: true }); expect(webpush.sendNotification).not.toHaveBeenCalled();
   });
   it('retries preparation errors without exposing private errors', async () => {
     vi.mocked(sendHistoryCompletion).mockRejectedValue(new Error('private-canary'));

@@ -6,10 +6,11 @@ import { Auth, user, type FirebaseUserType } from 'app/firebase/auth';
 import { Firestore, doc, getDocFromServer, runTransaction, serverTimestamp } from 'app/firebase/firestore';
 import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
-  ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND,
+  ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_HISTORY_CHANNEL, ANDROID_HISTORY_KIND,
   ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, ANDROID_PUSH_TEST_CHANNEL, ANDROID_PUSH_TEST_KIND,
   isAndroidActivityEventId, isAndroidPushRegistration, isAndroidPushToken, type AndroidPushTestRequest,
 } from '@shared/android-push';
+import { historyNotificationPath, supportsHistoryNotification } from '@shared/history-import-notifications';
 import { isPushId, WEB_PUSH_SETTINGS_PATH, type PushTestResponse } from '@shared/web-push';
 import { AppFunctionsService } from './app.functions.service';
 import { AppRemoteConfigService } from './app.remote-config.service';
@@ -18,7 +19,8 @@ import { BrowserCompatibilityService } from './browser.compatibility.service';
 
 type Permission = 'prompt' | 'prompt-with-rationale' | 'granted' | 'denied';
 type Listener = { remove(): Promise<void> };
-type Action = { actionId: string; notification?: { data?: { kind?: string; installationId?: unknown; eventId?: unknown } } };
+
+type Action = { actionId: string; notification?: { data?: { kind?: string; installationId?: unknown; eventId?: unknown; serviceName?: string } } };
 interface NativePush {
   checkPermissions(): Promise<{ receive: Permission }>;
   requestPermissions(): Promise<{ receive: Permission }>;
@@ -64,6 +66,7 @@ export class AndroidNotificationService {
   private observation = 0;
   private refreshTask?: Promise<void>;
   private tokenTask?: Promise<string>;
+  private historyChannel?: Promise<void>;
   private writeTask?: Promise<unknown>;
   private revokeTask?: Promise<boolean>;
 
@@ -109,6 +112,12 @@ export class AndroidNotificationService {
       const data = action.notification?.data;
       if (action.actionId !== 'tap' || !isPushId(data?.installationId)) return;
       if (data.kind === ANDROID_PUSH_TEST_KIND) this.openNotification(data.installationId, () => WEB_PUSH_SETTINGS_PATH);
+
+      if (data.kind === ANDROID_HISTORY_KIND && data.serviceName && supportsHistoryNotification(data.serviceName)) {
+        const path = historyNotificationPath(data.serviceName);
+
+        this.openNotification(data.installationId, () => path);
+      }
       if (data.kind === ANDROID_ACTIVITY_SYNC_KIND) {
         if (data.eventId === undefined) this.openNotification(data.installationId, () => '/activities');
         else {
@@ -243,6 +252,10 @@ export class AndroidNotificationService {
       if (!this.current(owner, epoch)) return;
       const saved = snapshot.data();
       if (!isAndroidPushRegistration(saved)) { await this.revoke(owner); return; }
+
+      if (saved.activitySync) await this.ensureHistoryChannel();
+
+      if (!this.current(owner, epoch)) return;
       this.activitySyncConsent.set(saved.activitySync === true);
       this.confirmed.set(true);
       if (installation.state === 'enabling') this.saveInstallation({ ...installation, state: 'enabled' });
@@ -319,8 +332,19 @@ export class AndroidNotificationService {
     }
   }
 
-  private createActivityChannel(): Promise<void> {
-    return this.native!.push.createChannel({ id: ANDROID_ACTIVITY_SYNC_CHANNEL, name: 'New activities synced', importance: 4 });
+  private async createActivityChannel(): Promise<void> {
+    await this.native!.push.createChannel({ id: ANDROID_ACTIVITY_SYNC_CHANNEL, name: 'New activities synced', importance: 4 });
+    await this.ensureHistoryChannel();
+  }
+
+  private ensureHistoryChannel(): Promise<void> {
+    // Existing installations also need this channel after updating the APK.
+    return this.historyChannel ??= this.native!.push.createChannel({
+      id: ANDROID_HISTORY_CHANNEL, name: 'History imports', importance: 4,
+    }).catch(() => {
+      // Retry on resume without interrupting existing notifications or token rotation.
+      this.historyChannel = undefined;
+    });
   }
 
   async enableActivitySync(): Promise<boolean> {

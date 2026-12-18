@@ -5,7 +5,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Auth, user } from 'app/firebase/auth';
 import { Firestore, getDocFromServer, runTransaction } from 'app/firebase/firestore';
-import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_PUSH_TEST_KIND } from '@shared/android-push';
+import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, ANDROID_HISTORY_CHANNEL, ANDROID_HISTORY_KIND, ANDROID_PUSH_TEST_KIND } from '@shared/android-push';
 import { AndroidNotificationService } from './android-notification.service';
 import { AppFunctionsService } from './app.functions.service';
 import { AppRemoteConfigService } from './app.remote-config.service';
@@ -119,6 +119,22 @@ describe('Android notification registration', () => {
     expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
     expect(service.activitySyncEnabled()).toBe(true);
     expect(service.canInvite()).toBe(false);
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_HISTORY_CHANNEL }));
+  });
+
+  it('creates the history channel for enabled installations on upgrade without asking again or changing consent', async () => {
+    const h = setup();
+    retain();
+    h.records.set(path, { ...saved, activitySync: true });
+    h.push.createChannel.mockRejectedValueOnce(new Error('Unavailable'));
+    const service = h.service();
+    await vi.waitFor(() => expect(service.state()).toBe('enabled'));
+    await service.refreshRegistration();
+    await service.refreshRegistration();
+    expect(h.push.createChannel).toHaveBeenCalledTimes(2);
+    expect(h.push.createChannel).toHaveBeenLastCalledWith({ id: ANDROID_HISTORY_CHANNEL, name: 'History imports', importance: 4 });
+    expect(h.push.requestPermissions).not.toHaveBeenCalled();
+    expect(h.transaction.update).not.toHaveBeenCalled();
   });
 
   it('requires explicit upgrade for an existing test-only registration with no new permission prompt', async () => {
@@ -131,7 +147,9 @@ describe('Android notification registration', () => {
     expect(service.canInvite()).toBe(false);
     expect(h.transaction.set).not.toHaveBeenCalled();
     expect(h.transaction.update).not.toHaveBeenCalled();
+    expect(h.push.createChannel).not.toHaveBeenCalled();
     expect(await service.enableActivitySync()).toBe(true);
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_HISTORY_CHANNEL }));
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
     expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
     expect(service.activitySyncEnabled()).toBe(true);
@@ -211,6 +229,28 @@ describe('Android notification registration', () => {
     tap(installationId);
     await vi.waitFor(() => expect(h.router.navigateByUrl).toHaveBeenLastCalledWith('/activities'));
     expect(h.router.navigateByUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the allowlisted history dialog only for the current Android installation', async () => {
+    const h = setup();
+    retain();
+    h.records.set(path, { ...saved, activitySync: true });
+    const service = h.service();
+    await vi.waitFor(() => expect(service.state()).toBe('enabled'));
+
+    const tap = (id: string, serviceName?: string) => h.listeners.get('pushNotificationActionPerformed')?.({
+      actionId: 'tap', notification: { data: { kind: ANDROID_HISTORY_KIND, installationId: id, serviceName, url: '/settings' } },
+    });
+
+    tap(rotated, 'Suunto app');
+    tap(installationId, 'Suunto app&redirect=/settings');
+    tap(installationId, undefined);
+    tap(installationId, 'Suunto app');
+    await vi.waitFor(() => expect(h.router.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/services?serviceName=Suunto%20app&tool=history'));
+    h.auth.currentUser = createOwner('next');
+    tap(installationId, 'Suunto app');
+    await Promise.resolve();
+    expect(h.router.navigateByUrl).toHaveBeenCalledOnce();
   });
 
   it('routes a notification tap only for the current consenting installation', async () => {

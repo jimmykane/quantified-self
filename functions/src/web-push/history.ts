@@ -4,7 +4,7 @@ import * as logger from 'firebase-functions/logger';
 import webpush from 'web-push';
 import { FUNCTION_SECRET_BINDINGS, SECRET_PARAMS } from '../secrets';
 import { isConnectionHistoryRunId, type ConnectionHistoryRun } from '../connection-history/model';
-import { historyNotificationResult, sendHistoryCompletion } from './history-service';
+import { androidHistoryNotificationMessage, historyNotificationResult, sendHistoryCompletion } from './history-service';
 import { historyPushConfiguration } from './history-consent';
 import { parseVapidKeyPair } from './vapid';
 
@@ -24,10 +24,23 @@ export const sendHistoryImportNotification = onDocumentWritten({
       db: getFirestore(), now: Date.now,
       configuration: async () => {
         const config = await historyPushConfiguration();
-        if (!config.enabled) return config;
-        pair = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
-        if (pair.publicKey !== config.publicKey) throw new Error('Notification key mismatch.');
-        return config;
+
+        if (!config.enabled || !run.notification) return config;
+
+        try {
+          pair = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
+
+          if (pair.publicKey !== config.publicKey) throw new Error('Notification key mismatch.');
+
+          return config;
+        } catch {
+          // A browser key failure cannot prevent independent FCM delivery.
+          return { ...config, browserKeyUnavailable: true };
+        }
+      },
+      sendAndroid: async (registration, installationId, result) => {
+        const { getMessaging } = await import('firebase-admin/messaging');
+        await getMessaging().send(androidHistoryNotificationMessage(registration, installationId, run.serviceName, result));
       },
       send: (registration, payload) => webpush.sendNotification(registration, payload, {
         vapidDetails: { subject: 'mailto:support@quantified-self.io', ...pair! },

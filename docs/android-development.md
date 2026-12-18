@@ -165,8 +165,14 @@ When the Android activity-sync rollout is enabled, new opt-ins also register for
 previously enabled for tests can select **Enable activity alerts** under **Settings → Notifications**. The Dashboard
 offers the same invitation as web to connected accounts with unasked Android permission after other setup prompts
 are cleared. The Android permission request starts when the user selects **Enable on this device**. A single
-activity alert opens that workout in the APK. A grouped alert opens Activities. The other notification categories
-are delivered through the browser.
+activity alert opens that workout in the APK. A grouped alert opens Activities.
+
+With **History imports** on in Settings, those same Android devices receive one result for a Suunto, COROS or
+Wahoo activity history import, including history selected when connecting. The APK creates the History imports
+channel when enabling alerts and on the next registration check after an upgrade. Tapping the result opens the
+provider’s import details after the existing account and installation checks. A browser selected for the same
+import also receives its own alert. See [history delivery and rollout](web-push-notifications.md#android-history-results).
+Other notification categories are delivered through the browser.
 
 The APK uses the same provisioned Firebase Android app for FCM and App Check. FCM auto-initialization stays off.
 The app requests its token after explicit opt-in and reconciles it when the APK resumes. A token refresh can only update an existing registration. Device opt-out, Android

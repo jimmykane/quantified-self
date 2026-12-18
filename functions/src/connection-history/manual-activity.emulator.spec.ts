@@ -169,9 +169,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     Object.assign(run.steps[0], { status: 'processed', done: true, count: 2000, nextStartMs: run.endMs + 1 });
     await ref.set(run); await meta.set({ connectionHistoryImport: historyProjection(run) }, { merge: true });
     const deps: HistoryPushDependencies = { db: mocks.db, now: Date.now, configuration: async () => ({ enabled: true, publicKey }),
-      send: vi.fn(async () => ({})), outcome: vi.fn() };
+      send: vi.fn(async () => ({})), sendAndroid: vi.fn().mockResolvedValue(undefined), outcome: vi.fn() };
     return { run, deps };
   }
+
+  it('claims once for both transports and excludes devices registered after admission', async () => {
+    const collection = mocks.db.collection('users/owner/androidPushRegistrations');
+    const id = randomUUID();
+    const device = { schemaVersion: 1, generation: randomUUID(), token: 'synthetic_android_history_registration', activitySync: true };
+    await collection.doc(id).set(device);
+    const { run, deps } = await completedNotificationRun();
+    await collection.doc(randomUUID()).set({ ...device, token: device.token + '_later' });
+    await Promise.all([sendHistoryCompletion(run.id, run, deps), sendHistoryCompletion(run.id, run, deps)]);
+    expect(deps.send).toHaveBeenCalledOnce();
+    expect(deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(device, id, 'finished');
+    expect((await mocks.db.doc('users/owner/pushState/historyCompletion').get()).get('attempts')).toHaveLength(1);
+  }, 30000);
   it('does not revive an existing import after the account category is switched off and back on', async () => {
     const { run, deps } = await completedNotificationRun();
     expect(run.notification?.categoryRevision).toBe(0);

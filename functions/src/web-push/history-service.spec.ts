@@ -1,7 +1,8 @@
 import { info } from 'firebase-functions/logger';
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
-import type { Firestore } from 'firebase-admin/firestore';
+
+import { Firestore } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { createHistoryRun, historyProjection, type ConnectionHistoryRun } from '../connection-history/model';
 import { sendHistoryCompletion, historyNotificationResult, type HistoryPushDependencies } from './history-service';
@@ -33,22 +34,39 @@ function harness() {
   seed(run);
   let lock = Promise.resolve(); let commits = 0;
   const hooks: { afterCommit(count: number): void } = { afterCommit: () => undefined };
-  const db = { doc: (path: string) => ({ path }), collection: (path: string) => ({ doc: (uid: string) => ({ path: `${path}/${uid}` }) }),
+
+  const snapshot = (path: string) => ({
+    id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)),
+    createTime: { toMillis: () => run.dateCreated }, updateTime: { toMillis: () => rows.get(path)?.updatedAt ?? now - 2000 },
+  });
+
+  const db = Object.assign(new Firestore({ projectId: 'demo-history-push' }), {
+    doc: (path: string) => ({ path }),
+    collection: (path: string) => ({
+      doc: (uid: string) => ({ path: `${path}/${uid}` }),
+      where: (field: string, op: string, value: boolean) => ({ limit: (limit: number) => ({ path, field, op, value, limit }) }),
+    }),
     runTransaction: (fn: (tx: any) => Promise<unknown>) => {
       const operation = lock.then(async () => {
         const writes: (() => void)[] = [];
-        const tx = { get: async ({ path }: { path: string }) => {
+
+        const tx = { get: async (ref: { path: string; field?: string; value?: boolean; limit?: number }) => {
           if (writes.length) throw new Error('Read after write');
-          return { exists: rows.has(path), data: () => structuredClone(rows.get(path)) };
+
+          if (ref.field) return { docs: [...rows.keys()].filter(key => key.startsWith(ref.path + '/')
+            && rows.get(key)[ref.field!] === ref.value).slice(0, ref.limit).map(snapshot) };
+
+          return snapshot(ref.path);
         }, set: ({ path }: { path: string }, value: unknown) => writes.push(() => rows.set(path, structuredClone(value))),
         update: ({ path }: { path: string }, value: unknown) => writes.push(() => rows.set(path, { ...rows.get(path), ...structuredClone(value) })),
         delete: ({ path }: { path: string }) => writes.push(() => rows.delete(path)) };
         const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
       });
       lock = operation.then(() => undefined, () => undefined); return operation;
-    } } as unknown as Firestore;
+    },
+  });
   const deps: HistoryPushDependencies = { db, now: () => now, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
-    send: vi.fn(async () => ({})), outcome: vi.fn() };
+    send: vi.fn(async () => ({})), sendAndroid: vi.fn().mockResolvedValue(undefined), outcome: vi.fn() };
   return { run, registration, rows, deps, hooks, seed, send: () => sendHistoryCompletion(run.id, structuredClone(run), deps) };
 }
 describe('history completion notification policy', () => {
@@ -197,12 +215,126 @@ describe('history completion notification policy', () => {
     expect(info).toHaveBeenCalledOnce();
     expect(replacement.rows.has(`users/owner/pushState/removed_${id}`)).toBe(false);
   });
-  it('does not read or send when completion has no consent; the switch blocks sending before claiming', async () => {
-    const h = harness(); delete h.run.notification; await h.send(); expect(h.deps.configuration).not.toHaveBeenCalled();
+  it('makes no claim without an eligible device or when disabled', async () => {
+    const h = harness(); delete h.run.notification; await h.send();
+    expect(h.rows.has('users/owner/pushState/historyCompletion')).toBe(false);
+    expect(h.deps.sendAndroid).not.toHaveBeenCalled();
     const disabled = harness(); disabled.deps.configuration = async () => ({ enabled: false, publicKey });
     await disabled.send(); expect(disabled.deps.send).not.toHaveBeenCalled(); expect(disabled.rows.has('users/owner/pushState/historyCompletion')).toBe(false);
   });
 });
+
+describe('Android history results', () => {
+  const path = `users/owner/androidPushRegistrations/${id}`;
+  const device = { schemaVersion: 1, generation, token: 'synthetic_android_history_registration', activitySync: true };
+
+  function androidRun() {
+    const h = harness();
+    h.rows.set(path, device);
+    delete h.run.notification;
+
+    return h;
+  }
+
+  it('shares one rate-limit attempt across the chosen browser and unique Android devices under redelivery', async () => {
+    const h = harness();
+    h.rows.set(path, device);
+    h.rows.set(`users/owner/androidPushRegistrations/${generation}`, device);
+    await Promise.all([h.send(), h.send()]);
+    expect(h.deps.send).toHaveBeenCalledOnce();
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(device, id, 'finished');
+    const state = h.rows.get('users/owner/pushState/historyCompletion');
+    expect(state.attempts).toEqual([now]);
+    expect(JSON.stringify(state)).not.toContain(device.token);
+  });
+
+  it.each(['finished', 'issues', 'attention'] as const)('reports one %s result for the whole connection import', async result => {
+    const h = androidRun();
+    h.run.rangePreset = 'maximum';
+    const step = { ...h.run.steps[0], id: 'sleep', resources: ['sleep' as const] };
+    h.run.steps.push(step);
+
+    if (result === 'issues') Object.assign(step, { status: 'failed', failedChildPaths: ['unavailable'] });
+
+    if (result === 'attention') Object.assign(step, { status: 'skipped', nextStartMs: h.run.startMs });
+    await h.send();
+    expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(device, id, result);
+    expect(h.deps.send).not.toHaveBeenCalled();
+  });
+
+  it.each(['test only', 'new device', 'category off', 'off and on', 'Garmin', 'retrying', 'disconnected', 'deletion'])('skips %s', async reason => {
+    const h = androidRun();
+
+    if (reason === 'test only') h.rows.set(path, { ...device, activitySync: undefined });
+
+    if (reason === 'new device') h.rows.set(path, { ...device, updatedAt: now });
+
+    if (reason === 'category off' || reason === 'off and on') h.rows.set('users/owner/notificationPreferences/history_import',
+      { schemaVersion: 1, enabled: reason !== 'category off', revision: 2, updatedAt: now });
+
+    if (reason === 'Garmin') { h.run.serviceName = ServiceNames.GarminAPI; h.seed(h.run); }
+
+    if (reason === 'retrying') Object.assign(h.run.steps[0], { status: 'retrying', done: false });
+
+    if (reason === 'disconnected') h.rows.get(`users/owner/meta/${h.run.serviceName}`).connectionState = 'disconnected';
+
+    if (reason === 'deletion') h.rows.set('userDeletionTombstones/owner', {});
+    await h.send();
+    expect(h.deps.sendAndroid).not.toHaveBeenCalled();
+    expect(h.rows.has('users/owner/pushState/historyCompletion')).toBe(false);
+  });
+
+  it.each(['removed', 'rotated', 'category changed'])('rechecks after claim when %s', async reason => {
+    const h = androidRun();
+    h.hooks.afterCommit = count => {
+      if (count !== 1) return;
+
+      if (reason === 'removed') h.rows.delete(path);
+
+      if (reason === 'rotated') h.rows.set(path, { ...device, generation: runId });
+
+      if (reason === 'category changed') h.rows.set('users/owner/notificationPreferences/history_import',
+        { schemaVersion: 1, enabled: true, revision: 2, updatedAt: now });
+    };
+
+    await h.send();
+    expect(h.deps.sendAndroid).not.toHaveBeenCalled();
+    expect(h.deps.outcome).toHaveBeenCalledWith('cancelled');
+  });
+
+  it.each(['web', 'android'])('isolates a %s failure without replaying either delivery', async transport => {
+    const h = harness();
+    h.rows.set(path, device);
+    vi.mocked(transport === 'android' ? h.deps.sendAndroid : h.deps.send).mockRejectedValue(new Error('private'));
+    await h.send(); await h.send();
+    expect(h.deps.send).toHaveBeenCalledOnce();
+    expect(h.deps.sendAndroid).toHaveBeenCalledOnce();
+    expect(h.deps.outcome).toHaveBeenCalledWith('accepted');
+    expect(h.deps.outcome).toHaveBeenCalledWith('failed');
+  });
+
+  it('sends through FCM even if the browser key is unavailable', async () => {
+    const h = harness();
+    h.rows.set(path, device);
+    h.deps.configuration = async () => ({ enabled: true, publicKey, browserKeyUnavailable: true });
+    await h.send();
+    expect(h.deps.send).not.toHaveBeenCalled();
+    expect(h.deps.sendAndroid).toHaveBeenCalledOnce();
+    expect(h.deps.outcome).toHaveBeenCalledWith('failed');
+  });
+
+  it.each([true, false])('removes an expired FCM generation only if still current (rotated=%s)', async rotated => {
+    const h = androidRun();
+    h.deps.sendAndroid = vi.fn(async () => {
+      if (rotated) h.rows.set(path, { ...device, generation: runId, token: device.token + '_new' });
+      throw { code: 'messaging/registration-token-not-registered' };
+    });
+    await h.send();
+    expect(h.deps.outcome).toHaveBeenCalledWith('expired');
+    expect(h.rows.has(path)).toBe(rotated);
+  });
+});
+
 describe('one-import consent boundary', () => {
   it('accepts only an exact target from a supported owner request', async () => {
     const h = harness(); const target = { installationId: id, generation };
