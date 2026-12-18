@@ -2,9 +2,9 @@
 
 ## Sports Lib 23.13.0 and TCX imports
 
-The app and Functions pin Sports Lib 23.13.0. Both installs resolve its FIT parser to 7.0.0, which includes
-fixes for null-terminated FIT strings and monitoring timestamps since 6.2.8. Functions still uses its separate
-6.2.8 pin for direct FIT reads and encoding.
+The app and Functions pin Sports Lib 23.13.0. Both resolve `fit-file-parser` to 7.0.0, which includes fixes
+for null-terminated FIT strings and monitoring timestamps since 6.2.8. Functions pins 7.0.0 directly so its
+FIT readers and encoder share one installation with Sports Lib. This alignment leaves the reparse target at 23.13.0.
 
 QS keeps the default indoor inference for TCX activities without positions. Each trackpoint uses its own
 cadence, falling back to its extension when needed. A summary-only lap is valid. If no activity has a lap,

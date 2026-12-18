@@ -432,6 +432,22 @@ describe('OAuth2', () => {
             );
         });
 
+        it('keeps the other Suunto connection when revocation fails', async () => {
+            const collection = getServiceConfig(serviceName).tokenCollectionName;
+            const owner = firestore.connection(collection, userID);
+            const other = firestore.connection(collection, 'other-user');
+            const userName = 'shared-account';
+            owner.seedRoot({});
+            owner.replaceProviderToken(userName, { serviceName, userName, accessToken: 'mock-access' });
+            other.seedRoot({});
+            other.replaceProviderToken(userName, { serviceName, userName, accessToken: 'other-access' });
+            vi.mocked(requestPromise.get).mockRejectedValueOnce(Object.assign(new Error('unavailable'), { statusCode: 503 }));
+
+            await expect(deauthorizeServiceForUser(userID, serviceName)).resolves.toMatchObject({ partnerDeauthorizeFailed: 1 });
+            expect(requestPromise.get).toHaveBeenCalledTimes(1);
+            expect(other.readToken(userName)).toBeDefined();
+        });
+
         it('does not let an observability failure interrupt disconnect cleanup', async () => {
             const connection = firestore.connection(getServiceConfig(serviceName).tokenCollectionName, userID);
             connection.seedRoot({});
@@ -1660,6 +1676,25 @@ describe('OAuth2', () => {
             );
         });
 
+        it('moves a Suunto connection to the new QS owner without revoking it at Suunto', async () => {
+            const serviceName = ServiceNames.SuuntoApp;
+            const collection = getServiceConfig(serviceName).tokenCollectionName;
+            const current = firestore.connection(collection, userID);
+            const previous = firestore.connection(collection, 'previous-user');
+            const userName = 'test-external-user';
+            previous.seedRoot({});
+            previous.replaceProviderToken(userName, { serviceName, userName, accessToken: 'old-token' });
+            previous.replaceProviderToken('unrelated', { serviceName, userName: 'unrelated' });
+            current.seedRoot({});
+            current.setOAuthFlow({ state: 'state', oauthFlowGeneration: 'flow', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
+            await getAndSetServiceOAuth2AccessTokenForUser(userID, serviceName, redirectUri, code, 'state');
+
+            expect(current.readToken(userName)).toMatchObject({ accessToken: 'mock-token' });
+            expect(previous.readToken(userName)).toBeUndefined();
+            expect(previous.readToken('unrelated')).toBeDefined();
+            expect(requestPromise.get).not.toHaveBeenCalled();
+        });
+
         it.each([true, false, undefined])('preserves explicit Suunto route consent (%s) through the claimed OAuth flow', async consent => {
             const connection = firestore.connection(getServiceConfig(ServiceNames.SuuntoApp).tokenCollectionName, userID);
             connection.seedRoot({});
@@ -1874,7 +1909,7 @@ describe('OAuth2', () => {
                 providerAccountDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
                 tokenCredentialGeneration: expect.any(String),
             }, undefined);
-            expect(firestore.where).not.toHaveBeenCalled();
+            expect(firestore.where).toHaveBeenCalledWith('userName', '==', 'test-external-user');
             expect(connection.readRoot()?.activeOAuthCredentialGeneration)
                 .toBe(connection.readToken('test-external-user')?.tokenCredentialGeneration);
         });
@@ -2696,14 +2731,6 @@ describe('OAuth2', () => {
         it('should throw error for unsupported service name', async () => {
             await expect(removeDuplicateConnections(currentUserID, 'UnsupportedService' as ServiceNames, externalUserId))
                 .rejects.toThrow('Auth adapter not implemented for service: UnsupportedService');
-        });
-        it('preserves another users matching Suunto token for shared-account fan-out', async () => {
-            const other = firestore.connection(getServiceConfig(ServiceNames.SuuntoApp).tokenCollectionName, otherUserID);
-            other.replaceProviderToken(externalUserId, { serviceName: ServiceNames.SuuntoApp, userName: externalUserId });
-            await removeDuplicateConnections(currentUserID, ServiceNames.SuuntoApp, externalUserId);
-            expect(firestore.where).not.toHaveBeenCalled();
-            expect(firestore.deleteDocument).not.toHaveBeenCalled();
-            expect(other.readToken(externalUserId)).toBeDefined();
         });
         it('should propagate duplicate cleanup failure for a single-owner provider', async () => {
             const other = firestore.connection(getServiceConfig(ServiceNames.COROSAPI).tokenCollectionName, otherUserID);
