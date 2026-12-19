@@ -18,6 +18,7 @@ const SOURCES = [
 export const IMPORT_PROBE_LIMIT = 20;
 const PROBE_TIMEOUT_MS = 5_000;
 const QUEUE_FIELDS = ['processed', 'retryCount', 'dateCreated', 'dispatchedToCloudTask', 'firebaseUserID', 'userID', 'userName', 'openId', 'wahooUserID', 'googleHealthAccountKey', 'resultStatus', 'processingLeaseExpiresAt'];
+
 export type ImportAttemptOutcome = 'acknowledged' | 'already_processed' | 'already_dead_lettered' | 'cleanup_removed' | 'stale' | 'deferred' | 'token_refresh_deferred' | 'dead_lettered' | 'retry' | 'failed';
 
 function emit(provider: string, event: string, fields: Record<string, number | boolean | string> = {}): void {

@@ -18,6 +18,7 @@ import { CONNECTION_HISTORY_COLLECTION, createHistoryRun, historyProjection } fr
 import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
 
 type ManualHistoryService = ServiceNames.GoogleHealthAPI | ServiceNames.GarminAPI | ServiceNames.SuuntoApp | ServiceNames.COROSAPI | ServiceNames.WahooAPI;
+
 const TOKEN_COLLECTIONS: Record<ManualHistoryService, string> = {
   [ServiceNames.GarminAPI]: GARMIN_API_TOKENS_COLLECTION_NAME,
   [ServiceNames.SuuntoApp]: SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME,
@@ -78,6 +79,7 @@ export async function startManualActivityHistory(
     let credentialGeneration = rootGeneration;
     const connectionGeneration = meta?.connectionStateGeneration;
     let providerUserId = serviceName === ServiceNames.GoogleHealthAPI ? undefined : meta?.providerUserId;
+
     if (typeof credentialGeneration !== 'string' || typeof connectionGeneration !== 'string'
       || !credentialGeneration.trim() || !connectionGeneration.trim()) {
       throw new HttpsError('failed-precondition', 'Reconnect before importing history.');

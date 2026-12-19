@@ -15,6 +15,7 @@ const part = (value: unknown): string | null => (typeof value === 'string' || ty
 export function isSameProviderRecording(saved: Record<string, unknown> | undefined, incoming: Record<string, unknown>): boolean {
   const service = part(incoming.serviceName);
   const fields = service ? identityFields.get(service) : undefined;
+
   if (!saved || !fields || part(saved.serviceName) !== service) return false;
   if (!fields.every(field => part(saved[field]) !== null && part(saved[field]) === part(incoming[field]))) return false;
   if (service === ServiceNames.COROSAPI) {

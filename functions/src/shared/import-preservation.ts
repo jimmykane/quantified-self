@@ -34,6 +34,7 @@ export function preserveImportedEventEdits(incoming: admin.firestore.DocumentDat
     result.privateWorkout = true;
     result.privacy = 'private';
   }
+
   if (existing && (incoming.stats || existing.stats)) {
     const stats = { ...incoming.stats };
     for (const type of ['Feeling', 'Rated Perceived Exertion']) {
@@ -197,6 +198,7 @@ async function prepareImportedActivityIdentities(
   // Private provenance commits with the parent, even if a sibling activity write was interrupted.
   const provider = service && (documents.length || (service === ServiceNames.GoogleHealthAPI && parent.exists))
     ? await transaction.get(db.doc(`users/${uid}/events/${eventId}/metaData/${service}`)) : null;
+
   const verifiedProvider = !!providerMetadata && isSameProviderRecording(provider?.data(), providerMetadata);
   const originals = retainedSourceReferences(parent.data() ?? {});
   const original = originals.length === 1 ? originals[0] : null;
@@ -251,6 +253,7 @@ async function prepareImportedActivityIdentities(
       throw new ActivityIdentityConflictError();
     }
   }
+
   if (canCheckCopy && service === ServiceNames.SuuntoApp
     && isGarminActivityCopy(savedActivityIdentity(documents[0]), event.getActivities()[0] as ActivityIdentityLike)) {
     // Only likely duplicates incur this one extra, owner-scoped provenance read.

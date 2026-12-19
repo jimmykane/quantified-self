@@ -194,6 +194,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
   private getDefaultHistoryStartDate() {
     if (this.serviceName === ServiceNames.GoogleHealthAPI) return dayjs().startOf('day').subtract(GOOGLE_HEALTH_HISTORY_DAYS - 1, 'day');
+
     const requestedStart = this.serviceName === ServiceNames.COROSAPI
       ? dayjs().startOf('day').subtract(this.corosHistoryLimitMonths, 'month')
       : dayjs().startOf('day').subtract(this.historyImportDefaultRangeYears, 'year');

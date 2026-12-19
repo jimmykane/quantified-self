@@ -494,6 +494,7 @@ async function deleteSourceFilesForDeletedEventSnapshot(
         listedFiles.push(...await listEventPrefixSourceFilesForCleanup(
             defaultBucket, userId, eventId, defaultBucketName, privateWorkoutPrefix(userId, eventId)));
     }
+
     const sourceFilesToDelete = mergeSourceFilesForCleanup(sourceFiles, listedFiles);
 
     if (sourceFilesToDelete.length === 0) {

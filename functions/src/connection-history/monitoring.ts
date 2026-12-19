@@ -2,6 +2,7 @@ import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 
 export const HISTORY_PROVIDERS = ['garmin', 'suunto', 'coros', 'wahoo', 'google_health'] as const;
+
 export type HistoryProvider = typeof HISTORY_PROVIDERS[number] | 'unknown';
 export function historyMonitoringProvider(service: unknown): HistoryProvider {
   switch (service) {

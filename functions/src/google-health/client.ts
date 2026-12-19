@@ -48,6 +48,7 @@ const pointSchema = z.object({
 });
 
 const cursor = z.string().max(4096);
+
 const pageSchema = z.object({
   dataPoints: z.array(pointSchema).max(25).default([]),
   nextPageToken: cursor.default(''),

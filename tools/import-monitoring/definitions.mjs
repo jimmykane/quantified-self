@@ -8,6 +8,7 @@ export function buildImportMonitoring(project, channel) {
   validateTarget(project, channel);
   const metrics = [];
   const base = `resource.labels.project_id="${project}" jsonPayload.message="[ActivityImport]" jsonPayload.telemetryVersion=1 jsonPayload.provider=("garmin" OR "suunto" OR "coros" OR "wahoo" OR "google_health")`;
+
   function metric(key, resource, selection, description, keys = ['provider'], field, bounds) {
     const distribution = field !== undefined;
     metrics.push({ name: `qs_import_${key}_v1`, description: `[${OWNER}] ${description}`,

@@ -255,6 +255,7 @@ const INGESTION_TARGET_METADATA = {
 } satisfies IngestionMetadata;
 
 const IngestionMetadataByTarget = new Map<string, IngestionMetadata[string]>(Object.entries(INGESTION_TARGET_METADATA));
+
 const SCHEDULED_MAINTENANCE_TARGET_METADATA: Readonly<Record<string, {
   timeoutSeconds: number;
   memoryMb?: number;

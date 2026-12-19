@@ -63,6 +63,7 @@ export async function advanceHistoryRun(run: ConnectionHistoryRun, deps: History
           step.failedChildPaths = failedPaths;
 
           if (observed.skippedSummaries) step.skippedSummaries = (step.skippedSummaries ?? 0) + observed.skippedSummaries;
+
           if (observed.hadUnavailableRoutes) step.hadUnavailableRoutes = true;
           pendingPaths = independentActivities ? [...new Set(observed.pendingPaths ?? [])] : [];
           retryingChildren = observed.retryingCount ?? 0;
@@ -116,6 +117,7 @@ export async function advanceHistoryRun(run: ConnectionHistoryRun, deps: History
 
       if (result.nextPageToken) step.pageToken = result.nextPageToken;
       else delete step.pageToken;
+
       if (result.routeAfterId !== undefined) step.routeAfterId = result.routeAfterId;
       step.retryCount = 0; delete step.message;
       step.childPaths = [...new Set([...step.childPaths, ...result.childPaths])];

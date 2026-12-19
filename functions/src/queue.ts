@@ -902,6 +902,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
 
     return processGoogleHealthWorkout(queueItem, taskRecoveryGeneration);
   }
+
   if (serviceName === ServiceNames.WahooAPI) {
     return processWahooWorkoutQueueItem(queueItem as WahooAPIWorkoutQueueItemInterface);
   }

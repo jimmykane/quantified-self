@@ -204,11 +204,13 @@ describe('getQueueStats Cloud Function', () => {
         const result = await getQueueStats(request);
         expect(result.pending).toBe(40);
         expect(result.stuck).toBe(5);
+
         for (const provider of result.providers) {
             expect(provider).toMatchObject({ pending: 8, succeeded: 1, stuck: 1 });
         }
 
         expect(result.advanced?.retryHistogram).toEqual({ '0-3': 10, '4-7': 10, '8-9': 10, '10-19': 10 });
+
         for (const lane of [result.activitySync, result.sleepSync]) {
             expect(lane).toMatchObject({ pending: 24, succeeded: 3, stuck: 3 });
             expect(lane?.advanced?.retryHistogram).toEqual({ '0-3': 6, '4-7': 6, '8-9': 6, '10-19': 6 });

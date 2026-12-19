@@ -50,6 +50,7 @@ async function reserveActivities(run: ConnectionHistoryRun): Promise<void> {
 }
 
 export interface HistoryOperationResult { count: number; nextStartMs: number; nextPage: number; nextPageToken?: string; routeAfterId?: string; }
+
 type HistoryOperation = (run: ConnectionHistoryRun, step: HistoryStep, execution: HistoryExecution) => Promise<HistoryOperationResult>;
 export interface HistoryAdapter {
   execute: HistoryOperation;
@@ -106,6 +107,7 @@ async function executeActivityHistory(run: ConnectionHistoryRun, step: HistorySt
 
     return importGoogleHealthPage(run, step, execution);
   }
+
   if (run.serviceName === ServiceNames.WahooAPI) {
     const result = await importWahooHistory(run.userID, new Date(run.startMs), new Date(run.endMs), { execution, singlePage: true, page: step.page, processedCountOffset: step.count });
     return { count: result.successCount, nextStartMs: result.nextPage ? run.startMs : run.endMs + 1000, nextPage: result.nextPage ?? 1 };

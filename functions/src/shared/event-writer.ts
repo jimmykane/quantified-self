@@ -180,6 +180,7 @@ export class EventWriter {
         try {
             const privateWorkout = isPrivateWorkout(event) || (Array.isArray(originalFiles)
                 ? originalFiles.some(file => file.privateWorkout) : originalFiles?.privateWorkout === true);
+
             const persistTrainingLoad = await this.adapter.prepareTrainingLoad?.(event);
             const startActivities = Date.now();
             const activities = event.getActivities();

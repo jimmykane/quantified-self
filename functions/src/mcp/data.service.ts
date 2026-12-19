@@ -6114,6 +6114,7 @@ function extractActivityChartSourceFiles(
   eventData: Record<string, unknown>,
 ): OriginalFileMetaData[] {
   if (isPrivateWorkout(eventData)) return [];
+
   const values = Array.isArray(eventData.originalFiles)
     && eventData.originalFiles.length > 0
     ? eventData.originalFiles

@@ -186,6 +186,7 @@ async function saveRun(run: ConnectionHistoryRun, owner: string): Promise<{ run:
 
     const sleepRef = checkpoint.steps.some(step => step.capability.cooldownGroup === 'sleep')
       ? db.doc(`users/${checkpoint.userID}/sleepSyncState/${historySleepProvider(checkpoint.serviceName)}`) : null;
+
     const sleep = currentConnection && checkpoint.processed && sleepRef ? await tx.get(sleepRef) : null;
     checkpoint.failed = checkpoint.steps.some(step => step.status === 'failed');
     checkpoint.revision++; checkpoint.updatedAtMs = Date.now(); delete checkpoint.leaseOwner; delete checkpoint.leaseExpiresAt;
