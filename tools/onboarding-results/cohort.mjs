@@ -124,6 +124,7 @@ export function report({ from, until, asOf, events, deliveries, cancellations, c
   }
 
   output.analyze.experiment = analyzeExperiment(users, end);
+
   return output;
 }
 

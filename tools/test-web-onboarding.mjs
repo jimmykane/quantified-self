@@ -178,6 +178,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
     await expectNoPreferences('service selection');
     await click(provider, 'Suunto after checkout');
   }
+
   await awaitUi(visibleText('app-connection-history-option', '1 year'), 'one year of history');
   await expectNoPreferences('provider connection after checkout');
   await waitFor(async () => (await progress.get()).get('provider') === service, 'saved service', 15000, signal);

@@ -1063,6 +1063,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /googleHealthAPIAccessTokens/{userID}/{document=**} {
+      allow read, write: if false;
+    }
+
     match /wahooAPIAccessTokens/{userID}/{document=**} {
       allow read, write: if false;
     }

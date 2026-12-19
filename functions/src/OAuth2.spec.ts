@@ -4,6 +4,9 @@ vi.unmock('@sports-alliance/sports-lib');
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { AccessToken } from 'simple-oauth2';
 import { createHash } from 'node:crypto';
+import { GoogleHealthClient, ACTIVITY_SCOPE, LOCATION_SCOPE } from './google-health/client';
+import { googleHealthAccountKey } from './google-health/auth/adapter';
+import { GOOGLE_HEALTH_TOKENS } from './google-health/constants';
 import * as logger from 'firebase-functions/logger';
 
 vi.mock('firebase-functions/logger', () => ({
@@ -1837,6 +1840,60 @@ describe('OAuth2', () => {
 
             expect(mockMarkServiceConnected).not.toHaveBeenCalled();
         });
+
+        it.each(['new', 'reconnect', 'another owner', 'another account'] as const)(
+            'protects Google Health account ownership and consumes OAuth state once for %s',
+            async scenario => {
+                const service = ServiceNames.GoogleHealthAPI;
+                const current = firestore.connection(GOOGLE_HEALTH_TOKENS, userID);
+                const key = googleHealthAccountKey('synthetic-health-id');
+                const other = scenario === 'another owner' ? firestore.connection(GOOGLE_HEALTH_TOKENS, 'another-user') : current;
+                const otherKey = scenario === 'another account' ? googleHealthAccountKey('different-id') : key;
+
+                if (scenario !== 'new') {
+                    other.persistCredentials(otherKey, {
+                        googleHealthAccountKey: otherKey, serviceName: service, tokenCredentialGeneration: 'old',
+                    });
+                }
+
+                const client = (await import('simple-oauth2')).AuthorizationCode;
+                const identity = vi.spyOn(GoogleHealthClient.prototype, 'identity').mockResolvedValue('synthetic-health-id');
+                // SAFETY: The adapter reads only the token payload. The exchange is stubbed before any provider I/O.
+
+                const exchange = vi.spyOn(client.prototype, 'getToken').mockResolvedValue({
+                    token: { access_token: 'access', refresh_token: 'refresh', expires_in: 3600, scope: ACTIVITY_SCOPE + ' ' + LOCATION_SCOPE },
+                } as AccessToken);
+
+                try {
+                    await getServiceOAuth2CodeRedirectAndSaveStateToUser(userID, service, redirectUri);
+                    const root = current.readRoot();
+                    const state = String(root?.state);
+                    const complete = () => getAndSetServiceOAuth2AccessTokenForUser(userID, service, redirectUri, code, state);
+
+                    expect(state).toMatch(/^[a-f0-9]{40}$/);
+
+                    if (scenario === 'new' || scenario === 'reconnect') {
+                        await expect(complete()).resolves.toEqual({ connected: true, outcome: 'connected' });
+                        expect(current.readToken(key)).toMatchObject({ healthUserId: 'synthetic-health-id', googleHealthAccountKey: key });
+                        expect(mockMarkServiceConnected).toHaveBeenCalledWith(
+                            userID, service, undefined, expect.anything(), expect.anything(), expect.objectContaining({ requested: false }),
+                        );
+                    } else {
+                        await expect(complete()).rejects.toMatchObject({ reason: 'account_conflict' });
+                        expect(current.readToken(key)).toBeUndefined();
+                        expect(other.readToken(otherKey)?.tokenCredentialGeneration).toBe('old');
+                        expect(mockMarkServiceConnected).not.toHaveBeenCalled();
+                    }
+
+                    await expect(complete()).rejects.toMatchObject({ name: 'OAuthFlowContextMismatchError' });
+                    expect(exchange).toHaveBeenCalledExactlyOnceWith({ code, redirect_uri: redirectUri, code_verifier: root?.codeVerifier });
+                    expect(current.readRoot()?.codeVerifier).toBeUndefined();
+                } finally {
+                    identity.mockRestore();
+                    exchange.mockRestore();
+                }
+            },
+        );
 
         it('stores the Wahoo provider account ID in safe connection metadata after OAuth', async () => {
             const connection = firestore.connection(getServiceConfig(ServiceNames.WahooAPI).tokenCollectionName, userID);

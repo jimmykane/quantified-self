@@ -67,6 +67,9 @@ export const FUNCTIONS_MANIFEST = {
 
     activitySendCommand: { name: 'activitySendCommand', region: 'europe-west2', clientTimeoutMs: 120000 },
     uploadActivitySendFile: { name: 'uploadActivitySendFile', region: 'europe-west2' },
+    getGoogleHealthAPIAuthRequestTokenRedirectURI: { name: 'getGoogleHealthAPIAuthRequestTokenRedirectURI', region: 'europe-west2' },
+    requestAndSetGoogleHealthAPIAccessToken: { name: 'requestAndSetGoogleHealthAPIAccessToken', region: 'europe-west2' },
+    deauthorizeGoogleHealthAPI: { name: 'deauthorizeGoogleHealthAPI', region: 'europe-west2' },
     // Wahoo Functions
     getWahooAPIAuthRequestTokenRedirectURI: { name: 'getWahooAPIAuthRequestTokenRedirectURI', region: 'europe-west2' },
     requestAndSetWahooAPIAccessToken: { name: 'requestAndSetWahooAPIAccessToken', region: 'europe-west2' },

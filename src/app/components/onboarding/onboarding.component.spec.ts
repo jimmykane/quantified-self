@@ -1444,6 +1444,7 @@ describe('OnboardingComponent', () => {
         } else {
             expect(mockAnalyticsService.logAnalyzeSetup).not.toHaveBeenCalled();
         }
+
         expect(mockAnalyticsService.logOnboardingFlow).not.toHaveBeenCalledWith(flow, 'destination_reached', expect.anything());
         expect(mockAnalyticsService.logEvent).not.toHaveBeenCalledWith('tutorial_complete', expect.anything());
         mockRouter.url = path;

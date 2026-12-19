@@ -15,6 +15,7 @@ export class ServiceConnectionStatusComponent {
     readonly offerServices: Record<ProviderIconKey, ServiceNames> = {
         garmin: ServiceNames.GarminAPI, suunto: ServiceNames.SuuntoApp,
         coros: ServiceNames.COROSAPI, wahoo: ServiceNames.WahooAPI,
+        'google-health': ServiceNames.GoogleHealthAPI,
     };
     readonly offerProviderNames = Object.fromEntries(Object.entries(this.offerServices)
         .map(([key, service]) => [key, getProviderDisplayName(service, 'source')]));

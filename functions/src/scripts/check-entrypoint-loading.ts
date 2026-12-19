@@ -12,7 +12,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 206;
+const EXPECTED_FULL_EXPORT_COUNT = 209;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 const ACCOUNT_CLEANUP_SECRETS = [
   'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
@@ -633,6 +633,7 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
   for (const target of [
     canaryTarget,
     'generateDayWorkout', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
+    'getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
     ...Object.keys(BILLING_SUPPORT_TARGET_METADATA),
@@ -683,6 +684,7 @@ function verifyIsolatedTargets(discovery: ProbeResult): void {
 async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<void> {
   for (const target of [
     'generateDayWorkout', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
+    'getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
     'linkExistingStripeCustomer',
@@ -1100,6 +1102,15 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         'Android provider callback HTTP limits changed.');
       assert(JSON.stringify(endpoint.httpsTrigger) === '{}' && secretKeys.length === 0,
         'Android provider callback must remain a secret-free HTTPS endpoint.');
+    } else if (['getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI'].includes(target)) {
+      const disconnect = target === 'deauthorizeGoogleHealthAPI';
+      assert(!!endpoint.callableTrigger && endpoint.availableMemoryMb === 512 && endpoint.maxInstances === 10,
+        target + ' callable configuration changed.');
+      assert(disconnect ? endpoint.timeoutSeconds === 120 : isDefaultRuntimeValue(endpoint.timeoutSeconds),
+        target + ' timeout changed.');
+      const expectedSecrets = disconnect ? [] : ['GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET'];
+
+      if (!arraysEqual(secretKeys, expectedSecrets)) throw new Error(target + ' secret bindings changed.');
     } else if (target === 'getSuuntoAPIAuthRequestTokenRedirectURI'
       || target === 'requestAndSetSuuntoAPIAccessToken') {
       assert(endpoint.availableMemoryMb === 512, `${target} is no longer configured at 512 MiB.`);

@@ -1,3 +1,4 @@
+import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { GARMIN_API_TOKENS_COLLECTION_NAME } from '../garmin/constants';
 import { SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME } from '../suunto/constants';
@@ -17,7 +18,9 @@ import { emitHistoryMonitoring, historyMonitoringProvider, HISTORY_PROVIDERS } f
 
 export const HISTORY_PROBE_LIMIT = 20;
 export const HISTORY_PROBE_TIMEOUT_MS = 5_000;
+
 const ROOTS: Record<ServiceNames, string> = {
+  [ServiceNames.GoogleHealthAPI]: GOOGLE_HEALTH_TOKENS,
   [ServiceNames.GarminAPI]: GARMIN_API_TOKENS_COLLECTION_NAME, [ServiceNames.SuuntoApp]: SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME,
   [ServiceNames.COROSAPI]: COROSAPI_ACCESS_TOKENS_COLLECTION_NAME, [ServiceNames.WahooAPI]: WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME,
 };

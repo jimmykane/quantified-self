@@ -9,6 +9,7 @@ import { getServiceConfig } from '../OAuth2';
 import { GARMIN_API_TOKENS_COLLECTION_NAME, GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../garmin/constants';
 
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
 import { DERIVED_METRICS_COLLECTION_ID } from '../../../shared/derived-metrics';
 import {
     SCHEDULED_WORKOUTS_COLLECTION_ID,
@@ -1097,6 +1098,17 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
             ),
             collectionName: GARMIN_API_TOKENS_COLLECTION_NAME,
             serviceName: ServiceNames.GarminAPI
+        },
+        {
+            name: 'Google Health',
+            deauthFn: (id) => cleanupServiceConnectionForUser(
+                id,
+                ServiceNames.GoogleHealthAPI,
+                SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion,
+                { missingTokensBehavior: 'ignore' },
+            ),
+            collectionName: GOOGLE_HEALTH_TOKENS,
+            serviceName: ServiceNames.GoogleHealthAPI,
         },
         {
             name: 'Wahoo',

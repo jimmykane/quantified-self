@@ -10,6 +10,7 @@ import {
   WahooAPIAuth2ServiceTokenInterface,
 } from '@sports-alliance/sports-lib';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { googleHealthCredential, type GoogleHealthToken } from './google-health/auth/adapter';
 import { getServiceAdapter } from './auth/factory';
 import { GarminAPIAuth2ServiceTokenInterface } from './garmin/auth/adapter';
 import {
@@ -175,7 +176,8 @@ function expectedActiveOAuthCredentialGeneration(
   if (options.expectedActiveOAuthCredentialGeneration !== undefined) {
     return options.expectedActiveOAuthCredentialGeneration;
   }
-  if (serviceName !== ServiceNames.COROSAPI) return undefined;
+
+  if (serviceName !== ServiceNames.COROSAPI && serviceName !== ServiceNames.GoogleHealthAPI) return undefined;
   const tokenData = doc.data() as Record<string, unknown> | undefined;
   return typeof tokenData?.tokenCredentialGeneration === 'string'
     && tokenData.tokenCredentialGeneration.trim().length > 0
@@ -279,7 +281,7 @@ async function retryWithLatestTokenSnapshot(
   serviceName: ServiceNames,
   originalTokenDocumentID: string,
   options: GetTokenDataOptions,
-): Promise<SuuntoAPIAuth2ServiceTokenInterface | COROSAPIAuth2ServiceTokenInterface | GarminAPIAuth2ServiceTokenInterface | WahooAPIAuth2ServiceTokenInterface> {
+): Promise<SuuntoAPIAuth2ServiceTokenInterface | COROSAPIAuth2ServiceTokenInterface | GarminAPIAuth2ServiceTokenInterface | WahooAPIAuth2ServiceTokenInterface | GoogleHealthToken> {
   if (!latestSnapshot?.exists || options.allowSupersededSnapshotRetry === false) {
     throw new TokenRefreshSupersededError(serviceName, originalTokenDocumentID);
   }
@@ -295,7 +297,8 @@ export async function getTokenData(
   serviceName: ServiceNames,
   forceRefreshAndSave = false,
   options: GetTokenDataOptions = {},
-): Promise<SuuntoAPIAuth2ServiceTokenInterface | COROSAPIAuth2ServiceTokenInterface | GarminAPIAuth2ServiceTokenInterface | WahooAPIAuth2ServiceTokenInterface> {
+): Promise<SuuntoAPIAuth2ServiceTokenInterface | COROSAPIAuth2ServiceTokenInterface | GarminAPIAuth2ServiceTokenInterface | WahooAPIAuth2ServiceTokenInterface | GoogleHealthToken> {
+  if (serviceName === ServiceNames.GoogleHealthAPI) options = { ...options, opaqueTelemetry: true };
   const execution = currentHistoryExecution();
   if (execution) {
     await execution.beforeRequest();
@@ -370,6 +373,8 @@ export async function getTokenData(
           dateRefreshed: serviceTokenData.dateRefreshed,
           dateCreated: serviceTokenData.dateCreated,
         };
+      case ServiceNames.GoogleHealthAPI:
+        return googleHealthCredential(serviceTokenData, doc.id);
       case ServiceNames.WahooAPI:
         return <WahooAPIAuth2ServiceTokenInterface>{
           serviceName,
@@ -500,8 +505,16 @@ export async function getTokenData(
       } else {
         logger.info(`Successfully refreshed token ${refreshDoc.id}`);
       }
-    } catch (e: any) {
-      const failure = extractRefreshFailureDetails(e);
+    } catch (error) {
+      const failure = extractRefreshFailureDetails(error);
+      const e = serviceName === ServiceNames.GoogleHealthAPI ? new Error('Google Health refresh failed.') : error;
+
+      if (serviceName === ServiceNames.GoogleHealthAPI) {
+        // OAuth library failures may contain a request body or a provider description.
+        failure.providerErrorMessage = 'Google Health refresh failed.';
+        failure.providerErrorCode = failure.isInvalidGrant ? 'invalid_grant' : null;
+        failure.logMessage = failure.providerErrorMessage;
+      }
       const recoverTerminalAuthFailure = options.recoverTerminalAuthFailure !== false;
       const isTerminalAuthFailure = isTerminalRefreshFailureForService(serviceName, failure);
       const isProviderDowngradedAuthFailure = failure.isTerminalAuthFailure && !isTerminalAuthFailure;
@@ -636,6 +649,9 @@ export async function getTokenData(
             - COROS_ACCESS_TOKEN_EXPIRY_BUFFER_MS,
           dateRefreshed: refreshCompletedAtMs,
         };
+        break;
+      case ServiceNames.GoogleHealthAPI:
+        newToken = googleHealthCredential(refreshTokenData, refreshDoc.id, responseToken);
         break;
       case ServiceNames.WahooAPI:
         newToken = <WahooAPIAuth2ServiceTokenInterface>{
