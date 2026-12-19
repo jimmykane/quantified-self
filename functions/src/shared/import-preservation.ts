@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type * as admin from 'firebase-admin';
-import { ServiceNames, type EventInterface } from '@sports-alliance/sports-lib';
+import { ServiceNames, type ActivityTypes, type EventInterface } from '@sports-alliance/sports-lib';
 import { getActivityCreatorNameCarryover } from '../../../shared/activity-creator-name';
 import { preserveEventTagsOnRewrite } from '../../../shared/event-tags';
 import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePayload } from '../../../shared/firestore-write-sanitizer';
@@ -158,6 +158,7 @@ export async function prepareImportedEventWrite(
   authorize?: (db: admin.firestore.Firestore, transaction: admin.firestore.Transaction) => Promise<void>,
   providerMetadata?: Record<string, unknown>,
   conflictSource?: ProviderWorkoutConflictSource,
+  googleExactCopySport?: ActivityTypes,
 ): Promise<PreparedTrainingLoadWrite> {
   let prepared = false;
   let applyIdentities: () => void = () => undefined;
@@ -165,7 +166,7 @@ export async function prepareImportedEventWrite(
   const finish = await prepareTrainingLoadMetadata(uid, event, async (db, transaction) => {
     await authorize?.(db, transaction);
     if (!prepared) {
-      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource);
+      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource, googleExactCopySport);
       applyIdentities = result.apply;
       verifiedActivityIds = result.verifiedActivityIds;
     }
@@ -182,6 +183,7 @@ async function prepareImportedActivityIdentities(
   uid: string, event: EventInterface, db: admin.firestore.Firestore, transaction: admin.firestore.Transaction,
   providerMetadata: Record<string, unknown> | undefined,
   conflictSource: ProviderWorkoutConflictSource | undefined,
+  googleExactCopySport: ActivityTypes | undefined,
 ): Promise<ReturnType<typeof prepareActivitySourceBindings>> {
   const eventId = event.getID();
   if (!eventId) throw new Error('Import requires an event identity.');
@@ -234,7 +236,7 @@ async function prepareImportedActivityIdentities(
       if (google !== privateSource && providerMetadata && isSameProviderRecording(providerMetadata, providerMetadata)
         && !firstImport && !provider?.exists && !metadata.data()?.sourceWritePending && !parent.data()?.benchmarkSourceWritePending
         && !parent.data()?.isMerge && (canCheckCopy || privateCopy) && documents.length === 1 && event.getActivities().length === 1
-        && isExactRecordingCopy(savedActivityIdentity(documents[0]), candidate)) {
+        && isExactRecordingCopy(savedActivityIdentity(documents[0]), candidate, google ? googleExactCopySport : undefined)) {
         const candidates = privateCopy ? [ServiceNames.GoogleHealthAPI]
           : [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI];
 

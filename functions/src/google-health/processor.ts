@@ -88,7 +88,7 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
     const classified = exerciseType && !listedType ? await parseGoogleRecording(recording.bytes, exerciseType) : recording;
 
     if (!classified || +classified.event.startDate !== +recording.event.startDate) throw new InvalidGoogleRecording();
-    const { event, bytes, samples } = classified;
+    const { event, bytes, samples, originalTcxSport } = classified;
     const source = new GoogleHealthAPIEventMetaData(workoutID, googleHealthAccountKey, new Date());
     const details: Pick<GoogleHealthWorkoutQueueItem, 'sourcePlatform' | 'exerciseType'> = {};
 
@@ -99,7 +99,8 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
     const metadata = { serviceName, toJSON: () => ({ ...source.toJSON(), samples, ...details }) };
     await setEvent(userID, eventID, event, metadata,
       { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true, googleHealthExerciseType: exerciseType },
-      undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction });
+      undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction,
+        googleExactCopySport: originalTcxSport });
 
     return updateToProcessed(item, undefined, { resultStatus: 'success' });
   } catch (error) {

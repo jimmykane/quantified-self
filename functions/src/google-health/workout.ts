@@ -1,5 +1,5 @@
 import { createParsingOptions } from '../../../shared/parsing-options';
-import { EventImporterTCX } from '@sports-alliance/sports-lib';
+import { ActivityTypes, ActivityTypesHelper, EventImporterTCX } from '@sports-alliance/sports-lib';
 import { prepareGoogleHealthTcx } from '../../../shared/tcx-import';
 import { XmlDOMParser } from '../shared/xml-parser';
 import { GoogleHealthError } from './client';
@@ -13,9 +13,18 @@ export class InvalidGoogleRecording extends Error {
 /** Count usable retained samples. A lap summary or elapsed time alone is not a recording. */
 export async function parseGoogleRecording(bytes: Buffer, exerciseType?: string) {
   let document: Document;
+  let originalTcxSport: ActivityTypes | undefined;
 
   try {
-    document = prepareGoogleHealthTcx(new XmlDOMParser().parseFromString(bytes.toString('utf8')), exerciseType);
+    document = new XmlDOMParser().parseFromString(bytes.toString('utf8'));
+    const activities = document.getElementsByTagNameNS('*', 'Activity');
+
+    if (activities.length === 1) {
+      // Use the TCX importer's sport lookup before Google refines the DOM for metrics.
+      originalTcxSport = ActivityTypesHelper.resolveActivityType(activities.item(0)?.getAttribute('Sport')) ?? ActivityTypes.unknown;
+    }
+
+    prepareGoogleHealthTcx(document, exerciseType);
   } catch {
     throw new InvalidGoogleRecording();
   }
@@ -63,7 +72,7 @@ export async function parseGoogleRecording(bytes: Buffer, exerciseType?: string)
     }
   }
 
-  return Object.keys(samples).length ? { bytes, event, samples } : null;
+  return Object.keys(samples).length ? { bytes, event, samples, originalTcxSport } : null;
 }
 
 export async function downloadGoogleRecording(hasGps: boolean | undefined, download: (partial: boolean) => Promise<Buffer>, exerciseType?: string) {

@@ -12,7 +12,7 @@ import { createFirebaseCustomToken } from './bootstrap';
 import { FieldValue } from 'firebase-admin/firestore';
 import * as crypto from 'crypto';
 import * as logger from 'firebase-functions/logger';
-import { EventInterface } from '@sports-alliance/sports-lib';
+import { type ActivityTypes, EventInterface } from '@sports-alliance/sports-lib';
 
 import * as base58 from 'bs58';
 import { EventWriter, FirestoreAdapter, StorageAdapter, LogAdapter, OriginalFile } from './shared/event-writer';
@@ -155,6 +155,8 @@ export class EventWriteSkippedForDeletedUserError extends Error {
 export interface SetEventWriteOptions {
   /** Source bytes used only after a provider activity identity conflict. */
   identityConflictSource?: ProviderWorkoutConflictSource;
+  /** Parser-normalized TCX sport used only for the incoming Google exact-copy check. */
+  googleExactCopySport?: ActivityTypes;
   /**
    * Keep original files outside user-readable Storage paths until every
    * deletion-guarded Firestore write has succeeded.
@@ -335,11 +337,14 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
     }
   }
 
+  // SAFETY: Each provider serializes its metadata as a field-keyed object, and import preparation verifies its provenance.
+  const providerMetadata = metaData.toJSON() as NonNullable<Parameters<typeof prepareImportedEventWrite>[3]>;
 
   const sourceWrite = new TrainingLoadSourceWrite(userID, event => prepareImportedEventWrite(userID, event, async (db, transaction) => {
     await assertHistoryWrite(transaction);
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
-  }, metaData.toJSON() as Record<string, unknown>, writeOptions.identityConflictSource));
+  }, providerMetadata, writeOptions.identityConflictSource, writeOptions.googleExactCopySport));
+
   const assertSourceWrite: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']> = async (db, transaction) => {
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
     await sourceWrite.assertCurrent(db, transaction);
