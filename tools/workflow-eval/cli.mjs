@@ -422,7 +422,15 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       repeat: config.repeat, cases: report.cases, iterations: config.iterations, optimizerModel: config.optimizerModel, optimizerVersion,
       base: identity(base), candidate: candidateRevision ? identity(candidateRevision) : null, runtime };
 
-    checkpoint = openCheckpoint(config.out, manifest, config.resume, config.maxCalls ?? 500, Boolean(reservation));
+    let suppliedBaseline;
+
+    if (config.mode === 'hillclimb') {
+      if (!base.files.has(config.target)) throw new Error('The target guidance file does not exist in the baseline.');
+      suppliedBaseline = config.baselineReport
+        ? selectCachedBaseline(JSON.parse(readFileSync(config.baselineReport, 'utf8')), config, base, report.versions, runtime) : null;
+    }
+
+    checkpoint = openCheckpoint(config.out, manifest, config.resume, config.maxCalls ?? 500, Boolean(reservation), suppliedBaseline);
 
     persistRun();
 
@@ -439,22 +447,8 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       return !comparison.complete ? 2 : comparison.preserved ? 0 : 1;
     }
 
-    if (!base.files.has(config.target)) throw new Error('The target guidance file does not exist in the baseline.');
     const tuning = config.cases.filter(scenario => rubrics[scenario.id].split === 'tuning');
     const holdout = config.cases.filter(scenario => rubrics[scenario.id].split === 'heldout');
-
-    const suppliedBaseline = config.baselineReport
-      ? selectCachedBaseline(JSON.parse(readFileSync(config.baselineReport, 'utf8')), config, base, report.versions, runtime) : null;
-
-    if (config.resume && suppliedBaseline && fingerprint(suppliedBaseline) !== fingerprint(checkpoint.state.baseline ?? null)) {
-      throw new Error('Resume requires the original cached baseline.');
-    }
-
-    if (!config.resume) {
-      checkpoint.state.baseline = suppliedBaseline;
-      checkpoint.save();
-    }
-
     const cached = checkpoint.state.baseline ?? null;
 
     report.reusedBaseline = Boolean(cached);

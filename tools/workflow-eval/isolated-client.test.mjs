@@ -30,7 +30,7 @@ test('nested sandbox flags are substituted only for the isolated container comma
   assert.deepEqual(isolatedCliArgs('claude', ['--permission-mode', 'acceptEdits']), ['--permission-mode', 'acceptEdits']);
 });
 
-function dockerDouble(t) {
+function dockerDouble(t, client = 'codex') {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'qs-docker-double-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const out = join(root, 'report');
@@ -38,7 +38,7 @@ function dockerDouble(t) {
   const checkpoint = join(out, 'checkpoint.json');
   const config = join(root, 'config.json');
   writeFileSync(config, JSON.stringify({ proxyImage: 'offline-node', clients: {
-    codex: { image: 'synthetic-client', volume: 'qs-eval-test-codex', hosts: ['test.invalid'] },
+    [client]: { image: 'synthetic-client', volume: 'qs-eval-test-' + client, hosts: ['test.invalid'] },
   } }));
 
   const log = join(root, 'docker.jsonl');
@@ -59,7 +59,7 @@ if (args[0] === 'context') {
 } else if (args[2] === 'image') {
   console.log('sha256:' + 'a'.repeat(64));
 } else if (args[2] === 'volume' && args[3] === 'inspect') {
-  console.log(JSON.stringify([{ Driver: 'local', Labels: { 'io.quantified-self.workflow-eval.auth': 'codex' } }]));
+  console.log(JSON.stringify([{ Driver: 'local', Labels: { 'io.quantified-self.workflow-eval.auth': ${JSON.stringify(client)} } }]));
 } else if (args[2] === 'container' && args[3] === 'ls') {
   if (fs.existsSync(stale) && args.at(-1).endsWith('=' + fs.readFileSync(stale, 'utf8'))) console.log('stale-container');
 } else if (args[2] === 'container' && args.at(-1) === 'stale-container') {
@@ -85,9 +85,9 @@ if (args[0] === 'context') {
     return spawnSync(process.execPath, ['--input-type=module', '-e', `
       import assert from 'node:assert/strict';
       import { execFileSync } from 'node:child_process';
-      import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+      import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
       import { join } from 'node:path';
-      import { runEvaluation } from ${JSON.stringify(new URL('./cli.mjs', import.meta.url).href)};
+      import { engineRevision, identity, runEvaluation } from ${JSON.stringify(new URL('./cli.mjs', import.meta.url).href)};
       import { prepareRuntime } from ${JSON.stringify(new URL('./isolated-client.mjs', import.meta.url).href)};
       import { reserveRuntime } from ${JSON.stringify(new URL('./checkpoint.mjs', import.meta.url).href)};
       const { root, out, config } = ${JSON.stringify({ root, out, config })};
@@ -99,6 +99,7 @@ if (args[0] === 'context') {
   return {
     run,
     calls: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)),
+    state: () => JSON.parse(readFileSync(checkpoint, 'utf8')),
     cleanupIdentity: () => JSON.parse(readFileSync(checkpoint, 'utf8')).activeRuntimeRun,
   };
 }
@@ -186,6 +187,77 @@ test('interrupted Docker startup and version checks preserve cleanup identity on
   assert.equal(calls[cleanup].run, previous);
   assert.notEqual(calls[version].run, previous);
   assert.equal(docker.cleanupIdentity(), undefined);
+});
+
+test('hill climb initializes a cached baseline after interrupted Docker startup', t => {
+  const docker = dockerDouble(t, 'claude');
+
+  const code = `
+    const base = { label: 'base', revision: 'synthetic-base', files: new Map([['AGENTS.md', 'Synthetic rules.']]) };
+    const scenario = { id: 'feature-plan-for-review' };
+    const runtimeConfig = config;
+    const baselineReport = join(root, 'baseline.json');
+    const options = { out, runtimeConfig, baselineReport, resume: Boolean(process.env.RESUME),
+      mode: 'hillclimb', objective: 'compactness', target: 'AGENTS.md', base: base.label, clients: ['claude'],
+      models: { claude: 'synthetic' }, cases: [scenario], repeat: 1, parallel: 1, iterations: 1,
+      optimizerModel: 'synthetic', fixtureDigest: 'synthetic-evaluator' };
+    const row = { client: 'claude', model: 'synthetic', case: scenario.id, split: 'tuning', repetition: 1,
+      checks: [{ id: 'synthetic-score', pass: Boolean(process.env.DIFFERENT), critical: false }] };
+    const image = 'sha256:' + 'a'.repeat(64);
+    const fixtureDigest = process.env.INVALID_REPORT ? 'different-evaluator' : options.fixtureDigest;
+    writeFileSync(baselineReport, JSON.stringify({ mode: 'compare', engineRevision, fixtureDigest,
+      clients: options.clients, models: options.models, versions: { claude: 'offline' }, repeat: 1,
+      runtime: { client: { kind: 'docker-networkless-connect-v1', proxyImage: image, clients: {
+        claude: { image, volume: 'qs-eval-test-claude', hosts: ['test.invalid'] },
+      } }, grader: null }, cases: [{ id: scenario.id, split: 'tuning' }],
+      phases: [{ name: 'Before and after', baseline: identity(base), candidate: { revision: 'other' }, before: [row] }],
+    }));
+
+    const engine = { clients: { claude: {} }, version: () => 'offline', shared: 'Synthetic skill',
+      evaluateClient: () => assert.fail('Cached trials should never start a client'),
+      proposeEdit: () => {
+        assert.equal(process.env.REPEATED, undefined, 'Resume should reuse the previous proposal');
+        return JSON.stringify({ stop: 'Synthetic stop' });
+      },
+    };
+    if (process.env.OMIT_REPORT) delete options.baselineReport;
+    assert.equal(await runEvaluation(options, { readSnapshot: () => base, readEngine: () => engine }), 0);
+    const report = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'));
+    assert.equal(report.reusedBaseline, true);
+    assert.deepEqual(report.tuningBaseline.rows, [row]);
+    assert.equal(report.calls, 1);
+  `;
+
+  assert.equal(docker.run(code, { BREAK_AT: 'context' }).signal, 'SIGKILL');
+  const interrupted = docker.state();
+  assert.equal(interrupted.starting, true);
+  assert.equal(Object.hasOwn(interrupted, 'baseline'), false);
+
+  const invalid = docker.run(code, { RESUME: '1', INVALID_REPORT: '1' });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /Baseline report must use the same evaluator/);
+  assert.deepEqual(docker.state(), { schema: 1, starting: true });
+
+  const resumed = docker.run(code, { RESUME: '1' });
+  assert.equal(resumed.status, 0, resumed.stderr);
+  const established = docker.state();
+  assert.equal(Object.hasOwn(established, 'starting'), false);
+  assert.equal(Object.hasOwn(established, 'activeRuntimeRun'), false);
+  assert.equal(Object.hasOwn(established, 'activeRuntimeContext'), false);
+  assert.equal(established.baseline[0].checks[0].pass, false);
+  assert.deepEqual(Object.values(established.trials), established.baseline);
+
+  for (const flags of [{}, { OMIT_REPORT: '1' }]) {
+    const repeated = docker.run(code, { RESUME: '1', REPEATED: '1', ...flags });
+    assert.equal(repeated.status, 0, repeated.stderr);
+    assert.deepEqual(docker.state(), established);
+  }
+
+  const mismatch = docker.run(code, { RESUME: '1', DIFFERENT: '1' });
+  assert.equal(mismatch.status, 1);
+  assert.match(mismatch.stderr, /Resume requires the original cached baseline/);
+  assert.deepEqual(docker.state(), established);
+  assert.equal(docker.calls().some(call => call.args[2] === 'run'), false);
 });
 
 const real = process.env.QS_EVAL_DOCKER_TESTS === '1';

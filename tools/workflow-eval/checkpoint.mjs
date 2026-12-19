@@ -120,7 +120,7 @@ export function reserveRuntime(directory, resume) {
   };
 }
 
-export function openCheckpoint(directory, manifest, resume, budget, runtimeReserved = false) {
+export function openCheckpoint(directory, manifest, resume, budget, runtimeReserved = false, suppliedBaseline) {
   const path = join(directory, 'checkpoint.json');
   const digest = fingerprint(manifest);
   const saved = resume || runtimeReserved ? readCheckpoint(path) : null;
@@ -128,12 +128,24 @@ export function openCheckpoint(directory, manifest, resume, budget, runtimeReser
   if (!resume && !runtimeReserved && existsSync(path)) throw new Error('Use --resume for an existing checkpoint.');
   const create = !saved || (runtimeReserved && saved.starting === true && !Object.hasOwn(saved, 'manifest'));
   const state = create ? { ...saved, schema: 1, manifest, digest, trials: {}, proposals: {}, calls: 0 } : saved;
-  delete state.starting;
 
   if (state.schema !== 1 || state.digest !== digest || fingerprint(state.manifest) !== digest) {
     throw new Error('Checkpoint does not match the selected revisions, models, clients, evaluator, cases or optimizer.');
   }
 
+  if (suppliedBaseline !== undefined) {
+    const hasBaseline = Object.hasOwn(state, 'baseline');
+    // Older resumes could start trials without recording an explicit empty baseline.
+    const initialized = hasBaseline || state.calls > 0;
+
+    if (initialized && suppliedBaseline !== null && fingerprint(suppliedBaseline) !== fingerprint(state.baseline ?? null)) {
+      throw new Error('Resume requires the original cached baseline.');
+    }
+
+    if (!hasBaseline) state.baseline = suppliedBaseline;
+  }
+
+  delete state.starting;
   let calls = 0;
   const save = () => atomicWrite(path, JSON.stringify(state, null, 2) + '\n');
   save();

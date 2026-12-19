@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -99,4 +99,40 @@ test('a startup reservation preserves completed rows and rejects incompatible sc
   const restored = openCheckpoint(directory, manifest, true, 4, true);
   assert.deepEqual(await restored.trial('synthetic', {}, () => assert.fail('Retrial of completed row')), row);
   assert.equal(restored.state.calls, 1);
+});
+
+test('legacy checkpoints can initialize their baseline only before the first call', async t => {
+  const manifest = { mode: 'hillclimb' };
+  const row = { checks: [{ pass: false }] };
+  const interrupted = scratch(t);
+  openCheckpoint(interrupted, manifest, false, 4);
+  const initialized = openCheckpoint(interrupted, manifest, true, 4, false, [row]);
+  assert.deepEqual(initialized.state.baseline, [row]);
+
+  const underway = scratch(t);
+  const checkpoint = openCheckpoint(underway, manifest, false, 4);
+  await checkpoint.trial('synthetic', {}, () => row);
+  const path = join(underway, 'checkpoint.json');
+  const before = readFileSync(path, 'utf8');
+  assert.throws(() => openCheckpoint(underway, manifest, true, 4, false, [row]), /original cached baseline/);
+  assert.equal(readFileSync(path, 'utf8'), before);
+
+  const resumed = openCheckpoint(underway, manifest, true, 4, false, null);
+  assert.equal(resumed.state.baseline, null);
+  assert.equal(resumed.state.calls, 1);
+  assert.deepEqual(await resumed.trial('synthetic', {}, () => assert.fail('Retrial of completed row')), row);
+});
+
+test('an explicit empty baseline stays fixed even before the first call', t => {
+  const manifest = { mode: 'hillclimb' };
+
+  for (const baseline of [null, []]) {
+    const directory = scratch(t);
+    const checkpoint = openCheckpoint(directory, manifest, false, 4, false, baseline);
+    assert.deepEqual(checkpoint.state.baseline, baseline);
+    assert.equal(checkpoint.state.calls, 0);
+    assert.throws(() => openCheckpoint(directory, manifest, true, 4, false, [{ checks: [] }]), /original cached baseline/);
+    const resumed = openCheckpoint(directory, manifest, true, 4, false, baseline);
+    assert.deepEqual(resumed.state.baseline, baseline);
+  }
 });
