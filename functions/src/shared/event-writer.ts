@@ -319,7 +319,12 @@ export class EventWriter {
             }
 
             const eventPath = ['users', userID, 'events', <string>event.getID()];
-            writes.push(() => this.writeDocWithContext(eventPath, eventJSON));
+            const writeParent = () => this.writeDocWithContext(eventPath, eventJSON);
+
+            // The private parent and its provider link authorize later cleanup. A rejected parent must
+            // never leave private activity rows that cannot be matched to a recording.
+            if (privateWorkout) await writeParent();
+            else writes.push(writeParent);
 
             this.logger.info(`Starting write batch for ${writes.length} writes...`);
             const startWrites = Date.now();

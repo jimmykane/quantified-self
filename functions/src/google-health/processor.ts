@@ -14,16 +14,16 @@ import { ProviderImportDuplicateError } from '../shared/provider-import-duplicat
 import { TerminalServiceAuthError, TokenRefreshInProgressError } from '../tokens';
 import { generateEventID, setEvent, UsageLimitExceededError } from '../utils';
 import { GoogleHealthError } from './client';
-import { GOOGLE_HEALTH_WORKOUT_QUEUE, googleExerciseTypeSchema } from './constants';
+import { GOOGLE_HEALTH_WORKOUT_QUEUE, GOOGLE_WORKOUT_LEASE_MS, googleExerciseTypeSchema } from './constants';
 import { googleWorkoutKey } from './history';
 import { googleImportIdentity, googleLiveExecution, liveGeneration } from './live';
 import { withGoogleHealthClient, type GoogleExecution } from './request';
 import { downloadGoogleRecording, InvalidGoogleRecording, parseGoogleRecording } from './workout';
 
 const serviceName = ServiceNames.GoogleHealthAPI;
-const LEASE_MS = 10 * 60_000;
 
-class GoogleExerciseRemoved extends Error {}
+// Preserve this control-flow signal across the shared event writer, including a deletion during staging.
+class GoogleExerciseRemoved extends HistoryLifecycleChangedError {}
 
 export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueItem, taskRecoveryGeneration?: number): Promise<QueueResult> {
   const history = currentHistoryExecution();
@@ -95,7 +95,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     if (getActiveRevisionProcessingLease(current)) return 'busy';
 
     if (execution.runId) await readIdentity(tx);
-    tx.update(ref, { processingOwner: owner, processingRevision: queueRevision, processingLeaseExpiresAt: Date.now() + LEASE_MS });
+    tx.update(ref, { processingOwner: owner, processingRevision: queueRevision, processingLeaseExpiresAt: Date.now() + GOOGLE_WORKOUT_LEASE_MS });
 
     // Discovery may have corrected the listing since the task read its snapshot.
     return { exerciseType: current?.exerciseType, hasGps: current?.hasGps, sourcePlatform: current?.sourcePlatform };
@@ -139,6 +139,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     const { eventID, matchedMetadata } = await resolveProviderImportTarget({
       userID, startDate: recording.event.startDate, serviceName, providerEventID: workoutID, providerEventIDField: 'serviceWorkoutID',
       providerEventSecondaryID: googleHealthAccountKey, providerEventSecondaryIDField: 'serviceUserID',
+      privateImportKey: ref.id,
       assertWriteAuthorizationInTransaction,
     });
 
@@ -165,7 +166,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
 
     return updateToProcessed(item, undefined, { resultStatus: 'success' });
   } catch (error) {
-    if (error instanceof HistoryLifecycleChangedError || error instanceof GoogleExerciseRemoved) throw error;
+    if (error instanceof HistoryLifecycleChangedError) throw error;
 
     if (error instanceof TokenRefreshInProgressError) {
       return deferWorkoutQueueItemForTokenRefreshContention({

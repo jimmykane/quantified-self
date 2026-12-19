@@ -37,7 +37,8 @@ An existing connection does not start a history import by itself. Automatic impo
    lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish the recording device.
 5. The ordinary event writer stages the retained bytes, sanitizes the documents and promotes the original under
    `users/{uid}/private-workouts/{eventID}/sources/{digest}/original.tcx`. Owner hydration bypasses the persistent byte cache.
-   The private event and its Google identity commit together so a retry can finish an interrupted upload.
+   The private event and its Google identity commit together before the activity writes start. A rejected
+   parent cannot leave unmatched private activities. A retry can finish an interrupted upload.
    Sharing, merging and MCP chart or sample access to the original are blocked. Existing event edits survive a verified
    reimport. A replacement with fewer samples in a retained channel is rejected. Exact, proven cross-provider copies are
    skipped. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
@@ -115,21 +116,26 @@ distinguishes exercise changes from revoking a grant or deleting an account.
   for that connection on the hashed workout key. Both live and history workers check it before claiming a job
   and before writing. A repeat delivery does not schedule another removal. An interval alone cannot identify
   a workout. Never infer a deletion from a missing result, a similar start time or a missing GPS trace.
-- If the key already links to an event, admission also queues one private removal on the existing ingress
-  trigger. It uses no Google API quota. The transaction verifies the connection and account deletion guard
-  again, waits for an active import lease through bounded retries and checks that the current event predates
-  the notification. A single private TCX under the owner's event prefix, matching Google account and exercise
+- Each new marker also queues a private removal on the existing ingress trigger. It uses no Google API quota.
+  An accepted removal can finish if Pro lapses. The transaction still verifies the owner, active grant, both
+  generations, rollout flags and account deletion guard. Waiting for an existing import lease during the first
+  ten minutes does not spend the six failure attempts. The worker checks that the event predates the notification.
+  A single private TCX under the owner's event prefix, matching Google account and exercise
   metadata and no other provider are required. A conflicting reservation, multiple originals or a recreated
   event produce `delete_unresolved` and preserve the workout.
 - Remove the exact Google reservation and clear the event pointer, retaining the opaque marker. A duplicate
   recorded by another provider keeps its independent event and source. For a Google-only event, deleting the
   parent starts the ordinary `cleanupEventFile` flow for activities, metadata, reflections, completion links
-  and generation-checked private originals. Edits to that event disappear with it. Existing operational queue
-  records follow their normal expiry. No raw notification or original bytes enter the removal job.
-- An absent link blocks import on that connection but cannot locate a prior recording. Before rollout, check
-  for pre-link imports, verify the existing cleanup trigger and explain this behavior in the user-facing
-  connection disclosure. Check `delete_unresolved`, exhausted jobs and cleanup failures separately. A webhook
-  acknowledgement only confirms admission or an intentional skip.
+  and generation-checked private originals. When all retained sources are private, cleanup lists only the
+  private prefix. An ordinary FIT at a reused event ID stays untouched. Edits to the Google event disappear
+  with it. Existing operational queue records follow their normal expiry. No raw notification or original
+  bytes enter the removal job.
+- The initial reservation includes the opaque workout key in the existing write. If the upload stopped
+  before saving an event link, the worker queries that owner's reservations by key, reading at most two.
+  Only a single matching reservation with no event can be released this way. A reservation alone never
+  authorizes deleting a recording. Before rollout, check for pre-link imports, verify the existing cleanup
+  trigger and explain deletion in the connection disclosure. Check `delete_unresolved`, exhausted jobs and
+  cleanup failures separately. A webhook acknowledgement only confirms admission or an intentional skip.
 
 #### Rollout and rollback
 

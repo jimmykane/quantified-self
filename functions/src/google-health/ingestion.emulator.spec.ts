@@ -41,7 +41,7 @@ import { processGoogleHealthWorkout } from './processor';
 const mock = {
   get db() { return admin.firestore(); },
   dispatch: vi.fn(), list: vi.fn(), export: vi.fn(), save: vi.fn(), copy: vi.fn(), delete: vi.fn(), download: vi.fn(),
-  streamOriginal: vi.fn(), deleteOriginal: vi.fn(),
+  streamOriginal: vi.fn(), deleteOriginal: vi.fn(), listFiles: vi.fn(),
 };
 
 const start = '2026-03-01T10:00:00Z';
@@ -99,7 +99,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     vi.spyOn(auth, 'getUser').mockImplementation(vi.fn().mockResolvedValue({ customClaims: { stripeRole: 'pro' } }));
     const storage = admin.storage();
     vi.spyOn(storage, 'bucket').mockImplementation(vi.fn().mockReturnValue({
-      name: 'demo', getFiles: async () => [[]],
+      name: 'demo', getFiles: mock.listFiles.mockResolvedValue([[]]),
       file: (path: string) => ({ path, save: mock.save, copy: mock.copy, delete: path.startsWith('event-write-staging/')
         ? mock.delete : (options: { ifGenerationMatch: string }) => mock.deleteOriginal(path, options), download: mock.download,
         createReadStream: (range: { start: number; end: number }) => mock.streamOriginal(path, range),
@@ -301,6 +301,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     await work(item);
     expect(mock.export).not.toHaveBeenCalled();
     expect((await item.ref.get()).data()?.resultStatus).toBe('skipped');
+
+    for (const job of (await ingress().get()).docs) await discoverGoogleChanges(job.ref);
     await discoverGoogleChanges(await notify());
     expect(mock.dispatch).toHaveBeenCalledTimes(1);
   });
@@ -336,6 +338,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect((await change.get()).exists).toBe(false);
     expect((await mock.db.collection('users/owner/' + PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION).get()).empty).toBe(true);
 
+    // A previous recording with this deterministic event ID can still have an independent FIT.
+    const ordinary = 'users/owner/events/' + event.id + '/';
+    mock.listFiles.mockImplementation(async ({ prefix }: { prefix: string }) => [[
+      { name: ordinary + 'original.fit', metadata: { generation: '7', timeCreated: start } },
+    ].filter(file => file.name.startsWith(prefix))]);
+
     // The isolated Firestore emulator does not dispatch deployed triggers.
     // SAFETY: supply the actual before-snapshot and deletion path to the Gen 2 handler.
     await cleanupEventFile.run({ data: event, params: { userId: 'owner', eventId: event.id },
@@ -343,6 +351,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect((await activity.get()).exists).toBe(false);
     expect((await metadata.get()).empty).toBe(true);
     expect((await event.ref.collection('workoutReflections').get()).empty).toBe(true);
+    expect(mock.listFiles).not.toHaveBeenCalledWith({ prefix: ordinary });
     expect(mock.deleteOriginal).toHaveBeenCalledExactlyOnceWith(event.get('originalFile.path'),
       { ignoreNotFound: true, ifGenerationMatch: '1' });
     await discoverGoogleChanges(change);
@@ -403,7 +412,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     await googleImportIdentity('owner', item.ref.id).delete();
     vi.spyOn(importFlags, 'GOOGLE_HEALTH_WEBHOOK_ENABLED', 'get').mockReturnValue(true);
     await admitGoogleChanges('health-user', { windows: [], removed: ['013'] });
-    expect((await ingress().get()).empty).toBe(true);
+    const queued = await ingress().get();
+    expect(queued.size).toBe(1);
+    await discoverGoogleChanges(queued.docs[0].ref);
     expect((await event.ref.get()).isEqual(event)).toBe(true);
     expect(mock.deleteOriginal).not.toHaveBeenCalled();
   }, 30000);
@@ -413,12 +424,54 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     await item.ref.set({ processingOwner: 'worker', processingRevision: item.queueRevision, processingLeaseExpiresAt: Date.now() + 60000 });
     await admitGoogleChanges('health-user', { windows: [], removed: ['013'] });
     expect((await ingress().get()).size).toBe(1);
-    await expect(discoverGoogleChanges(change)).rejects.toThrow('Retry');
+
+    // Contention can outlast all six normal discovery attempts.
+    for (let delivery = 0; delivery < 7; delivery++) {
+      await expect(discoverGoogleChanges(change)).rejects.toThrow('Retry');
+    }
+
+    expect((await change.get()).get('attempts')).toBe(0);
     expect((await event.ref.get()).exists).toBe(true);
     await item.ref.update({ processingLeaseExpiresAt: 0 });
     await discoverGoogleChanges(change);
     expect((await event.ref.get()).exists).toBe(false);
     expect((await googleImportIdentity('owner', item.ref.id).get()).data()).toEqual({ removedGeneration: 'active' });
+  }, 30000);
+
+  it('honors an admitted removal if Pro lapses while the verified account is still connected', async () => {
+    const { change, event } = await importAndRequestRemoval();
+    vi.mocked(admin.auth().getUser).mockImplementation(vi.fn().mockResolvedValue({ customClaims: { stripeRole: 'free' } }));
+    await discoverGoogleChanges(change);
+    expect((await event.ref.get()).exists).toBe(false);
+    expect((await change.get()).exists).toBe(false);
+    expect(mock.list).not.toHaveBeenCalled();
+    expect(mock.export).not.toHaveBeenCalled();
+  }, 30000);
+
+  it('releases the exact reservation when a deletion races the first staged upload', async () => {
+    const item = await discover();
+    vi.spyOn(importFlags, 'GOOGLE_HEALTH_WEBHOOK_ENABLED', 'get').mockReturnValue(true);
+    mock.export.mockResolvedValue(tcx(track));
+    mock.save.mockImplementationOnce(async () => {
+      await admitGoogleChanges('health-user', { windows: [], removed: ['013'] });
+    });
+    await work(item);
+
+    for (const job of (await ingress().get()).docs) await discoverGoogleChanges(job.ref);
+    expect((await mock.db.collection('users/owner/events').get()).empty).toBe(true);
+    expect((await mock.db.collection('users/owner/' + PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION).get()).empty).toBe(true);
+    expect(mock.copy).not.toHaveBeenCalled();
+    expect(mock.delete).toHaveBeenCalled();
+    expect((await item.ref.get()).get('skippedReason')).toBe('google_removed');
+  }, 30000);
+
+  it('clears only Google bookkeeping if the owner removes the event before the removal worker runs', async () => {
+    const { event, change, item } = await importAndRequestRemoval();
+    await mock.db.recursiveDelete(event.ref);
+    await discoverGoogleChanges(change);
+    expect((await mock.db.collection('users/owner/' + PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION).get()).empty).toBe(true);
+    expect((await googleImportIdentity('owner', item.ref.id).get()).data()).toEqual({ removedGeneration: 'active' });
+    expect(mock.deleteOriginal).not.toHaveBeenCalled();
   }, 30000);
 
   it('stops a history export when a deletion arrives during the download', async () => {

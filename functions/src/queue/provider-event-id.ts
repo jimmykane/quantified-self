@@ -33,6 +33,8 @@ export interface ProviderImportEventIDRequest {
    */
   allowLegacySecondaryFieldPresenceMatch?: boolean;
   preferProviderIdentityEventID?: boolean;
+  /** Opaque owner/account/workout key for cleanup when private recording upload never completed. */
+  privateImportKey?: string;
   assertWriteAuthorizationInTransaction?: (
     db: admin.firestore.Firestore,
     transaction: admin.firestore.Transaction,
@@ -167,6 +169,7 @@ function reservationPayload(
   return {
     serviceName: request.serviceName,
     primaryEventID,
+    ...(request.privateImportKey && { privateImportKey: request.privateImportKey }),
     startDateMs: request.startDate.getTime(),
     updatedAtMs: Date.now(),
     providerIdentities: {

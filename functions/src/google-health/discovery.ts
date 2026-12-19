@@ -8,9 +8,9 @@ import { GoogleHealthAuthAdapter, googleHealthAccountKey } from './auth/adapter'
 import { GoogleHealthError, type GoogleHealthClient } from './client';
 import { GOOGLE_HEALTH_INGRESS, GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE, googleHealthLiveEnabled } from './constants';
 import { completedExercises, googleWorkoutEntry, googleWorkoutKey } from './history';
-import { allowedLiveTarget, googleImportIdentity, googleLiveExecution, liveGeneration, type LiveGeneration } from './live';
+import { allowedLiveTarget, googleConnectionGuard, googleImportIdentity, googleLiveExecution, liveGeneration, type LiveGeneration } from './live';
 import { withGoogleHealthClient, type GoogleExecution } from './request';
-import { removeGoogleExercise } from './removal';
+import { GoogleRemovalWaitingForLease, removeGoogleExercise } from './removal';
 import { changeWindow, type Changes, type ChangedWindow } from './webhook-request';
 
 const key = z.string().regex(/^[a-f0-9]{64}$/);
@@ -65,7 +65,8 @@ async function admitBatch(healthUserId: string, windows: ChangedWindow[], remove
         if (link.get('removedGeneration') === generation.data.connectionGeneration) continue;
         tx.set(link.ref, { removedGeneration: generation.data.connectionGeneration }, { merge: true });
 
-        if (link.get('eventID')) enqueue({ removedKey: link.id });
+        // An interrupted upload may have a reservation but no committed event link yet.
+        enqueue({ removedKey: link.id });
       }
 
       for (const window of windows) enqueue({ window });
@@ -167,7 +168,7 @@ async function queuePage(
 }
 
 async function recordDiscoveryError(
-  ref: admin.firestore.DocumentReference, execution: GoogleExecution, attempts: number, code?: GoogleHealthError['code'],
+  ref: admin.firestore.DocumentReference, execution: Pick<GoogleExecution, 'inTransaction'>, attempts: number, code?: GoogleHealthError['code'],
 ) {
   const terminal = attempts >= 5 || code === 'too_large' || code === 'invalid_id' || code === 'malformed';
 
@@ -209,11 +210,13 @@ export async function discoverGoogleChanges(ref: admin.firestore.DocumentReferen
   const job = pending.parse(snapshot.data());
   const { account, generation, attempts } = job;
   const execution = googleLiveExecution(root.id, account, generation);
+  // A previously accepted deletion survives a Pro downgrade. Every connection and ownership check still applies.
+  const guard = 'removedKey' in job ? googleConnectionGuard(root.id, account, generation) : execution;
   const changeAt = snapshot.createTime.toMillis();
 
   try {
     if ('removedKey' in job) {
-      await removeGoogleExercise(execution, generation, job.removedKey, snapshot.createTime);
+      await removeGoogleExercise(guard, generation, job.removedKey, snapshot.createTime);
       // Removal jobs share the server-only ingress leaf collection.
       await ref.delete();
 
@@ -240,8 +243,10 @@ export async function discoverGoogleChanges(ref: admin.firestore.DocumentReferen
 
     if (incomplete) recordGoogleDiscoveryFailure('incomplete_window');
   } catch (error) {
+    if (error instanceof GoogleRemovalWaitingForLease) throw error;
+
     if (!(error instanceof HistoryLifecycleChangedError)) {
-      return recordDiscoveryError(ref, execution, attempts, error instanceof GoogleHealthError ? error.code : undefined);
+      return recordDiscoveryError(ref, guard, attempts, error instanceof GoogleHealthError ? error.code : undefined);
     }
   }
 

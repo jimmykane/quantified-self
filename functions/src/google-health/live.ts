@@ -28,15 +28,35 @@ export async function allowedLiveTarget(
   return (await tx.get(admin.firestore().doc(`users/${userID}/events/${identity.eventID}`))).exists;
 }
 
-export function googleLiveExecution(
-  userID: string, providerUserId: string, generation: LiveGeneration, key?: string,
-): GoogleExecution {
+/** Only a connection guard. A removal must never acquire a client or fetch new health data. */
+export function googleConnectionGuard(userID: string, providerUserId: string, generation: LiveGeneration) {
   const serviceName = ServiceNames.GoogleHealthAPI;
   const rootPath = GOOGLE_HEALTH_TOKENS + '/' + userID;
   const tokenPath = rootPath + '/tokens/' + providerUserId;
 
   const inTransaction = async (tx: admin.firestore.Transaction) => {
     if (!googleHealthLiveEnabled()) throw new HistoryLifecycleChangedError();
+
+    const token = await assertProviderConnectionCurrent({
+      userID, serviceName, rootPath, tokenPath, ...generation,
+    }, generation.credentialGeneration, tx);
+
+    if (token.get('serviceName') !== serviceName || token.get('googleHealthAccountKey') !== providerUserId
+      || !token.get('healthUserId') || googleHealthAccountKey(token.get('healthUserId')) !== providerUserId) {
+      throw new HistoryLifecycleChangedError();
+    }
+  };
+
+  return { userID, serviceName, providerUserId, tokenPath, inTransaction };
+}
+
+export function googleLiveExecution(
+  userID: string, providerUserId: string, generation: LiveGeneration, key?: string,
+): GoogleExecution {
+  const connection = googleConnectionGuard(userID, providerUserId, generation);
+
+  const inTransaction = async (tx: admin.firestore.Transaction) => {
+    await connection.inTransaction(tx);
     const { hasProAccess, UserNotFoundError } = await import('../utils');
 
     const eligible = await hasProAccess(userID).catch((error: Error) => {
@@ -44,17 +64,9 @@ export function googleLiveExecution(
       throw error;
     });
 
-    if (!eligible) throw new HistoryLifecycleChangedError();
-
-    const token = await assertProviderConnectionCurrent({
-      userID, serviceName, rootPath, tokenPath, ...generation,
-    }, generation.credentialGeneration, tx);
-
-    if (token.get('serviceName') !== serviceName || token.get('googleHealthAccountKey') !== providerUserId
-      || !token.get('healthUserId') || googleHealthAccountKey(token.get('healthUserId')) !== providerUserId
-      || (key && !await allowedLiveTarget(tx, userID, key, generation))) throw new HistoryLifecycleChangedError();
+    if (!eligible || (key && !await allowedLiveTarget(tx, userID, key, generation))) throw new HistoryLifecycleChangedError();
   };
 
-  return { userID, serviceName, providerUserId, tokenPath, inTransaction,
+  return { ...connection, inTransaction,
     beforeRequest: () => admin.firestore().runTransaction(inTransaction) };
 }
