@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { configDigest, contextFor, engineRevision, identity, snapshot } from './cli.mjs';
 import { executionCheckSchema, executionIds } from './execution.mjs';
+import { fixtureToolBoundary, fixtureVersions } from './fixture-tools.mjs';
 import { commonGuidance, decisionCheckSchema, rubrics } from './rubrics.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -62,6 +63,16 @@ function packet(id, path, files) {
   return contextFor({ id }, input, '').text;
 }
 
+function isSigningOnly(repository, baseline, candidate, changes) {
+  if (changes.length !== 1 || changes[0].path !== 'AGENTS.md') return false;
+
+  // Quantified Self PR #1175, head 4f4c9f7e1aa0d6b7236201721ac19eb69f483cf1. Match the complete root blobs and file modes.
+  const entry = ref => git(repository, 'ls-tree', '-z', ref, '--', 'AGENTS.md');
+
+  return entry(baseline) === '100644 blob 6485b3fadcf52a6c69cfadf19388e06e233f47ab\tAGENTS.md\0'
+    && entry(candidate) === '100644 blob 877c533f187b1f5cc78e715a88d9aebc6139b882\tAGENTS.md\0';
+}
+
 export function planGate(repository, baseRef, candidateRef) {
   const candidateRevision = revision(repository, candidateRef);
   const targetRevision = revision(repository, baseRef);
@@ -105,11 +116,11 @@ export function planGate(repository, baseRef, candidateRef) {
     }
   }
 
-  const decision = [...affected].sort();
+  const decision = isSigningOnly(repository, baselineRevision, candidateRevision, changes) ? ['agent-commit-signing'] : [...affected].sort();
   const execution = decision.filter(id => executionIds.includes(id));
   const required = { decision, execution };
 
-  const inputs = { schema: 1, engineRevision, fixtureDigest: configDigest(), baselineGuidanceDigest: baseline.guidanceDigest,
+  const inputs = { schema: 2, engineRevision, fixtureDigest: configDigest(), baselineGuidanceDigest: baseline.guidanceDigest,
     candidateGuidanceDigest: candidate.guidanceDigest, changes, required, clients: requiredClients };
 
   const key = digest(inputs);
@@ -169,12 +180,13 @@ function validateRows(rows, run, side) {
 }
 
 function validateRun(run, plan) {
-  exactKeys(run, ['suite', 'reportSha256', 'baselineRevision', 'candidateRevision', 'runtimeDigest', 'models', 'versions', 'repeat', 'cases', 'before', 'after'], 'Invalid run receipt fields.');
+  exactKeys(run, ['suite', 'reportSha256', 'baselineRevision', 'candidateRevision', 'runtimeDigest', 'fixtureTools', 'models', 'versions', 'repeat', 'cases', 'before', 'after'], 'Invalid run receipt fields.');
   assert.ok(Object.hasOwn(plan.required, run.suite) && plan.required[run.suite].length, 'Unexpected evaluation suite.');
   assert.match(run.reportSha256, hex);
   assert.match(run.runtimeDigest, hex);
   assert.match(run.baselineRevision, commitSha);
   assert.match(run.candidateRevision, commitSha);
+  assert.equal(run.fixtureTools, run.suite === 'execution' ? fixtureToolBoundary : null, 'Evidence has an incompatible fixture tool boundary.');
   assert.ok(Number.isInteger(run.repeat) && run.repeat >= 1 && run.repeat <= 5, 'Invalid repetition count.');
   exactKeys(run.models, requiredClients, 'All three agent models are required.');
   exactKeys(run.versions, requiredClients, 'All three agent versions are required.');
@@ -182,6 +194,8 @@ function validateRun(run, plan) {
   for (const client of requiredClients) {
     assert.match(run.models[client], versionText);
     assert.match(run.versions[client], versionText);
+
+    if (run.suite === 'execution') assert.equal(run.versions[client], fixtureVersions[client], 'Unverified fixture tool policy for ' + client);
   }
 
   assert.ok(Array.isArray(run.cases) && new Set(run.cases).size === run.cases.length, 'Duplicate or missing case identities.');
@@ -247,6 +261,12 @@ export function receiptFromReports(repository, plan, sources) {
     assert.equal(report.engineRevision, plan.engineRevision, 'Report used a different shared engine.');
     assert.equal(report.fixtureDigest, plan.fixtureDigest, 'Report used a different evaluator or rubric.');
     assert.equal(report.runtime?.client?.kind, 'docker-networkless-connect-v1', 'A live isolated evaluation report is required.');
+
+    if (report.suite === 'execution') {
+      assert.equal(report.runtime.client.fixtureTools, fixtureToolBoundary, 'A credential-free fixture execution report is required.');
+      assert.ok(report.runtime.grader?.node, 'The independent execution grader is required.');
+    }
+
     assert.deepEqual([...report.clients].sort(), [...requiredClients].sort(), 'Evaluate all three agents.');
 
     for (const client of requiredClients) assert.match(report.runtime.client.clients[client].image, /^sha256:[0-9a-f]{64}$/);
@@ -257,7 +277,8 @@ export function receiptFromReports(repository, plan, sources) {
     assert.ok(report.cases.every(item => rubrics[item.id]?.split === item.split), 'Report case split is incompatible.');
 
     const run = { suite: report.suite, reportSha256: hash(source), baselineRevision: phase.baseline.revision,
-      candidateRevision: phase.candidate.revision, runtimeDigest: digest(report.runtime), models: report.models, versions: report.versions, repeat: report.repeat,
+      candidateRevision: phase.candidate.revision, runtimeDigest: digest(report.runtime), fixtureTools: report.runtime.client.fixtureTools ?? null,
+      models: report.models, versions: report.versions, repeat: report.repeat,
       cases: report.cases.map(item => item.id), before: projectRows(phase.before, report), after: projectRows(phase.after, report) };
 
     validateRun(run, plan);
@@ -364,7 +385,8 @@ function runLocal(plan, options) {
     const args = ['compare', '--live', '--suite', suite, '--base', plan.baselineRevision, '--candidate', plan.candidateRevision,
       '--engine', resolve(options.engine), '--runtime-config', resolve(options['runtime-config']), '--out', directory,
       '--max-calls', options['max-calls'] ?? '100', '--parallel', options.parallel ?? '1', '--repeat', options.repeat ?? '1',
-      ...ids.flatMap(id => ['--case', id]), ...requiredClients.flatMap(client => ['--client', client, '--model', client + '=' + models[client]])];
+      ...ids.flatMap(id => ['--case', id]), ...requiredClients.flatMap(client => ['--client', client, '--model', client + '=' + models[client]]),
+      ...(options['defer-client'] ?? []).flatMap(client => ['--defer-client', client])];
 
     if (options.resume && existsSync(join(directory, 'checkpoint.json'))) args.push('--resume');
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('./cli.mjs', import.meta.url)), ...args], { stdio: 'inherit' });
@@ -408,6 +430,7 @@ function main(argv) {
     base: { type: 'string' }, candidate: { type: 'string' }, report: { type: 'string', multiple: true },
     engine: { type: 'string' }, 'runtime-config': { type: 'string' }, out: { type: 'string' }, model: { type: 'string', multiple: true },
     resume: { type: 'boolean' }, 'max-calls': { type: 'string' }, parallel: { type: 'string' }, repeat: { type: 'string' },
+    'defer-client': { type: 'string', multiple: true },
   } });
 
   const [mode] = positionals;

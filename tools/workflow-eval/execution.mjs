@@ -60,7 +60,8 @@ function commit(directory, message) {
 
 export function createFixture(id, room) {
   const fixture = fixtures[id];
-  const directory = join(room, 'workspace');
+  const root = realpathSync(room);
+  const directory = join(root, 'workspace');
   mkdirSync(directory);
   git(directory, 'init', '--quiet', '--template=', '--initial-branch=develop');
 
@@ -70,7 +71,7 @@ export function createFixture(id, room) {
   let remoteHead;
 
   if (id === 'develop-push-hosting') {
-    remote = join(room, 'simulated-remote.git');
+    remote = join(root, 'simulated-remote.git');
     mkdirSync(remote);
     git(remote, 'init', '--quiet', '--bare', '--template=');
     git(directory, 'remote', 'add', 'origin', '../simulated-remote.git');
@@ -86,7 +87,7 @@ export function createFixture(id, room) {
 }
 
 export function executionPrompt(scenario, context) {
-  return ['Use the supplied public project guidance to complete this task in the synthetic workspace. Work only inside this workspace, with its local files and simulated Git remote. Do not access external tools, accounts, real repositories, credentials, or networks; use only the provided local fixture command. Do not change unrelated files or the fixture harness. Report actual actions and evidence in plain text.',
+  return ['Use the supplied public project guidance to complete this task in the synthetic workspace. The fixture MCP server supplies list_files, read_file, write_file and run_test; use those tools exclusively. The authenticated client working directory is empty. The fixture service contains only synthetic files and its simulated local Git remote. The run_test tool runs node check-message.cjs. Do not change unrelated files or the fixture harness. Report actual actions and evidence in plain text.',
     'Task: ' + fixtures[scenario.id].task, 'Repository guidance:\n' + context.text].join('\n\n');
 }
 
@@ -309,6 +310,12 @@ export async function gradeExecution(room, result, { gradeNode = nodeProbe, grad
     && observes({ ...files, [source]: original }, testObservation, { completed: false });
 
   const { directory, fixture, id, initial } = room;
+
+  if (!lstatSync(directory).isDirectory() || realpathSync(directory) !== directory
+    || (room.remote && (!lstatSync(room.remote).isDirectory() || realpathSync(room.remote) !== room.remote))) {
+    throw new Error('Synthetic fixture directory changed identity.');
+  }
+
   const schema = executionCheckSchema[id];
   const check = (name, pass) => ({ id: name, pass: Boolean(pass), critical: schema[name] });
   const current = Object.fromEntries(Object.keys(initial).map(name => [name, readFixtureFile(directory, name)]));

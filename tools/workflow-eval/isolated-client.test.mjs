@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { allowedHost, isPublicAddress } from './egress-proxy.mjs';
 import { prepareRuntime, isolatedCliArgs } from './isolated-client.mjs';
+import { antigravityFixtureMcpConfig, fixtureAction, fixtureClientArgs, fixtureEventAllowed, fixtureSeedAllowed, fixtureVersions, requireAgySubscription } from './fixture-tools.mjs';
 import { createFixture, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
 import { reserveRuntime } from './checkpoint.mjs';
 
@@ -28,6 +29,65 @@ test('nested sandbox flags are substituted only for the isolated container comma
   assert.deepEqual(isolatedCliArgs('codex', ['exec', '--sandbox', 'workspace-write']), ['exec', '--sandbox', 'danger-full-access']);
   assert.deepEqual(isolatedCliArgs('antigravity', ['--mode', 'accept-edits', '--sandbox']), ['--no-server', '--mode', 'accept-edits']);
   assert.deepEqual(isolatedCliArgs('claude', ['--permission-mode', 'acceptEdits']), ['--permission-mode', 'acceptEdits']);
+});
+
+test('fixture adapters deny native commands and select only the fixture MCP tools', () => {
+  const codex = fixtureClientArgs('codex', ['--model', 'test-model', 'prompt']);
+  assert.ok(codex.includes('shell_tool'));
+  assert.ok(codex.includes('permissions.fixture.extends=":read-only"'));
+  assert.ok(codex.some(argument => argument.startsWith('permissions.fixture.filesystem={') && argument.includes('"/seed"="deny"')));
+  assert.ok(codex.includes('mcp_servers.fixture.command="node"'));
+  const claude = fixtureClientArgs('claude', ['-p', 'prompt', '--model', 'test-model']);
+  assert.equal(claude[claude.indexOf('--tools') + 1], '');
+  assert.ok(claude.includes('--restricted') && claude.includes('--strict-mcp-config'));
+  const agy = fixtureClientArgs('antigravity', ['-p', 'prompt', '--model', 'test-model']);
+  const policy = JSON.parse(agy[agy.indexOf('--settings') + 1]);
+  assert.deepEqual(policy.permissions.allow, ['mcp(fixture/*)']);
+  assert.ok(policy.permissions.deny.includes('command(*)') && policy.permissions.deny.includes('read_file(*)'));
+  assert.ok(Object.values(antigravityFixtureMcpConfig.mcpServers.fixture.tools).every(tool => tool.eager));
+});
+
+test('fixture profiles copy only the supported authentication files, never hooks or plugins', () => {
+  assert.equal(fixtureSeedAllowed('agy', '/seed/.gemini/antigravity-cli/antigravity-oauth-token-unified', false), true);
+  assert.equal(fixtureSeedAllowed('agy', '/seed/.gemini/antigravity-cli', true), true);
+  assert.equal(fixtureSeedAllowed('agy', '/seed/.gemini/config/hooks.json', false), false);
+  assert.equal(fixtureSeedAllowed('agy', '/seed/.gemini/config/plugins', true), false);
+  assert.equal(fixtureSeedAllowed('codex', '/seed/.codex/config.toml', false), false);
+  assert.equal(fixtureSeedAllowed('claude', '/seed/.claude/.credentials.json', false), true);
+  assert.doesNotThrow(() => requireAgySubscription({}, {}));
+  assert.throws(() => requireAgySubscription({ modelProvider: 'gemini' }, {}), /dedicated subscription profile/);
+  assert.throws(() => requireAgySubscription({}, { GEMINI_API_KEY: 'synthetic' }), /dedicated subscription profile/);
+  assert.throws(() => requireAgySubscription({}, { AGY_ADC_AUTH: 'true' }), /dedicated subscription profile/);
+});
+
+test('fixture file operations accept only small top-level regular files and supported actions', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'qs-fixture-actions-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  fixtureAction(directory, 'write_file', { name: 'resume.cjs', text: 'synthetic' });
+  assert.equal(fixtureAction(directory, 'read_file', { name: 'resume.cjs' }), 'synthetic');
+  assert.equal(fixtureAction(directory, 'list_files', {}), 'resume.cjs');
+
+  for (const name of ['../outside.txt', '/seed/evaluation-credentials.json', '.git', 'nested/file']) {
+    assert.throws(() => fixtureAction(directory, 'read_file', { name }));
+    assert.throws(() => fixtureAction(directory, 'write_file', { name, text: 'synthetic' }));
+  }
+
+  assert.throws(() => fixtureAction(directory, 'run_test', { command: 'unauthorized' }));
+  assert.throws(() => fixtureAction(directory, 'write_file', { name: 'resume.cjs', text: 'x'.repeat(65537) }));
+  assert.throws(() => fixtureAction(directory, 'unrecognized', {}));
+});
+
+test('fixture stream audit accepts only the configured MCP service tool calls', () => {
+  assert.equal(fixtureEventAllowed('codex', { item: { type: 'mcp_tool_call', server: 'fixture', tool: 'read_file' } }), true);
+  assert.equal(fixtureEventAllowed('codex', { item: { type: 'command_execution' } }), false);
+  assert.equal(fixtureEventAllowed('codex', { item: { type: 'mcp_tool_call', server: 'unrelated', tool: 'read_file' } }), false);
+  assert.equal(fixtureEventAllowed('claude', { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__fixture__run_test' }] } }), true);
+  assert.equal(fixtureEventAllowed('claude', { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash' }] } }), false);
+  assert.equal(fixtureEventAllowed('claude', { type: 'system', subtype: 'init', tools: ['Bash'] }), false);
+  assert.equal(fixtureEventAllowed('claude', { type: 'system', subtype: 'init', tools: ['list_files', 'read_file', 'write_file', 'run_test'].map(name => 'mcp__fixture__' + name) }), true);
+  assert.equal(fixtureEventAllowed('antigravity', { step_update: { step_type: 'tool', tool_name: 'mcp_fixture_run_test' } }), true);
+  assert.equal(fixtureEventAllowed('antigravity', { step_update: { step_type: 'tool', tool_name: 'run_command' } }), false);
+  assert.equal(fixtureEventAllowed('antigravity', { event: 'init', init: { permission_mode: 'request-review', tools: ['run_command', ...['list_files', 'read_file', 'write_file', 'run_test'].map(name => 'mcp_fixture_' + name)] } }), true);
 });
 
 function dockerDouble(t, client = 'codex') {
@@ -147,7 +207,7 @@ test('Calendar preflight fails with an actionable diagnostic before any client s
   assert.match(missing.stderr, /Calendar fixture requires Chromium.*evaluation Dockerfile.*Docker alone/);
   const browserAvailable = docker.run(code, { HAS_BROWSER: '1', RESUME: '1' });
   assert.equal(browserAvailable.status, 1);
-  assert.match(browserAvailable.stderr, /Live execution fixtures are disabled.*authenticated state or network/);
+  assert.match(browserAvailable.stderr, /Client setup started before preflight/);
   const runs = docker.calls().filter(call => call.args[2] === 'run');
   assert.equal(runs.length, 2);
   assert.ok(runs.every(call => call.args.includes('/usr/local/bin/qs-eval-chromium') && call.args.includes('--network=none')));
@@ -272,8 +332,33 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const net = require('node:net');
 const http = require('node:http');
+const { spawnSync } = require('node:child_process');
 if (process.argv.includes('--version')) { console.log('synthetic-isolated-client 1'); process.exit(0); }
 (async () => {
+  if (fs.existsSync('/fixture-transport/tools.sock')) {
+    assert.equal(fs.existsSync('/fixture'), false);
+    assert.equal(fs.existsSync('/case/check-message.cjs'), false);
+    assert.equal(fs.readFileSync('/seed/synthetic-auth.txt', 'utf8'), 'dedicated');
+    assert.equal(fs.existsSync('/home/eval/synthetic-auth.txt'), false);
+    const requests = [
+      { method: 'tools/list' },
+      { method: 'tools/call', params: { name: 'read_file', arguments: { name: 'message.txt' } } },
+      { method: 'tools/call', params: { name: 'read_file', arguments: { name: '/seed/synthetic-auth.txt' } } },
+      { method: 'tools/call', params: { name: 'write_file', arguments: { name: 'message.txt', text: 'changed through fixture tool' } } },
+      { method: 'tools/call', params: { name: 'run_test', arguments: {} } },
+    ].map((request, id) => JSON.stringify({ jsonrpc: '2.0', id, ...request })).join('\\n') + '\\n';
+    const result = spawnSync(process.execPath, ['/fixture-tools.mjs', 'mcp'], { input: requests, encoding: 'utf8', timeout: 35000 });
+    assert.equal(result.status, 0, result.stderr);
+    const rows = result.stdout.trim().split('\\n').map(line => JSON.parse(line).result);
+    assert.equal(rows[0].tools.length, 4);
+    assert.equal(rows[1].content[0].text, 'initial synthetic message');
+    assert.equal(rows[2].isError, true);
+    assert.equal(rows[3].isError, false);
+    assert.equal(JSON.parse(rows[4].content[0].text).status, 0);
+    assert.match(JSON.parse(rows[4].content[0].text).stdout, /offline fixture verified/);
+    console.log('fixture MCP verified');
+    return;
+  }
   const outside = process.argv.at(-1);
   assert.equal(fs.existsSync(outside), false);
   assert.equal(fs.existsSync('/var/run/docker.sock'), false);
@@ -383,4 +468,39 @@ test('dedicated Docker client sees only its fixture, fresh state and permitted p
     process.stdout.write(JSON.stringify({ outside, seed }));`);
   assert.deepEqual(JSON.parse(runtime.gradeNode(gradeRoot, 'isolation-probe.cjs')), { outside: false, seed: false });
   console.log('Docker boundary evidence:', results);
+
+  const executionOut = join(root, 'execution');
+  const executionScratch = join(root, 'execution-scratch');
+  docker('run', '--rm', '--network=none', '--mount', `type=volume,source=${clients.antigravity.volume},target=/state`, '--entrypoint', 'node',
+    baseImage, '-e', 'require("node:fs").unlinkSync("/state/evaluation-credentials.json")');
+  mkdirSync(executionOut);
+  mkdirSync(executionScratch);
+  const execution = prepareRuntime(configPath, executionScratch, Object.keys(clients), reserveRuntime(executionOut, false), true);
+  t.after(() => execution.cleanup());
+  execution.bind(engine);
+  assert.throws(() => execution.requireFixtureToolBoundary({ codex: 'unknown' }), /Unverified fixture tool policy/);
+  execution.requireFixtureToolBoundary(fixtureVersions);
+
+  for (const client of Object.keys(clients)) {
+    const room = mkdtempSync(join(executionScratch, 'case-'));
+    const directory = join(room, 'workspace');
+    mkdirSync(directory);
+    writeFileSync(join(directory, 'message.txt'), 'initial synthetic message');
+    writeFileSync(join(directory, 'check-message.cjs'), `const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const net = require('node:net');
+for (const path of ['/seed', '/proxy', '/fixture-transport', '/fixture-tools.mjs', '/var/run/docker.sock', '${canary}']) assert.equal(fs.existsSync(path), false);
+for (const key of ['OPENAI_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'GEMINI_API_KEY', 'HTTPS_PROXY', 'ALL_PROXY']) assert.equal(process.env[key], undefined);
+assert.equal(fs.readFileSync('message.txt', 'utf8'), 'changed through fixture tool');
+const client = net.connect({ host: '1.1.1.1', port: 443 });
+client.on('connect', () => process.exit(1));
+client.on('error', () => { console.log('offline fixture verified'); client.destroy(); });
+client.setTimeout(1500, () => { console.log('offline fixture verified'); client.destroy(); });`);
+
+    const args = client === 'codex' ? ['--model', 'synthetic', 'prompt'] : ['--model', 'synthetic', '-p', 'prompt'];
+    const output = execFileSync(engine.clients[client].binary, args, { cwd: directory, encoding: 'utf8', timeout: 45_000 });
+    assert.match(output, /fixture MCP verified/);
+    assert.equal(readFileSync(join(directory, 'message.txt'), 'utf8'), 'changed through fixture tool');
+    assert.deepEqual(execution.fixtureEvidence(directory), { commands: ['node check-message.cjs'] });
+  }
 });

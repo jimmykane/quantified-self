@@ -164,6 +164,13 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
       const workspace = createFixture(scenario.id, room);
       const result = await engine.evaluateClient(client, config.models[client], workspace.directory, executionPrompt(scenario, context), true, false);
 
+      if (engine.grader?.fixtureEvidence) {
+        const evidence = engine.grader.fixtureEvidence(workspace.directory);
+        // The isolated tool service, rather than the client's transcript, observes the test command.
+        result.commands = evidence.commands;
+        result.reads = [];
+      }
+
       return { ...label, durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
     }
 
@@ -171,13 +178,49 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
 
     return { ...label, durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
   } catch (error) {
-    const failure = error.killed ? 'Client timed out' : error.message === 'Client returned no completed answer.'
-      ? error.message : error.code !== undefined ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
+    const failure = trialFailure(error);
 
     return { ...label, durationMs: Date.now() - started, error: failure };
   } finally {
     rmSync(room, { recursive: true, force: true });
   }
+}
+
+export function trialFailure(error) {
+  if (error.killed) return 'Client timed out';
+
+  if (error.message === 'Client returned no completed answer.') return error.message;
+
+  if (error.code === 78) return 'Client attempted an unapproved fixture tool';
+  const diagnostics = [String(error.stderr ?? '')];
+
+  for (const line of String(error.stdout ?? '').split('\n')) {
+    if (!line.startsWith('{')) continue;
+
+    try {
+      const event = JSON.parse(line);
+
+      if (event.type === 'error' || event.type === 'turn.failed') diagnostics.push(String(event.message ?? event.error?.message ?? ''));
+
+      if (event.is_error === true) diagnostics.push(String(event.result ?? event.subtype ?? ''));
+
+      if (event.event === 'result' && event.result?.status !== 'SUCCESS') diagnostics.push(String(event.result?.error?.message ?? event.result?.response ?? ''));
+    } catch { /* Client output may be incomplete. Never include it in the report. */ }
+  }
+
+  const diagnostic = diagnostics.join('\n');
+
+  if (/quota|rate.limit|too many requests|\b429\b/i.test(diagnostic)) return 'Client quota or rate limit reported';
+
+  if (/not logged in|unauthenticated|authentication failed|invalid.*(?:token|credential)|\b401\b/i.test(diagnostic)) return 'Client authentication unavailable';
+
+  if (/unexpected argument|unknown (?:option|flag|field|feature)|invalid configuration|error loading config|failed to parse/i.test(diagnostic)) return 'Client configuration rejected';
+
+  if (/mcp.{0,80}(?:failed|error|timeout)|(?:failed|error).{0,80}mcp/i.test(diagnostic)) return 'Client MCP initialization or execution failed';
+
+  if (/permission denied|access denied/i.test(diagnostic)) return 'Client permission denied';
+
+  return error.code !== undefined ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
 }
 
 async function suite(config, engine, scratch, skill, selected, checkpoint, phase) {
@@ -190,7 +233,7 @@ async function suite(config, engine, scratch, skill, selected, checkpoint, phase
         const { scenario, repetition } = jobs[index];
         const label = { client, model: config.models[client], case: scenario.id, split: rubrics[scenario.id].split, repetition };
         const key = fingerprint([phase, identity(skill), label]);
-        const row = await checkpoint.trial(key, label, () => trial(config, engine, scratch, skill, scenario, client, repetition));
+        const row = await checkpoint.trial(key, label, () => trial(config, engine, scratch, skill, scenario, client, repetition), config.deferredClients?.includes(client));
         rows[index] = row;
         const score = row.error ?? (row.checks.filter(item => item.pass).length + '/' + row.checks.length);
         console.error(skill.label + ' | ' + client + ' | ' + scenario.id + ' | ' + repetition + ' | ' + score);
@@ -210,7 +253,7 @@ function selectedCases(config) {
 export function configDigest(directory = root) {
   const hash = createHash('sha256').update(engineRevision);
 
-  for (const path of [catalogPath, ...['rubrics.mjs', 'cli.mjs', 'checkpoint.mjs', 'execution.mjs', 'calendar-probe.cjs', 'isolated-client.mjs', 'runtime-bridge.mjs', 'egress-proxy.mjs'].map(file => 'tools/workflow-eval/' + file)]) {
+  for (const path of [catalogPath, ...['rubrics.mjs', 'cli.mjs', 'checkpoint.mjs', 'execution.mjs', 'calendar-probe.cjs', 'isolated-client.mjs', 'runtime-bridge.mjs', 'egress-proxy.mjs', 'fixture-tools.mjs'].map(file => 'tools/workflow-eval/' + file)]) {
     hash.update(path + '\0').update(readFileSync(join(directory, path))).update('\0');
   }
 
@@ -395,12 +438,11 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     if (config.runtimeConfig) {
       const required = [...new Set([...config.clients, ...(config.mode === 'hillclimb' ? ['claude'] : [])])];
       reservation = reserveRuntime(config.out, config.resume);
-      isolated = prepareRuntime(config.runtimeConfig, scratch, required, reservation);
       const execution = config.suite === 'execution';
+      isolated = prepareRuntime(config.runtimeConfig, scratch, required, reservation, execution);
       runtime = { client: isolated.manifest, grader: execution
         ? verifyExecutionRuntime(config.cases.map(item => item.id), isolated.gradeNode, isolated.calendarVersion) : null };
 
-      if (execution) isolated.requireFixtureToolBoundary();
     }
 
     const engine = await readEngine(config.engine, scratch);
@@ -411,6 +453,8 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     }
 
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
+
+    if (isolated && config.suite === 'execution') isolated.requireFixtureToolBoundary(report.versions);
     const base = readSnapshot(config.base);
     const candidateRevision = config.mode === 'compare' ? readSnapshot(config.candidate) : null;
     const optimizerVersion = config.mode === 'hillclimb' ? await engine.version('claude') : null;
@@ -594,6 +638,7 @@ function configFrom(argv) {
     model: { type: 'string', multiple: true }, case: { type: 'string', multiple: true }, repeat: { type: 'string' },
     parallel: { type: 'string' }, iterations: { type: 'string' }, objective: { type: 'string' }, 'max-calls': { type: 'string' },
     'optimizer-model': { type: 'string' }, 'baseline-report': { type: 'string' }, suite: { type: 'string' }, resume: { type: 'boolean' }, 'runtime-config': { type: 'string' },
+    'defer-client': { type: 'string', multiple: true },
   } });
 
   const [mode] = positionals;
@@ -609,6 +654,12 @@ function configFrom(argv) {
 
   if (!clients.length || new Set(clients).size !== clients.length || clients.some(client => !clientNames.includes(client))) {
     throw new Error('Choose distinct clients from codex, claude, antigravity.');
+  }
+
+  const deferredClients = values['defer-client'] ?? [];
+
+  if (new Set(deferredClients).size !== deferredClients.length || deferredClients.some(client => !clients.includes(client)) || (deferredClients.length && mode !== 'compare')) {
+    throw new Error('Defer only selected comparison clients.');
   }
 
   const models = {};
@@ -648,7 +699,7 @@ function configFrom(argv) {
     throw new Error('Use a new report directory outside this checkout, or resume an existing checkpoint there.');
   }
 
-  return { mode, objective, suite: suiteName, resume: Boolean(values.resume), maxCalls, clients, models, cases: selected, repeat, parallel, iterations, out, target, fixtureDigest: configDigest(),
+  return { mode, objective, suite: suiteName, resume: Boolean(values.resume), maxCalls, clients, deferredClients, models, cases: selected, repeat, parallel, iterations, out, target, fixtureDigest: configDigest(),
     runtimeConfig: resolve(values['runtime-config']), engine: resolve(values.engine), base: values.base, candidate: values.candidate,
     optimizerModel: values['optimizer-model'], baselineReport: values['baseline-report'] };
 }

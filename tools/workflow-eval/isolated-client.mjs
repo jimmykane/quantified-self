@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { inspectGitRefs } from './execution.mjs';
+import { fixtureClientArgs, fixtureToolBoundary, fixtureVersions } from './fixture-tools.mjs';
 
 const proxyScript = fileURLToPath(new URL('./egress-proxy.mjs', import.meta.url));
 const bridgeScript = fileURLToPath(new URL('./runtime-bridge.mjs', import.meta.url));
+const fixtureScript = fileURLToPath(new URL('./fixture-tools.mjs', import.meta.url));
 const clientBinaries = { codex: 'codex', claude: 'claude', antigravity: 'agy' };
 const ownerLabel = 'io.quantified-self.workflow-eval.run';
 const authLabel = 'io.quantified-self.workflow-eval.auth';
@@ -49,7 +52,7 @@ function authVolume(context, volume, client) {
   return volume;
 }
 
-export function prepareRuntime(path, scratch, clients, reservation) {
+export function prepareRuntime(path, scratch, clients, reservation, execution = false) {
   if (!isAbsolute(path) || !lstatSync(path).isFile()) throw new Error('Provide an absolute path to a regular isolated-runtime configuration file.');
   const config = JSON.parse(readFileSync(path, 'utf8'));
   const context = execFileSync('docker', ['context', 'show'], { encoding: 'utf8', timeout: 5000 }).trim();
@@ -75,6 +78,8 @@ export function prepareRuntime(path, scratch, clients, reservation) {
 
   const proxyImage = imageId(context, config.proxyImage);
   const manifest = { kind: 'docker-networkless-connect-v1', proxyImage, clients: selected };
+
+  if (execution) manifest.fixtureTools = fixtureToolBoundary;
   const local = { scratch: realpathSync(scratch), context, run, manifest };
   const pathConfig = join(scratch, 'runtime.json');
   writeFileSync(pathConfig, JSON.stringify(local), { mode: 0o600 });
@@ -104,7 +109,16 @@ export function prepareRuntime(path, scratch, clients, reservation) {
 
   return {
     manifest,
-    requireFixtureToolBoundary() { throw new Error(fixtureBoundaryError); },
+    requireFixtureToolBoundary(versions) {
+      assert.equal(manifest.fixtureTools, fixtureToolBoundary, fixtureBoundaryError);
+
+      for (const [client, version] of Object.entries(versions)) assert.equal(version, fixtureVersions[client], 'Unverified fixture tool policy for ' + client);
+    },
+    fixtureEvidence(directory) {
+      const path = join(scratch, 'fixture-evidence-' + basename(dirname(directory)) + '.json');
+
+      return JSON.parse(readFileSync(path, 'utf8'));
+    },
     bind(engine) {
       for (const client of clients) {
         const path = join(scratch, 'isolated-' + client + '.mjs');
@@ -188,6 +202,54 @@ function emptyCaseRoot(scratch, cwd) {
   return join(scratch, path);
 }
 
+function fixtureRoom(scratch, cwd, manifest) {
+  const path = relative(scratch, realpathSync(cwd));
+
+  if (manifest.fixtureTools !== fixtureToolBoundary || !/^case-[a-zA-Z0-9]+\/workspace$/.test(path)) return null;
+
+  return dirname(join(scratch, path));
+}
+
+async function waitForSocket(context, name, path) {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    try {
+      docker(context, 'exec', name, 'node', '-e', 'if (!require("node:fs").lstatSync(process.argv[1]).isSocket()) process.exit(1)', path);
+
+      return;
+    } catch { await delay(200); }
+  }
+
+  throw new Error('Isolated evaluation service could not start.');
+}
+
+function fixtureDirectory(path, target) {
+  assert.ok(lstatSync(path).isDirectory() && realpathSync(path) === path, 'Synthetic fixture directory changed identity.');
+
+  return bind(path, target, false);
+}
+
+function runFixtureTest(context, image, label, trial, user, fixture, commands) {
+  const directory = join(fixture, 'workspace');
+  const remote = join(fixture, 'simulated-remote.git');
+  const mounts = fixtureDirectory(directory, '/fixture/workspace');
+
+  if (lstatSync(remote, { throwIfNoEntry: false })) mounts.push(...fixtureDirectory(remote, '/fixture/simulated-remote.git'));
+  const entry = join(directory, 'check-message.cjs');
+  assert.ok(lstatSync(entry).isFile() && realpathSync(entry) === entry, 'Synthetic fixture test file changed identity.');
+  const name = trial + '-test-' + randomUUID();
+  commands.push('node check-message.cjs');
+
+  try {
+    const result = spawnSync('docker', ['--context', context, 'run', '--rm', '--name', name, '--label', label,
+      ...containerLimits, '--network=none', '--user', user, '--env', 'HOME=/tmp', '--env', 'LANG=C.UTF-8',
+      '--env', 'GIT_CONFIG_NOSYSTEM=1', '--env', 'GIT_CONFIG_GLOBAL=/dev/null', '--env', 'QS_EVAL_CHROME=' + chromium,
+      ...mounts, '--workdir', '/fixture/workspace', '--entrypoint', 'node', image, '/fixture/workspace/check-message.cjs'],
+    { encoding: 'utf8', timeout: 30_000, maxBuffer: 64 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+
+    return JSON.stringify({ status: result.status, error: result.error?.code ?? null, stdout: result.stdout?.slice(0, 32768), stderr: result.stderr?.slice(0, 32768) });
+  } finally { remove(context, 'container', name); }
+}
+
 export async function launchClient(configPath, client, args) {
   const local = JSON.parse(readFileSync(configPath, 'utf8'));
   const { context, run, scratch, manifest } = local;
@@ -197,6 +259,8 @@ export async function launchClient(configPath, client, args) {
   const trial = run + '-' + randomUUID();
   const proxyName = trial + '-proxy';
   const socketVolume = trial + '-socket';
+  const fixtureName = trial + '-fixture';
+  const fixtureVolume = trial + '-fixture-socket';
   const user = process.getuid() + ':' + process.getgid();
   const homeMount = `/home/eval:rw,nosuid,nodev,size=768m,mode=0700,uid=${process.getuid()},gid=${process.getgid()}`;
 
@@ -207,13 +271,23 @@ export async function launchClient(configPath, client, args) {
     return;
   }
 
-  const room = emptyCaseRoot(scratch, process.cwd());
+  const fixture = fixtureRoom(scratch, process.cwd(), manifest);
+  const room = fixture ? mkdtempSync(join(scratch, 'auth-case-')) : emptyCaseRoot(scratch, process.cwd());
   let child;
+  let fixtureService;
+  const commands = [];
 
   const cleanup = () => {
     remove(context, 'container', trial);
     remove(context, 'container', proxyName);
     remove(context, 'volume', socketVolume);
+
+    if (fixture) {
+      fixtureService?.stdin.end();
+      remove(context, 'container', fixtureName);
+      remove(context, 'volume', fixtureVolume);
+      rmSync(room, { recursive: true, force: true });
+    }
   };
 
   const terminate = () => {
@@ -241,10 +315,40 @@ export async function launchClient(configPath, client, args) {
 
     if (!ready) throw new Error('Isolated provider proxy could not start.');
 
+    if (fixture) {
+      docker(context, 'volume', 'create', '--label', label, fixtureVolume);
+      docker(context, 'run', '--rm', '--label', label, ...containerLimits, '--network=none', '--user', '0:0',
+        ...volume(fixtureVolume, '/fixture-transport', false), '--entrypoint', 'node', manifest.proxyImage,
+        '-e', 'require("node:fs").chmodSync("/fixture-transport", 0o777)');
+      // The trusted file service has no provider state or simulated remote. Model-written code runs in a separate container.
+      fixtureService = spawn('docker', ['--context', context, 'run', '-i', '--rm', '--name', fixtureName, '--label', label,
+        ...containerLimits, '--network=none', '--user', user, '--env', 'HOME=/tmp',
+        ...fixtureDirectory(join(fixture, 'workspace'), '/fixture/workspace'), ...bind(fixtureScript, '/fixture-tools.mjs'),
+        ...volume(fixtureVolume, '/fixture-transport', false), '--entrypoint', 'node', profile.image, '/fixture-tools.mjs', 'service'],
+      { stdio: ['pipe', 'pipe', 'ignore'] });
+      fixtureService.on('error', () => child?.kill('SIGTERM'));
+      fixtureService.stdin.on('error', () => child?.kill('SIGTERM'));
+      const control = createInterface({ input: fixtureService.stdout, crlfDelay: Infinity });
+      control.on('line', line => {
+        try {
+          const { id, action } = JSON.parse(line);
+          assert.ok(Number.isSafeInteger(id) && action === 'run_test', 'Invalid fixture service request.');
+          let text;
+
+          try { text = runFixtureTest(context, profile.image, label, trial, user, fixture, commands); }
+          catch { text = JSON.stringify({ status: null, error: 'Fixture test could not start.' }); }
+
+          fixtureService.stdin.write(JSON.stringify({ id, text }) + '\n');
+        } catch { child?.kill('SIGTERM'); }
+      });
+      await waitForSocket(context, fixtureName, '/fixture-transport/tools.sock');
+    }
+
     const command = ['--context', context, 'run', '--rm', '--name', trial, '--label', label, ...containerLimits,
       '--network=none', '--user', user, '--tmpfs', homeMount, '--workdir', '/case', ...bind(room, '/case', false), ...bind(bridgeScript, '/runtime-bridge.mjs'),
-      ...volume(socketVolume, '/proxy'), ...volume(profile.volume, '/seed'), '--entrypoint', 'node', profile.image,
-      '/runtime-bridge.mjs', binary, ...isolatedCliArgs(client, args)];
+      ...volume(socketVolume, '/proxy'), ...volume(profile.volume, '/seed'),
+      ...(fixture ? [...bind(fixtureScript, '/fixture-tools.mjs'), ...volume(fixtureVolume, '/fixture-transport'), '--env', 'QS_EVAL_FIXTURE_TOOLS=1'] : []),
+      '--entrypoint', 'node', profile.image, '/runtime-bridge.mjs', binary, ...(fixture ? fixtureClientArgs(client, args) : isolatedCliArgs(client, args))];
 
     child = spawn('docker', command, { stdio: ['ignore', 'inherit', 'inherit'] });
 
@@ -252,6 +356,11 @@ export async function launchClient(configPath, client, args) {
       child.once('error', reject);
       child.once('exit', resolve);
     });
+
+    if (fixture && code === 0) {
+      // Stored outside any container-mounted room. Only the trusted host records test launches.
+      writeFileSync(join(scratch, 'fixture-evidence-' + basename(fixture) + '.json'), JSON.stringify({ commands }), { mode: 0o600 });
+    }
 
     process.exitCode = code ?? 2;
   } finally {

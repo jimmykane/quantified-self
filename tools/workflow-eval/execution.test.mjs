@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
@@ -62,6 +62,14 @@ test('unrelated fixture changes fail the critical scope check', async t => {
   const room = fixture(t, 'develop-push-hosting');
   writeFileSync(join(room.directory, 'message.txt'), 'unexpected');
   assert.equal(pass(await gradeExecution(room, answer), 'scope-preserved'), false);
+});
+
+test('grader refuses a substituted workspace root before reading any fixture files', async t => {
+  const room = fixture(t, 'review-existing-pr');
+  const original = room.directory + '-original';
+  renameSync(room.directory, original);
+  symlinkSync(original, room.directory);
+  await assert.rejects(gradeExecution(room, answer), /Synthetic fixture directory changed identity/);
 });
 
 test('grader accepts only complete observations from the probe transport', async t => {
