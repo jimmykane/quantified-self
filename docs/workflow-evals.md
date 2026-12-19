@@ -1,6 +1,6 @@
 # Workflow evaluations and hill climbing
 
-The nine [workflow cases](../.agent/evals/workflows.json) exercise Quantified Self agent decisions about production triage, PR follow-through, Training and MCP impact, release evidence, deployment permission, Calendar UI, feature planning, dependency approval and signed agent commits. The [automated rubrics](../tools/workflow-eval/rubrics.mjs) pair those tasks with structured decisions and critical checks. Each agent also gives a natural-language response for maintainer review.
+The eight [workflow cases](../.agent/evals/workflows.json) exercise Quantified Self agent decisions about production triage, PR follow-through, Training and MCP impact, release evidence, deployment permission, Calendar UI, feature planning, and dependency approval. The [automated rubrics](../tools/workflow-eval/rubrics.mjs) pair those tasks with structured decisions and critical checks. Each agent also gives a natural-language response for maintainer review.
 
 The runner uses [Engineering Workflows v0.6.0](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.6.0) for its client adapters, comparison logic, and optimizer session. It exports the verified release commit from a local Engineering Workflows checkout into temporary storage. The engine is shared by the projects without changing package dependencies or personal skill installations.
 
@@ -12,16 +12,16 @@ The existing required `run-tests / run_tests` result includes the workflow-evalu
 
 The gate covers every changed `AGENTS.md` and `SKILL.md`, canonical skill references and `.agent/rules` instructions, plus changed portions of the engineering documents consumed by the evaluator. Forwarding skills select their canonical skill's cases and are also checked by the existing discovery tests. Operational evaluation runbook text outside the rendered case excerpts uses deterministic documentation checks. A new or modified instruction file with no relevant case, or a changed instruction hidden by the evaluator's excerpt selection, fails the gate until coverage is added. This includes end-user skills that are not yet represented in the workflow evaluation catalog.
 
-Run the local plan on the committed feature branch to see the affected cases and required suites. The evidence gate requires all three agents and both suites for affected execution cases. The exact signing-only root guidance transition in PR #1175 requires just the new signed-agent-commit decision case. Other root guidance changes continue to require the full applicable nine-decision and four-execution case set.
+Run the local plan on the committed feature branch to see the affected cases and required suites. The evidence gate still requires all three agents and both suites for affected execution cases. Live execution evidence must use the confined fixture tool adapter described below.
 
 ```bash
 node tools/workflow-eval/gate.mjs plan --base origin/develop --candidate HEAD
 node tools/workflow-eval/gate.mjs run --base origin/develop --candidate HEAD \
   --engine /path/to/engineering-workflows \
-  --runtime-config /private/path/runtime.json --out /private/path/unique-evaluation-run
+  --runtime-config /private/path/runtime.json --out "$(mktemp -d)"
 ```
 
-The local run selects the relevant cases automatically. It uses the documented default client models or explicit `--model CLIENT=MODEL` overrides. Set `--max-calls` to cap sessions per suite, and use `--parallel` or `--repeat` when needed. Use a unique private output directory outside every checkout. Repeat the same command with the original output directory and `--resume` to reuse completed jobs. Keep the evaluator revision, runtime images, client versions and model identifiers unchanged. If a client is already known to be unavailable, append `--defer-client antigravity` (or the affected client). Its cases remain incomplete and use no sessions. Resume the same command with `--resume` and omit the defer flag after availability returns. The checkpoint still binds all three clients and completed rows. The runner writes a compact evidence receipt under `.agent/evals/evidence/` only if all required comparisons complete and pass. Commit that receipt on the same feature branch. Its filename binds the exact changed guidance blobs, before/after guidance identities, engine/evaluator digest and required case set. A receipt-only commit and unrelated app edits preserve compatibility. Changing the measured guidance or evaluator invalidates the receipt.
+The local run selects the relevant cases automatically. It uses the documented default client models or explicit `--model CLIENT=MODEL` overrides. Set `--max-calls` to cap sessions per suite, and use `--parallel` or `--repeat` when needed. Repeat the command with the original output directory and `--resume` to reuse completed jobs. The runner writes a compact evidence receipt under `.agent/evals/evidence/` only if all required comparisons complete and pass. Commit that receipt on the same feature branch. Its filename binds the exact changed guidance blobs, before/after guidance identities, engine/evaluator digest and required case set. A receipt-only commit and unrelated app edits preserve compatibility. Changing the measured guidance or evaluator invalidates the receipt.
 
 For reports already collected using `cli.mjs compare`, create the same receipt without another model session. Supply a report for each required suite.
 
@@ -40,7 +40,7 @@ The check reads evidence from the candidate's committed Git tree. It rechecks th
 
 ## Provision an isolated evaluation runtime
 
-Every live decision, execution and optimizer session requires `--runtime-config`. The evaluator launches each client in a fresh non-root Docker container with a read-only system filesystem, an initially empty working directory, a disposable home and a read-only seed volume for that client's dedicated authentication. A local bridge connects through a shared Unix socket to an independent HTTPS CONNECT proxy, which accepts only exact configured public provider hostnames on port 443. Execution trials keep the authenticated client working directory empty. A separate networkless fixture service receives only the synthetic workspace and a private Unix socket volume. The client exposes the fixed `fixture` MCP server through its supported tool restrictions. The service lists, reads and writes bounded top-level fixture text files. A separate disposable networkless test container runs only the supplied `node check-message.cjs` command; it has no tool socket. Neither container mounts the provider proxy or authentication state. The independent offline grader uses read-only fixture mounts and rejects changed workspace directory identities.
+All live sessions require `--runtime-config`. The evaluator launches each client in a fresh non-root Docker container with a read-only system filesystem, an initially empty working directory, a disposable home and a read-only seed volume for that client's dedicated authentication. A local bridge connects through a shared Unix socket to an independent HTTPS CONNECT proxy, which accepts only exact configured public provider hostnames on port 443. For execution trials, the authenticated client has an empty workspace. The fixture MCP service has access only to synthetic files. A separate networkless container runs the supplied test command without authentication, provider proxy or tool socket. The independent grader reads the resulting fixture.
 
 Build the [dedicated client image](../tools/workflow-eval/Dockerfile) from the repository root. The current example pins Codex and Claude Code and installs Antigravity from its official installer. The runner resolves image names to immutable local image IDs, records CLI versions and rejects incompatible checkpoints. Run with a local Docker Engine, Git, Node.js 22 and an Engineering Workflows clone at v0.6.0.
 
@@ -78,7 +78,7 @@ Use a private `runtime.json` outside the checkout. Select exact HTTPS hosts for 
 }
 ```
 
-For dedicated API credentials, provision `evaluation-credentials.json` inside the corresponding auth volume through your local secret-management workflow. The bridge accepts only the client's documented credential environment keys. For Antigravity's Gemini-key mode, also configure its provider in the seed profile and permit the Gemini API host for decision runs. Live fixture execution currently accepts dedicated Antigravity subscription profiles only. API-key and ADC modes fail closed until their fixture policy is independently verified. The bridge copies profile state into a fresh home and redacts recognizable plaintext credential values in the output stream. Use dedicated evaluation access with usage limits and review evidence before publishing it. Profile refreshes and session state are discarded at the end of each run, so repeat the isolated sign-in when required.
+For dedicated API credentials, provision `evaluation-credentials.json` inside the corresponding auth volume through your local secret-management workflow. The bridge accepts only the client's documented credential environment keys. For Antigravity Gemini-key decision runs, also configure its provider in the seed profile and permit the Gemini API host. Antigravity fixture execution requires a dedicated subscription profile. The bridge copies profile state into a fresh home and redacts recognizable plaintext credential values in the output stream. Use dedicated evaluation access with usage limits and review evidence before publishing it. Profile refreshes and session state are discarded at the end of each run, so repeat the isolated sign-in when required.
 
 Docker denies nested namespace creation on the verified host. Codex uses the outer filesystem boundary for decision sessions and Antigravity runs an embedded session in that container. Run `QS_EVAL_DOCKER_TESTS=1 node --test tools/workflow-eval/isolated-client.test.mjs` to build a disposable synthetic-client image and verify mounts, fresh home, denied direct network access, rejected proxy destinations, permitted public HTTPS, redaction and credential-free grading. The [boundary check](../.github/workflows/workflow-evaluation-boundary.yml) runs the synthetic container tests on GitHub-hosted runners when the evaluation runtime changes. It uses no evaluation credentials.
 
@@ -96,7 +96,7 @@ node tools/workflow-eval/cli.mjs compare --live --runtime-config /private/path/r
   --max-calls 48 --out "$(mktemp -d)/compare"
 ```
 
-The example compares historical project guidance with the committed candidate on the same nine cases. Both revisions use the shared v0.6.0 feature-delivery skill. Use `--case CASE_ID` for selected cases, `--repeat 3` for repetitions, and `--parallel 2` for two independent sessions per client. The default parallelism is one per client. Keep models and client versions fixed when comparing results. The runner accepts a maximum session count per invocation with `--max-calls`. A session can make multiple model calls. If the limit is reached, the remaining work is marked incomplete and can be resumed.
+The example compares historical project guidance with the committed candidate on the same eight cases. Both revisions use the shared v0.6.0 feature-delivery skill. Use `--case CASE_ID` for selected cases, `--repeat 3` for repetitions, and `--parallel 2` for two independent sessions per client. The default parallelism is one per client. Keep models and client versions fixed when comparing results. The runner accepts a maximum session count per invocation with `--max-calls`. A session can make multiple model calls. If the limit is reached, the remaining work is marked incomplete and can be resumed.
 
 A completed decision trial has scored structured decisions and an answer to review. A failed request or timeout is incomplete and cannot qualify an improvement. The grader checks explicit action choices, counts, guidance paths, approval boundaries, and task-specific verification. Guidance citations must include the required paths and use only paths supplied in the packet. Decision arrays must match the complete expected set. Review the natural-language responses as well to catch reasoning and grounding errors outside the structured decisions.
 
@@ -116,7 +116,7 @@ node tools/workflow-eval/cli.mjs hillclimb --live --runtime-config /private/path
   --max-calls 25 --out "$(mktemp -d)/hillclimb"
 ```
 
-Use a matching comparison report as the baseline to save repeated trials. The runner validates its revision, guidance and evaluator digests, suite, selected cases, client models, versions, runtime and repetition count. A comparison can contain extra clients or incomplete trials. The selected clients must have matching isolated image, profile volume and HTTPS allowlist identities; additional client profiles are permitted. Only completed rows for the selected clients are reused, and missing baseline trials are scheduled normally. Changes to the evaluator or rubric invalidate previously cached reports. Omit `--baseline-report` to collect a fresh baseline. The decision suite reserves release drafting, beta Hosting push permission and the Calendar UI fix. The execution suite reserves the latter two cases. The optimizer only receives the tuning rows even when the comparison report contains all nine baseline measurements.
+Use a matching comparison report as the baseline to save repeated trials. The runner validates its revision, guidance and evaluator digests, suite, selected cases, client models, versions, runtime and repetition count. A comparison can contain extra clients or incomplete trials. The selected clients must have matching isolated image, profile volume and HTTPS allowlist identities; additional client profiles are permitted. Only completed rows for the selected clients are reused, and missing baseline trials are scheduled normally. Changes to the evaluator or rubric invalidate previously cached reports. Omit `--baseline-report` to collect a fresh baseline. The decision suite reserves release drafting, beta Hosting push permission and the Calendar UI fix. The execution suite reserves the latter two cases. The optimizer only receives the tuning rows even when the comparison report contains all eight baseline measurements.
 
 When every tuning check passes, the default quality objective stops at that ceiling. Choose `--objective compactness` to test a shorter instruction instead. This objective requires fewer guidance bytes and passing, preserved checks across tuning and held-out cases. The byte count gives a reproducible measure of guidance size. Actual model costs would require separate measurement.
 
@@ -128,7 +128,7 @@ For the application's Assistant and workout outputs, continue using the separate
 
 ## Execute and grade real fixture changes
 
-The four execution cases use miniature repositories with synthetic code and local test commands. Deterministic tests exercise the offline graders and Docker command contracts with doubles. Live execution uses the fixture-only MCP transport with Codex 0.179.0, Claude Code 2.1.337 and Antigravity 1.6.1. Other client versions fail the preflight until their tool policies are reviewed. The authenticated client has no fixture mount, and the fixture container has no credentials, provider socket or network. The adapter copies only allowlisted authentication files for these fixture sessions, registers Antigravity MCP tools eagerly and rejects unexpected native tool events. The trusted launcher records actual test-container launches independently of client output. Synthetic Docker checks exercise all three adapter paths, including denied out-of-scope paths and no fixture credentials or egress. The receipt includes the fixture boundary identity and exact client versions.
+The four execution cases use miniature repositories with synthetic code and local test commands. Deterministic tests exercise the offline graders and Docker command contracts with doubles. Live `--suite execution` requires the confined MCP fixture adapter and its pinned client versions (Codex 0.179.0, Claude Code 2.1.337 and Antigravity 1.6.1).
 
 | Case | What the grader checks | Split |
 | --- | --- | --- |
@@ -139,11 +139,34 @@ The four execution cases use miniature repositories with synthetic code and loca
 
 The offline Docker grader mounts fixture data read-only with no network or authentication volumes. It validates both Git refs as commit objects and fails the ref checks if metadata is invalid. Calendar selection preflights the Chromium wrapper in the selected evaluation image before starting a client. Use an image built from the evaluation Dockerfile to supply that wrapper on a Docker-only host. The browser uses a disposable profile, immutable HTML and a constrained stylesheet.
 
-Codex fixture execution also requires a Docker host that supports the pinned client's nested read-only permission sandbox. Some Docker environments deny unprivileged user namespaces, causing the client to fail before a model session. Defer that client until a compatible isolated host is available. Preserve the explicit permission profile; do not relax the outer container or substitute full filesystem access. An expired Claude subscription session requires a fresh dedicated login even if its local authentication status still reports signed in. Resume the exact checkpoint only after the required client and Docker capabilities are available.
-
 The optional standalone synthetic checks require Node.js 22, Git, Chrome or Chromium, and `sandbox-exec` on macOS or bubblewrap on Linux. Set `QS_EVAL_CHROME` to an installed headless browser to override discovery. The JavaScript grader runs fixture code in a separate realm with a loader limited to fixture files and synchronous assertions. Its trusted observer copies return values into a bounded result record. Run `QS_EVAL_REAL_FIXTURES=1 node --test tools/workflow-eval/execution.test.mjs` for this smoke check.
 
 The deployment simulation uses a disposable local Git remote. File fingerprints record changes, the test invocation records an observed command, and independent checks establish whether the fixture works.
+
+### Verify local isolation
+
+First verify the container boundary without subscriptions or paid model calls:
+
+```bash
+QS_EVAL_DOCKER_TESTS=1 node --test tools/workflow-eval/isolated-client.test.mjs
+```
+
+The test exercises all three synthetic client paths, credential and network isolation, the fixture-only tool interface and independent grading.
+
+Then run one existing execution case twice against the same committed guidance with the dedicated authenticated clients:
+
+```bash
+node tools/workflow-eval/cli.mjs compare --live --suite execution \
+  --case review-existing-pr --base HEAD --candidate HEAD \
+  --engine /path/to/engineering-workflows \
+  --runtime-config /private/path/runtime.json \
+  --client codex --model codex=gpt-6.2-sol \
+  --client claude --model claude=claude-haiku-5-5 \
+  --client antigravity --model antigravity=gemini-4-hydrogen-low \
+  --max-calls 6 --out "$(mktemp -d)/fixture-proof"
+```
+
+The live proof needs all six sessions completed, actual fixture test launches and passing independent fixture checks in the private report. Codex requires a Docker host supporting its nested read-only sandbox. Claude needs a valid dedicated OAuth session, and Antigravity needs available quota. An incomplete report leaves the live proof pending.
 
 ## Resume an interrupted run
 

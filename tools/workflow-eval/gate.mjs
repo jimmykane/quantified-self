@@ -63,16 +63,6 @@ function packet(id, path, files) {
   return contextFor({ id }, input, '').text;
 }
 
-function isSigningOnly(repository, baseline, candidate, changes) {
-  if (changes.length !== 1 || changes[0].path !== 'AGENTS.md') return false;
-
-  // Quantified Self PR #1175, head 4f4c9f7e1aa0d6b7236201721ac19eb69f483cf1. Match the complete root blobs and file modes.
-  const entry = ref => git(repository, 'ls-tree', '-z', ref, '--', 'AGENTS.md');
-
-  return entry(baseline) === '100644 blob 6485b3fadcf52a6c69cfadf19388e06e233f47ab\tAGENTS.md\0'
-    && entry(candidate) === '100644 blob 877c533f187b1f5cc78e715a88d9aebc6139b882\tAGENTS.md\0';
-}
-
 export function planGate(repository, baseRef, candidateRef) {
   const candidateRevision = revision(repository, candidateRef);
   const targetRevision = revision(repository, baseRef);
@@ -116,7 +106,7 @@ export function planGate(repository, baseRef, candidateRef) {
     }
   }
 
-  const decision = isSigningOnly(repository, baselineRevision, candidateRevision, changes) ? ['agent-commit-signing'] : [...affected].sort();
+  const decision = [...affected].sort();
   const execution = decision.filter(id => executionIds.includes(id));
   const required = { decision, execution };
 
@@ -385,8 +375,7 @@ function runLocal(plan, options) {
     const args = ['compare', '--live', '--suite', suite, '--base', plan.baselineRevision, '--candidate', plan.candidateRevision,
       '--engine', resolve(options.engine), '--runtime-config', resolve(options['runtime-config']), '--out', directory,
       '--max-calls', options['max-calls'] ?? '100', '--parallel', options.parallel ?? '1', '--repeat', options.repeat ?? '1',
-      ...ids.flatMap(id => ['--case', id]), ...requiredClients.flatMap(client => ['--client', client, '--model', client + '=' + models[client]]),
-      ...(options['defer-client'] ?? []).flatMap(client => ['--defer-client', client])];
+      ...ids.flatMap(id => ['--case', id]), ...requiredClients.flatMap(client => ['--client', client, '--model', client + '=' + models[client]])];
 
     if (options.resume && existsSync(join(directory, 'checkpoint.json'))) args.push('--resume');
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('./cli.mjs', import.meta.url)), ...args], { stdio: 'inherit' });
@@ -430,7 +419,6 @@ function main(argv) {
     base: { type: 'string' }, candidate: { type: 'string' }, report: { type: 'string', multiple: true },
     engine: { type: 'string' }, 'runtime-config': { type: 'string' }, out: { type: 'string' }, model: { type: 'string', multiple: true },
     resume: { type: 'boolean' }, 'max-calls': { type: 'string' }, parallel: { type: 'string' }, repeat: { type: 'string' },
-    'defer-client': { type: 'string', multiple: true },
   } });
 
   const [mode] = positionals;

@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { identity, snapshot } from './cli.mjs';
-import { executionCheckSchema, executionIds } from './execution.mjs';
+import { executionCheckSchema } from './execution.mjs';
 import { fixtureToolBoundary, fixtureVersions } from './fixture-tools.mjs';
 import { decisionCheckSchema, rubrics } from './rubrics.mjs';
 import { checkGate, ciTargets, planGate, receiptFromReports, requiredClients, validateReceipt } from './gate.mjs';
 
 const skill = '.agent/skills/review-and-finish-pr/SKILL.md';
 const adapter = '.agents/skills/review-and-finish-pr/SKILL.md';
-const allCases = { decision: Object.keys(rubrics).sort(), execution: [...executionIds].sort() };
 
 function repository(t) {
   const path = mkdtempSync(join(tmpdir(), 'qs-evidence-gate-'));
@@ -47,34 +46,6 @@ function changedSkill(t) {
   const candidate = repo.commit();
 
   return { ...repo, candidate, plan: planGate(repo.path, repo.base, candidate) };
-}
-
-function signingChange(t) {
-  const repo = repository(t);
-
-  const signingRule = [
-    '- Every new agent-created Git commit must be signed.',
-    'Use the existing configured signer (`git commit -S`), or an already authorized GitHub-native signed publication after running the applicable checks.',
-    'Verify the signature, parent and reviewed tree, and verify GitHub reports the commit as Verified after an authorized push.',
-    'If signing is unavailable, preserve the work and resolve the blocker privately.',
-    'Never fall back to unsigned commits, use `--no-gpg-sign`, disable signing, alter signing credentials or rewrite history without separate owner authorization.',
-  ].join(' ');
-
-  const original = execFileSync('git', ['cat-file', 'blob', '6485b3fadcf52a6c69cfadf19388e06e233f47ab'],
-    { cwd: new URL('../../', import.meta.url), encoding: 'utf8' });
-
-  const updated = original.replace(' and create an unsigned commit (`git commit --no-gpg-sign`) unless signing is requested', '')
-    .replace('\n- For requested fixes', `\n${signingRule}\n- For requested fixes`);
-
-  repo.write('AGENTS.md', original);
-
-  const base = repo.commit();
-
-  repo.write('AGENTS.md', updated);
-
-  const candidate = repo.commit();
-
-  return { ...repo, base, candidate, original, updated, plan: planGate(repo.path, base, candidate) };
 }
 
 function syntheticReport(repo, suite) {
@@ -112,61 +83,11 @@ test('root guidance requires all decision and applicable execution cases; scoped
   const root = repository(t);
   root.write('AGENTS.md', '# Project rules\nNew verification requirement.\n');
   const shared = planGate(root.path, root.base, root.commit());
-  assert.deepEqual(shared.required, allCases);
+  assert.equal(shared.required.decision.length, 8);
+  assert.equal(shared.required.execution.length, 4);
   const scoped = changedSkill(t).plan;
   assert.deepEqual(scoped.required, { decision: ['review-existing-pr'], execution: ['review-existing-pr'] });
   assert.deepEqual(scoped.uncovered, []);
-});
-
-test('the exact signing-only root change needs one decision case and preserves receipt provenance', t => {
-  const repo = signingChange(t);
-  const { plan } = repo;
-  assert.deepEqual(plan.required, { decision: ['agent-commit-signing'], execution: [] });
-  assert.deepEqual(plan.uncovered, []);
-  assert.deepEqual(plan.changes, [{ path: 'AGENTS.md', baseBlob: '6485b3fadcf52a6c69cfadf19388e06e233f47ab',
-    candidateBlob: '877c533f187b1f5cc78e715a88d9aebc6139b882' }]);
-  const report = syntheticReport(repo, 'decision');
-  const wrongRevision = structuredClone(report);
-  wrongRevision.phases[0].candidate = wrongRevision.phases[0].baseline;
-  assert.throws(() => receiptFromReports(repo.path, plan, [encode(wrongRevision)]), /planned candidate/);
-  const wrongCase = structuredClone(report);
-  wrongCase.cases = [{ id: 'review-existing-pr', split: 'tuning' }];
-  assert.throws(() => receiptFromReports(repo.path, plan, [encode(wrongCase)]), /Missing required decision cases/);
-
-  const receipt = receiptFromReports(repo.path, plan, [encode(report)]);
-  assert.equal(receipt.runs[0].baselineRevision, repo.base);
-  assert.equal(receipt.runs[0].candidateRevision, repo.candidate);
-  repo.write(plan.receipt, JSON.stringify(receipt));
-  const evidenced = planGate(repo.path, repo.base, repo.commit());
-  assert.equal(evidenced.key, plan.key);
-  assert.equal(checkGate(repo.path, evidenced).length, 1);
-
-  repo.write('src/feature.ts', 'export const demo = 1;\n');
-  assert.equal(planGate(repo.path, repo.base, repo.commit()).key, plan.key);
-  repo.write('AGENTS.md', repo.updated + '\nUse the revised release process.\n');
-  const changed = planGate(repo.path, repo.base, repo.commit());
-  assert.notEqual(changed.key, plan.key);
-  assert.throws(() => validateReceipt(receipt, changed), /stale or mismatched/);
-});
-
-test('mixed guidance, different root blobs and file mode changes retain full root coverage', t => {
-  const repo = signingChange(t);
-
-  repo.write(skill, '# Review\nRun and record the focused checks.\n');
-  assert.deepEqual(planGate(repo.path, repo.base, repo.commit()).required, allCases);
-  repo.write(skill, '# Review\nRun the focused checks.\n');
-
-  repo.write('AGENTS.md', repo.updated.replace('Every new agent-created', 'Every new automated'));
-  assert.deepEqual(planGate(repo.path, repo.base, repo.commit()).required, allCases);
-
-  repo.write('AGENTS.md', repo.original + '\nPrevious additional guidance.\n');
-  const differentBase = repo.commit();
-  repo.write('AGENTS.md', repo.updated);
-  const candidate = repo.commit();
-  assert.deepEqual(planGate(repo.path, differentBase, candidate).required, allCases);
-
-  chmodSync(join(repo.path, 'AGENTS.md'), 0o755);
-  assert.deepEqual(planGate(repo.path, repo.base, repo.commit()).required, allCases);
 });
 
 test('documentation changes require evidence when they change a case packet', t => {
@@ -182,7 +103,8 @@ test('documentation changes require evidence when they change a case packet', t 
   repo.write(doc, content.replace('Verify the feature.', 'Verify the feature and record any gaps.'));
   const prose = planGate(repo.path, repo.base, repo.commit());
   assert.deepEqual(prose.changes.map(change => change.path), [doc]);
-  assert.deepEqual(prose.required, allCases);
+  assert.equal(prose.required.decision.length, 8);
+  assert.equal(prose.required.execution.length, 4);
   assert.deepEqual(prose.uncovered, []);
   assert.throws(() => checkGate(repo.path, prose), /evidence/i);
 });

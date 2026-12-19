@@ -235,7 +235,7 @@ async function suite(config, engine, scratch, skill, selected, checkpoint, phase
         const { scenario, repetition } = jobs[index];
         const label = { client, model: config.models[client], case: scenario.id, split: rubrics[scenario.id].split, repetition };
         const key = fingerprint([phase, identity(skill), label]);
-        const row = await checkpoint.trial(key, label, () => trial(config, engine, scratch, skill, scenario, client, repetition), config.deferredClients?.includes(client));
+        const row = await checkpoint.trial(key, label, () => trial(config, engine, scratch, skill, scenario, client, repetition));
         rows[index] = row;
         const score = row.error ?? (row.checks.filter(item => item.pass).length + '/' + row.checks.length);
         console.error(skill.label + ' | ' + client + ' | ' + scenario.id + ' | ' + repetition + ' | ' + score);
@@ -640,7 +640,6 @@ function configFrom(argv) {
     model: { type: 'string', multiple: true }, case: { type: 'string', multiple: true }, repeat: { type: 'string' },
     parallel: { type: 'string' }, iterations: { type: 'string' }, objective: { type: 'string' }, 'max-calls': { type: 'string' },
     'optimizer-model': { type: 'string' }, 'baseline-report': { type: 'string' }, suite: { type: 'string' }, resume: { type: 'boolean' }, 'runtime-config': { type: 'string' },
-    'defer-client': { type: 'string', multiple: true },
   } });
 
   const [mode] = positionals;
@@ -656,12 +655,6 @@ function configFrom(argv) {
 
   if (!clients.length || new Set(clients).size !== clients.length || clients.some(client => !clientNames.includes(client))) {
     throw new Error('Choose distinct clients from codex, claude, antigravity.');
-  }
-
-  const deferredClients = values['defer-client'] ?? [];
-
-  if (new Set(deferredClients).size !== deferredClients.length || deferredClients.some(client => !clients.includes(client)) || (deferredClients.length && mode !== 'compare')) {
-    throw new Error('Defer only selected comparison clients.');
   }
 
   const models = {};
@@ -701,7 +694,7 @@ function configFrom(argv) {
     throw new Error('Use a new report directory outside this checkout, or resume an existing checkpoint there.');
   }
 
-  return { mode, objective, suite: suiteName, resume: Boolean(values.resume), maxCalls, clients, deferredClients, models, cases: selected, repeat, parallel, iterations, out, target, fixtureDigest: configDigest(),
+  return { mode, objective, suite: suiteName, resume: Boolean(values.resume), maxCalls, clients, models, cases: selected, repeat, parallel, iterations, out, target, fixtureDigest: configDigest(),
     runtimeConfig: resolve(values['runtime-config']), engine: resolve(values.engine), base: values.base, candidate: values.candidate,
     optimizerModel: values['optimizer-model'], baselineReport: values['baseline-report'] };
 }

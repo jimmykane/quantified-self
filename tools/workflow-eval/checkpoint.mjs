@@ -161,12 +161,10 @@ export function openCheckpoint(directory, manifest, resume, budget, runtimeReser
 
       return true;
     },
-    async trial(key, label, work, deferred = false) {
+    async trial(key, label, work) {
       const previous = state.trials[key];
 
       if (previous && !previous.error) return previous;
-
-      if (deferred) return { ...label, error: 'Client deferred; resume when available' };
 
       if (!this.reserve()) return { ...label, error: 'Session budget exhausted; resume to continue' };
       const row = await work();
