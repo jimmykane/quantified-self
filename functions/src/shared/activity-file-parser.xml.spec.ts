@@ -31,6 +31,17 @@ describe('maintained XML parser with real Sports Lib importers', () => {
     expect(event.endDate.toISOString()).toBe(new Date(end).toISOString());
   });
 
+  it('reopens private Google originals with the same coordinate pairing and leaves ordinary TCX unchanged', async () => {
+    const bytes = Buffer.from(tcx.replace('<DistanceMeters>0</DistanceMeters>',
+      '<Position><LatitudeDegrees>0</LatitudeDegrees></Position><DistanceMeters>0</DistanceMeters>'));
+
+    const google = await parseActivityFilePayload(bytes, 'users/u/private-workouts/e/sources/digest/original.tcx');
+    const ordinary = await parseActivityFilePayload(bytes, 'users/u/events/e/original.tcx');
+    expect(google.getFirstActivity().hasStreamData('Latitude')).toBe(false);
+    expect(google.getFirstActivity().getStreamData('Distance').filter(Number.isFinite)).toEqual([0, 100]);
+    expect(ordinary.getFirstActivity().getStreamData('Latitude').filter(Number.isFinite)).toEqual([0]);
+  });
+
   it('preserves GPX routes through the injected parser', async () => {
     const result = await RouteImporterGPX.getFromString(route, XmlDOMParser);
     expect(result.getRoutes()).toHaveLength(1);

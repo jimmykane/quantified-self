@@ -540,6 +540,9 @@ describe('createToolComparisonEvent', () => {
 
     expect(response.status).toHaveBeenCalledWith(409);
     expect(response.json).toHaveBeenCalledWith({ error: 'Account deletion is in progress. Please sign in again.' });
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[createToolComparisonEvent] Comparison rejected', {
+      statusCode: 409, reason: 'account_deletion_in_progress',
+    });
     expect(hoisted.mockFITImporter.getFromArrayBuffer).not.toHaveBeenCalled();
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
   });
@@ -556,6 +559,9 @@ describe('createToolComparisonEvent', () => {
 
     expect(response.status).toHaveBeenCalledWith(409);
     expect(response.json).toHaveBeenCalledWith({ error: 'Complete your account setup before creating a comparison.' });
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[createToolComparisonEvent] Comparison rejected', {
+      statusCode: 409, reason: 'account_setup_incomplete',
+    });
     expect(hoisted.mockFITImporter.getFromArrayBuffer).not.toHaveBeenCalled();
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
   });
@@ -644,6 +650,9 @@ describe('createToolComparisonEvent', () => {
 
     expect(response.status).toHaveBeenCalledWith(409);
     expect(response.json).toHaveBeenCalledWith({ error: 'Account deletion is in progress. Please sign in again.' });
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[createToolComparisonEvent] Comparison rejected', {
+      statusCode: 409, reason: 'account_unavailable_during_persistence',
+    });
     expect(hoisted.mockSetEventDocumentIfUserActive).toHaveBeenCalledWith(
       'user-1',
       'tool_comparison_writer:users/user-1/events/event-1',
@@ -932,6 +941,9 @@ describe('createToolComparisonEvent', () => {
 
     expect(response.status).toHaveBeenCalledWith(409);
     expect(response.json).toHaveBeenCalledWith({ error: 'Uploaded files do not match the existing comparison.' });
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[createToolComparisonEvent] Comparison rejected', {
+      statusCode: 409, reason: 'comparison_file_mismatch',
+    });
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
     expect(hoisted.mockDocSet).not.toHaveBeenCalled();
   });
@@ -1510,6 +1522,9 @@ describe('createToolComparisonEvent', () => {
 
     expect(response.status).toHaveBeenCalledWith(409);
     expect(response.json).toHaveBeenCalledWith({ error: 'A different event already exists for this comparison.' });
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith('[createToolComparisonEvent] Deterministic comparison ID points to a non-benchmark event.', {
+      statusCode: 409, reason: 'existing_non_benchmark_event',
+    });
     expect(hoisted.mockFITImporter.getFromArrayBuffer).not.toHaveBeenCalled();
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
     expect(hoisted.mockDocSet).not.toHaveBeenCalled();
@@ -1525,6 +1540,27 @@ describe('createToolComparisonEvent', () => {
     }), response);
 
     expect(response.status).toHaveBeenCalledWith(409);
+    expect(response.json).toHaveBeenCalledWith({
+      error: 'Selected files include identical file content. Remove duplicates and try again. Conflicting files: ref.fit and test.fit.',
+    });
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[createToolComparisonEvent] Comparison rejected', {
+      statusCode: 409, reason: 'duplicate_file_content',
+    });
+    expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
+  });
+
+  it('preserves the comparison conflict response when diagnostic logging fails', async () => {
+    vi.mocked(logger.warn).mockImplementationOnce(() => { throw Error('logger unavailable'); });
+    const response = makeResponse();
+    await invokeCreateToolComparisonEvent(makeRequest({ files: [
+      { bytes: Buffer.from([1, 2]), extension: 'fit', originalFilename: 'reference.fit' },
+      { bytes: Buffer.from([1, 2]), extension: 'fit', originalFilename: 'duplicate.fit' },
+    ] }), response);
+
+    expect(response.status).toHaveBeenCalledWith(409);
+    expect(response.json).toHaveBeenCalledWith({
+      error: 'Selected files include identical file content. Remove duplicates and try again. Conflicting files: reference.fit and duplicate.fit.',
+    });
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
   });
 

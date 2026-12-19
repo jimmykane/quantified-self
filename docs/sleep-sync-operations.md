@@ -495,6 +495,9 @@ this does not use the mail extension or create another notification channel.
 - `worker_failures` counts failed/error/missing attempts and committed retry transitions;
   the matching `retry_incremented` summary is not counted again. Expected refresh/lease
   contention, stale tasks, already-processed work, deferrals and skips are excluded.
+  Garmin Health token-refresh contention logs at INFO and retains its classified
+  outcome through retry-error sanitization. The existing Cloud Tasks retry and
+  terminal failure accounting still apply.
   `dispatch_failures` covers failed/unconfirmed enqueue attempts and scheduler failures,
   not a refused stale marker after a confirmed enqueue.
 - `coros_poll_runs` observes completed or failed runs of `scheduleCOROSSleepSync`, including idle runs and

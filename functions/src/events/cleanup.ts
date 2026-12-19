@@ -1,3 +1,4 @@
+import { isPrivateWorkout, privateWorkoutPrefix } from '../../../shared/private-workout';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
@@ -288,12 +289,14 @@ function resolveSourceFilesForCleanup(
     }
 
     const prefix = `users/${userId}/events/${eventId}/`;
+    const privatePrefix = privateWorkoutPrefix(userId, eventId);
     const sourceFileByPath = new Map<string, EventSourceFileForCleanup>();
 
     candidates.forEach((candidate) => {
         const sourceFile = asRecord(candidate);
         const path = normalizeNonEmptyString(sourceFile?.path);
-        if (!sourceFile || !path || !path.startsWith(prefix)) {
+
+        if (!sourceFile || !path || (!path.startsWith(prefix) && !path.startsWith(privatePrefix))) {
             logger.warn('[Cleanup] Skipping source file cleanup for invalid event source metadata.', {
                 userId,
                 eventId,
@@ -336,8 +339,8 @@ async function listEventPrefixSourceFilesForCleanup(
     userId: string,
     eventId: string,
     defaultBucketName: string,
+    prefix = `users/${userId}/events/${eventId}/`,
 ): Promise<EventSourceFileForCleanup[]> {
-    const prefix = `users/${userId}/events/${eventId}/`;
     const [files] = await bucket.getFiles({ prefix });
 
     return files.flatMap((file) => {
@@ -486,6 +489,12 @@ async function deleteSourceFilesForDeletedEventSnapshot(
     const defaultBucketName = defaultBucket.name;
     const sourceFiles = resolveSourceFilesForCleanup(eventData, userId, eventId, defaultBucketName);
     const listedFiles = await listEventPrefixSourceFilesForCleanup(defaultBucket, userId, eventId, defaultBucketName);
+
+    if (isPrivateWorkout(asRecord(eventData) ?? {})) {
+        listedFiles.push(...await listEventPrefixSourceFilesForCleanup(
+            defaultBucket, userId, eventId, defaultBucketName, privateWorkoutPrefix(userId, eventId)));
+    }
+
     const sourceFilesToDelete = mergeSourceFilesForCleanup(sourceFiles, listedFiles);
 
     if (sourceFilesToDelete.length === 0) {

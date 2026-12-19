@@ -13,6 +13,7 @@ yarn-error.log
 /tools/quantified-self-plugin/node_modules
 
 # IDEs and editors
+/.codex-attachments/
 /.idea
 .project
 .classpath

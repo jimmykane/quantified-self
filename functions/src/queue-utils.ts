@@ -1,3 +1,4 @@
+import { GOOGLE_HEALTH_WORKOUT_QUEUE } from './google-health/constants';
 import * as admin from 'firebase-admin';
 import * as crypto from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -94,7 +95,7 @@ interface QueueRevisionGuard {
     isCurrent: (queueItem: Record<string, unknown>) => boolean;
 }
 
-function canTransitionSleepQueueProcessingLease(
+function canTransitionQueueProcessingLease(
     currentQueueItem: Record<string, unknown>,
     attemptedQueueItem: QueueItemInterface,
     nowMs = Date.now(),
@@ -128,7 +129,7 @@ export function isCurrentSleepQueueTransition(
         legacyIdentityMatches: !queueRevision
             && Number.isFinite(legacyDateCreated)
             && currentQueueItem.dateCreated === legacyDateCreated,
-    }) && canTransitionSleepQueueProcessingLease(currentQueueItem, attemptedQueueItem);
+    }) && canTransitionQueueProcessingLease(currentQueueItem, attemptedQueueItem);
 }
 
 function getQueueRevisionGuard(queueItem: QueueItemInterface): QueueRevisionGuard | null {
@@ -171,7 +172,7 @@ function getQueueRevisionGuard(queueItem: QueueItemInterface): QueueRevisionGuar
             attemptedQueueItem: queueItem,
             legacyIdentityMatches: current.dateCreated === legacyDateCreated
                 && current.openId === legacyCOROSOpenId,
-        }),
+        }) && (queueItem.ref?.parent.id !== GOOGLE_HEALTH_WORKOUT_QUEUE || canTransitionQueueProcessingLease(current, queueItem)),
     };
 }
 
@@ -332,7 +333,7 @@ export async function moveToDeadLetterQueueIfCurrentAndNotCleanupTombstoned(
             if (tombstoneSnapshot.exists || !queueSnapshot.exists) return false;
             const currentQueueItem = queueSnapshot.data() as Record<string, unknown>;
             if (!params.isCurrent(currentQueueItem)
-                || !canTransitionSleepQueueProcessingLease(currentQueueItem, params.queueItem)) return false;
+                || !canTransitionQueueProcessingLease(currentQueueItem, params.queueItem)) return false;
 
             const currentQueueItemForDLQ = {
                 ...currentQueueItem,

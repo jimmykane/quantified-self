@@ -10,6 +10,7 @@ import { getCloudTaskQueueStatsForQueue } from '../../utils';
 import { GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../../garmin/constants';
 import { SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME } from '../../suunto/constants';
 import { COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME } from '../../coros/constants';
+import { GOOGLE_HEALTH_WORKOUT_QUEUE } from '../../google-health/constants';
 import { WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../../wahoo/constants';
 import { FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
 import { config } from '../../config';
@@ -177,10 +178,12 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
     memory: '512MiB',
 }, async (request) => {
     const includeAnalysis = request.data?.includeAnalysis ?? false;
-    const PROVIDER_QUEUES: Record<string, string[]> = {
+
+    const PROVIDER_QUEUES = {
         'Suunto': [SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME],
         'COROS': [COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME],
         'Garmin': [GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME],
+        'Google Health': [GOOGLE_HEALTH_WORKOUT_QUEUE],
         'Wahoo': [WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME]
     };
 

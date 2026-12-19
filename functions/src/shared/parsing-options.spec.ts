@@ -5,9 +5,13 @@ vi.mock('@sports-alliance/sports-lib', async (importOriginal) => {
     return actual;
 });
 import { ActivityParsingOptions } from '@sports-alliance/sports-lib';
-import { createParsingOptions, createRouteParsingOptions } from '../../../shared/parsing-options';
+import { createParsingOptions, createRouteParsingOptions, originalParsingOptions } from '../../../shared/parsing-options';
 
 describe('createParsingOptions', () => {
+    it('preserves outdoor sport on private Google TCX reads without affecting ordinary TCX', () => {
+        expect(originalParsingOptions('users/u/private-workouts/e/sources/s/original.tcx').tcx.inferIndoorWithoutPosition).toBe(false);
+        expect(originalParsingOptions('users/u/events/e/original.tcx').tcx.inferIndoorWithoutPosition).toBe(true);
+    });
     it('returns parser-compatible options with the expected defaults', () => {
         const options = createParsingOptions();
         const prototype = Object.getPrototypeOf(options);

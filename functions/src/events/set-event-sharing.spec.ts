@@ -122,6 +122,16 @@ describe('setEventSharing', () => {
     });
   });
 
+  it.each([{ privateWorkout: true }, { originalFile: { path: 'users/user-1/private-workouts/event-1/original.tcx' } }])(
+    'blocks private workouts before validating a public source or changing privacy', async event => {
+      hoisted.mockEventGet.mockResolvedValueOnce({ exists: true, data: () => event });
+      await expect(callSetEventSharing({
+        auth: { uid: 'user-1' }, app: { appId: 'app-id' },
+        data: { userID: 'user-1', eventID: 'event-1', enabled: true },
+      })).rejects.toMatchObject({ code: 'failed-precondition' });
+      expect(hoisted.mockEventUpdate).not.toHaveBeenCalled();
+    });
+
   it('allows the owner to enable sharing after validating source files', async () => {
     const result = await callSetEventSharing({
       auth: { uid: 'user-1' },

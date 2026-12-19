@@ -1841,7 +1841,7 @@ describe('OAuth2', () => {
             expect(mockMarkServiceConnected).not.toHaveBeenCalled();
         });
 
-        it.each(['new', 'reconnect', 'another owner', 'another account'] as const)(
+        it.each(['new', 'opted in', 'reconnect', 'another owner', 'another account'] as const)(
             'protects Google Health account ownership and consumes OAuth state once for %s',
             async scenario => {
                 const service = ServiceNames.GoogleHealthAPI;
@@ -1850,7 +1850,11 @@ describe('OAuth2', () => {
                 const other = scenario === 'another owner' ? firestore.connection(GOOGLE_HEALTH_TOKENS, 'another-user') : current;
                 const otherKey = scenario === 'another account' ? googleHealthAccountKey('different-id') : key;
 
-                if (scenario !== 'new') {
+                const requested = scenario === 'opted in';
+                const rollout = await import('../../shared/google-health');
+                const gate = vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(requested);
+
+                if (scenario !== 'new' && !requested) {
                     other.persistCredentials(otherKey, {
                         googleHealthAccountKey: otherKey, serviceName: service, tokenCredentialGeneration: 'old',
                     });
@@ -1865,18 +1869,24 @@ describe('OAuth2', () => {
                 } as AccessToken);
 
                 try {
-                    await getServiceOAuth2CodeRedirectAndSaveStateToUser(userID, service, redirectUri);
+                    await getServiceOAuth2CodeRedirectAndSaveStateToUser(userID, service, redirectUri, requested, '30_days');
                     const root = current.readRoot();
                     const state = String(root?.state);
                     const complete = () => getAndSetServiceOAuth2AccessTokenForUser(userID, service, redirectUri, code, state);
 
                     expect(state).toMatch(/^[a-f0-9]{40}$/);
 
-                    if (scenario === 'new' || scenario === 'reconnect') {
-                        await expect(complete()).resolves.toEqual({ connected: true, outcome: 'connected' });
+                    if (scenario === 'new' || requested || scenario === 'reconnect') {
+                        const result = await complete();
+                        expect(result).toMatchObject({ connected: true, outcome: 'connected' });
+
+                        if (requested) expect(result.historyImport?.runId).toEqual(expect.any(String));
+                        else expect(result).not.toHaveProperty('historyImport');
                         expect(current.readToken(key)).toMatchObject({ healthUserId: 'synthetic-health-id', googleHealthAccountKey: key });
                         expect(mockMarkServiceConnected).toHaveBeenCalledWith(
-                            userID, service, undefined, expect.anything(), expect.anything(), expect.objectContaining({ requested: false }),
+                            userID, service, undefined, expect.anything(), expect.anything(), expect.objectContaining({
+                                requested, rangePreset: '30_days', providerUserId: key,
+                            }),
                         );
                     } else {
                         await expect(complete()).rejects.toMatchObject({ reason: 'account_conflict' });
@@ -1889,6 +1899,7 @@ describe('OAuth2', () => {
                     expect(exchange).toHaveBeenCalledExactlyOnceWith({ code, redirect_uri: redirectUri, code_verifier: root?.codeVerifier });
                     expect(current.readRoot()?.codeVerifier).toBeUndefined();
                 } finally {
+                    gate.mockRestore();
                     identity.mockRestore();
                     exchange.mockRestore();
                 }
