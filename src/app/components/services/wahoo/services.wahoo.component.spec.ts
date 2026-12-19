@@ -69,7 +69,7 @@ describe('ServicesWahooComponent', () => {
         await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['services'], {
             queryParams: {serviceName: component.serviceName}, queryParamsHandling: ''}));
         expect(notice).toHaveBeenCalledWith(expect.stringContaining(kind === 'denied'
-            ? 'authorization was not completed' : 'callback is missing state or code'), undefined, {duration: 10000});
+            ? 'was cancelled. You can try again.' : 'callback is missing state or code'), undefined, {duration: 10000});
         expect(TestBed.inject(AppUserService).requestAndSetCurrentUserWahooAPIAccessToken).not.toHaveBeenCalled();
         expect(component.forceConnected).toBe(false); expect(component.isConnecting).toBe(false);
     });

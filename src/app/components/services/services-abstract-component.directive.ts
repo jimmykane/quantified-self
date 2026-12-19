@@ -119,7 +119,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.connectionViewRevision++;
       const setup = this.guidedSetup;
       this.importRecentHistory = this.serviceName !== ServiceNames.GoogleHealthAPI && (setup?.history ?? true);
-      this.importHistoryRange = setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
+      this.importHistoryRange = this.serviceName === ServiceNames.GoogleHealthAPI ? '30_days'
+        : setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
       this.disconnectConfirmation?.close(false);
       this.disconnectConfirmation = undefined;
       this.serviceTokens = undefined;
@@ -187,9 +188,12 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.isConnecting = true;
       try {
         // An explicit refusal ends this attempt before token exchange. The finally block still clears the callback.
-        if (this.guidedSetup && callbackParams.get('error') === 'access_denied') {
-          this.snackBar.open('Access was declined. Pro is still active. Try again or choose another service.',
-            undefined, { duration: 10000 });
+        if (callbackParams.get('error') === 'access_denied') {
+          const message = this.guidedSetup
+            ? 'Access was declined. Pro is still active. Try again or choose another service.'
+            : `Authorization for ${this.getPartnerDisplayName()} was cancelled. You can try again.`;
+
+          this.snackBar.open(message, undefined, { duration: 10000 });
           this.hapticsService.error();
 
           return;

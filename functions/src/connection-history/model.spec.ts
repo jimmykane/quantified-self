@@ -92,9 +92,10 @@ describe('connection history contract', () => {
     expect(historyRangeOptions(ServiceNames.COROSAPI).map(option => option.value)).toEqual(['30_days', '60_days', 'maximum']);
     expect(() => parseImportHistoryRange('90_days', ServiceNames.COROSAPI)).toThrow();
   });
-  it('offers no Google Health range presets and rejects an explicit maximum', () => {
+  it('offers only the Google Health pilot range and rejects an explicit maximum', () => {
     const service = ServiceNames.GoogleHealthAPI;
-    expect(historyRangeOptions(service)).toEqual([]);
+    expect(historyRangeOptions(service).map(option => option.value)).toEqual(['30_days']);
+    expect(historyCapabilities(service).flatMap(x => x.resources)).toEqual(['activities']);
     expect(parseImportHistoryRange(undefined, service)).toBe('30_days');
     expect(() => parseImportHistoryRange('maximum', service)).toThrow();
   });

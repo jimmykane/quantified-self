@@ -10,6 +10,7 @@ import { processSportsLibReparseHeavyTask as processSportsLibReparseHeavyTaskFun
 export {
   getGoogleHealthAPIAuthRequestTokenRedirectURI,
   requestAndSetGoogleHealthAPIAccessToken,
+  addGoogleHealthAPIHistoryToQueue,
   deauthorizeGoogleHealthAPI,
 } from './google-health/auth/wrapper';
 
@@ -60,7 +61,8 @@ export {
   parseCOROSAPIWorkoutQueue,
 } from './queue';
 
-export { parseWahooAPIWorkoutQueue } from './queue';
+export { parseGoogleHealthAPIWorkoutQueue, parseWahooAPIWorkoutQueue } from './queue';
+
 export { wahooAPIWebhook } from './wahoo/webhook';
 export { addWahooAPIHistoryToQueue } from './wahoo/history-to-queue';
 

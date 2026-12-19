@@ -1,3 +1,4 @@
+import { isPrivateWorkout, privateWorkoutPrefix } from '../../../shared/private-workout';
 import { AppEventInterface, FirestoreActivityJSON, FirestoreEventJSON, OriginalFileMetaData } from '../../../shared/app-event.interface';
 import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePayload } from '../../../shared/firestore-write-sanitizer';
 import { preserveEventTagsOnRewrite } from '../../../shared/event-tags';
@@ -45,6 +46,8 @@ export interface StorageAdapter {
 }
 
 export interface OriginalFile {
+    /** Server-only choice, never copied from upload filenames or client metadata. */
+    privateWorkout?: true;
     data: unknown;
     extension: string;
     startDate: Date;
@@ -175,6 +178,9 @@ export class EventWriter {
         }
 
         try {
+            const privateWorkout = isPrivateWorkout(event) || (Array.isArray(originalFiles)
+                ? originalFiles.some(file => file.privateWorkout) : originalFiles?.privateWorkout === true);
+
             const persistTrainingLoad = await this.adapter.prepareTrainingLoad?.(event);
             const startActivities = Date.now();
             const activities = event.getActivities();
@@ -192,6 +198,9 @@ export class EventWriter {
                     eventID: event.getID() as string,
                     ...(event.startDate ? { eventStartDate: event.startDate } : {}),
                 };
+
+                if (privateWorkout) activityJSON.privateWorkout = true;
+
                 delete activityJSON.sourceIdentity; // Accept only the validated server-owned instance snapshot below.
                 const sourceActivityKey = `${(activity as any)?.sourceActivityKey || ''}`.trim();
                 const sourceIdentity = readActivitySourceIdentity((activity as any)?.sourceIdentity, activity.getID());
@@ -221,6 +230,11 @@ export class EventWriter {
                 event,
             ) as FirestoreEventJSON;
 
+            if (privateWorkout) {
+                eventJSON.privateWorkout = true;
+                eventJSON.privacy = 'private';
+            }
+
             // Normalize input to array or single
             let filesToUpload: { data: unknown, extension: string, startDate: Date, originalFilename?: string }[] = [];
             if (originalFiles) {
@@ -246,7 +260,11 @@ export class EventWriter {
                     // Yes, keeps URLs cleaner.
 
                     let filePath: string;
-                    if (filesToUpload.length === 1) {
+
+                    if (privateWorkout) {
+                        if (filesToUpload.length !== 1 || file.extension !== 'tcx') throw new Error('Invalid private workout source.');
+                        filePath = privateWorkoutPrefix(userID, event.getID()!) + 'original.tcx';
+                    } else if (filesToUpload.length === 1) {
                         filePath = `users/${userID}/events/${event.getID()}/original.${file.extension}`;
                     } else {
                         filePath = `users/${userID}/events/${event.getID()}/original_${i}.${file.extension}`;

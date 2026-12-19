@@ -28,7 +28,7 @@ export const CONNECTION_HISTORY_CAPABILITIES = {
     { id: 'routes', version: 1, resources: ['routes'], cooldownGroup: 'routes', completion: 'queued' }],
   [ServiceNames.COROSAPI]: [activities, { id: 'daily', version: 1, resources: ['sleep', 'health'], cooldownGroup: 'sleep', completion: 'queued' }],
   [ServiceNames.WahooAPI]: [activities],
-  [ServiceNames.GoogleHealthAPI]: [],
+  [ServiceNames.GoogleHealthAPI]: [activities],
 } as const satisfies Record<ServiceNames, readonly HistoryCapability[]>;
 export type HistoryService = keyof typeof CONNECTION_HISTORY_CAPABILITIES;
 export function historyCapabilities(service: ServiceNames): readonly HistoryCapability[] {
@@ -49,7 +49,7 @@ export const CONNECTION_HISTORY_RANGE_OPTIONS = {
     { value: '60_days', label: '60 days' },
     { value: 'maximum', label: 'Maximum available (3 months)' },
   ],
-  [ServiceNames.GoogleHealthAPI]: [],
+  [ServiceNames.GoogleHealthAPI]: [{ value: '30_days', label: '30 days' }],
   [ServiceNames.WahooAPI]: [...standardRangeOptions, { value: 'maximum', label: 'All available history' }],
 } as const satisfies Record<ServiceNames, readonly ConnectionHistoryRangeOption[]>;
 export function historyRangeOptions(service: ServiceNames): readonly ConnectionHistoryRangeOption[] {

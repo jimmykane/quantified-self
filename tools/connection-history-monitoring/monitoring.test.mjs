@@ -91,7 +91,8 @@ test('ACK, requests, committed processing, failures, capacity and lifecycle excl
 });
 test('idle, old, incomplete and saturated sample filters retain unknown semantics', () => {
   const sample = fields => entry('queue_sample', { unknownSample: 0, truncated: false, ...fields }, SERVICES[2]);
-  for (const provider of ['garmin', 'suunto', 'coros', 'wahoo']) assert.equal(selected('queue_samples', sample({ provider, dueSample: 0, ageLowerBoundMs: 0 })), true);
+
+  for (const provider of ['garmin', 'suunto', 'coros', 'wahoo', 'google_health']) assert.equal(selected('queue_samples', sample({ provider, dueSample: 0, ageLowerBoundMs: 0 })), true);
   assert.equal(selected('overdue_samples', sample({ dueSample: 0, ageLowerBoundMs: 900000 })), false);
   for (const age of [899999, 900000]) assert.equal(selected('overdue_samples', sample({ dueSample: 1, ageLowerBoundMs: age })), age >= 900000);
   for (const fields of [{ unknownSample: 1 }, { truncated: true }]) {
@@ -103,7 +104,8 @@ test('idle, old, incomplete and saturated sample filters retain unknown semantic
   assert.equal(selected('queue_samples', unavailable), true); assert.equal(selected('probe_failures', unavailable), true);
   assert.equal(selected('sampled_due', unavailable), false);
 });
-test('six sustained policies and four initialized idle heartbeat series, no no-imports alert', () => {
+
+test('six sustained policies and five initialized idle heartbeat series, no no-imports alert', () => {
   for (const policy of bundle().policies) {
     assert.equal(policy.userLabels.managed_by, OWNER); assert.deepEqual(policy.notificationChannels, [channel]);
     assert.equal(policy.enabled, true); assert.equal(policy.combiner, 'OR');
@@ -115,7 +117,8 @@ test('six sustained policies and four initialized idle heartbeat series, no no-i
       else { assert.equal(body.duration, '3600s'); assert.ok(body.filter.includes(metricType('queue_samples'))); }
     }
   }
-  assert.equal(bundle().policies.at(-1).conditions.length, 4);
+
+  assert.equal(bundle().policies.at(-1).conditions.length, 5);
 });
 test('offline preview / unconfirmed apply need no credentials or network; CI includes this suite', () => {
   for (const args of [[`--project=${project}`], [`--project=${project}`, '--apply'], [`--project=${project}`, '--delete']]) {

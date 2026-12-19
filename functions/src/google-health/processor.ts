@@ -1,0 +1,128 @@
+import { randomUUID } from 'node:crypto';
+import * as admin from 'firebase-admin';
+import { GoogleHealthAPIEventMetaData, ServiceNames } from '@sports-alliance/sports-lib';
+import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
+import { currentHistoryExecution } from '../connection-history/context';
+import { HistoryLifecycleChangedError } from '../connection-history/execution';
+import { resolveProviderImportEventID } from '../queue/provider-event-id';
+import type { GoogleHealthWorkoutQueueItem } from '../queue/queue-item.interface';
+import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
+import { deferWorkoutQueueItemForTokenRefreshContention } from '../queue/token-refresh-contention';
+import { increaseRetryCountForQueueItem, markQueueItemSkipped, moveToDeadLetterQueue, QueueResult, updateToProcessed } from '../queue-utils';
+import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
+import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
+import { TerminalServiceAuthError, TokenRefreshInProgressError } from '../tokens';
+import { setEvent, UsageLimitExceededError } from '../utils';
+import { GoogleHealthError } from './client';
+import { GOOGLE_HEALTH_WORKOUT_QUEUE } from './constants';
+import { googleWorkoutKey } from './history';
+import { withGoogleHealthClient } from './request';
+import { downloadGoogleRecording, InvalidGoogleRecording } from './workout';
+
+const serviceName = ServiceNames.GoogleHealthAPI;
+const LEASE_MS = 10 * 60_000;
+
+export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueItem, taskRecoveryGeneration?: number): Promise<QueueResult> {
+  const execution = currentHistoryExecution();
+  const { ref, firebaseUserID: userID, workoutID, googleHealthAccountKey, queueRevision } = item;
+  // A snapshot can contain another invocation's lease. Only use our own claim.
+  delete item.processingOwner;
+  delete item.processingRevision;
+
+  if (!execution || !ref || ref.parent.id !== GOOGLE_HEALTH_WORKOUT_QUEUE || !queueRevision
+    || ref.id !== googleWorkoutKey(userID, googleHealthAccountKey, workoutID)
+    || execution.serviceName !== serviceName || execution.runId !== item.connectionHistoryRunId
+    || execution.userID !== userID || execution.providerUserId !== googleHealthAccountKey || !GOOGLE_HEALTH_IMPORT_ENABLED) {
+    if (!execution) return QueueResult.Failed;
+    throw new HistoryLifecycleChangedError();
+  }
+
+  const owner = randomUUID();
+
+  const matches = (current: admin.firestore.DocumentData | undefined) => !!current && !current.processed
+    && current.queueRevision === queueRevision && current.connectionHistoryRunId === execution.runId
+    && current.firebaseUserID === userID && current.workoutID === workoutID && current.googleHealthAccountKey === googleHealthAccountKey;
+
+  const claim = await admin.firestore().runTransaction(async tx => {
+    await execution.inTransaction(tx);
+    const current = (await tx.get(ref)).data();
+
+    if (!matches(current)) return 'stale';
+
+    if (getActiveRevisionProcessingLease(current)) return 'busy';
+    tx.update(ref, { processingOwner: owner, processingRevision: queueRevision, processingLeaseExpiresAt: Date.now() + LEASE_MS });
+
+    return 'claimed';
+  });
+
+  if (claim !== 'claimed') return claim === 'stale' ? QueueResult.Processed : QueueResult.Failed;
+  item.processingOwner = owner;
+  item.processingRevision = queueRevision;
+
+  const assertWriteAuthorizationInTransaction = async (_db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
+    await execution.inTransaction(tx);
+    const current = (await tx.get(ref)).data();
+
+    if (!GOOGLE_HEALTH_IMPORT_ENABLED || !matches(current) || getActiveRevisionProcessingLease(current)?.processingOwner !== owner) {
+      throw new HistoryLifecycleChangedError();
+    }
+  };
+
+  try {
+    const recording = await downloadGoogleRecording(item.hasGps,
+      partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)));
+
+    if (!recording) return markQueueItemSkipped(item, undefined, 'google_summary_only');
+    const { event, bytes, samples } = recording;
+
+    const eventID = await resolveProviderImportEventID({
+      userID, startDate: event.startDate, serviceName, providerEventID: workoutID, providerEventIDField: 'serviceWorkoutID',
+      providerEventSecondaryID: googleHealthAccountKey, providerEventSecondaryIDField: 'serviceUserID',
+      assertWriteAuthorizationInTransaction,
+    });
+
+    const source = new GoogleHealthAPIEventMetaData(workoutID, googleHealthAccountKey, new Date());
+    const details: Pick<GoogleHealthWorkoutQueueItem, 'sourcePlatform' | 'exerciseType'> = {};
+
+    if (item.exerciseType) details.exerciseType = item.exerciseType;
+
+    if (item.sourcePlatform) details.sourcePlatform = item.sourcePlatform;
+
+    const metadata = { serviceName, toJSON: () => ({ ...source.toJSON(), samples, ...details }) };
+    await setEvent(userID, eventID, event, metadata,
+      { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true },
+      undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction });
+
+    return updateToProcessed(item, undefined, { resultStatus: 'success' });
+  } catch (error) {
+    if (error instanceof HistoryLifecycleChangedError) throw error;
+
+    if (error instanceof TokenRefreshInProgressError) {
+      return deferWorkoutQueueItemForTokenRefreshContention({
+        serviceName, queueItem: item, userID, phase: 'google_health_workout_refresh', logPrefix: 'GoogleHealthWorkout',
+        isCurrent: current => matches(current) && current.processingOwner === owner, taskRecoveryGeneration,
+      });
+    }
+
+    if (error instanceof ProviderImportDuplicateError) {
+      return markQueueItemSkipped(item, undefined, 'cross_provider_duplicate', { duplicateEventID: error.eventID });
+    }
+
+    const fail = (context: string) => moveToDeadLetterQueue(item, new Error(context), undefined, context);
+
+    if (isActivityIdentityConflict(error)) return fail('ACTIVITY_IDENTITY_CONFLICT');
+
+    if (error instanceof UsageLimitExceededError) return fail('USAGE_LIMIT_EXCEEDED');
+    const code = error instanceof GoogleHealthError ? error.code : '';
+
+    if (error instanceof TerminalServiceAuthError || ['forbidden', 'expired', 'account_not_linked', 'missing_scope'].includes(code)) {
+      return fail('PERMISSION_MISSING');
+    }
+
+    if (error instanceof InvalidGoogleRecording || ['too_large', 'malformed', 'invalid_id'].includes(code)) {
+      return fail('INVALID_GOOGLE_HEALTH_RECORDING');
+    }
+
+    return increaseRetryCountForQueueItem(item, new Error(code || 'Google Health import failed.'), 1, undefined, 'GOOGLE_HEALTH_IMPORT_FAILED');
+  }
+}

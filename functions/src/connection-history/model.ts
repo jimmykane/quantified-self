@@ -22,7 +22,10 @@ export interface HistoryStep extends ConnectionHistoryStepStatus {
   capability: HistoryCapability;
   nextStartMs: number;
   page: number;
+  /** Provider cursor. Never project to the client or include in task names. */
+  pageToken?: string;
   routeAfterId?: string;
+  skippedSummaries?: number;
   hadUnavailableRoutes?: boolean;
   windowDays?: number;
   // Snapshot only on new runs: legacy partial admissions must retain their IDs.
@@ -64,7 +67,7 @@ export interface ConnectionHistoryRun {
     minimumStartMs: number; observedAtMs: number; permissionsRevision?: string;
   }>>;
   steps: HistoryStep[];
-  lastOperation?: { key: string; result: { count: number; nextStartMs: number; nextPage: number; routeAfterId?: string; childPaths: string[] } };
+  lastOperation?: { key: string; result: { count: number; nextStartMs: number; nextPage: number; nextPageToken?: string; routeAfterId?: string; childPaths: string[] } };
   leaseOwner?: string;
   leaseExpiresAt?: number;
 }

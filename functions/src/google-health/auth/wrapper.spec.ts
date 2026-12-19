@@ -8,7 +8,7 @@ import * as rollout from '../../../../shared/google-health';
 import * as oauth from '../../OAuth2';
 import * as access from '../../service-oauth-access';
 import { GoogleHealthGrantError } from './adapter';
-import { deauthorizeGoogleHealthAPI, getGoogleHealthAPIAuthRequestTokenRedirectURI, requestAndSetGoogleHealthAPIAccessToken } from './wrapper';
+import { addGoogleHealthAPIHistoryToQueue, deauthorizeGoogleHealthAPI, getGoogleHealthAPIAuthRequestTokenRedirectURI, requestAndSetGoogleHealthAPIAccessToken } from './wrapper';
 
 const origin = 'https://beta.quantified-self.io';
 const redirectUri = rollout.googleHealthRedirectUri(origin);
@@ -69,10 +69,29 @@ describe('Google Health callables', () => {
     await expect(complete.run(request({ code: 'code', state: 'short' }))).rejects.toThrow('response');
     expect(authorize).not.toHaveBeenCalled();
     expect(exchange).not.toHaveBeenCalled();
+    await expect(start.run(request({ importRecentHistory: true }))).rejects.toThrow('paused');
+    vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
+    await expect(start.run(request({ importRecentHistory: true, importHistoryRange: 'maximum' }))).rejects.toThrow('selection');
     await start.run(request({ uid: 'someone-else', importRecentHistory: true }));
-    expect(authorize).toHaveBeenCalledExactlyOnceWith('owner', service, redirectUri);
+    expect(authorize).toHaveBeenCalledExactlyOnceWith('owner', service, redirectUri, true, '30_days');
     await complete.run(request({ code: 'code', state }));
     expect(exchange).toHaveBeenCalledExactlyOnceWith('owner', service, redirectUri, 'code', state);
+  });
+
+  it('admits only a bounded activity range for the authenticated owner', async () => {
+    const access = enable();
+    const data = { startDate: '2026-03-01', endDate: '2026-03-30', background: true };
+    const manual = (input: typeof data & { uid?: string }) => addGoogleHealthAPIHistoryToQueue.run({ ...request(), data: input });
+    await expect(manual(data)).rejects.toThrow('paused');
+    vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
+    access.mockResolvedValueOnce(false);
+    await expect(manual(data)).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(manual({ ...data, uid: 'someone' })).rejects.toThrow('range');
+    await expect(manual({ ...data, endDate: '2026-03-31' })).rejects.toThrow('30 days');
+    const history = await import('../../connection-history/manual-activity');
+    const admit = vi.spyOn(history, 'startManualActivityHistory').mockRejectedValue(new Error('reservation'));
+    await expect(manual(data)).rejects.toThrow('reservation');
+    expect(admit).toHaveBeenCalledWith('owner', service, new Date('2026-03-01'), new Date('2026-03-30T23:59:59.999Z'));
   });
 
   it('returns actionable permission failures and redacts provider errors', async () => {

@@ -99,6 +99,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   parseGarminAPIActivityQueue: loadActivityImportDispatchers,
   parseSuuntoAppActivityQueue: loadActivityImportDispatchers,
   parseCOROSAPIWorkoutQueue: loadActivityImportDispatchers,
+  parseGoogleHealthAPIWorkoutQueue: loadActivityImportDispatchers,
   parseWahooAPIWorkoutQueue: loadActivityImportDispatchers,
   processActivitySyncTask:
     () => module.require('./tasks/activity-sync-worker') as FunctionModule,
@@ -219,6 +220,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   addCOROSAPIHistoryToQueue: () => module.require('./coros/history-to-queue') as FunctionModule,
   addSuuntoAppHistoryToQueue: () => module.require('./suunto/history-to-queue') as FunctionModule,
   addSuuntoAppRoutesToQueue: () => module.require('./suunto/route-sync') as FunctionModule,
+  addGoogleHealthAPIHistoryToQueue: loadGoogleHealthAuth,
   addWahooAPIHistoryToQueue: () => module.require('./wahoo/history-to-queue') as FunctionModule,
   generateDayWorkout: () => module.require('./assistant/day-workout-callable') as FunctionModule,
   assistantChat: () => module.require('./assistant/callable') as FunctionModule,

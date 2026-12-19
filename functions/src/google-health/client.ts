@@ -47,9 +47,17 @@ const pointSchema = z.object({
   }).optional(),
 });
 
+const cursor = z.string().max(4096);
+
 const pageSchema = z.object({
   dataPoints: z.array(pointSchema).max(25).default([]),
-  nextPageToken: z.string().default(''),
+  nextPageToken: cursor.default(''),
+});
+
+// Reconciliation returns the identifier under a different key and omits the recording source.
+const reconciledPage = pageSchema.extend({
+  dataPoints: z.array(z.object({ dataPointName: z.string(), exercise: exerciseSchema })
+    .transform(({ dataPointName, exercise }) => ({ name: dataPointName, exercise }))).max(25).default([]),
 });
 
 function point({ name, exercise, dataSource }: z.infer<typeof pointSchema>, owner: string) {
@@ -143,7 +151,15 @@ export class GoogleHealthClient {
     return healthUserId;
   }
 
-  async listExercises(owner: string, startDay: string, endDay: string, pageToken?: string) {
+  listExercises(owner: string, startDay: string, endDay: string, pageToken?: string) {
+    return this.exercisePage(owner, startDay, endDay, false, pageToken);
+  }
+
+  reconcileExercises(owner: string, startDay: string, endDay: string, pageToken?: string) {
+    return this.exercisePage(owner, startDay, endDay, true, pageToken);
+  }
+
+  private async exercisePage(owner: string, startDay: string, endDay: string, reconcile: boolean, pageToken?: string) {
     if (![startDay, endDay].every(day => /^\d{4}-\d{2}-\d{2}$/.test(day)) || startDay >= endDay) {
       throw new RangeError('Expected an increasing civil date window');
     }
@@ -155,8 +171,13 @@ export class GoogleHealthClient {
       pageSize: '25',
     });
 
-    if (pageToken) query.set('pageToken', pageToken);
-    const { dataPoints, nextPageToken } = await this.json(EXERCISES + '?' + query, pageSchema);
+    if (pageToken) query.set('pageToken', cursor.parse(pageToken));
+
+    const { dataPoints, nextPageToken } = reconcile
+      ? await this.json(EXERCISES + ':reconcile?' + query, reconciledPage)
+      : await this.json(EXERCISES + '?' + query, pageSchema);
+
+    if (nextPageToken && nextPageToken === pageToken) throw new GoogleHealthError('malformed');
 
     return { points: dataPoints.map(value => point(value, owner)), nextPageToken };
   }

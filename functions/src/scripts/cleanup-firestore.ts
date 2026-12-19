@@ -1,7 +1,7 @@
 import * as admin from 'firebase-admin';
 const logger = console;
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
+import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { deauthorizeServiceForUser } from '../OAuth2';
 import * as readline from 'readline';
 import { GARMIN_API_TOKENS_COLLECTION_NAME, GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../garmin/constants';
@@ -31,6 +31,7 @@ const COLLECTION_GROUPS = [
     "COROSAPIAccessTokens",
     WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME,
     GOOGLE_HEALTH_TOKENS,
+    GOOGLE_HEALTH_WORKOUT_QUEUE,
     GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME,
     "suuntoAppWorkoutQueue",
     "COROSAPIWorkoutQueue",

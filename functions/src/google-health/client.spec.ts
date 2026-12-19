@@ -39,6 +39,17 @@ describe('Google Health v4 reads', () => {
     expect(JSON.stringify(api)).not.toContain('test-secret');
   });
 
+  it('validates reconciled identities and rejects non-advancing cursors', async () => {
+    const row = { dataPointName: 'users/123/dataTypes/exercise/dataPoints/' + id, exercise: { exerciseType: 'RUNNING' } };
+    const fetch = vi.fn().mockImplementation(async () => Response.json({ dataPoints: [row], nextPageToken: 'next' }));
+    vi.stubGlobal('fetch', fetch);
+    const first = await client().reconcileExercises('123', ...interval);
+    expect(first.points[0]).toMatchObject({ id, exercise: row.exercise });
+    expect(fetch.mock.calls[0][0]).toContain('/dataPoints:reconcile?');
+    await expect(client().reconcileExercises('other', ...interval)).rejects.toMatchObject({ code: 'invalid_id' });
+    await expect(client().reconcileExercises('123', ...interval, first.nextPageToken)).rejects.toMatchObject({ code: 'malformed' });
+  });
+
   it('requests exactly the two raw media variants', async () => {
     const fetch = vi.fn().mockImplementation(async () => media());
     vi.stubGlobal('fetch', fetch);

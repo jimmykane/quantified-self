@@ -145,6 +145,15 @@ describe.each(['original.fit', `sources/${'a'.repeat(64)}/original.fit`])('Stora
         await assertFails(storageForUser(otherUserId).ref(filePath).getMetadata());
     });
 
+    it('keeps Google originals owner-only even if the corresponding event becomes public', async () => {
+        const path = `users/${userId}/private-workouts/${eventId}/sources/hash/original.tcx`;
+        await seedEventPrivacy('public');
+        await seedFile(path, 'public');
+        await assertFails(storageForUser().ref(path).getMetadata());
+        await assertFails(storageForUser(otherUserId).ref(path).getMetadata());
+        await assertSucceeds(storageForUser(userId).ref(path).getMetadata());
+    });
+
     it('does not allow public reads outside the event source-file path', async () => {
         await seedFile(otherFilePath, 'public');
 

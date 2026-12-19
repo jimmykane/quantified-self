@@ -2220,6 +2220,26 @@ describe('Firestore Security Rules', () => {
                 }));
             });
 
+            it('keeps private recordings and their activities owner-only even with a stale public flag', async () => {
+                const event = `users/${userId}/events/${eventId}`;
+                const activity = `users/${userId}/activities/private`;
+                await testEnv.withSecurityRulesDisabled(async context => {
+                    await context.firestore().doc(event).set({ privacy: 'public', privateWorkout: true });
+                    await context.firestore().doc(activity).set({ eventID: eventId, privateWorkout: true });
+                });
+
+                for (const db of [testEnv.unauthenticatedContext().firestore(), testEnv.authenticatedContext('other').firestore()]) {
+                    await assertFails(db.doc(event).get());
+                    await assertFails(db.doc(activity).get());
+                }
+
+                const owner = testEnv.authenticatedContext(userId).firestore();
+                await assertSucceeds(owner.doc(event).get());
+                await assertSucceeds(owner.doc(activity).get());
+                await assertFails(owner.doc(event).update({ privateWorkout: false }));
+                await assertFails(owner.doc(activity).update({ privateWorkout: false }));
+            });
+
             it('should allow unauthenticated read of public event', async () => {
                 const db = testEnv.unauthenticatedContext().firestore();
                 await testEnv.withSecurityRulesDisabled(async (context) => {

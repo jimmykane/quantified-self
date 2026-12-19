@@ -44,6 +44,7 @@ export const EMULATOR_SUITES = {
     'src/email/outbox-delivery.emulator.spec.ts',
     'src/connection-history/monitoring.emulator.spec.ts',
     'src/connection-history/manual-activity.emulator.spec.ts',
+    'src/google-health/ingestion.emulator.spec.ts',
     'src/garmin/health-backfill-cutoffs.emulator.spec.ts',
     'src/web-push/retention.emulator.spec.ts',
     'src/web-push/activity.emulator.spec.ts',

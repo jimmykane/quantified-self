@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
 import {
   EventWriteSkippedForDeletedUserError,
   generateEventID,
@@ -274,6 +275,13 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
         { merge: true },
       );
       return legacyReservation.eventID;
+    }
+
+    // Google lists all recording sources. A second ID at the same start can be another
+    // copy of the same workout. Keep the existing reservation even during concurrent imports.
+    if (request.serviceName === ServiceNames.GoogleHealthAPI
+      && (metadataSnapshot.exists || hasReservedProviderIdentity(providerIdentities))) {
+      throw new ActivityIdentityConflictError();
     }
 
     if (metadataSnapshot.exists) {

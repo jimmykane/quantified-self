@@ -10,6 +10,7 @@ import { AppAuthService } from '../../../authentication/app.auth.service';
 import { AppAnalyticsService } from '../../../services/app.analytics.service';
 import { AppEventService } from '../../../services/app.event.service';
 import { AppFileService } from '../../../services/app.file.service';
+import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppUserService } from '../../../services/app.user.service';
 import { AppWindowService } from '../../../services/app.window.service';
 import { LoggerService } from '../../../services/logger.service';
@@ -41,6 +42,7 @@ describe('ServicesGoogleHealthComponent', () => {
         },
         { provide: AppWindowService, useValue: { windowRef: { location: { href: '' } } } },
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: AppHapticsService, useValue: { selection: vi.fn(), success: vi.fn(), error: vi.fn() } },
         { provide: Router, useValue: { navigate } },
         { provide: AppAnalyticsService, useValue: { logEvent: vi.fn() } },
         { provide: LoggerService, useValue: { error: vi.fn() } },
@@ -67,9 +69,70 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(component.importRecentHistory).toBe(false);
   });
 
+  it.each(['connected', 'disconnected'])('offers bounded imports only in the enabled %s state', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const connected = connectionState === 'connected';
+    const rendered = (selector: string) => !!fixture.nativeElement.querySelector(selector);
+    expect(component.importHistoryRange).toBe('30_days');
+    expect(component.importRecentHistory).toBe(false);
+    expect(rendered('app-connection-history-option')).toBe(!connected);
+    expect(rendered('app-connection-history-status')).toBe(connected);
+    expect(rendered('app-history-import-form')).toBe(connected);
+  });
+
   it('rejects a declined consent without sending a code', async () => {
     await expect(component.requestAndSetToken(convertToParamMap({ error: 'access_denied', state: 's' }))).rejects.toThrow();
     expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['disconnected', false],
+    ['connected', true],
+  ] as const)('shows a cancellation message and preserves the %s connection', async (connectionState, connected) => {
+    metadata.mockReturnValue(of({ connectionState }));
+    TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
+      serviceName: name, connect: '1', state: 'synthetic-state', error: 'access_denied',
+    });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['services'], {
+      queryParams: { serviceName: name }, queryParamsHandling: '', replaceUrl: true,
+    }));
+    expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledExactlyOnceWith(
+      'Authorization for Google Health was cancelled. You can try again.', undefined, { duration: 10000 },
+    );
+    expect(exchange).not.toHaveBeenCalled();
+    expect(TestBed.inject(LoggerService).error).not.toHaveBeenCalled();
+    expect(TestBed.inject(AppAnalyticsService).logEvent).not.toHaveBeenCalled();
+    expect(TestBed.inject(AppHapticsService).error).toHaveBeenCalledOnce();
+    expect(TestBed.inject(AppHapticsService).success).not.toHaveBeenCalled();
+    expect(component.isConnectedToService()).toBe(connected);
+    expect(component.isConnecting).toBe(false);
+  });
+
+  it('preserves error handling for another OAuth callback failure', async () => {
+    TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
+      serviceName: name, state: 'synthetic-state', error: 'server_error',
+    });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['services'], {
+      queryParams: { serviceName: name }, queryParamsHandling: '', replaceUrl: true,
+    }));
+    expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledExactlyOnceWith(
+      'Could not connect due to Google Health authorization was not completed.', undefined, { duration: 10000 },
+    );
+    expect(exchange).not.toHaveBeenCalled();
+    expect(TestBed.inject(LoggerService).error).toHaveBeenCalledOnce();
+    expect(TestBed.inject(AppHapticsService).error).toHaveBeenCalledOnce();
+    expect(component.isConnectedToService()).toBe(false);
+    expect(component.isConnecting).toBe(false);
   });
 
   it.each([

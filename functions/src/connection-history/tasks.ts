@@ -1,3 +1,5 @@
+import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
+import { GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { getExpireAtTimestamp, TTL_CONFIG } from '../shared/ttl-config';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -103,6 +105,9 @@ export async function observeHistoryChildren(paths: string[], runId?: string, ex
   if (liveFailure && !verifiedFailures) return 'failed';
   if (settled.some(row => {
     const data = row.data();
+
+    if (row.ref.parent.id === GOOGLE_HEALTH_WORKOUT_QUEUE && data?.resultStatus === 'skipped'
+      && ['google_summary_only', 'cross_provider_duplicate'].includes(data.skippedReason)) return false;
     // A verified provider copy or returning QS upload already satisfies this workout import.
     // Other skips still stop the scope when authorization or its connection changed.
     if ([SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME, COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME,
@@ -115,7 +120,12 @@ export async function observeHistoryChildren(paths: string[], runId?: string, ex
     if (data?.resultStatus === 'failed') return false;
     return data?.skippedReason || (data?.resultStatus && data.resultStatus !== 'success');
   })) return missing.length || liveFailure ? 'failed' : 'skipped';
-  if (missing.length || liveFailure) return {
+
+  const summaries = settled.filter(row => row.ref.parent.id === GOOGLE_HEALTH_WORKOUT_QUEUE
+    && row.data()?.resultStatus === 'skipped' && row.data()?.skippedReason === 'google_summary_only').length;
+
+  if (missing.length || liveFailure || summaries) return {
+    skippedSummaries: summaries,
     failedPaths: [...missing, ...liveFailures].map(row => row.ref.path),
     ...(allowPending ? { pendingPaths: pending.map(row => row.ref.path),
       retryingCount: pending.filter(row => Number(row.data()?.retryCount) > 0).length } : {}),
@@ -137,8 +147,11 @@ export function classifyHistoryFailure(error: unknown) {
   if (error instanceof HistoryUnavailableError) return { kind: 'skip' as const, message: error.message };
   if (error instanceof HistorySkippedError) return { kind: 'skip' as const, message: error.message, nextAllowedAtMs: error.nextAllowedAtMs };
   if (error instanceof HistoryLifecycleChangedError) return { kind: 'skip' as const, message: 'This connection changed. Connect again to import the selected history.' };
-  const detail = error as { code?: string; statusCode?: number; retryAt?: number; details?: { retryAfterSeconds?: number; retryAt?: number }; response?: { headers?: Record<string, string> } };
-  if ((error instanceof Error && /missing required .*permissions|connected .* token is required/i.test(error.message)) || ['permission-denied', 'unauthenticated'].includes(detail?.code || '') || [401, 403].includes(detail?.statusCode || 0)) {
+  // SAFETY: only optional status and retry hints are read. Unknown failures use the bounded retry policy.
+  const detail = error as { code?: string; statusCode?: number; status?: number; retryAt?: number; details?: { retryAfterSeconds?: number; retryAt?: number }; response?: { headers?: Record<string, string> } };
+
+  if ((error instanceof Error && /missing required .*permissions|connected .* token is required/i.test(error.message)) || ['permission-denied', 'unauthenticated'].includes(detail?.code || '') || [401, 403].includes(detail?.statusCode ?? detail?.status ?? 0)
+    || ['expired', 'account_not_linked', 'missing_scope', 'forbidden'].includes(detail?.code ?? '')) {
     return { kind: 'skip' as const, message: 'Permission is missing or authorization expired. Reconnect to enable this history.' };
   }
   const retryHeader = detail?.response?.headers?.['retry-after'];
@@ -170,7 +183,10 @@ async function saveRun(run: ConnectionHistoryRun, owner: string): Promise<{ run:
       }
       checkpoint.processed = true;
     }
-    const sleepRef = checkpoint.serviceName === ServiceNames.WahooAPI ? null : db.doc(`users/${checkpoint.userID}/sleepSyncState/${historySleepProvider(checkpoint.serviceName)}`);
+
+    const sleepRef = checkpoint.steps.some(step => step.capability.cooldownGroup === 'sleep')
+      ? db.doc(`users/${checkpoint.userID}/sleepSyncState/${historySleepProvider(checkpoint.serviceName)}`) : null;
+
     const sleep = currentConnection && checkpoint.processed && sleepRef ? await tx.get(sleepRef) : null;
     checkpoint.failed = checkpoint.steps.some(step => step.status === 'failed');
     checkpoint.revision++; checkpoint.updatedAtMs = Date.now(); delete checkpoint.leaseOwner; delete checkpoint.leaseExpiresAt;
@@ -333,6 +349,11 @@ export const retryConnectionHistoryImport = onCall({ region, cors: ALLOWED_CORS_
     const ref = refFor(request.data.runId); const snapshot = await tx.get(ref);
     const run = snapshot.data() as ConnectionHistoryRun | undefined;
     if (!run || run.userID !== request.auth!.uid) throw new HttpsError('not-found', 'History import not found.');
+
+    if (run.serviceName === ServiceNames.GoogleHealthAPI && !GOOGLE_HEALTH_IMPORT_ENABLED) {
+      throw new HttpsError('failed-precondition', 'Google Health imports are paused.');
+    }
+
     try { await assertHistoryConnectionCurrent(run, tx); }
     catch { throw new HttpsError('failed-precondition', 'Reconnect before importing history.'); }
     if (!run.processed) return;
