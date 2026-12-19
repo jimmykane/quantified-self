@@ -570,6 +570,9 @@ test('independent jobs retain every validation and Rules check without weakening
     'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint', 'lint:anti-slop'];
   const runs = shared.jobs.unit_tests.steps.flatMap(step => step.run?.split('\n').map(line => line.trim()) ?? []);
   for (const command of validationCommands) assert.ok(runs.includes(`npm run ${command}`), command);
+  assert.ok(runs.includes('node tools/workflow-eval/gate.mjs ci'));
+  const evidenceGate = shared.jobs.unit_tests.steps.find(step => step.name === 'Require workflow evaluation evidence for guidance changes');
+  assert.equal(evidenceGate.env.GH_TOKEN, '${{ secrets.GITHUB_TOKEN }}');
   assert.ok(runs.includes('npm --prefix tools/quantified-self-plugin test'));
   assert.ok(runs.includes('git diff --exit-code'));
   const credentials = shared.jobs.unit_tests.steps.find(step => step.uses?.startsWith('gitleaks/gitleaks-action@'));
