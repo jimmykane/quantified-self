@@ -9,7 +9,7 @@ import {
     ActivityParsingOptions,
 } from '@sports-alliance/sports-lib';
 
-import { createParsingOptions } from '../../../shared/parsing-options';
+import { originalParsingOptions } from '../../../shared/parsing-options';
 
 export interface JsonParserFailures {
     primary: unknown;
@@ -34,7 +34,7 @@ export function getActivityFileBaseExtension(extensionOrPath: string): string {
 export async function parseActivityFilePayload(
     payload: Buffer,
     extensionOrPath: string,
-    options: ActivityParsingOptions = createParsingOptions(),
+    options: ActivityParsingOptions = originalParsingOptions(extensionOrPath),
     onJsonParsersFailed?: (failures: JsonParserFailures) => void,
 ): Promise<EventInterface> {
     const baseExtension = getActivityFileBaseExtension(extensionOrPath);

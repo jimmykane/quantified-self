@@ -3,6 +3,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { GARMIN_API_TOKENS_COLLECTION_NAME, GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../garmin/constants';
 import { SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME, SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME } from '../suunto/constants';
 import { COROSAPI_ACCESS_TOKENS_COLLECTION_NAME, COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME } from '../coros/constants';
+import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME, WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../wahoo/constants';
 import { isUserDeletionTombstoneActive } from '../shared/user-deletion-guard';
 import { PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
@@ -11,11 +12,12 @@ const SOURCES = [
   { service: ServiceNames.GarminAPI, provider: 'garmin', queue: GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME, root: GARMIN_API_TOKENS_COLLECTION_NAME, identity: 'userID' },
   { service: ServiceNames.SuuntoApp, provider: 'suunto', queue: SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME, root: SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME, identity: 'userName' },
   { service: ServiceNames.COROSAPI, provider: 'coros', queue: COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME, root: COROSAPI_ACCESS_TOKENS_COLLECTION_NAME, identity: 'openId' },
+  { service: ServiceNames.GoogleHealthAPI, provider: 'google_health', queue: GOOGLE_HEALTH_WORKOUT_QUEUE, root: GOOGLE_HEALTH_TOKENS, identity: 'googleHealthAccountKey' },
   { service: ServiceNames.WahooAPI, provider: 'wahoo', queue: WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME, root: WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME, identity: 'wahooUserID' },
 ] as const;
 export const IMPORT_PROBE_LIMIT = 20;
 const PROBE_TIMEOUT_MS = 5_000;
-const QUEUE_FIELDS = ['processed', 'retryCount', 'dateCreated', 'dispatchedToCloudTask', 'firebaseUserID', 'userID', 'userName', 'openId', 'wahooUserID', 'resultStatus', 'processingLeaseExpiresAt'];
+const QUEUE_FIELDS = ['processed', 'retryCount', 'dateCreated', 'dispatchedToCloudTask', 'firebaseUserID', 'userID', 'userName', 'openId', 'wahooUserID', 'googleHealthAccountKey', 'resultStatus', 'processingLeaseExpiresAt'];
 export type ImportAttemptOutcome = 'acknowledged' | 'already_processed' | 'already_dead_lettered' | 'cleanup_removed' | 'stale' | 'deferred' | 'token_refresh_deferred' | 'dead_lettered' | 'retry' | 'failed';
 
 function emit(provider: string, event: string, fields: Record<string, number | boolean | string> = {}): void {

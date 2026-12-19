@@ -155,6 +155,21 @@ describe('HistoryImportFormComponent', () => {
         fixture.detectChanges();
     });
 
+    it('defaults Google Health to 30 days and rejects longer custom ranges', async () => {
+        const google = TestBed.createComponent(HistoryImportFormComponent);
+        const form = google.componentInstance;
+        form.serviceName = ServiceNames.GoogleHealthAPI;
+        google.detectChanges();
+        await google.whenStable();
+        expect(form.selectedHistoryRange).toBe('30_days');
+        expect(form.historyRangeOptions.map(option => option.value)).toEqual(['30_days']);
+        form.formGroup.enable();
+        form.formGroup.patchValue({ startDate: new Date(2026, 2, 1), endDate: new Date(2026, 2, 31) });
+        expect(form.formGroup.hasError('googleHistoryTooLong')).toBe(true);
+        form.formGroup.patchValue({ endDate: new Date(2026, 2, 30) });
+        expect(form.formGroup.hasError('googleHistoryTooLong')).toBe(false);
+    });
+
     it('renders provider presets, applies local dates, and clears confirmation after a range change', async () => {
         await fixture.whenStable();
         fixture.detectChanges();

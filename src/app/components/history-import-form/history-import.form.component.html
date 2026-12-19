@@ -186,6 +186,9 @@
     </mat-form-field>
   </div>
   }
+  @if (formGroup.hasError('googleHistoryTooLong')) {
+    <mat-error role="alert">Select at most 30 calendar days per Google Health import.</mat-error>
+  }
   <div class="history-range-review" role="status" aria-live="polite">
     @if (usesAllAvailableHistory) {
     <p><strong>Selected range:</strong> All available history through

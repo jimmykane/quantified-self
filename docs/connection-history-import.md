@@ -9,6 +9,7 @@ Guided Analyze setup preselects one year for Garmin, Suunto and Wahoo and the th
 | Garmin | 30 days, 90 days, 1 year, 2 years, maximum | Latest rolling 5 years |
 | Suunto | 30 days, 90 days, 1 year, 2 years, maximum | All history the provider makes available |
 | COROS | 30 days, 60 days, maximum | Latest rolling 3 months |
+| Google Health (gated web pilot) | 30 days, unchecked by default | Manual imports allow up to 30 inclusive calendar days per request |
 | Wahoo | 30 days, 90 days, 1 year, 2 years, maximum | All eligible retained FIT-backed workouts |
 
 The app sends the selected preset explicitly, including `maximum` when the user leaves the default unchanged. The 30-day range contains the connection day and preceding 29 UTC calendar dates. Longer fixed-day ranges follow the same inclusive rule; calendar-year and provider-maximum choices preserve calendar boundaries. Every range ends at successful connection time with whole-second precision. The coordinator never continues earlier than the selected boundary, and there is no existing-user rollout. For new Suunto requests that explicitly include routes, the entire saved route library is imported independently of this date range. Outbound delivery settings remain separate.
@@ -21,7 +22,7 @@ Dashboard setup actions read durable service state on every visit. The empty-act
 
 The authenticated header lazily loads a compact icon action with an accessible status such as **Importing history**. Its Material panel (bottom
 sheet on phones) and the signed-in owner's Dashboard render the same `HistoryImportCardsComponent`. The root
-`HistoryImportProgressService` subscribes once per authenticated session to the four existing owner-readable
+`HistoryImportProgressService` subscribes once per authenticated session to the enabled providers’ owner-readable
 `users/{uid}/meta/{service}` documents. It consumes only `connectionHistoryImport`; Connections and older prompt
 readers retain their existing contracts. There are no private run/queue/token reads, new callable, polling loop or write.
 
@@ -191,6 +192,14 @@ Runs bind the exact provider account, token document, credential generation, and
 Only server code reads runs, receipts, cursors, and leases. Client metadata contains opaque ID, selected range preset, resolved dates, bounded per-type outcomes, counts, safe explanations, and retry availability. The authenticated, App Check-protected `retryConnectionHistoryImport` callable is required because it resumes privileged provider/ingestion work. Browser writes to runs or progress are denied, including admin browsers.
 
 ## Shared operations
+
+### Google Health manual and connection-time history
+
+[Google Health](google-health-validation.md#private-workout-history) uses the activity step only.
+`addGoogleHealthAPIHistoryToQueue` accepts a background request from the signed-in Pro owner.
+The calendar date labels survive local time-zone changes. The private run retains the provider cursor.
+A finished step reports summaries skipped without samples. Its count covers queued items, including skips.
+A new manual run can request the same exercise again. Replaying a page in the same run keeps the existing revision.
 
 ### Manual activity imports: Garmin, Suunto, COROS and Wahoo
 

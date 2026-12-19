@@ -1,4 +1,10 @@
+import { isPrivateWorkoutPath } from './private-workout';
 import { ActivityParsingOptions } from '@sports-alliance/sports-lib';
+
+/** Google TCX files can omit position samples even for an outdoor recording. */
+export function originalParsingOptions(path: string, streamTypes?: string[]): ActivityParsingOptions {
+  return createParsingOptions(isPrivateWorkoutPath(path) ? { tcx: { inferIndoorWithoutPosition: false } } : {}, streamTypes);
+}
 
 export interface RouteParsingStreamOptionsInput {
   smooth?: {

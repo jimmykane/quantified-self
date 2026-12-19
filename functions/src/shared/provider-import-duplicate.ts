@@ -15,6 +15,20 @@ function finiteStat(activity: ActivityIdentityLike, type: string): number | null
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/** A TCX copy must match the complete recorded interval, sport and both measured totals. */
+export function isExactRecordingCopy(saved: ActivityIdentityLike, incoming: ActivityIdentityLike): boolean {
+  const source = readActivitySourceIdentity(saved.sourceIdentity, saved.getID?.());
+  const interval = getActivitySourceWindow(incoming);
+
+  return !!source && !!interval && source.importedType === incoming.type
+    && interval.startMs === source.startMs && interval.endMs === source.endMs && source.endMs > source.startMs
+    && ['Duration', 'Distance'].every(stat => {
+      const value = finiteStat(saved, stat);
+
+      return value !== null && value > 0 && value === finiteStat(incoming, stat);
+    });
+}
+
 /** Candidate only: callers must verify a single completed, owner-scoped FIT from another provider. */
 export function isCrossProviderRunCopy(saved: ActivityIdentityLike, incoming: ActivityIdentityLike): boolean {
   const source = readActivitySourceIdentity(saved.sourceIdentity, saved.getID?.());

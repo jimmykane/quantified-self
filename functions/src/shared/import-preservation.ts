@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type * as admin from 'firebase-admin';
 import { ServiceNames, type EventInterface } from '@sports-alliance/sports-lib';
 import { getActivityCreatorNameCarryover } from '../../../shared/activity-creator-name';
@@ -10,12 +11,15 @@ import { ActivityIdentityConflictError, isActivityIdentityConflict, POSSIBLE_DUP
 import { readProviderSummaryStart, type ProviderWorkoutConflictSource } from './provider-summary-conflict';
 import { isSameProviderRecording, providerRecordingService } from './provider-recording-identity';
 import { retainedSourceReferences, retainedSourceRevision } from './retained-activity-source';
-import { isCrossProviderRunCopy, isGarminActivityCopy, ProviderImportDuplicateError } from './provider-import-duplicate';
+import { isPrivateWorkout, privateWorkoutPrefix } from '../../../shared/private-workout';
+import { isExactRecordingCopy, isCrossProviderRunCopy, isGarminActivityCopy, ProviderImportDuplicateError } from './provider-import-duplicate';
 import { prepareTrainingLoadMetadata } from '../training-load/training-load-metadata';
 import { EventWriteSkippedForDeletedEventError, type PreparedTrainingLoadWrite } from '../training-load/training-load-source-write';
 import type { TrainingLoadMetadata } from '../../../shared/training-load-policy';
 import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscentCorrection, applyCorrectedEventAscent, isTerrainAscentActivity, readAscentCorrection,
   type AscentCorrectedActivity } from '../../../shared/activity-ascent';
+
+const sampleCounts = z.record(z.string(), z.int().nonnegative());
 
 export const IMPORTED_EVENT_EDIT_FIELDS = ['name', 'description', 'privacy', 'notes', 'rpe', 'feeling'] as const;
 
@@ -24,6 +28,11 @@ export function preserveImportedEventEdits(incoming: admin.firestore.DocumentDat
   const result = preserveEventTagsOnRewrite(incoming, existing);
   for (const field of IMPORTED_EVENT_EDIT_FIELDS) {
     if (existing && Object.prototype.hasOwnProperty.call(existing, field)) result[field] = existing[field];
+  }
+
+  if (isPrivateWorkout(incoming) || (existing && isPrivateWorkout(existing))) {
+    result.privateWorkout = true;
+    result.privacy = 'private';
   }
   if (existing && (incoming.stats || existing.stats)) {
     const stats = { ...incoming.stats };
@@ -199,6 +208,46 @@ async function prepareImportedActivityIdentities(
       await transaction.get(db.doc(`users/${uid}/events/${eventId}/metaData/${name}`)));
     return provenance.get(name)!;
   };
+
+  const privateSource = isPrivateWorkout(parent.data() ?? {});
+  const google = service === ServiceNames.GoogleHealthAPI;
+
+  if (parent.exists && (google || privateSource)) {
+    if (google && privateSource && verifiedProvider) {
+      // Do not replace a previously richer export after scope changes.
+      const incoming = sampleCounts.safeParse(providerMetadata?.samples);
+      const saved = sampleCounts.safeParse(provider?.data()?.samples ?? {});
+
+      if (!incoming.success || !saved.success || Object.entries(saved.data).some(([channel, count]) =>
+        (incoming.data[channel] ?? 0) < count)) throw new ActivityIdentityConflictError();
+    } else {
+      const privateCopy = privateSource && original?.path?.startsWith(privateWorkoutPrefix(uid, eventId)) && original.path.endsWith('.tcx');
+
+      // SAFETY: Sports Lib uses void for a missing stat. The copy matcher treats absent values as inconclusive.
+      const candidate = event.getActivities()[0] as ActivityIdentityLike;
+
+      if (google !== privateSource && providerMetadata && isSameProviderRecording(providerMetadata, providerMetadata)
+        && !firstImport && !provider?.exists && !metadata.data()?.sourceWritePending && !parent.data()?.benchmarkSourceWritePending
+        && !parent.data()?.isMerge && (canCheckCopy || privateCopy) && documents.length === 1 && event.getActivities().length === 1
+        && isExactRecordingCopy(savedActivityIdentity(documents[0]), candidate)) {
+        const candidates = privateCopy ? [ServiceNames.GoogleHealthAPI]
+          : [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI];
+
+        const retained = (await Promise.all(candidates.map(async name => ({ name, doc: await readProvenance(name) }))))
+          .filter(source => source.doc.exists);
+
+        const source = retained[0];
+        const data = source?.doc.data();
+
+        if (retained.length === 1 && isSameProviderRecording(data, { ...data, serviceName: source.name })
+          && (source.name !== ServiceNames.GarminAPI || String(data?.serviceActivityFileType).toLowerCase() === 'fit')) {
+          throw new ProviderImportDuplicateError(eventId);
+        }
+      }
+
+      throw new ActivityIdentityConflictError();
+    }
+  }
   if (canCheckCopy && service === ServiceNames.SuuntoApp
     && isGarminActivityCopy(savedActivityIdentity(documents[0]), event.getActivities()[0] as ActivityIdentityLike)) {
     // Only likely duplicates incur this one extra, owner-scoped provenance read.

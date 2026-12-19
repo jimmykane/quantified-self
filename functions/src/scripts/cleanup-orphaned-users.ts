@@ -1,6 +1,6 @@
 import * as admin from 'firebase-admin';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
+import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { deauthorizeServiceForUser } from '../OAuth2';
 import * as readline from 'readline';
 import { GARMIN_API_TOKENS_COLLECTION_NAME, GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../garmin/constants';
@@ -144,6 +144,7 @@ async function cleanupUser(uid: string, dryRun: boolean) {
         SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME,
         COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME,
         WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME,
+        GOOGLE_HEALTH_WORKOUT_QUEUE,
         'failed_jobs',
     ];
 

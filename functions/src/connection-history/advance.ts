@@ -3,10 +3,10 @@ import { MAX_ISOLATED_HISTORY_FAILURES, MAX_HISTORY_ADMISSION_CHILDREN, MAX_OUTS
   allowsPendingActivityHistory, historyOperationKey, type ConnectionHistoryRun, type HistoryStep } from './model';
 
 export type HistoryChildObservation = 'pending' | 'processed' | 'unavailable' | 'failed' | 'skipped' | 'authorization' | 'mixed'
-  | { failedPaths: string[]; hadUnavailableRoutes?: boolean; pendingPaths?: string[]; retryingCount?: number };
+  | { failedPaths: string[]; skippedSummaries?: number; hadUnavailableRoutes?: boolean; pendingPaths?: string[]; retryingCount?: number };
 
 export interface HistoryAdvanceDependencies {
-  execute(step: HistoryStep): Promise<{ count: number; nextStartMs: number; nextPage: number; routeAfterId?: string; childPaths: string[] }>;
+  execute(step: HistoryStep): Promise<{ count: number; nextStartMs: number; nextPage: number; nextPageToken?: string; routeAfterId?: string; childPaths: string[] }>;
   observe(paths: string[], allowPending?: boolean): Promise<HistoryChildObservation>;
   classify(error: unknown): { kind: 'split' | 'skip' | 'retry' | 'wait'; message: string; nextAllowedAtMs?: number; retryAt?: number };
 }
@@ -17,7 +17,10 @@ function finishHistoryStep(step: HistoryStep): void {
     step.message = `History scan finished. ${step.failedChildPaths.length} record${step.failedChildPaths.length === 1 ? '' : 's'} failed. Retry failed imports to recover only those records.`;
   } else {
     step.status = step.capability.completion === 'requested' ? 'requested' : 'processed';
-    delete step.message;
+
+    if (step.skippedSummaries) {
+      step.message = `Skipped ${step.skippedSummaries} summary-only workout${step.skippedSummaries === 1 ? '' : 's'} without recorded samples.`;
+    } else delete step.message;
   }
 }
 export function retainedFailureCount(run: ConnectionHistoryRun, additionalPaths: string[] = []): number {
@@ -58,6 +61,8 @@ export async function advanceHistoryRun(run: ConnectionHistoryRun, deps: History
           observed = 'failed'; failureLimitReached = true;
         } else {
           step.failedChildPaths = failedPaths;
+
+          if (observed.skippedSummaries) step.skippedSummaries = (step.skippedSummaries ?? 0) + observed.skippedSummaries;
           if (observed.hadUnavailableRoutes) step.hadUnavailableRoutes = true;
           pendingPaths = independentActivities ? [...new Set(observed.pendingPaths ?? [])] : [];
           retryingChildren = observed.retryingCount ?? 0;
@@ -108,6 +113,9 @@ export async function advanceHistoryRun(run: ConnectionHistoryRun, deps: History
       step.status = 'requesting';
       const result = await deps.execute(step);
       step.count += result.count; step.nextStartMs = result.nextStartMs; step.page = result.nextPage;
+
+      if (result.nextPageToken) step.pageToken = result.nextPageToken;
+      else delete step.pageToken;
       if (result.routeAfterId !== undefined) step.routeAfterId = result.routeAfterId;
       step.retryCount = 0; delete step.message;
       step.childPaths = [...new Set([...step.childPaths, ...result.childPaths])];

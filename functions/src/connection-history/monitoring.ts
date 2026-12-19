@@ -1,13 +1,14 @@
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 
-export const HISTORY_PROVIDERS = ['garmin', 'suunto', 'coros', 'wahoo'] as const;
+export const HISTORY_PROVIDERS = ['garmin', 'suunto', 'coros', 'wahoo', 'google_health'] as const;
 export type HistoryProvider = typeof HISTORY_PROVIDERS[number] | 'unknown';
 export function historyMonitoringProvider(service: unknown): HistoryProvider {
   switch (service) {
     case ServiceNames.GarminAPI: return 'garmin';
     case ServiceNames.SuuntoApp: return 'suunto';
     case ServiceNames.COROSAPI: return 'coros';
+    case ServiceNames.GoogleHealthAPI: return 'google_health';
     case ServiceNames.WahooAPI: return 'wahoo';
     default: return 'unknown';
   }

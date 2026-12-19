@@ -166,7 +166,7 @@ describe('getQueueStats Cloud Function', () => {
 
     it('counts provider retries 10-19 as pending and includes them in every retry histogram', async () => {
         const fallback = mockCollection.getMockImplementation()!;
-        const ingestionCollections = ['garminAPIActivityQueue', 'suuntoAppWorkoutQueue', 'COROSAPIWorkoutQueue', 'wahooAPIWorkoutQueue'];
+        const ingestionCollections = ['garminAPIActivityQueue', 'suuntoAppWorkoutQueue', 'COROSAPIWorkoutQueue', 'wahooAPIWorkoutQueue', 'googleHealthAPIWorkoutQueue'];
         const providerCollections = [...ingestionCollections, 'activitySyncQueue', 'routeDeliverySyncQueue', 'routeSyncQueue', 'sleepSyncQueue'];
         const boundaryRows = [0, 3, 4, 7, 8, 9, 10, 19, 20].map(retryCount => ({ processed: false, retryCount }));
         const rows = [...boundaryRows, { processed: true, retryCount: 10, resultStatus: 'success' }];
@@ -202,12 +202,13 @@ describe('getQueueStats Cloud Function', () => {
         });
 
         const result = await getQueueStats(request);
-        expect(result.pending).toBe(32);
-        expect(result.stuck).toBe(4);
+        expect(result.pending).toBe(40);
+        expect(result.stuck).toBe(5);
         for (const provider of result.providers) {
             expect(provider).toMatchObject({ pending: 8, succeeded: 1, stuck: 1 });
         }
-        expect(result.advanced?.retryHistogram).toEqual({ '0-3': 8, '4-7': 8, '8-9': 8, '10-19': 8 });
+
+        expect(result.advanced?.retryHistogram).toEqual({ '0-3': 10, '4-7': 10, '8-9': 10, '10-19': 10 });
         for (const lane of [result.activitySync, result.sleepSync]) {
             expect(lane).toMatchObject({ pending: 24, succeeded: 3, stuck: 3 });
             expect(lane?.advanced?.retryHistogram).toEqual({ '0-3': 6, '4-7': 6, '8-9': 6, '10-19': 6 });
@@ -249,7 +250,7 @@ describe('getQueueStats Cloud Function', () => {
         } : fallback(name));
         const result = await getQueueStats(request);
         expect(result.connectionHistory).toBeNull();
-        expect(result.providers).toHaveLength(4);
+        expect(result.providers).toHaveLength(5);
     });
 
     it('should return queue statistics including DLQ', async () => {
@@ -373,12 +374,12 @@ describe('getQueueStats Cloud Function', () => {
         expect(result.advanced.topErrors).toHaveLength(2);
 
         expect(result).toHaveProperty('pending');
-        // Check totals from mocked count (5) * (4 providers * 1 queue per provider * 3 statuses)
-        // pending: 5 count * 4 queues = 20
-        expect(result.pending).toBe(20);
-        expect(result.succeeded).toBe(20);
-        expect(result.stuck).toBe(20);
-        expect(result.providers).toHaveLength(4);
+        // Each of the five provider queues reports five rows per status.
+        expect(result.providers).toContainEqual(expect.objectContaining({ name: 'Google Health' }));
+        expect(result.pending).toBe(25);
+        expect(result.succeeded).toBe(25);
+        expect(result.stuck).toBe(25);
+        expect(result.providers).toHaveLength(5);
         expect(result.trainingDelivery).toMatchObject({
             jobsAvailable: true,
             statusCountsAvailable: true,

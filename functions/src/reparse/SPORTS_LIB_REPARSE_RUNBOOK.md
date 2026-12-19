@@ -1,8 +1,14 @@
 # Sports-Lib Reparse Runbook
 
+## Private Google Health TCX recordings
+
+Both packages use Sports Lib 23.14.0. Keep the reparse target unchanged. This pilot requires no historical reparse.
+Pass the full private source path to the shared parser so it preserves the recorded sport without GPS.
+Verify that owner-only file references, private markers and edits survive reconstruction. Ordinary TCX files keep their existing defaults.
+
 ## Sports Lib 23.13.0 and TCX imports
 
-The app and Functions pin Sports Lib 23.13.0. Both resolve `fit-file-parser` to 7.0.0, which includes fixes
+The 23.13.0 rollout pinned the app and Functions to Sports Lib 23.13.0. Both resolve `fit-file-parser` to 7.0.0, which includes fixes
 for null-terminated FIT strings and monitoring timestamps since 6.2.8. Functions pins 7.0.0 directly so its
 FIT readers and encoder share one installation with Sports Lib. This alignment leaves the reparse target at 23.13.0.
 

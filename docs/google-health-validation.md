@@ -1,4 +1,4 @@
-# Google Health account linking and workout validation
+# Google Health account linking, workout history and validation
 
 [QS #1158](https://github.com/jimmykane/quantified-self/issues/1158) tracks the import decision. This developer tool checks the read-only Google Health v4 contract and the existing QS TCX parser. It cannot connect a QS user, write an event, refresh credentials or register a webhook.
 
@@ -10,11 +10,54 @@ The Connections page uses the shared OAuth lifecycle and the Google Health adapt
 - The server requests offline read access to activity and location. Both permissions, a refresh token and a valid Health identity are required. The account ID comes from Google Health. QS sign-in and the Google Health account can use different email addresses. No email scope is requested.
 - State, PKCE verifier and redirect are bound to one flow. The shared lifecycle consumes state before exchange. A transaction checks both the owner's current credential and the Health account across owners. A reconnect can replace credentials for the same account. Switching accounts requires disconnecting first.
 - Only server code can read `googleHealthAPIAccessTokens/{uid}/tokens/{accountKey}`. Treat the key, identity and credential as private. The UI reads the owner's connection status. Failed attempts discard unsaved credentials locally. They do not revoke a potentially shared Google grant and may leave consent at Google. Users can review access in their Google Account.
-- Explicit disconnect, account removal and subscription cleanup use server-side revocation. A failed disconnect goes through the shared retry and manual review lifecycle. Cleanup monitoring uses the bounded `GoogleHealthAPI` label. No new import queue, webhook, history, route, training, Health dashboard or Android flow is enabled.
+- Explicit disconnect, account removal and subscription cleanup use server-side revocation. A failed disconnect goes through the shared retry and manual review lifecycle. Cleanup monitoring uses the bounded `GoogleHealthAPI` label. The workout import gate is independent. No webhook, route, training delivery, Health dashboard or Android flow is enabled.
+
+## Private workout history
+
+The pilot uses the existing QS web grant and the activity step in [Connection History](connection-history-import.md).
+Both rollout flags in `shared/google-health.ts` default to false. With both enabled, a Pro user can opt in to 30 days
+when connecting or reconnecting, or choose up to 30 inclusive calendar days per request in Connections.
+The app sends manual dates as calendar labels. The initial window ends on the UTC connection date.
+An exercise belongs to the day it started at its recorded offset. QS ignores unfinished sessions and future end times.
+An existing connection does not start an import by itself. There is no continuous sync in this phase.
+
+1. The server verifies App Check, authentication, entitlement, connection generation and the current private credential.
+   No account identifier, provider cursor or workout list goes into the status projection. The manual callable accepts only
+   dates and `background: true`. The usual reservation and cooldown apply.
+2. The coordinator reads one page of up to 25 exercises from all sources per operation. It checkpoints the cursor and child
+   references. The stable queue key hashes the QS owner, private Health account key and string exercise ID. Immediate dispatch
+   and the scheduled recovery scan use `googleHealthAPIWorkoutQueue` and the existing `processWorkoutTask` queue.
+3. The worker claims a revision and refreshes through the shared token coordinator. It requests partial TCX for known
+   non-GPS exercises. Otherwise it requests standard media and tries partial media if the standard export is unavailable
+   or contains no usable samples. A permission error never triggers a less restricted request.
+4. The retained recording must have at least one usable position, altitude, heart rate, cadence, power, speed or distance
+   sample. A summary or a single dated activity without laps or samples is skipped and reported. Malformed or mixed
+   lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish the recording device.
+5. The ordinary event writer stages the retained bytes, sanitizes the documents and promotes the original under
+   `users/{uid}/private-workouts/{eventID}/sources/{digest}/original.tcx`. Owner hydration bypasses the persistent byte cache.
+   Sharing, merging and MCP chart or sample access to the original are blocked. Existing event edits survive a verified
+   reimport. A replacement with fewer samples in a retained channel is rejected. Exact, proven cross-provider copies are
+   skipped. Ambiguous same-start conflicts stop without overwriting the saved recording. Time-shifted duplicates remain possible.
+
+### Verification and release
+
+- Build Functions and run `node tools/google-health/cli.mjs validate` against the pinned public Sports Lib samples.
+  The fixture check exercises the worker's admission decision as well as both parser configurations. The demo Firestore
+  suite uses synthetic media and stubbed Storage, Auth and provider I/O. Run the Firestore and Storage rules tests too.
+- Before enabling imports, provision the queue indexes and TTL, rules, the history callable, scheduled recovery,
+  both shared task workers and the corresponding web build. Both workers now require the Google OAuth secrets,
+  even while imports are off. Coordinate their deployment with existing provider traffic and verify the two monitoring
+  dashboards and the `google_health` heartbeat. These are separate release actions.
+- Before any live pilot, verify real export fidelity, quota and consent with an approved test account. Review policy,
+  retention, derived summaries, Assistant, MCP, downloads and cross-provider use before expanding access. Existing owner
+  analytics still consume saved event and activity summaries. The private source guard does not isolate all derived data.
+- To pause, disable import admission and worker execution with `GOOGLE_HEALTH_IMPORT_ENABLED` in the server and web builds.
+  Recheck queued work, interrupted writes and credentials before resuming. Disabling a build flag does not delete retained data.
+  Account cleanup and per-event deletion cover the private originals.
 
 ### Before enabling connections
 
-Review the Sports Lib release and replace the temporary Git pin in both packages. Configure the approved web client and [Functions secrets](function-secret-management.md). Prepare the Firestore rules, account lookup and pending disconnect indexes, cleanup monitoring, Functions and web builds together. Wait for indexes to be ready before enabling the gate. Keep the OAuth audience restricted to approved testers until launch review. These steps require separate deployment approval.
+Both packages use Sports Lib 23.14.0. Configure the approved web client and [Functions secrets](function-secret-management.md). Prepare the Firestore rules, account lookup and pending disconnect indexes, cleanup monitoring, Functions and web builds together. Wait for indexes to be ready before enabling the gate. Keep the OAuth audience restricted to approved testers until launch review. These steps require separate deployment approval.
 
 Verify with synthetic credentials and the demo emulator first. For an approved live web test, check denial, missing permissions, expired or reused state, successful linking, reconnect and disconnect. Confirm that no workout was written. Roll back by disabling the gate on the server and web while preserving disconnect and cleanup. The direct link is `/services?serviceName=Google%20Health%20API`.
 
@@ -61,4 +104,4 @@ If `identity` returns `account_not_linked` (HTTP 400), consent worked but the ac
 
 ## Integration boundary
 
-The reusable client owns read-only requests, response validation and safe status codes. The local harness owns grants, sample selection and comparison. QS uses the [provider integration lifecycle](provider-integration-guide.md) for ownership, renewable credentials and removal. Workout import remains separate. Current public event storage can expose originals. Resolve retention, sharing, canonical workout matching and TCX fidelity before writing Google exports. Public Help should cover the connection when it becomes available.
+The reusable client owns read-only requests, response validation and safe status codes. The local harness owns grants, sample selection and comparison. QS uses the [provider integration lifecycle](provider-integration-guide.md) for ownership, renewable credentials and removal. The separate history pilot stores TCX outside the public event prefix. Public Help should cover the connection when it becomes available.

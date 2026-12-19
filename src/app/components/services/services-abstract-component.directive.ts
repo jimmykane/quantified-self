@@ -119,7 +119,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.connectionViewRevision++;
       const setup = this.guidedSetup;
       this.importRecentHistory = this.serviceName !== ServiceNames.GoogleHealthAPI && (setup?.history ?? true);
-      this.importHistoryRange = setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
+      this.importHistoryRange = this.serviceName === ServiceNames.GoogleHealthAPI ? '30_days'
+        : setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
       this.disconnectConfirmation?.close(false);
       this.disconnectConfirmation = undefined;
       this.serviceTokens = undefined;

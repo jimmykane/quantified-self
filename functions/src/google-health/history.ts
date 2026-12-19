@@ -1,0 +1,116 @@
+import { createHash, randomUUID } from 'node:crypto';
+import * as admin from 'firebase-admin';
+import { ServiceNames } from '@sports-alliance/sports-lib';
+import { GOOGLE_HEALTH_HISTORY_DAYS, GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
+import { HistoryLifecycleChangedError, type HistoryExecution } from '../connection-history/execution';
+import type { ConnectionHistoryRun, HistoryStep } from '../connection-history/model';
+import { replacesSupersededHistoryWork } from '../connection-history/queue-replacement';
+import type { GoogleHealthWorkoutQueueItem } from '../queue/queue-item.interface';
+import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
+import { getExpireAtTimestamp, TTL_CONFIG } from '../shared/ttl-config';
+import { GoogleHealthError, type GoogleHealthClient } from './client';
+import { GOOGLE_HEALTH_WORKOUT_QUEUE } from './constants';
+import { withGoogleHealthClient } from './request';
+
+const platforms = new Set([
+  'FITBIT', 'HEALTH_CONNECT', 'HEALTH_KIT', 'FIT', 'FITBIT_WEB_API', 'NEST', 'GOOGLE_WEB_API', 'GOOGLE_PARTNER_INTEGRATION',
+]);
+
+const DAY_MS = 86400000;
+export const civilDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+export function googleHistoryWindow(startMs: number, endMs: number) {
+  const startDay = civilDay(startMs);
+  // Calendar labels, even on days whose physical duration is 23 or 25 hours.
+  const endDay = civilDay(endMs + DAY_MS);
+
+  if (startMs > endMs || Date.parse(endDay) - Date.parse(startDay) > GOOGLE_HEALTH_HISTORY_DAYS * DAY_MS) {
+    throw new RangeError('Invalid Google Health history interval.');
+  }
+
+  return { startDay, endDay };
+}
+
+type Exercise = Awaited<ReturnType<GoogleHealthClient['listExercises']>>['points'][number];
+
+export function completedExercises(points: Exercise[], startDay: string, endDay: string, now: number) {
+  const workouts = new Map<string, Exercise>();
+
+  for (const point of points) {
+    const interval = point.exercise.interval;
+
+    if (!interval?.endTime) continue;
+    const start = Date.parse(interval.startTime ?? '');
+    const end = Date.parse(interval.endTime);
+    const offset = interval.startUtcOffset ?? '0s';
+
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !/^-?\d{1,5}s$/.test(offset)) {
+      throw new GoogleHealthError('malformed');
+    }
+
+    const day = civilDay(start + Number(offset.slice(0, -1)) * 1000);
+
+    if (day >= startDay && day < endDay && end <= now) workouts.set(point.id, point);
+  }
+
+  return [...workouts.values()];
+}
+
+export function googleWorkoutKey(uid: string, accountKey: string, workoutID: string) {
+  return createHash('sha256').update(JSON.stringify([ServiceNames.GoogleHealthAPI, uid, accountKey, workoutID])).digest('hex');
+}
+
+/** One bounded page and one transaction. Replaying a page must recover all child paths. */
+export async function importGoogleHealthPage(run: ConnectionHistoryRun, step: HistoryStep, execution: HistoryExecution) {
+  const { startDay, endDay } = googleHistoryWindow(run.startMs, run.endMs);
+  const page = await withGoogleHealthClient(execution, (api, owner) => api.listExercises(owner, startDay, endDay, step.pageToken));
+  const now = Date.now();
+  const db = admin.firestore();
+
+  const entries = completedExercises(page.points, startDay, endDay, now).map(({ id, exercise, dataSource }) => {
+    const key = googleWorkoutKey(run.userID, run.providerUserId, id);
+
+    const data: GoogleHealthWorkoutQueueItem = {
+      id: key, firebaseUserID: run.userID, googleHealthAccountKey: run.providerUserId, workoutID: id,
+      connectionHistoryRunId: run.id, fromHistory: true, queueRevision: randomUUID(),
+      dateCreated: now, processed: false, dispatchedToCloudTask: null, retryCount: 0, totalRetryCount: 0,
+      expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
+    };
+
+    if (exercise.exerciseMetadata?.hasGps !== undefined) data.hasGps = exercise.exerciseMetadata.hasGps;
+
+    if (exercise.exerciseType && /^[A-Z_]{1,80}$/.test(exercise.exerciseType)) data.exerciseType = exercise.exerciseType;
+
+    if (dataSource?.platform && platforms.has(dataSource.platform)) data.sourcePlatform = dataSource.platform;
+
+    return { ref: db.collection(GOOGLE_HEALTH_WORKOUT_QUEUE).doc(key), data };
+  }).filter(({ ref }) => !execution.retainedFailedChildPaths?.has(ref.path));
+
+  if (entries.length) {
+    await db.runTransaction(async tx => {
+      if (!GOOGLE_HEALTH_IMPORT_ENABLED) throw new HistoryLifecycleChangedError();
+      await execution.inTransaction(tx);
+      const snapshots = await tx.getAll(...entries.map(entry => entry.ref));
+      entries.forEach(({ ref, data }, index) => {
+        const previous = snapshots[index].data();
+
+        if (previous) {
+          if (previous.firebaseUserID !== data.firebaseUserID || previous.googleHealthAccountKey !== data.googleHealthAccountKey
+            || previous.workoutID !== data.workoutID) throw new HistoryLifecycleChangedError();
+
+          if (!replacesSupersededHistoryWork(previous, { ...data, reimportCompletedActivities: execution.reimportCompletedActivities })) return;
+        }
+
+        tx.set(ref, { ...data, ...getActiveRevisionProcessingLease(previous, now) });
+      });
+    });
+
+    for (const { ref } of entries) execution.onQueued(ref.path);
+    const { dispatchConnectionHistoryWorkoutBatch } = await import('../queue');
+    await dispatchConnectionHistoryWorkoutBatch(execution, entries.map(({ ref }) => ref.id));
+  }
+
+  return page.nextPageToken
+    ? { count: entries.length, nextStartMs: run.startMs, nextPage: step.page + 1, nextPageToken: page.nextPageToken }
+    : { count: entries.length, nextStartMs: run.endMs + 1, nextPage: 1 };
+}

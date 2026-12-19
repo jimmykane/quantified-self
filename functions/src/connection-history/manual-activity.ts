@@ -15,11 +15,14 @@ import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-
 import { assertHistoryConnectionCurrent, assertHistoryReservation, HistoryLifecycleChangedError } from './execution';
 import { CONNECTION_HISTORY_COLLECTION, createHistoryRun, historyProjection } from './model';
 
-type ManualHistoryService = ServiceNames.GarminAPI | ServiceNames.SuuntoApp | ServiceNames.COROSAPI | ServiceNames.WahooAPI;
+import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
+
+type ManualHistoryService = ServiceNames.GoogleHealthAPI | ServiceNames.GarminAPI | ServiceNames.SuuntoApp | ServiceNames.COROSAPI | ServiceNames.WahooAPI;
 const TOKEN_COLLECTIONS: Record<ManualHistoryService, string> = {
   [ServiceNames.GarminAPI]: GARMIN_API_TOKENS_COLLECTION_NAME,
   [ServiceNames.SuuntoApp]: SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME,
   [ServiceNames.COROSAPI]: COROSAPI_ACCESS_TOKENS_COLLECTION_NAME,
+  [ServiceNames.GoogleHealthAPI]: GOOGLE_HEALTH_TOKENS,
   [ServiceNames.WahooAPI]: WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME,
 };
 const PROVIDER_ID_FIELDS: Record<ManualHistoryService, string> = {
@@ -27,6 +30,7 @@ const PROVIDER_ID_FIELDS: Record<ManualHistoryService, string> = {
   [ServiceNames.SuuntoApp]: 'userName',
   [ServiceNames.COROSAPI]: 'openId',
   [ServiceNames.WahooAPI]: 'wahooUserID',
+  [ServiceNames.GoogleHealthAPI]: 'googleHealthAccountKey',
 };
 
 /** Admission only: provider work is owned by the existing durable coordinator.
@@ -73,7 +77,7 @@ export async function startManualActivityHistory(
     const rootGeneration = root?.activeOAuthCredentialGeneration;
     let credentialGeneration = rootGeneration;
     const connectionGeneration = meta?.connectionStateGeneration;
-    let providerUserId = meta?.providerUserId;
+    let providerUserId = serviceName === ServiceNames.GoogleHealthAPI ? undefined : meta?.providerUserId;
     if (typeof credentialGeneration !== 'string' || typeof connectionGeneration !== 'string'
       || !credentialGeneration.trim() || !connectionGeneration.trim()) {
       throw new HttpsError('failed-precondition', 'Reconnect before importing history.');
@@ -136,8 +140,10 @@ export async function startManualActivityHistory(
     }
     const projection = historyProjection(run);
     tx.create(db.collection(CONNECTION_HISTORY_COLLECTION).doc(run.id), run);
+    const identityPatch = missingProviderId && serviceName !== ServiceNames.GoogleHealthAPI ? { providerUserId } : {};
+
     tx.set(metaRef, {
-      ...(missingProviderId ? { providerUserId } : {}),
+      ...identityPatch,
       connectionHistoryImport: projection, connectionHistoryReservation: run.id,
       connectionHistoryReservationExpiresAt: nowMs + 7 * 86400000,
     }, { merge: true });

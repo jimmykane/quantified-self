@@ -16,7 +16,8 @@ import { AppEventUtilities } from '../utils/app.event.utilities';
 import { AppCacheService } from './app.cache.service';
 import { EventJSONSanitizer } from '../utils/event-json-sanitizer';
 import { AppEventInterface, OriginalFileMetaData } from '@shared/app-event.interface';
-import { createParsingOptions } from '@shared/parsing-options';
+import { isPrivateWorkoutPath } from '@shared/private-workout';
+import { originalParsingOptions } from '@shared/parsing-options';
 import { getActivityCreatorNameCarryover } from '@shared/activity-creator-name';
 import { resolveActivityIdentityAssignments, type ActivityIdentityLike } from '@shared/activity-identity';
 import { carryActivitySourceIdentity } from '@shared/activity-source-identity';
@@ -65,6 +66,9 @@ export class AppOriginalFileHydrationService {
 
   public async downloadFile(path: string, options?: DownloadFileOptions): Promise<ArrayBuffer> {
     const fileRef = ref(this.storage, path);
+    // Never serve a restricted original from a persistent, potentially cross-session cache.
+
+    if (isPrivateWorkoutPath(path)) return getBytes(fileRef);
     const metadataCacheTtlMs = this.getMetadataCacheTtlMs(options);
     const shouldDecompress = options?.decompress !== false;
 
@@ -367,7 +371,7 @@ export class AppOriginalFileHydrationService {
         ? await this.downloadFile(fileMeta.path, downloadOptions)
         : await this.downloadFile(fileMeta.path);
       const extension = this.getNormalizedExtensionFromPath(fileMeta.path);
-      const options = createParsingOptions({}, streamTypes);
+      const options = originalParsingOptions(fileMeta.path, streamTypes);
       let newEvent: EventInterface;
 
       if (extension === 'fit') {

@@ -1,13 +1,13 @@
 import { validateTarget } from '../monitoring/target.mjs';
 export const OWNER = 'qs-import-monitoring-v1';
 export const metricType = key => `logging.googleapis.com/user/qs_import_${key}_v1`;
-const providerSet = ['garmin', 'suunto', 'coros', 'wahoo'];
+const providerSet = ['garmin', 'suunto', 'coros', 'wahoo', 'google_health'];
 const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/activity-import-monitoring.md';
 
 export function buildImportMonitoring(project, channel) {
   validateTarget(project, channel);
   const metrics = [];
-  const base = `resource.labels.project_id="${project}" jsonPayload.message="[ActivityImport]" jsonPayload.telemetryVersion=1 jsonPayload.provider=("garmin" OR "suunto" OR "coros" OR "wahoo")`;
+  const base = `resource.labels.project_id="${project}" jsonPayload.message="[ActivityImport]" jsonPayload.telemetryVersion=1 jsonPayload.provider=("garmin" OR "suunto" OR "coros" OR "wahoo" OR "google_health")`;
   function metric(key, resource, selection, description, keys = ['provider'], field, bounds) {
     const distribution = field !== undefined;
     metrics.push({ name: `qs_import_${key}_v1`, description: `[${OWNER}] ${description}`,

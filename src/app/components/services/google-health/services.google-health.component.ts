@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { GOOGLE_HEALTH_OAUTH_ENABLED } from '@shared/google-health';
+import { GOOGLE_HEALTH_IMPORT_ENABLED, GOOGLE_HEALTH_OAUTH_ENABLED } from '@shared/google-health';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import {
   SERVICE_CONNECTION_STATES,
@@ -17,6 +17,7 @@ import { ServicesAbstractComponentDirective } from '../services-abstract-compone
 export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDirective {
   public serviceName = ServiceNames.GoogleHealthAPI;
   public readonly enabled = GOOGLE_HEALTH_OAUTH_ENABLED;
+  public readonly importsEnabled = GOOGLE_HEALTH_OAUTH_ENABLED && GOOGLE_HEALTH_IMPORT_ENABLED;
 
   isConnectedToService(): boolean {
     return !this.isDisconnectPending
