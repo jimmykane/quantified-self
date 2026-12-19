@@ -8,12 +8,18 @@ const civil = z.iso.datetime({ local: true, precision: 0 }).refine(value => valu
 export const changeWindow = z.object({ start: civil, end: civil }).refine(({ start, end }) =>
   start < end && Date.parse(end + 'Z') - Date.parse(start + 'Z') <= 30 * 86400000);
 
-const change = z.object({ data: z.object({
+const interval = z.object({ civilIso8601TimeInterval: z.object({ startTime: z.string(), endTime: z.string() }) });
+
+const notification = z.object({
   version: z.literal('1'), clientProvidedSubscriptionName: z.string(),
   healthUserId: z.string().regex(/^[\w-]{1,63}$/), dataType: z.literal('exercise'),
-  operation: z.enum(['UPSERT', 'DELETE']), recordId: z.string().regex(/^\d{1,32}$/).optional(),
-  intervals: z.array(z.object({ civilIso8601TimeInterval: z.object({ startTime: z.string(), endTime: z.string() }) })).max(99).default([]),
-}) });
+});
+
+// A delete only needs its record ID. Upserts use time windows, never an unverified ID.
+const change = z.object({ data: z.discriminatedUnion('operation', [
+  notification.extend({ operation: z.literal('DELETE'), recordId: z.string().regex(/^\d{1,32}$/) }),
+  notification.extend({ operation: z.literal('UPSERT'), intervals: z.array(z.unknown()) }),
+]) });
 
 export type ChangedWindow = z.infer<typeof changeWindow>;
 
@@ -47,15 +53,20 @@ function changesByAccount(batch: unknown[], subscription: string) {
     const parsed = change.safeParse(entry);
 
     if (!parsed.success) continue;
-    const { healthUserId, clientProvidedSubscriptionName, intervals, operation, recordId } = parsed.data.data;
+    const data = parsed.data.data;
 
-    if (clientProvidedSubscriptionName !== subscription) continue;
+    if (data.clientProvidedSubscriptionName !== subscription) continue;
+    const { healthUserId } = data;
     const changes = owners.get(healthUserId) ?? { windows: [], removed: [] };
 
-    if (operation === 'DELETE') {
-      if (recordId && !changes.removed.includes(recordId)) changes.removed.push(recordId);
+    if (data.operation === 'DELETE') {
+      if (!changes.removed.includes(data.recordId)) changes.removed.push(data.recordId);
     } else {
-      for (const { civilIso8601TimeInterval: { startTime, endTime } } of intervals) {
+      for (const candidate of data.intervals) {
+        const value = interval.safeParse(candidate);
+
+        if (!value.success) continue;
+        const { startTime, endTime } = value.data.civilIso8601TimeInterval;
         const window = changeWindow.safeParse({ start: startTime, end: endTime });
 
         if (window.success) changes.windows.push(window.data);

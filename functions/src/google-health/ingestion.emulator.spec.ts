@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import * as admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import * as rollout from '../../../shared/google-health';
 import { processWorkoutTask } from '../tasks/workout-processor';
 import * as tokens from '../tokens';
@@ -20,7 +21,7 @@ import { syntheticProviderFit } from '../../test-utils/provider-summary-recordin
 import { startManualActivityHistory } from '../connection-history/manual-activity';
 import { CONNECTION_HISTORY_COLLECTION, type ConnectionHistoryRun } from '../connection-history/model';
 import { historyExecution, withHistoryQueueExecution } from '../connection-history/execution';
-import { resolveProviderImportEventID } from '../queue/provider-event-id';
+import { PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION, resolveProviderImportEventID } from '../queue/provider-event-id';
 import type { GoogleHealthWorkoutQueueItem, WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
 import { QueueResult } from '../queue-utils';
 import { reparseEventFromOriginalFiles } from '../reparse/sports-lib-reparse.service';
@@ -33,6 +34,7 @@ import { GOOGLE_HEALTH_INGRESS, GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEU
 import { googleHealthAccountKey } from './auth/adapter';
 import { admitGoogleChanges, discoverGoogleChanges } from './discovery';
 import { importGoogleHealthPage } from './history';
+import { googleImportIdentity } from './live';
 import { processGoogleHealthWorkout } from './processor';
 
 const mock = {
@@ -208,6 +210,74 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect((await next.ref.get()).data()).toMatchObject({ processed: false, queueRevision: next.queueRevision });
   }, 30000);
 
+  it('applies a newer sport and GPS correction even when the dispatched worker read the old row', async () => {
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
+    await discoverGoogleChanges(await notify());
+    const original = await liveRow();
+    mock.list.mockResolvedValue({ points: [{ id: '013', exercise: { exerciseType: 'WALKING', exerciseMetadata: { hasGps: true },
+      interval: { startTime: start, endTime: '2026-03-01T10:01:00Z' } } }] });
+    await discoverGoogleChanges(await notify());
+    expect(await liveRow()).toMatchObject({ queueRevision: original.queueRevision, exerciseType: 'WALKING', hasGps: true,
+      sourcePlatform: 'HEALTH_KIT' });
+    expect(mock.dispatch).toHaveBeenCalledTimes(1);
+    mock.export.mockResolvedValue(tcx(track));
+    expect(await work(original)).toBe(QueueResult.Processed);
+    expect(mock.export).toHaveBeenCalledWith('013', false);
+    const saved = (await mock.db.collection('users/owner/events').get()).docs[0];
+    expect((await saved.ref.collection('metaData').doc(service).get()).get('exerciseType')).toBe('WALKING');
+  }, 30000);
+
+  it('waits for an active export lease before applying a correction and preserves its retry budget', async () => {
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
+    await discoverGoogleChanges(await notify());
+    const item = await liveRow();
+    await item.ref.update({ processingOwner: 'worker', processingRevision: item.queueRevision,
+      processingLeaseExpiresAt: Date.now() + 60000, retryCount: 1, totalRetryCount: 2 });
+    mock.list.mockResolvedValue({ points: [
+      { id: '013', exercise: { exerciseType: 'GRAVEL_BIKING', interval: { startTime: start, endTime: cyclingEnd } } },
+      { id: '014', exercise: { interval: { startTime: '2026-03-01T10:00:30Z', endTime: cyclingEnd } } },
+    ] });
+    const change = await notify();
+    await expect(discoverGoogleChanges(change)).rejects.toThrow('Retry');
+    expect((await item.ref.get()).data()).toMatchObject({ exerciseType: 'RUNNING', processingOwner: 'worker' });
+    expect(mock.dispatch).toHaveBeenCalledTimes(2);
+    await item.ref.update({ processingLeaseExpiresAt: 0 });
+    await discoverGoogleChanges(change);
+    expect((await item.ref.get()).data()).toMatchObject({ queueRevision: item.queueRevision, exerciseType: 'GRAVEL_BIKING',
+      hasGps: false, retryCount: 1, totalRetryCount: 2 });
+    expect(mock.dispatch).toHaveBeenCalledTimes(2);
+    expect((await change.get()).exists).toBe(false);
+  });
+
+  it('supersedes a pending live job after credential replacement on the same connection', async () => {
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
+    await discoverGoogleChanges(await notify());
+    const first = await liveRow();
+    const root = mock.db.doc(GOOGLE_HEALTH_TOKENS + '/owner');
+    await root.update({ activeOAuthCredentialGeneration: 'next' });
+    await root.collection('tokens').doc(key).update({ tokenCredentialGeneration: 'next' });
+    await discoverGoogleChanges(await notify());
+    const next = await liveRow();
+    expect(next.queueRevision).not.toBe(first.queueRevision);
+    expect(next.liveConnection?.credentialGeneration).toBe('next');
+    await work(first);
+    expect(mock.export).not.toHaveBeenCalled();
+    expect((await next.ref.get()).get('processed')).toBe(false);
+  });
+
+  it('rejects a moved exercise before reserving another start time', async () => {
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
+    await discoverGoogleChanges(await notify());
+    const item = await liveRow();
+    await googleImportIdentity('owner', item.ref.id).set({ eventID: 'retained' });
+    await mock.db.doc('users/owner/events/retained').set({ name: 'Retained' });
+    mock.export.mockResolvedValue(tcx(track));
+    await work(item);
+    const reservations = mock.db.collection('users/owner/' + PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION);
+    expect((await reservations.get()).empty).toBe(true);
+    expect(mock.save).not.toHaveBeenCalled();
+  });
+
   it('keeps in-flight history work and ignores a notification for an earlier connection', async () => {
     const item = await discover();
     vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
@@ -279,6 +349,30 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     await discoverGoogleChanges(change);
     expect((await change.get()).get('failed')).toBe(true);
     expect(mock.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('discards a failed notification when the owner disconnects during discovery', async () => {
+    const change = await notify();
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
+    mock.list.mockImplementationOnce(async () => {
+      await mock.db.doc('users/owner/meta/' + service).update({ connectionState: 'disconnected' });
+      throw new GoogleHealthError('unavailable');
+    });
+    await discoverGoogleChanges(change);
+    expect((await change.get()).exists).toBe(false);
+    expect(mock.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not retry or recreate a window completed by a concurrent delivery', async () => {
+    const change = await notify();
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
+    mock.list.mockImplementationOnce(async () => {
+      await discoverGoogleChanges(change);
+      throw new GoogleHealthError('unavailable');
+    });
+    await discoverGoogleChanges(change);
+    expect((await change.get()).exists).toBe(false);
+    expect(mock.dispatch).toHaveBeenCalledTimes(1);
   });
 
   it('retries late samples twice and skips a persistent summary without affecting history', async () => {
@@ -396,7 +490,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     const item = await discover();
     const bytes = Buffer.from(tcx(track).toString().replace('Sport="Running"', 'Sport="Other"'));
     mock.export.mockResolvedValue(bytes);
-    expect(await work({ ...item, exerciseType: undefined })).toBe(QueueResult.Processed);
+    await item.ref.update({ exerciseType: FieldValue.delete() });
+    expect(await work(item)).toBe(QueueResult.Processed);
     const [saved] = (await mock.db.collection('users/owner/events').get()).docs;
     const [activity] = (await mock.db.collection('users/owner/activities').get()).docs;
     expect(activity.data().type).toBe('Other');
@@ -527,6 +622,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       expect(mock.save).not.toHaveBeenCalled();
       expect(mock.copy).not.toHaveBeenCalled();
       expect(mock.delete).not.toHaveBeenCalled();
+
+      if (distance === 100) {
+        // Simulate owner deletion and queue TTL after the recorded FIT won the match.
+        await mock.db.recursiveDelete(eventRef);
+        await item.ref.delete();
+        vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
+        await discoverGoogleChanges(await notify());
+        expect((await item.ref.get()).exists).toBe(false);
+      }
     } else {
       expect(savedActivity.data()).toMatchObject({ type: 'Gravel Cycling', sourceIdentity: { importedType: 'Gravel Cycling' } });
       expect((await eventRef.get()).get('originalFile.googleHealthExerciseType')).toBe('GRAVEL_BIKING');
@@ -726,7 +830,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       <Trackpoint><Time>2026-03-01T10:00:01Z</Time><Position><LongitudeDegrees>-0.1</LongitudeDegrees></Position></Trackpoint>
     </Track>`)).mockResolvedValueOnce(partial);
 
-    expect(await work({ ...item, hasGps: true })).toBe(QueueResult.Processed);
+    await item.ref.update({ hasGps: true });
+    expect(await work(item)).toBe(QueueResult.Processed);
     expect(mock.export.mock.calls).toEqual([['013', false], ['013', true]]);
     expect(mock.save).toHaveBeenCalledExactlyOnceWith(partial, expect.anything());
     const [saved] = (await mock.db.collection('users/owner/events').get()).docs;

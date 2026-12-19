@@ -97,7 +97,7 @@ async function queuePage(
   const now = Date.now();
   const entries = points.map(point => googleWorkoutEntry(execution, point, now, { liveConnection: generation, liveChangeAt: changeAt }));
 
-  const admitted = await db.runTransaction(async tx => {
+  const { admitted, busy } = await db.runTransaction(async tx => {
     await execution.inTransaction(tx);
     const previous = await tx.getAll(...entries.map(entry => entry.ref));
     const missing = previous.filter(row => !row.exists).map(row => db.collection('failed_jobs').doc(row.id));
@@ -106,6 +106,7 @@ async function queuePage(
 
     const allowed = await Promise.all(entries.map(entry => allowedLiveTarget(tx, execution.userID, entry.ref.id, generation)));
     const ids: string[] = [];
+    let waitingForLease = false;
 
     for (const [index, { ref, data }] of entries.entries()) {
       if (!allowed[index] || failed.has(ref.id)) continue;
@@ -115,25 +116,78 @@ async function queuePage(
         if (current.firebaseUserID !== data.firebaseUserID || current.googleHealthAccountKey !== data.googleHealthAccountKey
           || current.workoutID !== data.workoutID) throw new HistoryLifecycleChangedError();
 
-        // A prior connection cannot claim the new connection's delivery. Leave active
-        // leases and current history jobs alone, including work awaiting a retry.
-        const superseded = current.liveConnection && current.liveConnection.connectionGeneration !== generation.connectionGeneration;
+        if ((current.liveChangeAt ?? current.dateCreated) >= changeAt) continue;
+        const live = current.liveConnection;
 
-        if ((!current.processed && !superseded) || getActiveRevisionProcessingLease(current, now)
-          || (current.liveChangeAt ?? current.dateCreated) >= changeAt) continue;
+        // A history run owns its open child until the history worker finishes.
+        if (!live && !current.processed) continue;
+
+        const superseded = live && (live.connectionGeneration !== generation.connectionGeneration
+          || live.credentialGeneration !== generation.credentialGeneration);
+
+        const corrections = {
+          ...(data.exerciseType && data.exerciseType !== current.exerciseType && { exerciseType: data.exerciseType }),
+          ...(data.hasGps !== undefined && data.hasGps !== current.hasGps && { hasGps: data.hasGps }),
+          ...(data.sourcePlatform && data.sourcePlatform !== current.sourcePlatform && { sourcePlatform: data.sourcePlatform }),
+        };
+
+        if (getActiveRevisionProcessingLease(current, now)) {
+          // Retry corrections after the export without holding up other workouts in the window.
+          if (superseded || Object.keys(corrections).length) waitingForLease = true;
+          continue;
+        }
+
+        if (!current.processed && !superseded) {
+          // Keep dispatch, retry budget and revision. Never erase fields omitted by a later listing.
+          tx.update(ref, { liveChangeAt: changeAt, ...corrections });
+          continue;
+        }
       }
 
       tx.set(ref, data);
       ids.push(ref.id);
     }
 
-    return ids;
+    return { admitted: ids, busy: waitingForLease };
   });
 
   if (admitted.length) {
     const { dispatchGoogleLiveBatch } = await import('../queue');
     await dispatchGoogleLiveBatch(execution, admitted);
   }
+
+  return busy;
+}
+
+async function recordDiscoveryError(
+  ref: admin.firestore.DocumentReference, execution: GoogleExecution, attempts: number, code?: GoogleHealthError['code'],
+) {
+  const terminal = attempts >= 5 || code === 'too_large' || code === 'invalid_id' || code === 'malformed';
+
+  const result = await admin.firestore().runTransaction(async tx => {
+    const current = await tx.get(ref);
+
+    // Another delivery may already have succeeded or recorded this attempt.
+    if (!current.exists || current.get('failed') || current.get('attempts') !== attempts) return;
+
+    try {
+      await execution.inTransaction(tx);
+    } catch (error) {
+      if (!(error instanceof HistoryLifecycleChangedError)) throw error;
+      // The server-only ingress window is a leaf. Disconnect or account deletion cancels retries.
+      tx.delete(ref);
+
+      return;
+    }
+
+    tx.update(ref, terminal ? { failed: true } : { attempts: attempts + 1 });
+
+    return terminal ? 'failed' : 'retry';
+  });
+
+  if (result === 'failed') recordGoogleDiscoveryFailure('discovery_exhausted');
+
+  if (result === 'retry') throw new Error('Retry Google Health exercise discovery.');
 }
 
 /** Redelivery re-reads server state. No grant, raw notification, cursor or TCX is stored on the trigger. */
@@ -158,25 +212,22 @@ export async function discoverGoogleChanges(ref: admin.firestore.DocumentReferen
 
     if (incomplete && attempts < 2) throw new GoogleHealthError('unavailable');
 
-    if (incomplete) recordGoogleDiscoveryFailure('incomplete_window');
     const points = [...listed.values()];
+    let waitingForLease = false;
 
     for (let i = 0; i < points.length; i += 25) {
-      await queuePage(execution, generation, points.slice(i, i + 25), changeAt);
+      if (await queuePage(execution, generation, points.slice(i, i + 25), changeAt)) waitingForLease = true;
     }
+
+    if (waitingForLease) throw new GoogleHealthError('unavailable');
+
+    if (incomplete) recordGoogleDiscoveryFailure('incomplete_window');
   } catch (error) {
     if (!(error instanceof HistoryLifecycleChangedError)) {
-      if (attempts >= 5 || (error instanceof GoogleHealthError && ['too_large', 'invalid_id', 'malformed'].includes(error.code))) {
-        await ref.update({ failed: true });
-        recordGoogleDiscoveryFailure('discovery_exhausted');
-
-        return;
-      }
-
-      await ref.update({ attempts: admin.firestore.FieldValue.increment(1) });
-      throw new Error('Retry Google Health exercise discovery.');
+      return recordDiscoveryError(ref, execution, attempts, error instanceof GoogleHealthError ? error.code : undefined);
     }
   }
 
+  // Ingress windows are server-only leaf documents with no child collections.
   await ref.delete();
 }

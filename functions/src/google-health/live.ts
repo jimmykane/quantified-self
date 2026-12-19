@@ -16,7 +16,7 @@ export function googleImportIdentity(userID: string, key: string) {
 }
 
 export async function allowedLiveTarget(
-  tx: admin.firestore.Transaction, userID: string, key: string, generation: LiveGeneration, expectedEventID?: string,
+  tx: admin.firestore.Transaction, userID: string, key: string, generation: LiveGeneration,
 ) {
   const identity = (await tx.get(googleImportIdentity(userID, key))).data();
 
@@ -24,9 +24,7 @@ export async function allowedLiveTarget(
 
   if (!identity?.eventID) return true;
 
-  // A local deletion or changed start time must never become an automatic restoration or a second event.
-  if (expectedEventID && identity.eventID !== expectedEventID) return false;
-
+  // Do not automatically restore a workout deleted by the owner.
   return (await tx.get(admin.firestore().doc(`users/${userID}/events/${identity.eventID}`))).exists;
 }
 

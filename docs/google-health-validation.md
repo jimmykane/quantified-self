@@ -41,7 +41,7 @@ An existing connection does not start a history import by itself. Automatic impo
    Sharing, merging and MCP chart or sample access to the original are blocked. Existing event edits survive a verified
    reimport. A replacement with fewer samples in a retained channel is rejected. Exact, proven cross-provider copies are
    skipped. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
-   Google. A different start time can still produce a separate workout.
+   Google. Distinct exercise IDs at different start times can still produce separate workouts.
 
 ### Sport classification
 
@@ -77,7 +77,8 @@ connection-time imports. Neither linking an account nor deploying code registers
 2. For [notifications](https://developers.google.com/health/notifications), check the header and verify the signature
    over the original request bytes with Node crypto. Cache Google's enabled P-256 keys for one hour and refresh on an
    unknown key ID. Accept batches of 1–99 notifications up to 1 MiB. Ignore unrelated subscriptions, data types,
-   malformed entries, ambiguous owners and inactive grants. Coalesce overlapping civil windows per account.
+   malformed entries, ambiguous owners and inactive grants. Check intervals independently so one malformed interval
+   cannot hide valid windows or an identified deletion. Coalesce overlapping civil windows per account.
    Resolve the unique OAuth token by its hashed Health identity and verify its canonical path, active generations,
    Pro access and deletion state. Return 204 after durable admission or intentional skips. Key or persistence failures
    return 503 so Google can retry the batch. No exercise API call runs in the receiver.
@@ -90,14 +91,19 @@ connection-time imports. Neither linking an account nor deploying code registers
    errors get up to six attempts. Successful and stale windows are removed. Failed windows expire under the seven-day
    ingress TTL. Never infer a delete from a missing result.
 4. Live jobs share history's stable workout key, revision checks, leases, immediate dispatch, scheduled recovery,
-   TCX fallback, classification, private storage and edit preservation. An open job for the current connection wins
-   over repeated notifications. A later update can refetch a completed activity. Replayed deliveries may cost
-   additional lookups and exports. They do not consume history progress or cooldown. Live summary-only recordings
-   use the first two ordinary retries to allow time for samples to arrive, then skip. There is no automatic forwarding.
+   TCX fallback, classification, private storage and edit preservation. Leave open history jobs alone. Newer listings
+   can correct a pending live job's sport, GPS flag or platform without restarting dispatch or resetting retries.
+   The worker reads these fields when it claims the job. A correction during an active export uses the bounded
+   discovery retries while other workouts proceed. A later update can refetch a completed activity. Replayed
+   deliveries may cost extra reads, queue updates and exports. They do not consume history progress or cooldown.
+   Live summary-only recordings use the first two ordinary retries to allow time for samples to arrive,
+   then skip. There is no automatic forwarding.
 5. The private event write also stores the event ID under `googleExerciseImports/{workoutKey}` on the same token root.
-   This adds one small Firestore write per saved Google event, including history, and lets future notifications detect
-   owner deletion after the workout queue expires. It covers imports written by this version. No old events are backfilled.
-   A changed event ID needs manual review. A signed DELETE with a record ID blocks that connection's live work for the
+   For a verified cross-provider duplicate, store the link to the retained event and leave its data untouched.
+   This adds one small Firestore write per saved Google event or verified duplicate, including history. It lets
+   future notifications detect owner deletion after the workout queue expires. No old events are backfilled.
+   A changed start that would move the same Google exercise to a different event ID stops for review before
+   reserving that start time. A signed DELETE with a record ID blocks that connection's live work for the
    exercise. It never removes an existing QS event. Interval-only deletes cannot identify a recording and are ignored.
    An explicit manual import remains available. Account removal recursively clears the token root and its subcollections.
 

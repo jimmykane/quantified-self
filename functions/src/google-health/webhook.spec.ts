@@ -94,8 +94,9 @@ describe('Google Health webhook', () => {
   it('isolates owners, merges overlapping civil intervals, and acknowledges only after durable admission', async () => {
     enable();
 
-    const batch = [{ data }, { data: { ...data, intervals: [interval(middle, late)] } },
-      { data: { ...data, healthUserId: 'owner2', operation: 'DELETE', recordId: '013' } },
+    const batch = [{ data }, { data: { ...data, recordId: null, intervals: [{}, interval(middle, late)] } },
+      { data: { ...data, healthUserId: 'owner2', operation: 'DELETE', recordId: '013', intervals: null } },
+      { data: { ...data, operation: 'DELETE', recordId: 'invalid' } },
       { data: { ...data, operation: 'DELETE' } }, { data: { ...data, dataType: 'sleep' } },
       { data: { ...data, clientProvidedSubscriptionName: 'wrong' } }, { data: { ...data, healthUserId: 'owner3',
         intervals: [interval('2026-02-31T02:03:04', middle)] } }];

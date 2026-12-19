@@ -9,14 +9,14 @@ import type { GoogleHealthWorkoutQueueItem } from '../queue/queue-item.interface
 import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
 import { deferWorkoutQueueItemForTokenRefreshContention } from '../queue/token-refresh-contention';
 import { increaseRetryCountForQueueItem, markQueueItemSkipped, moveToDeadLetterQueue, QueueResult, updateToProcessed } from '../queue-utils';
-import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
+import { ActivityIdentityConflictError, isActivityIdentityConflict } from '../shared/activity-identity-conflict';
 import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
 import { TerminalServiceAuthError, TokenRefreshInProgressError } from '../tokens';
-import { setEvent, UsageLimitExceededError } from '../utils';
+import { generateEventID, setEvent, UsageLimitExceededError } from '../utils';
 import { GoogleHealthError } from './client';
 import { GOOGLE_HEALTH_WORKOUT_QUEUE, googleExerciseTypeSchema } from './constants';
 import { googleWorkoutKey } from './history';
-import { allowedLiveTarget, googleImportIdentity, googleLiveExecution, liveGeneration } from './live';
+import { googleImportIdentity, googleLiveExecution, liveGeneration } from './live';
 import { withGoogleHealthClient, type GoogleExecution } from './request';
 import { downloadGoogleRecording, InvalidGoogleRecording, parseGoogleRecording } from './workout';
 
@@ -69,38 +69,45 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     if (getActiveRevisionProcessingLease(current)) return 'busy';
     tx.update(ref, { processingOwner: owner, processingRevision: queueRevision, processingLeaseExpiresAt: Date.now() + LEASE_MS });
 
-    return 'claimed';
+    // Discovery may have corrected the listing since the task read its snapshot.
+    return { exerciseType: current?.exerciseType, hasGps: current?.hasGps, sourcePlatform: current?.sourcePlatform };
   });
 
-  if (claim !== 'claimed') return claim === 'stale' ? QueueResult.Processed : QueueResult.Failed;
+  if (claim === 'stale') return QueueResult.Processed;
+
+  if (claim === 'busy') return QueueResult.Failed;
   item.processingOwner = owner;
   item.processingRevision = queueRevision;
 
-  let target: string | undefined;
+  const identity = googleImportIdentity(userID, ref.id);
+  let target: string;
 
   const assertWriteAuthorizationInTransaction = async (_db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
     await execution.inTransaction(tx);
     const current = (await tx.get(ref)).data();
 
-    if (target && item.liveConnection && !await allowedLiveTarget(tx, userID, ref.id, item.liveConnection, target)) {
-      throw new HistoryLifecycleChangedError();
-    }
-
     if (!GOOGLE_HEALTH_IMPORT_ENABLED || !matches(current) || getActiveRevisionProcessingLease(current)?.processingOwner !== owner) {
       throw new HistoryLifecycleChangedError();
     }
+
+    const retained = (await tx.get(identity)).get('eventID');
+
+    if (retained && retained !== target) throw new ActivityIdentityConflictError();
   };
 
   try {
-    const listedType = googleExerciseTypeSchema.safeParse(item.exerciseType).data;
+    const listedType = googleExerciseTypeSchema.safeParse(claim.exerciseType).data;
 
-    const recording = await downloadGoogleRecording(item.hasGps,
+    const recording = await downloadGoogleRecording(claim.hasGps,
       partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)), listedType);
 
     // A notification can beat Google's sample upload. Use the existing scheduled retry path.
     if (!recording && item.liveConnection && item.retryCount < 2) throw new GoogleHealthError('unavailable');
 
     if (!recording) return markQueueItemSkipped(item, undefined, 'google_summary_only');
+
+    // Reject a moved native ID inside the reservation transaction, before it takes a second start-time slot.
+    target = await generateEventID(userID, recording.event.startDate);
 
     const { eventID, matchedMetadata } = await resolveProviderImportTarget({
       userID, startDate: recording.event.startDate, serviceName, providerEventID: workoutID, providerEventIDField: 'serviceWorkoutID',
@@ -121,13 +128,13 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
 
     if (exerciseType) details.exerciseType = exerciseType;
 
-    if (item.sourcePlatform) details.sourcePlatform = item.sourcePlatform;
+    if (claim.sourcePlatform) details.sourcePlatform = claim.sourcePlatform;
 
     const metadata = { serviceName, toJSON: () => ({ ...source.toJSON(), samples, ...details }) };
     await setEvent(userID, eventID, event, metadata,
       { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true, googleHealthExerciseType: exerciseType },
       undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction,
-        privateImportIdentity: googleImportIdentity(userID, ref.id), googleExactCopySport: originalTcxSport });
+        privateImportIdentity: identity, googleExactCopySport: originalTcxSport });
 
     return updateToProcessed(item, undefined, { resultStatus: 'success' });
   } catch (error) {
@@ -141,6 +148,12 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     }
 
     if (error instanceof ProviderImportDuplicateError) {
+      // The queue expires. Remember the retained event so a later notification respects owner deletion.
+      await admin.firestore().runTransaction(async tx => {
+        await assertWriteAuthorizationInTransaction(admin.firestore(), tx);
+        tx.set(identity, { eventID: error.eventID }, { merge: true });
+      });
+
       return markQueueItemSkipped(item, undefined, 'cross_provider_duplicate', { duplicateEventID: error.eventID });
     }
 
