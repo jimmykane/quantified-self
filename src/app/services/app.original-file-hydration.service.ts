@@ -17,7 +17,7 @@ import { AppCacheService } from './app.cache.service';
 import { EventJSONSanitizer } from '../utils/event-json-sanitizer';
 import { AppEventInterface, OriginalFileMetaData } from '@shared/app-event.interface';
 import { isPrivateWorkoutPath } from '@shared/private-workout';
-import { prepareOriginalTcx } from '@shared/tcx-import';
+import { prepareOriginalTcx, type OriginalTcxSource } from '@shared/tcx-import';
 import { originalParsingOptions } from '@shared/parsing-options';
 import { getActivityCreatorNameCarryover } from '@shared/activity-creator-name';
 import { resolveActivityIdentityAssignments, type ActivityIdentityLike } from '@shared/activity-identity';
@@ -362,7 +362,7 @@ export class AppOriginalFileHydrationService {
   }
 
   private async fetchAndParseOneFile(
-    fileMeta: { path: string; bucket?: string },
+    fileMeta: OriginalTcxSource,
     skipEnrichment: boolean = false,
     downloadOptions?: DownloadFileOptions,
     streamTypes?: string[],
@@ -383,7 +383,7 @@ export class AppOriginalFileHydrationService {
       } else if (extension === 'tcx') {
         const text = new TextDecoder().decode(arrayBuffer);
         const xml = new DOMParser().parseFromString(text, 'application/xml');
-        newEvent = await EventImporterTCX.getFromXML(prepareOriginalTcx(xml, fileMeta.path), options);
+        newEvent = await EventImporterTCX.getFromXML(prepareOriginalTcx(xml, fileMeta), options);
       } else if (extension === 'json') {
         const text = new TextDecoder().decode(arrayBuffer);
         const json = JSON.parse(text);

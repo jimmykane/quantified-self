@@ -14,7 +14,7 @@ import { ProviderImportDuplicateError } from '../shared/provider-import-duplicat
 import { TerminalServiceAuthError, TokenRefreshInProgressError } from '../tokens';
 import { setEvent, UsageLimitExceededError } from '../utils';
 import { GoogleHealthError } from './client';
-import { GOOGLE_HEALTH_WORKOUT_QUEUE } from './constants';
+import { GOOGLE_HEALTH_WORKOUT_QUEUE, googleExerciseTypeSchema } from './constants';
 import { googleWorkoutKey } from './history';
 import { withGoogleHealthClient } from './request';
 import { downloadGoogleRecording, InvalidGoogleRecording } from './workout';
@@ -69,8 +69,10 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
   };
 
   try {
+    const exerciseType = googleExerciseTypeSchema.safeParse(item.exerciseType).data;
+
     const recording = await downloadGoogleRecording(item.hasGps,
-      partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)));
+      partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)), exerciseType);
 
     if (!recording) return markQueueItemSkipped(item, undefined, 'google_summary_only');
     const { event, bytes, samples } = recording;
@@ -84,13 +86,13 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
     const source = new GoogleHealthAPIEventMetaData(workoutID, googleHealthAccountKey, new Date());
     const details: Pick<GoogleHealthWorkoutQueueItem, 'sourcePlatform' | 'exerciseType'> = {};
 
-    if (item.exerciseType) details.exerciseType = item.exerciseType;
+    if (exerciseType) details.exerciseType = exerciseType;
 
     if (item.sourcePlatform) details.sourcePlatform = item.sourcePlatform;
 
     const metadata = { serviceName, toJSON: () => ({ ...source.toJSON(), samples, ...details }) };
     await setEvent(userID, eventID, event, metadata,
-      { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true },
+      { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true, googleHealthExerciseType: exerciseType },
       undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction });
 
     return updateToProcessed(item, undefined, { resultStatus: 'success' });

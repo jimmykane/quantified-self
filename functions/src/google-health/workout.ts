@@ -11,11 +11,11 @@ export class InvalidGoogleRecording extends Error {
 }
 
 /** Count usable retained samples. A lap summary or elapsed time alone is not a recording. */
-export async function parseGoogleRecording(bytes: Buffer) {
+export async function parseGoogleRecording(bytes: Buffer, exerciseType?: string) {
   let document: Document;
 
   try {
-    document = prepareGoogleHealthTcx(new XmlDOMParser().parseFromString(bytes.toString('utf8')));
+    document = prepareGoogleHealthTcx(new XmlDOMParser().parseFromString(bytes.toString('utf8')), exerciseType);
   } catch {
     throw new InvalidGoogleRecording();
   }
@@ -66,11 +66,11 @@ export async function parseGoogleRecording(bytes: Buffer) {
   return Object.keys(samples).length ? { bytes, event, samples } : null;
 }
 
-export async function downloadGoogleRecording(hasGps: boolean | undefined, download: (partial: boolean) => Promise<Buffer>) {
+export async function downloadGoogleRecording(hasGps: boolean | undefined, download: (partial: boolean) => Promise<Buffer>, exerciseType?: string) {
   // For known non-GPS workouts ask Google to include samples without positions on the first request.
   if (hasGps !== false) {
     try {
-      const recording = await parseGoogleRecording(await download(false));
+      const recording = await parseGoogleRecording(await download(false), exerciseType);
 
       if (recording) return recording;
     } catch (error) {
@@ -78,5 +78,5 @@ export async function downloadGoogleRecording(hasGps: boolean | undefined, downl
     }
   }
 
-  return parseGoogleRecording(await download(true));
+  return parseGoogleRecording(await download(true), exerciseType);
 }

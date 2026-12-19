@@ -772,6 +772,22 @@ describe('AppOriginalFileHydrationService', () => {
     expect(result.event).toBe(parsedEvent);
   });
 
+  it('restores a Google sport from the private reference before parsing a single TCX', async () => {
+    const start = '2026-03-01T10:00:00Z';
+
+    const xml = `<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
+      <Activities><Activity Sport="Other"><Id>${start}</Id><Lap StartTime="${start}">
+      <TotalTimeSeconds>60</TotalTimeSeconds><DistanceMeters>80</DistanceMeters><Track>
+      <Trackpoint><Time>${start}</Time><DistanceMeters>0</DistanceMeters></Trackpoint>
+      <Trackpoint><Time>2026-03-01T10:01:00Z</Time><DistanceMeters>80</DistanceMeters></Trackpoint>
+      </Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+
+    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode(xml).buffer);
+    const file = { path: 'users/u/private-workouts/e/sources/digest/original.tcx', googleHealthExerciseType: 'WALKING' };
+    const result = await service['fetchAndParseOneFile'](file, true);
+    expect(result.event?.getFirstActivity().type).toBe('Walking');
+  });
+
   it('should parse GPX/TCX/JSON/SML extensions', async () => {
     const parsedEvent = { getActivities: () => [] } as any;
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode('<xml></xml>').buffer as ArrayBuffer);

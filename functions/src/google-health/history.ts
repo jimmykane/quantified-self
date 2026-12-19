@@ -9,7 +9,7 @@ import type { GoogleHealthWorkoutQueueItem } from '../queue/queue-item.interface
 import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
 import { getExpireAtTimestamp, TTL_CONFIG } from '../shared/ttl-config';
 import { GoogleHealthError, type GoogleHealthClient } from './client';
-import { GOOGLE_HEALTH_WORKOUT_QUEUE } from './constants';
+import { GOOGLE_HEALTH_WORKOUT_QUEUE, googleExerciseTypeSchema } from './constants';
 import { withGoogleHealthClient } from './request';
 
 const platforms = new Set([
@@ -79,7 +79,9 @@ export async function importGoogleHealthPage(run: ConnectionHistoryRun, step: Hi
 
     if (exercise.exerciseMetadata?.hasGps !== undefined) data.hasGps = exercise.exerciseMetadata.hasGps;
 
-    if (exercise.exerciseType && /^[A-Z_]{1,80}$/.test(exercise.exerciseType)) data.exerciseType = exercise.exerciseType;
+    const exerciseType = googleExerciseTypeSchema.safeParse(exercise.exerciseType).data;
+
+    if (exerciseType) data.exerciseType = exerciseType;
 
     if (dataSource?.platform && platforms.has(dataSource.platform)) data.sourcePlatform = dataSource.platform;
 

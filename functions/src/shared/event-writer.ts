@@ -48,6 +48,7 @@ export interface StorageAdapter {
 export interface OriginalFile {
     /** Server-only choice, never copied from upload filenames or client metadata. */
     privateWorkout?: true;
+    googleHealthExerciseType?: string;
     data: unknown;
     extension: string;
     startDate: Date;
@@ -236,7 +237,8 @@ export class EventWriter {
             }
 
             // Normalize input to array or single
-            let filesToUpload: { data: unknown, extension: string, startDate: Date, originalFilename?: string }[] = [];
+            let filesToUpload: OriginalFile[] = [];
+
             if (originalFiles) {
                 if (Array.isArray(originalFiles)) {
                     filesToUpload = originalFiles;
@@ -276,13 +278,17 @@ export class EventWriter {
                     this.logger.info(`File ${i + 1} uploaded in ${Date.now() - subStart}ms`);
                     const generation = normalizeStorageGeneration(uploadResult?.generation);
 
-                    uploadedFilesMetadata.push({
+                    const reference: OriginalFileMetaData = {
                         path: uploadResult?.path || filePath,
                         bucket: this.storageAdapter.getBucketName?.() || this.bucketName,
-                        ...(generation ? { generation } : {}),
                         startDate: file.startDate,
-                        originalFilename: file.originalFilename // Save if present
-                    });
+                        originalFilename: file.originalFilename,
+                    };
+
+                    if (generation) reference.generation = generation;
+
+                    if (privateWorkout && file.googleHealthExerciseType) reference.googleHealthExerciseType = file.googleHealthExerciseType;
+                    uploadedFilesMetadata.push(reference);
                 }
                 this.logger.info(`All uploads complete in ${Date.now() - startUpload}ms. Adding metadata to eventJSON`);
 

@@ -6027,6 +6027,9 @@ resolution; this registry owns Training families, context separation, presentati
 analysis policies. Builders, callables, destination grouping, shortcut normalization, and generic profile-metric
 rendering derive from it.
 
+[Private Google Health imports](google-health-validation.md#sport-classification) resolve the exercise code to a
+Sports Lib type before metric calculation. Training uses the resulting canonical type through this same registry.
+
 | Training family | Registered contexts and profiles | Conservative canonical membership |
 | --- | --- | --- |
 | Running | Running (`endurance`), Trail running and Orienteering (`vertical-endurance`), Indoor running (`endurance`), Obstacle racing (`endurance`) | Running, Road Running, Track Running, Ultra Running, Crosscountry Running; Trail Running, Vertical Running; Treadmill, Indoor Running, Virtual Running, Indoor Track Running; Obstacle Racing; Orienteering |

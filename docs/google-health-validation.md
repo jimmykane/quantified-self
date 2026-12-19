@@ -43,6 +43,20 @@ An existing connection does not start an import by itself. There is no continuou
    skipped. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
    Google. A different start time can still produce a separate workout.
 
+### Sport classification
+
+The history list already supplies Google's [exercise type](https://developers.google.com/health/reference/rest/v4/users.dataTypes.dataPoints#Exercise.ExerciseType).
+For both standard and partial exports, QS applies the code to a single activity in the parsing DOM before Sports Lib
+calculates metrics. A generic sport such as `Other` can become `Walking`. A broad sport such as cycling can become
+gravel cycling. Conflicting specific sports, separate legs and unrecognized codes keep their TCX classification.
+Neither GPS nor the source platform selects a sport. The stored TCX bytes stay unchanged.
+
+The event writer keeps the code on the private original references so the browser and server can replay the same
+classification. See the [reparse runbook](../functions/src/reparse/SPORTS_LIB_REPARSE_RUNBOOK.md#private-google-health-tcx-recordings)
+for older imports. When Google changes the enum, review `shared/google-health-sport.ts` and update the 375-case
+snapshot in `functions/src/google-health/sports.spec.ts`. It covers 127 Sports Lib matches, 27 aliases, 167 broader
+families and 54 codes that leave the TCX sport alone.
+
 ### Verification and release
 
 - Build Functions and run `node tools/google-health/cli.mjs validate` against the pinned public Sports Lib samples.
