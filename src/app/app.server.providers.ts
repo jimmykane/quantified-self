@@ -122,6 +122,7 @@ class ServerWhatsNewService {
   private loaded = false;
   readonly changelogs$ = defer(() => of(this.posts()));
   readonly changelogs = this.posts.asReadonly();
+  readonly loadStatus = signal<'snapshot' | 'idle'>('idle');
   readonly unreadCount = signal(0).asReadonly();
 
   isUnread(): boolean {
@@ -139,6 +140,7 @@ class ServerWhatsNewService {
         readFileSync(resolve(process.cwd(), PUBLIC_RELEASES_SNAPSHOT_FILE_PATH), 'utf8'),
       ));
       this.posts.set(snapshot.posts);
+      this.loadStatus.set('snapshot');
       this.transferState.set(PUBLIC_RELEASES_TRANSFER_STATE_KEY, snapshot.posts);
       this.loaded = true;
     } catch {
@@ -183,6 +185,7 @@ class ServerPaymentService {
 
 @Injectable()
 class ServerPublicPricingCatalogService {
+  readonly usingPublishedPrices = signal(true).asReadonly();
   private readonly transferState = inject(TransferState);
   private readonly products = withoutIntroductoryTrialOffers(transformProductsForPricing(loadPublicPricingProducts()));
 
