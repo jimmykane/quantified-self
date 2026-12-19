@@ -9,7 +9,7 @@ import { signal, type WritableSignal } from '@angular/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { ChangelogPost } from '../../services/app.whats-new.service';
+import type { ChangelogLoadStatus, ChangelogPost } from '../../services/app.whats-new.service';
 
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 
@@ -27,7 +27,8 @@ describe('WhatsNewDialogComponent', () => {
         // Create a signal for changelogs
         changelogsSignal = signal<ChangelogPost[]>([]);
         mockWhatsNewService = {
-            markAsRead: vi.fn(),
+            markAsReadWhenLive: vi.fn(),
+            loadStatus: signal<ChangelogLoadStatus>('live'),
             changelogs: changelogsSignal,
             isUnread: vi.fn().mockReturnValue(false)
         };
@@ -85,8 +86,19 @@ describe('WhatsNewDialogComponent', () => {
         expect(fixture.nativeElement.textContent).not.toContain('Notification settings');
     });
 
-    it('should mark changelog as read on init', () => {
-        expect(mockWhatsNewService.markAsRead).toHaveBeenCalled();
+    it('requests a lifecycle-bound read marker for confirmed live notes on init', () => {
+        expect(mockWhatsNewService.markAsReadWhenLive).toHaveBeenCalledOnce();
+    });
+
+    it('distinguishes an unavailable feed from a successfully loaded empty feed', () => {
+        mockWhatsNewService.loadStatus.set('unavailable');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Release notes are temporarily unavailable.');
+        expect(fixture.nativeElement.textContent).not.toContain('No updates yet.');
+
+        mockWhatsNewService.loadStatus.set('live');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('No updates yet.');
     });
 
     it('should log click_whats_new event on init', () => {

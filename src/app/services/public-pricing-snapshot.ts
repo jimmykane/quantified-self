@@ -2,6 +2,7 @@ import { makeStateKey } from '@angular/core';
 import type { StripeProduct } from './app.payment.service';
 
 export const PUBLIC_PRICING_SNAPSHOT_FILE_PATH = 'tmp/public-pricing-snapshot.json';
+export const PUBLIC_PRICING_SNAPSHOT_URL = '/assets/public-snapshots/public-pricing-snapshot.json';
 
 /**
  * Keeps the browser's first pricing render identical to the prerendered

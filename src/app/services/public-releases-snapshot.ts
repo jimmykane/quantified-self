@@ -9,6 +9,7 @@ export interface PublicReleasesSnapshot {
 }
 
 export const PUBLIC_RELEASES_SNAPSHOT_FILE_PATH = 'tmp/public-releases-snapshot.json';
+export const PUBLIC_RELEASES_SNAPSHOT_URL = '/assets/public-snapshots/public-releases-snapshot.json';
 export const PUBLIC_RELEASES_TRANSFER_STATE_KEY = makeStateKey<PublicReleasePost[]>('quantified-self.public-releases.v1');
 const POST_FIELDS = new Set(['id', 'title', 'description', 'date', 'published', 'type', 'image', 'version']);
 
