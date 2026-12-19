@@ -152,6 +152,33 @@ export function applyEdit(text, proposal) {
   return text.slice(0, start) + replacement + text.slice(start + old.length);
 }
 
+// Client messages can contain prompts or account details. Publish only fixed categories.
+export function trialFailure(error) {
+  if (error.killed) return 'Client timed out';
+
+  if (error.message === 'Client returned no completed answer.') return error.message;
+  const detail = [error.stderr, error.stdout].join('\n');
+
+  const categories = [
+    [/api_key_spend_limit_exceeded|spend_limit_exceeded|hard_limit_reached/i, 'Spend limit reached'],
+    [/insufficient_quota|credit_balance_exhausted|exceeded your current quota|billing_not_active|insufficient credits|payment required/i, 'API billing or quota unavailable'],
+    [/model_not_found|does not have access to model|unsupported_model/i, 'Model unavailable'],
+    [/organization must be verified|organization_verification_required/i, 'Organization verification required'],
+    [/missing scopes|insufficient permissions|permission_denied|\b403 Forbidden\b/i, 'API permission denied'],
+    [/invalid_api_key|incorrect api key|\b401 Unauthorized\b|missing bearer/i, 'API authentication failed'],
+    [/rate_limit_exceeded|\b429 Too Many Requests\b/i, 'API rate limited'],
+    [/\b400 Bad Request\b|invalid_request_error/i, 'Invalid API request'],
+    [/offline executor unavailable|selected environment.*unavailable|exec.server.*failed/i, 'Offline executor unavailable'],
+    [/failed to connect|error sending request|connection refused|proxy tunnel|stream disconnected/i, 'Provider connection failed'],
+  ];
+
+  for (const [pattern, category] of categories) {
+    if (pattern.test(detail)) return category;
+  }
+
+  return Number.isInteger(error.code) ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
+}
+
 async function trial(config, engine, scratch, skill, scenario, client, repetition) {
   const room = mkdtempSync(join(scratch, 'case-'));
   const started = Date.now();
@@ -177,10 +204,7 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
 
     return { ...label, ...usage(), durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
   } catch (error) {
-    const failure = error.killed ? 'Client timed out' : error.message === 'Client returned no completed answer.'
-      ? error.message : error.code !== undefined ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
-
-    return { ...label, durationMs: Date.now() - started, error: failure };
+    return { ...label, ...usage(), durationMs: Date.now() - started, error: trialFailure(error) };
   } finally {
     rmSync(room, { recursive: true, force: true });
   }
@@ -456,6 +480,13 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       const before = await suite(config, engine, scratch, base, config.cases, checkpoint, 'compare-base');
       report.comparisonBaseline = { guidance: identity(base), rows: before };
       persistRun();
+
+      if (before.length === 1 && before[0].error) {
+        report.decision = 'Baseline incomplete. Candidate session skipped.';
+
+        return 2;
+      }
+
       const after = await suite(config, engine, scratch, candidate, config.cases, checkpoint, 'compare-candidate');
       const comparison = add(engine, 'Before and after', before, after, base, candidate);
       report.decision = comparison.improved ? 'Candidate improved the measured score.'
