@@ -257,6 +257,10 @@ test('one unavailable baseline stops a paired run and publishes only a fixed dia
   assert.equal(trialFailure({ stderr: '401 Unauthorized private credentials' }), 'API authentication failed');
   assert.equal(trialFailure({ stdout: 'Missing scopes: private scopes' }), 'API permission denied');
   assert.equal(trialFailure({ code: 'private value' }), 'Trial could not complete');
+  assert.equal(trialFailure({ stderr: 'unexpected status 400 Bad Request: subscription credits for private@example.invalid' }),
+    'Invalid API request (HTTP 400, subscription benefit, billing)');
+  assert.equal(trialFailure({ stdout: 'invalid_request_error unsupported_value reasoning.effort private data' }),
+    'Invalid API request (reasoning effort, unsupported parameter)');
   const out = mkdtempSync(join(tmpdir(), 'qs-pair-test-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));
 

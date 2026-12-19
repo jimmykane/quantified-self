@@ -167,14 +167,37 @@ export function trialFailure(error) {
     [/missing scopes|insufficient permissions|permission_denied|\b403 Forbidden\b/i, 'API permission denied'],
     [/invalid_api_key|incorrect api key|\b401 Unauthorized\b|missing bearer/i, 'API authentication failed'],
     [/rate_limit_exceeded|\b429 Too Many Requests\b/i, 'API rate limited'],
-    [/\b400 Bad Request\b|invalid_request_error/i, 'Invalid API request'],
     [/offline executor unavailable|selected environment.*unavailable|exec.server.*failed/i, 'Offline executor unavailable'],
-    [/failed to connect|error sending request|connection refused|proxy tunnel|stream disconnected/i, 'Provider connection failed'],
   ];
 
   for (const [pattern, category] of categories) {
     if (pattern.test(detail)) return category;
   }
+
+  if (/\b400 Bad Request\b|invalid_request_error/i.test(detail)) {
+    // A provider can reject an account or a parameter with the same error type.
+    const reasons = [
+      [/subscription|promo(?:tional)?[ _-]credit|chatgpt[ _-](?:benefit|credit)|linked[ _-]organization/i, 'subscription benefit'],
+      [/credits?|billing|prepaid|payment|purchase|balance/i, 'billing'],
+      [/must be verified|verification|verify your organization/i, 'verification'],
+      [/not supported.*(?:API key|Codex)|Codex.*(?:disabled|not allowed|not available)/i, 'Codex access'],
+      [/reasoning[._ -]effort|reasoning_effort/i, 'reasoning effort'],
+      [/unsupported_parameter|unsupported_value|unknown_parameter/i, 'unsupported parameter'],
+      [/context_length_exceeded|context window/i, 'context limit'],
+      [/streaming|stream_options/i, 'streaming'],
+      [/not a valid model|model.*(?:not supported|not available|not allowed|does not exist)/i, 'model access'],
+      [/api_key|API key/i, 'API key'],
+    ];
+
+    const tags = reasons.flatMap(([pattern, label]) => pattern.test(detail) ? [label] : []);
+    const status = detail.match(/(?:status |HTTP |unexpected status )(400|401|402|403|404|409|422|429)\b/i)?.[1];
+
+    if (status) tags.unshift('HTTP ' + status);
+
+    return 'Invalid API request' + (tags.length ? ' (' + tags.join(', ') + ')' : '');
+  }
+
+  if (/failed to connect|error sending request|connection refused|proxy tunnel|stream disconnected/i.test(detail)) return 'Provider connection failed';
 
   return Number.isInteger(error.code) ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
 }
