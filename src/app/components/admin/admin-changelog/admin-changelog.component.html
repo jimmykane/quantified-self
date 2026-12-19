@@ -165,9 +165,13 @@
                     </tr>
                 </table>
 
-                <div *ngIf="!changelogs()?.length" class="empty-table-state">
-                    No changelog entries found.
-                </div>
+                @if (changelogLoadStatus() === 'unavailable') {
+                    <div class="empty-table-state" role="status">Changelog entries are temporarily unavailable.</div>
+                } @else if (changelogLoadStatus() === 'idle') {
+                    <div class="empty-table-state" role="status">Loading changelog entries...</div>
+                } @else if (!changelogs().length) {
+                    <div class="empty-table-state">No changelog entries found.</div>
+                }
             </div>
         </mat-card>
     </div>

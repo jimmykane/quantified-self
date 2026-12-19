@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, PLATFORM_ID } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { WhatsNewFeedComponent } from './whats-new-feed.component';
@@ -26,14 +26,11 @@ import { WhatsNewFeedComponent } from './whats-new-feed.component';
   `]
 })
 export class WhatsNewPageComponent implements OnInit {
-    private whatsNewService = inject(AppWhatsNewService);
-    private isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+    private readonly whatsNewService = inject(AppWhatsNewService);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-    ngOnInit() {
-        if (!this.isBrowser) {
-            return;
-        }
-
-        this.whatsNewService.markAsRead();
+    ngOnInit(): void {
+        if (this.isBrowser) this.whatsNewService.markAsReadWhenLive(this.destroyRef);
     }
 }

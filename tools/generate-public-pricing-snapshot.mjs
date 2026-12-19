@@ -79,7 +79,12 @@ export function buildPublicPricingSnapshot(products, generatedAt = new Date().to
     .map(product => ({
       ...product,
       prices: (product.prices ?? []).filter(price =>
-        isRenderablePaidRecurringPrice(price) && isProSubscriptionOffer(product.metadata, price.metadata)),
+        isRenderablePaidRecurringPrice(price) && isProSubscriptionOffer(product.metadata, price.metadata))
+        .map(price => ({
+          ...price,
+          trial_period_days: null,
+          metadata: { ...price.metadata, trial_days: '0' },
+        })),
     }))
     .filter(product => product.prices.length > 0);
   if (!offers.length) {

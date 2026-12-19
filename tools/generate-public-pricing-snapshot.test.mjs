@@ -92,8 +92,16 @@ const basic = { id: 'basic', active: true, metadata: { firebaseRole: 'basic' }, 
 
 test('only includes renderable Pro offers in a Pro-only or mixed source catalog', () => {
   const withConflicts = { ...pro, prices: [proPrice, { ...proPrice, metadata: { firebaseRole: 'basic' } }] };
-  assert.deepEqual(buildPublicPricingSnapshot([withConflicts]).products, [pro]);
-  assert.deepEqual(buildPublicPricingSnapshot([basic, withConflicts]).products, [pro]);
+  const expected = { ...pro, prices: [{ ...proPrice, trial_period_days: null, metadata: { trial_days: '0' } }] };
+  assert.deepEqual(buildPublicPricingSnapshot([withConflicts]).products, [expected]);
+  assert.deepEqual(buildPublicPricingSnapshot([basic, withConflicts]).products, [expected]);
+});
+
+test('removes trial terms before the public snapshot can be served to browsers', () => {
+  const source = { ...pro, prices: [{ ...proPrice, trial_period_days: 30, metadata: { trial_days: '30', role: 'pro' } }] };
+  assert.deepEqual(buildPublicPricingSnapshot([source]).products[0].prices[0], {
+    ...proPrice, trial_period_days: null, metadata: { trial_days: '0', role: 'pro' },
+  });
 });
 
 test('rejects a snapshot without an active renderable Pro offer', () => {

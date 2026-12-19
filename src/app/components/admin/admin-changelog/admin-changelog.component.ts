@@ -52,6 +52,7 @@ export class AdminChangelogComponent implements OnDestroy {
     private logger = inject(LoggerService);
 
     changelogs = this.whatsNewService.changelogs;
+    readonly changelogLoadStatus = this.whatsNewService.loadStatus;
 
     editingPost: ChangelogPost | null = null;
     isNew = false;
