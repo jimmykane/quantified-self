@@ -1,14 +1,15 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, Injector, TransferState, computed, inject, signal } from '@angular/core';
 import { Firestore, collection, collectionData, query, orderBy, where, Timestamp, addDoc, doc, updateDoc, deleteDoc } from 'app/firebase/firestore';
 import { AppWhatsNewLocalStorageService } from './storage/app.whats-new.local.storage.service';
 import { toSignal, toObservable } from '@angular/core/rxjs-interop';
-import { filter, map, shareReplay, startWith, switchMap, take } from 'rxjs/operators';
-import { Observable, of } from 'rxjs';
+import { catchError, filter, map, shareReplay, startWith, switchMap, take, tap, timeout } from 'rxjs/operators';
+import { EMPTY, Observable, concat, defer, of } from 'rxjs';
 import { AppUserService } from './app.user.service';
 import { AppAuthService } from '../authentication/app.auth.service';
 import { LoggerService } from './logger.service';
 import { AppDateValue } from '../models/app-date-value.type';
-import { PUBLIC_RELEASES_TRANSFER_STATE_KEY } from './public-releases-snapshot';
+import { parsePublicReleasesSnapshot, PUBLIC_RELEASES_SNAPSHOT_URL, PUBLIC_RELEASES_TRANSFER_STATE_KEY } from './public-releases-snapshot';
 
 export type ChangelogPostDate = AppDateValue;
 
@@ -60,9 +61,12 @@ export interface ChangelogPost {
 }
 
 interface ChangelogLoadState {
-    loaded: boolean;
+    status: 'idle' | 'snapshot' | 'live' | 'cached' | 'unavailable';
     changelogs: ChangelogPost[];
 }
+
+const IDLE_CHANGELOGS: ChangelogLoadState = { status: 'idle', changelogs: [] };
+const UNAVAILABLE_CHANGELOGS: ChangelogLoadState = { status: 'unavailable', changelogs: [] };
 
 @Injectable({
     providedIn: 'root'
@@ -71,15 +75,18 @@ export class AppWhatsNewService {
     private authService = inject(AppAuthService);
     private userService = inject(AppUserService);
     private firestore = inject(Firestore);
+    private http = inject(HttpClient);
     private logger = inject(LoggerService);
     private localStorage = inject(AppWhatsNewLocalStorageService);
     private injector = inject(Injector);
     private readonly transferState = inject(TransferState, { optional: true });
     private readonly transferredPosts = this.transferState?.get(PUBLIC_RELEASES_TRANSFER_STATE_KEY, null) ?? null;
-    private readonly initialLoadState: ChangelogLoadState = {
-        loaded: this.transferredPosts !== null,
-        changelogs: this.transferredPosts ?? [],
-    };
+    private readonly initialLoadState: ChangelogLoadState = this.transferredPosts !== null
+        ? { status: 'snapshot', changelogs: this.transferredPosts }
+        : IDLE_CHANGELOGS;
+    private lastPublishedState = this.initialLoadState;
+    private publicRefreshFailed = false;
+    private readonly publicRefreshRevision = signal(0);
 
     private readonly changelogsCollection = collection(this.firestore, 'changelogs');
     private readonly user = toSignal(this.authService.user$, { initialValue: null });
@@ -92,52 +99,108 @@ export class AppWhatsNewService {
 
     // Derived query that changes based on admin mode.
     private changelogsQuery = computed(() => {
+        this.publicRefreshRevision();
+
         if (!this.hasAuthenticatedUser() && !this.isAdminMode() && !this._changelogsRequested()) {
             return null;
         }
 
         if (this.isAdminMode()) {
             // Admin mode: Show all, ordered by date
-            return query(this.changelogsCollection, orderBy('date', 'desc'));
+            return { admin: true, query: query(this.changelogsCollection, orderBy('date', 'desc')) };
         } else {
             // User mode: Show only published
-            return query(this.changelogsCollection, where('published', '==', true), orderBy('date', 'desc'));
+            return { admin: false, query: query(this.changelogsCollection, where('published', '==', true), orderBy('date', 'desc')) };
         }
     });
 
-    // Keep the idle placeholder distinct from a real, successfully loaded empty collection.
     private readonly changelogLoadState$ = toObservable(this.changelogsQuery, { injector: this.injector }).pipe(
-        switchMap(q => q
-            ? collectionData(q, { idField: 'id' }).pipe(
-                map(changelogs => ({
-                    loaded: true,
-                    changelogs: changelogs as ChangelogPost[],
-                })),
-            )
-            : of(this.initialLoadState)
-        ),
+        switchMap(request => {
+            if (!request) return of(this.initialLoadState);
+
+            // Only server-confirmed published results can replace the snapshot or mark notes as read.
+            const live$ = defer(() => collectionData(request.query, { idField: 'id', waitForServer: !request.admin })).pipe(
+                timeout({ first: 10_000 }),
+                // SAFETY: The changelogs query uses the app's stored ChangelogPost schema; collectionData supplies each document ID.
+                map(changelogs => ({ status: 'live', changelogs: changelogs as ChangelogPost[] }) satisfies ChangelogLoadState),
+            );
+
+            if (request.admin) {
+                return live$.pipe(
+                    startWith(IDLE_CHANGELOGS),
+                    catchError(error => {
+                        this.logger.error('[AppWhatsNewService] Could not load admin changelogs.', error);
+
+                        return of(UNAVAILABLE_CHANGELOGS);
+                    }),
+                );
+            }
+
+            return this.loadPublishedChangelogs(live$);
+        }),
         startWith(this.initialLoadState),
-        shareReplay({ bufferSize: 1, refCount: true })
+        shareReplay({ bufferSize: 1, refCount: true }),
     );
 
-    public readonly changelogs$ = this.changelogLoadState$.pipe(
-        map(state => state.changelogs),
-    );
-    public readonly changelogs = toSignal(this.changelogs$, { initialValue: this.initialLoadState.changelogs });
+    private readonly loadState = toSignal(this.changelogLoadState$, { initialValue: this.initialLoadState });
+    public readonly changelogs$ = this.changelogLoadState$.pipe(map(state => state.changelogs));
+    public readonly changelogs = computed(() => this.loadState().changelogs);
+    public readonly loadStatus = computed(() => this.loadState().status);
     private _localStorageTrigger = signal(0);
 
     constructor() {
         this.transferState?.remove(PUBLIC_RELEASES_TRANSFER_STATE_KEY);
     }
 
+    private loadPublishedChangelogs(live$: Observable<ChangelogLoadState>): Observable<ChangelogLoadState> {
+        this.publicRefreshFailed = false;
+
+        const snapshot$ = defer(() => this.http.get<unknown>(PUBLIC_RELEASES_SNAPSHOT_URL)).pipe(
+            timeout({ first: 2_000 }),
+            map((value): ChangelogLoadState => ({ status: 'snapshot', changelogs: parsePublicReleasesSnapshot(value).posts })),
+            catchError(() => of(null)),
+            shareReplay({ bufferSize: 1, refCount: false }),
+        );
+
+        // Guests opening the public route can render the published build snapshot before App Check completes.
+        // Signed-in background subscribers retain their live-first unread behavior.
+        const initial$ = this.lastPublishedState.status === 'idle' && !this.hasAuthenticatedUser()
+            ? snapshot$.pipe(filter((state): state is ChangelogLoadState => state !== null))
+            : EMPTY;
+
+        return concat(initial$, live$.pipe(catchError(error => {
+            this.publicRefreshFailed = true;
+            this.logger.warn('[AppWhatsNewService] Could not refresh published changelogs.', error);
+
+            if (this.lastPublishedState.status !== 'idle') {
+                return of({
+                    ...this.lastPublishedState,
+                    status: this.lastPublishedState.status === 'live' ? 'cached' : this.lastPublishedState.status,
+                } satisfies ChangelogLoadState);
+            }
+
+            return snapshot$.pipe(map(state => state ?? UNAVAILABLE_CHANGELOGS));
+        }))).pipe(
+            startWith(this.lastPublishedState),
+            tap(state => {
+                if (state.status !== 'idle' && state.status !== 'unavailable') this.lastPublishedState = state;
+            }),
+        );
+    }
+
     public ensureChangelogsLoaded(): void {
+        if (this.publicRefreshFailed && !this.isAdminMode()) {
+            this.publicRefreshFailed = false;
+            this.publicRefreshRevision.update(revision => revision + 1);
+        }
+
         this._changelogsRequested.set(true);
     }
 
     public getChangelogsOnceLoaded(): Observable<ChangelogPost[]> {
         this.ensureChangelogsLoaded();
         return this.changelogLoadState$.pipe(
-            filter(state => state.loaded),
+            filter(state => state.status !== 'idle'),
             map(state => state.changelogs),
             take(1),
         );

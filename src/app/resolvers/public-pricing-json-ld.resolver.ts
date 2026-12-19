@@ -18,7 +18,7 @@ function buildJsonLd(products: StripeProduct[]) {
 export const publicPricingJsonLdResolver: ResolveFn<PublicPricingJsonLd> = () => {
   const pricingCatalogService = inject(PublicPricingCatalogService);
 
-  return pricingCatalogService.getProducts().pipe(
+  return pricingCatalogService.getProducts(true).pipe(
     take(1),
     switchMap(products => from(buildJsonLd(products))),
     catchError(() => from(buildJsonLd([]))),

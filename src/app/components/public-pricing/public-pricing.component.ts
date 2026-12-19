@@ -90,6 +90,7 @@ export class PublicPricingComponent {
     private readonly router = inject(Router);
     private readonly haptics = inject(AppHapticsService);
 
+    readonly usingPublishedPrices = this.pricingCatalogService.usingPublishedPrices;
     readonly sharedFeatures = PUBLIC_PRICING_SHARED_FEATURES;
     readonly faqs = PUBLIC_PRICING_FAQS;
     readonly openFaq = signal<number | null>(null);

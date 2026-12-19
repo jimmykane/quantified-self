@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -84,14 +84,19 @@ const PAID_PRODUCTS: StripeProduct[] = [
     },
 ];
 
+interface PricingCatalogMock {
+    getProducts: ReturnType<typeof vi.fn>;
+    usingPublishedPrices: WritableSignal<boolean>;
+}
+
 describe('PublicPricingComponent', () => {
     let fixture: ComponentFixture<PublicPricingComponent>;
     let router: { navigate: ReturnType<typeof vi.fn> };
-    let paymentService: { getProducts: ReturnType<typeof vi.fn> };
+    let paymentService: PricingCatalogMock;
     let haptics: { selection: ReturnType<typeof vi.fn> };
 
     beforeEach(async () => {
-        paymentService = { getProducts: vi.fn().mockReturnValue(of(PAID_PRODUCTS)) };
+        paymentService = { getProducts: vi.fn().mockReturnValue(of(PAID_PRODUCTS)), usingPublishedPrices: signal(false) };
         haptics = { selection: vi.fn() };
 
         await TestBed.configureTestingModule({
@@ -131,6 +136,16 @@ describe('PublicPricingComponent', () => {
         expect(planHeadings).toEqual(['Pro', 'Starter']);
         expect(planBadge.textContent?.trim()).toBe('Recommended');
         expect(planBadge.closest('mat-card')?.getAttribute('data-plan')).toBe('pro');
+    });
+
+    it('labels published fallback prices until the live terms are available', () => {
+        paymentService.usingPublishedPrices.set(true);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[data-published-pricing]')?.textContent).toContain('Sign in to review current offers.');
+        expect(fixture.nativeElement.querySelector('[data-plan="pro"]')).not.toBeNull();
+        paymentService.usingPublishedPrices.set(false);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[data-published-pricing]')).toBeNull();
     });
 
     it('shows the payment requirement and renewal terms with a Pro trial while Starter remains card-free', () => {
@@ -386,7 +401,7 @@ describe('Public pricing navigation feedback', () => {
                 ...['login', 'help', ...PUBLIC_PRICING_SHARED_FEATURES.map(feature => feature.path.slice(1))]
                     .map(path => ({ path, component: PricingDestinationStub, canActivate: [() => navigationAllowed] })),
             ]),
-            { provide: PublicPricingCatalogService, useValue: { getProducts: vi.fn().mockReturnValue(of(PAID_PRODUCTS)) } },
+            { provide: PublicPricingCatalogService, useValue: { getProducts: vi.fn().mockReturnValue(of(PAID_PRODUCTS)), usingPublishedPrices: signal(false) } },
             { provide: AppHapticsService, useValue: haptics },
             { provide: LoggerService, useValue: { error: vi.fn() } },
         ] }).compileComponents();
