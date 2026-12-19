@@ -63,6 +63,8 @@ export {
 
 export { parseGoogleHealthAPIWorkoutQueue, parseWahooAPIWorkoutQueue } from './queue';
 
+export { googleHealthAPIWebhook, fanOutGoogleHealthWebhookIngress } from './google-health/webhook';
+
 export { wahooAPIWebhook } from './wahoo/webhook';
 export { addWahooAPIHistoryToQueue } from './wahoo/history-to-queue';
 

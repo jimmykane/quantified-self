@@ -1,6 +1,9 @@
 type FunctionModule = Record<string, unknown>;
 type ModuleLoader = () => FunctionModule;
 
+const loadGoogleHealthWebhook = (): typeof import('./google-health/webhook') =>
+  module.require('./google-health/webhook');
+
 const loadGoogleHealthAuth = (): typeof import('./google-health/auth/wrapper') =>
   module.require('./google-health/auth/wrapper');
 
@@ -99,6 +102,8 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   parseGarminAPIActivityQueue: loadActivityImportDispatchers,
   parseSuuntoAppActivityQueue: loadActivityImportDispatchers,
   parseCOROSAPIWorkoutQueue: loadActivityImportDispatchers,
+  googleHealthAPIWebhook: loadGoogleHealthWebhook,
+  fanOutGoogleHealthWebhookIngress: loadGoogleHealthWebhook,
   parseGoogleHealthAPIWorkoutQueue: loadActivityImportDispatchers,
   parseWahooAPIWorkoutQueue: loadActivityImportDispatchers,
   processActivitySyncTask:

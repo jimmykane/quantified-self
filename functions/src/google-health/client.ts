@@ -4,6 +4,7 @@ import { MAX_ACTIVITY_UPLOAD_BYTES } from '../shared/activity-processing-config'
 
 export const ACTIVITY_SCOPE = 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly';
 export const LOCATION_SCOPE = 'https://www.googleapis.com/auth/googlehealth.location.readonly';
+const civilBoundary = z.union([z.iso.date(), z.iso.datetime({ local: true, precision: 0 }).length(19)]);
 const ROOT = 'https://health.googleapis.com/v4/users/me/';
 const EXERCISES = 'dataTypes/exercise/dataPoints';
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
@@ -160,7 +161,7 @@ export class GoogleHealthClient {
   }
 
   private async exercisePage(owner: string, startDay: string, endDay: string, reconcile: boolean, pageToken?: string) {
-    if (![startDay, endDay].every(day => /^\d{4}-\d{2}-\d{2}$/.test(day)) || startDay >= endDay) {
+    if (![startDay, endDay].every(day => civilBoundary.safeParse(day).success) || startDay >= endDay) {
       throw new RangeError('Expected an increasing civil date window');
     }
 

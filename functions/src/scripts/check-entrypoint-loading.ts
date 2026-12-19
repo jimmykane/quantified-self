@@ -12,7 +12,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 211;
+const EXPECTED_FULL_EXPORT_COUNT = 213;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 const ACCOUNT_CLEANUP_SECRETS = [
   'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
@@ -243,6 +243,15 @@ const INGESTION_TARGET_METADATA = {
   cleanupActivitySendOnDelete: { memoryMb: 256, timeoutSeconds: 300, trigger: 'event', eventDocument: 'users/{uid}', eventType: 'google.cloud.firestore.document.v1.deleted' },
   uploadActivity: { memoryMb: 4096, timeoutSeconds: 3600, trigger: 'http', cpu: 2, concurrency: 1, maxInstances: 20 },
   mergeEvents: { memoryMb: 2048, timeoutSeconds: 3600, trigger: 'callable', cpu: 2, concurrency: 1, maxInstances: 20 },
+  googleHealthAPIWebhook: {
+    memoryMb: 256, timeoutSeconds: 30, trigger: 'http', concurrency: 8, maxInstances: 5,
+    secrets: ['GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION'],
+  },
+  fanOutGoogleHealthWebhookIngress: {
+    memoryMb: 512, timeoutSeconds: 540, trigger: 'event', concurrency: 1, maxInstances: 5,
+    eventDocument: 'googleHealthAPIAccessTokens/{userID}/googleHealthWebhookIngress/{ingressID}', eventRetry: true,
+    secrets: ['GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET'],
+  },
   fanOutSuuntoHealthWebhookIngress: {
     memoryMb: 512, timeoutSeconds: 120, trigger: 'event', concurrency: 1, maxInstances: 50,
     eventDocument: 'suuntoHealthWebhookIngress/{ingressID}',
