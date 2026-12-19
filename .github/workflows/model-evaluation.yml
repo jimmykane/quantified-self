@@ -46,6 +46,8 @@ jobs:
   codex:
     if: inputs.suite == 'codex-decision' || inputs.suite == 'codex-execution'
     uses: ./.github/workflows/workflow-evaluation.yml
+    secrets:
+      WORKFLOW_EVAL_CODEX_API_KEY: ${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}
     with:
       baseline_sha: ${{ inputs.baseline_sha }}
       candidate_sha: ${{ inputs.candidate_sha }}

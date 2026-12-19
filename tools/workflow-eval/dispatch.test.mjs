@@ -16,7 +16,8 @@ test('only an owner-initiated manual run can request the protected, two-session 
   assert.deepEqual(Object.keys(entry.on), ['workflow_dispatch']);
   assert.equal(entry.jobs.codex.uses, './.github/workflows/workflow-evaluation.yml');
   assert.equal(entry.jobs.codex.if, "inputs.suite == 'codex-decision' || inputs.suite == 'codex-execution'");
-  assert.equal(entry.jobs.codex.secrets, undefined);
+  assert.deepEqual(entry.jobs.codex.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
+  assert.deepEqual(workflow.on.workflow_call.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: { required: true } });
   assert.deepEqual(Object.keys(workflow.on), ['workflow_call']);
   assert.deepEqual(workflow.permissions, { contents: 'read' });
   assert.equal(entry.concurrency['cancel-in-progress'], false);

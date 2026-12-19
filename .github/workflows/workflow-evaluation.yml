@@ -2,6 +2,9 @@ name: Codex workflow evaluation
 
 on:
   workflow_call:
+    secrets:
+      WORKFLOW_EVAL_CODEX_API_KEY:
+        required: true
     inputs:
       baseline_sha:
         required: true
