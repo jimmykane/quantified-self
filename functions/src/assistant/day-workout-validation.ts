@@ -118,6 +118,7 @@ export function validateDayWorkoutSuggestion(value: unknown, controls: DayWorkou
         `The full prescription exceeds the strict time budget. Its total was ${exactSeconds} seconds with repeats expanded. Use at most ${maximumSeconds} seconds including every warm-up, recovery and cooldown.`);
     }
   }
+
   if (controls.durationMode === 'auto' && ((!strength && exactSeconds === null)
     || exactSeconds !== null && (exactSeconds < 300 || exactSeconds > 14400))) {
     throw new DayWorkoutSuggestionValidationError('Auto duration requires a full timed workout between 5 and 240 minutes.');

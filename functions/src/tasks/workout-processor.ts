@@ -68,6 +68,7 @@ export const processWorkoutTask = onTaskDispatched({
             if (await isQueueItemDeletedForUserCleanup(collectionName, queueItemId)) {
                 outcome = 'cleanup_removed';
                 logger.info(`[TaskWorker] Queue item ${queueItemId} in ${collectionName} was deleted during account cleanup. Stopping retry.`);
+
                 return;
             }
 

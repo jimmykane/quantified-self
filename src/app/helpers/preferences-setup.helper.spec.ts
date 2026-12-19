@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DistanceUnits, GradeAdjustedPaceUnits, PaceUnits, WeightUnits } from '@sports-alliance/sports-lib/metrics';
 import type { AppUserInterface } from '../models/app-user.interface';
 import { applyPreferencesPreset, createPreferencesDraft, needsPreferencesSetup, preferencesSetupPatch, preferencesSummary } from './preferences-setup.helper';
+
 const owner = { uid: 'owner', onboardingCompleted: true, acceptedTos: true, acceptedPrivacyPolicy: true,
   acceptedDataPolicy: true, settings: { appSettings: { unitSetupCompleted: false },
     unitSettings: { distanceUnits: DistanceUnits.Kilometers, weightUnits: WeightUnits.Pounds, startOfTheWeek: 0,
