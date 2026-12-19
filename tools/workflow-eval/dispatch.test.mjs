@@ -6,28 +6,72 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { load } from 'js-yaml';
+import { summary } from './summary.mjs';
 import { runEvaluation } from './cli.mjs';
 
 const workflow = load(readFileSync(new URL('../../.github/workflows/workflow-evaluation.yml', import.meta.url), 'utf8'));
 
-test('both suites require a configured isolated runtime before the runner starts', () => {
-  const { validate, evaluate } = workflow.jobs;
-  const script = validate.steps[0].run;
+test('only an owner-initiated manual run can request the protected, two-session comparison', () => {
+  const entry = load(readFileSync(new URL('../../.github/workflows/model-evaluation.yml', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(entry.on), ['workflow_dispatch']);
+  assert.equal(entry.jobs.codex.uses, './.github/workflows/workflow-evaluation.yml');
+  assert.equal(entry.jobs.codex.if, "inputs.suite == 'codex-decision' || inputs.suite == 'codex-execution'");
+  assert.deepEqual(entry.jobs.codex.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
+  assert.deepEqual(workflow.on.workflow_call.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: { required: true } });
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_call']);
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  assert.equal(entry.concurrency['cancel-in-progress'], false);
+  const job = workflow.jobs.evaluate;
+  assert.equal(job['runs-on'], 'ubuntu-latest');
+  assert.deepEqual(job.environment, { name: 'workflow-evaluation', deployment: false });
+  assert.match(job.if, /github.event_name == 'workflow_dispatch'.*github.run_attempt == 1/);
+  assert.match(job.if, /github.actor == github.repository_owner && github.triggering_actor == github.repository_owner/);
+  assert.equal(job.steps[1].with.ref, '${{ github.sha }}');
+  assert.equal(job.steps[1].with['persist-credentials'], false);
+  const secrets = job.steps.filter(step => JSON.stringify(step).includes('secrets.'));
+  assert.equal(secrets.length, 1);
+  assert.deepEqual(secrets[0].env, { CODEX_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
+  assert.match(secrets[0].run, /--network=none/);
+  assert.equal(job.steps.filter(step => step.uses?.includes('artifact')).length, 0);
+  const run = job.steps.find(step => step.name?.startsWith('Compare one case')).run;
+  assert.match(run, /--client codex --model codex=gpt-6.2-sol/);
+  assert.match(run, /--max-calls 2 /);
+  assert.match(run, /--case "\$CASE_ID"/);
+  assert.doesNotMatch(run, /--repeat|--resume|--client (claude|antigravity)|hillclimb|\$\{\{/);
+  assert.match(job.steps.at(-2).run, /docker volume rm/);
+  assert.equal(job.steps.at(-2).if, 'always()');
 
-  const env = { GITHUB_REF: 'refs/heads/main', ENABLED: 'true', BASELINE: 'a'.repeat(40), CANDIDATE: 'b'.repeat(40),
-    MODE: 'compare', MAX_SESSIONS: '10', RESUME_RUN: '', BASELINE_RUN: '' };
-
-  const denied = spawnSync('/bin/bash', ['-c', script], { env: { ...env, SUITE: 'execution', RUNTIME_CONFIG: '' }, encoding: 'utf8' });
-  assert.equal(denied.status, 1);
-  assert.match(denied.stderr, /WORKFLOW_EVAL_RUNTIME_CONFIG/);
-
-  for (const suite of ['decision', 'execution']) {
-    assert.equal(spawnSync('/bin/bash', ['-c', script], { env: { ...env, SUITE: suite, RUNTIME_CONFIG: '/runner/eval.json' } }).status, 0);
+  for (const step of job.steps.filter(step => step.run)) {
+    assert.equal(spawnSync('bash', ['-n', '-c', step.run]).status, 0, step.name);
   }
+});
 
-  assert.equal(workflow.on.workflow_dispatch.inputs.suite.default, 'decision');
-  assert.match(workflow.on.workflow_dispatch.inputs.suite.description, /fixture tool isolation/);
-  assert.equal(evaluate.needs, 'validate');
+test('reject unapproved refs, duplicate revisions and unsafe inputs before accessing the profile', () => {
+  const script = workflow.jobs.evaluate.steps[0].run;
+
+  const env = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'f'.repeat(40), BASELINE: 'a'.repeat(40),
+    CANDIDATE: 'b'.repeat(40), SUITE: 'codex-execution', CASE_ID: 'review-existing-pr', APPROVED_SHA: '' };
+
+  const validate = overrides => spawnSync('bash', ['-c', script], { env: { ...env, ...overrides } }).status;
+  assert.equal(validate({}), 0);
+  assert.equal(validate({ GITHUB_REF: 'refs/heads/pilot', APPROVED_SHA: env.GITHUB_SHA }), 0);
+
+  for (const bad of [{ GITHUB_REF: 'refs/heads/pilot' }, { CANDIDATE: env.BASELINE }, { BASELINE: 'main' },
+    { CASE_ID: '--all' }, { SUITE: 'smoke' }, { CASE_ID: 'review-existing-pr\nextra' }]) {
+    assert.notEqual(validate(bad), 0);
+  }
+});
+
+test('public summary reports checks and token counts while omitting model text and provider errors', () => {
+  const before = { case: 'review-existing-pr', checks: [{ critical: true, pass: false }], answer: 'private raw model output',
+    tokens: { input: 200, cached: 40, output: 13 } };
+
+  const result = summary({ phases: [{ baseline: { revision: 'a'.repeat(40) }, candidate: { revision: 'b'.repeat(40) },
+    before: [before], after: [{ case: before.case, error: 'private diagnostic' }] }] });
+
+  assert.match(result, /0\/1 \| 1 \| 200 \| 40 \| 13/);
+  assert.match(result, /incomplete/);
+  assert.doesNotMatch(result, /private/);
 });
 
 test('real CLI rejects both suites without an isolated runtime before creating output', async t => {
@@ -50,37 +94,6 @@ test('real CLI rejects both suites without an isolated runtime before creating o
   await assert.rejects(runEvaluation({ suite: 'execution', out: directory, cases: [] }), /requires --runtime-config/);
   assert.equal(existsSync(join(directory, '.lock')), false);
 });
-
-test('live evaluations are manual, budgeted, serialized and isolated from deployment workflows', () => {
-  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
-  assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' });
-  assert.equal(workflow.concurrency['cancel-in-progress'], false);
-  assert.ok(workflow.jobs.validate.steps[0].run.includes('refs/heads/main'));
-  assert.match(workflow.jobs.validate.steps[0].run, /WORKFLOW_EVAL_RUNNER_ENABLED/);
-  assert.deepEqual(workflow.jobs.evaluate['runs-on'], ['self-hosted', 'linux', 'workflow-eval']);
-  assert.equal(workflow.jobs.evaluate.environment.deployment, false);
-  assert.equal(workflow.jobs.evaluate.steps[0].with['persist-credentials'], false);
-});
-
-test('workflow restores only trusted evaluation artifacts and uploads resumable data on failure', () => {
-  const steps = workflow.jobs.evaluate.steps;
-  assert.match(steps.find(step => step.name === 'Verify artifact source').run, /Workflow evaluation\/main\/workflow_dispatch/);
-  const restore = steps.find(step => step.name === 'Restore checkpoint only').run;
-  assert.match(restore, /resume\/checkpoint\.json/);
-  assert.doesNotMatch(restore, /candidate\.patch/);
-  const run = steps.find(step => step.name === 'Run bounded synthetic workflow evaluation').run;
-  assert.match(run, /--max-calls/);
-  assert.match(run, /--runtime-config/);
-  assert.match(run, /--resume/);
-  assert.match(run, /--baseline-report/);
-  assert.match(run, /--client codex.*--client claude.*--client antigravity/);
-  assert.doesNotMatch(run, /\$\{\{\s*inputs\./);
-  const upload = steps.find(step => step.uses === 'actions/upload-artifact@v4');
-  assert.match(upload.if, /always\(\)/);
-  assert.match(upload.with.path, /checkpoint\.json/);
-  assert.match(upload.with.path, /candidate\.patch/);
-});
-
 
 test('container boundary regression is a credential-free hosted PR check', () => {
   const boundary = load(readFileSync(new URL('../../.github/workflows/workflow-evaluation-boundary.yml', import.meta.url), 'utf8'));

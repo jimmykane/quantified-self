@@ -19,6 +19,21 @@ on:
         options:
           - smoke
           - full
+          - codex-decision
+          - codex-execution
+      workflow_case:
+        description: Codex only. Execution supports review, Training, Calendar and develop push.
+        type: choice
+        default: review-existing-pr
+        options:
+          - review-existing-pr
+          - training-planning
+          - calendar-local-ui
+          - develop-push-hosting
+          - production-since-deploy
+          - release-draft
+          - feature-plan-for-review
+          - approved-feature-new-dependency
 
 permissions:
   contents: read
@@ -28,8 +43,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  codex:
+    if: inputs.suite == 'codex-decision' || inputs.suite == 'codex-execution'
+    uses: ./.github/workflows/workflow-evaluation.yml
+    secrets:
+      WORKFLOW_EVAL_CODEX_API_KEY: ${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}
+    with:
+      baseline_sha: ${{ inputs.baseline_sha }}
+      candidate_sha: ${{ inputs.candidate_sha }}
+      suite: ${{ inputs.suite }}
+      workflow_case: ${{ inputs.workflow_case }}
+
   compare:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.suite == 'smoke' || inputs.suite == 'full')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:

@@ -50,7 +50,7 @@ function changedSkill(t) {
 function syntheticReport(repo, suite) {
   const { plan } = repo;
   const models = Object.fromEntries(requiredClients.map(client => [client, client + '-model']));
-  const versions = Object.fromEntries(requiredClients.map(client => [client, '1.0']));
+  const versions = { codex: 'codex-cli 0.179.0' };
 
   const rows = requiredClients.flatMap(client => plan.required[suite].map(id => ({
     client, model: models[client], case: id, split: rubrics[id].split, repetition: 1,
@@ -59,7 +59,8 @@ function syntheticReport(repo, suite) {
   })));
 
   return { suite, mode: 'compare', engineRevision: plan.engineRevision, fixtureDigest: plan.fixtureDigest, clients: requiredClients, models, versions, repeat: 1,
-    runtime: { client: { kind: 'docker-networkless-connect-v1', clients: Object.fromEntries(requiredClients.map(client => [client, { image: 'sha256:' + 'a'.repeat(64), volume: 'private-profile-name' }])) } },
+    runtime: { client: { kind: 'docker-networkless-connect-v1', executor: suite === 'execution' ? versions.codex : undefined,
+      clients: Object.fromEntries(requiredClients.map(client => [client, { image: 'sha256:' + 'a'.repeat(64), volume: 'private-profile-name' }])) } },
     cases: plan.required[suite].map(id => ({ id, split: rubrics[id].split })),
     phases: [{ name: 'Before and after', baseline: identity(snapshot(repo.base, repo.path)), candidate: identity(snapshot(repo.candidate, repo.path)),
       before: structuredClone(rows), after: structuredClone(rows), comparison: { complete: true, preserved: true } }] };
@@ -84,6 +85,7 @@ test('root guidance requires all decision and applicable execution cases; scoped
   assert.equal(shared.required.decision.length, 8);
   assert.equal(shared.required.execution.length, 4);
   const scoped = changedSkill(t).plan;
+  assert.deepEqual(scoped.clients, ['codex']);
   assert.deepEqual(scoped.required, { decision: ['review-existing-pr'], execution: ['review-existing-pr'] });
   assert.deepEqual(scoped.uncovered, []);
 });
@@ -154,10 +156,14 @@ test('incomplete sessions, missing suites or clients, stale reports and regressi
   const repo = changedSkill(t);
   const complete = syntheticReport(repo, 'decision');
   const execution = encode(syntheticReport(repo, 'execution'));
+  const unconfined = syntheticReport(repo, 'execution');
+  delete unconfined.runtime.client.executor;
+  assert.throws(() => receiptFromReports(repo.path, repo.plan, [encode(complete), encode(unconfined)]), /execution boundary/);
 
   for (const [edit, expected] of [
     [r => { r.phases[0].after[0].error = 'Quota unavailable'; }, /Incomplete live trial/],
-    [r => { r.clients = ['codex', 'claude']; }, /all three agents/i],
+    [r => { r.clients = ['codex', 'claude']; }, /Codex only/i],
+    [r => { r.clients = ['claude']; }, /Codex only/i],
     [r => { r.phases[0].after.pop(); }, /Missing or incomplete/],
     [r => { r.fixtureDigest = 'stale'; }, /different evaluator/],
     [r => { r.phases[0].candidate.guidanceDigest = 'wrong'; }, /guidance fingerprint/],

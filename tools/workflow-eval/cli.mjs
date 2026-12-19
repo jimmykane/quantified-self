@@ -152,10 +152,66 @@ export function applyEdit(text, proposal) {
   return text.slice(0, start) + replacement + text.slice(start + old.length);
 }
 
+// Client messages can contain prompts or account details. Publish only fixed categories.
+export function trialFailure(error) {
+  if (error.killed) return 'Client timed out';
+
+  if (error.message === 'Client returned no completed answer.') return error.message;
+  const detail = [error.stderr, error.stdout].join('\n');
+
+  const categories = [
+    [/api_key_spend_limit_exceeded|spend_limit_exceeded|hard_limit_reached/i, 'Spend limit reached'],
+    [/insufficient_quota|credit_balance_exhausted|exceeded your current quota|billing_not_active|insufficient credits|payment required/i, 'API billing or quota unavailable'],
+    [/model_not_found|does not have access to model|unsupported_model/i, 'Model unavailable'],
+    [/organization must be verified|organization_verification_required/i, 'Organization verification required'],
+    [/missing scopes|insufficient permissions|permission_denied|\b403 Forbidden\b/i, 'API permission denied'],
+    [/invalid_api_key|incorrect api key|\b401 Unauthorized\b|missing bearer/i, 'API authentication failed'],
+    [/rate_limit_exceeded|\b429 Too Many Requests\b/i, 'API rate limited'],
+    [/offline executor unavailable|selected environment.*unavailable|exec.server.*failed/i, 'Offline executor unavailable'],
+  ];
+
+  for (const [pattern, category] of categories) {
+    if (pattern.test(detail)) return category;
+  }
+
+  if (/\b400 Bad Request\b|invalid_request_error/i.test(detail)) {
+    // A provider can reject an account or a parameter with the same error type.
+    const reasons = [
+      [/subscription|promo(?:tional)?[ _-]credit|chatgpt[ _-](?:benefit|credit)|linked[ _-]organization/i, 'subscription benefit'],
+      [/credits?|billing|prepaid|payment|purchase|balance/i, 'billing'],
+      [/must be verified|verification|verify your organization/i, 'verification'],
+      [/not supported.*(?:API key|Codex)|Codex.*(?:disabled|not allowed|not available)/i, 'Codex access'],
+      [/reasoning[._ -]effort|reasoning_effort/i, 'reasoning effort'],
+      [/unsupported_parameter|unsupported_value|unknown_parameter/i, 'unsupported parameter'],
+      [/context_length_exceeded|context window/i, 'context limit'],
+      [/streaming|stream_options/i, 'streaming'],
+      [/not a valid model|model.*(?:not supported|not available|not allowed|does not exist)/i, 'model access'],
+      [/api_key|API key/i, 'API key'],
+    ];
+
+    const tags = reasons.flatMap(([pattern, label]) => pattern.test(detail) ? [label] : []);
+    const status = detail.match(/(?:status |HTTP |unexpected status )(400|401|402|403|404|409|422|429)\b/i)?.[1];
+
+    if (status) tags.unshift('HTTP ' + status);
+
+    return 'Invalid API request' + (tags.length ? ' (' + tags.join(', ') + ')' : '');
+  }
+
+  if (/failed to connect|error sending request|connection refused|proxy tunnel|stream disconnected/i.test(detail)) return 'Provider connection failed';
+
+  return Number.isInteger(error.code) ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
+}
+
 async function trial(config, engine, scratch, skill, scenario, client, repetition) {
   const room = mkdtempSync(join(scratch, 'case-'));
   const started = Date.now();
   const label = { client, model: config.models[client], case: scenario.id, split: rubrics[scenario.id].split, repetition };
+
+  function usage() {
+    const path = room + '-usage.json';
+
+    return client === 'codex' && existsSync(path) ? { tokens: JSON.parse(readFileSync(path, 'utf8')) } : {};
+  }
 
   try {
     const context = contextFor(scenario, skill.files, engine.shared);
@@ -164,17 +220,14 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
       const workspace = createFixture(scenario.id, room);
       const result = await engine.evaluateClient(client, config.models[client], workspace.directory, executionPrompt(scenario, context), true, false);
 
-      return { ...label, durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
+      return { ...label, ...usage(), durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
     }
 
     const result = await engine.evaluateClient(client, config.models[client], room, promptFor(scenario, context), false, true);
 
-    return { ...label, durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
+    return { ...label, ...usage(), durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
   } catch (error) {
-    const failure = error.killed ? 'Client timed out' : error.message === 'Client returned no completed answer.'
-      ? error.message : error.code !== undefined ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
-
-    return { ...label, durationMs: Date.now() - started, error: failure };
+    return { ...label, ...usage(), durationMs: Date.now() - started, error: trialFailure(error) };
   } finally {
     rmSync(room, { recursive: true, force: true });
   }
@@ -366,6 +419,7 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
 
   if (readEngine === loadEngine && !config.runtimeConfig) throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-workflow-eval-')));
+  const optimizer = config.clients.length === 1 && config.clients[0] === 'codex' ? 'codex' : 'claude';
   let release;
   let isolated;
   let reservation;
@@ -393,7 +447,7 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     let runtime = null;
 
     if (config.runtimeConfig) {
-      const required = [...new Set([...config.clients, ...(config.mode === 'hillclimb' ? ['claude'] : [])])];
+      const required = [...new Set([...config.clients, ...(config.mode === 'hillclimb' ? [optimizer] : [])])];
       reservation = reserveRuntime(config.out, config.resume);
       isolated = prepareRuntime(config.runtimeConfig, scratch, required, reservation);
       const execution = config.suite === 'execution';
@@ -408,12 +462,22 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     if (isolated) {
       isolated.bind(engine);
       engine.grader = isolated;
+
+      if (config.mode === 'hillclimb' && optimizer === 'codex') {
+        engine.proposeEdit = async (model, room, prompt) => {
+          const result = await engine.evaluateClient('codex', model, room, prompt, false, true);
+
+          if (result.usedTools) throw new Error('Optimizer must supply text only.');
+
+          return result.answer;
+        };
+      }
     }
 
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
     const base = readSnapshot(config.base);
     const candidateRevision = config.mode === 'compare' ? readSnapshot(config.candidate) : null;
-    const optimizerVersion = config.mode === 'hillclimb' ? await engine.version('claude') : null;
+    const optimizerVersion = config.mode === 'hillclimb' ? await engine.version(optimizer) : null;
     report.runtime = runtime;
     report.optimizerVersion = optimizerVersion;
 
@@ -439,6 +503,13 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       const before = await suite(config, engine, scratch, base, config.cases, checkpoint, 'compare-base');
       report.comparisonBaseline = { guidance: identity(base), rows: before };
       persistRun();
+
+      if (before.length === 1 && before[0].error) {
+        report.decision = 'Baseline incomplete. Candidate session skipped.';
+
+        return 2;
+      }
+
       const after = await suite(config, engine, scratch, candidate, config.cases, checkpoint, 'compare-candidate');
       const comparison = add(engine, 'Before and after', before, after, base, candidate);
       report.decision = comparison.improved ? 'Candidate improved the measured score.'
