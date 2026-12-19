@@ -448,6 +448,7 @@ function assertPrerenderedDocuments() {
         throw new Error('Prerendered guide steps differ from the HowTo schema on ' + route);
       }
     }
+
     if (route === '/guides/garmin-data-chatgpt') {
       const expected = GARMIN_CHATGPT_PRERENDER_METADATA;
       if (documentRef.title !== expected.title + ' - Quantified Self'
@@ -500,6 +501,7 @@ function assertPrerenderedDocuments() {
 
 function assertPublicSnapshotMetadata(documentRef, route, metadata) {
   const title = route === '/' ? metadata.title : `${metadata.title} - Quantified Self`;
+
   for (const [label, actual, expected] of [
     ['title', documentRef.title, title],
     ['Open Graph title', documentRef.querySelector('meta[property="og:title"]')?.content, title],

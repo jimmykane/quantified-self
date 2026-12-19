@@ -405,6 +405,7 @@ async function persistManualUploadOrigin(
   // The event ID is stable across uploads. Clear the previous attempt on legacy requests, too.
   const attemptId = attemptHeader && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptHeader)
     ? attemptHeader : null;
+
   await setEventDocumentIfUserActive(
     userID,
     'activity_upload_origin_metadata',

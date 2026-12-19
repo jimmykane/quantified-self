@@ -601,6 +601,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         const userWithRequiredPolicies = await this.getUserWithRequiredPolicies(priceId);
 
         if (owner !== this.authService.currentUser?.uid) return;
+
         if (!userWithRequiredPolicies || this.onboardingBusy || this.isLoading || this.destroyed) {
             return;
         }
@@ -640,6 +641,7 @@ export class PricingComponent implements OnInit, OnDestroy {
             } else if (this.analyzeSetup.forOwner(userWithRequiredPolicies.uid)) {
                 this.analyzeSetup.clear();
             }
+
             const successUrl = resume
                 ? `${this.windowService.currentDomain}/payment/success?onboarding=${encodeURIComponent(resume)}`
                 : guided ? `${this.windowService.currentDomain}/payment/success?setup=analyze`

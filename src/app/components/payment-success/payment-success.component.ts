@@ -136,6 +136,7 @@ export class PaymentSuccessComponent implements OnInit {
         this.analyticsService.logAnalyzeSetup(user.uid, 'onboarding_access_pending');
       }
     }
+
     if (!hasPremiumClaim) {
       this.logger.error('PaymentSuccess: Timeout waiting for stripeRole. User might need to re-login or wait longer.');
     }
