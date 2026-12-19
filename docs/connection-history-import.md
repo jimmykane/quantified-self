@@ -199,7 +199,11 @@ Only server code reads runs, receipts, cursors, and leases. Client metadata cont
 `addGoogleHealthAPIHistoryToQueue` accepts a background request from the signed-in Pro owner.
 The calendar date labels survive local time-zone changes. The private run retains the provider cursor.
 A finished step reports summaries skipped without samples. Its count covers queued items, including skips.
-A new manual run can request the same exercise again. Replaying a page in the same run keeps the existing revision.
+A new manual run can request the same exercise again after the usual activity cooldown. Each page saves the
+cumulative scheduled count and original request time with the queue rows. Replaying a page keeps its revision.
+An exercise repeated on a later page does not count twice. For missing queue rows, discovery reads only the
+collection, run and page fields from the corresponding failed jobs (at most 25 per page). This preserves failures
+when a worker finishes before the coordinator checkpoints the page. Pausing imports also blocks manual retries.
 
 ### Manual activity imports: Garmin, Suunto, COROS and Wahoo
 

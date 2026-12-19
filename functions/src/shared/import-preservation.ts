@@ -193,7 +193,10 @@ async function prepareImportedActivityIdentities(
   assertLegacyPendingSources(metadata.data() as TrainingLoadMetadata | undefined, documents);
   const firstImport = !parent.exists || metadata.data()?.sourceFirstImport === true;
   const service = providerMetadata && providerRecordingService(providerMetadata);
-  const provider = service && documents.length ? await transaction.get(db.doc(`users/${uid}/events/${eventId}/metaData/${service}`)) : null;
+
+  // Private provenance commits with the parent, even if a sibling activity write was interrupted.
+  const provider = service && (documents.length || (service === ServiceNames.GoogleHealthAPI && parent.exists))
+    ? await transaction.get(db.doc(`users/${uid}/events/${eventId}/metaData/${service}`)) : null;
   const verifiedProvider = !!providerMetadata && isSameProviderRecording(provider?.data(), providerMetadata);
   const originals = retainedSourceReferences(parent.data() ?? {});
   const original = originals.length === 1 ? originals[0] : null;

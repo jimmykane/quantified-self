@@ -86,31 +86,66 @@ export async function importGoogleHealthPage(run: ConnectionHistoryRun, step: Hi
     return { ref: db.collection(GOOGLE_HEALTH_WORKOUT_QUEUE).doc(key), data };
   }).filter(({ ref }) => !execution.retainedFailedChildPaths?.has(ref.path));
 
+  let count = 0;
+
   if (entries.length) {
-    await db.runTransaction(async tx => {
+    const admitted = await db.runTransaction(async tx => {
       if (!GOOGLE_HEALTH_IMPORT_ENABLED) throw new HistoryLifecycleChangedError();
       await execution.inTransaction(tx);
       const snapshots = await tx.getAll(...entries.map(entry => entry.ref));
-      entries.forEach(({ ref, data }, index) => {
+      // A worker can finish before the coordinator checkpoints the page. A failed
+      // row moves out of the live queue and must stay failed until an explicit retry.
+      const missing = snapshots.filter(row => !row.exists).map(row => db.collection('failed_jobs').doc(row.id));
+
+      const failures = missing.length ? await tx.getAll(...missing, {
+        fieldMask: ['originalCollection', 'connectionHistoryRunId', 'connectionHistoryPage'],
+      }) : [];
+
+      const failedPages = new Map(failures.filter(row => row.get('originalCollection') === GOOGLE_HEALTH_WORKOUT_QUEUE
+        && row.get('connectionHistoryRunId') === run.id).map(row => [row.id, row.get('connectionHistoryPage')]));
+
+      const scheduled = entries.filter(({ ref, data }, index) => {
+        if (failedPages.has(ref.id)) return failedPages.get(ref.id) === step.page;
         const previous = snapshots[index].data();
 
         if (previous) {
           if (previous.firebaseUserID !== data.firebaseUserID || previous.googleHealthAccountKey !== data.googleHealthAccountKey
             || previous.workoutID !== data.workoutID) throw new HistoryLifecycleChangedError();
 
-          if (!replacesSupersededHistoryWork(previous, { ...data, reimportCompletedActivities: execution.reimportCompletedActivities })) return;
+          // A replay must recover this page's children, but a later overlapping page must not charge them twice.
+          if (previous.connectionHistoryRunId === run.id) return previous.connectionHistoryPage === step.page;
+
+          if (!replacesSupersededHistoryWork(previous, { ...data, reimportCompletedActivities: execution.reimportCompletedActivities })) return false;
         }
 
-        tx.set(ref, { ...data, ...getActiveRevisionProcessingLease(previous, now) });
+        tx.set(ref, { ...data, connectionHistoryPage: step.page, ...getActiveRevisionProcessingLease(previous, now) });
+
+        return true;
       });
+
+      if (scheduled.length) {
+        tx.set(db.doc(`users/${run.userID}/meta/${run.serviceName}`), {
+          didLastHistoryImport: execution.cooldownStartedAtMs,
+          lastHistoryImportStartDate: run.startMs,
+          lastHistoryImportEndDate: run.endMs,
+          processedActivitiesFromLastHistoryImportCount: step.count + scheduled.length,
+        }, { merge: true });
+      }
+
+      return scheduled;
     });
 
-    for (const { ref } of entries) execution.onQueued(ref.path);
-    const { dispatchConnectionHistoryWorkoutBatch } = await import('../queue');
-    await dispatchConnectionHistoryWorkoutBatch(execution, entries.map(({ ref }) => ref.id));
+    count = admitted.length;
+
+    for (const { ref } of admitted) execution.onQueued(ref.path);
+
+    if (count) {
+      const { dispatchConnectionHistoryWorkoutBatch } = await import('../queue');
+      await dispatchConnectionHistoryWorkoutBatch(execution, admitted.map(({ ref }) => ref.id));
+    }
   }
 
   return page.nextPageToken
-    ? { count: entries.length, nextStartMs: run.startMs, nextPage: step.page + 1, nextPageToken: page.nextPageToken }
-    : { count: entries.length, nextStartMs: run.endMs + 1, nextPage: 1 };
+    ? { count, nextStartMs: run.startMs, nextPage: step.page + 1, nextPageToken: page.nextPageToken }
+    : { count, nextStartMs: run.endMs + 1, nextPage: 1 };
 }

@@ -46,7 +46,7 @@
 } @else if (hasAcceptedActivityImport() && (isHistoryImportPending() || pendingImportResult()?.successCount === 0)) {
 <!-- Optimistic UI: Show queued status immediately using Shared Callout Component -->
 <div class="status-container" role="status" aria-live="polite">
-  @if (serviceName === serviceNames.SuuntoApp || serviceName === serviceNames.COROSAPI || serviceName === serviceNames.WahooAPI) {
+  @if (serviceName !== serviceNames.GarminAPI) {
   @if (pendingImportResult()) {
   <app-status-info type="success" title="Import started">
     {{ pendingImportResult()?.successCount ?? 0 }} activities scheduled.
@@ -94,13 +94,13 @@
   <div class="history-import-timing" role="status" aria-label="Activity history import timing">
     <p>Last requested: {{ userMetaForService.didLastHistoryImport | date:'medium' }}</p>
     <p>Next available: {{ nextImportAvailableDate | date:'medium' }}</p>
-  @if (serviceName === serviceNames.SuuntoApp || serviceName === serviceNames.COROSAPI || serviceName === serviceNames.WahooAPI) {
+  @if (serviceName !== serviceNames.GarminAPI) {
     <p>{{ userMetaForService.processedActivitiesFromLastHistoryImportCount }} activities scheduled from the last import.</p>
   }
     @if (userMeta.lastHistoryImportStartDate && userMeta.lastHistoryImportEndDate) {
     <p>
-      Last import range: {{ userMeta.lastHistoryImportStartDate | date: 'mediumDate' }} - {{
-      userMeta.lastHistoryImportEndDate | date: 'mediumDate' }}
+      Last import range: {{ userMeta.lastHistoryImportStartDate | date: 'mediumDate' : (serviceName === serviceNames.GoogleHealthAPI ? 'UTC' : undefined) }} - {{
+      userMeta.lastHistoryImportEndDate | date: 'mediumDate' : (serviceName === serviceNames.GoogleHealthAPI ? 'UTC' : undefined) }}
     </p>
     }
   </div>
@@ -231,7 +231,7 @@
   <div class="confirmation-section">
     <mat-checkbox formControlName="accepted" class="qs-checkbox-primary" (change)="onHistoryConfirmationChange()">
       <span class="checkbox-label">
-        @if (serviceName === serviceNames.SuuntoApp || serviceName === serviceNames.COROSAPI || serviceName === serviceNames.WahooAPI) {
+        @if (serviceName !== serviceNames.GarminAPI) {
         I understand this import continues in the background.
         }
         @if (serviceName === serviceNames.GarminAPI) {

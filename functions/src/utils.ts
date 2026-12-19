@@ -231,6 +231,7 @@ export async function setEventDocumentIfUserActive(
     existingData: admin.firestore.DocumentData | null,
   ) => admin.firestore.DocumentData,
   assertAdditionalAuthorization?: SetEventWriteOptions['assertWriteAuthorizationInTransaction'],
+  privateSource?: EventServiceMetaData,
 ): Promise<boolean> {
   const db = admin.firestore();
   return db.runTransaction(async (transaction) => {
@@ -257,6 +258,11 @@ export async function setEventDocumentIfUserActive(
     if (isEventDocument) {
       await createMissingEventTagCatalogEntriesInTransaction(db, transaction, userID,
         newlyAssignedEventTags(existingData, resolvedData));
+
+      // A retry requires verified provenance as soon as the private parent exists.
+      if (privateSource) {
+        transaction.set(docRef.collection('metaData').doc(privateSource.serviceName), privateSource.toJSON());
+      }
     }
 
     if (options) {
@@ -271,7 +277,7 @@ export async function setEventDocumentIfUserActive(
 
 interface EventServiceMetaData {
   serviceName: string;
-  toJSON(): unknown;
+  toJSON(): object;
 }
 
 export async function setEvent(userID: string, eventID: string, event: EventInterface, metaData: EventServiceMetaData, originalFile?: OriginalFile, _bulkWriter?: admin.firestore.BulkWriter, usageCache?: Map<string, Promise<{ role: string, limit: number, currentCount: number }>>, pendingWrites?: Map<string, number>, writeOptions: SetEventWriteOptions = {}): Promise<SetEventResult> {
@@ -374,6 +380,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
         undefined,
         isEventDocument ? preserveImportedEventEdits : isActivityDocument ? preserveImportedActivityEdits : undefined,
         assertSourceWrite,
+        isEventDocument && originalFile?.privateWorkout ? metaData : undefined,
       );
       if (isEventDocument) created = wasCreated === true;
     },
@@ -448,24 +455,25 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
       assertSourceWrite,
     );
 
-    // Write Metadata (not handled by EventWriter)
-    const metaRef = admin.firestore()
-      .collection('users')
-      .doc(userID)
-      .collection('events')
-      .doc(<string>event.getID())
-      .collection('metaData')
-      .doc(metaData.serviceName);
+    if (!originalFile?.privateWorkout) {
+      const metaRef = admin.firestore()
+        .collection('users')
+        .doc(userID)
+        .collection('events')
+        .doc(eventID)
+        .collection('metaData')
+        .doc(metaData.serviceName);
 
-    await setEventDocumentIfUserActive(
-      userID,
-      `event_service_metadata:${metaData.serviceName}`,
-      metaRef,
-      metaData.toJSON(),
-      undefined,
-      undefined,
-      assertSourceWrite,
-    );
+      await setEventDocumentIfUserActive(
+        userID,
+        `event_service_metadata:${metaData.serviceName}`,
+        metaRef,
+        metaData.toJSON(),
+        undefined,
+        undefined,
+        assertSourceWrite,
+      );
+    }
 
     // Storage cannot join the Firestore transaction. Recheck immediately
     // before promotion, then only expose the user-readable copy after every

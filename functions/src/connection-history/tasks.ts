@@ -1,3 +1,4 @@
+import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
 import { GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { getExpireAtTimestamp, TTL_CONFIG } from '../shared/ttl-config';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
@@ -347,6 +348,11 @@ export const retryConnectionHistoryImport = onCall({ region, cors: ALLOWED_CORS_
     const ref = refFor(request.data.runId); const snapshot = await tx.get(ref);
     const run = snapshot.data() as ConnectionHistoryRun | undefined;
     if (!run || run.userID !== request.auth!.uid) throw new HttpsError('not-found', 'History import not found.');
+
+    if (run.serviceName === ServiceNames.GoogleHealthAPI && !GOOGLE_HEALTH_IMPORT_ENABLED) {
+      throw new HttpsError('failed-precondition', 'Google Health imports are paused.');
+    }
+
     try { await assertHistoryConnectionCurrent(run, tx); }
     catch { throw new HttpsError('failed-precondition', 'Reconnect before importing history.'); }
     if (!run.processed) return;

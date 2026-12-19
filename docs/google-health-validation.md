@@ -35,9 +35,11 @@ An existing connection does not start an import by itself. There is no continuou
    lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish the recording device.
 5. The ordinary event writer stages the retained bytes, sanitizes the documents and promotes the original under
    `users/{uid}/private-workouts/{eventID}/sources/{digest}/original.tcx`. Owner hydration bypasses the persistent byte cache.
+   The private event and its Google identity commit together so a retry can finish an interrupted upload.
    Sharing, merging and MCP chart or sample access to the original are blocked. Existing event edits survive a verified
    reimport. A replacement with fewer samples in a retained channel is rejected. Exact, proven cross-provider copies are
-   skipped. Ambiguous same-start conflicts stop without overwriting the saved recording. Time-shifted duplicates remain possible.
+   skipped. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
+   Google. A different start time can still produce a separate workout.
 
 ### Verification and release
 

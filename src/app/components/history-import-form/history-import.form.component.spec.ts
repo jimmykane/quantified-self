@@ -161,6 +161,9 @@ describe('HistoryImportFormComponent', () => {
         form.serviceName = ServiceNames.GoogleHealthAPI;
         google.detectChanges();
         await google.whenStable();
+        google.detectChanges();
+        expect(google.nativeElement.querySelector('.confirmation-section .checkbox-label').textContent.trim())
+            .toBe('I understand this import continues in the background.');
         expect(form.selectedHistoryRange).toBe('30_days');
         expect(form.historyRangeOptions.map(option => option.value)).toEqual(['30_days']);
         form.formGroup.enable();
@@ -168,6 +171,21 @@ describe('HistoryImportFormComponent', () => {
         expect(form.formGroup.hasError('googleHistoryTooLong')).toBe(true);
         form.formGroup.patchValue({ endDate: new Date(2026, 2, 30) });
         expect(form.formGroup.hasError('googleHistoryTooLong')).toBe(false);
+    });
+
+    it('shows Google cooldown dates as the original calendar labels in every timezone', async () => {
+        await fixture.whenStable();
+        fixture.componentRef.setInput('serviceName', ServiceNames.GoogleHealthAPI);
+        fixture.componentRef.setInput('userMetaForService', {
+            didLastHistoryImport: Date.now(), processedActivitiesFromLastHistoryImportCount: 2,
+            lastHistoryImportStartDate: Date.UTC(2026, 2, 1),
+            lastHistoryImportEndDate: Date.UTC(2026, 2, 31) - 1,
+        });
+        fixture.detectChanges();
+        const timing = fixture.nativeElement.querySelector('.history-import-timing').textContent;
+        expect(timing).toContain('2 activities scheduled');
+        expect(timing).toContain(formatDate(Date.UTC(2026, 2, 1), 'mediumDate', 'en-US', 'UTC'));
+        expect(timing).toContain(formatDate(Date.UTC(2026, 2, 30), 'mediumDate', 'en-US', 'UTC'));
     });
 
     it('renders provider presets, applies local dates, and clears confirmation after a range change', async () => {
