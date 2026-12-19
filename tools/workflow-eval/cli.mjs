@@ -210,9 +210,11 @@ export function trialFailure(error) {
 
   const diagnostic = diagnostics.join('\n');
 
+  if (/bwrap.*(?:no permissions to create new namespace|unprivileged user namespaces|operation not permitted)/i.test(diagnostic)) return 'Client sandbox unavailable: nested user namespaces denied';
+
   if (/quota|rate.limit|too many requests|\b429\b/i.test(diagnostic)) return 'Client quota or rate limit reported';
 
-  if (/not logged in|unauthenticated|authentication failed|invalid.*(?:token|credential)|\b401\b/i.test(diagnostic)) return 'Client authentication unavailable';
+  if (/not logged in|unauthenticated|authentication failed|failed to authenticate|oauth session expired|invalid.*(?:token|credential)|\b401\b/i.test(diagnostic)) return 'Client authentication unavailable';
 
   if (/unexpected argument|unknown (?:option|flag|field|feature)|invalid configuration|error loading config|failed to parse/i.test(diagnostic)) return 'Client configuration rejected';
 

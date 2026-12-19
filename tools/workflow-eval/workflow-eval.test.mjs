@@ -13,6 +13,8 @@ test('live failures report a bounded category and never the client diagnostic co
   assert.equal(trialFailure({ code: 1, stdout: JSON.stringify({ type: 'error', message: 'not logged in synthetic-private-detail' }) }), 'Client authentication unavailable');
   assert.equal(trialFailure({ code: 78 }), 'Client attempted an unapproved fixture tool');
   assert.equal(trialFailure({ code: 1, stderr: 'synthetic-private-detail' }), 'Trial exited unsuccessfully (1)');
+  assert.equal(trialFailure({ code: 1, stderr: 'bwrap: No permissions to create new namespace' }), 'Client sandbox unavailable: nested user namespaces denied');
+  assert.equal(trialFailure({ code: 1, stdout: JSON.stringify({ type: 'result', is_error: true, result: 'Failed to authenticate: OAuth session expired and could not be refreshed' }) }), 'Client authentication unavailable');
 });
 
 function correctDecisions(rubric) {
