@@ -124,7 +124,7 @@ vi.mock('../utils', () => {
   };
 });
 
-import { resolveProviderImportEventID } from './provider-event-id';
+import { resolveProviderImportEventID, resolveProviderImportTarget } from './provider-event-id';
 
 const corosRequest = {
   userID: 'uid-1',
@@ -187,6 +187,28 @@ describe('resolveProviderImportEventID', () => {
     expect(eventID).toBe('primary-event-id');
     expect(mockTransactionSet).not.toHaveBeenCalled();
     expect(mockWarn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['primary-event-id', 'workout-1', 'account', true],
+    ['primary-event-id', 'different', 'account', false],
+    ['primary-event-id', 'workout-1', 'different', false],
+    ['collision-event-id', 'workout-1', 'account', false],
+  ] as const)('returns metadata only for the reserved recording (%s, %s, %s)', async (eventID, workout, account, matches) => {
+    const request = {
+      ...corosRequest, serviceName: ServiceNames.GoogleHealthAPI,
+      providerEventSecondaryID: 'account', providerEventSecondaryIDField: 'serviceUserID',
+    };
+
+    const key = ['uid-1', request.serviceName, 'serviceWorkoutID', 'workout-1', 'serviceUserID', 'account'].join('|');
+    const data = { serviceWorkoutID: workout, serviceUserID: account, exerciseType: 'WALKING' };
+    mockMetadataGet.mockResolvedValue({ exists: true, data: () => data });
+    mockReservationGet.mockResolvedValue({ exists: true, data: () => ({ providerIdentities: { [key]: { eventID } } }) });
+    const target = await resolveProviderImportTarget(request);
+    expect(target.eventID).toBe(eventID);
+    expect(target.matchedMetadata).toEqual(matches ? data : undefined);
+    expect(mockMetadataGet).toHaveBeenCalledTimes(1);
+    expect(mockTransactionSet).not.toHaveBeenCalled();
   });
 
   it('uses a provider identity event ID when another identity already reserved the same service/start bucket', async () => {

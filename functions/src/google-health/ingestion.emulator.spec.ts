@@ -44,6 +44,7 @@ function tcx(data = '') {
     </Lap></Activity></Activities></TrainingCenterDatabase>`);
 }
 
+const importFlags: { readonly GOOGLE_HEALTH_IMPORT_ENABLED: boolean } = rollout;
 const service = ServiceNames.GoogleHealthAPI;
 const key = 'b'.repeat(64);
 
@@ -55,14 +56,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
   beforeEach(async () => {
     vi.clearAllMocks();
     admin.initializeApp({ projectId: 'demo-google-history-' + randomUUID().slice(0, 7), storageBucket: 'demo.invalid' });
-    vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
+    vi.spyOn(importFlags, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
     vi.spyOn(tasks, 'getCloudTaskQueueDepthForQueue').mockResolvedValue(0);
     vi.spyOn(tasks, 'getCloudTaskQueueDepth').mockResolvedValue(0);
     vi.spyOn(tasks, 'enqueueWorkoutTask').mockImplementation(mock.dispatch.mockResolvedValue(true));
     vi.spyOn(GoogleHealthClient.prototype, 'listExercises').mockImplementation(mock.list);
     vi.spyOn(GoogleHealthClient.prototype, 'exportTcx').mockImplementation(mock.export);
     vi.spyOn(tokens, 'getTokenData').mockResolvedValue({
-      serviceName: service, accessToken: 'test', refreshToken: 'test', expiresAt: Date.now() + 3600000,
+      serviceName: service, tokenType: 'Bearer', accessToken: 'test', refreshToken: 'test', expiresAt: Date.now() + 3600000,
       healthUserId: 'health-user', googleHealthAccountKey: key, scope: ACTIVITY_SCOPE + ' ' + LOCATION_SCOPE,
       dateCreated: 0, dateRefreshed: 0, id: key,
     });
@@ -281,14 +282,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     await run.update({ nextAttemptAt: 0 });
     await processConnectionHistoryRun(runId, '1');
     expect((await run.get()).data()).toMatchObject({ failed: true, processed: true });
-    vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(false);
+    vi.spyOn(importFlags, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(false);
     // SAFETY: the callable uses only App Check, UID and the requested run ID from the synthetic request.
     const request = { app: { appId: 'demo' }, auth: { uid: 'owner' }, data: { runId } } as Parameters<typeof retryConnectionHistoryImport.run>[0];
     await expect(retryConnectionHistoryImport.run(request)).rejects.toThrow('paused');
     expect((await run.get()).data()?.processed).toBe(true);
     expect((await item.ref.get()).exists).toBe(false);
     expect((await mock.db.doc('failed_jobs/' + item.id).get()).exists).toBe(true);
-    vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
+    vi.spyOn(importFlags, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
     await retryConnectionHistoryImport.run(request);
     const restored = (await item.ref.get()).data();
     expect(restored).toMatchObject({ processed: false, dispatchedToCloudTask: null });
@@ -315,6 +316,40 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect(events.docs.map(doc => doc.id)).toEqual([before.id]);
     expect(events.docs[0].data()).toMatchObject({ name: 'Owner edit', privateWorkout: true, privacy: 'private' });
     expect((await mock.db.collection('users/owner/activities').get()).docs.map(doc => doc.id)).toEqual([activityID]);
+  }, 30000);
+
+  it('keeps the verified sport when a later listing omits it and accepts an explicit correction', async () => {
+    const bytes = Buffer.from(tcx(track).toString().replace('Sport="Running"', 'Sport="Other"'));
+    mock.export.mockResolvedValue(bytes);
+
+    async function importSport(exerciseType: string | undefined) {
+      mock.list.mockResolvedValue({ points: [{ id: '013', dataSource: { platform: 'HEALTH_KIT' },
+        exercise: { exerciseType, interval: { startTime: start, endTime: '2026-03-01T10:01:00Z' } } }] });
+      const item = await discover();
+      expect(await work(item)).toBe(QueueResult.Processed);
+      await mock.db.doc('users/owner/meta/' + service).update({
+        'connectionHistoryImport.active': false, connectionHistoryReservationExpiresAt: 0, didLastHistoryImport: Date.now() - 86400000,
+      });
+    }
+
+    await importSport('WALKING');
+    const [saved] = (await mock.db.collection('users/owner/events').get()).docs;
+    const [activity] = (await mock.db.collection('users/owner/activities').get()).docs;
+    await saved.ref.update({ name: 'Owner edit' });
+
+    for (const [incoming, expected, sport] of [[undefined, 'WALKING', 'Walking'], ['HIKING', 'HIKING', 'Hiking']] as const) {
+      await importSport(incoming);
+      expect((await activity.ref.get()).data()).toMatchObject({ type: sport, sourceIdentity: { importedType: sport } });
+      const event = (await saved.ref.get()).data();
+      expect(event).toMatchObject({ name: 'Owner edit', privateWorkout: true, privacy: 'private',
+        originalFile: { path: saved.data().originalFile.path, googleHealthExerciseType: expected } });
+      expect(event?.originalFiles[0]).toEqual(event?.originalFile);
+      expect((await saved.ref.collection('metaData').doc(service).get()).get('exerciseType')).toBe(expected);
+    }
+
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect((await mock.db.collection('users/owner/activities').get()).size).toBe(1);
+    expect(mock.export).toHaveBeenCalledTimes(3);
   }, 30000);
 
   it('releases the lease after throttling without saving private provider errors', async () => {

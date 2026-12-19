@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@sports-alliance/sports-lib');
 
+import { googleExerciseTypeSchema } from './constants';
 import { downloadGoogleRecording, parseGoogleRecording } from './workout';
 
 // Independent expected outputs for the complete v4 Exercise.ExerciseType snapshot.
@@ -230,7 +231,7 @@ describe('Google Health sport classification', () => {
 
   it.each(cases)('imports $code as $sport from a generic TCX', async ({ code, sport }) => {
     const bytes = recording();
-    const result = await parseGoogleRecording(bytes, code);
+    const result = await parseGoogleRecording(bytes, googleExerciseTypeSchema.parse(code));
     expect(result?.event.getFirstActivity().type).toBe(sport);
     expect(result?.samples['Heart Rate']).toBe(2);
     expect(result?.bytes).toEqual(recording());

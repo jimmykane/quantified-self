@@ -200,6 +200,16 @@ function logCollision(
 }
 
 export async function resolveProviderImportEventID(request: ProviderImportEventIDRequest): Promise<string> {
+  return (await resolveProviderImportTarget(request)).eventID;
+}
+
+interface ProviderImportTarget {
+  eventID: string;
+  matchedMetadata?: admin.firestore.DocumentData;
+}
+
+/** Reuse the reservation read only when both the selected event and provider identity match. */
+export async function resolveProviderImportTarget(request: ProviderImportEventIDRequest): Promise<ProviderImportTarget> {
   const db = admin.firestore();
   const primaryEventID = await generateEventID(request.userID, request.startDate);
   const providerIdentityEventID = await generateProviderIdentityEventID(request);
@@ -224,7 +234,7 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
     .collection(PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION)
     .doc(reservationID);
 
-  const selectedEventID = await db.runTransaction(async (transaction) => {
+  const target = await db.runTransaction<ProviderImportTarget>(async (transaction) => {
     let deletionGuard;
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, request.userID);
@@ -248,19 +258,23 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
     ]);
     const providerIdentities = asReservationMap(reservationSnapshot.data()?.providerIdentities);
     const existingReservation = providerIdentities[providerIdentityKey];
+    const metadata = metadataSnapshot.exists ? metadataSnapshot.data() : undefined;
+    const matchedMetadata = metadataMatchesProviderIdentity(metadata, request) ? metadata : undefined;
+
     if (typeof existingReservation?.eventID === 'string' && existingReservation.eventID.length > 0) {
-      return existingReservation.eventID;
+      const eventID = existingReservation.eventID;
+
+      return eventID === primaryEventID ? { eventID, matchedMetadata } : { eventID };
     }
 
-    if (metadataSnapshot.exists
-      && !request.preferProviderIdentityEventID
-      && metadataMatchesProviderIdentity(metadataSnapshot.data(), request)) {
+    if (matchedMetadata && !request.preferProviderIdentityEventID) {
       transaction.set(
         reservationRef,
         reservationPayload(request, primaryEventID, providerIdentityKey, primaryEventID),
         { merge: true },
       );
-      return primaryEventID;
+
+      return { eventID: primaryEventID, matchedMetadata };
     }
 
     const exactLegacyReservation = legacyProviderIdentityKeys
@@ -274,7 +288,8 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
         reservationPayload(request, primaryEventID, providerIdentityKey, legacyReservation.eventID),
         { merge: true },
       );
-      return legacyReservation.eventID;
+
+      return { eventID: legacyReservation.eventID };
     }
 
     // Google lists all recording sources. A second ID at the same start can be another
@@ -290,7 +305,8 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
         reservationPayload(request, primaryEventID, providerIdentityKey, providerIdentityEventID),
         { merge: true },
       );
-      return providerIdentityEventID;
+
+      return { eventID: providerIdentityEventID };
     }
 
     const eventID = request.preferProviderIdentityEventID || hasReservedProviderIdentity(providerIdentities)
@@ -301,12 +317,13 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
       reservationPayload(request, primaryEventID, providerIdentityKey, eventID),
       { merge: true },
     );
-    return eventID;
+
+    return { eventID };
   });
 
-  if (selectedEventID !== primaryEventID && !request.preferProviderIdentityEventID) {
-    logCollision(request, primaryEventID, selectedEventID);
+  if (target.eventID !== primaryEventID && !request.preferProviderIdentityEventID) {
+    logCollision(request, primaryEventID, target.eventID);
   }
 
-  return selectedEventID;
+  return target;
 }

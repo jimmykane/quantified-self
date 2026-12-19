@@ -52,7 +52,9 @@ gravel cycling. Conflicting specific sports, separate legs and unrecognized code
 Neither GPS nor the source platform selects a sport. The stored TCX bytes stay unchanged.
 
 The event writer keeps the code on the private original references so the browser and server can replay the same
-classification. See the [reparse runbook](../functions/src/reparse/SPORTS_LIB_REPARSE_RUNBOOK.md#private-google-health-tcx-recordings)
+classification. If a repeat listing omits the code, the worker can reuse the previous code only for the same
+event, Google account and exercise ID. It parses the downloaded bytes again in memory without another read or export.
+An explicit new code takes precedence. See the [reparse runbook](../functions/src/reparse/SPORTS_LIB_REPARSE_RUNBOOK.md#private-google-health-tcx-recordings)
 for older imports. When Google changes the enum, review `shared/google-health-sport.ts` and update the 375-case
 snapshot in `functions/src/google-health/sports.spec.ts`. It covers 127 Sports Lib matches, 27 aliases, 167 broader
 families and 54 codes that leave the TCX sport alone.
