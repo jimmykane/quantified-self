@@ -1048,6 +1048,15 @@ describe('MCP data service', () => {
     return {service, input: {...input, scopes: ['activity-details:read'], metrics: ['hr'], limit: 2}, reads, context};
   }
 
+  it('refuses private TCX sources before reading samples, charts or storage versions', async () => {
+    const {service, input, reads, context} = await samplesFixture();
+    context.event.data.originalFile.path = 'users/user-1/private-workouts/event-1/original.tcx';
+    await expect(service.getActivitySamples(input)).rejects.toMatchObject({code: 'detail_not_available'});
+    await expect(service.getActivityChartData(input)).rejects.toMatchObject({code: 'detail_not_available'});
+    expect(reads.sourceVersions).not.toHaveBeenCalled();
+    expect(dependencies.downloadActivityChartSource).not.toHaveBeenCalled();
+  });
+
   it.each(['broken', '', ' ', null, 123, -1, '9'.repeat(41)])('rejects invalid stored source generation %j before reading charts or samples', async generation => {
     const {service, input, reads, context} = await samplesFixture();
     vi.mocked(dependencies.fetchActivityChartContext).mockResolvedValue({

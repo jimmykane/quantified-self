@@ -563,6 +563,15 @@ describe('AppOriginalFileHydrationService', () => {
     expect(result.finalEvent).toBeNull();
   });
 
+  it('checks private TCX access on each download and never uses the persistent byte cache', async () => {
+    const path = 'users/u/private-workouts/e/sources/digest/original.tcx';
+    await service.downloadFile(path);
+    storageMocks.getBytes.mockRejectedValueOnce(new Error('permission denied'));
+    await expect(service.downloadFile(path)).rejects.toThrow('permission denied');
+    expect(cacheServiceMock.getFile).not.toHaveBeenCalled();
+    expect(cacheServiceMock.setFile).not.toHaveBeenCalled();
+  });
+
   it('downloadFile should return cached buffer when generation matches', async () => {
     const cachedBuffer = new ArrayBuffer(16);
     cacheServiceMock.getFile.mockResolvedValue({ buffer: cachedBuffer, generation: 'gen-1' });

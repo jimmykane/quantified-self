@@ -1,3 +1,4 @@
+import { isPrivateWorkout } from '../../../shared/private-workout';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
@@ -173,6 +174,8 @@ export const setEventSharing = onCall({
 
   if (enabled) {
     const eventData = asRecord(eventSnapshot.data()) || {};
+
+    if (isPrivateWorkout(eventData)) throw new HttpsError('failed-precondition', 'Google Health workouts are private.');
     const defaultBucket = admin.storage().bucket();
     const sourceFiles = resolveSourceFilesRequiredForPublicHydration(
       eventData,

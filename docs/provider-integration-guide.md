@@ -1,6 +1,6 @@
 # Provider Integration Implementation Guide
 
-[Google Health account linking](google-health-validation.md#qs-web-connection) uses the shared web OAuth and disconnect lifecycle behind a disabled rollout flag. It has no import, delivery, history, Android or Health data capability. Keep Google Health out of sync destinations, queue admission, onboarding and public feature claims until each capability is implemented and verified.
+[Google Health account linking and private workout history](google-health-validation.md) use the shared web OAuth, disconnect, Connection History and workout task flows. Both rollout flags are off by default. Keep the provider out of sync destinations, onboarding, automatic forwarding and public feature claims until each capability has been reviewed and verified.
 
 Health Sources distinguishes automatic retries from exhausted failures for Garmin, Suunto and COROS; Wahoo remains unsupported for Health. This is status bookkeeping on the existing retry lifecycle. See [Health sync state](unified-health-data.md#sync-state) for the flag, compatibility and transaction contract.
 
@@ -106,6 +106,7 @@ The current providers are intentionally not identical:
 | Garmin   | Activity/sleep import, production Health import/backfill, route delivery, and activity delivery to Suunto/Wahoo/COROS | Garmin Health uses one canonical Ping/Pull ingress for Sleep plus ten Health summary families; callback URLs are short-lived credentials. Every eligible connected Pro user's history request adds a durable, paced all-family Health cursor while the independent rollback switch is enabled. Summary Resender is reserved for bounded recovery. Manual activity history uses the existing connection-history coordinator and reports request submission separately from delivery. Garmin Connect route delivery requires Course Import permission. |
 | Suunto   | Activity/sleep/route import, production 24/7 Health, plus activity and saved-route source/destination workflows | Health independently reconciles Activity, daily statistics, and Recovery for active connected accounts in windows of at most 28 days using signed webhook refetches, bounded polling, and history work. New route-inclusive connection history also imports the entire saved Suunto route library independently of the selected date range. Suunto receives GPX routes; activities can flow to Wahoo/COROS, while saved routes can flow to Garmin/Wahoo/COROS through shared queues. |
 | COROS    | Activity plus daily Health/Sleep import; asynchronous activity upload; activity delivery to/from supported providers; direct/saved GPX route delivery | Exactly one active COROS account is used. Daily Health reuses the Sleep poll/history queue, preserves aggregate Sleep through references, and stores bounded detailed HRV in Health. Activity upload is initialized then polled by 64-bit ID. Route push accepts bike/running GPX metadata and is available to eligible connected Pro users through one shared production-wide rollout gate. |
+| Google Health | Gated web OAuth and optional activity history | Up to 30 days per request. Private TCX recordings only. No push subscription or delivery. |
 | Wahoo    | Pro activity import, FIT activity delivery, direct/saved route delivery, and Training workout delivery | Wahoo imports only FIT-backed Wahoo-recorded workouts; manual activity history reuses the paged connection-history coordinator. Retained FITs can sync to Suunto/COROS. Connected Pro users can explicitly deliver QS-authored workouts as separate app-owned Plans and dated Workouts within a saved-zone seven-day horizon; exact returned Workout/Plan/token evidence can link the imported activity, while Wahoo-owned plans remain out of scope. |
 
 Treat this table as a high-level orientation, not a partner API specification. The public Help content and each `/integrations/<provider>` page define the user-facing supported scope.
@@ -2639,6 +2640,8 @@ Run commands from the appropriate checked-out worktree. Do not deploy, publish, 
 
 ## 12. Release and rollback checklist
 
+For Google Health, follow [the gated history rollout](google-health-validation.md#verification-and-release). Verify the shared task workers' credentials before release, confirm the queue and history heartbeats and preserve the disconnect path during rollback.
+
 This is the general checklist for new integrations. The live Training rollout in #655 is an explicit exception to
 disabled-by-default staging and code rollback requirements: Garmin, Wahoo and Suunto have approved enablement; COROS
 remains disabled. Do not reinstate gates or require a rollback implementation/rehearsal for that completed launch.
@@ -2652,6 +2655,8 @@ Normal Stop, disconnect, deletion safeguards and separate approval for future de
 6. Define rollback before launch. If an approved feature gate exists, it should stop new connections, webhooks, and history requests without deleting existing user data or blocking disconnect. Decide whether accepted queue work drains and document that behavior.
 
 ## 13. Pitfalls to avoid
+
+Google Health source platforms describe the import path. A missing position cannot establish an indoor sport. Keep the account key server-side during history admission and keep TCX bytes out of shared event storage, transit logs and debug exports.
 
 - **Treating OAuth as the integration.** OAuth only grants access; stable identity, safe storage, refresh, webhooks/history, worker behavior, cleanup, and product scope still need implementation.
 - **Processing partner requests inline.** Webhooks and callables can be retried or time out. Queue durable work and process asynchronously.

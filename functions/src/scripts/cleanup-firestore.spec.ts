@@ -17,10 +17,10 @@ vi.mock('../OAuth2', () => ({
 import { COLLECTION_GROUPS, DEAUTH_CONFIG } from './cleanup-firestore';
 
 describe('cleanup-firestore provider coverage', () => {
-    it('includes Google Health authorization cleanup without adding a workout queue', () => {
+    it('includes Google Health authorization and workout queue cleanup', () => {
         expect(COLLECTION_GROUPS).toContain('googleHealthAPIAccessTokens');
         expect(DEAUTH_CONFIG.googleHealthAPIAccessTokens.service).toBe(ServiceNames.GoogleHealthAPI);
-        expect(COLLECTION_GROUPS).not.toContain('googleHealthAPIWorkoutQueue');
+        expect(COLLECTION_GROUPS).toContain('googleHealthAPIWorkoutQueue');
     });
 
     it('includes Wahoo token, queue, and remote deauthorization cleanup', () => {

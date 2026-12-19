@@ -46,7 +46,7 @@ describe('shared import preservation', () => {
         data: () => state.activities.get(ref.path.split('/').at(-1)) }
       : ref.path.endsWith(`/${ServiceNames.SuuntoApp}`) ? { exists: !!Object.keys(state.provider).length, data: () => state.provider }
       : ref.path.endsWith(`/${ServiceNames.GarminAPI}`) ? { exists: !!Object.keys(state.garminProvider).length, data: () => state.garminProvider }
-      : [ServiceNames.COROSAPI, ServiceNames.WahooAPI].some(name => ref.path.endsWith(`/${name}`))
+      : [ServiceNames.COROSAPI, ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI].some(name => ref.path.endsWith(`/${name}`))
         ? { exists: !!state.otherProviders[ref.path.split('/').at(-1)], data: () => state.otherProviders[ref.path.split('/').at(-1)] }
       : ref.path.endsWith('/trainingLoad') ? { data: () => state.metadata } : { exists: state.parentExists, data: () => state.parent });
     state.prepare.mockImplementation(async (_uid, _event, authorize) => {
@@ -63,6 +63,33 @@ describe('shared import preservation', () => {
   function store(id: string, parsed = activity(), extra: Record<string, unknown> = {}) {
     state.activities.set(id, { ...parsed.toJSON(), ...extra });
   }
+
+  const google = { serviceName: ServiceNames.GoogleHealthAPI, serviceUserID: 'account', serviceWorkoutID: '1', samples: { Distance: 10 } };
+  const fit = { serviceName: ServiceNames.SuuntoApp, serviceUserName: 'suunto-account', serviceWorkoutID: 'workout' };
+
+  it.each([true, false])('keeps the existing verified copy when Google is incoming=%s', async incomingGoogle => {
+    const a = activity();
+    store('saved', a, { sourceIdentity: { version: 1, activityId: 'saved', startMs: +a.startDate, endMs: +a.endDate, importedType: a.type } });
+    state.parent = { originalFiles: [{ path: incomingGoogle ? 'users/owner/events/event/original.fit'
+      : 'users/owner/private-workouts/event/original.tcx' }] };
+
+    if (incomingGoogle) state.provider = fit;
+    else state.otherProviders[ServiceNames.GoogleHealthAPI] = google;
+    await expect(prepareImportedEventWrite('owner', event(), authorize, incomingGoogle ? google : fit))
+      .rejects.toMatchObject({ name: 'ProviderImportDuplicateError' });
+    await expect(prepareImportedEventWrite('owner', event([activity(0, 'Swimming')]), authorize, incomingGoogle ? google : fit))
+      .rejects.toBeInstanceOf(ActivityIdentityConflictError);
+    expect(state.commit).not.toHaveBeenCalled();
+  });
+
+  it('refuses to downgrade an export or expose a reparse', async () => {
+    state.parent = { privateWorkout: true, privacy: 'public' };
+    state.otherProviders[ServiceNames.GoogleHealthAPI] = google;
+    store('saved');
+    await expect(prepareImportedEventWrite('owner', event(), authorize, { ...google, samples: { Distance: 9 } }))
+      .rejects.toBeInstanceOf(ActivityIdentityConflictError);
+    expect(preserveImportedEventEdits({}, state.parent)).toMatchObject({ privateWorkout: true, privacy: 'private' });
+  });
 
   function garminCopy(type = 'Treadmill', generic = 'Running') {
     const incoming = activity(0, generic), startMs = +incoming.startDate;

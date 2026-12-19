@@ -1,3 +1,4 @@
+import { GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import * as admin from 'firebase-admin';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
@@ -108,8 +109,9 @@ export async function withHistoryQueueExecution(item: QueueItemInterface & { use
   } catch (error) {
     if (!(error instanceof HistoryLifecycleChangedError)) throw error;
     const transitionItem = { ...item };
-    if (!started && item.ref?.parent.id === SLEEP_SYNC_QUEUE_COLLECTION_NAME) {
-      // A fetched Sleep snapshot can carry another worker's lease. It is not
+
+    if (!started && (item.ref?.parent.id === SLEEP_SYNC_QUEUE_COLLECTION_NAME || item.ref?.parent.id === GOOGLE_HEALTH_WORKOUT_QUEUE)) {
+      // A fetched queue snapshot can carry another worker's lease. It is not
       // proof that this invocation may complete that leased revision.
       delete transitionItem.processingOwner;
       delete transitionItem.processingRevision;

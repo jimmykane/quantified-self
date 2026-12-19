@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { InvalidGoogleRecording, parseGoogleRecording } from '../../functions/lib/functions/src/google-health/workout.js';
 import { parseActivityFilePayload } from '../../functions/lib/functions/src/shared/activity-file-parser.js';
 import { createParsingOptions } from '../../functions/lib/shared/parsing-options.js';
 import { inspectExport } from './compare.mjs';
@@ -56,7 +57,13 @@ export async function validateFixtures() {
     assert.equal(guided.getStreamData('Latitude').filter(Number.isFinite).length, 1);
   }
 
+  for (const bytes of [indoor, summary]) assert.equal(await parseGoogleRecording(bytes), null);
+
+  for (const bytes of mixed) await assert.rejects(parseGoogleRecording(bytes), InvalidGoogleRecording);
+
   for (const bytes of [gps, multi, extensions, guide]) {
+    assert.ok(await parseGoogleRecording(bytes));
+
     const comparison = await inspectExport(bytes, {});
 
     for (const mode of [comparison.default, comparison.preserveSport]) {

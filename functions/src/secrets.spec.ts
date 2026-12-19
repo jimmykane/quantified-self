@@ -13,6 +13,7 @@ const COROS = ['COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET'];
 const GARMIN = ['GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET'];
 const SUUNTO = ['SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET'];
 const SUUNTO_API = [...SUUNTO, 'SUUNTOAPP_SUBSCRIPTION_KEY'];
+const GOOGLE_HEALTH = ['GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET'];
 const WAHOO = ['WAHOOAPI_CLIENT_ID', 'WAHOOAPI_CLIENT_SECRET'];
 
 const EXPECTED_BINDINGS = {
@@ -82,8 +83,8 @@ const EXPECTED_BINDINGS = {
   processSleepSyncTask: [...COROS, ...GARMIN, ...SUUNTO_API, 'WEB_PUSH_VAPID_KEYPAIR'],
   processTrainingDeliveryTask: [...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO, 'SUUNTOAPP_GUIDE_OWNER'],
   processGarminHealthBackfillTask: GARMIN,
-  processConnectionHistoryTask: [...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO],
-  processWorkoutTask: [...COROS, ...GARMIN, ...SUUNTO_API, 'WAHOOAPI_ALLOWED_FILE_HOSTS'],
+  processConnectionHistoryTask: [...GOOGLE_HEALTH, ...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO],
+  processWorkoutTask: [...GOOGLE_HEALTH, ...COROS, ...GARMIN, ...SUUNTO_API, 'WAHOOAPI_ALLOWED_FILE_HOSTS'],
   previewAdminSubscriptionGift: ['STRIPE_ADMIN_BILLING_KEY'],
   mutateTrainingSchedule: ['SUUNTOAPP_GUIDE_OWNER'],
   previewTrainingProviderDelivery: ['SUUNTOAPP_GUIDE_OWNER'],

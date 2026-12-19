@@ -1443,8 +1443,9 @@ export class AppUserService implements OnDestroy {
     let payload: any;
 
     switch (serviceName) {
+      case ServiceNames.GoogleHealthAPI:
       case ServiceNames.COROSAPI:
-        functionName = 'addCOROSAPIHistoryToQueue';
+        functionName = serviceName === ServiceNames.GoogleHealthAPI ? 'addGoogleHealthAPIHistoryToQueue' : 'addCOROSAPIHistoryToQueue';
         payload = {
           startDate: this.formatLocalCalendarDate(startDate, 'startDate'),
           endDate: this.formatLocalCalendarDate(endDate, 'endDate'),
@@ -1697,8 +1698,11 @@ export class AppUserService implements OnDestroy {
     if (serviceName === ServiceNames.GoogleHealthAPI) {
       if (isAndroidBeta) throw new Error('Google Health connections require a web browser.');
 
-      const response = await this.functionsService.call<{ redirectUri: string }, { redirect_uri: string }>(
-        'getGoogleHealthAPIAuthRequestTokenRedirectURI', { redirectUri: googleHealthRedirectUri(currentDomain) }, { canExecute },
+      const redirectUri = googleHealthRedirectUri(currentDomain);
+      const payload = importRecentHistory ? { redirectUri, importRecentHistory, importHistoryRange: '30_days' } : { redirectUri };
+
+      const response = await this.functionsService.call<typeof payload, { redirect_uri: string }>(
+        'getGoogleHealthAPIAuthRequestTokenRedirectURI', payload, { canExecute },
       );
 
       return response.data;

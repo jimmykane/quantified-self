@@ -2,7 +2,7 @@
 
 This is inbound **completed-activity ingestion**, not Training planned-workout delivery,
 outbound activity/route delivery, Health/Sleep ingestion or Sports Lib reprocessing.
-It covers Garmin, Suunto, COROS and Wahoo source queues sharing `processWorkoutTask`.
+It covers Garmin, Suunto, COROS and Wahoo source queues sharing `processWorkoutTask`. The offline definitions also include the gated Google Health history queue under `google_health`. Apply its alert changes only after the new dispatcher and coordinator emit heartbeats.
 COROS's Training delivery availability is unrelated to its existing activity import.
 
 ## Manual activity-upload deadline
@@ -42,7 +42,7 @@ future production configuration changes still require separate approval.
 
 Deploy the compatible runtime before applying configuration. The affected endpoints are
 `processWorkoutTask`, `parseGarminAPIActivityQueue`, `parseSuuntoAppActivityQueue`,
-`parseCOROSAPIWorkoutQueue` and `parseWahooAPIWorkoutQueue`.
+`parseCOROSAPIWorkoutQueue`, `parseWahooAPIWorkoutQueue` and the pilot `parseGoogleHealthAPIWorkoutQueue`.
 The current worker remains Gen 2 at 1 GiB/540 seconds; scheduled dispatchers retain
 their Gen 1 options, secrets, regions and **every 30 minutes** schedules.
 Each dispatcher now has a direct `queue` owner-module entrypoint loader, without loading
@@ -118,8 +118,8 @@ The dispatcher also isolates unexpected probe/client-initialization errors, reta
 its original result or error and emitting the same privacy-safe unavailable observation.
 There is a five-second probe deadline and no new scheduler, persistent cursor or queue
 write. At most 21 candidate documents plus 20 × (five masked documents + one token
-lookup) are read per run: 141 document reads before query minimums/retries. With four
-30-minute dispatchers this is at most 27,072 such reads/day under full samples; idle
+lookup) are read per run: 141 document reads before query minimums/retries. Five 30-minute
+dispatchers can read up to 33,840 documents per day under full samples. Idle
 probes cost an empty query only. Watch actual billing/latency and sample saturation.
 No full collection scan or count aggregation is introduced. Sampling can miss later
 eligible rows behind excluded/unknown prefixes; the unknown alert and Admin Queue

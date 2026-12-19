@@ -69,6 +69,21 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(component.importRecentHistory).toBe(false);
   });
 
+  it.each(['connected', 'disconnected'])('offers bounded imports only in the enabled %s state', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const connected = connectionState === 'connected';
+    const rendered = (selector: string) => !!fixture.nativeElement.querySelector(selector);
+    expect(component.importHistoryRange).toBe('30_days');
+    expect(component.importRecentHistory).toBe(false);
+    expect(rendered('app-connection-history-option')).toBe(!connected);
+    expect(rendered('app-connection-history-status')).toBe(connected);
+    expect(rendered('app-history-import-form')).toBe(connected);
+  });
+
   it('rejects a declined consent without sending a code', async () => {
     await expect(component.requestAndSetToken(convertToParamMap({ error: 'access_denied', state: 's' }))).rejects.toThrow();
     expect(exchange).not.toHaveBeenCalled();

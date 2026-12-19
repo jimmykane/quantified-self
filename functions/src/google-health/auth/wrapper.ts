@@ -2,7 +2,7 @@ import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { z } from 'zod';
 import { FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
-import { GOOGLE_HEALTH_OAUTH_ENABLED, googleHealthRedirectUri } from '../../../../shared/google-health';
+import { GOOGLE_HEALTH_HISTORY_DAYS, GOOGLE_HEALTH_IMPORT_ENABLED, GOOGLE_HEALTH_OAUTH_ENABLED, googleHealthRedirectUri } from '../../../../shared/google-health';
 import {
   disconnectServiceForUser, getAndSetServiceOAuth2AccessTokenForUser,
   getServiceOAuth2CodeRedirectAndSaveStateToUser, isOAuthFlowContextMismatchError, isServiceDisconnectInProgressError,
@@ -29,12 +29,18 @@ function owner(request: CallableRequest) {
   return request.auth.uid;
 }
 
-async function connection(request: CallableRequest) {
+async function connectionOwner(request: CallableRequest) {
   const uid = owner(request);
 
   if (!GOOGLE_HEALTH_OAUTH_ENABLED) throw new HttpsError('failed-precondition', 'Google Health connections are disabled.');
 
   if (!await hasServiceOAuthConnectAccess(uid, service)) throw new HttpsError('permission-denied', 'A Pro subscription is required.');
+
+  return uid;
+}
+
+async function connection(request: CallableRequest) {
+  const uid = await connectionOwner(request);
   const origin = request.rawRequest.get('origin') ?? '';
   const local = isFunctionsEmulator() && /^https?:\/\/localhost:\d{1,5}$/.test(origin);
 
@@ -79,8 +85,17 @@ export const getGoogleHealthAPIAuthRequestTokenRedirectURI = onCall({
 }, async request => {
   const { uid, redirectUri } = await connection(request);
 
+  const history = z.object({
+    importRecentHistory: z.boolean().optional(), importHistoryRange: z.literal('30_days').optional(),
+  }).safeParse(request.data);
+
+  if (!history.success) throw new HttpsError('invalid-argument', 'Invalid Google Health history selection.');
+  const requested = history.data.importRecentHistory === true;
+
+  if (requested && !GOOGLE_HEALTH_IMPORT_ENABLED) throw new HttpsError('failed-precondition', 'Google Health imports are paused.');
+
   try {
-    return { redirect_uri: await getServiceOAuth2CodeRedirectAndSaveStateToUser(uid, service, redirectUri) };
+    return { redirect_uri: await getServiceOAuth2CodeRedirectAndSaveStateToUser(uid, service, redirectUri, requested, '30_days') };
   } catch (error) {
     return safeFailure(error instanceof Error ? error : new Error());
   }
@@ -100,6 +115,31 @@ export const requestAndSetGoogleHealthAPIAccessToken = onCall({
   } catch (error) {
     return safeFailure(error instanceof Error ? error : new Error());
   }
+});
+
+/** Only reserve the import. The coordinator owns all Google requests. */
+export const addGoogleHealthAPIHistoryToQueue = onCall({
+  ...options, region: FUNCTIONS_MANIFEST.addGoogleHealthAPIHistoryToQueue.region,
+}, async request => {
+  const uid = await connectionOwner(request);
+
+  if (!GOOGLE_HEALTH_IMPORT_ENABLED) throw new HttpsError('failed-precondition', 'Google Health imports are paused.');
+  const parsed = z.strictObject({ startDate: z.iso.date(), endDate: z.iso.date(), background: z.literal(true) }).safeParse(request.data);
+
+  if (!parsed.success) throw new HttpsError('invalid-argument', 'Select a valid Google Health date range.');
+  const start = Date.parse(parsed.data.startDate);
+  const end = Date.parse(parsed.data.endDate);
+  const day = 86_400_000;
+  // Calendar labels can be one date ahead of UTC. The interval includes both selected dates.
+
+  if (end < start || end - start >= GOOGLE_HEALTH_HISTORY_DAYS * day || end > Date.now() + 14 * 3600000) {
+    throw new HttpsError('invalid-argument', 'Choose up to 30 days ending no later than today.');
+  }
+
+  const { startManualActivityHistory } = await import('../../connection-history/manual-activity');
+  const historyImport = await startManualActivityHistory(uid, service, new Date(start), new Date(end + day - 1));
+
+  return { result: 'History import accepted', historyImport };
 });
 
 export const deauthorizeGoogleHealthAPI = onCall({

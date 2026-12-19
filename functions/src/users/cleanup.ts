@@ -9,7 +9,7 @@ import { getServiceConfig } from '../OAuth2';
 import { GARMIN_API_TOKENS_COLLECTION_NAME, GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../garmin/constants';
 
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
+import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { DERIVED_METRICS_COLLECTION_ID } from '../../../shared/derived-metrics';
 import {
     SCHEDULED_WORKOUTS_COLLECTION_ID,
@@ -167,6 +167,7 @@ const CLOUD_TASK_SOURCE_QUEUE_COLLECTIONS = new Set([
     COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME,
     GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME,
     WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME,
+    GOOGLE_HEALTH_WORKOUT_QUEUE,
     DELIVERY_QUEUE,
 ]);
 
@@ -1023,6 +1024,7 @@ async function cleanupTopLevelQueueState(uid: string, identifiers: UserProviderI
     await recursiveDeleteQueryResults(db, uid, 'COROS workout queue', COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME, 'openId', corosValues, deletedRefKeys, failures, attemptId, providerKeyedDeleteFilter(COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME));
     await recursiveDeleteQueryResults(db, uid, 'Garmin workout queue', GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME, 'firebaseUserID', firebaseUIDValues, deletedRefKeys, failures, attemptId);
     await recursiveDeleteQueryResults(db, uid, 'Garmin workout queue', GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME, 'userID', garminValues, deletedRefKeys, failures, attemptId, providerKeyedDeleteFilter(GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME));
+    await recursiveDeleteQueryResults(db, uid, 'Google Health workout queue', GOOGLE_HEALTH_WORKOUT_QUEUE, 'firebaseUserID', firebaseUIDValues, deletedRefKeys, failures, attemptId);
     await recursiveDeleteQueryResults(db, uid, 'Wahoo workout queue', WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME, 'firebaseUserID', firebaseUIDValues, deletedRefKeys, failures, attemptId);
     await recursiveDeleteQueryResults(db, uid, 'Wahoo workout queue', WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME, 'wahooUserID', wahooValues, deletedRefKeys, failures, attemptId, providerKeyedDeleteFilter(WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME));
     await recursiveDeleteQueryResults(db, uid, 'failed job', 'failed_jobs', 'userID', firebaseUIDValues, deletedRefKeys, failures, attemptId, failedJobFirebaseUidDeleteFilter);

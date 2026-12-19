@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
 import { config } from '../config';
 import { getServiceWorkoutQueueName } from '../shared/queue-names';
 import { SLEEP_SYNC_QUEUE_COLLECTION_NAME } from '../sleep/constants';
@@ -47,7 +48,9 @@ async function reserveActivities(run: ConnectionHistoryRun): Promise<void> {
     tx.set(ref, { connectionHistoryReservation: run.id, connectionHistoryReservationExpiresAt: Date.now() + 7 * 86400000 }, { merge: true });
   });
 }
-export interface HistoryOperationResult { count: number; nextStartMs: number; nextPage: number; routeAfterId?: string; }
+
+export interface HistoryOperationResult { count: number; nextStartMs: number; nextPage: number; nextPageToken?: string; routeAfterId?: string; }
+
 type HistoryOperation = (run: ConnectionHistoryRun, step: HistoryStep, execution: HistoryExecution) => Promise<HistoryOperationResult>;
 export interface HistoryAdapter {
   execute: HistoryOperation;
@@ -97,6 +100,14 @@ async function executeActivityHistory(run: ConnectionHistoryRun, step: HistorySt
     }
     return { count: 1, nextStartMs, nextPage: 1 };
   }
+
+  if (run.serviceName === ServiceNames.GoogleHealthAPI) {
+    if (!GOOGLE_HEALTH_IMPORT_ENABLED) throw new HistorySkippedError('Google Health imports are paused.');
+    const { importGoogleHealthPage } = await import('../google-health/history');
+
+    return importGoogleHealthPage(run, step, execution);
+  }
+
   if (run.serviceName === ServiceNames.WahooAPI) {
     const result = await importWahooHistory(run.userID, new Date(run.startMs), new Date(run.endMs), { execution, singlePage: true, page: step.page, processedCountOffset: step.count });
     return { count: result.successCount, nextStartMs: result.nextPage ? run.startMs : run.endMs + 1000, nextPage: result.nextPage ?? 1 };
@@ -151,7 +162,8 @@ export function isHistoryWindowTooLarge(error: unknown): boolean {
   return error instanceof HistoryWindowTooLargeError || (error instanceof Error && error.name === 'ResponseBodyTooLargeError');
 }
 export function historySleepCooldown(run: ConnectionHistoryRun): number | null {
-  return run.serviceName === ServiceNames.WahooAPI ? null : getSleepBackfillCooldownMs(historySleepProvider(run.serviceName));
+  return run.steps.some(step => step.capability.cooldownGroup === 'sleep')
+    ? getSleepBackfillCooldownMs(historySleepProvider(run.serviceName)) : null;
 }
 
 /** Each advertised version must register executable work and its admission queue. */
@@ -171,6 +183,6 @@ export const HISTORY_ADAPTERS: Record<ServiceNames, Record<string, Record<number
     activities: { 1: { execute: executeActivityHistory, downstream: 'activities' } },
     daily: { 1: { execute: executeSleepHealthHistory, downstream: 'sleep' } },
   },
-  [ServiceNames.GoogleHealthAPI]: {},
+  [ServiceNames.GoogleHealthAPI]: { activities: { 1: { execute: executeActivityHistory, downstream: 'activities' } } },
   [ServiceNames.WahooAPI]: { activities: { 1: { execute: executeActivityHistory, downstream: 'activities' } } },
 };
