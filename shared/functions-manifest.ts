@@ -32,6 +32,7 @@ export const FUNCTIONS_MANIFEST = {
     grantAdminSubscriptionGift: { name: 'grantAdminSubscriptionGift', region: 'europe-west2' },
 
     sendTestPushNotification: { name: 'sendTestPushNotification', region: 'europe-west2' },
+    enrollAndroidNotificationDevice: { name: 'enrollAndroidNotificationDevice', region: 'europe-west2' },
     sendHistoryImportNotification: { name: 'sendHistoryImportNotification', region: 'europe-west2' },
     sendActivitySyncNotifications: { name: 'sendActivitySyncNotifications', region: 'europe-west2' },
 
@@ -66,11 +67,15 @@ export const FUNCTIONS_MANIFEST = {
 
     activitySendCommand: { name: 'activitySendCommand', region: 'europe-west2', clientTimeoutMs: 120000 },
     uploadActivitySendFile: { name: 'uploadActivitySendFile', region: 'europe-west2' },
+    getGoogleHealthAPIAuthRequestTokenRedirectURI: { name: 'getGoogleHealthAPIAuthRequestTokenRedirectURI', region: 'europe-west2' },
+    requestAndSetGoogleHealthAPIAccessToken: { name: 'requestAndSetGoogleHealthAPIAccessToken', region: 'europe-west2' },
+    deauthorizeGoogleHealthAPI: { name: 'deauthorizeGoogleHealthAPI', region: 'europe-west2' },
     // Wahoo Functions
     getWahooAPIAuthRequestTokenRedirectURI: { name: 'getWahooAPIAuthRequestTokenRedirectURI', region: 'europe-west2' },
     requestAndSetWahooAPIAccessToken: { name: 'requestAndSetWahooAPIAccessToken', region: 'europe-west2' },
     deauthorizeWahooAPI: { name: 'deauthorizeWahooAPI', region: 'europe-west2' },
     getWahooAPIConnectionAccount: { name: 'getWahooAPIConnectionAccount', region: 'europe-west2' },
+    addGoogleHealthAPIHistoryToQueue: { name: 'addGoogleHealthAPIHistoryToQueue', region: 'europe-west2' },
     addWahooAPIHistoryToQueue: { name: 'addWahooAPIHistoryToQueue', region: 'europe-west2' },
     importActivityToWahooAPI: { name: 'importActivityToWahooAPI', region: 'europe-west2' },
     getWahooAPIWorkoutFileUploadStatus: { name: 'getWahooAPIWorkoutFileUploadStatus', region: 'europe-west2' },

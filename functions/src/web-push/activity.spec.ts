@@ -11,6 +11,15 @@ import { sendDeliveryNotification } from './delivery-service';
 import { sendTrainingNotification } from './training-service';
 import { automaticPushConfiguration } from './history-consent';
 import { pushDependencies } from './runtime';
+import { androidMessage } from './notification-devices';
+import { activityNotificationPayload } from './activity-policy';
+
+function activityMessage(installationId: string, token: string) {
+  const eventId = 'activity';
+  const payload = activityNotificationPayload('https://quantified-self.io', 'owner', [{ eventID: eventId }]);
+
+  return androidMessage('activity_sync', installationId, token, { payload, eventId }, 600);
+}
 const mocks = vi.hoisted(() => ({ get: vi.fn(), log: vi.fn(), warn: vi.fn(), fcm: vi.fn().mockResolvedValue('synthetic-message'), limit: vi.fn(), select: vi.fn() }));
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({ collectionGroup: () => ({ where: () => ({ orderBy: () => ({
   limit: (limit: number) => { mocks.limit(limit); return { select: (...fields: string[]) => { mocks.select(fields); return { get: mocks.get }; } }; },
@@ -87,7 +96,7 @@ describe('one shared notification worker', () => {
     vi.mocked(automaticPushConfiguration).mockResolvedValue({ enabled: false, androidEnabled: true, publicKey: '' });
     const registration = { schemaVersion: 1 as const, generation: 'generation', token: 'synthetic_android_token_for_test' };
     const installationId = '00000000-0000-4000-8000-000000000001';
-    await pushDependencies('activity').sendAndroid!(registration, installationId, [{ eventID: 'activity' } as never]);
+    await pushDependencies('activity').sendAndroid!(activityMessage(installationId, registration.token));
     expect(mocks.fcm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       token: registration.token,
       data: { kind: 'qs-android-activity-sync', installationId, eventId: 'activity' },
@@ -111,7 +120,7 @@ describe('one shared notification worker', () => {
     await expect(deps.configuration()).resolves.toMatchObject({ enabled: false, androidEnabled: true });
     await expect(deps.send({ endpoint: 'https://web.push.apple.com/synthetic' } as never, 'payload'))
       .rejects.toThrow('Notifications unavailable.');
-    await deps.sendAndroid!(registration, installationId, [{ eventID: 'activity' } as never]);
+    await deps.sendAndroid!(activityMessage(installationId, registration.token));
 
     expect(mocks.fcm).toHaveBeenCalledOnce();
     expect(webpush.sendNotification).not.toHaveBeenCalled();
@@ -119,6 +128,19 @@ describe('one shared notification worker', () => {
       telemetryVersion: 1, phase: 'send', outcome: 'failed', reason: 'browser_signing_key_unavailable',
     });
   });
+  it('keeps FCM usable for enabled categories during a browser signing failure and honors the shared switch', async () => {
+    vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value').mockReturnValue('invalid');
+    vi.mocked(automaticPushConfiguration).mockResolvedValue({ enabled: true, publicKey: 'key' });
+    const message = { token: 'synthetic', notification: { title: 'Good morning' } };
+    const enabled = pushDependencies('morningCheckIn');
+    await expect(enabled.configuration()).resolves.toMatchObject({ browserKeyUnavailable: true });
+    await enabled.sendAndroid!(message);
+    expect(mocks.fcm).toHaveBeenCalledExactlyOnceWith(message);
+    vi.mocked(automaticPushConfiguration).mockResolvedValue({ enabled: false, publicKey: '' });
+    await expect(pushDependencies('morningCheckIn').sendAndroid!(message)).rejects.toThrow('Android notifications unavailable.');
+    expect(mocks.fcm).toHaveBeenCalledOnce();
+  });
+
   it('passes the shortened Morning check-in expiry to Web Push and Windows', async () => {
     const pair = webpush.generateVAPIDKeys();
     vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value').mockReturnValue(JSON.stringify(pair));

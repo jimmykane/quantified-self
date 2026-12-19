@@ -1,6 +1,4 @@
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import type { Message } from 'firebase-admin/messaging';
-import { ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND, type AndroidPushRegistration } from '../../../shared/android-push';
 import { isAutomaticPushOrigin } from '../../../shared/web-push';
 import type { ServiceConnectionMetaFields } from '../../../shared/service-connection';
 
@@ -36,6 +34,8 @@ export function liveActivitySource(uid: string, candidate: ActivityPushCandidate
     || queue.dateCreated !== candidate.queueCreatedAt || (queue.queueRevision ?? null) !== candidate.queueRevision
     || (queue.firebaseUserID !== undefined && queue.firebaseUserID !== uid)
     || meta.connectionState !== 'connected' || typeof meta.connectionStateGeneration !== 'string' || !meta.connectionStateGeneration) return false;
+
+  if (candidate.service === ServiceNames.GoogleHealthAPI) return false;
   const providerField = { [ServiceNames.SuuntoApp]: 'userName', [ServiceNames.COROSAPI]: 'openId',
     [ServiceNames.GarminAPI]: 'userID', [ServiceNames.WahooAPI]: 'wahooUserID' }[candidate.service];
   if (!providerField || !queue[providerField] || String(queue[providerField]) !== meta.providerUserId) return false;
@@ -56,7 +56,7 @@ function activityNotificationBody(count: number): string {
     : `${count} new activities have synced. Open Quantified Self to view them.`;
 }
 
-export function activityNotificationPayload(origin: string, uid: string, entries: readonly ActivityPushEntry[]) {
+export function activityNotificationPayload(origin: string, uid: string, entries: readonly Pick<ActivityPushEntry, 'eventID'>[]) {
   if (!isAutomaticPushOrigin(origin) || !entries.length) throw new Error('Invalid activity notification.');
   const path = entries.length === 1
     ? `/user/${encodeURIComponent(uid)}/event/${encodeURIComponent(entries[0].eventID)}` : '/activities';
@@ -66,15 +66,4 @@ export function activityNotificationPayload(origin: string, uid: string, entries
     tag: 'qs-activity-sync', renotify: true, icon: `${origin}/assets/favicons/android-chrome-192x192.png`, navigate: origin + path,
     data: { onActionClick: { default: { operation: 'openWindow', url: path } } },
   } };
-}
-
-export function androidActivityNotificationMessage(registration: AndroidPushRegistration, installationId: string,
-  entries: readonly ActivityPushEntry[]): Message {
-  return {
-    token: registration.token,
-    notification: { title: 'Quantified Self', body: activityNotificationBody(entries.length) },
-    data: { kind: ANDROID_ACTIVITY_SYNC_KIND, installationId, ...(entries.length === 1 ? { eventId: entries[0].eventID } : {}) },
-    android: { ttl: ACTIVITY_PUSH.batchExpiryMs, priority: 'high',
-      notification: { channelId: ANDROID_ACTIVITY_SYNC_CHANNEL, tag: ANDROID_ACTIVITY_SYNC_CHANNEL } },
-  };
 }

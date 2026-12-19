@@ -18,12 +18,16 @@ export function historyNotificationPath(service: string): string {
   if (!supportsHistoryNotification(service)) throw new Error('Unsupported history notification.');
   return `/services?serviceName=${encodeURIComponent(service)}&tool=history`;
 }
+
+export function historyNotificationBody(result: HistoryNotificationResult): string {
+  return result === 'finished' ? 'Your history import has finished. Open Connections to view the results.'
+    : result === 'issues' ? 'Your history import finished with issues. Open Connections to review the results.'
+      : 'Your history import needs attention. Open Connections to review the results.';
+}
 export function buildHistoryNotificationPayload(origin: string, service: string, result: HistoryNotificationResult) {
   if (!isAutomaticPushOrigin(origin)) throw new Error('Unsupported notification origin.');
   const path = historyNotificationPath(service);
-  const body = result === 'finished' ? 'Your history import has finished. Open Connections to view the results.'
-    : result === 'issues' ? 'Your history import finished with issues. Open Connections to review the results.'
-      : 'Your history import needs attention. Open Connections to review the results.';
+  const body = historyNotificationBody(result);
   return { web_push: 8030, notification: {
     title: 'Quantified Self', body, tag: 'qs-history-import', renotify: false,
     icon: `${origin}/assets/favicons/android-chrome-192x192.png`, navigate: origin + path,

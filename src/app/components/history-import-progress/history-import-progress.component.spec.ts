@@ -219,6 +219,7 @@ describe('shared history import surfaces', () => {
     expect(state.haptics.selection).not.toHaveBeenCalled();
   });
   it.each([
+    {serviceName: ServiceNames.SuuntoApp, status: 'processed'},
     {serviceName: ServiceNames.COROSAPI, status: 'processed'},
     {serviceName: ServiceNames.GarminAPI, status: 'requested'},
     {serviceName: ServiceNames.GarminAPI, status: 'processed'},
@@ -231,7 +232,8 @@ describe('shared history import surfaces', () => {
     expect(host.querySelector('mat-progress-bar')).toBeNull();
     expect(host.querySelector('mat-progress-spinner')).toBeNull();
     const button = host.querySelector('button[aria-label^="Dismiss "]') as HTMLButtonElement;
-    expect(button).not.toBeNull(); button.click(); fixture.detectChanges();
+    expect(button.textContent?.trim()).toBe('Dismiss');
+    button.click(); fixture.detectChanges();
     expect(host.querySelector('mat-card')).toBeNull();
     expect(host.querySelector('.history-import-header-action')).toBeNull();
     expect(state.haptics.selection).toHaveBeenCalledOnce();

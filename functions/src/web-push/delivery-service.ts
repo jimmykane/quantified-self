@@ -1,23 +1,19 @@
-import { removeExpiredDevice } from './device-removal';
+import { checkBrowserKey, deliverNotifications, matchesSelection, notificationTargets, sameTarget,
+  type PushDependencies, type PushTarget } from './notification-devices';
 import { notificationExpiry } from './retention';
 import { randomUUID } from 'node:crypto';
-import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { notificationPreferencePath, readNotificationCategoryPreference } from '../../../shared/notification-categories';
-import { isPushId, isPushRegistration, isAutomaticPushOrigin, WEB_PUSH_ORIGINS, type PushRegistration } from '../../../shared/web-push';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 
 import { DELIVERY_PUSH, currentDeliveryEntry, type DeliveryCandidate, type DeliveryEntry } from './delivery-policy';
 import { deliveryNotificationPayload } from '../../../shared/activity-delivery-notifications';
 
 export type DeliveryPushOutcome = 'accepted' | 'expired' | 'failed' | 'cancelled' | 'limited';
-export interface DeliveryPushDependencies {
-  db: Firestore; now(): number;
-  configuration(): Promise<{ enabled: boolean; publicKey: string }>;
-  send(registration: PushRegistration, payload: string): Promise<unknown>;
-  outcome(value: DeliveryPushOutcome): void;
-}
-interface Target { id: string; generation: string; }
-interface Batch { id: string; deliveryDueAt: number; categoryRevision: number; entries: DeliveryEntry[]; targets: Target[]; }
+
+export type DeliveryPushDependencies = PushDependencies;
+
+interface Batch { id: string; deliveryDueAt: number; categoryRevision: number; entries: DeliveryEntry[]; targets: PushTarget[]; }
 interface State { attempts: number[]; seen: { id: string; expiresAt: number; claimId?: string }[]; pending?: Batch; dueAt?: number; deliveryDueAt?: number; lastClaimId?: string; }
 const statePath = (uid: string) => `users/${uid}/pushState/activityDelivery`;
 const documentId = (value: string) => typeof value === 'string' && value.length > 0 && value.length <= 256 && !value.includes('/');
@@ -60,18 +56,9 @@ async function prepareDelivery(uid: string, candidate: DeliveryCandidate,
     ]);
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data());
     if (guard.shouldSkip || !preference?.enabled || !entry) return;
-    // An explicitly chosen device must not be hidden behind the automatic fan-out limit.
-    const registrations = entry.target
-      ? [await tx.get(db.doc(`users/${uid}/pushSubscriptions/${entry.target.installationId}`))]
-      : (await tx.get(db.collection(`users/${uid}/pushSubscriptions`).where('origin', 'in', [...WEB_PUSH_ORIGINS]).limit(DELIVERY_PUSH.deviceLimit))).docs;
-    const targets = registrations.flatMap(doc => {
-      const registration = doc.data();
-      if (!isPushId(doc.id) || !isPushRegistration(registration)
-        || !isAutomaticPushOrigin(registration.origin) || registration.vapidPublicKey !== config.publicKey
-        || entry.target && (entry.target.installationId !== doc.id || entry.target.generation !== registration.generation
-          || entry.target.origin !== registration.origin)) return [];
-      return [{ id: doc.id, generation: registration.generation }];
-    });
+    const targets = await notificationTargets(db, tx, uid, config, DELIVERY_PUSH.deviceLimit, { browser: entry.target });
+
+    if (direct) checkBrowserKey(config, targets);
     if (!targets.length || entry.categoryRevision !== undefined && entry.categoryRevision !== preference.revision) return;
     const state = readState(stateSnapshot.data() as State | undefined);
     state.attempts = currentAttempts(state, now);
@@ -100,7 +87,7 @@ async function prepareDelivery(uid: string, candidate: DeliveryCandidate,
         categoryRevision: preference.revision, entries: [], targets: [] };
       if (state.pending.entries.length < DELIVERY_PUSH.batchLimit) {
         const acceptedTargets = targets.filter(target => {
-          if (state.pending!.targets.some(saved => saved.id === target.id && saved.generation === target.generation)) return true;
+          if (state.pending!.targets.some(saved => sameTarget(saved, target))) return true;
           if (state.pending!.targets.length >= DELIVERY_PUSH.deviceLimit) return false;
           state.pending!.targets.push(target); return true;
         });
@@ -131,6 +118,7 @@ export async function sendDeliveryNotification(uid: string, deps: DeliveryPushDe
     }
     if (batch.deliveryDueAt > now) return null;
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data());
+    checkBrowserKey(config, batch.targets);
     const entries = config.enabled && preference?.enabled && preference.revision === batch.categoryRevision
       && now <= batch.deliveryDueAt + DELIVERY_PUSH.batchExpiryMs
       ? (await Promise.all(batch.entries.map(entry => currentDeliveryEntry(db, tx, uid, entry, now)))).filter((entry): entry is DeliveryEntry => !!entry) : [];
@@ -146,45 +134,30 @@ export async function sendDeliveryNotification(uid: string, deps: DeliveryPushDe
 async function deliverClaim(uid: string, claim: Claim, deps: DeliveryPushDependencies): Promise<void> {
   const { db } = deps, config = await deps.configuration(), ref = db.doc(statePath(uid));
   if (claim.outcome) { deps.outcome(claim.outcome); return; }
-  // Bounded device fan-out. A newer registration never inherits a previously queued batch.
-  const attemptedEndpoints = new Set<string>();
-  let failed = false;
-  for (let offset = 0; offset < claim.batch.targets.length; offset += 5) {
-    const results = await Promise.allSettled(claim.batch.targets.slice(offset, offset + 5).map(async target => {
-      const registrationRef = db.doc(`users/${uid}/pushSubscriptions/${target.id}`);
-      const ready = await db.runTransaction(async tx => {
-        const guard = await getUserDeletionGuardStateInTransaction(db, tx, uid, deps.now());
-        const [snapshot, preferenceSnapshot, registrationSnapshot, entries] = await Promise.all([
-          tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, 'activity_delivery'))), tx.get(registrationRef),
-          Promise.all(claim.batch.entries.map(entry => currentDeliveryEntry(db, tx, uid, entry, deps.now()))),
-        ]);
-        const preference = readNotificationCategoryPreference(preferenceSnapshot.data()); const registration = registrationSnapshot.data();
-        const liveEntries = entries.filter((entry): entry is DeliveryEntry => !!entry
-          && (!entry.target || entry.target.origin === registration?.origin)
-          && entry.targets.some(saved => saved.id === target.id && saved.generation === target.generation));
-        if (guard.shouldSkip || !preference?.enabled || preference.revision !== claim.batch.categoryRevision
-          || !(claim.direct
-            ? (snapshot.data()?.seen as State['seen'] | undefined)?.some(row => row.id === `manual:${claim.batch.entries[0].id}` && row.claimId === claim.batch.id)
-            : snapshot.data()?.lastClaimId === claim.batch.id) || !liveEntries.length
-          || !isPushRegistration(registration) || !isAutomaticPushOrigin(registration.origin)
-          || registration.generation !== target.generation || registration.vapidPublicKey !== config.publicKey) return null;
-        return { registration, entries: liveEntries };
-      });
-      if (!ready || attemptedEndpoints.has(ready.registration.endpoint)) { deps.outcome('cancelled'); return; }
-      // Multiple installation records can share a browser subscription. Reserve its endpoint before
-      // awaiting transport, including ambiguous failures, so aliases cannot duplicate this batch.
-      attemptedEndpoints.add(ready.registration.endpoint);
-      let outcome: DeliveryPushOutcome;
-      try { await deps.send(ready.registration, JSON.stringify(deliveryNotificationPayload(ready.registration.origin,
-        ready.entries.length === 1 ? ready.entries[0].path : ready.entries.some(entry => entry.kind === 'automatic') ? '/services' : '/send-activities',
-        ready.entries.some(entry => entry.attention)))); outcome = 'accepted'; }
-      catch (error) { const status = (error as { statusCode?: unknown } | null)?.statusCode; outcome = status === 404 || status === 410 ? 'expired' : 'failed'; }
-      deps.outcome(outcome);
-      if (outcome === 'expired') await removeExpiredDevice(db, uid, target.id, target.generation, 'activity_delivery', deps.now());
-    }));
-    if (results.some(result => result.status === 'rejected')) failed = true;
-  }
-  // Preparation or expired-registration cleanup must not strand other devices or leave sends unawaited.
-  // Preserve sweep failure monitoring without exposing the underlying database error or replaying the claim.
-  if (failed) throw new Error('Activity delivery notification device processing failed.');
+
+  await deliverNotifications(uid, 'activity_delivery', claim.batch.targets, deps, config, async (tx, target, origin) => {
+    const guard = await getUserDeletionGuardStateInTransaction(db, tx, uid, deps.now());
+
+    const [snapshot, preferenceSnapshot, entries] = await Promise.all([
+      tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, 'activity_delivery'))),
+      Promise.all(claim.batch.entries.map(entry => currentDeliveryEntry(db, tx, uid, entry, deps.now()))),
+    ]);
+
+    const preference = readNotificationCategoryPreference(preferenceSnapshot.data());
+
+    const state: Partial<State> | undefined = snapshot.data();
+
+    const live = entries.filter((entry): entry is DeliveryEntry => !!entry
+      && (entry.categoryRevision === undefined || entry.categoryRevision === claim.batch.categoryRevision)
+      && matchesSelection(target, origin, { browser: entry.target })
+      && entry.targets.some(saved => sameTarget(saved, target)));
+
+    if (guard.shouldSkip || !preference?.enabled || preference.revision !== claim.batch.categoryRevision
+      || !(claim.direct
+        ? state?.seen?.some(row => row.id === `manual:${claim.batch.entries[0].id}` && row.claimId === claim.batch.id)
+        : state?.lastClaimId === claim.batch.id) || !live.length) return null;
+    const path = live.length === 1 ? live[0].path : live.some(entry => entry.kind === 'automatic') ? '/services' : '/send-activities';
+
+    return { payload: deliveryNotificationPayload(origin, path, live.some(entry => entry.attention)) };
+  });
 }

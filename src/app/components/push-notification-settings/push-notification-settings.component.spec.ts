@@ -31,9 +31,9 @@ function createPushMock() {
 const push = createPushMock();
 const androidPush = {
   ...createPushMock(),
-  activitySyncEnabled: signal(false),
-  canEnableActivitySync: signal(false),
-  enableActivitySync: vi.fn(),
+  categoryAlertsEnabled: signal(false),
+  canEnableCategoryAlerts: signal(false),
+  enableCategoryAlerts: vi.fn(),
 };
 const categoryEnabled = signal(true);
 const preferences = { status: signal('ready'), saving: signal<string | null>(null), message: signal(''), canEdit: signal(true), reloadRequired: signal(false),
@@ -60,9 +60,10 @@ beforeEach(() => {
     service.enable.mockResolvedValue(true);
     service.disable.mockResolvedValue(true);
   }
-  androidPush.activitySyncEnabled.set(false);
-  androidPush.canEnableActivitySync.set(false);
-  androidPush.enableActivitySync.mockResolvedValue(true);
+
+  androidPush.categoryAlertsEnabled.set(false);
+  androidPush.canEnableCategoryAlerts.set(false);
+  androidPush.enableCategoryAlerts.mockResolvedValue(true);
   devices.devices.set([device]); devices.status.set('ready'); devices.saving.set(null); devices.message.set('');
   devices.canManage.set(true); devices.canReload.set(true); devices.hasMore.set(false); devices.loadingMore.set(false);
   devices.disable.mockResolvedValue(true); devices.reload.mockResolvedValue(undefined);
@@ -139,14 +140,14 @@ describe('notification Settings', () => {
     expect(haptics.success).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps test notifications and the activity alert upgrade available in Android Settings', async () => {
+  it('keeps test notifications and the category alert upgrade available in Android Settings', async () => {
     TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
     androidPush.state.set('enabled');
     androidPush.registered.set(true);
     androidPush.canEnable.set(false);
     androidPush.canDisable.set(true);
     androidPush.canTest.set(true);
-    androidPush.canEnableActivitySync.set(true);
+    androidPush.canEnableCategoryAlerts.set(true);
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
 
@@ -154,9 +155,9 @@ describe('notification Settings', () => {
     expect(fixture.nativeElement.textContent).toContain('Test notifications are enabled on this device');
     expect(buttons.find(button => button.textContent.includes('Send test notification'))?.disabled).toBe(false);
     expect(buttons.find(button => button.textContent.includes('Disable on this device'))?.disabled).toBe(false);
-    buttons.find(button => button.textContent.includes('Enable activity alerts'))!.click();
+    buttons.find(button => button.textContent.includes('Enable category alerts'))!.click();
     await fixture.whenStable();
-    expect(androidPush.enableActivitySync).toHaveBeenCalledOnce();
+    expect(androidPush.enableCategoryAlerts).toHaveBeenCalledOnce();
     expect(androidPush.enable).not.toHaveBeenCalled();
     expect(push.enable).not.toHaveBeenCalled();
     expect(preferences.setEnabled).not.toHaveBeenCalled();
@@ -232,6 +233,7 @@ describe('notification Settings', () => {
     const toggle = fixture.debugElement.query(By.css('mat-slide-toggle')).componentInstance;
     expect(toggle.checked).toBe(true); expect(toggle.disabled).toBe(false);
     expect(fixture.debugElement.queryAll(By.css('mat-slide-toggle'))).toHaveLength(NOTIFICATION_CATEGORIES.length);
+    expect(fixture.nativeElement.textContent).toContain('all your enabled browsers and Android devices');
     expect(fixture.nativeElement.textContent).toContain('Training sync');
     expect(fixture.nativeElement.textContent).toContain('Training send results');
     expect(fixture.nativeElement.textContent).toContain('Morning check-in');
@@ -239,6 +241,8 @@ describe('notification Settings', () => {
     expect(fixture.nativeElement.textContent).toContain('New activities synced');
     expect(fixture.nativeElement.textContent).toContain('Activity delivery');
     expect(fixture.nativeElement.textContent).toContain('History imports are excluded');
+    expect(fixture.nativeElement.textContent).toContain('import results arrive automatically on enabled Android devices');
+    expect(fixture.nativeElement.textContent).toContain('For a browser alert, select the checkbox');
     expect(fixture.nativeElement.textContent).toContain('Morning check-in is on by default');
     let reject!: (error: Error) => void;
     preferences.setEnabled.mockImplementationOnce(() => new Promise((_done, fail) => { reject = fail; }));

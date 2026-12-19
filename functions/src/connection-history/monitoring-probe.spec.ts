@@ -35,7 +35,7 @@ describe('bounded history observation selection', () => {
     row.steps[0].childPaths.pop(); row.steps[0].id = 'sleep';
     expect(historyProbeCandidate(row, 2000)).toBe('unknown');
   });
-  it('times out with four unavailable heartbeats and suppresses late healthy observations', async () => {
+  it('times out with five unavailable heartbeats and suppresses late healthy observations', async () => {
     vi.useFakeTimers();
     let resolveQuery!: (value: unknown) => void;
     const query: any = { where: () => query, orderBy: () => query, select: () => query, limit: () => query,
@@ -44,7 +44,7 @@ describe('bounded history observation selection', () => {
     const observation = observeConnectionHistory(db, vi.fn(), vi.fn(), 2000);
     await vi.advanceTimersByTimeAsync(HISTORY_PROBE_TIMEOUT_MS);
     await observation;
-    expect(logger.warn).toHaveBeenCalledTimes(4);
+    expect(logger.warn).toHaveBeenCalledTimes(5);
     resolveQuery({ size: 0, docs: [] }); await vi.advanceTimersByTimeAsync(0);
     expect(logger.info).not.toHaveBeenCalled(); expect(db.runTransaction).not.toHaveBeenCalled();
   });

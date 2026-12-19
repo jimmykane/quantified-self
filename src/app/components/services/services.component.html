@@ -143,6 +143,12 @@
               *ngTemplateOutlet="serviceOverview; context: { $implicit: 'coros' }">
             </ng-container>
           </section>
+          @if (googleHealthEnabled || activeSection === 'googleHealth') {
+            <section class="service-detail" [hidden]="activeSection !== 'googleHealth'" aria-label="Google Health">
+              <app-services-google-health [user]="user" [hasProAccess]="hasProAccess"
+                [showAdvancedTools]="false" (connectionStateChanged)="setServiceConnectionState('googleHealth', $event)" />
+            </section>
+          }
           <section
             class="service-detail"
             [hidden]="activeSection !== 'wahoo'"
@@ -177,7 +183,7 @@
         <ng-template #providerDataFlow>
         <mat-expansion-panel
           class="service-data-flow"
-          [hidden]="activeSection === 'mcp'"
+          [hidden]="activeSection === 'mcp' || activeSection === 'googleHealth'"
           [expanded]="isDataFlowExpanded"
           (opened)="onDataFlowToggle(true)"
           (closed)="onDataFlowToggle(false)">

@@ -15,6 +15,7 @@ import {
 import { SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME } from '../suunto/constants';
 import { COROSAPI_ACCESS_TOKENS_COLLECTION_NAME } from '../coros/constants';
 import { GARMIN_API_TOKENS_COLLECTION_NAME } from '../garmin/constants';
+import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
 import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME } from '../wahoo/constants';
 import { GRACE_PERIOD_DAYS } from '../../../shared/limits';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
@@ -26,6 +27,7 @@ const SERVICES_TO_DEAUTHORIZE: ReadonlyArray<ServiceNames> = [
     ServiceNames.COROSAPI,
     ServiceNames.GarminAPI,
     ServiceNames.WahooAPI,
+    ServiceNames.GoogleHealthAPI,
 ];
 
 /**
@@ -124,6 +126,8 @@ async function getConnectedUserIds(): Promise<Set<string>> {
 
     const wahooSnapshot = await admin.firestore().collection(WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME).get();
     wahooSnapshot.forEach(doc => userIDs.add(doc.id));
+    const googleSnapshot = await admin.firestore().collection(GOOGLE_HEALTH_TOKENS).get();
+    googleSnapshot.forEach(doc => userIDs.add(doc.id));
 
     return userIDs;
 }

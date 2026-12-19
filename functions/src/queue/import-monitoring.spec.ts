@@ -11,6 +11,7 @@ describe('privacy-safe recorded import telemetry', () => {
     [ServiceNames.GarminAPI, 'garmin', 'garminAPIActivityQueue'],
     [ServiceNames.SuuntoApp, 'suunto', 'suuntoAppWorkoutQueue'],
     [ServiceNames.COROSAPI, 'coros', 'COROSAPIWorkoutQueue'],
+    [ServiceNames.GoogleHealthAPI, 'google_health', 'googleHealthAPIWorkoutQueue'],
     [ServiceNames.WahooAPI, 'wahoo', 'wahooAPIWorkoutQueue'],
   ])('uses fixed provider labels for %s', (service, provider, collection) => {
     recordImportAttempt(service, 'token_refresh_deferred', 10);

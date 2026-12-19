@@ -1,33 +1,57 @@
-import { deleteExpiredGeneration, logExpiredDevice } from './device-removal';
+import { checkBrowserKey, deliverNotifications, matchesSelection, notificationTargets, type PushDependencies, type PushOutcome } from './notification-devices';
+import { historyRangeOptions } from '../../../shared/connection-history';
+import { ACTIVITY_PUSH } from './activity-policy';
 import { notificationExpiry } from './retention';
-import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import type { Transaction } from 'firebase-admin/firestore';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import type { ConnectionHistoryRun } from '../connection-history/model';
-import { isPushRegistration, isAutomaticPushOrigin, type PushRegistration } from '../../../shared/web-push';
+import { isAutomaticPushOrigin } from '../../../shared/web-push';
 import { buildHistoryNotificationPayload, isHistoryNotificationTarget, supportsHistoryNotification,
   type HistoryNotificationResult } from '../../../shared/history-import-notifications';
 import { notificationPreferencePath, readNotificationCategoryPreference } from '../../../shared/notification-categories';
 
 const DAY_MS = 86400000;
-export type HistoryPushOutcome = 'accepted' | 'expired' | 'failed' | 'cancelled' | 'limited';
-export interface HistoryPushDependencies {
-  db: Firestore;
-  now(): number;
-  configuration(): Promise<{ enabled: boolean; publicKey: string }>;
-  send(registration: PushRegistration, payload: string): Promise<unknown>;
-  outcome(value: HistoryPushOutcome): void;
-}
+
+export type HistoryPushOutcome = PushOutcome;
+
+export type HistoryPushDependencies = PushDependencies;
 interface Receipt { runId: string; createdAt: number; attemptedAt: number; outcome: HistoryPushOutcome | 'claimed'; }
 interface HistoryPushState { attempts: number[]; providers: Record<string, Receipt>; }
 
 export function historyNotificationResult(run: ConnectionHistoryRun): HistoryNotificationResult | null {
-  if (!run?.notification || !run.processed || run.rangePreset !== 'custom' || !supportsHistoryNotification(run.serviceName)
-    || run.steps.length !== 1 || run.steps[0].id !== 'activities' || run.steps[0].resources.length !== 1
-    || run.steps[0].resources[0] !== 'activities' || !run.steps[0].done) return null;
-  const step = run.steps[0];
-  if (step.status === 'processed' && !step.childPaths.length && !step.failedChildPaths?.length) return 'finished';
-  if (!['failed', 'skipped'].includes(step.status)) return null;
-  return step.nextStartMs > run.endMs && !step.childPaths.length ? 'issues' : 'attention';
+  if (!run?.processed || !supportsHistoryNotification(run.serviceName) || !run.steps?.length
+    || !run.steps.some(step => step.id === 'activities')) return null;
+
+  if (run.rangePreset === 'custom') {
+    const [step] = run.steps;
+
+    if (run.steps.length !== 1 || step.resources.length !== 1 || step.resources[0] !== 'activities') return null;
+  } else if (!historyRangeOptions(run.serviceName).some(option => option.value === run.rangePreset)) return null;
+
+  let result: HistoryNotificationResult = 'finished';
+
+  for (const step of run.steps) {
+    if (!step.done) return null;
+
+    if (step.status === 'processed') {
+      if (step.childPaths.length || step.failedChildPaths?.length) return null;
+
+      if (step.hadUnavailableRoutes && result === 'finished') result = 'issues';
+    } else if (step.status === 'failed' || step.status === 'skipped') {
+      if (step.nextStartMs <= run.endMs || step.childPaths.length) result = 'attention';
+      else if (result === 'finished') result = 'issues';
+    } else return null;
+  }
+
+  return result;
+}
+
+function browserConsent(run: ConnectionHistoryRun) {
+  if (run.rangePreset !== 'custom' || !run.notification) return null;
+  const { origin, categoryRevision, ...target } = run.notification;
+
+  return isAutomaticPushOrigin(origin) && isHistoryNotificationTarget(target)
+    && Number.isSafeInteger(categoryRevision) && categoryRevision >= 0 ? run.notification : null;
 }
 
 /** One bounded receipt per provider. Older runs never displace a newer receipt, even after explicit Retry.
@@ -41,35 +65,45 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
   const runRef = db.doc(`connectionHistoryImports/${runId}`);
   const stateRef = db.doc(`users/${expected.userID}/pushState/historyCompletion`);
   const metaRef = db.doc(`users/${expected.userID}/meta/${expected.serviceName}`);
-  const consent = expected.notification!;
-  const { origin, categoryRevision, ...target } = consent;
-  if (!isAutomaticPushOrigin(origin) || !isHistoryNotificationTarget(target)
-    || !Number.isSafeInteger(categoryRevision) || categoryRevision < 0) return;
-  const registrationRef = db.doc(`users/${expected.userID}/pushSubscriptions/${consent.installationId}`);
+  const consent = browserConsent(expected);
   const current = async (tx: Transaction, claimed = false) => {
     const guard = await getUserDeletionGuardStateInTransaction(db, tx, expected.userID);
-    const [snapshot, registrationSnapshot, metaSnapshot, preferenceSnapshot] = await Promise.all([
-      tx.get(runRef), tx.get(registrationRef), tx.get(metaRef),
+
+    if (guard.shouldSkip) return null;
+
+    const [snapshot, metaSnapshot, preferenceSnapshot] = await Promise.all([
+      tx.get(runRef), tx.get(metaRef),
       tx.get(db.doc(notificationPreferencePath(expected.userID, 'history_import'))),
     ]);
     const run = snapshot.data() as ConnectionHistoryRun | undefined;
-    const registration = registrationSnapshot.data(); const meta = metaSnapshot.data();
+    const meta = metaSnapshot.data();
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data());
-    if (guard.shouldSkip || !run || run.userID !== expected.userID || run.id !== runId
-      || !preference?.enabled || preference.revision !== categoryRevision || run.notification?.categoryRevision !== categoryRevision
+
+    if (!run || run.userID !== expected.userID || run.id !== runId || !preference?.enabled
       || run.revision !== expected.revision || run.dateCreated !== expected.dateCreated
       || run.serviceName !== expected.serviceName || run.connectionGeneration !== expected.connectionGeneration
-      || run.notification?.generation !== consent.generation || run.notification?.installationId !== consent.installationId
-      || run.notification?.origin !== origin || !historyNotificationResult(run)
       || !Number.isFinite(run.updatedAtMs) || deps.now() - run.updatedAtMs > DAY_MS || run.updatedAtMs > deps.now()
       || meta?.connectionState !== 'connected' || meta.connectionStateGeneration !== run.connectionGeneration
-      || meta.connectionHistoryImport?.runId !== runId || meta.connectionHistoryImport?.active !== false
-      || !isPushRegistration(registration) || registration.origin !== origin
-      || registration.generation !== consent.generation || registration.vapidPublicKey !== config.publicKey) return null;
+      || meta.connectionHistoryImport?.runId !== runId || meta.connectionHistoryImport?.active !== false) return null;
+    const result = historyNotificationResult(run);
     const lastCreatedAt = meta.historyNotificationRunCreatedAtMs ?? -1;
-    if (!Number.isSafeInteger(lastCreatedAt) || !Number.isSafeInteger(run.dateCreated)
+
+    if (!result || !Number.isSafeInteger(lastCreatedAt) || !Number.isSafeInteger(run.dateCreated)
       || (claimed ? lastCreatedAt !== run.dateCreated : lastCreatedAt >= run.dateCreated)) return null;
-    return { run, registration };
+
+    // Browser consent stays bound to the exact manual request and site.
+    const live = browserConsent(run);
+
+    const browser = consent && live && live.origin === consent.origin && live.installationId === consent.installationId
+      && live.generation === consent.generation && live.categoryRevision === consent.categoryRevision
+      && preference.revision === consent.categoryRevision ? consent : null;
+
+    // Compare Firestore commit times. A new registration, rotation or off/on toggle
+    // after admission cannot opt an older run into automatic delivery.
+    const started = snapshot.createTime?.toMillis() ?? -1;
+    const unchanged = !preferenceSnapshot.exists || (preferenceSnapshot.updateTime?.toMillis() ?? Infinity) < started;
+
+    return { result, browser, automaticBefore: unchanged && started >= 0 ? started : null };
   };
   const claim = await db.runTransaction(async tx => {
     const live = await current(tx);
@@ -77,6 +111,10 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
     if (!live) return null;
     const previous = state?.providers?.[expected.serviceName];
     if (previous && previous.createdAt >= expected.dateCreated) return null;
+    const targets = await notificationTargets(db, tx, expected.userID, config, ACTIVITY_PUSH.deviceLimit, live);
+
+    if (!targets.length) return null;
+    checkBrowserKey(config, targets);
     const now = deps.now();
     const attempts = (state?.attempts ?? []).filter(at => at > now - DAY_MS);
     const limited = attempts.length >= 2;
@@ -86,37 +124,30 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
     tx.update(metaRef, { historyNotificationRunCreatedAtMs: expected.dateCreated });
     tx.set(stateRef, { expireAt: notificationExpiry(now), attempts: limited ? attempts : [...attempts, now],
       providers: { ...state?.providers, [expected.serviceName]: receipt } });
-    return { ...live, limited };
+
+    return { targets, limited };
   });
   if (!claim) return;
   if (claim.limited) { deps.outcome('limited'); return; }
-  let outcome: HistoryPushOutcome = 'cancelled';
-  // A replacement registration, connection, run or deletion can win while the claim commits.
-  const ready = await db.runTransaction(async tx => {
+
+  const outcomes = await deliverNotifications(expected.userID, 'history_import', claim.targets, deps, config, async (tx, target, origin) => {
     const live = await current(tx, true);
     const state = (await tx.get(stateRef)).data() as HistoryPushState | undefined;
-    return !!live && state?.providers?.[expected.serviceName]?.runId === runId
-      && state.providers[expected.serviceName].outcome === 'claimed';
+    const receipt = state?.providers?.[expected.serviceName];
+
+    if (!live || receipt?.runId !== runId || receipt.outcome !== 'claimed'
+      || !matchesSelection(target, origin, live)) return null;
+
+    return { payload: buildHistoryNotificationPayload(origin, expected.serviceName, live.result),
+      automaticBefore: live.automaticBefore, ttlSeconds: () => 3600 };
   });
-  if (ready) {
-    try {
-      await deps.send(claim.registration, JSON.stringify(buildHistoryNotificationPayload(origin, expected.serviceName, historyNotificationResult(claim.run)!)));
-      outcome = 'accepted';
-    } catch (error: unknown) {
-      const status = (error as { statusCode?: unknown } | null)?.statusCode;
-      outcome = status === 404 || status === 410 ? 'expired' : 'failed';
-    }
-  }
-  deps.outcome(outcome);
-  const removed = await db.runTransaction(async tx => {
-    const guard = await getUserDeletionGuardStateInTransaction(db, tx, expected.userID);
-    const [stateSnapshot, registrationSnapshot] = await Promise.all([tx.get(stateRef), tx.get(registrationRef)]);
-    if (guard.shouldSkip) return;
-    const state = stateSnapshot.data() as HistoryPushState | undefined;
+
+  const outcome = outcomes.includes('failed') ? 'failed' : outcomes.includes('accepted') ? 'accepted' : outcomes[0];
+  await db.runTransaction(async tx => {
+    if ((await getUserDeletionGuardStateInTransaction(db, tx, expected.userID)).shouldSkip) return;
+    const state = (await tx.get(stateRef)).data();
     if (state?.providers?.[expected.serviceName]?.runId === runId) {
       tx.update(stateRef, { providers: { ...state.providers, [expected.serviceName]: { ...state.providers[expected.serviceName], outcome } } });
     }
-    return outcome === 'expired' ? deleteExpiredGeneration(tx, registrationRef, registrationSnapshot.data(), consent.generation) : null;
   });
-  if (removed) await logExpiredDevice(expected.userID, consent.installationId, removed, 'history_import');
 }

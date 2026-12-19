@@ -6,6 +6,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { COROSAPI_ACCESS_TOKENS_COLLECTION_NAME } from './coros/constants';
 import { GARMIN_API_TOKENS_COLLECTION_NAME } from './garmin/constants';
 import { SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME } from './suunto/constants';
+import { GOOGLE_HEALTH_TOKENS } from './google-health/constants';
 import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME } from './wahoo/constants';
 import {
   OAUTH_FLOW_CREATED_AT_FIELD,
@@ -45,6 +46,7 @@ export const SERVICE_OAUTH_ROOT_COLLECTIONS: readonly ServiceOAuthRootCollection
     serviceName: ServiceNames.WahooAPI,
     collectionName: WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME,
   },
+  { serviceName: ServiceNames.GoogleHealthAPI, collectionName: GOOGLE_HEALTH_TOKENS },
 ];
 
 export type ServiceOAuthRootReconciliationOutcome =

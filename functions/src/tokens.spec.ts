@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { COROSAPIAuth2ServiceTokenInterface, ServiceNames } from '@sports-alliance/sports-lib';
+import { googleHealthAccountKey } from './google-health/auth/adapter';
+import { ACTIVITY_SCOPE, LOCATION_SCOPE } from './google-health/client';
+
+vi.unmock('@sports-alliance/sports-lib');
+
 import {
     getTokenData,
     refreshTokens,
@@ -342,6 +347,54 @@ describe('tokens', () => {
     });
 
     describe('getTokenData', () => {
+        it('never sends raw Google token errors to a caller or the logger', async () => {
+            const service = ServiceNames.GoogleHealthAPI;
+            const healthUserId = 'synthetic-owner';
+            mockDoc.id = googleHealthAccountKey(healthUserId);
+            mockDoc.data.mockReturnValue({
+                serviceName: service, healthUserId, googleHealthAccountKey: mockDoc.id,
+                accessToken: 'expired', refreshToken: 'retained', tokenType: 'Bearer',
+                expiresAt: 1, dateCreated: 1, dateRefreshed: 1, tokenCredentialGeneration: 'current',
+            });
+            hoisted.getServiceDisconnectPendingData.mockResolvedValue({ activeOAuthCredentialGeneration: 'current' });
+            mockToken.expired.mockReturnValue(true);
+            mockToken.refresh.mockRejectedValue(new Error('private upstream content'));
+            await expect(getTokenData(mockDoc, service)).rejects.toThrow('Google Health refresh failed.');
+            expect(JSON.stringify(hoisted.logger.warn.mock.calls)).not.toContain('private upstream content');
+            expect(mockDoc.ref.update).not.toHaveBeenCalled();
+        });
+
+        it.each([true, false])('guards Google Health refresh by active credential generation (current = %s)', async current => {
+            const service = ServiceNames.GoogleHealthAPI;
+            const healthUserId = 'synthetic-owner';
+            mockDoc.id = googleHealthAccountKey(healthUserId);
+            const scope = ACTIVITY_SCOPE + ' ' + LOCATION_SCOPE;
+            mockDoc.data.mockReturnValue({
+                serviceName: service, healthUserId, googleHealthAccountKey: mockDoc.id,
+                accessToken: 'expired', refreshToken: 'retained', tokenType: 'Bearer', scope,
+                expiresAt: 1, dateCreated: 1, dateRefreshed: 1, tokenCredentialGeneration: 'current',
+            });
+            hoisted.getServiceDisconnectPendingData.mockResolvedValue({
+                activeOAuthCredentialGeneration: current ? 'current' : 'different',
+            });
+            mockToken.expired.mockReturnValue(true);
+            mockToken.refresh.mockResolvedValue({ token: { access_token: 'replacement', expires_in: 3600 } });
+
+            if (current) {
+                await expect(getTokenData(mockDoc, service)).resolves.toMatchObject({
+                    serviceName: service, accessToken: 'replacement', refreshToken: 'retained', scope, healthUserId,
+                });
+                expect(mockDoc.ref.update).toHaveBeenCalledWith(expect.objectContaining({
+                    accessToken: 'replacement', googleHealthAccountKey: mockDoc.id,
+                }));
+                expect(JSON.stringify(hoisted.logger.info.mock.calls)).not.toContain(mockDoc.id);
+            } else {
+                await expect(getTokenData(mockDoc, service)).rejects.toMatchObject({ reason: 'inactive_oauth_credential' });
+                expect(mockToken.refresh).not.toHaveBeenCalled();
+                expect(mockDoc.ref.update).not.toHaveBeenCalled();
+            }
+        });
+
         it('should return existing token if valid and not forced', async () => {
             mockToken.expired.mockReturnValue(false);
 

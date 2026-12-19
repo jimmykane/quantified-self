@@ -23,7 +23,8 @@ import { EventExporterGPX } from '@sports-alliance/sports-lib';
 
 import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePayload } from '@shared/firestore-write-sanitizer';
 import { POWER_CURVE_STAT_TYPE } from '@shared/power-curve';
-import { createParsingOptions } from '@shared/parsing-options';
+import { prepareOriginalTcx } from '@shared/tcx-import';
+import { originalParsingOptions } from '@shared/parsing-options';
 import { normalizePersistedEventMetricSemantics } from '@shared/sports-lib-metric-semantics';
 import { EventImporterSuuntoJSON } from '@sports-alliance/sports-lib';
 import { EventImporterFIT } from '@sports-alliance/sports-lib';
@@ -1403,7 +1404,7 @@ export class AppEventService implements OnDestroy {
 
       let newEvent: EventInterface;
 
-      const options = createParsingOptions();
+      const options = originalParsingOptions(fileMeta.path);
 
       if (extension === 'fit') {
         newEvent = await EventImporterFIT.getFromArrayBuffer(arrayBuffer, options);
@@ -1412,7 +1413,8 @@ export class AppEventService implements OnDestroy {
         newEvent = await EventImporterGPX.getFromString(text, null, options);
       } else if (extension === 'tcx') {
         const text = new TextDecoder().decode(arrayBuffer);
-        newEvent = await EventImporterTCX.getFromXML((new DOMParser()).parseFromString(text, 'application/xml'), options);
+        const xml = new DOMParser().parseFromString(text, 'application/xml');
+        newEvent = await EventImporterTCX.getFromXML(prepareOriginalTcx(xml, fileMeta.path), options);
       } else if (extension === 'json') {
         const text = new TextDecoder().decode(arrayBuffer);
         const json = JSON.parse(text);

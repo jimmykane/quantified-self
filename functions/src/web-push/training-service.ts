@@ -1,22 +1,17 @@
-import { removeExpiredDevice } from './device-removal';
+import { checkBrowserKey, deliverNotifications, notificationTargets, type PushDependencies, type PushTarget } from './notification-devices';
 import { notificationExpiry, trainingIssueExpiry } from './retention';
 import { randomUUID } from 'node:crypto';
-import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { notificationPreferencePath, readNotificationCategoryPreference } from '../../../shared/notification-categories';
-import { isPushId, isPushRegistration, isAutomaticPushOrigin, WEB_PUSH_ORIGINS, type PushRegistration } from '../../../shared/web-push';
 import { trainingSyncNotificationPayload } from '../../../shared/training-sync-notifications';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { reserveTrainingConnectionIncident } from './connection-policy';
 import { TRAINING_PUSH, trainingAttention, trainingRecovered, trainingIssuePath, currentTrainingEntry,
   type TrainingCandidate, type TrainingEntry } from './training-policy';
 
-export interface TrainingPushDependencies {
-  db: Firestore; now(): number; configuration(): Promise<{ enabled: boolean; publicKey: string }>;
-  send(registration: PushRegistration, payload: string): Promise<unknown>;
-  outcome(value: 'accepted' | 'expired' | 'failed' | 'cancelled' | 'limited'): void;
-}
-interface Target { id: string; generation: string; origin: string; }
-interface Batch { id: string; dueAt: number; categoryRevision: number; entries: TrainingEntry[]; targets: Target[]; }
+export type TrainingPushDependencies = PushDependencies;
+
+interface Batch { id: string; dueAt: number; categoryRevision: number; entries: TrainingEntry[]; targets: PushTarget[]; }
 interface State { attempts: number[]; pending?: Batch; dueAt?: number; trainingDueAt?: number; lastClaimId?: string; }
 const statePath = (uid: string) => `users/${uid}/pushState/trainingSync`;
 function readState(value: State | undefined): State {
@@ -56,10 +51,11 @@ export async function observeTrainingNotification(uid: string, candidate: Traini
         && status.updatedAtMs >= issue.data()!.observedAt) tx.update(issueRef, { open: false, expireAt: notificationExpiry(now) });
       return;
     }
-    const [preferenceDoc, stateDoc, entry, registrations] = await Promise.all([
+
+    const [preferenceDoc, stateDoc, entry, targets] = await Promise.all([
       tx.get(db.doc(notificationPreferencePath(uid, 'training_sync'))), tx.get(ref),
       currentTrainingEntry(db, tx, uid, candidate, now),
-      tx.get(db.collection(`users/${uid}/pushSubscriptions`).where('origin', 'in', [...WEB_PUSH_ORIGINS]).limit(TRAINING_PUSH.deviceLimit)),
+      notificationTargets(db, tx, uid, config!, TRAINING_PUSH.deviceLimit),
     ]);
     const preference = readNotificationCategoryPreference(preferenceDoc.data());
     if (!preference?.enabled || !entry) return;
@@ -79,12 +75,6 @@ export async function observeTrainingNotification(uid: string, candidate: Traini
       }
       return;
     }
-    const targets = registrations.docs.flatMap(doc => {
-      const registration = doc.data();
-      return isPushId(doc.id) && isPushRegistration(registration) && isAutomaticPushOrigin(registration.origin)
-        && registration.vapidPublicKey === config!.publicKey
-        ? [{ id: doc.id, generation: registration.generation, origin: registration.origin }] : [];
-    });
     if (!targets.length) return;
     reserveTrainingConnectionIncident(db, tx, uid, entry.connectionIncident, now);
     const episode = randomUUID();
@@ -127,6 +117,7 @@ export async function sendTrainingNotification(uid: string, deps: TrainingPushDe
     }
     if (batch.dueAt > now) return null;
     const preference = readNotificationCategoryPreference(pref.data());
+    checkBrowserKey(config, batch.targets);
     const entries = config.enabled && preference?.enabled && preference.revision === batch.categoryRevision
       && now <= batch.dueAt + TRAINING_PUSH.batchExpiryMs
       ? (await Promise.all(batch.entries.map(entry => current(tx, entry, now)))).filter((entry): entry is TrainingEntry => !!entry) : [];
@@ -143,34 +134,22 @@ export async function sendTrainingNotification(uid: string, deps: TrainingPushDe
   });
   if (!claim) return;
   if (claim.outcome) { deps.outcome(claim.outcome); return; }
-  const endpoints = new Set<string>(); let failed = false;
-  for (let offset = 0; offset < claim.batch.targets.length; offset += 5) {
-    const results = await Promise.allSettled(claim.batch.targets.slice(offset, offset + 5).map(async target => {
-      const registrationRef = db.doc(`users/${uid}/pushSubscriptions/${target.id}`);
-      const ready = await db.runTransaction(async tx => {
-        const now = deps.now();
-        if ((await getUserDeletionGuardStateInTransaction(db, tx, uid, now)).shouldSkip) return null;
-        const [snapshot, pref, registrationDoc, entries] = await Promise.all([
-          tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, 'training_sync'))), tx.get(registrationRef),
-          Promise.all(claim.batch.entries.map(entry => current(tx, entry, now))),
-        ]);
-        const preference = readNotificationCategoryPreference(pref.data()), registration = registrationDoc.data();
-        if (!preference?.enabled || preference.revision !== claim.batch.categoryRevision || !entries.some(Boolean)
-          || snapshot.data()?.lastClaimId !== claim.batch.id || now > claim.batch.dueAt + TRAINING_PUSH.batchExpiryMs
-          || !isPushRegistration(registration) || registration.origin !== target.origin
-          || !isAutomaticPushOrigin(registration.origin) || registration.generation !== target.generation
-          || registration.vapidPublicKey !== config.publicKey) return null;
-        return registration;
-      });
-      if (!ready || endpoints.has(ready.endpoint)) { deps.outcome('cancelled'); return; }
-      endpoints.add(ready.endpoint);
-      let outcome: 'accepted' | 'expired' | 'failed';
-      try { await deps.send(ready, JSON.stringify(trainingSyncNotificationPayload(ready.origin))); outcome = 'accepted'; }
-      catch (error) { const status = (error as { statusCode?: unknown } | null)?.statusCode; outcome = status === 404 || status === 410 ? 'expired' : 'failed'; }
-      deps.outcome(outcome);
-      if (outcome === 'expired') await removeExpiredDevice(db, uid, target.id, target.generation, 'training_sync', deps.now());
-    }));
-    if (results.some(result => result.status === 'rejected')) failed = true;
-  }
-  if (failed) throw new Error('Training notification device processing failed.');
+
+  await deliverNotifications(uid, 'training_sync', claim.batch.targets, deps, config, async (tx, _target, origin) => {
+    const now = deps.now();
+
+    if ((await getUserDeletionGuardStateInTransaction(db, tx, uid, now)).shouldSkip) return null;
+
+    const [snapshot, pref, entries] = await Promise.all([
+      tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, 'training_sync'))),
+      Promise.all(claim.batch.entries.map(entry => current(tx, entry, now))),
+    ]);
+
+    const preference = readNotificationCategoryPreference(pref.data());
+
+    if (!preference?.enabled || preference.revision !== claim.batch.categoryRevision || !entries.some(Boolean)
+      || snapshot.data()?.lastClaimId !== claim.batch.id || now > claim.batch.dueAt + TRAINING_PUSH.batchExpiryMs) return null;
+
+    return { payload: trainingSyncNotificationPayload(origin) };
+  });
 }

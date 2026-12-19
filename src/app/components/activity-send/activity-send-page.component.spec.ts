@@ -72,6 +72,7 @@ describe('activity sending workspace', () => {
     push.deliveryNotificationsAvailable.set(true);
     const fixture = render(); sends.batch.set(batchValue); sends.rows.set([row]); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Know when your send finishes');
+    expect(fixture.nativeElement.textContent).toContain('in this browser and on your enabled Android devices');
     const enable = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.includes('Enable notifications on this device'))!;
     expect(enable).toBeDefined(); expect(push.enable).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     push.enable.mockImplementation(async () => { push.state.set('enabled'); push.canNotifyDelivery.set(true); });

@@ -151,6 +151,11 @@ describe('help.content', () => {
     expect(copy).toContain('Your browser and OS control banners, sound and vibration');
     expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
     expect(copy).toContain('Opening **Updates** marks them as read.');
+    expect(copy).toContain('Only browser alerts require the checkbox for each import');
+    expect(copy).toContain('They share the same notification categories and alert limits');
+    expect(copy).toContain('Leave the checkbox unchecked to skip the alert everywhere');
+    expect(copy).toContain('history selected when connecting or reconnecting a service');
+    expect(copy).toContain('receive the same result on Android and in the browser');
     expect(copy).toContain('Open **Settings → Notifications** and select **Enable on this device**.');
     expect(copy).not.toContain('Updates & notifications');
     for (const phrase of ['Morning check-in** is on by default', 'first device you use with notifications enabled saves its time zone',
@@ -272,7 +277,7 @@ describe('help.content', () => {
       'Reconnecting and importing remain your explicit choices', '**Checking status**',
       'refresh is disabled until that check finishes', '**Hide from dashboard**', '**Show on dashboard**',
       'remembered for your account on this browser', 'Hiding the cards does not stop an import',
-      '**Finished with issues**', '**Dismiss this result**', 'not failure totals',
+      '**Finished with issues**', '**Dismiss**', 'not failure totals',
       'Finished results, including failed or skipped work', 'including after signing out and back in',
       '**Requesting Garmin history**', '**requests scheduled**', 'not records received',
       '**Waiting for history retries**', 'quiet clock icon instead of a spinner',

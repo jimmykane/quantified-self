@@ -18,7 +18,7 @@ test('fixed-label metrics distinguish committed imports, attempts, dispatch and 
     assert.equal(metric.metricDescriptor.metricKind, 'DELTA');
     assert.deepEqual(metric.metricDescriptor.labels.map(label => label.key).sort(), metric.name.includes('committed') || metric.name.includes('worker_attempts') ? ['outcome', 'provider'] : ['provider']);
     assert.match(metric.filter, /telemetryVersion=1/);
-    assert.match(metric.filter, /"garmin" OR "suunto" OR "coros" OR "wahoo"/);
+    assert.match(metric.filter, /"garmin" OR "suunto" OR "coros" OR "wahoo" OR "google_health"/);
     assert.equal(metric.metricDescriptor.valueType, metric.valueExtractor ? 'DISTRIBUTION' : 'INT64');
   }
   const dlq = config.metrics.find(metric => metric.name.includes('new_dead_letters'));
@@ -56,7 +56,7 @@ test('all charts and policies reference defined or exact native queue metrics, w
   assert.equal(overdue.thresholdValue, 1);
   assert.deepEqual(overdue.aggregations[0].groupByFields, ['metric.label.provider']);
   const absence = config.policies.at(-1).conditions.slice(1);
-  assert.equal(absence.length, 4);
+  assert.equal(absence.length, 5);
   assert.ok(absence.every(condition => condition.conditionAbsent.duration === '7200s'));
   assert.equal(metricType('committed'), 'logging.googleapis.com/user/qs_import_committed_v1');
 });

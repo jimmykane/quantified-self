@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 // Exact emulator files only: the ordinary Functions suite already covers mocks.
 export const EMULATOR_SUITES = {
   delivery: [
+    'src/web-push/android-devices.emulator.spec.ts',
     'src/web-push/training.emulator.spec.ts',
     'src/web-push/training-send.emulator.spec.ts',
     'src/web-push/delivery.emulator.spec.ts',
@@ -43,6 +44,7 @@ export const EMULATOR_SUITES = {
     'src/email/outbox-delivery.emulator.spec.ts',
     'src/connection-history/monitoring.emulator.spec.ts',
     'src/connection-history/manual-activity.emulator.spec.ts',
+    'src/google-health/ingestion.emulator.spec.ts',
     'src/garmin/health-backfill-cutoffs.emulator.spec.ts',
     'src/web-push/retention.emulator.spec.ts',
     'src/web-push/activity.emulator.spec.ts',

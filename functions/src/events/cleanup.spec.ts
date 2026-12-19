@@ -290,17 +290,18 @@ describe('cleanupEventFile', () => {
         });
     });
 
-    it('should prefer stored generation over duplicate legacy source metadata for the same path', async () => {
+    it.each(['users/testUser/events/testEvent/original.fit', 'users/testUser/private-workouts/testEvent/sources/digest/original.tcx'])(
+      'should prefer the stored generation over duplicate legacy metadata for %s', async path => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
 
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFiles: [{
-                path: 'users/testUser/events/testEvent/original.fit',
+                path,
                 bucket: 'quantified-self-io',
                 generation: '12345',
             }],
             originalFile: {
-                path: 'users/testUser/events/testEvent/original.fit',
+                path,
                 bucket: 'quantified-self-io',
             },
         }, 'users/testUser/events/testEvent');

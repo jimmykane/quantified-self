@@ -7,8 +7,8 @@ import { emitHistoryMonitoring, historyMonitoringProvider } from './monitoring';
 beforeEach(() => vi.clearAllMocks());
 describe('history telemetry privacy boundary', () => {
   it('maps only fixed provider categories', () => {
-    expect([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI, 'private'].map(historyMonitoringProvider))
-      .toEqual(['garmin', 'suunto', 'coros', 'wahoo', 'unknown']);
+    expect([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI, 'private'].map(historyMonitoringProvider))
+      .toEqual(['garmin', 'suunto', 'coros', 'wahoo', 'google_health', 'unknown']);
   });
   it('strips private fields and bounds numbers without inventing unknown zeroes', () => {
     emitHistoryMonitoring({ event: 'queue_sample', provider: 'private', dueSample: 1000, ageLowerBoundMs: Infinity,

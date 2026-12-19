@@ -9,7 +9,8 @@ import {
     ActivityParsingOptions,
 } from '@sports-alliance/sports-lib';
 
-import { createParsingOptions } from '../../../shared/parsing-options';
+import { prepareOriginalTcx } from '../../../shared/tcx-import';
+import { originalParsingOptions } from '../../../shared/parsing-options';
 
 export interface JsonParserFailures {
     primary: unknown;
@@ -34,7 +35,7 @@ export function getActivityFileBaseExtension(extensionOrPath: string): string {
 export async function parseActivityFilePayload(
     payload: Buffer,
     extensionOrPath: string,
-    options: ActivityParsingOptions = createParsingOptions(),
+    options: ActivityParsingOptions = originalParsingOptions(extensionOrPath),
     onJsonParsersFailed?: (failures: JsonParserFailures) => void,
 ): Promise<EventInterface> {
     const baseExtension = getActivityFileBaseExtension(extensionOrPath);
@@ -49,7 +50,8 @@ export async function parseActivityFilePayload(
     }
     if (baseExtension === 'tcx') {
         const xml = new XmlDOMParser().parseFromString(text, 'application/xml');
-        return EventImporterTCX.getFromXML(xml, options);
+
+        return EventImporterTCX.getFromXML(prepareOriginalTcx(xml, extensionOrPath), options);
     }
     if (baseExtension === 'json') {
         try {
