@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -15,8 +16,22 @@ function lintArgs() {
   return [oxlint, '--config', config, '--quiet'];
 }
 
+function gitOutput(...args) {
+  return execFileSync('git', ['--literal-pathspecs', ...args], { maxBuffer });
+}
+
 function git(...args) {
-  return execFileSync('git', ['--literal-pathspecs', ...args], { encoding: 'utf8', maxBuffer });
+  return gitOutput(...args).toString('utf8');
+}
+
+function gitPaths(...args) {
+  const output = gitOutput(...args);
+
+  if (!isUtf8(output)) {
+    throw new Error(`Git ${args[0]} returned a pathname with invalid UTF-8. Anti-slop requires UTF-8 pathnames.`);
+  }
+
+  return output.toString('utf8').split('\0').slice(0, -1);
 }
 
 function isSourceFile(file) {
@@ -68,9 +83,10 @@ function selectFiles(base) {
     if (original && script.test(original)) modified.set(file, original);
   }
 
-  const paths = git('diff', '--name-status', '-z', '--find-renames', '--diff-filter=AMRT', base, '--').split('\0');
+  const paths = gitPaths('diff', '--name-status', '-z', '--find-renames', '--diff-filter=AMRT', base, '--');
+  const untracked = gitPaths('ls-files', '--others', '--exclude-standard', '-z');
 
-  for (let i = 0; i < paths.length - 1;) {
+  for (let i = 0; i < paths.length;) {
     const status = paths[i++];
     const original = paths[i++];
     const renamed = status.startsWith('R');
@@ -79,7 +95,7 @@ function selectFiles(base) {
     add(file, renamed || status === 'M' ? original : undefined);
   }
 
-  for (const file of git('ls-files', '--others', '--exclude-standard', '-z').split('\0')) add(file);
+  for (const file of untracked) add(file);
 
   return { files, modified };
 }
@@ -142,10 +158,10 @@ function auditFiles() {
 
   // Git applies the configured ignore patterns to tracked files only with --ignored.
   const trackedIgnored = exclusions.length
-    ? new Set(git('ls-files', '--cached', '--ignored', '-z', ...exclusions).split('\0'))
+    ? new Set(gitPaths('ls-files', '--cached', '--ignored', '-z', ...exclusions))
     : new Set();
 
-  const files = git('ls-files', '--cached', '--others', '--exclude-standard', '-z', ...exclusions).split('\0');
+  const files = gitPaths('ls-files', '--cached', '--others', '--exclude-standard', '-z', ...exclusions);
   const directories = new Map([['.', true]]);
 
   // A tracked directory may have been replaced by a symlink in the worktree.

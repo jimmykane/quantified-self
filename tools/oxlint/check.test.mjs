@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -38,12 +38,14 @@ function checkout(t) {
     return git('rev-parse', 'HEAD');
   }
 
-  function lint(base) {
-    return spawnSync(process.execPath, [cli, '--base', base], { cwd, encoding: 'utf8' });
+  function lint(base, env) {
+    const args = base === undefined ? [] : ['--base', base];
+
+    return spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', env });
   }
 
-  function audit(launcher = cli) {
-    const result = spawnSync(process.execPath, [launcher, '--full-audit'], { cwd, encoding: 'utf8' });
+  function audit(launcher = cli, env) {
+    const result = spawnSync(process.execPath, [launcher, '--full-audit'], { cwd, encoding: 'utf8', env });
 
     assert.ok(result.stdout, result.stderr);
 
@@ -71,6 +73,99 @@ function checkout(t) {
 
   return { cwd, git, write, commit, lint, audit, adopt };
 }
+
+function gitWithPathOutput(cwd, option, output) {
+  const bin = join(cwd, '.git', 'test-bin');
+  const path = process.env.PATH;
+  mkdirSync(bin, { recursive: true });
+
+  // Inject raw Git stdout without relying on the filesystem accepting non-UTF-8 names.
+  writeFileSync(join(bin, 'git'), `#!/usr/bin/env node
+const { execFileSync } = require('node:child_process');
+const args = process.argv.slice(2);
+
+if (args.includes('-z') && args.includes(${JSON.stringify(option)})) {
+  process.stdout.write(Buffer.from(${JSON.stringify([...output])}));
+} else {
+  const env = { ...process.env, PATH: ${JSON.stringify(path)} };
+  process.stdout.write(execFileSync('git', args, { env }));
+}
+`, { mode: 0o755 });
+
+  return { ...process.env, PATH: [bin, path].join(delimiter) };
+}
+
+test('changed-line lint rejects invalid UTF-8 in changed and untracked Git paths', t => {
+  const { cwd, git, write, commit, lint } = checkout(t);
+  const file = 'src/renamed.ts';
+  write(file, clean);
+  const base = commit();
+  git('update-ref', 'refs/remotes/origin/develop', base);
+
+  const renamed = Buffer.concat([Buffer.from('R100\0src/old-'), Buffer.from([0xff]), Buffer.from(`.ts\0${file}\0`)]);
+  const untracked = Buffer.concat([Buffer.from('src/new-'), Buffer.from([0xe2, 0x82]), Buffer.from('.ts\0')]);
+
+  const cases = [
+    ['--name-status', renamed, 'diff'],
+    ['--others', untracked, 'ls-files'],
+  ];
+
+  for (const [option, paths, command] of cases) {
+    const env = gitWithPathOutput(cwd, option, paths);
+    delete env.QS_ANTI_SLOP_BASE;
+
+    const result = lint(undefined, env);
+
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes(`Git ${command} returned a pathname with invalid UTF-8.`), result.stderr);
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('full audit reports invalid UTF-8 as a discovery error', t => {
+  const { cwd, commit, audit } = checkout(t);
+  const head = commit();
+  const paths = Buffer.concat([Buffer.from('src/ok.ts\0src/new-'), Buffer.from([0xff]), Buffer.from('.ts\0')]);
+  const env = gitWithPathOutput(cwd, '--others', paths);
+  const { status, report } = audit(cli, env);
+
+  assert.equal(status, 2, JSON.stringify(report));
+  assert.equal(report.head, head);
+  assert.equal(report.selectedFiles, 0);
+  assert.equal(report.checkedFiles, 0);
+  assert.equal(report.lintedFiles, 0);
+  assert.equal(report.lintFindings, 0);
+  assert.deepEqual(report.parserErrors, []);
+  assert.deepEqual(report.toolErrors, [
+    { message: 'Git ls-files returned a pathname with invalid UTF-8. Anti-slop requires UTF-8 pathnames.' },
+  ]);
+});
+
+test('both lint modes preserve valid UTF-8 and NUL-delimited paths', t => {
+  const { write, commit, lint, audit } = checkout(t);
+  const tracked = 'src/雪 trail \uFFFD.ts';
+  const untracked = '\uFEFFnew\tfile\nwith a newline.mjs';
+  write(tracked, clean);
+  const base = commit();
+  write(tracked, violation);
+  write(untracked, violation);
+
+  const changed = lint(base);
+
+  assert.equal(changed.status, 1, changed.stderr);
+  assert.ok(changed.stderr.includes(tracked + ':1:'), changed.stderr);
+  assert.ok(changed.stderr.includes(untracked + ':1:'), changed.stderr);
+
+  const { status, report } = audit();
+
+  assert.equal(status, 1, JSON.stringify(report));
+  assert.equal(report.selectedFiles, 4);
+  assert.equal(report.checkedFiles, 4);
+  assert.equal(report.lintedFiles, 4);
+  assert.equal(report.lintFindings, 2);
+  assert.deepEqual(report.parserErrors, []);
+  assert.deepEqual(report.toolErrors, []);
+});
 
 test('existing findings stay outside the gate until their lines change, including across renames', t => {
   const { git, write, commit, lint } = checkout(t);
