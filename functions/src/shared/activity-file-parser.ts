@@ -9,6 +9,7 @@ import {
     ActivityParsingOptions,
 } from '@sports-alliance/sports-lib';
 
+import { prepareOriginalTcx } from '../../../shared/tcx-import';
 import { originalParsingOptions } from '../../../shared/parsing-options';
 
 export interface JsonParserFailures {
@@ -49,7 +50,8 @@ export async function parseActivityFilePayload(
     }
     if (baseExtension === 'tcx') {
         const xml = new XmlDOMParser().parseFromString(text, 'application/xml');
-        return EventImporterTCX.getFromXML(xml, options);
+
+        return EventImporterTCX.getFromXML(prepareOriginalTcx(xml, extensionOrPath), options);
     }
     if (baseExtension === 'json') {
         try {

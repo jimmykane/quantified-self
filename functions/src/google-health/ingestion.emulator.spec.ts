@@ -273,6 +273,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect(mock.save).not.toHaveBeenCalled();
   }, 15000);
 
+  it('saves only the partial TCX when the regular export has staggered coordinates and no other readings', async () => {
+    const item = await discover();
+    const partial = tcx(track);
+    mock.export.mockResolvedValueOnce(tcx(`<Track>
+      <Trackpoint><Time>${start}</Time><Position><LatitudeDegrees>51.5</LatitudeDegrees></Position></Trackpoint>
+      <Trackpoint><Time>2026-03-01T10:00:01Z</Time><Position><LongitudeDegrees>-0.1</LongitudeDegrees></Position></Trackpoint>
+    </Track>`)).mockResolvedValueOnce(partial);
+
+    expect(await work({ ...item, hasGps: true })).toBe(QueueResult.Processed);
+    expect(mock.export.mock.calls).toEqual([['013', false], ['013', true]]);
+    expect(mock.save).toHaveBeenCalledExactlyOnceWith(partial, expect.anything());
+    const [saved] = (await mock.db.collection('users/owner/events').get()).docs;
+    const metadata = await saved.ref.collection('metaData').doc(service).get();
+    expect(metadata.get('samples')).toEqual({ 'Heart Rate': 2 });
+  }, 15000);
+
   it('acknowledges summary-only exports without writing a recording', async () => {
     const item = await discover();
     mock.export.mockResolvedValue(tcx());

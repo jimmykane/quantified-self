@@ -31,7 +31,9 @@ An existing connection does not start an import by itself. There is no continuou
    non-GPS exercises. Otherwise it requests standard media and tries partial media if the standard export is unavailable
    or contains no usable samples. A permission error never triggers a less restricted request.
 4. The retained recording must have at least one usable position, altitude, heart rate, cadence, power, speed or distance
-   sample. A summary or a single dated activity without laps or samples is skipped and reported. Malformed or mixed
+   sample. GPS requires both coordinates on the same timed TCX position. Ignore incomplete pairs before
+   rounding timestamps to seconds so staggered coordinates cannot produce a false position or distance.
+   A summary or a single dated activity without laps or samples is skipped and reported. Malformed or mixed
    lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish the recording device.
 5. The ordinary event writer stages the retained bytes, sanitizes the documents and promotes the original under
    `users/{uid}/private-workouts/{eventID}/sources/{digest}/original.tcx`. Owner hydration bypasses the persistent byte cache.

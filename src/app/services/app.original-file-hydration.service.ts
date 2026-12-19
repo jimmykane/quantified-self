@@ -17,6 +17,7 @@ import { AppCacheService } from './app.cache.service';
 import { EventJSONSanitizer } from '../utils/event-json-sanitizer';
 import { AppEventInterface, OriginalFileMetaData } from '@shared/app-event.interface';
 import { isPrivateWorkoutPath } from '@shared/private-workout';
+import { prepareOriginalTcx } from '@shared/tcx-import';
 import { originalParsingOptions } from '@shared/parsing-options';
 import { getActivityCreatorNameCarryover } from '@shared/activity-creator-name';
 import { resolveActivityIdentityAssignments, type ActivityIdentityLike } from '@shared/activity-identity';
@@ -381,7 +382,8 @@ export class AppOriginalFileHydrationService {
         newEvent = await EventImporterGPX.getFromString(text, null, options);
       } else if (extension === 'tcx') {
         const text = new TextDecoder().decode(arrayBuffer);
-        newEvent = await EventImporterTCX.getFromXML((new DOMParser()).parseFromString(text, 'application/xml'), options);
+        const xml = new DOMParser().parseFromString(text, 'application/xml');
+        newEvent = await EventImporterTCX.getFromXML(prepareOriginalTcx(xml, fileMeta.path), options);
       } else if (extension === 'json') {
         const text = new TextDecoder().decode(arrayBuffer);
         const json = JSON.parse(text);
