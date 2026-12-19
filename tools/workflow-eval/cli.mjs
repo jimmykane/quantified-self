@@ -157,6 +157,12 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
   const started = Date.now();
   const label = { client, model: config.models[client], case: scenario.id, split: rubrics[scenario.id].split, repetition };
 
+  function usage() {
+    const path = room + '-usage.json';
+
+    return client === 'codex' && existsSync(path) ? { tokens: JSON.parse(readFileSync(path, 'utf8')) } : {};
+  }
+
   try {
     const context = contextFor(scenario, skill.files, engine.shared);
 
@@ -164,12 +170,12 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
       const workspace = createFixture(scenario.id, room);
       const result = await engine.evaluateClient(client, config.models[client], workspace.directory, executionPrompt(scenario, context), true, false);
 
-      return { ...label, durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
+      return { ...label, ...usage(), durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
     }
 
     const result = await engine.evaluateClient(client, config.models[client], room, promptFor(scenario, context), false, true);
 
-    return { ...label, durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
+    return { ...label, ...usage(), durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
   } catch (error) {
     const failure = error.killed ? 'Client timed out' : error.message === 'Client returned no completed answer.'
       ? error.message : error.code !== undefined ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
@@ -366,6 +372,7 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
 
   if (readEngine === loadEngine && !config.runtimeConfig) throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-workflow-eval-')));
+  const optimizer = config.clients.length === 1 && config.clients[0] === 'codex' ? 'codex' : 'claude';
   let release;
   let isolated;
   let reservation;
@@ -393,7 +400,7 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     let runtime = null;
 
     if (config.runtimeConfig) {
-      const required = [...new Set([...config.clients, ...(config.mode === 'hillclimb' ? ['claude'] : [])])];
+      const required = [...new Set([...config.clients, ...(config.mode === 'hillclimb' ? [optimizer] : [])])];
       reservation = reserveRuntime(config.out, config.resume);
       isolated = prepareRuntime(config.runtimeConfig, scratch, required, reservation);
       const execution = config.suite === 'execution';
@@ -408,12 +415,22 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     if (isolated) {
       isolated.bind(engine);
       engine.grader = isolated;
+
+      if (config.mode === 'hillclimb' && optimizer === 'codex') {
+        engine.proposeEdit = async (model, room, prompt) => {
+          const result = await engine.evaluateClient('codex', model, room, prompt, false, true);
+
+          if (result.usedTools) throw new Error('Optimizer must supply text only.');
+
+          return result.answer;
+        };
+      }
     }
 
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
     const base = readSnapshot(config.base);
     const candidateRevision = config.mode === 'compare' ? readSnapshot(config.candidate) : null;
-    const optimizerVersion = config.mode === 'hillclimb' ? await engine.version('claude') : null;
+    const optimizerVersion = config.mode === 'hillclimb' ? await engine.version(optimizer) : null;
     report.runtime = runtime;
     report.optimizerVersion = optimizerVersion;
 
