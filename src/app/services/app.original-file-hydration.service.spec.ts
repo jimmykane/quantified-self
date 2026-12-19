@@ -563,6 +563,15 @@ describe('AppOriginalFileHydrationService', () => {
     expect(result.finalEvent).toBeNull();
   });
 
+  it('checks private TCX access on each download and never uses the persistent byte cache', async () => {
+    const path = 'users/u/private-workouts/e/sources/digest/original.tcx';
+    await service.downloadFile(path);
+    storageMocks.getBytes.mockRejectedValueOnce(new Error('permission denied'));
+    await expect(service.downloadFile(path)).rejects.toThrow('permission denied');
+    expect(cacheServiceMock.getFile).not.toHaveBeenCalled();
+    expect(cacheServiceMock.setFile).not.toHaveBeenCalled();
+  });
+
   it('downloadFile should return cached buffer when generation matches', async () => {
     const cachedBuffer = new ArrayBuffer(16);
     cacheServiceMock.getFile.mockResolvedValue({ buffer: cachedBuffer, generation: 'gen-1' });
@@ -761,6 +770,22 @@ describe('AppOriginalFileHydrationService', () => {
     expect(EventImporterFIT.getFromArrayBuffer).toHaveBeenCalled();
     expect(eventUtilitiesMock.enrich).toHaveBeenCalledWith(activity, ['Time', 'Duration']);
     expect(result.event).toBe(parsedEvent);
+  });
+
+  it('restores a Google sport from the private reference before parsing a single TCX', async () => {
+    const start = '2026-03-01T10:00:00Z';
+
+    const xml = `<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
+      <Activities><Activity Sport="Other"><Id>${start}</Id><Lap StartTime="${start}">
+      <TotalTimeSeconds>60</TotalTimeSeconds><DistanceMeters>80</DistanceMeters><Track>
+      <Trackpoint><Time>${start}</Time><DistanceMeters>0</DistanceMeters></Trackpoint>
+      <Trackpoint><Time>2026-03-01T10:01:00Z</Time><DistanceMeters>80</DistanceMeters></Trackpoint>
+      </Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+
+    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode(xml).buffer);
+    const file = { path: 'users/u/private-workouts/e/sources/digest/original.tcx', googleHealthExerciseType: 'WALKING' };
+    const result = await service['fetchAndParseOneFile'](file, true);
+    expect(result.event?.getFirstActivity().type).toBe('Walking');
   });
 
   it('should parse GPX/TCX/JSON/SML extensions', async () => {

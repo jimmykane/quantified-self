@@ -42,6 +42,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Morning check-in Firestor
       admit: () => Promise.all(entries.map(({ candidate, queue }) => admitMorningCheckIn('owner', candidate, queue, deps))),
       send: () => sendMorningCheckIn('owner', deps) };
   }
+
+  it('leaves the daily slot free on signing failure and admits a later eligible save', async () => {
+    const h = await seed();
+    const [first, second] = h.entries;
+    const unavailable = { ...h.deps, configuration: async () => ({ enabled: true, publicKey, browserKeyUnavailable: true }) };
+
+    await expect(admitMorningCheckIn('owner', first.candidate, first.queue, unavailable)).rejects.toThrow('Notification key unavailable.');
+    expect((await h.state.get()).exists).toBe(false);
+    expect(await admitMorningCheckIn('owner', second.candidate, second.queue, h.deps)).toBeTruthy();
+    await h.send();
+    expect(h.deps.send).toHaveBeenCalledOnce();
+  });
+
   it('admits one cross-provider night under contention and retains a TTL fence without entering the scheduled queue', async () => {
     const h = await seed(); await h.admit();
     const due = await db.collectionGroup('pushState').where('dueAt', '<=', now).orderBy('dueAt').limit(25).select('dueAt').get();

@@ -161,12 +161,24 @@ In the signed beta APK, **Enable on this device** under **Settings → Notificat
 registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
 on web and in the APK. The row can be disabled from either surface. A self-test opens Notifications when tapped.
 
-When the Android activity-sync rollout is enabled, new opt-ins also register for **New activities synced**. A device
-previously enabled for tests can select **Enable activity alerts** under **Settings → Notifications**. The Dashboard
-offers the same invitation as web to connected accounts with unasked Android permission after other setup prompts
+New opt-ins register for all enabled account categories even when activity sync alerts are paused. An account can
+have up to 20 Android installations with category alerts enabled. If all slots are occupied, disable a device marked
+**Category alerts enabled** in **Settings → Notifications**, then retry. Test-only devices use a slot when promoted.
+Previously test-only devices can opt in with **Enable category alerts** under **Settings → Notifications**.
+The activity sync switch controls the Dashboard invitation and new activity alerts.
+The Dashboard offers the invitation to connected accounts with unasked Android permission after other setup prompts
 are cleared. The Android permission request starts when the user selects **Enable on this device**. A single
-activity alert opens that workout in the APK. A grouped alert opens Activities. The other notification categories
-are delivered through the browser.
+activity alert opens that workout in the APK. A grouped alert opens Activities.
+
+With **History imports** on in Settings, those same Android devices receive one result for a Suunto, COROS or
+Wahoo activity history import, including history selected when connecting. The APK creates the notification channels
+when enabling alerts and on the next registration check after an upgrade. Tapping the result opens the
+provider’s import details after the existing account and installation checks. A browser selected for the same
+import also receives its own alert. See [history delivery and rollout](web-push-notifications.md#android-history-results).
+A checked manual activity send goes to the selected browser and enabled Android devices. Unchecked sends stay
+silent. Automatic delivery failures, Morning check-in, Training sync, Training send results and Connection issues
+use the [same category settings and limits](web-push-notifications.md#shared-delivery-to-registered-devices)
+on all registered devices. The first enabled device initializes a missing Morning check-in time zone.
 
 The APK uses the same provisioned Firebase Android app for FCM and App Check. FCM auto-initialization stays off.
 The app requests its token after explicit opt-in and reconciles it when the APK resumes. A token refresh can only update an existing registration. Device opt-out, Android
@@ -177,9 +189,10 @@ account can remove the row from the web device list.
 
 The private leaf is `users/{uid}/androidPushRegistrations/{installationId}`. Each opt-in uses a fresh installation
 ID. Token rotation changes the generation and preserves the installation ID and the optional `activitySync: true`
-consent. Older test-only registrations remain eligible for tests and can opt into activity alerts without replacing
-their token. Owner-only Firestore Rules validate
-the record and bound device-list reads. Impersonated sessions cannot access the registration. The existing recursive
+consent. Older test-only registrations remain eligible for tests and can opt into category alerts without replacing
+their token. The enrollment callable reserves a slot and writes consent after Android permission and channel creation.
+Owner-only Firestore Rules validate existing registration updates and bound device-list reads. Impersonated
+sessions cannot access the registration. The existing recursive
 account deletion removes it. Device tokens must stay out of logs, analytics, screenshots and UI.
 
 The APK calls `sendTestPushNotification` with its installation ID and the Android transport selector. The callable
@@ -189,12 +202,14 @@ and removes only the attempted generation when FCM confirms that token has expir
 60-second lifetime, and uses the existing `web_push_enabled` configuration. FCM acceptance and phone display are
 separate outcomes. Already accepted messages may still arrive after device disable.
 
-A rollout requires approval for the Firestore Rules, callable and beta Hosting, then a signed APK update. Verify
+A rollout requires approval for the Firestore Rules, callables and beta Hosting, then a signed APK update. Follow the
+[20-device transition runbook](android-notification-device-rollout.md) before deploying bounded senders. Verify
 that the callable's runtime service account can send through the project's FCM API before any IAM change or device
-test. The selective backend command is:
+test. Apply the Rules first, then deploy the callables:
 
 ```sh
-npm run firebase -- deploy --only firestore:rules,functions:sendTestPushNotification --project quantified-self-io
+npm run firebase -- deploy --only firestore:rules --project quantified-self-io
+npm run firebase -- deploy --only functions:enrollAndroidNotificationDevice,functions:sendTestPushNotification --project quantified-self-io
 ```
 
 With a separately approved live test, verify a single backgrounded Android alert and tap through to Notifications.

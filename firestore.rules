@@ -98,15 +98,15 @@ service cloud.firestore {
         }
         allow get, delete: if mayManageAndroidDevice();
         allow list: if mayManageAndroidDevice() && request.query.limit != null && request.query.limit <= 26;
-        allow create: if validAndroidDevice();
+        // Category enrollment is authorized by the server-owned bounded device list.
+        // Legacy APKs can still rotate or remove existing installations.
+        allow create: if false;
         function validAndroidDeviceUpdate() {
           let current = resource.data;
           let next = request.resource.data;
           let rotatesToken = next.generation != current.generation && next.token != current.token
             && next.get('activitySync', false) == current.get('activitySync', false);
-          let enablesActivitySync = next.generation == current.generation && next.token == current.token
-            && next.get('activitySync', false) && !current.get('activitySync', false);
-          return rotatesToken || enablesActivitySync;
+          return rotatesToken;
         }
         allow update: if validAndroidDevice() && validAndroidDeviceUpdate();
         match /{descendants=**} { allow read, write: if false; }
@@ -362,7 +362,7 @@ service cloud.firestore {
 
         match /events/{eventID} {
           function isPublicEvent() {
-            return resource.data.privacy == 'public';
+            return resource.data.privacy == 'public' && resource.data.get('privateWorkout', false) == false;
           }
 
           function serverOwnedEventFields() {
@@ -378,6 +378,7 @@ service cloud.firestore {
               'benchmarkStatus',
               'benchmarkSourceRevision',
               'benchmarkSourceWritePending',
+              'privateWorkout',
               'privacy'
             ];
           }
@@ -583,6 +584,8 @@ service cloud.firestore {
               return data.keys().hasAll(['eventID']) && (
                 data.eventID is string &&
                 get(/databases/$(database)/documents/users/$(userID)/events/$(data.eventID)).data.privacy == 'public'
+                && get(/databases/$(database)/documents/users/$(userID)/events/$(data.eventID)).data.get('privateWorkout', false) == false
+                && data.get('privateWorkout', false) == false
               );
             }
 
@@ -590,7 +593,7 @@ service cloud.firestore {
             allow create: if false;
             allow delete: if false;
             allow update: if mayWriteAccount(userID)
-              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['eventID', 'userID', 'eventStartDate', 'sourceActivityKey', 'sourceIdentity', 'ascentCorrection', 'descentCorrection'])
+              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['eventID', 'userID', 'eventStartDate', 'privateWorkout', 'sourceActivityKey', 'sourceIdentity', 'ascentCorrection', 'descentCorrection'])
               && isOwnEventRef(request.resource.data);
           }
 
@@ -1060,6 +1063,10 @@ service cloud.firestore {
     }
 
     match /garminAPITokens/{userID}/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /googleHealthAPIAccessTokens/{userID}/{document=**} {
       allow read, write: if false;
     }
 

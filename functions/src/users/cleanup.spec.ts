@@ -1,4 +1,7 @@
 import functionsTest from 'firebase-functions-test';
+
+vi.unmock('@sports-alliance/sports-lib');
+
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { requestBillingDeletion } from '../stripe/billing/service';
 vi.mock('../stripe/billing/service', () => ({ requestBillingDeletion: vi.fn().mockResolvedValue(undefined) }));
@@ -500,6 +503,10 @@ describe('cleanupUserAccounts', () => {
         // Verify Garmin
         expect(deauthorizeServiceMock).toHaveBeenCalledWith('testUser123', ServiceNames.GarminAPI);
         expect(deauthorizeServiceMock).toHaveBeenCalledWith('testUser123', ServiceNames.WahooAPI);
+        expect(deauthorizeServiceMock).toHaveBeenCalledWith('testUser123', ServiceNames.GoogleHealthAPI);
+        expect(cleanupServiceConnectionForUserMock).toHaveBeenCalledWith(
+            'testUser123', ServiceNames.GoogleHealthAPI, 'account_deletion', { missingTokensBehavior: 'ignore' },
+        );
         expect(cleanupServiceConnectionForUserMock).toHaveBeenCalledWith(
             'testUser123',
             ServiceNames.SuuntoApp,
@@ -1036,13 +1043,11 @@ describe('cleanupUserAccounts', () => {
                 }],
             };
         });
-        tokensGetMock
-            .mockResolvedValue(emptyTokensSnapshot)
-            .mockResolvedValueOnce(emptyTokensSnapshot)
-            .mockResolvedValueOnce(emptyTokensSnapshot)
-            .mockResolvedValueOnce(emptyTokensSnapshot)
-            .mockResolvedValueOnce(emptyTokensSnapshot)
-            .mockResolvedValueOnce({
+        // Initial account inventory visits one private token collection per provider.
+        tokensGetMock.mockResolvedValue(emptyTokensSnapshot);
+
+        Object.values(ServiceNames).forEach(() => tokensGetMock.mockResolvedValueOnce(emptyTokensSnapshot));
+        tokensGetMock.mockResolvedValueOnce({
                 empty: false,
                 size: 1,
                 docs: [{

@@ -9,7 +9,7 @@ describe('retained source revision', () => {
     expect(retainedSourceReferences({ originalFiles: [], originalFile: source })).toEqual([source]);
     expect(retainedSourceReferences({})).toEqual([]);
   });
-  it.each(['path', 'bucket', 'generation'])('detects a changed %s without reading the original', field => {
+  it.each(['path', 'bucket', 'generation', 'googleHealthExerciseType'])('detects a changed %s without reading the original', field => {
     expect(retainedSourceRevision({ originalFile: source }))
       .not.toBe(retainedSourceRevision({ originalFile: { ...source, [field]: 'changed' } }));
   });

@@ -1,13 +1,11 @@
-import { removeExpiredDevice } from './device-removal';
+import { checkBrowserKey, deliverNotifications, isPushTarget, type PushDependencies } from './notification-devices';
 import { createHash, randomUUID } from 'node:crypto';
 import { trainingResultExpiry } from './retention';
 import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import { notificationPreferencePath, readNotificationCategoryPreference } from '../../../shared/notification-categories';
 import { deliverySettingsId, parseTrainingDeliveryStatusV1 } from '../../../shared/training-provider-delivery';
-import { isAutomaticPushOrigin, isPushId, isPushRegistration } from '../../../shared/web-push';
 import { TRAINING_PLAN_DELETION_LOCKS_COLLECTION_ID } from '../../../shared/training-plans';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
-import type { ActivityPushDependencies } from './activity-service';
 import { TRAINING_SEND, TRAINING_SEND_SERVICES, trainingSendId, trainingSendPayload, trainingSendTerminal,
   type TrainingSendMember, type TrainingSendState } from './training-send-policy';
 
@@ -126,7 +124,7 @@ export async function observeTrainingSend(uid: string, raw: unknown,
 }
 
 /** One claim per explicit mutation, before bounded device fan-out. No daily cap is applied to user-requested results. */
-export async function sendTrainingSendResult(uid: string, id: string, deps: ActivityPushDependencies): Promise<void> {
+export async function sendTrainingSendResult(uid: string, id: string, deps: PushDependencies): Promise<void> {
   const config = await deps.configuration(), { db } = deps, ref = refFor(db, uid, id);
   const claim = await db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) { const snap = await tx.get(ref); if (snap.exists) tx.delete(ref); return null; }
@@ -137,7 +135,9 @@ export async function sendTrainingSendResult(uid: string, id: string, deps: Acti
     state.readyAt = readyAt;
     const preference = readNotificationCategoryPreference((await tx.get(db.doc(notificationPreferencePath(uid, 'training_send')))).data());
     const targetsValid = Array.isArray(state.targets) && state.targets.length > 0 && state.targets.length <= TRAINING_SEND.deviceLimit
-      && state.targets.every(target => target && isPushId(target.id) && isPushId(target.generation) && isAutomaticPushOrigin(target.origin));
+      && state.targets.every(target => isPushTarget(target, true));
+
+    if (targetsValid) checkBrowserKey(config, state.targets);
     const live = config.enabled && targetsValid && preference?.enabled && preference.revision === state.categoryRevision
       && state.createdAt <= deps.now() && deps.now() - state.createdAt <= TRAINING_SEND.lifetimeMs && deps.now() - readyAt <= TRAINING_SEND.expiryMs
       ? await authority(db, tx, uid, state) : null;
@@ -158,30 +158,18 @@ export async function sendTrainingSendResult(uid: string, id: string, deps: Acti
   });
   if (!claim) return;
   if (claim.cancelled) { deps.outcome('cancelled'); return; }
-  const endpoints = new Set<string>(); let failure = false;
-  for (let offset = 0; offset < claim.state.targets.length; offset += 5) {
-    const results = await Promise.allSettled(claim.state.targets.slice(offset, offset + 5).map(async target => {
-      const deviceRef = db.doc(`users/${uid}/pushSubscriptions/${target.id}`);
-      const ready = await db.runTransaction(async tx => {
-        if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return null;
-        const [snapshot, pref, device] = await Promise.all([tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, 'training_send'))), tx.get(deviceRef)]);
-        const preference = readNotificationCategoryPreference(pref.data()), registration = device.data();
-        if (snapshot.get('claimId') !== claim.claimId || snapshot.get('requestId') !== claim.state.requestId
-          || !preference?.enabled || preference.revision !== claim.state.categoryRevision || deps.now() - claim.state.createdAt > TRAINING_SEND.lifetimeMs
-          || deps.now() - claim.state.readyAt! > TRAINING_SEND.expiryMs || !isPushRegistration(registration) || registration.origin !== target.origin
-          || registration.generation !== target.generation || registration.vapidPublicKey !== config.publicKey || !isAutomaticPushOrigin(registration.origin)) return null;
-        const live = await authority(db, tx, uid, claim.state);
-        return live?.scheduleRevision === claim.scheduleRevision ? registration : null;
-      });
-      if (!ready || endpoints.has(ready.endpoint)) { deps.outcome('cancelled'); return; }
-      endpoints.add(ready.endpoint);
-      let outcome: 'accepted' | 'expired' | 'failed';
-      try { await deps.send(ready, JSON.stringify(trainingSendPayload(ready.origin, claim.state, claim.sent, claim.failed))); outcome = 'accepted'; }
-      catch (error) { const status = (error as { statusCode?: unknown } | null)?.statusCode; outcome = status === 404 || status === 410 ? 'expired' : 'failed'; }
-      deps.outcome(outcome);
-      if (outcome === 'expired') await removeExpiredDevice(db, uid, target.id, target.generation, 'training_send', deps.now());
-    }));
-    if (results.some(result => result.status === 'rejected')) failure = true;
-  }
-  if (failure) throw new Error('Training send notification device processing failed.');
+
+  await deliverNotifications(uid, 'training_send', claim.state.targets, deps, config, async (tx, _target, origin) => {
+    if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return null;
+    const [snapshot, pref] = await Promise.all([tx.get(ref), tx.get(db.doc(notificationPreferencePath(uid, 'training_send')))]);
+    const preference = readNotificationCategoryPreference(pref.data());
+
+    if (snapshot.get('claimId') !== claim.claimId || snapshot.get('requestId') !== claim.state.requestId
+      || !preference?.enabled || preference.revision !== claim.state.categoryRevision || deps.now() - claim.state.createdAt > TRAINING_SEND.lifetimeMs
+      || deps.now() - claim.state.readyAt! > TRAINING_SEND.expiryMs) return null;
+    const live = await authority(db, tx, uid, claim.state);
+
+    return live?.scheduleRevision === claim.scheduleRevision
+      ? { payload: trainingSendPayload(origin, claim.state, claim.sent, claim.failed) } : null;
+  });
 }

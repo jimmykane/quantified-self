@@ -276,6 +276,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 ### Development, security and operations
 
 - [Maintainer and agent workflows](docs/agent-workflows.md)
+- [Workflow evaluations and hill climbing](docs/workflow-evals.md)
 - [Production log triage](docs/production-log-triage.md)
 - [CI test coverage and emulator isolation](docs/ci-testing.md)
 - [Android APK builds, device provisioning, notifications, and PR artifacts](docs/android-development.md)
@@ -318,6 +319,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [Optional connection history import and shared header/Dashboard progress](docs/connection-history-import.md)
 - [Garmin Health integration](docs/garmin-integration.md)
 - [Provider integration implementation guide](docs/provider-integration-guide.md)
+- [Google Health web account linking, private workout history and local TCX validation](docs/google-health-validation.md)
 - [Stripe billing architecture, local testing and cutover](docs/stripe-billing.md)
 - [Stripe-backed first payments, trial conversion and paid retention](docs/paid-growth-measurement.md)
 - [Suunto 24/7 Health integration and rollout](docs/suunto-integration.md)
@@ -328,6 +330,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 ### Delivery, monitoring and lifecycle
 
 - [Standard and Declarative Web Push, activity sync/delivery alerts, history-import results and activation](docs/web-push-notifications.md)
+- [Android notification device limit, backfill, and activation](docs/android-notification-device-rollout.md)
 - [Existing-user Health backfill operations](docs/health-backfill-operations.md)
 - [Derived-metrics queue monitoring and activation](docs/training-workspace.md#derived-metrics-cloud-monitoring-831)
 - [Sports Lib activity and route reprocessing monitoring](docs/reparse-monitoring.md)

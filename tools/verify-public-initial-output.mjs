@@ -533,9 +533,26 @@ function assertActivityMapDocument(documentRef) {
   }
 }
 
+function readServedPublicSnapshot(name) {
+  const relativePath = `assets/public-snapshots/public-${name}-snapshot.json`;
+  const input = JSON.parse(fs.readFileSync(`tmp/public-${name}-snapshot.json`, 'utf8'));
+  const output = JSON.parse(fs.readFileSync(path.join(outputDirectory, relativePath), 'utf8'));
+
+  if (JSON.stringify(input) !== JSON.stringify(output)) {
+    throw new Error(`The served public ${name} snapshot differs from its validated build input.`);
+  }
+
+  return output;
+}
+
 function assertReleasesDocument(documentRef) {
   assertPublicSnapshotMetadata(documentRef, '/releases', RELEASES_PRERENDER_METADATA);
-  const snapshot = JSON.parse(fs.readFileSync('tmp/public-releases-snapshot.json', 'utf8'));
+  const snapshot = readServedPublicSnapshot('releases');
+
+  if (snapshot.posts.some(post => post.published !== true)) {
+    throw new Error('The public release notes asset contains an unpublished post.');
+  }
+
   const panels = [...documentRef.querySelectorAll('app-whats-new-page .changelog-panel')];
   if (panels.length !== snapshot.posts.length) throw new Error('Prerendered release notes do not match the public snapshot.');
   snapshot.posts.forEach((post, index) => {
@@ -563,7 +580,16 @@ function assertPricingDocument(documentRef) {
     || !cards[0].querySelector('button[data-price-id]')) {
     throw new Error('Prerendered pricing must show Pro and free Starter.');
   }
-  if (documentRef.querySelector('.catalog-status')) throw new Error('Prerendered pricing contains an unavailable catalog.');
+
+  if (documentRef.querySelector('[data-catalog-unavailable]') || !documentRef.querySelector('[data-published-pricing]')) {
+    throw new Error('Prerendered pricing must display the published catalog status.');
+  }
+
+  const snapshot = readServedPublicSnapshot('pricing');
+
+  if (snapshot.products.some(product => product.prices.some(price => price.trial_period_days !== null || price.metadata?.trial_days !== '0'))) {
+    throw new Error('The public pricing asset contains deployment-time trial terms.');
+  }
 
   const state = JSON.parse(documentRef.querySelector('script[id$="-state"]')?.textContent ?? '{}');
   const products = state['quantified-self.public-pricing-catalog.v1'];

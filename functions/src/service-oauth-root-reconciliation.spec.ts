@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('@sports-alliance/sports-lib');
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 
 const hoisted = vi.hoisted(() => ({
@@ -489,13 +492,14 @@ describe('service OAuth root reconciliation', () => {
 
     await expect(auditServiceOAuthRoots(db as never, 1_000, 1, 1)).resolves.toEqual(
       expect.objectContaining({
-        rootsScanned: 4,
+        rootsScanned: 5,
         truncated: true,
         truncatedServices: expect.arrayContaining([
           ServiceNames.SuuntoApp,
           ServiceNames.COROSAPI,
           ServiceNames.GarminAPI,
           ServiceNames.WahooAPI,
+          ServiceNames.GoogleHealthAPI,
         ]),
       }),
     );

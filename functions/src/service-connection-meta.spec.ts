@@ -120,7 +120,6 @@ vi.mock('firebase-admin/firestore', () => ({
   },
 }));
 
-import * as logger from 'firebase-functions/logger';
 import {
   clearServiceConnectionState,
   type MarkServiceReconnectRequiredOptions,

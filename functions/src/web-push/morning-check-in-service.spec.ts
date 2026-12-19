@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
-import type { Firestore } from 'firebase-admin/firestore';
+
+import { Firestore } from 'firebase-admin/firestore';
 import { SLEEP_PROVIDERS, SLEEP_SESSIONS_COLLECTION_ID, SLEEP_SYNC_STATE_COLLECTION_ID, type SleepSession } from '../../../shared/sleep';
 import type { SleepSyncQueueItemInterface } from '../queue/queue-item.interface';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
 import { admitMorningCheckIn, sendMorningCheckIn, type MorningCheckInDependencies } from './morning-check-in-service';
 import { liveSleepQueue, morningCheckInCandidate, morningCheckInWindow, MORNING_CHECK_IN, SLEEP_SERVICE_NAMES, type MorningCheckInCandidate } from './morning-check-in-policy';
 
@@ -17,10 +19,15 @@ function harness(initialNow = now) {
     keys: { p256dh: publicKey, auth: 'A'.repeat(22) },
   }]]);
   const hooks: { beforeRead?: (path: string) => void; afterCommit: (count: number) => void } = { afterCommit: () => {} };
-  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
-  const db = { doc: (path: string) => ({ path }), collection: (path: string) => ({
+  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
+
+  const db = Object.assign(new Firestore({ projectId: 'demo-notifications' }), { doc: (path: string) => ({ path }), collection: (path: string) => ({
     doc: (id: string) => ({ path: `${path}/${id}` }),
-    where: (_field: string, _op: string, values: string[]) => ({ limit: (limit: number) => ({ query: path, values, limit }) }),
+    where: (field: string, _op: string, values: string[] | boolean) => {
+      const query = { query: path, field, values };
+
+      return { ...query, limit: (max: number) => ({ ...query, max }) };
+    },
   }), runTransaction: (fn: (tx: any) => Promise<unknown>) => {
     const operation = lock.then(async () => {
       const writes: (() => void)[] = [];
@@ -29,12 +36,17 @@ function harness(initialNow = now) {
           if (writes.length) throw new Error('Read after write');
           reads.push(ref.path ?? ref.query);
           hooks.beforeRead?.(ref.path ?? ref.query);
-          if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && ref.values.includes(rows.get(path).origin))
-            .slice(0, ref.limit).map(snapshot) };
+
+          if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.values)
+            ? ref.values.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.values))
+            .slice(0, ref.max).map(snapshot) };
           return snapshot(ref.path);
         },
         getAll: async (...args: any[]) => {
           if (writes.length) throw new Error('Read after write');
+
+          if (args[0]?.path?.startsWith('users/owner/androidPushRegistrations/')) return args.map(ref => snapshot(ref.path));
+
           const options = args.pop();
           expect(options.fieldMask).toEqual(['startTimeMs', 'endTimeMs', 'isNap', 'createdAtMs', 'source.provider', 'source.providerUserId', 'lastBackfillEndMs']);
           args.forEach(ref => reads.push(ref.path));
@@ -45,7 +57,7 @@ function harness(initialNow = now) {
       };
       const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
     }); lock = operation.then(() => undefined, () => undefined); return operation;
-  } } as unknown as Firestore;
+  } });
   const deps: MorningCheckInDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), outcome: vi.fn() };
   const seed = (provider = SLEEP_PROVIDERS.GarminAPI as SleepSession['source']['provider']) => {
@@ -71,6 +83,51 @@ function harness(initialNow = now) {
 }
 
 describe('Morning check-in notifications', () => {
+  it('preserves the morning slot when a browser-only admission has no signing key', async () => {
+    const h = harness();
+    vi.mocked(h.deps.configuration).mockResolvedValueOnce({ enabled: true, publicKey, browserKeyUnavailable: true });
+
+    await expect(h.admit()).rejects.toThrow('Notification key unavailable.');
+    expect(h.state()).toBeUndefined();
+    expect(await h.admit()).toBeTruthy();
+    await h.send();
+    expect(h.deps.send).toHaveBeenCalledOnce();
+  });
+
+  it('still delivers one Android check-in when browser signing is unavailable', async () => {
+    const h = harness();
+    h.rows.set(`users/owner/androidPushRegistrations/${id}`, { schemaVersion: 1, generation, token: 'token_' + id, activitySync: true });
+    h.deps.sendAndroid = vi.fn();
+    vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: true, publicKey, browserKeyUnavailable: true });
+
+    expect(await h.admit()).toBeTruthy();
+    await h.send();
+    expect(h.deps.sendAndroid).toHaveBeenCalledOnce();
+    expect(h.deps.send).not.toHaveBeenCalled();
+    expect(await h.admit()).toBeUndefined();
+  });
+
+  it('shares the local noon deadline with Android-only accounts and honors opt-out before sending', async () => {
+    for (const enabled of [true, false]) {
+      const h = harness(Date.UTC(2026, 10, 16, 11, 59, 55));
+      h.rows.delete(`users/owner/pushSubscriptions/${id}`);
+      h.rows.set(`users/owner/androidPushRegistrations/${id}`, { schemaVersion: 1, generation, token: 'token_' + id, activitySync: true });
+      h.deps.sendAndroid = vi.fn();
+      await h.admit();
+
+      if (!enabled) h.preference(false, 2);
+      await h.send();
+      expect(h.deps.send).not.toHaveBeenCalled();
+
+      if (!enabled) expect(h.deps.sendAndroid).not.toHaveBeenCalled();
+      else expect(h.deps.sendAndroid).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        notification: { title: 'Good morning', body: 'Your sleep is in. Tap to see today’s readiness.' },
+        data: { kind: 'qs-android-category', category: 'morning_check_in', installationId: id, path: '/dashboard?focus=readiness' },
+        android: expect.objectContaining({ ttl: 5000 }),
+      }));
+    }
+  });
+
   it('notifies beta and production devices once and contains no health metrics', async () => {
     const h = harness();
     h.rows.set('users/owner/pushSubscriptions/00000000-0000-4000-8000-000000000003', {

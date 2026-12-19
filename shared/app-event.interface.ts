@@ -2,6 +2,8 @@ import { EventInterface } from '@sports-alliance/sports-lib';
 import type { ActivitySourceIdentity } from './activity-source-identity';
 
 export interface OriginalFileMetaData {
+    /** Server-provided exercise code for replaying a private Google TCX. */
+    googleHealthExerciseType?: string;
     path: string;
     bucket?: string;
     generation?: string;

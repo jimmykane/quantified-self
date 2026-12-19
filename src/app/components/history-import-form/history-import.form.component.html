@@ -46,7 +46,7 @@
 } @else if (hasAcceptedActivityImport() && (isHistoryImportPending() || pendingImportResult()?.successCount === 0)) {
 <!-- Optimistic UI: Show queued status immediately using Shared Callout Component -->
 <div class="status-container" role="status" aria-live="polite">
-  @if (serviceName === serviceNames.SuuntoApp || serviceName === serviceNames.COROSAPI || serviceName === serviceNames.WahooAPI) {
+  @if (serviceName !== serviceNames.GarminAPI) {
   @if (pendingImportResult()) {
   <app-status-info type="success" title="Import started">
     {{ pendingImportResult()?.successCount ?? 0 }} activities scheduled.
@@ -94,13 +94,13 @@
   <div class="history-import-timing" role="status" aria-label="Activity history import timing">
     <p>Last requested: {{ userMetaForService.didLastHistoryImport | date:'medium' }}</p>
     <p>Next available: {{ nextImportAvailableDate | date:'medium' }}</p>
-  @if (serviceName === serviceNames.SuuntoApp || serviceName === serviceNames.COROSAPI || serviceName === serviceNames.WahooAPI) {
+  @if (serviceName !== serviceNames.GarminAPI) {
     <p>{{ userMetaForService.processedActivitiesFromLastHistoryImportCount }} activities scheduled from the last import.</p>
   }
     @if (userMeta.lastHistoryImportStartDate && userMeta.lastHistoryImportEndDate) {
     <p>
-      Last import range: {{ userMeta.lastHistoryImportStartDate | date: 'mediumDate' }} - {{
-      userMeta.lastHistoryImportEndDate | date: 'mediumDate' }}
+      Last import range: {{ userMeta.lastHistoryImportStartDate | date: 'mediumDate' : (serviceName === serviceNames.GoogleHealthAPI ? 'UTC' : undefined) }} - {{
+      userMeta.lastHistoryImportEndDate | date: 'mediumDate' : (serviceName === serviceNames.GoogleHealthAPI ? 'UTC' : undefined) }}
     </p>
     }
   </div>
@@ -186,6 +186,9 @@
     </mat-form-field>
   </div>
   }
+  @if (formGroup.hasError('googleHistoryTooLong')) {
+    <mat-error role="alert">Select at most 30 calendar days per Google Health import.</mat-error>
+  }
   <div class="history-range-review" role="status" aria-live="polite">
     @if (usesAllAvailableHistory) {
     <p><strong>Selected range:</strong> All available history through
@@ -214,7 +217,7 @@
       (change)="onHistoryNotificationChange($event.checked)">
       Notify me when this import finishes
     </mat-checkbox>
-    <p>At most one alert for this import, on this device. Up to two import alerts in 24 hours.</p>
+    <p>This checkbox controls the browser alert. Enabled Android devices receive the result automatically. Up to two import alerts in 24 hours.</p>
     @if (push.canEnable()) {
     <button mat-button type="button" [disabled]="formGroup.disabled" (click)="enableHistoryNotifications()">Enable notifications on this device</button>
     } @else if (push.operation() === 'enable') {
@@ -228,7 +231,7 @@
   <div class="confirmation-section">
     <mat-checkbox formControlName="accepted" class="qs-checkbox-primary" (change)="onHistoryConfirmationChange()">
       <span class="checkbox-label">
-        @if (serviceName === serviceNames.SuuntoApp || serviceName === serviceNames.COROSAPI || serviceName === serviceNames.WahooAPI) {
+        @if (serviceName !== serviceNames.GarminAPI) {
         I understand this import continues in the background.
         }
         @if (serviceName === serviceNames.GarminAPI) {

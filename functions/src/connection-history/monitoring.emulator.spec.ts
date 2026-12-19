@@ -34,10 +34,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('connection history bounde
     return { run, ref };
   }
   const observe = (access: (uid: string) => Promise<boolean> = async () => true, depth = async () => 0) => observeConnectionHistory(db, access, depth);
-  it('emits all four real idle heartbeat groups', async () => {
+  it('emits all five real idle heartbeat groups', async () => {
     await observe();
-    expect(logs()).toHaveLength(4);
-    for (const provider of ['garmin', 'suunto', 'coros', 'wahoo']) expect(sample(provider)).toMatchObject({ dueSample: 0, ageLowerBoundMs: 0, unknownSample: 0, truncated: false });
+    expect(logs()).toHaveLength(5);
+
+    for (const provider of ['garmin', 'suunto', 'coros', 'wahoo', 'google_health']) expect(sample(provider)).toMatchObject({ dueSample: 0, ageLowerBoundMs: 0, unknownSample: 0, truncated: false });
   });
   it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])('observes %s with field masks, no private logs or writes', async service => {
     const { ref } = await seed(service); const before = await ref.get();
@@ -247,9 +248,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('connection history bounde
     expect(sample()).toMatchObject({ truncated: true });
     expect(sample('garmin')).not.toHaveProperty('dueSample');
   });
-  it('query or capacity failures produce four unavailable heartbeats without raw errors', async () => {
+  it('query or capacity failures produce five unavailable heartbeats without raw errors', async () => {
     await seed(); await observe(async () => true, async () => { throw new Error('PRIVATE_ERROR'); });
-    expect(logger.warn).toHaveBeenCalledTimes(4); expect(logger.info).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledTimes(5); expect(logger.info).not.toHaveBeenCalled();
     expect(JSON.stringify(logs())).not.toContain('PRIVATE');
   });
 });

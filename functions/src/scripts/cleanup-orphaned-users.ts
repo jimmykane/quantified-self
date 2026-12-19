@@ -1,5 +1,6 @@
 import * as admin from 'firebase-admin';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { deauthorizeServiceForUser } from '../OAuth2';
 import * as readline from 'readline';
 import { GARMIN_API_TOKENS_COLLECTION_NAME, GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../garmin/constants';
@@ -68,6 +69,7 @@ async function cleanupUser(uid: string, dryRun: boolean) {
         { name: 'Suunto', fn: () => deauthorizeServiceForUser(uid, ServiceNames.SuuntoApp) },
         { name: 'COROS', fn: () => deauthorizeServiceForUser(uid, ServiceNames.COROSAPI) },
         { name: 'Garmin', fn: () => deauthorizeServiceForUser(uid, ServiceNames.GarminAPI) },
+        { name: 'Google Health', fn: () => deauthorizeServiceForUser(uid, ServiceNames.GoogleHealthAPI) },
         { name: 'Wahoo', fn: () => deauthorizeServiceForUser(uid, ServiceNames.WahooAPI) },
     ];
 
@@ -92,6 +94,7 @@ async function cleanupUser(uid: string, dryRun: boolean) {
         db.collection(SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME).doc(uid),
         db.collection(COROSAPI_ACCESS_TOKENS_COLLECTION_NAME).doc(uid),
         db.collection(GARMIN_API_TOKENS_COLLECTION_NAME).doc(uid),
+        db.collection(GOOGLE_HEALTH_TOKENS).doc(uid),
         db.collection(WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME).doc(uid),
     ];
 
@@ -141,6 +144,7 @@ async function cleanupUser(uid: string, dryRun: boolean) {
         SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME,
         COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME,
         WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME,
+        GOOGLE_HEALTH_WORKOUT_QUEUE,
         'failed_jobs',
     ];
 

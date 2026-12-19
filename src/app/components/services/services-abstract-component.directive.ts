@@ -118,8 +118,9 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.connectionViewUserId = this.user?.uid;
       this.connectionViewRevision++;
       const setup = this.guidedSetup;
-      this.importRecentHistory = setup?.history ?? true;
-      this.importHistoryRange = setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
+      this.importRecentHistory = this.serviceName !== ServiceNames.GoogleHealthAPI && (setup?.history ?? true);
+      this.importHistoryRange = this.serviceName === ServiceNames.GoogleHealthAPI ? '30_days'
+        : setup ? setup.range ?? analyzeHistoryRange(this.serviceName) : CONNECTION_HISTORY_DEFAULT_RANGE;
       this.disconnectConfirmation?.close(false);
       this.disconnectConfirmation = undefined;
       this.serviceTokens = undefined;
@@ -149,7 +150,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       distinctUntilChanged((previous, current) => equal(previous, current)),
       tap((metadata) => {
         if (!isCurrentView()) return;
-        this.serviceTokens = serviceConnectionAccountsFromMeta(metadata, this.serviceName === ServiceNames.WahooAPI);
+        this.serviceTokens = serviceConnectionAccountsFromMeta(metadata,
+          this.serviceName === ServiceNames.WahooAPI || this.serviceName === ServiceNames.GoogleHealthAPI);
         this.serviceMeta = metadata;
         this.onServiceDataChanged();
         this.emitConnectionState();
@@ -186,9 +188,12 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.isConnecting = true;
       try {
         // An explicit refusal ends this attempt before token exchange. The finally block still clears the callback.
-        if (this.guidedSetup && callbackParams.get('error') === 'access_denied') {
-          this.snackBar.open('Access was declined. Pro is still active. Try again or choose another service.',
-            undefined, { duration: 10000 });
+        if (callbackParams.get('error') === 'access_denied') {
+          const message = this.guidedSetup
+            ? 'Access was declined. Pro is still active. Try again or choose another service.'
+            : `Authorization for ${this.getPartnerDisplayName()} was cancelled. You can try again.`;
+
+          this.snackBar.open(message, undefined, { duration: 10000 });
           this.hapticsService.error();
 
           return;
@@ -286,7 +291,10 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
                 if (cleared && isCurrentView()) this.setup.update(guided.uid, { stage: 'connections' });
               } else {
-                await this.router.navigate(['services'], { queryParams: { serviceName }, queryParamsHandling: '' });
+                await this.router.navigate(['services'], {
+                  queryParams: { serviceName }, queryParamsHandling: '',
+                  replaceUrl: this.serviceName === ServiceNames.GoogleHealthAPI || undefined,
+                });
               }
             }
           } finally {

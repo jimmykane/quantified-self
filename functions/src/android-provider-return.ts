@@ -13,7 +13,8 @@ import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME } from './wahoo/constants';
 
 export const ANDROID_PROVIDER_HANDOFF_FIELD = 'androidProviderHandoff';
 const HANDOFF_LIFETIME_MS = 5 * 60 * 1000;
-const tokenCollections: Record<ServiceNames, string> = {
+
+const tokenCollections: Partial<Record<ServiceNames, string>> = {
   [ServiceNames.GarminAPI]: GARMIN_API_TOKENS_COLLECTION_NAME,
   [ServiceNames.SuuntoApp]: SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME,
   [ServiceNames.COROSAPI]: COROSAPI_ACCESS_TOKENS_COLLECTION_NAME,
@@ -59,8 +60,11 @@ export function readAndroidProviderCallback(
 export async function stageAndroidProviderCallback(state: string, code: string): Promise<string | null> {
   const service = parseAndroidProviderState(state);
   if (!service || !isProviderCode(code)) return null;
+  const collection = tokenCollections[service];
+
+  if (!collection) return null;
   const db = admin.firestore();
-  const candidates = await db.collection(tokenCollections[service]).where('state', '==', state).limit(2).get();
+  const candidates = await db.collection(collection).where('state', '==', state).limit(2).get();
   if (candidates.docs.length !== 1) return null;
   const match = candidates.docs[0];
   return db.runTransaction(async transaction => {

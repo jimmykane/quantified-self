@@ -1,3 +1,4 @@
+import { isPrivateWorkout } from '../../../shared/private-workout';
 import type { EventStatAggregationEvent } from '../../../shared/event-stat-aggregation.types';
 import type { DataInterface } from '@sports-alliance/sports-lib/metrics';
 import { readActivitySourceIdentity } from '../../../shared/activity-source-identity';
@@ -6112,6 +6113,8 @@ async function rankActivitiesByMetric(
 function extractActivityChartSourceFiles(
   eventData: Record<string, unknown>,
 ): OriginalFileMetaData[] {
+  if (isPrivateWorkout(eventData)) return [];
+
   const values = Array.isArray(eventData.originalFiles)
     && eventData.originalFiles.length > 0
     ? eventData.originalFiles

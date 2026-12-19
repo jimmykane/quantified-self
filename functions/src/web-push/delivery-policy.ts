@@ -1,3 +1,4 @@
+import type { PushTarget } from './notification-devices';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { ACTIVITY_SEND_PROVIDERS, isActivitySendProvider } from '../../../shared/activity-send';
 import { isAutomaticPushOrigin } from '../../../shared/web-push';
@@ -10,7 +11,7 @@ export interface DeliveryCandidate { kind: 'manual' | 'automatic'; id: string; c
 export interface DeliveryEntry extends DeliveryCandidate {
   path: string; attention: boolean; connectionGeneration: string;
   categoryRevision?: number; target?: { installationId: string; generation: string; origin: string };
-  targets: { id: string; generation: string }[];
+  targets: PushTarget[];
 }
 export function completedSend(data: Record<string, unknown> | undefined): boolean {
   return !!data && data.state === 'complete' && data.stopped !== true && data.notificationRequested === true

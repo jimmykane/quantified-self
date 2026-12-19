@@ -3,6 +3,7 @@ import { ServiceAuthAdapter } from './ServiceAuthAdapter';
 import { GarminAuthAdapter } from '../garmin/auth/adapter';
 import { SuuntoAuthAdapter } from '../suunto/auth/adapter';
 import { COROSAuthAdapter } from '../coros/auth/adapter';
+import { GoogleHealthAuthAdapter } from '../google-health/auth/adapter';
 import { WahooAuthAdapter } from '../wahoo/auth/adapter';
 
 /**
@@ -16,6 +17,8 @@ export function getServiceAdapter(serviceName: ServiceNames, refresh = false): S
             return new SuuntoAuthAdapter();
         case ServiceNames.COROSAPI:
             return new COROSAuthAdapter();
+        case ServiceNames.GoogleHealthAPI:
+            return new GoogleHealthAuthAdapter();
         case ServiceNames.WahooAPI:
             return new WahooAuthAdapter();
         default:

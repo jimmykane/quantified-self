@@ -1,12 +1,37 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { MAX_ISOLATED_HISTORY_FAILURES, MAX_OUTSTANDING_HISTORY_CHILDREN, createHistoryRun } from './model';
+import { MAX_ISOLATED_HISTORY_FAILURES, MAX_OUTSTANDING_HISTORY_CHILDREN, createHistoryRun, historyProjection } from './model';
 import { advanceHistoryRun, type HistoryAdvanceDependencies } from './advance';
 const now = Date.parse('2026-09-14T12:00:00Z');
 function run() { return createHistoryRun('owner', ServiceNames.WahooAPI, { requested: true, rangePreset: '30_days', providerUserId: 'account', tokenPath: 'tokens/account', rootPath: 'tokens', credentialGeneration: 'credential', runId: '11111111-1111-4111-8111-111111111111' }, 'connection', now); }
 function dependencies(): HistoryAdvanceDependencies { return { execute: vi.fn(async () => ({ count: 1, nextStartMs: now + 1000, nextPage: 1, childPaths: [] })), observe: vi.fn(async () => 'processed'), classify: () => ({ kind: 'retry', message: 'Please retry.' }) }; }
 describe('history continuation', () => {
+  it('counts completed summaries once while waiting for the rest of the recordings', async () => {
+    const job = run();
+    const step = job.steps[0];
+    step.childPaths = ['summary', 'workout'];
+    step.nextStartMs = job.endMs + 1;
+    const deps = dependencies();
+    vi.mocked(deps.observe).mockResolvedValueOnce({ pendingPaths: ['workout'], failedPaths: [], skippedSummaries: 1 });
+    await advanceHistoryRun(job, deps, now);
+    expect(step.childPaths).toEqual(['workout']);
+    await advanceHistoryRun(job, deps, now + 60_000);
+    expect(step.status).toBe('processed');
+    expect(step.message).toMatch(/Skipped 1 summary-only workout/);
+  });
+  it('resumes an opaque page privately and clears the cursor on completion', async () => {
+    const job = run();
+    const deps = dependencies();
+    vi.mocked(deps.execute).mockResolvedValueOnce({ count: 25, nextStartMs: job.startMs, nextPage: 2,
+      nextPageToken: 'opaque', childPaths: [] });
+    await advanceHistoryRun(job, deps, now);
+    expect(job.steps[0]).toMatchObject({ pageToken: 'opaque', page: 2, done: false });
+    expect(JSON.stringify(historyProjection(job))).not.toContain('opaque');
+    await advanceHistoryRun(job, deps, now + 2000);
+    expect(job.steps[0].pageToken).toBeUndefined();
+    expect(job.processed).toBe(true);
+  });
   it.each([9, 18, 19])('uses the extended provider retry budget at %i failures', async retryCount => {
     const job = run();
     job.steps[0].retryCount = retryCount;

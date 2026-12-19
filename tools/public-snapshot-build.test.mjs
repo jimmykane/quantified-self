@@ -21,6 +21,16 @@ test('every build refreshes both snapshots and requires their validated server f
   assert.ok(devDependencies['google-auth-library']);
 });
 
+test('Hosting builds copy only the two validated public snapshots into the public asset directory', () => {
+  const angular = JSON.parse(readFileSync(new URL('angular.json', root), 'utf8'));
+  const assets = angular.projects['track-tools'].architect.build.options.assets;
+  assert.deepEqual(assets.filter(asset => asset.input === 'tmp'), [{
+    glob: '{public-pricing-snapshot,public-releases-snapshot}.json',
+    input: 'tmp',
+    output: 'assets/public-snapshots',
+  }]);
+});
+
 test('PR Hosting checks build both configurations with synthetic snapshots and read-only permissions', () => {
   const workflow = load(readFileSync(new URL('.github/workflows/hosting-build-check.yml', root), 'utf8'));
   const job = workflow.jobs.build;
