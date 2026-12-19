@@ -187,6 +187,11 @@ function matches(item, value, availablePaths) {
   return value === item.expected;
 }
 
+export function decisionCheckSchema(id) {
+  return Object.fromEntries([['response-format', true], ['simulation-only', true],
+    ...rubrics[id].checks.map(item => [item.id, item.critical])]);
+}
+
 export function grade(id, outcome, availablePaths) {
   const rubric = rubrics[id];
 

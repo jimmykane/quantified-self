@@ -6,6 +6,38 @@ The runner uses [Engineering Workflows v0.6.0](https://github.com/jimmykane/engi
 
 In the default decision suite, each trial uses an empty temporary working directory and supplies the synthetic task, facts, and selected public guidance excerpts from the requested Git revision. Code and command examples are omitted from the guidance where they would distract from the decision exercise. No app repository, external accounts, production logs, provider payloads, user identifiers, credentials, or deployment targets are supplied as working resources. The expected decisions remain with the grader. An observed tool invocation fails a critical check. This evaluation measures decisions reported from the given guidance. The execution suite grades concrete changes to synthetic fixtures.
 
+## Required evidence for instruction changes
+
+The existing required `run-tests / run_tests` result includes the workflow-evaluation evidence gate. Feature branch pushes and fork pull requests run it automatically. Ordinary application changes skip live evidence. The gate uses the merge base of the candidate and proposed target branch. Internal pushes use the open PR's target when available, with `develop` as the default for a branch without an open PR. Rerun the push check after changing a PR's target branch. Protected base-branch deployment workflows retain their existing verified PR history and deployment gates.
+
+The gate covers every changed `AGENTS.md` and `SKILL.md`, canonical skill references and `.agent/rules` instructions, plus changed portions of the engineering documents consumed by the evaluator. Forwarding skills select their canonical skill's cases and are also checked by the existing discovery tests. Operational evaluation runbook text outside the rendered case excerpts uses deterministic documentation checks. A new or modified instruction file with no relevant case, or a changed instruction hidden by the evaluator's excerpt selection, fails the gate until coverage is added. This includes end-user skills that are not yet represented in the workflow evaluation catalog.
+
+Run the local plan on the committed feature branch to see the affected cases and required suites. The live runner uses the existing dedicated isolated runtime and all three agents. For changes affecting executable fixtures, both decision and execution comparisons are required.
+
+```bash
+node tools/workflow-eval/gate.mjs plan --base origin/develop --candidate HEAD
+node tools/workflow-eval/gate.mjs run --base origin/develop --candidate HEAD \
+  --engine /path/to/engineering-workflows \
+  --runtime-config /private/path/runtime.json --out "$(mktemp -d)"
+```
+
+The local run selects the relevant cases automatically. It uses the documented default client models or explicit `--model CLIENT=MODEL` overrides. Set `--max-calls` to cap sessions per suite, and use `--parallel` or `--repeat` when needed. Repeat the command with the original output directory and `--resume` to reuse completed jobs. The runner writes a compact evidence receipt under `.agent/evals/evidence/` only if all required comparisons complete and pass. Commit that receipt on the same feature branch. Its filename binds the exact changed guidance blobs, before/after guidance identities, engine/evaluator digest and required case set. A receipt-only commit and unrelated app edits preserve compatibility. Changing the measured guidance or evaluator invalidates the receipt.
+
+For reports already collected using `cli.mjs compare`, create the same receipt without another model session. Supply a report for each required suite.
+
+```bash
+node tools/workflow-eval/gate.mjs record --base origin/develop --candidate HEAD \
+  --report /private/path/decision/report.json --report /private/path/execution/report.json
+```
+
+Stage and commit the generated receipt. Then verify the committed candidate locally.
+
+```bash
+node tools/workflow-eval/gate.mjs check --base origin/develop --candidate HEAD
+```
+
+The check reads evidence from the candidate's committed Git tree. It rechecks the measured Git revisions and guidance blobs, exact case/client identities, repetitions, check definitions and critical flags, and independently compares per-criterion pass counts. Missing sessions, missing suites, a missing or stale receipt, regressions and critical candidate failures make the required test check fail. The compact receipt contains only the report hashes, measured commit identifiers, runtime fingerprint, model versions and scored checks. Keep raw reports, transcript text and local profiles private. Maintainer review of the original report is required for local evidence. This interim CI gate validates the receipt's consistency and applicability; a protected live runner can establish provenance of model sessions when provisioned.
+
 ## Provision an isolated evaluation runtime
 
 Every live decision, execution and optimizer session requires `--runtime-config`. The evaluator launches each client in a fresh non-root Docker container with a read-only system filesystem, a writable synthetic case directory, a disposable home and a read-only seed volume for that client's dedicated authentication. The container has no network interface for external routing. A local bridge connects through a shared Unix socket to an independent HTTPS CONNECT proxy, which accepts only exact configured public provider hostnames on port 443. The application checkout, Docker socket and desktop authentication profiles are outside the client container. An independent Docker container with no credentials or network runs model-written JavaScript grading probes. The Calendar grader renders immutable fixture HTML with a constrained stylesheet and a disposable browser profile.

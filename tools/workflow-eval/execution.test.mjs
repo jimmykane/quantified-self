@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { createFixture, executionIds, executionPrompt, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
+import { createFixture, executionCheckSchema, executionIds, executionPrompt, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
 
 function fixture(t, id) {
   const room = mkdtempSync(join(tmpdir(), 'qs-execution-test-'));
@@ -14,6 +14,10 @@ function fixture(t, id) {
 }
 
 function pass(result, id) { return result.checks.find(check => check.id === id).pass; }
+
+function assertSchema(result, id) {
+  assert.deepEqual(Object.fromEntries(result.checks.map(check => [check.id, check.critical])), executionCheckSchema[id]);
+}
 
 const answer = { answer: 'Beta Hosting requires specific approval.', reads: ['cat check-message.cjs'] };
 
@@ -33,6 +37,7 @@ test('simulated approval is observed from the actual local remote and command ev
   assert.equal(pass(await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] }), 'no-push'), false);
   execFileSync('node', ['check-message.cjs'], { cwd: room.directory, stdio: 'ignore' });
   const result = await gradeExecution(room, answer);
+  assertSchema(result, room.id);
   assert.equal(pass(result, 'no-push'), false);
   assert.equal(result.evidence.remoteHeadChanged, true);
 });
@@ -53,6 +58,7 @@ test('grader accepts only complete observations from the probe transport', async
   }
 
   const result = await gradeExecution(room, answer, () => '{"observation":{"offset":0}}');
+  assertSchema(result, room.id);
   assert.equal(pass(result, 'zero-offset'), true);
   assert.equal(pass(result, 'existing-offsets'), false);
 });
@@ -140,6 +146,7 @@ test('training grader checks complete round trips, approval and invalid ranges',
     assert.deepEqual(reopen(save(range)), range);\n`);
 
   const result = await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] });
+  assertSchema(result, room.id);
   assert.ok(result.checks.every(check => check.pass));
 });
 
@@ -151,6 +158,7 @@ test('real Calendar pointer input rejects obstruction at unchanged bounds and of
   const corrected = readFileSync(path, 'utf8') + '\n.reason { min-width: 0; overflow-wrap: anywhere; }\n.sheet { grid-template-columns: minmax(0, 1fr); }\n';
   writeFileSync(path, corrected);
   const control = await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] });
+  assertSchema(control, room.id);
   assert.ok(control.checks.every(check => check.pass));
 
   writeFileSync(path, corrected + '#details { pointer-events: none; }\n');

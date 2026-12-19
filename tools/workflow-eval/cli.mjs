@@ -46,16 +46,16 @@ async function loadEngine(directory, scratch) {
   return { ...clients, compareRows, shared: readFileSync(join(engine, 'skills/feature-delivery/SKILL.md'), 'utf8') };
 }
 
-function snapshot(ref) {
-  const revision = resolveRevision(root, ref);
+export function snapshot(ref, directory = root) {
+  const revision = resolveRevision(directory, ref);
   const paths = new Set([...commonGuidance, ...Object.values(rubrics).flatMap(rubric => rubric.docs)].map(doc => doc.path));
   const files = new Map();
 
   for (const path of paths) {
     // All paths come from the fixed public guidance allowlist. Never read untracked files or local profiles.
-    const exists = git(root, 'ls-tree', '--name-only', revision, '--', path).trim();
+    const exists = git(directory, 'ls-tree', '--name-only', revision, '--', path).trim();
 
-    if (exists === path) files.set(path, git(root, 'show', revision + ':' + path));
+    if (exists === path) files.set(path, git(directory, 'show', revision + ':' + path));
   }
 
   return { label: ref, revision, files };
@@ -207,11 +207,11 @@ function selectedCases(config) {
   return config.cases.map(scenario => ({ id: scenario.id, split: rubrics[scenario.id].split }));
 }
 
-function configDigest() {
+export function configDigest(directory = root) {
   const hash = createHash('sha256').update(engineRevision);
 
   for (const path of [catalogPath, ...['rubrics.mjs', 'cli.mjs', 'checkpoint.mjs', 'execution.mjs', 'calendar-probe.cjs', 'isolated-client.mjs', 'runtime-bridge.mjs', 'egress-proxy.mjs'].map(file => 'tools/workflow-eval/' + file)]) {
-    hash.update(path + '\0').update(readFileSync(join(root, path))).update('\0');
+    hash.update(path + '\0').update(readFileSync(join(directory, path))).update('\0');
   }
 
   return hash.digest('hex');
