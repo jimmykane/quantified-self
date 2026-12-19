@@ -2,7 +2,7 @@
 
 This is inbound **completed-activity ingestion**, not Training planned-workout delivery,
 outbound activity/route delivery, Health/Sleep ingestion or Sports Lib reprocessing.
-It covers Garmin, Suunto, COROS and Wahoo source queues sharing `processWorkoutTask`. The offline definitions also include the gated Google Health history queue under `google_health`. Apply its alert changes only after the new dispatcher and coordinator emit heartbeats.
+It covers Garmin, Suunto, COROS and Wahoo source queues sharing `processWorkoutTask`. The offline definitions also include the gated Google Health history and live workout queue under `google_health`. Apply its alert changes only after the new dispatcher and coordinator emit heartbeats.
 COROS's Training delivery availability is unrelated to its existing activity import.
 
 ## Manual activity-upload deadline
@@ -168,6 +168,16 @@ and the absent queue row before acknowledging the task. This uses the existing I
 `cleanup_removed` attempt outcome, which the processing-failure metric already excludes. Missing rows
 without a cleanup marker and failed verification retain the normal retry path. Monitoring coverage is **unchanged**.
 
+## Google Health webhook coverage
+
+The offline bundle adds `qs_import_webhook_failures_v1`, a dashboard chart and a policy for failures before
+the workout queue. The Gen 2 receiver reports `intake_unavailable` for a 503. Discovery reports
+`incomplete_window` after two consistency retries or `discovery_exhausted` after terminal failure. Use the fixed
+`google_health` provider label. These outcomes can count redeliveries. They cannot prove end-to-end coverage or
+detect a silent subscriber. Check subscriber status and verification, the discovery trigger and the approved
+[recovery procedure](google-health-validation.md#exercise-notifications). Downstream dispatch, retry, queue
+and committed outcomes use existing provider filters. No alert changes have been applied for the webhook pilot.
+
 ## Initial alert policies
 
 All thresholds are initial operating values, not production volume guarantees. Tune
@@ -179,6 +189,7 @@ from normal traffic, history-import bursts and actual failure classifications.
 | Repeated dispatch failures | At least two failed dispatcher invocations within 90 minutes |
 | Processing failure surge | At least ten retry/failure attempts within 15 minutes |
 | New dead-letter surge | At least three committed DLQ moves within 30 minutes |
+| Exercise webhook failures | At least three unavailable, incomplete or exhausted observations in 15 minutes |
 | Task HTTP failures | At least twenty non-`ok` attempts within 15 minutes, shared queue |
 | Observations unavailable | At least two failed/unknown samples within 90 minutes, or any provider heartbeat missing for two hours |
 
@@ -242,9 +253,9 @@ metric labels or alerts. Retry policy, dispatchers, lifecycle guards and resourc
    Correlate platform execution traces, not identifiers copied into metric labels.
 4. Use existing private admin diagnostics for individual records only when authorized.
    No blind replay, purge, rate-limit change or provider enablement is authorized by alerts.
-5. After approved activation record API readback of all 11 metrics, dashboard filters,
-   six policies, existing channel, no duplicates/unrelated mutations, and query responses
-   for the dashboard/conditions. Record four provider idle/live heartbeats and genuine
+5. After approved activation record API readback of all 12 metrics, dashboard filters,
+   seven policies, existing channel, no duplicates/unrelated mutations, and query responses
+   for the dashboard/conditions. Record each enabled provider’s idle/live heartbeats and genuine
    committed outcomes as available; absent traffic is not fabricated test proof.
 
 Only fixed provider, event and outcome labels plus bounded numeric/boolean samples enter

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import { GoogleHealthAPIEventMetaData, ServiceNames } from '@sports-alliance/sports-lib';
 import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
-import { currentHistoryExecution } from '../connection-history/context';
+import { currentHistoryExecution, withLiveWriteGuard } from '../connection-history/context';
 import { HistoryLifecycleChangedError } from '../connection-history/execution';
 import { resolveProviderImportTarget } from '../queue/provider-event-id';
 import type { GoogleHealthWorkoutQueueItem } from '../queue/queue-item.interface';
@@ -16,24 +16,41 @@ import { setEvent, UsageLimitExceededError } from '../utils';
 import { GoogleHealthError } from './client';
 import { GOOGLE_HEALTH_WORKOUT_QUEUE, googleExerciseTypeSchema } from './constants';
 import { googleWorkoutKey } from './history';
-import { withGoogleHealthClient } from './request';
+import { allowedLiveTarget, googleImportIdentity, googleLiveExecution, liveGeneration } from './live';
+import { withGoogleHealthClient, type GoogleExecution } from './request';
 import { downloadGoogleRecording, InvalidGoogleRecording, parseGoogleRecording } from './workout';
 
 const serviceName = ServiceNames.GoogleHealthAPI;
 const LEASE_MS = 10 * 60_000;
 
 export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueItem, taskRecoveryGeneration?: number): Promise<QueueResult> {
-  const execution = currentHistoryExecution();
+  const history = currentHistoryExecution();
+
+  if (history && !item.liveConnection) return processRecording(item, history, taskRecoveryGeneration);
+  const generation = liveGeneration.safeParse(item.liveConnection);
+
+  if (history || item.connectionHistoryRunId || item.fromHistory || !generation.success || !item.ref) return QueueResult.Failed;
+  const execution = googleLiveExecution(item.firebaseUserID, item.googleHealthAccountKey, generation.data, item.ref.id);
+
+  try {
+    return await withLiveWriteGuard(execution.inTransaction, () => processRecording(item, execution, taskRecoveryGeneration));
+  } catch (error) {
+    if (!(error instanceof HistoryLifecycleChangedError)) throw error;
+
+    return markQueueItemSkipped(item, undefined, 'google_live_superseded');
+  }
+}
+
+async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: GoogleExecution, taskRecoveryGeneration?: number) {
   const { ref, firebaseUserID: userID, workoutID, googleHealthAccountKey, queueRevision } = item;
   // A snapshot can contain another invocation's lease. Only use our own claim.
   delete item.processingOwner;
   delete item.processingRevision;
 
-  if (!execution || !ref || ref.parent.id !== GOOGLE_HEALTH_WORKOUT_QUEUE || !queueRevision
+  if (!ref || ref.parent.id !== GOOGLE_HEALTH_WORKOUT_QUEUE || !queueRevision
     || ref.id !== googleWorkoutKey(userID, googleHealthAccountKey, workoutID)
     || execution.serviceName !== serviceName || execution.runId !== item.connectionHistoryRunId
     || execution.userID !== userID || execution.providerUserId !== googleHealthAccountKey || !GOOGLE_HEALTH_IMPORT_ENABLED) {
-    if (!execution) return QueueResult.Failed;
     throw new HistoryLifecycleChangedError();
   }
 
@@ -59,9 +76,15 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
   item.processingOwner = owner;
   item.processingRevision = queueRevision;
 
+  let target: string | undefined;
+
   const assertWriteAuthorizationInTransaction = async (_db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
     await execution.inTransaction(tx);
     const current = (await tx.get(ref)).data();
+
+    if (target && item.liveConnection && !await allowedLiveTarget(tx, userID, ref.id, item.liveConnection, target)) {
+      throw new HistoryLifecycleChangedError();
+    }
 
     if (!GOOGLE_HEALTH_IMPORT_ENABLED || !matches(current) || getActiveRevisionProcessingLease(current)?.processingOwner !== owner) {
       throw new HistoryLifecycleChangedError();
@@ -74,6 +97,9 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
     const recording = await downloadGoogleRecording(item.hasGps,
       partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)), listedType);
 
+    // A notification can beat Google's sample upload. Use the existing scheduled retry path.
+    if (!recording && item.liveConnection && item.retryCount < 2) throw new GoogleHealthError('unavailable');
+
     if (!recording) return markQueueItemSkipped(item, undefined, 'google_summary_only');
 
     const { eventID, matchedMetadata } = await resolveProviderImportTarget({
@@ -82,6 +108,7 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
       assertWriteAuthorizationInTransaction,
     });
 
+    target = eventID;
     // A repeat listing may omit the code. Only then replay the same bytes with the
     // verified previous code so derived metrics and the saved sport stay in sync.
     const exerciseType = listedType ?? googleExerciseTypeSchema.safeParse(matchedMetadata?.exerciseType).data;
@@ -100,7 +127,7 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
     await setEvent(userID, eventID, event, metadata,
       { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true, googleHealthExerciseType: exerciseType },
       undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction,
-        googleExactCopySport: originalTcxSport });
+        privateImportIdentity: googleImportIdentity(userID, ref.id), googleExactCopySport: originalTcxSport });
 
     return updateToProcessed(item, undefined, { resultStatus: 'success' });
   } catch (error) {
