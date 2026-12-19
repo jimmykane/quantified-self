@@ -1,15 +1,26 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const oxlint = fileURLToPath(new URL('bin/oxlint', import.meta.resolve('oxlint/package.json')));
 const config = 'oxlint.anti-slop.json';
 const maxBuffer = 64 * 1024 * 1024;
+const batchSize = 128;
 const script = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
+
+function lintArgs() {
+  const oxlint = fileURLToPath(new URL('bin/oxlint', import.meta.resolve('oxlint/package.json')));
+
+  return [oxlint, '--config', config, '--quiet'];
+}
 
 function git(...args) {
   return execFileSync('git', ['--literal-pathspecs', ...args], { encoding: 'utf8', maxBuffer });
+}
+
+function isSourceFile(file) {
+  return script.test(file) && lstatSync(file, { throwIfNoEntry: false })?.isFile();
 }
 
 function comparisonBase(ref) {
@@ -50,9 +61,7 @@ function selectFiles(base) {
   const modified = new Map();
 
   function add(file, original) {
-    if (!script.test(file) || file.startsWith('developers/') || full.includes(file)) return;
-
-    if (!lstatSync(file).isFile()) return;
+    if (file.startsWith('developers/') || full.includes(file) || !isSourceFile(file)) return;
 
     files.add(file);
 
@@ -127,22 +136,194 @@ function relevantDiagnostics(diagnostics, base, modified) {
   });
 }
 
-function main() {
-  const { values } = parseArgs({ options: { base: { type: 'string' }, debug: { type: 'string' } } });
-  const requested = values.base ?? process.env.QS_ANTI_SLOP_BASE ?? 'origin/develop';
-  const base = adoptionBase(comparisonBase(/^0+$/.test(requested) ? 'origin/develop' : requested));
-  const { files, modified } = selectFiles(base);
-  const args = [oxlint, '--config', config, '--quiet'];
+function auditFiles() {
+  const { ignorePatterns = [] } = JSON.parse(readFileSync(config, 'utf8'));
+  const exclusions = ignorePatterns.map(pattern => '--exclude=' + pattern);
 
-  if (values.debug === 'files') {
-    execFileSync(process.execPath, [...args, '--debug=files', '--', ...files], { stdio: 'inherit' });
+  // Git applies the configured ignore patterns to tracked files only with --ignored.
+  const trackedIgnored = exclusions.length
+    ? new Set(git('ls-files', '--cached', '--ignored', '-z', ...exclusions).split('\0'))
+    : new Set();
+
+  const files = git('ls-files', '--cached', '--others', '--exclude-standard', '-z', ...exclusions).split('\0');
+  const directories = new Map([['.', true]]);
+
+  // A tracked directory may have been replaced by a symlink in the worktree.
+  function hasRealParent(file) {
+    const parent = dirname(file);
+
+    if (!directories.has(parent)) {
+      directories.set(parent, hasRealParent(parent) && lstatSync(parent, { throwIfNoEntry: false })?.isDirectory());
+    }
+
+    return directories.get(parent);
+  }
+
+  return [...new Set(files)].filter(file =>
+    !trackedIgnored.has(file) && hasRealParent(file) && isSourceFile(file));
+}
+
+function runLint(files) {
+  return spawnSync(process.execPath, [...lintArgs(), '--format=json', '--', ...files], {
+    encoding: 'utf8', maxBuffer,
+  });
+}
+
+function validDiagnostic(diagnostic, files) {
+  if (!diagnostic) return false;
+
+  const { filename, severity, message, code, labels } = diagnostic;
+
+  return files.has(filename) && severity === 'error'
+    && message === String(message) && message.length > 0
+    && (code === undefined || (code === String(code) && code.length > 0))
+    && Array.isArray(labels) && labels.every(label =>
+      Number.isInteger(label?.span?.line) && label.span.line > 0
+      && Number.isInteger(label.span.column) && label.span.column > 0);
+}
+
+function auditBatch(files) {
+  const result = runLint(files);
+
+  if (result.error) throw result.error;
+
+  if (result.signal || (result.status !== 0 && result.status !== 1) || result.stderr) {
+    const detail = result.stderr.trim();
+
+    throw new Error(`Oxlint failed (${result.signal ?? 'status ' + result.status}).${detail ? '\n' + detail : ''}`);
+  }
+
+  const report = JSON.parse(result.stdout);
+  const batch = new Set(files);
+
+  if (!Number.isInteger(report?.number_of_files) || !Array.isArray(report.diagnostics)
+    || !report.diagnostics.every(diagnostic => validDiagnostic(diagnostic, batch))
+    || result.status !== Number(report.diagnostics.length > 0)) {
+    throw new Error('Malformed Oxlint diagnostics or inconsistent exit status.');
+  }
+
+  if (report.number_of_files !== files.length) {
+    throw new Error(`Incomplete coverage: Oxlint checked ${report.number_of_files} of ${files.length} files.`);
+  }
+
+  return report.diagnostics;
+}
+
+function fullAudit() {
+  const report = {
+    head: null,
+    selectedFiles: 0,
+    checkedFiles: 0,
+    lintedFiles: 0,
+    lintFindings: 0,
+    filesWithFindings: 0,
+    findingsByRule: null,
+    byArea: null,
+    parserErrors: [],
+    toolErrors: [],
+  };
+
+  const rules = new Map();
+  const areas = new Map();
+  const findings = new Set();
+
+  function areaFor(file) {
+    const name = file.includes('/') ? file.split('/')[0] : '(root)';
+
+    if (!areas.has(name)) {
+      areas.set(name, { selectedFiles: 0, checkedFiles: 0, lintedFiles: 0, lintFindings: 0, parserErrors: 0 });
+    }
+
+    return areas.get(name);
+  }
+
+  try {
+    report.head = git('rev-parse', 'HEAD').trim();
+    const files = auditFiles();
+
+    if (!files.length) throw new Error('No repository-owned JavaScript or TypeScript files selected.');
+
+    report.selectedFiles = files.length;
+
+    for (const file of files) areaFor(file).selectedFiles++;
+
+    for (let offset = 0; offset < files.length; offset += batchSize) {
+      const batch = files.slice(offset, offset + batchSize);
+      let diagnostics;
+
+      try {
+        diagnostics = auditBatch(batch);
+      } catch (error) {
+        report.toolErrors.push({ batch: offset / batchSize + 1, files: batch.length, message: error.message });
+        continue;
+      }
+
+      const unparsed = new Set();
+
+      for (const diagnostic of diagnostics) {
+        const { filename, code } = diagnostic;
+        const area = areaFor(filename);
+
+        if (code) {
+          rules.set(code, (rules.get(code) ?? 0) + 1);
+          findings.add(filename);
+          area.lintFindings++;
+          report.lintFindings++;
+        } else {
+          unparsed.add(filename);
+          report.parserErrors.push(diagnostic);
+          area.parserErrors++;
+        }
+      }
+
+      for (const file of batch) {
+        const area = areaFor(file);
+
+        area.checkedFiles++;
+
+        if (!unparsed.has(file)) area.lintedFiles++;
+      }
+
+      report.checkedFiles += batch.length;
+      report.lintedFiles += batch.length - unparsed.size;
+    }
+  } catch (error) {
+    report.toolErrors.push({ message: error.message });
+  }
+
+  report.filesWithFindings = findings.size;
+  report.findingsByRule = Object.fromEntries([...rules].sort());
+  report.byArea = Object.fromEntries(areas);
+  console.log(JSON.stringify(report, null, 2));
+  process.exitCode = report.toolErrors.length || report.parserErrors.length ? 2 : Number(report.lintFindings > 0);
+}
+
+function main() {
+  const { values } = parseArgs({
+    options: { base: { type: 'string' }, debug: { type: 'string' }, 'full-audit': { type: 'boolean' } },
+  });
+
+  if (values['full-audit']) {
+    if (values.base !== undefined || values.debug !== undefined) {
+      throw new Error('--full-audit cannot be combined with --base or --debug.');
+    }
+
+    fullAudit();
 
     return;
   }
 
-  const result = spawnSync(process.execPath, [...args, '--format=json', '--', ...files], {
-    encoding: 'utf8', maxBuffer,
-  });
+  const requested = values.base ?? process.env.QS_ANTI_SLOP_BASE ?? 'origin/develop';
+  const base = adoptionBase(comparisonBase(/^0+$/.test(requested) ? 'origin/develop' : requested));
+  const { files, modified } = selectFiles(base);
+
+  if (values.debug === 'files') {
+    execFileSync(process.execPath, [...lintArgs(), '--debug=files', '--', ...files], { stdio: 'inherit' });
+
+    return;
+  }
+
+  const result = runLint(files);
 
   if (result.error) throw result.error;
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -42,6 +42,14 @@ function checkout(t) {
     return spawnSync(process.execPath, [cli, '--base', base], { cwd, encoding: 'utf8' });
   }
 
+  function audit(launcher = cli) {
+    const result = spawnSync(process.execPath, [launcher, '--full-audit'], { cwd, encoding: 'utf8' });
+
+    assert.ok(result.stdout, result.stderr);
+
+    return { status: result.status, report: JSON.parse(result.stdout) };
+  }
+
   function adopt() {
     write('adoption.txt', 'The lint gate starts here.\n');
     const revision = commit();
@@ -61,7 +69,7 @@ function checkout(t) {
   write('developers/playground.js', clean);
   write('tools/developers.test.mjs', clean);
 
-  return { git, write, commit, lint, adopt };
+  return { cwd, git, write, commit, lint, audit, adopt };
 }
 
 test('existing findings stay outside the gate until their lines change, including across renames', t => {
@@ -235,4 +243,117 @@ test('invalid, missing and divergent adoption history fails closed', t => {
   write('tools/oxlint/adoption-revision', side + '\n');
   assert.match(lint(base).stderr, /adoption revision must be an ancestor of HEAD/);
   assert.match(lint('missing-ref').stderr, /Cannot compare anti-slop changes/);
+});
+
+test('full audit covers tracked, staged and untracked source once and respects existing exclusions', t => {
+  const { cwd, git, write, commit, audit } = checkout(t);
+
+  write('.gitignore', '/.worktrees/\n/dist/\n');
+  write('src/legacy.ts', violation);
+  write('scripts/deleted.js', violation);
+  write('shared/deleted.ts', violation);
+  write('developers/assets/echarts.min.js', 'export const = ;');
+
+  const head = commit();
+
+  git('worktree', 'add', '--detach', '.worktrees/other', head);
+  write('.worktrees/other/extra.ts', 'export const = ;');
+  write('dist/deleted.js', 'export const = ;');
+  write('.agent/example.ts', 'export const = ;');
+  rmSync(join(cwd, 'shared/deleted.ts'));
+  rmSync(join(cwd, 'scripts'), { recursive: true });
+  symlinkSync('dist', join(cwd, 'scripts'));
+  symlinkSync('src/legacy.ts', join(cwd, 'link.ts'));
+  write('shared/staged.ts', violation);
+  git('add', 'shared/staged.ts');
+  write('new file\nwith a newline.mjs', violation);
+
+  const { status, report } = audit();
+
+  assert.equal(status, 1, JSON.stringify(report));
+  assert.equal(report.head, head);
+  assert.equal(report.selectedFiles, 5);
+  assert.equal(report.checkedFiles, 5);
+  assert.equal(report.lintedFiles, 5);
+  assert.equal(report.filesWithFindings, 3);
+  assert.equal(report.lintFindings, 3);
+  assert.deepEqual(report.findingsByRule, { 'anti-slop(no-conditional-empty-object-spread)': 3 });
+  assert.equal(report.byArea.src.lintFindings, 1);
+  assert.equal(report.byArea.shared.lintFindings, 1);
+  assert.equal(report.byArea['(root)'].lintFindings, 1);
+  assert.deepEqual(report.parserErrors, []);
+  assert.deepEqual(report.toolErrors, []);
+});
+
+test('full audit separates a parser failure from rule findings and incomplete linting', t => {
+  const { write, commit, audit } = checkout(t);
+
+  write('src/bad.ts', "import * as logger from 'mock';\nimport * as logger from 'mock';\n");
+  write('src/legacy.ts', violation);
+  commit();
+
+  const { status, report } = audit();
+
+  assert.equal(status, 2, JSON.stringify(report));
+  assert.equal(report.selectedFiles, 4);
+  assert.equal(report.checkedFiles, 4);
+  assert.equal(report.lintedFiles, 3);
+  assert.equal(report.lintFindings, 1);
+  assert.equal(report.parserErrors.length, 1);
+  assert.equal(report.parserErrors[0].filename, 'src/bad.ts');
+  assert.match(report.parserErrors[0].message, /already been declared/);
+  assert.deepEqual(report.toolErrors, []);
+});
+
+test('full audit fails when discovery selects no source', t => {
+  const { cwd, commit, audit } = checkout(t);
+
+  rmSync(join(cwd, 'developers/playground.js'));
+  rmSync(join(cwd, 'tools/developers.test.mjs'));
+  commit();
+
+  const { status, report } = audit();
+
+  assert.equal(status, 2, JSON.stringify(report));
+  assert.equal(report.selectedFiles, 0);
+  assert.match(report.toolErrors[0].message, /No repository-owned JavaScript or TypeScript files selected/);
+});
+
+test('full audit fails closed on runner failures, malformed diagnostics and incomplete coverage', t => {
+  const { cwd, write, commit, audit } = checkout(t);
+  const fakeBin = 'node_modules/oxlint/bin/oxlint';
+  const runner = join(cwd, 'tools/oxlint/check.mjs');
+
+  const cases = [
+    ["console.error('runner crashed'); process.exitCode = 4;", /status 4.*runner crashed/s],
+    ["console.log('not JSON');", /JSON/],
+    [
+      'console.log(JSON.stringify({ number_of_files: 3, diagnostics: [{}] })); process.exitCode = 1;',
+      /Malformed Oxlint diagnostics/,
+    ],
+    [
+      'console.log(JSON.stringify({ number_of_files: 3, diagnostics: [] })); process.exitCode = 1;',
+      /inconsistent exit status/,
+    ],
+    ['console.log(JSON.stringify({ number_of_files: 2, diagnostics: [] }));', /checked 2 of 3 files/],
+  ];
+
+  write('.gitignore', '/node_modules/\n');
+  write('tools/oxlint/check.mjs', readFileSync(cli, 'utf8'));
+  write('node_modules/oxlint/package.json', '{"name":"oxlint"}');
+  commit();
+
+  for (const [source, message] of cases) {
+    write(fakeBin, source);
+
+    const { status, report } = audit(runner);
+
+    assert.equal(status, 2, JSON.stringify(report));
+    assert.equal(report.selectedFiles, 3);
+    assert.equal(report.checkedFiles, 0);
+    assert.equal(report.lintFindings, 0);
+    assert.deepEqual(report.parserErrors, []);
+    assert.equal(report.toolErrors.length, 1);
+    assert.match(report.toolErrors[0].message, message);
+  }
 });
