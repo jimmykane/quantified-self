@@ -39,6 +39,7 @@ describe('AdminChangelogComponent', () => {
                 createChangelog: vi.fn(),
                 updateChangelog: vi.fn(),
                 deleteChangelog: vi.fn(),
+                loadStatus: signal('live'),
                 changelogs: changelogsSignal
             };
 
@@ -84,6 +85,14 @@ describe('AdminChangelogComponent', () => {
         component.ngOnDestroy();
         expect(releaseChangelogAdminModeSpy).toHaveBeenCalledOnce();
         expect(whatsNewServiceSpy.setAdminMode).not.toHaveBeenCalled();
+    });
+
+    it('reports an unavailable admin list distinctly from an empty list', () => {
+        changelogsSignal.set([]);
+        whatsNewServiceSpy.loadStatus.set('unavailable');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Changelog entries are temporarily unavailable.');
+        expect(fixture.nativeElement.textContent).not.toContain('No changelog entries found.');
     });
 
     it('should list changelogs', () => {

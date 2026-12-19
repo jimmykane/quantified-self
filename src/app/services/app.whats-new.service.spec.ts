@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { TransferState } from '@angular/core';
+import { createEnvironmentInjector, DestroyRef, EnvironmentInjector, TransferState } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PUBLIC_RELEASES_SNAPSHOT_URL, PUBLIC_RELEASES_TRANSFER_STATE_KEY, type PublicReleasePost } from './public-releases-snapshot';
 import { AppWhatsNewService, ChangelogPost, coerceChangelogPostDate } from './app.whats-new.service';
@@ -133,6 +133,113 @@ describe('AppWhatsNewService', () => {
         expect(loggerServiceMock.warn).toHaveBeenCalledOnce();
     });
 
+    it('keeps a slow public listener open after its fallback deadline', async () => {
+        vi.useFakeTimers();
+
+        try {
+            getSnapshot.mockReturnValue(of({ version: 1, generatedAt: '2026-12-19T00:00:00Z', posts: publishedPosts }));
+            const live = new Subject<ChangelogPost[]>();
+            collectionDataMock.mockReturnValue(live);
+            service = TestBed.inject(AppWhatsNewService);
+            const first = firstValueFrom(service.getChangelogsOnceLoaded());
+            TestBed.tick();
+            await expect(first).resolves.toEqual(publishedPosts);
+
+            vi.advanceTimersByTime(10_000);
+            expect(service.changelogs()).toEqual(publishedPosts);
+            expect(service.loadStatus()).toBe('snapshot');
+
+            const recovered = [{ ...publishedPosts[0], title: 'Recovered release' }];
+            live.next(recovered);
+            expect(service.changelogs()).toEqual(recovered);
+            expect(service.loadStatus()).toBe('live');
+            expect(collectionDataMock).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('resolves an unavailable state at the deadline and accepts a subsequent signed-in server result', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const live = new Subject<ChangelogPost[]>();
+            collectionDataMock.mockReturnValue(live);
+            userSubject.next({ uid: '123' });
+            service = TestBed.inject(AppWhatsNewService);
+            const first = firstValueFrom(service.getChangelogsOnceLoaded());
+            TestBed.tick();
+
+            vi.advanceTimersByTime(10_000);
+            await expect(first).resolves.toEqual([]);
+            expect(service.loadStatus()).toBe('unavailable');
+
+            live.next(publishedPosts);
+            expect(service.changelogs()).toEqual(publishedPosts);
+            expect(service.loadStatus()).toBe('live');
+            expect(collectionDataMock).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps a late snapshot from replacing a recovered live result', () => {
+        vi.useFakeTimers();
+
+        try {
+            const snapshot = new Subject<unknown>();
+            const live = new Subject<ChangelogPost[]>();
+            getSnapshot.mockReturnValue(snapshot);
+            collectionDataMock.mockReturnValue(live);
+            userSubject.next({ uid: '123' });
+            service = TestBed.inject(AppWhatsNewService);
+            TestBed.tick();
+            vi.advanceTimersByTime(10_000);
+            expect(getSnapshot).toHaveBeenCalledOnce();
+
+            const recovered = [{ ...publishedPosts[0], title: 'Current release' }];
+            live.next(recovered);
+            snapshot.next({ version: 1, generatedAt: '2026-12-19T00:00:00Z', posts: publishedPosts });
+            snapshot.complete();
+            expect(service.changelogs()).toEqual(recovered);
+            expect(service.loadStatus()).toBe('live');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('marks notes as read once the live result arrives, never while a snapshot is displayed', async () => {
+        TestBed.inject(TransferState).set(PUBLIC_RELEASES_TRANSFER_STATE_KEY, publishedPosts);
+        const live = new Subject<ChangelogPost[]>();
+        collectionDataMock.mockReturnValue(live);
+        service = TestBed.inject(AppWhatsNewService);
+        service.ensureChangelogsLoaded();
+        service.markAsReadWhenLive(TestBed.inject(DestroyRef));
+        TestBed.tick();
+        expect(service.loadStatus()).toBe('snapshot');
+        expect(localStorageMock.setItem).not.toHaveBeenCalled();
+
+        live.next(publishedPosts);
+        expect(localStorageMock.setItem).toHaveBeenCalledOnce();
+        live.next([{ ...publishedPosts[0], title: 'New release' }]);
+        expect(localStorageMock.setItem).toHaveBeenCalledOnce();
+    });
+
+    it('does not mark updates as read if the view is destroyed before the live result', () => {
+        TestBed.inject(TransferState).set(PUBLIC_RELEASES_TRANSFER_STATE_KEY, publishedPosts);
+        const live = new Subject<ChangelogPost[]>();
+        collectionDataMock.mockReturnValue(live);
+        service = TestBed.inject(AppWhatsNewService);
+        service.ensureChangelogsLoaded();
+
+        const view = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+        service.markAsReadWhenLive(view.get(DestroyRef));
+        TestBed.tick();
+        view.destroy();
+        live.next(publishedPosts);
+        expect(localStorageMock.setItem).not.toHaveBeenCalled();
+    });
+
     it('retries a denied public listener when release notes are requested again', async () => {
         getSnapshot.mockReturnValue(of({ version: 1, generatedAt: '2026-12-19T00:00:00Z', posts: publishedPosts }));
         const recovered = [{ ...publishedPosts[0], title: 'Live release' }];
@@ -179,10 +286,11 @@ describe('AppWhatsNewService', () => {
         expect(getSnapshot).toHaveBeenCalledOnce();
     });
 
-    it('keeps admin drafts out of the public fallback after leaving admin mode', () => {
+    it('keeps admin drafts out of the public feed and resolver immediately after leaving admin mode', async () => {
         getSnapshot.mockReturnValue(of({ version: 1, generatedAt: '2026-12-19T00:00:00Z', posts: publishedPosts }));
         const drafts = [{ ...publishedPosts[0], published: false, title: 'Private draft' }];
         collectionDataMock.mockReturnValueOnce(of(drafts)).mockReturnValue(throwError(() => new Error('Missing or insufficient permissions.')));
+        userSubject.next({ uid: 'admin' });
         service = TestBed.inject(AppWhatsNewService);
         const releaseAdminMode = service.requestAdminMode();
         TestBed.tick();
@@ -190,9 +298,57 @@ describe('AppWhatsNewService', () => {
         expect(getSnapshot).not.toHaveBeenCalled();
         service.ensureChangelogsLoaded();
         releaseAdminMode();
+        expect(service.changelogs()).toEqual([]);
+        expect(service.loadStatus()).toBe('idle');
+        const publicResult = firstValueFrom(service.getChangelogsOnceLoaded());
         TestBed.tick();
+        await expect(publicResult).resolves.toEqual(publishedPosts);
         expect(service.changelogs()).toEqual(publishedPosts);
         expect(service.loadStatus()).toBe('snapshot');
+    });
+
+    it('clears admin rows immediately across account changes even while an admin view is still open', async () => {
+        const draft = { ...publishedPosts[0], published: false, title: 'Private draft' };
+        getSnapshot.mockReturnValue(of({ version: 1, generatedAt: '2026-12-19T00:00:00Z', posts: publishedPosts }));
+        collectionDataMock.mockReturnValueOnce(of([draft])).mockReturnValue(throwError(() => new Error('Missing or insufficient permissions.')));
+        userSubject.next({ uid: 'admin-a' });
+        service = TestBed.inject(AppWhatsNewService);
+        const release = service.requestAdminMode();
+        TestBed.tick();
+        expect(service.changelogs()).toEqual([draft]);
+
+        userSubject.next({ uid: 'admin-b' });
+        expect(service.changelogs()).toEqual([]);
+        expect(service.loadStatus()).toBe('idle');
+        const newAdminResult = firstValueFrom(service.getChangelogsOnceLoaded());
+        TestBed.tick();
+        await expect(newAdminResult).resolves.toEqual([]);
+
+        userSubject.next(null);
+        expect(service.changelogs()).toEqual([]);
+        const publicResult = firstValueFrom(service.getChangelogsOnceLoaded());
+        TestBed.tick();
+        await expect(publicResult).resolves.toEqual(publishedPosts);
+        expect(service.changelogs()).toEqual(publishedPosts);
+        release();
+    });
+
+    it('retries a failed admin listener when an admin view opens again', () => {
+        const draft = { ...publishedPosts[0], published: false, title: 'Draft' };
+        collectionDataMock.mockReturnValueOnce(throwError(() => new Error('Missing or insufficient permissions.')))
+            .mockReturnValueOnce(of([draft]));
+        userSubject.next({ uid: 'admin' });
+        service = TestBed.inject(AppWhatsNewService);
+        service.setAdminMode(true);
+        TestBed.tick();
+        expect(service.loadStatus()).toBe('unavailable');
+
+        const release = service.requestAdminMode();
+        TestBed.tick();
+        expect(service.changelogs()).toEqual([draft]);
+        expect(service.loadStatus()).toBe('live');
+        expect(getSnapshot).not.toHaveBeenCalled();
+        release();
     });
 
     it('should not subscribe to changelogs for a signed-out user until requested', () => {

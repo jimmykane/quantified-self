@@ -9,8 +9,9 @@ import type { StripeProduct } from '../../services/app.payment.service';
 import { LoggerService } from '../../services/logger.service';
 import { PublicPricingCatalogService } from '../../services/public-pricing-catalog.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { SeoService } from '../../services/seo.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
-import { PublicPricingComponent, buildPublicPricingCatalog } from './public-pricing.component';
+import { PublicPricingComponent, buildPublicPricingCatalog, buildPublicPricingJsonLd } from './public-pricing.component';
 import { PUBLIC_PRICING_SHARED_FEATURES } from './public-pricing.content';
 
 const PAID_PRODUCTS: StripeProduct[] = [
@@ -93,9 +94,11 @@ describe('PublicPricingComponent', () => {
     let fixture: ComponentFixture<PublicPricingComponent>;
     let router: { navigate: ReturnType<typeof vi.fn> };
     let paymentService: PricingCatalogMock;
+    const seo = { updateRouteJsonLd: vi.fn() };
     let haptics: { selection: ReturnType<typeof vi.fn> };
 
     beforeEach(async () => {
+        seo.updateRouteJsonLd.mockClear();
         paymentService = { getProducts: vi.fn().mockReturnValue(of(PAID_PRODUCTS)), usingPublishedPrices: signal(false) };
         haptics = { selection: vi.fn() };
 
@@ -103,6 +106,7 @@ describe('PublicPricingComponent', () => {
             imports: [PublicPricingComponent],
             providers: [
                 { provide: PublicPricingCatalogService, useValue: paymentService },
+                { provide: SeoService, useValue: seo },
                 provideRouter([]),
                 { provide: AppHapticsService, useValue: haptics },
                 {
@@ -136,6 +140,21 @@ describe('PublicPricingComponent', () => {
         expect(planHeadings).toEqual(['Pro', 'Starter']);
         expect(planBadge.textContent?.trim()).toBe('Recommended');
         expect(planBadge.closest('mat-card')?.getAttribute('data-plan')).toBe('pro');
+    });
+
+    it('updates structured offers whenever the displayed catalog changes', () => {
+        const products = new Subject<StripeProduct[]>();
+        paymentService.getProducts.mockReturnValue(products);
+        fixture.detectChanges();
+
+        products.next(PAID_PRODUCTS);
+        fixture.detectChanges();
+        expect(seo.updateRouteJsonLd).toHaveBeenLastCalledWith(expect.anything(), buildPublicPricingJsonLd(PAID_PRODUCTS));
+
+        products.next([]);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[data-plan="pro"]')).toBeNull();
+        expect(seo.updateRouteJsonLd).toHaveBeenLastCalledWith(expect.anything(), buildPublicPricingJsonLd([]));
     });
 
     it('labels published fallback prices until the live terms are available', () => {
@@ -402,6 +421,7 @@ describe('Public pricing navigation feedback', () => {
                     .map(path => ({ path, component: PricingDestinationStub, canActivate: [() => navigationAllowed] })),
             ]),
             { provide: PublicPricingCatalogService, useValue: { getProducts: vi.fn().mockReturnValue(of(PAID_PRODUCTS)), usingPublishedPrices: signal(false) } },
+            { provide: SeoService, useValue: { updateRouteJsonLd: vi.fn() } },
             { provide: AppHapticsService, useValue: haptics },
             { provide: LoggerService, useValue: { error: vi.fn() } },
         ] }).compileComponents();

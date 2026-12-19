@@ -19,6 +19,7 @@ export class WhatsNewFeedComponent {
     private router = inject(Router);
     private dialog = inject(MatDialog);
 
+    public readonly loadStatus = this.whatsNewService.loadStatus;
     public limit = input<number | null>(null);
     public displayMode = input<'compact' | 'full'>('full');
     public notificationLayout = input(false);

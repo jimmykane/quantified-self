@@ -80,6 +80,31 @@ describe('SeoService', () => {
         expect(service).toBeTruthy();
     });
 
+    it('retains the active route live JSON-LD across navigation completion and ignores inactive route updates', () => {
+        const snapshot = { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Published pricing' };
+        const live = { ...snapshot, name: 'Current pricing' };
+        const destination = { name: 'Help' };
+        const pricingRoute = { firstChild: null, outlet: 'primary', data: of({ jsonLd: snapshot }) };
+        const helpRoute = { firstChild: null, outlet: 'primary', data: of({ jsonLd: destination }) };
+        const script = { textContent: '' };
+        mockDocument.querySelector.mockImplementation(selector => selector === 'script[type="application/ld+json"]' ? script : null);
+        mockActivatedRoute.firstChild = pricingRoute;
+
+        service.init();
+        mockRouter.url = '/pricing';
+        service.updateRouteJsonLd(mockActivatedRoute.firstChild, live);
+        routerEventsSubject.next(new NavigationEnd(1, '/pricing', '/pricing'));
+        expect(JSON.parse(script.textContent)).toEqual(live);
+
+        const previousRoute = mockActivatedRoute.firstChild;
+        mockActivatedRoute.firstChild = helpRoute;
+        mockRouter.url = '/help';
+        routerEventsSubject.next(new NavigationEnd(2, '/help', '/help'));
+        const latePricing = { ...live, name: 'Late pricing update' };
+        service.updateRouteJsonLd(previousRoute, latePricing);
+        expect(JSON.parse(script.textContent)).toEqual(destination);
+    });
+
     it('should update title and meta tags on NavigationEnd', () => {
         // Setup route data
         mockActivatedRoute.data = of({

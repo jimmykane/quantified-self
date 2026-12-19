@@ -119,7 +119,8 @@ data first reads the same-origin public snapshot, then attempts the protected li
 read. The snapshot is labelled as published pricing and includes no trial offer.
 If live pricing is denied or unavailable, the last published catalog remains on
 screen. A successful live response replaces the snapshot, including an empty
-catalog. If neither source is usable, Starter remains available and Pro shows its
+catalog. The page's structured offers follow the rendered catalog after each
+refresh. If neither source is usable, Starter remains available and Pro shows its
 unavailable state. Checkout still requires the live catalog and validates the
 displayed policy revision; the published data is for browsing. Existing App Check
 protection is retained. A later pricing navigation retries a failed live refresh.
@@ -131,10 +132,13 @@ requests it. The browser seeds the resolver and feed from TransferState on direc
 entry or the public JSON asset on signed-out client navigation, then continues
 the protected published Firestore subscription. Only server-confirmed results
 replace the published snapshot. If that subscription fails, the feed retains
-its last available published result; if both sources fail, the route renders
-a temporary-unavailability status. A later request retries the failed listener. Signed-in background subscribers
+its last available published result. If both sources fail, the route renders
+a temporary-unavailability status. A slow first result leaves the listener
+active so it can recover when connectivity returns. A later request retries a
+listener that ended with an error. Signed-in background subscribers
 continue to prefer live data. Admin draft reads never use the public fallback.
-The public page marks notes as read only after live data is available.
+Both the public page and the Updates dialog mark notes as read only after a
+server-confirmed result while the view is open.
 
 Public price amounts or release-note changes require a normal rebuild and an explicitly
 authorized Hosting deployment to update static HTML. No server runtime is added.
