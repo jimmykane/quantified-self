@@ -103,9 +103,35 @@ connection-time imports. Neither linking an account nor deploying code registers
    This adds one small Firestore write per saved Google event or verified duplicate, including history. It lets
    future notifications detect owner deletion after the workout queue expires. No old events are backfilled.
    A changed start that would move the same Google exercise to a different event ID stops for review before
-   reserving that start time. A signed DELETE with a record ID blocks that connection's live work for the
-   exercise. It never removes an existing QS event. Interval-only deletes cannot identify a recording and are ignored.
-   An explicit manual import remains available. Account removal recursively clears the token root and its subcollections.
+   reserving that start time. Account removal recursively clears the token root and its subcollections.
+
+#### Deleting an exercise in Google Health
+
+QS treats an authenticated exercise `DELETE` with a numeric record ID as a request to remove the Google copy.
+This is the QS product decision for this integration. The [notification contract](https://developers.google.com/health/notifications)
+distinguishes exercise changes from revoking a grant or deleting an account.
+
+- Admission requires both rollout flags, a unique current connection and Pro access. Record a deletion marker
+  for that connection on the hashed workout key. Both live and history workers check it before claiming a job
+  and before writing. A repeat delivery does not schedule another removal. An interval alone cannot identify
+  a workout. Never infer a deletion from a missing result, a similar start time or a missing GPS trace.
+- If the key already links to an event, admission also queues one private removal on the existing ingress
+  trigger. It uses no Google API quota. The transaction verifies the connection and account deletion guard
+  again, waits for an active import lease through bounded retries and checks that the current event predates
+  the notification. A single private TCX under the owner's event prefix, matching Google account and exercise
+  metadata and no other provider are required. A conflicting reservation, multiple originals or a recreated
+  event produce `delete_unresolved` and preserve the workout.
+- Remove the exact Google reservation and clear the event pointer, retaining the opaque marker. A duplicate
+  recorded by another provider keeps its independent event and source. For a Google-only event, deleting the
+  parent starts the ordinary `cleanupEventFile` flow for activities, metadata, reflections, completion links
+  and generation-checked private originals. Edits to that event disappear with it. Existing operational queue
+  records follow their normal expiry. No raw notification or original bytes enter the removal job.
+- An absent link blocks import on that connection but cannot locate a prior recording. Before rollout, check
+  for pre-link imports, verify the existing cleanup trigger and explain this behavior in the user-facing
+  connection disclosure. Check `delete_unresolved`, exhausted jobs and cleanup failures separately. A webhook
+  acknowledgement only confirms admission or an intentional skip.
+
+#### Rollout and rollback
 
 Before activation, separately approve the secret, runtime configuration, TTL, Functions, subscriber, policy review and
 [monitoring](activity-import-monitoring.md). Verify both challenges, real delivery latency, quota and export fidelity

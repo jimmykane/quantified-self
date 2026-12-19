@@ -10,18 +10,18 @@ import { GOOGLE_HEALTH_INGRESS, GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEU
 import { completedExercises, googleWorkoutEntry, googleWorkoutKey } from './history';
 import { allowedLiveTarget, googleImportIdentity, googleLiveExecution, liveGeneration, type LiveGeneration } from './live';
 import { withGoogleHealthClient, type GoogleExecution } from './request';
+import { removeGoogleExercise } from './removal';
 import { changeWindow, type Changes, type ChangedWindow } from './webhook-request';
 
-const pending = z.object({
-  account: z.string().regex(/^[a-f0-9]{64}$/), generation: liveGeneration, window: changeWindow,
-  attempts: z.int().nonnegative(),
-});
+const key = z.string().regex(/^[a-f0-9]{64}$/);
+const base = z.object({ account: key, generation: liveGeneration, attempts: z.int().nonnegative() });
+const pending = z.union([base.extend({ removedKey: key }), base.extend({ window: changeWindow })]);
 
 /** Reuse the indexed OAuth lookup. A collection-group hit alone is never authority to access a grant. */
 export async function admitGoogleChanges(healthUserId: string, changes: Changes) {
   if (!googleHealthLiveEnabled()) return;
   // A single signed message may carry several disjoint intervals per exercise.
-  // Leave room for all 99 delete markers even in the first transaction.
+  // At most 300 windows plus 99 deletion markers and 99 cleanup jobs in the first transaction.
 
   for (let i = 0; i < Math.max(changes.windows.length, 1); i += 300) {
     await admitBatch(healthUserId, changes.windows.slice(i, i + 300), i === 0 ? changes.removed : []);
@@ -50,18 +50,25 @@ async function admitBatch(healthUserId: string, windows: ChangedWindow[], remove
       if (!generation.success) return;
       await googleLiveExecution(root.id, account, generation.data).inTransaction(tx);
 
-      // A precise DELETE fences queued work immediately. It never deletes an owner's QS event.
-      for (const id of removed) {
-        const ref = googleImportIdentity(root.id, googleWorkoutKey(root.id, account, id));
-        tx.set(ref, { removedGeneration: generation.data.connectionGeneration }, { merge: true });
-      }
-
-      for (const window of windows) {
+      const enqueue = (payload: { removedKey: string } | { window: ChangedWindow }) => {
         tx.create(root.collection(GOOGLE_HEALTH_INGRESS).doc(), {
-          account, generation: generation.data, window, attempts: 0,
+          account, generation: generation.data, ...payload, attempts: 0,
           expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
         });
+      };
+
+      // Fence imports and persist removal together. Only the server-owned link can identify an existing event.
+      const refs = removed.map(id => googleImportIdentity(root.id, googleWorkoutKey(root.id, account, id)));
+      const links = refs.length ? await tx.getAll(...refs) : [];
+
+      for (const link of links) {
+        if (link.get('removedGeneration') === generation.data.connectionGeneration) continue;
+        tx.set(link.ref, { removedGeneration: generation.data.connectionGeneration }, { merge: true });
+
+        if (link.get('eventID')) enqueue({ removedKey: link.id });
       }
+
+      for (const window of windows) enqueue({ window });
     });
   } catch (error) {
     if (!(error instanceof HistoryLifecycleChangedError)) throw error;
@@ -199,11 +206,21 @@ export async function discoverGoogleChanges(ref: admin.firestore.DocumentReferen
   const snapshot = await ref.get();
 
   if (!snapshot.exists || !snapshot.createTime || snapshot.get('failed')) return;
-  const { account, generation, window, attempts } = pending.parse(snapshot.data());
+  const job = pending.parse(snapshot.data());
+  const { account, generation, attempts } = job;
   const execution = googleLiveExecution(root.id, account, generation);
   const changeAt = snapshot.createTime.toMillis();
 
   try {
+    if ('removedKey' in job) {
+      await removeGoogleExercise(execution, generation, job.removedKey, snapshot.createTime);
+      // Removal jobs share the server-only ingress leaf collection.
+      await ref.delete();
+
+      return;
+    }
+
+    const { window } = job;
     const reconciled = await readWindow(execution, window, 'reconcileExercises');
     const listed = await readWindow(execution, window, 'listExercises');
     // Reconcile can collapse overlapping sources. List supplies the original identities and metadata.

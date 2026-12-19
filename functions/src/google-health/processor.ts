@@ -23,10 +23,21 @@ import { downloadGoogleRecording, InvalidGoogleRecording, parseGoogleRecording }
 const serviceName = ServiceNames.GoogleHealthAPI;
 const LEASE_MS = 10 * 60_000;
 
+class GoogleExerciseRemoved extends Error {}
+
 export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueItem, taskRecoveryGeneration?: number): Promise<QueueResult> {
   const history = currentHistoryExecution();
 
-  if (history && !item.liveConnection) return processRecording(item, history, taskRecoveryGeneration);
+  if (history && !item.liveConnection) {
+    try {
+      return await processRecording(item, history, taskRecoveryGeneration);
+    } catch (error) {
+      if (!(error instanceof GoogleExerciseRemoved)) throw error;
+
+      return markQueueItemSkipped(item, undefined, 'google_removed');
+    }
+  }
+
   const generation = liveGeneration.safeParse(item.liveConnection);
 
   if (history || item.connectionHistoryRunId || item.fromHistory || !generation.success || !item.ref) return QueueResult.Failed;
@@ -55,6 +66,21 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
   }
 
   const owner = randomUUID();
+  const identity = googleImportIdentity(userID, ref.id);
+
+  // History may already have queued the exercise when a deletion arrives.
+  const readIdentity = async (tx: admin.firestore.Transaction) => {
+    const link = await tx.get(identity);
+    const removed = link.get('removedGeneration');
+
+    if (execution.runId && removed) {
+      const connection = await tx.get(admin.firestore().doc(`users/${userID}/meta/${serviceName}`));
+
+      if (connection.get('connectionStateGeneration') === removed) throw new GoogleExerciseRemoved();
+    }
+
+    return link;
+  };
 
   const matches = (current: admin.firestore.DocumentData | undefined) => !!current && !current.processed
     && current.queueRevision === queueRevision && current.connectionHistoryRunId === execution.runId
@@ -67,6 +93,8 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     if (!matches(current)) return 'stale';
 
     if (getActiveRevisionProcessingLease(current)) return 'busy';
+
+    if (execution.runId) await readIdentity(tx);
     tx.update(ref, { processingOwner: owner, processingRevision: queueRevision, processingLeaseExpiresAt: Date.now() + LEASE_MS });
 
     // Discovery may have corrected the listing since the task read its snapshot.
@@ -79,7 +107,6 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
   item.processingOwner = owner;
   item.processingRevision = queueRevision;
 
-  const identity = googleImportIdentity(userID, ref.id);
   let target: string;
 
   const assertWriteAuthorizationInTransaction = async (_db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
@@ -90,7 +117,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
       throw new HistoryLifecycleChangedError();
     }
 
-    const retained = (await tx.get(identity)).get('eventID');
+    const retained = (await readIdentity(tx)).get('eventID');
 
     if (retained && retained !== target) throw new ActivityIdentityConflictError();
   };
@@ -138,7 +165,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
 
     return updateToProcessed(item, undefined, { resultStatus: 'success' });
   } catch (error) {
-    if (error instanceof HistoryLifecycleChangedError) throw error;
+    if (error instanceof HistoryLifecycleChangedError || error instanceof GoogleExerciseRemoved) throw error;
 
     if (error instanceof TokenRefreshInProgressError) {
       return deferWorkoutQueueItemForTokenRefreshContention({

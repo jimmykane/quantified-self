@@ -172,7 +172,10 @@ without a cleanup marker and failed verification retain the normal retry path. M
 
 The offline bundle adds `qs_import_webhook_failures_v1`, a dashboard chart and a policy for failures before
 the workout queue. The Gen 2 receiver reports `intake_unavailable` for a 503. Discovery reports
-`incomplete_window` after two consistency retries or `discovery_exhausted` after terminal failure. Use the fixed
+`incomplete_window` after two consistency retries, `discovery_exhausted` after terminal failure or
+`delete_unresolved` when the current event cannot safely be attributed to the deleted Google exercise.
+Investigate ambiguous matches without deleting by timestamp. Check `cleanupEventFile` separately for failures
+after a verified event deletion. Successful admission does not prove that the private original was removed. Use the fixed
 `google_health` provider label. These outcomes can count redeliveries. They cannot prove end-to-end coverage or
 detect a silent subscriber. Check subscriber status and verification, the discovery trigger and the approved
 [recovery procedure](google-health-validation.md#exercise-notifications). Downstream dispatch, retry, queue

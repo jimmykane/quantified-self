@@ -26,7 +26,7 @@ function emit(provider: string, event: string, fields: Record<string, number | b
   try { logger.info('[ActivityImport]', { telemetryVersion: 1, provider, event, ...fields }); } catch { /* best effort */ }
 }
 
-export function recordGoogleDiscoveryFailure(outcome: 'intake_unavailable' | 'discovery_exhausted' | 'incomplete_window') {
+export function recordGoogleDiscoveryFailure(outcome: 'intake_unavailable' | 'discovery_exhausted' | 'incomplete_window' | 'delete_unresolved') {
   emit('google_health', 'webhook_failure', { outcome });
 }
 

@@ -24,7 +24,7 @@ test('fixed-label metrics distinguish committed imports, attempts, dispatch and 
   }
 
   const webhook = config.metrics.find(metric => metric.name.includes('webhook_failures'));
-  assert.match(webhook.filter, /webhook_failure.*intake_unavailable.*discovery_exhausted.*incomplete_window/);
+  assert.match(webhook.filter, /webhook_failure.*intake_unavailable.*discovery_exhausted.*incomplete_window.*delete_unresolved/);
   const alarm = config.policies.find(policy => policy.userLabels.policy_id === 'webhook').conditions[0].conditionThreshold;
   assert.equal(alarm.thresholdValue, 2);
   assert.equal(alarm.aggregations[0].alignmentPeriod, '900s');
