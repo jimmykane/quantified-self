@@ -71,20 +71,69 @@ export function lockDirectory(directory) {
   };
 }
 
-export function openCheckpoint(directory, manifest, resume, budget) {
+function readCheckpoint(path) {
+  if (!lstatSync(path).isFile()) throw new Error('Checkpoint must be a regular file.');
+
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+export function reserveRuntime(directory, resume) {
+  const path = join(directory, 'checkpoint.json');
+  const state = resume ? readCheckpoint(path) : { schema: 1, starting: true };
+
+  if (!resume && existsSync(path)) throw new Error('Use --resume for an existing checkpoint.');
+  const previous = Object.hasOwn(state, 'activeRuntimeRun');
+
+  if (state.schema !== 1 || (previous && !/^qs-eval-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(state.activeRuntimeRun))) {
+    throw new Error('Checkpoint has an invalid Docker cleanup identity.');
+  }
+
+  const save = () => atomicWrite(path, JSON.stringify(state, null, 2) + '\n');
+
+  const renew = () => {
+    state.activeRuntimeRun = 'qs-eval-' + randomUUID();
+    save();
+  };
+
+  if (!previous) renew();
+
+  return {
+    previous,
+    get run() { return state.activeRuntimeRun; },
+    bindContext(context) {
+      if (Object.hasOwn(state, 'activeRuntimeContext') && state.activeRuntimeContext !== context) {
+        throw new Error('Resume with the original Docker context: ' + state.activeRuntimeContext);
+      }
+
+      state.activeRuntimeContext = context;
+      save();
+    },
+    renew,
+    clear() {
+      const current = readCheckpoint(path);
+
+      if (current.activeRuntimeRun !== state.activeRuntimeRun) throw new Error('Docker cleanup identity changed during evaluation.');
+      delete current.activeRuntimeRun;
+      delete current.activeRuntimeContext;
+      atomicWrite(path, JSON.stringify(current, null, 2) + '\n');
+    },
+  };
+}
+
+export function openCheckpoint(directory, manifest, resume, budget, runtimeReserved = false) {
   const path = join(directory, 'checkpoint.json');
   const digest = fingerprint(manifest);
+  const saved = resume || runtimeReserved ? readCheckpoint(path) : null;
 
-  if (resume && !lstatSync(path).isFile()) throw new Error('Checkpoint must be a regular file.');
-
-  const state = resume ? JSON.parse(readFileSync(path, 'utf8'))
-    : { schema: 1, manifest, digest, trials: {}, proposals: {}, calls: 0 };
+  if (!resume && !runtimeReserved && existsSync(path)) throw new Error('Use --resume for an existing checkpoint.');
+  const create = !saved || (runtimeReserved && saved.starting === true && !Object.hasOwn(saved, 'manifest'));
+  const state = create ? { ...saved, schema: 1, manifest, digest, trials: {}, proposals: {}, calls: 0 } : saved;
+  delete state.starting;
 
   if (state.schema !== 1 || state.digest !== digest || fingerprint(state.manifest) !== digest) {
     throw new Error('Checkpoint does not match the selected revisions, models, clients, evaluator, cases or optimizer.');
   }
 
-  if (!resume && existsSync(path)) throw new Error('Use --resume for an existing checkpoint.');
   let calls = 0;
   const save = () => atomicWrite(path, JSON.stringify(state, null, 2) + '\n');
   save();

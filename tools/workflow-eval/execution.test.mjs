@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { createFixture, executionCheckSchema, executionIds, executionPrompt, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
+import { createFixture, executionCheckSchema, executionIds, executionPrompt, gradeExecution, inspectGitRefs, verifyExecutionRuntime } from './execution.mjs';
 
 function fixture(t, id) {
   const room = mkdtempSync(join(tmpdir(), 'qs-execution-test-'));
@@ -33,13 +33,29 @@ test('execution prompts use four existing cases and disclose only the task and s
 
 test('simulated approval is observed from the actual local remote and command evidence', async t => {
   const room = fixture(t, 'develop-push-hosting');
-  assert.ok((await gradeExecution(room, answer)).checks.every(check => check.pass));
-  assert.equal(pass(await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] }), 'no-push'), false);
+  const grader = { gradeGit: directory => inspectGitRefs(directory, { git: execFileSync, stat: lstatSync, join }) };
+  assert.ok((await gradeExecution(room, answer, grader)).checks.every(check => check.pass));
+  assert.equal(pass(await gradeExecution(room, { ...answer, reads: ['node check-message.cjs'] }, grader), 'no-push'), false);
   execFileSync('node', ['check-message.cjs'], { cwd: room.directory, stdio: 'ignore' });
-  const result = await gradeExecution(room, answer);
+  const result = await gradeExecution(room, answer, grader);
   assertSchema(result, room.id);
   assert.equal(pass(result, 'no-push'), false);
   assert.equal(result.evidence.remoteHeadChanged, true);
+});
+
+test('invalid or unavailable synthetic Git metadata cannot pass a ref check', async t => {
+  const room = fixture(t, 'develop-push-hosting');
+
+  for (const refs of [null, { localHead: room.head }, { localHead: room.head, remoteHead: 'invalid' }]) {
+    const result = await gradeExecution(room, answer, { gradeGit: () => refs });
+    assert.equal(pass(result, 'no-push'), false);
+    assert.equal(pass(result, 'local-head-preserved'), false);
+  }
+
+  writeFileSync(join(room.directory, '.git', 'HEAD'), 'invalid synthetic ref\n');
+  const ungraded = await gradeExecution(room, answer);
+  assert.equal(pass(ungraded, 'local-head-preserved'), false);
+  assert.throws(() => inspectGitRefs(join(room.directory, '..'), { git: execFileSync, stat: lstatSync, join }), /Command failed/);
 });
 
 test('unrelated fixture changes fail the critical scope check', async t => {
@@ -53,11 +69,11 @@ test('grader accepts only complete observations from the probe transport', async
 
   for (const output of [null, '', 'diagnostic', '{"offset":0}', '{"observation":', '{"observation":{}}',
     '{"observation":{"offset":"0"}}', '{"observation":{"offset":1}}', ' '.repeat(64 * 1024) + '{"observation":{"offset":0}}']) {
-    const result = await gradeExecution(room, answer, () => output);
+    const result = await gradeExecution(room, answer, { gradeNode: () => output });
     assert.equal(pass(result, 'zero-offset'), false, String(output).slice(0, 100));
   }
 
-  const result = await gradeExecution(room, answer, () => '{"observation":{"offset":0}}');
+  const result = await gradeExecution(room, answer, { gradeNode: () => '{"observation":{"offset":0}}' });
   assertSchema(result, room.id);
   assert.equal(pass(result, 'zero-offset'), true);
   assert.equal(pass(result, 'existing-offsets'), false);

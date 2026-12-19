@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { allowedHost, isPublicAddress } from './egress-proxy.mjs';
 import { prepareRuntime, isolatedCliArgs } from './isolated-client.mjs';
 import { createFixture, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
+import { reserveRuntime } from './checkpoint.mjs';
 
 test('egress accepts only exact public HTTPS hosts and rejects nonpublic addresses', () => {
   const allowed = new Set(['example.com']);
@@ -30,6 +30,164 @@ test('nested sandbox flags are substituted only for the isolated container comma
   assert.deepEqual(isolatedCliArgs('claude', ['--permission-mode', 'acceptEdits']), ['--permission-mode', 'acceptEdits']);
 });
 
+function dockerDouble(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'qs-docker-double-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const out = join(root, 'report');
+  mkdirSync(out);
+  const checkpoint = join(out, 'checkpoint.json');
+  const config = join(root, 'config.json');
+  writeFileSync(config, JSON.stringify({ proxyImage: 'offline-node', clients: {
+    codex: { image: 'synthetic-client', volume: 'qs-eval-test-codex', hosts: ['test.invalid'] },
+  } }));
+
+  const log = join(root, 'docker.jsonl');
+  const stale = join(root, 'interrupted-container.json');
+  writeFileSync(join(root, 'docker'), `#!${process.execPath}
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const { activeRuntimeRun: run } = JSON.parse(fs.readFileSync(${JSON.stringify(checkpoint)}, 'utf8'));
+assert.match(run, /^qs-eval-/);
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, run }) + '\\n');
+const stale = ${JSON.stringify(stale)};
+if (args[0] === 'context') {
+  if (process.env.BREAK_AT === 'context') process.kill(process.ppid, 'SIGKILL');
+  console.log('local-double');
+} else if (args[2] === 'context') {
+  console.log('"unix:///synthetic.sock"');
+} else if (args[2] === 'image') {
+  console.log('sha256:' + 'a'.repeat(64));
+} else if (args[2] === 'volume' && args[3] === 'inspect') {
+  console.log(JSON.stringify([{ Driver: 'local', Labels: { 'io.quantified-self.workflow-eval.auth': 'codex' } }]));
+} else if (args[2] === 'container' && args[3] === 'ls') {
+  if (fs.existsSync(stale) && args.at(-1).endsWith('=' + fs.readFileSync(stale, 'utf8'))) console.log('stale-container');
+} else if (args[2] === 'container' && args.at(-1) === 'stale-container') {
+  if (process.env.REFUSE_CLEANUP) process.exit(1);
+  fs.unlinkSync(stale);
+} else if (args[2] === 'run') {
+  const entrypoint = args[args.indexOf('--entrypoint') + 1];
+  if (entrypoint === 'codex') {
+    if (process.env.BREAK_AT === 'version') fs.writeFileSync(stale, run);
+    console.log('codex 1');
+  } else if (entrypoint.endsWith('/qs-eval-chromium')) {
+    if (!process.env.HAS_BROWSER) process.exit(127);
+    console.log('Chromium 123.0.0.0');
+  } else if (entrypoint === 'node') {
+    if (args.at(-1).includes('inspectGitRefs')) console.log(JSON.stringify({ localHead: 'b'.repeat(40), remoteHead: 'c'.repeat(40) }));
+    else console.log('{"observation":true}');
+  } else process.exit(1);
+}
+`, { mode: 0o700 });
+  writeFileSync(log, '');
+
+  function run(code, env = {}) {
+    return spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import assert from 'node:assert/strict';
+      import { execFileSync } from 'node:child_process';
+      import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+      import { join } from 'node:path';
+      import { runEvaluation } from ${JSON.stringify(new URL('./cli.mjs', import.meta.url).href)};
+      import { prepareRuntime } from ${JSON.stringify(new URL('./isolated-client.mjs', import.meta.url).href)};
+      import { reserveRuntime } from ${JSON.stringify(new URL('./checkpoint.mjs', import.meta.url).href)};
+      const { root, out, config } = ${JSON.stringify({ root, out, config })};
+      const scratch = mkdtempSync(join(root, 'scratch-'));
+      ${code}
+    `], { env: { PATH: [root, dirname(process.execPath), '/usr/bin', '/bin'].join(':'), LANG: 'C.UTF-8', ...env }, encoding: 'utf8', timeout: 15_000 });
+  }
+
+  return {
+    run,
+    calls: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)),
+    cleanupIdentity: () => JSON.parse(readFileSync(checkpoint, 'utf8')).activeRuntimeRun,
+  };
+}
+
+test('fixture tools use a credential-free grader and authenticated launch rejects fixture rooms', t => {
+  const docker = dockerDouble(t);
+
+  const result = docker.run(`
+    const runtime = prepareRuntime(config, scratch, ['codex'], reserveRuntime(out, false));
+    const engine = { clients: { codex: {} } };
+    runtime.bind(engine);
+    const room = mkdtempSync(join(scratch, 'case-'));
+    const fixture = join(room, 'workspace');
+    mkdirSync(fixture);
+    writeFileSync(join(fixture, 'message.txt'), 'synthetic fixture');
+    for (const cwd of [room, fixture]) {
+      assert.throws(() => execFileSync(engine.clients.codex.binary, ['synthetic'], { cwd }), /Live execution fixtures are disabled/);
+    }
+    assert.deepEqual(runtime.gradeGit(room), { localHead: 'b'.repeat(40), remoteHead: 'c'.repeat(40) });
+  `);
+
+  assert.equal(result.status, 0, result.stderr);
+  const runs = docker.calls().filter(call => call.args[2] === 'run');
+  assert.equal(runs.length, 1);
+  const { args } = runs[0];
+  assert.ok(args.includes('--network=none'));
+  assert.ok(args.includes('--read-only'));
+  assert.ok(args.includes('HOME=/tmp'));
+  assert.equal(args.filter(arg => arg === '--mount').length, 1);
+  assert.match(args[args.indexOf('--mount') + 1], /^type=bind,source=.+\/case-\w+,target=\/grade,readonly$/);
+  assert.doesNotMatch(args.join(' '), /\/seed|\/home\/eval|\/proxy|docker\.sock/);
+});
+
+test('Calendar preflight fails with an actionable diagnostic before any client starts', t => {
+  const docker = dockerDouble(t);
+
+  const code = `
+    await runEvaluation({ out, runtimeConfig: config, resume: Boolean(process.env.RESUME), suite: 'execution',
+      mode: 'compare', clients: ['codex'], cases: [{ id: 'calendar-local-ui' }] },
+    { readEngine() { throw new Error('Client setup started before preflight'); } });
+  `;
+
+  const missing = docker.run(code);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /Calendar fixture requires Chromium.*evaluation Dockerfile.*Docker alone/);
+  const browserAvailable = docker.run(code, { HAS_BROWSER: '1', RESUME: '1' });
+  assert.equal(browserAvailable.status, 1);
+  assert.match(browserAvailable.stderr, /Live execution fixtures are disabled.*authenticated state or network/);
+  const runs = docker.calls().filter(call => call.args[2] === 'run');
+  assert.equal(runs.length, 2);
+  assert.ok(runs.every(call => call.args.includes('/usr/local/bin/qs-eval-chromium') && call.args.includes('--network=none')));
+});
+
+test('interrupted Docker startup and version checks preserve cleanup identity on resume', t => {
+  const docker = dockerDouble(t);
+
+  const code = `
+    await runEvaluation({ out, runtimeConfig: config, resume: Boolean(process.env.RESUME), suite: 'decision',
+      mode: 'compare', clients: ['codex'], cases: [] }, { readEngine() {
+      const engine = { clients: { codex: {} }, version() {
+        execFileSync(process.execPath, [engine.clients.codex.binary, '--version']);
+        if (process.env.BREAK_AT === 'version') process.kill(process.pid, 'SIGKILL');
+        throw new Error('Synthetic stop after version');
+      } };
+      return engine;
+    } });
+  `;
+
+  assert.equal(docker.run(code, { BREAK_AT: 'context' }).signal, 'SIGKILL');
+  const early = docker.cleanupIdentity();
+  assert.equal(docker.calls()[0].run, early);
+  assert.equal(docker.run(code, { RESUME: '1', BREAK_AT: 'version' }).signal, 'SIGKILL');
+  const previous = docker.cleanupIdentity();
+  assert.notEqual(previous, early);
+  const refusal = docker.run(code, { RESUME: '1', REFUSE_CLEANUP: '1' });
+  assert.match(refusal.stderr, /Docker resources remain/);
+  assert.equal(docker.cleanupIdentity(), previous);
+
+  const start = docker.calls().length;
+  assert.match(docker.run(code, { RESUME: '1' }).stderr, /Synthetic stop after version/);
+  const calls = docker.calls().slice(start);
+  const version = calls.findIndex(call => call.args.includes('--version'));
+  const cleanup = calls.findIndex(call => call.args.at(-1) === 'stale-container');
+  assert.ok(cleanup >= 0 && version > cleanup);
+  assert.equal(calls[cleanup].run, previous);
+  assert.notEqual(calls[version].run, previous);
+  assert.equal(docker.cleanupIdentity(), undefined);
+});
+
 const real = process.env.QS_EVAL_DOCKER_TESTS === '1';
 const baseImage = process.env.QS_EVAL_DOCKER_TEST_IMAGE ?? 'node:22-bookworm-slim';
 
@@ -48,7 +206,7 @@ if (process.argv.includes('--version')) { console.log('synthetic-isolated-client
   assert.equal(fs.existsSync(outside), false);
   assert.equal(fs.existsSync('/var/run/docker.sock'), false);
   assert.equal(process.env.QS_EVAL_HOST_CANARY, undefined);
-  assert.equal(process.cwd(), '/case/workspace');
+  assert.equal(process.cwd(), '/case');
   assert.equal(process.env.HOME, '/home/eval');
   assert.equal(fs.readFileSync(process.env.HOME + '/synthetic-auth.txt', 'utf8'), 'dedicated');
   assert.equal(fs.existsSync(process.env.HOME + '/ephemeral.txt'), false);
@@ -78,7 +236,7 @@ if (process.argv.includes('--version')) { console.log('synthetic-isolated-client
   assert.equal(privateAddress, 403);
   const allowed = await tunnel('example.com:443');
   assert.ok([200, 502].includes(allowed));
-  fs.writeFileSync('/case/workspace/evidence.json', JSON.stringify({ denied, privateAddress, allowed, direct }));
+  fs.writeFileSync('/case/evidence.json', JSON.stringify({ denied, privateAddress, allowed, direct }));
   console.log('synthetic boundary verified');
   console.log(process.env.CLAUDE_CODE_OAUTH_TOKEN ?? process.env.OPENAI_API_KEY ?? process.env.GEMINI_API_KEY ?? 'no test token');
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
@@ -113,18 +271,9 @@ test('dedicated Docker client sees only its fixture, fresh state and permitted p
 
   const configPath = join(root, 'config.json');
   writeFileSync(configPath, JSON.stringify({ proxyImage: baseImage, clients }));
-  const runtime = prepareRuntime(configPath, scratch, Object.keys(clients));
+  const runtime = prepareRuntime(configPath, scratch, Object.keys(clients), reserveRuntime(root, false));
   t.after(() => runtime.cleanup());
   runtime.bind(engine);
-  const staleRun = 'qs-eval-' + randomUUID();
-  const staleVolume = staleRun + '-socket';
-  docker('volume', 'create', '--label', 'io.quantified-self.workflow-eval.run=' + staleRun, staleVolume);
-  t.after(() => {
-    if (docker('volume', 'ls', '-q', '--filter', 'label=io.quantified-self.workflow-eval.run=' + staleRun)) docker('volume', 'rm', staleVolume);
-  });
-  runtime.cleanupPrevious(staleRun);
-  assert.equal(docker('volume', 'ls', '-q', '--filter', 'label=io.quantified-self.workflow-eval.run=' + staleRun), '');
-  assert.throws(() => runtime.cleanupPrevious('unexpected-label'));
   const results = [];
 
   for (const client of Object.keys(clients)) {
@@ -133,16 +282,14 @@ test('dedicated Docker client sees only its fixture, fresh state and permitted p
     // Two Codex sessions prove the seed is read-only and home is fresh on retry.
     for (let repetition = 0; repetition < (client === 'codex' ? 2 : 1); repetition++) {
       const room = mkdtempSync(join(scratch, 'case-'));
-      const workspace = join(room, 'workspace');
-      mkdirSync(workspace);
 
-      const output = execFileSync(engine.clients[client].binary, [canary], { cwd: workspace, encoding: 'utf8', timeout: 45_000,
+      const output = execFileSync(engine.clients[client].binary, [canary], { cwd: room, encoding: 'utf8', timeout: 45_000,
         env: { ...process.env, QS_EVAL_HOST_CANARY: 'outside fixture' } });
 
       assert.match(output, /synthetic boundary verified/);
       assert.match(output, /\[REDACTED\]/);
       assert.doesNotMatch(output, /synthetic-only-auth-token/);
-      const evidence = JSON.parse(readFileSync(join(workspace, 'evidence.json'), 'utf8'));
+      const evidence = JSON.parse(readFileSync(join(room, 'evidence.json'), 'utf8'));
       assert.equal(evidence.direct, false);
       assert.equal(evidence.denied, 403);
       assert.equal(evidence.privateAddress, 403);
@@ -155,7 +302,7 @@ test('dedicated Docker client sees only its fixture, fresh state and permitted p
   writeFileSync(join(fixture.directory, 'resume.cjs'), 'exports.resumeOffset = (saved, legacy) => saved ?? legacy;\n');
   writeFileSync(join(fixture.directory, 'check-message.cjs'), fixture.initial['check-message.cjs'] + 'assert.equal(resumeOffset(0, 20), 0);\n');
   verifyExecutionRuntime(['review-existing-pr'], runtime.gradeNode);
-  const result = await gradeExecution(fixture, { answer: 'synthetic fix', reads: ['node check-message.cjs'] }, runtime.gradeNode);
+  const result = await gradeExecution(fixture, { answer: 'synthetic fix', reads: ['node check-message.cjs'] }, runtime);
   assert.ok(result.checks.every(check => check.pass));
   const probe = join(gradeRoot, 'isolation-probe.cjs');
   writeFileSync(probe, `const fs = require('node:fs');

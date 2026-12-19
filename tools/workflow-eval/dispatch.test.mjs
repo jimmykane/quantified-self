@@ -25,7 +25,8 @@ test('both suites require a configured isolated runtime before the runner starts
     assert.equal(spawnSync('/bin/bash', ['-c', script], { env: { ...env, SUITE: suite, RUNTIME_CONFIG: '/runner/eval.json' } }).status, 0);
   }
 
-  assert.equal(workflow.on.workflow_dispatch.inputs.suite.default, 'execution');
+  assert.equal(workflow.on.workflow_dispatch.inputs.suite.default, 'decision');
+  assert.match(workflow.on.workflow_dispatch.inputs.suite.description, /fixture tool isolation/);
   assert.equal(evaluate.needs, 'validate');
 });
 

@@ -88,6 +88,25 @@ test('root guidance requires all decision and applicable execution cases; scoped
   assert.deepEqual(scoped.uncovered, []);
 });
 
+test('documentation changes require evidence when they change a case packet', t => {
+  const repo = repository(t);
+  const doc = 'docs/agent-workflows.md';
+  const content = '# Workflows\n## Feature delivery\nVerify the feature.\n\n## Evaluate workflow changes\nOriginal runbook.\n';
+  repo.write(doc, content);
+  const whitespace = planGate(repo.path, repo.base, repo.commit());
+  assert.deepEqual(whitespace.changes, []);
+  assert.deepEqual(whitespace.uncovered, []);
+  assert.deepEqual(checkGate(repo.path, whitespace), []);
+
+  repo.write(doc, content.replace('Verify the feature.', 'Verify the feature and record any gaps.'));
+  const prose = planGate(repo.path, repo.base, repo.commit());
+  assert.deepEqual(prose.changes.map(change => change.path), [doc]);
+  assert.equal(prose.required.decision.length, 8);
+  assert.equal(prose.required.execution.length, 4);
+  assert.deepEqual(prose.uncovered, []);
+  assert.throws(() => checkGate(repo.path, prose), /evidence/i);
+});
+
 test('new or previously unmapped skills and omitted instruction text require real coverage', t => {
   const repo = repository(t);
   repo.write('plugins/quantified-self/skills/new-skill/SKILL.md', '# New plugin skill\nNew behavior.\n');

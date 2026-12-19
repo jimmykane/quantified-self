@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { configDigest, contextFor, engineRevision, extractSections, identity, snapshot } from './cli.mjs';
+import { configDigest, contextFor, engineRevision, identity, snapshot } from './cli.mjs';
 import { executionCheckSchema, executionIds } from './execution.mjs';
 import { commonGuidance, decisionCheckSchema, rubrics } from './rubrics.mjs';
 
@@ -83,8 +83,8 @@ export function planGate(repository, baseRef, candidateRef) {
     if (!strict && !entries.length) continue;
 
     // Operational documentation outside the excerpts consumed by the evaluator has its usual documentation checks.
-    const relevant = strict ? entries : entries.filter(doc =>
-      extractSections(before.files.get(canonical) ?? '', doc.sections) !== extractSections(after.files.get(canonical) ?? '', doc.sections));
+    const packetChanged = ({ id }) => packet(id, canonical, before.files) !== packet(id, canonical, after.files);
+    const relevant = strict ? entries : entries.filter(packetChanged);
 
     if (!strict && !relevant.length) continue;
     changes.push({ path, baseBlob: blob(repository, baselineRevision, path), candidateBlob: blob(repository, candidateRevision, path) });
@@ -94,13 +94,13 @@ export function planGate(repository, baseRef, candidateRef) {
       continue;
     }
 
-    for (const { id } of relevant) {
+    for (const entry of relevant) {
       // A forwarding adapter is checked against its canonical skill by the existing discovery tests.
       // Its source revision is also bound to the evidence below.
-      if (path === canonical && packet(id, canonical, before.files) === packet(id, canonical, after.files)) {
-        uncovered.push(path + ' (' + id + ' does not receive the changed text)');
+      if (strict && path === canonical && !packetChanged(entry)) {
+        uncovered.push(path + ' (' + entry.id + ' does not receive the changed text)');
       } else {
-        affected.add(id);
+        affected.add(entry.id);
       }
     }
   }

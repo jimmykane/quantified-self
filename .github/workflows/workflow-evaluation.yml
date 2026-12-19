@@ -17,9 +17,9 @@ on:
         default: compare
         options: [compare, hillclimb]
       suite:
-        description: Workflow cases
+        description: Workflow cases (live execution requires fixture tool isolation)
         type: choice
-        default: execution
+        default: decision
         options: [decision, execution]
       clients:
         description: Agent clients

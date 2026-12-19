@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { lockDirectory } from './checkpoint.mjs';
+import { lockDirectory, openCheckpoint, reserveRuntime } from './checkpoint.mjs';
 
 function scratch(t) {
   const directory = mkdtempSync(join(tmpdir(), 'qs-lock-test-'));
@@ -83,4 +83,20 @@ test('release cannot remove a new claim and ambiguous ownership stays locked', t
   assert.throws(() => lockDirectory(directory), /without a verifiable owner/);
   mkdirSync(join(directory, '.lock-claim'));
   assert.throws(() => lockDirectory(directory), /interrupted claim/);
+});
+
+test('a startup reservation preserves completed rows and rejects incompatible scores', async t => {
+  const directory = scratch(t);
+  const manifest = { evaluator: 'synthetic-current' };
+  const reservation = reserveRuntime(directory, false);
+  const checkpoint = openCheckpoint(directory, manifest, false, 4, true);
+  const row = { checks: [{ pass: false, critical: true }] };
+  await checkpoint.trial('synthetic', {}, () => row);
+
+  const resumed = reserveRuntime(directory, true);
+  assert.equal(resumed.run, reservation.run);
+  assert.throws(() => openCheckpoint(directory, { evaluator: 'different' }, true, 4, true), /Checkpoint does not match/);
+  const restored = openCheckpoint(directory, manifest, true, 4, true);
+  assert.deepEqual(await restored.trial('synthetic', {}, () => assert.fail('Retrial of completed row')), row);
+  assert.equal(restored.state.calls, 1);
 });

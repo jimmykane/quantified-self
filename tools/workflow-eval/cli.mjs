@@ -7,7 +7,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { commonGuidance, describeFields, grade, rubrics } from './rubrics.mjs';
-import { atomicWrite, fingerprint, lockDirectory, openCheckpoint } from './checkpoint.mjs';
+import { atomicWrite, fingerprint, lockDirectory, openCheckpoint, reserveRuntime } from './checkpoint.mjs';
 import { createFixture, executionIds, executionPrompt, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
 import { prepareRuntime } from './isolated-client.mjs';
 
@@ -164,7 +164,7 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
       const workspace = createFixture(scenario.id, room);
       const result = await engine.evaluateClient(client, config.models[client], workspace.directory, executionPrompt(scenario, context), true, false);
 
-      return { ...label, durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.gradeNode) };
+      return { ...label, durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
     }
 
     const result = await engine.evaluateClient(client, config.models[client], room, promptFor(scenario, context), false, true);
@@ -368,6 +368,7 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-workflow-eval-')));
   let release;
   let isolated;
+  let reservation;
   let checkpoint;
 
   const report = { suite: config.suite ?? 'decision', mode: config.mode, objective: config.objective, target: config.target, engineRevision, fixtureDigest: config.fixtureDigest,
@@ -389,20 +390,30 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
 
   try {
     release = lockDirectory(config.out);
-    const engine = await readEngine(config.engine, scratch);
+    let runtime = null;
 
     if (config.runtimeConfig) {
       const required = [...new Set([...config.clients, ...(config.mode === 'hillclimb' ? ['claude'] : [])])];
-      isolated = prepareRuntime(config.runtimeConfig, scratch, required);
+      reservation = reserveRuntime(config.out, config.resume);
+      isolated = prepareRuntime(config.runtimeConfig, scratch, required, reservation);
+      const execution = config.suite === 'execution';
+      runtime = { client: isolated.manifest, grader: execution
+        ? verifyExecutionRuntime(config.cases.map(item => item.id), isolated.gradeNode, isolated.calendarVersion) : null };
+
+      if (execution) isolated.requireFixtureToolBoundary();
+    }
+
+    const engine = await readEngine(config.engine, scratch);
+
+    if (isolated) {
       isolated.bind(engine);
-      engine.gradeNode = isolated.gradeNode;
+      engine.grader = isolated;
     }
 
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
     const base = readSnapshot(config.base);
     const candidateRevision = config.mode === 'compare' ? readSnapshot(config.candidate) : null;
     const optimizerVersion = config.mode === 'hillclimb' ? await engine.version('claude') : null;
-    const runtime = isolated ? { client: isolated.manifest, grader: config.suite === 'execution' ? verifyExecutionRuntime(config.cases.map(item => item.id), isolated.gradeNode) : null } : null;
     report.runtime = runtime;
     report.optimizerVersion = optimizerVersion;
 
@@ -411,13 +422,7 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       repeat: config.repeat, cases: report.cases, iterations: config.iterations, optimizerModel: config.optimizerModel, optimizerVersion,
       base: identity(base), candidate: candidateRevision ? identity(candidateRevision) : null, runtime };
 
-    checkpoint = openCheckpoint(config.out, manifest, config.resume, config.maxCalls ?? 500);
-
-    if (isolated) {
-      if (checkpoint.state.activeRuntimeRun) isolated.cleanupPrevious(checkpoint.state.activeRuntimeRun);
-      checkpoint.state.activeRuntimeRun = isolated.runId;
-      checkpoint.save();
-    }
+    checkpoint = openCheckpoint(config.out, manifest, config.resume, config.maxCalls ?? 500, Boolean(reservation));
 
     persistRun();
 
@@ -568,11 +573,9 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       if (checkpoint) persistRun();
     } finally {
       try {
-        isolated?.cleanup();
-
-        if (isolated && checkpoint?.state.activeRuntimeRun === isolated.runId) {
-          delete checkpoint.state.activeRuntimeRun;
-          checkpoint.save();
+        if (isolated) {
+          isolated.cleanup();
+          reservation.clear();
         }
       } finally {
         release?.();
