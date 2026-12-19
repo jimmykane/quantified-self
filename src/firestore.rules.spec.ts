@@ -260,6 +260,7 @@ describe('Firestore Security Rules', () => {
                 await context.firestore().doc(path).set({ schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() });
             });
         };
+
         beforeEach(async () => {
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc('users/android-owner').set({});
@@ -315,6 +316,7 @@ describe('Firestore Security Rules', () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const value = { schemaVersion: 1, generation: id, token, updatedAt: serverTimestamp() };
             await seedLegacyRegistration();
+
             for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext(),
                 testEnv.authenticatedContext('android-owner', { impersonatedBy: 'admin' })]) {
                 const firestore = context.firestore();
@@ -329,6 +331,7 @@ describe('Firestore Security Rules', () => {
             const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
             const rotation = { generation: rotated, token: token + '-rotated', updatedAt: serverTimestamp() };
             await seedLegacyRegistration();
+
             for (const invalid of [{ token: 'bad' }, { token: 'x'.repeat(4097) }, { uid: 'other' }, { updatedAt: new Date(0) }, { activitySync: 'true' }]) {
                 await assertFails(ref.update({ ...rotation, ...invalid }));
             }

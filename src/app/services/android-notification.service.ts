@@ -24,6 +24,7 @@ type Permission = 'prompt' | 'prompt-with-rationale' | 'granted' | 'denied';
 type Listener = { remove(): Promise<void> };
 
 type Action = { actionId: string; notification?: { data?: { kind?: string; installationId?: unknown; eventId?: unknown; category?: unknown; path?: string } } };
+
 interface NativePush {
   checkPermissions(): Promise<{ receive: Permission }>;
   requestPermissions(): Promise<{ receive: Permission }>;
@@ -121,6 +122,7 @@ export class AndroidNotificationService {
       if (data.kind === ANDROID_CATEGORY_KIND && isNotificationCategory(data.category) && isAndroidCategoryPath(data.category, path)) {
         this.openNotification(data.installationId, () => path);
       }
+
       if (data.kind === ANDROID_ACTIVITY_SYNC_KIND) {
         if (data.eventId === undefined) this.openNotification(data.installationId, () => '/activities');
         else {
@@ -293,6 +295,7 @@ export class AndroidNotificationService {
     this.operation.set('enable');
     this.message.set('');
     let installation: Installation | undefined;
+
     try {
       const { receive } = await this.native!.push.requestPermissions();
       if (!this.current(owner, epoch)) return false;
@@ -307,6 +310,7 @@ export class AndroidNotificationService {
       await this.native!.push.createChannel({ id: ANDROID_PUSH_TEST_CHANNEL, name: 'Notification tests', importance: 4 });
 
       await this.ensureCategoryChannels();
+
       if (!this.current(owner, epoch)) return false;
       const token = await this.token();
       if (!this.current(owner, epoch) || !this.config.androidPushEnabled()) return false;
@@ -386,6 +390,7 @@ export class AndroidNotificationService {
       this.permission.set(permission);
       if (permission !== 'granted') return false;
       await this.ensureCategoryChannels();
+
       if (!this.current(owner, epoch)) return false;
       const saved = (await getDocFromServer(this.registration(installation))).data();
 
@@ -393,9 +398,11 @@ export class AndroidNotificationService {
         || !await this.enroll(owner, epoch, { installationId: installation.id, generation: saved.generation })) return false;
       this.categoryConsent.set(true);
       this.message.set('Notifications are enabled on this device.');
+
       return true;
     } catch {
       if (this.current(owner, epoch)) this.message.set('Could not enable notifications. Please try again.');
+
       return false;
     } finally {
       this.writeTask = undefined;

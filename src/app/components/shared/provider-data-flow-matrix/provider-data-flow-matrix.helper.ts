@@ -12,9 +12,11 @@ import { isRouteDeliverySyncRouteUIDAllowlisted } from '@shared/route-delivery-s
 import { getProviderDisplayName } from '@shared/provider-presentation';
 
 export type ProviderServiceSectionId = 'suunto' | 'garmin' | 'coros' | 'wahoo' | 'googleHealth';
+
 export type ProviderDataFlowToolId = 'routes' | 'auto-sync' | 'activity-sync';
 
 export type ProviderDataFlowActivityDestination = Exclude<ProviderServiceSectionId, 'garmin' | 'googleHealth'>;
+
 export type ProviderDataFlowRouteKind = 'activity' | 'route';
 export type ProviderDataFlowRouteState = 'available' | 'active' | 'attention';
 

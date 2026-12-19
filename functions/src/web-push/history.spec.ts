@@ -13,6 +13,7 @@ import * as consent from './history-consent';
 const mocks = vi.hoisted(() => ({ log: vi.fn() }));
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({}) }));
 vi.mock('firebase-functions/logger', () => ({ info: mocks.log, error: mocks.log }));
+
 vi.mock('./history-service', async original => ({ ...(await original<object>()), sendHistoryCompletion: vi.fn() }));
 vi.mock('web-push', async original => ({ default: { ...(await original<{ default: typeof webpush }>()).default, sendNotification: vi.fn().mockResolvedValue({}) } }));
 function event() {
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.spyOn(consent, 'automaticPushConfiguration').mockResolvedValue({ enabled: false, publicKey: '' });
   vi.mocked(sendHistoryCompletion).mockResolvedValue();
 });
+
 afterEach(() => { vi.restoreAllMocks(); });
 describe('history push event adapter', () => {
   it.each(['checkpoint', 'create', 'delete', 'already terminal', 'wrong id', 'Garmin'])('ignores %s without configuration or secret access', async kind => {
@@ -39,6 +41,7 @@ describe('history push event adapter', () => {
     if (kind === 'create') input.data.before.data = () => undefined as never;
     if (kind === 'delete') input.data.after.data = () => undefined as never;
     if (kind === 'already terminal') input.data.before.data = () => run;
+
     if (kind === 'wrong id') input.params.runId = 'wrong';
     if (kind === 'Garmin') run.serviceName = ServiceNames.GarminAPI;
     const secret = vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value');
