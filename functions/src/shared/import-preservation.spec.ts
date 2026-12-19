@@ -67,17 +67,26 @@ describe('shared import preservation', () => {
   const google = { serviceName: ServiceNames.GoogleHealthAPI, serviceUserID: 'account', serviceWorkoutID: '1', samples: { Distance: 10 } };
   const fit = { serviceName: ServiceNames.SuuntoApp, serviceUserName: 'suunto-account', serviceWorkoutID: 'workout' };
 
-  it.each([true, false])('keeps the existing verified copy when Google is incoming=%s', async incomingGoogle => {
+  it('keeps the existing verified FIT when Google is incoming', async () => {
     const a = activity();
     store('saved', a, { sourceIdentity: { version: 1, activityId: 'saved', startMs: +a.startDate, endMs: +a.endDate, importedType: a.type } });
-    state.parent = { originalFiles: [{ path: incomingGoogle ? 'users/owner/events/event/original.fit'
-      : 'users/owner/private-workouts/event/original.tcx' }] };
+    state.parent = { originalFiles: [{ path: 'users/owner/events/event/original.fit' }] };
+    state.provider = fit;
 
-    if (incomingGoogle) state.provider = fit;
-    else state.otherProviders[ServiceNames.GoogleHealthAPI] = google;
-    await expect(prepareImportedEventWrite('owner', event(), authorize, incomingGoogle ? google : fit))
+    await expect(prepareImportedEventWrite('owner', event(), authorize, google))
       .rejects.toMatchObject({ name: 'ProviderImportDuplicateError' });
-    await expect(prepareImportedEventWrite('owner', event([activity(0, 'Swimming')]), authorize, incomingGoogle ? google : fit))
+    await expect(prepareImportedEventWrite('owner', event([activity(0, 'Swimming')]), authorize, google))
+      .rejects.toBeInstanceOf(ActivityIdentityConflictError);
+    expect(state.commit).not.toHaveBeenCalled();
+  });
+
+  it('requires verifiable retained Google bytes even when the saved and incoming sports match', async () => {
+    const a = activity();
+    store('saved', a, { sourceIdentity: { version: 1, activityId: 'saved', startMs: +a.startDate, endMs: +a.endDate, importedType: a.type } });
+    state.parent = { originalFiles: [{ path: 'users/owner/private-workouts/event/original.tcx' }] };
+    state.otherProviders[ServiceNames.GoogleHealthAPI] = google;
+
+    await expect(prepareImportedEventWrite('owner', event(), authorize, fit))
       .rejects.toBeInstanceOf(ActivityIdentityConflictError);
     expect(state.commit).not.toHaveBeenCalled();
   });

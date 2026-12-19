@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type * as admin from 'firebase-admin';
-import { ServiceNames, type EventInterface } from '@sports-alliance/sports-lib';
+import * as admin from 'firebase-admin';
+import { ActivityTypes, ServiceNames, type EventInterface } from '@sports-alliance/sports-lib';
 import { getActivityCreatorNameCarryover } from '../../../shared/activity-creator-name';
 import { preserveEventTagsOnRewrite } from '../../../shared/event-tags';
 import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePayload } from '../../../shared/firestore-write-sanitizer';
@@ -13,6 +13,9 @@ import { isSameProviderRecording, providerRecordingService } from './provider-re
 import { retainedSourceReferences, retainedSourceRevision } from './retained-activity-source';
 import { isPrivateWorkout, privateWorkoutPrefix } from '../../../shared/private-workout';
 import { isExactRecordingCopy, isCrossProviderRunCopy, isGarminActivityCopy, ProviderImportDuplicateError } from './provider-import-duplicate';
+import { getContentAddressedOriginalPath } from './storage-file-save';
+import { InvalidGoogleRecording, parseGoogleRecording } from '../google-health/workout';
+import { MAX_ACTIVITY_UPLOAD_BYTES } from './activity-processing-config';
 import { prepareTrainingLoadMetadata } from '../training-load/training-load-metadata';
 import { EventWriteSkippedForDeletedEventError, type PreparedTrainingLoadWrite } from '../training-load/training-load-source-write';
 import type { TrainingLoadMetadata } from '../../../shared/training-load-policy';
@@ -20,6 +23,62 @@ import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscen
   type AscentCorrectedActivity } from '../../../shared/activity-ascent';
 
 const sampleCounts = z.record(z.string(), z.int().nonnegative());
+const missingStorageObject = z.object({ code: z.literal(404) });
+
+async function isRetainedGoogleCopy(prefix: string, original: ReturnType<typeof retainedSourceReferences>[number],
+  saved: ActivityIdentityLike, incoming: ActivityIdentityLike): Promise<boolean> {
+  if (!/^sources\/[0-9a-f]{64}\/original\.tcx$/.test(original.path.slice(prefix.length))
+    || original.generation !== undefined && !/^\d+$/.test(original.generation)) return false;
+
+  const bucket = admin.storage().bucket();
+
+  if (original.bucket && original.bucket !== bucket.name) return false;
+
+  // Staged Google imports have no generation. Verify their bytes against the retained path.
+  const chunks: Buffer[] = [];
+  let size = 0;
+
+  try {
+    const file = bucket.file(original.path, original.generation ? { generation: original.generation } : undefined);
+
+    for await (const chunk of file.createReadStream({ start: 0, end: MAX_ACTIVITY_UPLOAD_BYTES })) {
+      size += chunk.length;
+
+      if (size > MAX_ACTIVITY_UPLOAD_BYTES) return false;
+
+      chunks.push(Buffer.from(chunk));
+    }
+  } catch (error) {
+    if (missingStorageObject.safeParse(error).success) return false;
+
+    throw new Error('Could not read the retained Google TCX for copy verification.');
+  }
+
+  const bytes = Buffer.concat(chunks);
+
+  if (!bytes.length || getContentAddressedOriginalPath(prefix + 'original.tcx', bytes) !== original.path) return false;
+
+  try {
+    const recording = await parseGoogleRecording(bytes, original.googleHealthExerciseType);
+
+    if (!recording || !recording.originalTcxSport || recording.originalTcxSport === ActivityTypes.unknown
+      || recording.originalTcxSport !== incoming.type
+      || recording.event.getActivities().length !== 1) return false;
+
+    const [retained] = recording.event.getActivities();
+
+    const retainedIdentity = {
+      type: retained.type, startDate: retained.startDate, endDate: retained.endDate,
+      getStat: (type: string) => retained.getStat(type) ?? null,
+    };
+
+    return isExactRecordingCopy(saved, retainedIdentity) && isExactRecordingCopy(saved, incoming, retained.type);
+  } catch (error) {
+    if (error instanceof InvalidGoogleRecording) return false;
+
+    throw error;
+  }
+}
 
 export const IMPORTED_EVENT_EDIT_FIELDS = ['name', 'description', 'privacy', 'notes', 'rpe', 'feeling'] as const;
 
@@ -158,6 +217,7 @@ export async function prepareImportedEventWrite(
   authorize?: (db: admin.firestore.Firestore, transaction: admin.firestore.Transaction) => Promise<void>,
   providerMetadata?: Record<string, unknown>,
   conflictSource?: ProviderWorkoutConflictSource,
+  googleExactCopySport?: ActivityTypes,
 ): Promise<PreparedTrainingLoadWrite> {
   let prepared = false;
   let applyIdentities: () => void = () => undefined;
@@ -165,7 +225,7 @@ export async function prepareImportedEventWrite(
   const finish = await prepareTrainingLoadMetadata(uid, event, async (db, transaction) => {
     await authorize?.(db, transaction);
     if (!prepared) {
-      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource);
+      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource, googleExactCopySport);
       applyIdentities = result.apply;
       verifiedActivityIds = result.verifiedActivityIds;
     }
@@ -182,6 +242,7 @@ async function prepareImportedActivityIdentities(
   uid: string, event: EventInterface, db: admin.firestore.Firestore, transaction: admin.firestore.Transaction,
   providerMetadata: Record<string, unknown> | undefined,
   conflictSource: ProviderWorkoutConflictSource | undefined,
+  googleExactCopySport: ActivityTypes | undefined,
 ): Promise<ReturnType<typeof prepareActivitySourceBindings>> {
   const eventId = event.getID();
   if (!eventId) throw new Error('Import requires an event identity.');
@@ -226,27 +287,37 @@ async function prepareImportedActivityIdentities(
       if (!incoming.success || !saved.success || Object.entries(saved.data).some(([channel, count]) =>
         (incoming.data[channel] ?? 0) < count)) throw new ActivityIdentityConflictError();
     } else {
-      const privateCopy = privateSource && original?.path?.startsWith(privateWorkoutPrefix(uid, eventId)) && original.path.endsWith('.tcx');
+      const privatePrefix = privateWorkoutPrefix(uid, eventId);
+      const legacyOriginalPath = parent.data()?.originalFile?.path;
+
+      const privateOriginal = privateSource && original?.path?.startsWith(privatePrefix) && original.path.endsWith('.tcx')
+        && (legacyOriginalPath === undefined || legacyOriginalPath === original.path)
+        ? original : null;
 
       // SAFETY: Sports Lib uses void for a missing stat. The copy matcher treats absent values as inconclusive.
       const candidate = event.getActivities()[0] as ActivityIdentityLike;
 
       if (google !== privateSource && providerMetadata && isSameProviderRecording(providerMetadata, providerMetadata)
         && !firstImport && !provider?.exists && !metadata.data()?.sourceWritePending && !parent.data()?.benchmarkSourceWritePending
-        && !parent.data()?.isMerge && (canCheckCopy || privateCopy) && documents.length === 1 && event.getActivities().length === 1
-        && isExactRecordingCopy(savedActivityIdentity(documents[0]), candidate)) {
-        const candidates = privateCopy ? [ServiceNames.GoogleHealthAPI]
+        && !parent.data()?.isMerge && (google ? canCheckCopy : privateOriginal)
+        && documents.length === 1 && event.getActivities().length === 1) {
+        const saved = savedActivityIdentity(documents[0]);
+
+        const candidates = privateOriginal ? [ServiceNames.GoogleHealthAPI]
           : [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI];
 
-        const retained = (await Promise.all(candidates.map(async name => ({ name, doc: await readProvenance(name) }))))
-          .filter(source => source.doc.exists);
+        if (privateOriginal || isExactRecordingCopy(saved, candidate, googleExactCopySport)) {
+          const retained = (await Promise.all(candidates.map(async name => ({ name, doc: await readProvenance(name) }))))
+            .filter(source => source.doc.exists);
 
-        const source = retained[0];
-        const data = source?.doc.data();
+          const source = retained[0];
+          const data = source?.doc.data();
 
-        if (retained.length === 1 && isSameProviderRecording(data, { ...data, serviceName: source.name })
-          && (source.name !== ServiceNames.GarminAPI || String(data?.serviceActivityFileType).toLowerCase() === 'fit')) {
-          throw new ProviderImportDuplicateError(eventId);
+          if (retained.length === 1 && isSameProviderRecording(data, { ...data, serviceName: source.name })
+            && (source.name !== ServiceNames.GarminAPI || String(data?.serviceActivityFileType).toLowerCase() === 'fit')
+            && (!privateOriginal || await isRetainedGoogleCopy(privatePrefix, privateOriginal, saved, candidate))) {
+            throw new ProviderImportDuplicateError(eventId);
+          }
         }
       }
 

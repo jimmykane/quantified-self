@@ -1,0 +1,134 @@
+import { ActivityTypesHelper, type ActivityTypes } from '@sports-alliance/sports-lib';
+
+// Reviewed v4 Exercise.ExerciseType names only. A new Google name must not
+// silently acquire a sport just because another provider uses the same alias.
+const builtIn = new Set(`
+  AQUATHLON ARCHERY BACKCOUNTRY_SKIING BADMINTON BALLET BASEBALL BASKETBALL BIATHLON BIKING BMX
+  BOOTCAMP BOULDERING BOWLING BOXING CALISTHENICS CANOEING CANYONING CHEERLEADING CIRCUIT_TRAINING
+  CLIMBING CORE_TRAINING CRICKET CROSSFIT CURLING CYCLOCROSS DANCING DISC_GOLF DIVING DRIVING DUATHLON
+  ELLIPTICAL FIELD_HOCKEY FISHING FLOORBALL FREEDIVING FUTSAL GOLF GYMNASTICS HANDBALL HAND_CYCLING
+  HIIT HIKING HOCKEY HORSEBACK_RIDING HUNTING ICE_SKATING INDOOR_CLIMBING JUDO KAYAKING KICKBOXING
+  KITESURFING LACROSSE LES_MILLS_BODY_COMBAT LES_MILLS_THE_TRIP MIXED_MARTIAL_ARTS MOTOCROSS
+  MOTORCYCLE MOUNTAINEERING MULTISPORT NETBALL NORDIC_WALKING OBSTACLE_COURSE_RACING ORIENTEERING
+  PADEL PARAGLIDING PARKOUR PHYSICAL_THERAPY PILATES PLATFORM_TENNIS RACKET_SPORTS RACQUETBALL
+  ROCK_CLIMBING ROLLERBLADING ROLLER_SKIING ROWING RUCKING RUGBY RUNNING SAILING SCUBA_DIVING SHOOTING
+  SKATEBOARDING SKATING SKI_ERG SKYDIVING SNORKELING SNOWBOARDING SNOWMOBILING SNOWSHOEING SOCCER
+  SOFTBALL SPEARFISHING SPINNING SPLITBOARDING SQUASH STEP_TRAINING STRENGTH_TRAINING STRETCHING
+  SURFING SWIMMING SWIMMING_OPEN_WATER SWIM_RUN TABLE_TENNIS TAEKWONDO TENNIS TRACK_AND_FIELD
+  TRACK_CYCLING TRACK_RUN TRAIL_RUN TREADMILL TRIATHLON ULTIMATE_FRISBEE ULTRA_RUNNING VIA_FERRATA
+  VOLLEYBALL WAKEBOARDING WAKESURFING WALKING WATER_SKIING WATER_SPORT WATER_TUBING WHEELCHAIR
+  WHEELCHAIR_BASKETBALL WHEELCHAIR_TENNIS WHITEWATER_RAFTING WINDSURFING YOGA
+`.trim().split(/\s+/));
+
+// Google-specific aliases and broader families. Keep the original enum for replay.
+const googleCodes = {
+  'Aerobics': 'AEROBIC_WORKOUT STEP_AEROBICS',
+  'Alpine Skiing': 'DOWNHILL_SKI',
+  'American Football': 'FOOTBALL_AMERICAN',
+  'Aqua Fitness': 'AQUA_CYCLING WATER_AEROBICS',
+  'Archery': 'KYUDO',
+  'ATV': 'ATV_RIDING',
+  'Australian Football': 'FOOTBALL_AUSTRALIAN',
+  'Ballroom Dancing': 'BALLROOM_DANCE',
+  'Barre': 'BARRE3 BARRE_CLASS PURE_BARRE',
+  'Beach Volleyball': 'VOLLEYBALL_BEACH',
+  'Breathwork': 'PRANAYAMA',
+  'Calisthenics': 'BODY_WEIGHT',
+  'Canoeing': 'OUTRIGGER_CANOEING',
+  'Car Racing': 'RACE_CAR_DRIVING',
+  'Cardio Training': 'CARDIO_SCULPT CARDIO_WORKOUT',
+  'Chores': `
+    CLEANING COOKING GARDENING HOEING HOUSEHOLD_CHORES LAUNDRY MOWING_LAWN SHOVELING WEEDING YARD_WORK`,
+  'Climbing': 'DEEP_WATER_SOLOING DRY_TOOLING ICE_CLIMBING',
+  'Combat': `
+    AIKIDO CAPOEIRA CATCH_WRESTLING FENCING HEMA JIU_JITSU KARATE KENDO KRAV_MAGA KUNG_FU LETHWEI
+    MARTIAL_ARTS MUAY_THAI SAMBO SAVATE SUMO_WRESTLING WING_CHUN WRESTLING`,
+  'Crosscountry Skiing': 'CROSS_COUNTRY_SKI',
+  'Cycling': 'BIKEPACKING OUTDOOR_BIKE',
+  'Dancing': `
+    AFROBEATS BACHATA BELLY_DANCE BHANGRA BOLLYWOOD_DANCE BREAKDANCING CLOGGING CONTEMPORARY_DANCE
+    COUNTRY_TWO_STEP DANCEHALL_DANCE FLAMENCO HEELS_DANCE HIP_HOP HOUSE_DANCE KIZOMBA KRUMPING
+    LINE_DANCING LYRICAL_DANCE MERENGUE MUSICAL_THEATRE_DANCE POPPING_AND_LOCKING SHUFFLE_DANCE
+    SWING_DANCE TANGO TAP_DANCE VOGUING`,
+  'Diving': 'TECHNICAL_DIVING',
+  'E-Biking': 'ELECTRIC_BIKE',
+  'Fitness Boxing': 'RUMBLE_BOXING TITLE_BOXING_CLUB',
+  'Fitness Dancing': 'DANCE_CARDIO ZUMBA',
+  'Fitness Racing': 'HYROX',
+  'Frisbee': 'FRISBEE_PLAYING_GENERAL',
+  'Golf': 'DRIVING_RANGE',
+  'Gravel Cycling': 'GRAVEL_BIKING',
+  'Hiking': 'BACKPACKING',
+  'Indoor Cycling': 'ASSAULT_BIKE STATIONARY_BIKE',
+  'Indoor Rowing': 'ROWING_MACHINE ROW_HOUSE',
+  'Indoor Walking': 'TREADMILL_WALK',
+  'Jazz Dancing': 'JAZZ_DANCE',
+  'Jump Rope': 'JUMPING_ROPE',
+  'Kickboxing': 'CARDIO_KICKBOXING',
+  'Latin Dancing': 'LATIN_BALLROOM SALSA',
+  'Meditation': 'MEDITATE',
+  'Mind-Body Training': 'TAI_CHI',
+  'Mobility': 'MOBILITY_TRAINING',
+  'Modern Dancing': 'MODERN_DANCE',
+  'Motorsports': 'GO_KARTING',
+  'Mountain Biking': 'MOUNTAIN_BIKE',
+  'Paddling': 'DRAGON_BOATING PADDLEBOARDING SURFSKI',
+  'Pickleball': 'PICKELBALL',
+  'Pilates': 'CLUB_PILATES MAT_PILATES PILATES_REFORMER',
+  'Racket Sport': 'FRONTENIS RACKETLON WHEELCHAIR_RACKET_SPORTS',
+  'Running': 'INCLINE_RUN STROLLER_RUN',
+  'Skating': 'FIGURE_SKATING ROLLER_SKATING SPEED_SKATING',
+  'Sled Hockey': 'PARA_ICE_HOCKEY',
+  'Soccer': 'BLIND_FOOTBALL',
+  'Speed Walking': 'POWER_WALKING RACE_WALKING',
+  'Stair Stepper': 'STAIRCLIMBER',
+  'Strength Training': `
+    BATTLE_ROPES FUNCTIONAL_STRENGTH_TRAINING ISOMETRIC_TRAINING RESISTANCE_BANDS SANDBAG_TRAINING
+    SLED_PUSH TRX`,
+  'Swimming': 'SWIMMING_POOL SYNCHRONIZED_SWIMMING',
+  'Tabata': 'TABATA_WORKOUT',
+  'Team Sport': `
+    CAMOGIE DODGEBALL FLAG_FOOTBALL GAELIC_FOOTBALL GOALBALL HURLING KABADDI POLO SEPAK_TAKRAW SPIKEBALL
+    TCHOUKBALL WHEELCHAIR_RUGBY`,
+  'Trail Running': 'SKYRUNNING',
+  'Training': 'CROSS_TRAINING INTERVAL_WORKOUT PLYOMETRICS',
+  'Video Gaming': 'ESPORTS',
+  'Walking': 'DOG_WALKING INCLINE_WALK STROLLER_WALK WALK_WITH_WEIGHTS',
+  'Water Running': 'WATER_JOGGING',
+  'Water Sport': 'BODYBOARDING CANOE_POLO FOILING KNEEBOARDING SKIMBOARDING WATER_POLO WATER_VOLLEYBALL',
+  'Weight Training': 'FREE_WEIGHTS OLYMPIC_WEIGHTLIFTING POWERLIFTING WEIGHTLIFTING WEIGHT_MACHINES WEIGHTS',
+  'Wheelchair Racing': 'RACING_WHEELCHAIR',
+  'Winter Sport': 'BOBSLEIGH LUGE SKELETON SKIING SKIJORING SLEDDING SNOW_SPORT',
+  'Workout': 'EXERCISE_CLASS OUTDOOR_WORKOUT',
+  'Yoga': `
+    COREPOWER_YOGA Y7_STUDIO YOGA_ACRO YOGA_AERIAL YOGA_ASHTANGA YOGA_BIKRAM YOGA_HATHA YOGA_KUNDALINI
+    YOGA_POWER YOGA_RESTORATIVE YOGA_VINYASA YOGA_YIN`,
+} satisfies Partial<Record<`${ActivityTypes}`, string>>;
+
+const aliases = new Map(Object.entries(googleCodes).flatMap(([sport, codes]) =>
+  codes.trim().split(/\s+/).map(code => [code, sport] as const)));
+
+// Never replace a specific, conflicting sport or coerce all legs to the same type.
+const refinements = new Map<string, readonly string[]>([
+  ['Running', ['Trail Running', 'Track Running', 'Ultra Running', 'Treadmill']],
+  ['Cycling', ['Mountain Biking', 'Gravel Cycling', 'Indoor Cycling', 'E-Biking', 'Track Cycling', 'Cyclocross', 'BMX']],
+  ['Walking', ['Indoor Walking', 'Nordic Walking', 'Speed Walking']],
+  ['Swimming', ['Open Water Swimming']],
+  ['Rowing', ['Indoor Rowing']],
+]);
+
+export function googleHealthSport(exerciseType: string, tcxSport: string | null): ActivityTypes | null {
+  const name = builtIn.has(exerciseType) ? exerciseType : aliases.get(exerciseType);
+
+  if (!name) return null;
+  const target = ActivityTypesHelper.resolveActivityType(name);
+
+  if (!target) return null;
+
+  const original = tcxSport?.trim();
+
+  if (!original || /^(other|unknown( sport)?|generic)$/i.test(original)) return target;
+  const current = ActivityTypesHelper.resolveActivityType(original);
+
+  return current && refinements.get(current)?.includes(target) ? target : null;
+}

@@ -16,11 +16,11 @@ function finiteStat(activity: ActivityIdentityLike, type: string): number | null
 }
 
 /** A TCX copy must match the complete recorded interval, sport and both measured totals. */
-export function isExactRecordingCopy(saved: ActivityIdentityLike, incoming: ActivityIdentityLike): boolean {
+export function isExactRecordingCopy(saved: ActivityIdentityLike, incoming: ActivityIdentityLike, incomingSport = incoming.type): boolean {
   const source = readActivitySourceIdentity(saved.sourceIdentity, saved.getID?.());
   const interval = getActivitySourceWindow(incoming);
 
-  return !!source && !!interval && source.importedType === incoming.type
+  return !!source && !!interval && source.importedType === incomingSport
     && interval.startMs === source.startMs && interval.endMs === source.endMs && source.endMs > source.startMs
     && ['Duration', 'Distance'].every(stat => {
       const value = finiteStat(saved, stat);

@@ -23,10 +23,13 @@ import {
     DataWeight,
     EventInterface,
     EventUtilities,
+    ServiceNames,
 } from '@sports-alliance/sports-lib';
 import { FirestoreEventJSON, OriginalFileMetaData } from '../../../shared/app-event.interface';
 import { FirestoreAdapter, LogAdapter, EventWriter } from '../shared/event-writer';
 import { generateActivityIDFromSourceKey } from '../shared/id-generator';
+import { privateWorkoutPrefix } from '../../../shared/private-workout';
+import { googleExerciseTypeSchema } from '../google-health/constants';
 import { retainedSourceRevision } from '../shared/retained-activity-source';
 import { ACTIVITY_IDENTITY_CONFLICT_MESSAGE, ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
 import { EVENT_PROCESSING_ENTITY, ProcessingMetaData } from '../shared/processing-metadata.interface';
@@ -52,7 +55,7 @@ import {
     getUserDeletionGuardStateInTransaction,
     UserDeletionGuardReadError,
 } from '../shared/user-deletion-guard';
-import { parseActivityFilePayload } from '../shared/activity-file-parser';
+import { parseOriginalActivityFile } from '../shared/activity-file-parser';
 import { getEventTags } from '../../../shared/event-tags';
 import {
     ActivityIdentityLike,
@@ -295,13 +298,7 @@ export interface ReparseStatusWrite {
     terminalFailureAt?: unknown;
 }
 
-export interface SourceFileMeta {
-    generation?: string;
-    path: string;
-    bucket?: string;
-    startDate?: Date;
-    originalFilename?: string;
-}
+export type SourceFileMeta = Omit<OriginalFileMetaData, 'startDate'> & { startDate?: Date };
 
 export interface ParseFromSourceResult {
     finalEvent: EventInterface;
@@ -752,23 +749,48 @@ export async function hasPaidOrGraceAccess(uid: string): Promise<boolean> {
     return false;
 }
 
-export function extractSourceFiles(eventDoc: FirestoreEventJSON | Record<string, unknown>): SourceFileMeta[] {
-    const eventAny = eventDoc as any;
-    const files: OriginalFileMetaData[] = Array.isArray(eventAny.originalFiles) && eventAny.originalFiles.length > 0
-        ? eventAny.originalFiles
-        : eventAny.originalFile
-            ? [eventAny.originalFile]
-            : [];
+function originalFileReferences(event: FirestoreEventJSON): OriginalFileMetaData[] {
+    if (Array.isArray(event.originalFiles) && event.originalFiles.length) return event.originalFiles;
 
-    return files
+    return event.originalFile ? [event.originalFile] : [];
+}
+
+export function extractSourceFiles(eventDoc: FirestoreEventJSON | Record<string, unknown>): SourceFileMeta[] {
+    return originalFileReferences(eventDoc)
         .filter(file => !!file?.path)
-        .map(file => ({
-            path: file.path,
-            bucket: file.bucket,
-            ...(file.generation ? { generation: file.generation } : {}),
-            startDate: toDateOrUndefined(file.startDate),
-            originalFilename: file.originalFilename,
-        }));
+        .map(file => {
+            const source: SourceFileMeta = {
+                path: file.path,
+                bucket: file.bucket,
+                startDate: toDateOrUndefined(file.startDate),
+                originalFilename: file.originalFilename,
+            };
+
+            if (file.generation) source.generation = file.generation;
+
+            if (file.googleHealthExerciseType) source.googleHealthExerciseType = file.googleHealthExerciseType;
+
+            return source;
+        });
+}
+
+/** Older private TCX references predate the exercise code. Repair both references
+ * during the normal guarded write, leaving the original revision for the race check. */
+async function restoreGoogleExerciseType(uid: string, eventId: string, event: FirestoreEventJSON) {
+    const files = originalFileReferences(event);
+    const file = files.length === 1 ? files[0] : undefined;
+
+    if (!file?.path?.startsWith(privateWorkoutPrefix(uid, eventId)) || !file.path.endsWith('.tcx')
+        || file.googleHealthExerciseType) return event;
+    const db = admin.firestore();
+    const ref = db.doc(`users/${uid}/events/${eventId}/metaData/${ServiceNames.GoogleHealthAPI}`);
+    const [metadata] = await db.getAll(ref, { fieldMask: ['exerciseType'] });
+    const exerciseType = googleExerciseTypeSchema.safeParse(metadata.get('exerciseType')).data;
+
+    if (!exerciseType) return event;
+    const source = { ...file, googleHealthExerciseType: exerciseType };
+
+    return { ...event, originalFile: source, originalFiles: [source] };
 }
 
 function assertReparseRuntimeBudget(budget: ReparseRuntimeBudget | undefined, stage: string): void {
@@ -860,7 +882,7 @@ export async function parseFromOriginalFilesStrict(
             inspectedSources.push(inspected);
             let parsedEvent: EventInterface;
             try {
-                parsedEvent = await parseActivityFilePayload(fileBytes, sourceFile.path);
+                parsedEvent = await parseOriginalActivityFile(fileBytes, sourceFile);
             } catch (error) {
                 const kind = await classifyRejectedActivitySource(fileBytes, sourceFile.path, error);
                 if (!kind) throw error;
@@ -2016,7 +2038,8 @@ export async function reparseEventFromOriginalFiles(
             mode,
             targetSportsLibVersion,
         });
-        const sourceFiles = extractSourceFiles(eventAndActivities.eventData);
+        const sourceEvent = await restoreGoogleExerciseType(uid, eventId, eventAndActivities.eventData);
+        const sourceFiles = extractSourceFiles(sourceEvent);
         logReparseStageCompleted(uid, eventId, stage, extractSourceFilesStartedAtMs, {
             mode,
             targetSportsLibVersion,
@@ -2074,7 +2097,7 @@ export async function reparseEventFromOriginalFiles(
         assertReparseRuntimeBudget({ deadlineMs: options?.deadlineMs, uid, eventId }, 'transform_event');
 
         const autoHealResult = applyAutoHealedSourceBucketMetadata(
-            eventAndActivities.eventData,
+            sourceEvent,
             parseResult.resolvedSourceBuckets,
         );
         if (autoHealResult.healedEntries > 0) {

@@ -3,7 +3,11 @@
 ## Private Google Health TCX recordings
 
 Both packages use Sports Lib 23.14.0. Keep the reparse target unchanged. This pilot requires no historical reparse.
-Pass the full private source path to the shared parser so it preserves the recorded sport without GPS.
+Pass the complete private file reference to the shared parser. It uses `googleHealthExerciseType` for the
+[same sport decision as the initial import](../../../docs/google-health-validation.md#sport-classification).
+On a requested reprocess of a single older private TCX without the code, QS reads only `exerciseType` from the
+event's Google Health metadata. A valid code is saved on both references in the guarded event write. If absent,
+the file keeps its TCX classification. No new export is needed. The stored bytes must stay unchanged.
 Verify that owner-only file references, private markers and edits survive reconstruction. Ordinary TCX files keep their existing defaults.
 
 ## Sports Lib 23.13.0 and TCX imports

@@ -1,5 +1,5 @@
 import { createParsingOptions } from '../../../shared/parsing-options';
-import { EventImporterTCX } from '@sports-alliance/sports-lib';
+import { ActivityTypes, ActivityTypesHelper, EventImporterTCX } from '@sports-alliance/sports-lib';
 import { prepareGoogleHealthTcx } from '../../../shared/tcx-import';
 import { XmlDOMParser } from '../shared/xml-parser';
 import { GoogleHealthError } from './client';
@@ -11,11 +11,20 @@ export class InvalidGoogleRecording extends Error {
 }
 
 /** Count usable retained samples. A lap summary or elapsed time alone is not a recording. */
-export async function parseGoogleRecording(bytes: Buffer) {
+export async function parseGoogleRecording(bytes: Buffer, exerciseType?: string) {
   let document: Document;
+  let originalTcxSport: ActivityTypes | undefined;
 
   try {
-    document = prepareGoogleHealthTcx(new XmlDOMParser().parseFromString(bytes.toString('utf8')));
+    document = new XmlDOMParser().parseFromString(bytes.toString('utf8'));
+    const activities = document.getElementsByTagNameNS('*', 'Activity');
+
+    if (activities.length === 1) {
+      // Use the TCX importer's sport lookup before Google refines the DOM for metrics.
+      originalTcxSport = ActivityTypesHelper.resolveActivityType(activities.item(0)?.getAttribute('Sport')) ?? ActivityTypes.unknown;
+    }
+
+    prepareGoogleHealthTcx(document, exerciseType);
   } catch {
     throw new InvalidGoogleRecording();
   }
@@ -63,14 +72,14 @@ export async function parseGoogleRecording(bytes: Buffer) {
     }
   }
 
-  return Object.keys(samples).length ? { bytes, event, samples } : null;
+  return Object.keys(samples).length ? { bytes, event, samples, originalTcxSport } : null;
 }
 
-export async function downloadGoogleRecording(hasGps: boolean | undefined, download: (partial: boolean) => Promise<Buffer>) {
+export async function downloadGoogleRecording(hasGps: boolean | undefined, download: (partial: boolean) => Promise<Buffer>, exerciseType?: string) {
   // For known non-GPS workouts ask Google to include samples without positions on the first request.
   if (hasGps !== false) {
     try {
-      const recording = await parseGoogleRecording(await download(false));
+      const recording = await parseGoogleRecording(await download(false), exerciseType);
 
       if (recording) return recording;
     } catch (error) {
@@ -78,5 +87,5 @@ export async function downloadGoogleRecording(hasGps: boolean | undefined, downl
     }
   }
 
-  return parseGoogleRecording(await download(true));
+  return parseGoogleRecording(await download(true), exerciseType);
 }

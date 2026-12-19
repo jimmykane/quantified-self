@@ -4,7 +4,7 @@ import { GoogleHealthAPIEventMetaData, ServiceNames } from '@sports-alliance/spo
 import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
 import { currentHistoryExecution } from '../connection-history/context';
 import { HistoryLifecycleChangedError } from '../connection-history/execution';
-import { resolveProviderImportEventID } from '../queue/provider-event-id';
+import { resolveProviderImportTarget } from '../queue/provider-event-id';
 import type { GoogleHealthWorkoutQueueItem } from '../queue/queue-item.interface';
 import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
 import { deferWorkoutQueueItemForTokenRefreshContention } from '../queue/token-refresh-contention';
@@ -14,10 +14,10 @@ import { ProviderImportDuplicateError } from '../shared/provider-import-duplicat
 import { TerminalServiceAuthError, TokenRefreshInProgressError } from '../tokens';
 import { setEvent, UsageLimitExceededError } from '../utils';
 import { GoogleHealthError } from './client';
-import { GOOGLE_HEALTH_WORKOUT_QUEUE } from './constants';
+import { GOOGLE_HEALTH_WORKOUT_QUEUE, googleExerciseTypeSchema } from './constants';
 import { googleWorkoutKey } from './history';
 import { withGoogleHealthClient } from './request';
-import { downloadGoogleRecording, InvalidGoogleRecording } from './workout';
+import { downloadGoogleRecording, InvalidGoogleRecording, parseGoogleRecording } from './workout';
 
 const serviceName = ServiceNames.GoogleHealthAPI;
 const LEASE_MS = 10 * 60_000;
@@ -69,29 +69,38 @@ export async function processGoogleHealthWorkout(item: GoogleHealthWorkoutQueueI
   };
 
   try {
+    const listedType = googleExerciseTypeSchema.safeParse(item.exerciseType).data;
+
     const recording = await downloadGoogleRecording(item.hasGps,
-      partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)));
+      partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)), listedType);
 
     if (!recording) return markQueueItemSkipped(item, undefined, 'google_summary_only');
-    const { event, bytes, samples } = recording;
 
-    const eventID = await resolveProviderImportEventID({
-      userID, startDate: event.startDate, serviceName, providerEventID: workoutID, providerEventIDField: 'serviceWorkoutID',
+    const { eventID, matchedMetadata } = await resolveProviderImportTarget({
+      userID, startDate: recording.event.startDate, serviceName, providerEventID: workoutID, providerEventIDField: 'serviceWorkoutID',
       providerEventSecondaryID: googleHealthAccountKey, providerEventSecondaryIDField: 'serviceUserID',
       assertWriteAuthorizationInTransaction,
     });
 
+    // A repeat listing may omit the code. Only then replay the same bytes with the
+    // verified previous code so derived metrics and the saved sport stay in sync.
+    const exerciseType = listedType ?? googleExerciseTypeSchema.safeParse(matchedMetadata?.exerciseType).data;
+    const classified = exerciseType && !listedType ? await parseGoogleRecording(recording.bytes, exerciseType) : recording;
+
+    if (!classified || +classified.event.startDate !== +recording.event.startDate) throw new InvalidGoogleRecording();
+    const { event, bytes, samples, originalTcxSport } = classified;
     const source = new GoogleHealthAPIEventMetaData(workoutID, googleHealthAccountKey, new Date());
     const details: Pick<GoogleHealthWorkoutQueueItem, 'sourcePlatform' | 'exerciseType'> = {};
 
-    if (item.exerciseType) details.exerciseType = item.exerciseType;
+    if (exerciseType) details.exerciseType = exerciseType;
 
     if (item.sourcePlatform) details.sourcePlatform = item.sourcePlatform;
 
     const metadata = { serviceName, toJSON: () => ({ ...source.toJSON(), samples, ...details }) };
     await setEvent(userID, eventID, event, metadata,
-      { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true },
-      undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction });
+      { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true, googleHealthExerciseType: exerciseType },
+      undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction,
+        googleExactCopySport: originalTcxSport });
 
     return updateToProcessed(item, undefined, { resultStatus: 'success' });
   } catch (error) {
