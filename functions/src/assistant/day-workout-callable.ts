@@ -157,6 +157,7 @@ export async function generateDayWorkoutSuggestion(request: GenerateDayWorkoutRe
   const repeat = TRAINING_RECIPE_WITH_POOL_SCHEMA.shape.nodes.element.options[1].extend({
     steps: z.array(step).min(1).max(WORKOUT_STRUCTURE_MAX_NODES),
   });
+
   const recipe = z.strictObject({
     ...(controls.target === 'garmin-power-zone' ? {
       version: TRAINING_RECIPE_WITH_POOL_SCHEMA.shape.version, sport: TRAINING_RECIPE_WITH_POOL_SCHEMA.shape.sport,
@@ -181,6 +182,7 @@ export async function generateDayWorkoutSuggestion(request: GenerateDayWorkoutRe
       maximumTotalSeconds: budgetSeconds,
       guidance: 'Sum every step, including warm-up and cooldown. Multiply each repeat block’s full duration by its count. The sum must fit the cap. A shorter session is valid. For recovery, endurance, or suggest, prefer a few standalone timed steps for a short budget unless intervals are appropriate.',
     } : undefined;
+
   let modelResponded = false;
   const observeResponse: ModelMiddleware = async (input, next) => {
     const result = await next(input);
@@ -251,6 +253,7 @@ export async function generateValidatedDayWorkout(request: GenerateDayWorkoutReq
       await assertActive();
       const validated = validateDayWorkoutSuggestion(generated, request.controls, evidence.previousStrength, evidence.references);
       const candidate = explainAutomaticDuration(validated, request, evidence.evidence);
+
       if (providerFallback?.kind === 'workout' && candidate.kind === 'rest') {
         throw new DayWorkoutSuggestionValidationError('Provider formatting cannot replace a valid workout with rest.');
       }

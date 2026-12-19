@@ -81,12 +81,22 @@ function changedLines(base, file, original) {
     '--unified=0', '--inter-hunk-context=0', base, '--', original, file);
 
   const ranges = [];
+  const spacingRanges = [];
 
   for (const [, start, count = '1'] of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
-    if (count !== '0') ranges.push([Number(start), Number(start) + Number(count) - 1]);
+    const from = Number(start);
+
+    if (count === '0') {
+      // A deleted blank line leaves the following statement outside added-line ranges.
+      spacingRanges.push([from + 1, from + 1]);
+    } else {
+      const to = from + Number(count) - 1;
+      ranges.push([from, to]);
+      spacingRanges.push([from, to + 1]);
+    }
   }
 
-  return ranges;
+  return { ranges, spacingRanges };
 }
 
 function relevantDiagnostics(diagnostics, base, modified) {
@@ -97,18 +107,20 @@ function relevantDiagnostics(diagnostics, base, modified) {
 
     if (!changes.has(filename)) {
       changes.set(filename, {
-        ranges: changedLines(base, filename, modified.get(filename)),
+        ...changedLines(base, filename, modified.get(filename)),
         source: readFileSync(filename),
       });
     }
 
-    const { ranges, source } = changes.get(filename);
+    const { ranges, spacingRanges, source } = changes.get(filename);
 
     return labels.some(({ span: { line, offset, length } }) => {
-      // Spacing rules label the entire following statement, sometimes a whole function.
-      const last = code === 'anti-slop(require-readable-spacing)'
-        ? line
-        : line + source.subarray(offset, offset + length).toString().split('\n').length - 1;
+      if (code === 'anti-slop(require-readable-spacing)') {
+        // Check the boundary before the statement, not its potentially unchanged body.
+        return spacingRanges.some(([from, to]) => line >= from && line <= to);
+      }
+
+      const last = line + source.subarray(offset, offset + length).toString().split('\n').length - 1;
 
       return ranges.some(([from, to]) => line <= to && last >= from);
     });

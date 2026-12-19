@@ -69,8 +69,10 @@ changes and run `npm run test:workflows` before merging. No installer step is ne
 - New JavaScript and TypeScript files get a full check across the app, Functions, shared code,
   tools, tests, scripts and root configuration. Local checks include non-ignored untracked files.
 - For existing files, the runner checks the complete file and reports errors overlapping added
-  or edited lines. Spacing checks use the start of the statement. Git-detected renames retain
-  their history. Syntax and tool failures still block CI.
+  or edited lines. Spacing checks also cover the statement immediately following a changed or
+  deleted range, so inserting a block or removing a blank line cannot hide a new spacing error
+  on an unchanged statement. They use the statement's start rather than its entire body.
+  Git-detected renames retain their history. Syntax and tool failures still block CI.
 - The [developer portal](developer-portal.md#local-verification) and its regression tests always
   get a full check. The bundled ECharts build and agent assets are excluded from lint inputs.
 

@@ -194,6 +194,7 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
             preparedUpload.extension,
             originalFilename,
           );
+
           this.logger.log('[UploadActivitiesComponent] Uploaded event', uploadResult.eventId);
           resolve({ eventId: uploadResult.eventId });
           void this.calculateRemainingUploads().catch(error => {
