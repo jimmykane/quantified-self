@@ -280,7 +280,7 @@ describe('ServicesGoogleHealthComponent', () => {
     fixture.detectChanges();
     const status = fixture.nativeElement.querySelector('app-service-connection-status');
     expect(status.automaticImports).toBe(true);
-    expect(status.textContent).toContain('your edits');
+    expect(status.textContent).toContain('can remove the matching QS copy and your edits');
     expect(status.querySelector('button').textContent.trim()).toBe('Disconnect');
     expect(status.querySelector('app-connection-history-option')).toBeNull();
   });
@@ -297,8 +297,9 @@ describe('ServicesGoogleHealthComponent', () => {
 
     if (connectionState !== 'connected') expect(status.textContent).toContain('automatically');
 
-    expect(status.textContent).toContain('your edits');
-    expect(status.textContent).toContain('other providers');
+    expect(status.textContent).toContain('can remove the matching QS copy and your edits if Google Health is its only source');
+    expect(status.textContent).toContain('Recordings from other providers stay in QS');
+    expect(status.textContent).toContain('Check QS afterward and delete any remaining Google Health copy there if needed');
     expect(status.textContent).not.toContain('Automatic imports are off');
   });
 

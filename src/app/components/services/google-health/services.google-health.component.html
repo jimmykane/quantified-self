@@ -47,8 +47,9 @@
               @if (!connected) {
                 <strong>New workouts import automatically after you {{ isReconnectRequired ? 'reconnect' : 'connect' }}.</strong>
               }
-              Deleting a workout in Google Health also removes it and your edits from QS if Google Health is its only source.
+              Deleting a workout in Google Health can remove the matching QS copy and your edits if Google Health is its only source.
               Recordings from other providers stay in QS.
+              Check QS afterward and delete any remaining Google Health copy there if needed.
             </div>
           } @else {
             <div>
