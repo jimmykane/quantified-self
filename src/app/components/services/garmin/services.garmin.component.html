@@ -241,6 +241,7 @@
       } @else {
       <app-history-import-form [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
         [missingPermissions]="missingPermissions" [isLoadingParent]="isHistoryImportLoading"
+        (reviewGarminPermissions)="reviewAccount.emit(serviceName)"
         [providerConnected]="true"
         (importInitiated)="onHistoryImportInitiated()"></app-history-import-form>
       }

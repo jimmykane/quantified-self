@@ -1056,17 +1056,34 @@ describe('ServicesComponent', () => {
         }
     });
 
-    it('clears a stale panel URL on account switch so the next owner can open the same provider', () => {
+    it.each([false, true])('clears the panel URL before a new owner selects the same provider (temporary sign-out: %s)', async signedOut => {
         const params = convertToParamMap({ serviceName: ServiceNames.GarminAPI });
         mockActivatedRoute.snapshot.queryParamMap = params;
         mockActivatedRoute.queryParamMap = of(params);
         component.user = new User('owner');
         fixture.detectChanges();
         expect(component.panelOpen).toBe(true);
-        component.processUser(new User('new-owner'), true);
+
+        if (signedOut) mockAuthService.user$.next(null);
+
+        mockAuthService.user$.next(new User('new-owner'));
         expect(component.panelOpen).toBe(false);
-        expect(mockRouter.navigate).toHaveBeenCalledWith(['/services'], { replaceUrl: true });
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith(['/services'], { replaceUrl: true });
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
+        await component.selectService('garmin', true);
+        expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+            queryParams: { serviceName: ServiceNames.GarminAPI },
+            state: { connectionsDirectoryOwner: 'new-owner' },
+        }));
+    });
+
+    it.each([{setup: 'sync'}, {reconnect: '1'}, {code: 'demo', state: 'test'}])('preserves a %j URL through temporary sign-out', extra => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({serviceName: ServiceNames.GarminAPI, ...extra}));
+        component.user = new User('owner');
+        fixture.detectChanges();
+        mockAuthService.user$.next(null);
+        mockAuthService.user$.next(new User('new-owner'));
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
     it('offers history review for a failed Google Health import without offering provider sync', () => {
@@ -1204,6 +1221,36 @@ describe('ServicesComponent', () => {
         expect(component.panelPage).toBeNull();
         expect(mockDialog.open).not.toHaveBeenCalled();
         expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the Garmin import form through browser Back from permissions and removes it when leaving history', () => {
+        const state = vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        const serviceName = ServiceNames.GarminAPI;
+        const history = convertToParamMap({serviceName, panel: 'history'});
+        const routes = new BehaviorSubject(history);
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('garmin', {state: 'connected'});
+        fixture.detectChanges();
+        const form = fixture.nativeElement.querySelectorAll('app-services-garmin')[1];
+        expect(form.activeProviderTool).toBe('history');
+        component.reviewAccount(serviceName);
+        state.mockReturnValue(mockRouter.navigate.mock.calls[0][1].state);
+        routes.next(convertToParamMap({serviceName, panel: 'account'}));
+        fixture.detectChanges();
+        expect(form.closest('[hidden]')).toBeTruthy();
+        expect(component.panelBackLabel).toBe('Import history');
+
+        // popstate precedes the router's updated query parameters.
+        state.mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        fixture.detectChanges();
+        routes.next(history);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('app-services-garmin')[1]).toBe(form);
+        expect(form.closest('[hidden]')).toBeNull();
+        routes.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(form.isConnected).toBe(false);
     });
 
     it('returns from a reconnect review only for the current owner and leaves OAuth callbacks alone', () => {

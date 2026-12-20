@@ -86,6 +86,35 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     await evaluate('document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))))');
   }
 
+  const garminMeta = db.doc('users/' + uid + '/meta/Garmin API');
+  const account = { providerUserId: 'demo-provider', permissions: ['ACTIVITY_EXPORT', 'HISTORICAL_DATA_EXPORT'] };
+  const withoutActivity = { ...account, permissions: ['HEALTH_EXPORT', 'HISTORICAL_DATA_EXPORT'] };
+  const form = tools + 'app-history-import-form ';
+  const sleepTab = form + 'nav[aria-label="History data"] button:last-child';
+  const review = form + '.review-garmin-permissions';
+
+  await checkWidth(390);
+
+  for (const sleep of [false, true]) {
+    await garminMeta.update({ connectionAccounts: [sleep ? account : withoutActivity] });
+    await click(garmin + ' .history button', 'review Garmin history permissions');
+    await checkPanelPage('Import history');
+
+    if (sleep) await click(sleepTab, 'check sleep access');
+
+    await awaitUi(visibleText(review, 'Review Garmin permissions'), 'actionable history warning');
+    const blocked = form + (sleep ? '.sleep-backfill-button' : '.panel-import-action button');
+    assert.equal(await evaluate(`document.querySelector('${blocked}').disabled`), true);
+    await click(review, 'review missing Garmin permissions');
+    await checkPanelPage('Account & permissions');
+    await awaitUi(visibleText(tools + 'app-services-garmin', 'Manage in Garmin'), 'permission management without starting OAuth');
+    await click(panel + ' button[aria-label="Back to Import history"]', 'return to blocked import');
+    await checkPanelPage('Import history');
+    await awaitUi(visibleText(review, 'Review Garmin permissions'), 'restored history warning');
+    assert.equal(await evaluate(`!!document.querySelector('${form}.sleep-backfill-section')`), sleep, 'restore the selected history tab');
+    await closeTool();
+  }
+
   const directoryIndex = (await send('Page.getNavigationHistory')).currentIndex;
 
   for (const width of [1440, 820, 390, 320]) {

@@ -343,9 +343,13 @@
           } @else {
             @let page = activeSection === section && (hasProAccess || panelPage?.tool === 'account') ? panelPage : null;
             @let history = user?.uid && historyImportProgress.owner()?.uid === user.uid && latestHistory()[section];
-            @if (page && page.tool !== 'account' && (serviceConnectionState[section] || (page.tool === 'history' && history))) {
-              <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: section, tool: page.tool,
-                destination: page.activitySyncDestination || null, inPanel: true }" />
+            @let keepHistory = page?.tool === 'account' && hasProAccess && reviewingGarminHistory;
+            @let tool = keepHistory ? 'history' : page?.tool;
+            @if (tool && tool !== 'account' && (serviceConnectionState[section] || (tool === 'history' && history))) {
+              <div [hidden]="keepHistory">
+                <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: section, tool,
+                  destination: page?.activitySyncDestination || null, inPanel: true }" />
+              </div>
             }
             <div [hidden]="!!page">
               @if (serviceConnectionState[section] && !showAccountRecovery) {

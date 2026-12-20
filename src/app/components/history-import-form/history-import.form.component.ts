@@ -93,6 +93,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     this.hapticsService.selection();
   }
   @Output() importInitiated = new EventEmitter<void>();
+  @Output() reviewGarminPermissions = new EventEmitter<void>();
 
 
   public formGroup: UntypedFormGroup;

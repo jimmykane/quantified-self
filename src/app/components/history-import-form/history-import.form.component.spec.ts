@@ -1937,6 +1937,32 @@ describe('HistoryImportFormComponent', () => {
         );
     });
 
+    it.each([
+        { sleep: false, missing: 'ACTIVITY_EXPORT' },
+        { sleep: true, missing: 'HEALTH_EXPORT' },
+    ])('offers a non-submitting permission review in the Garmin panel for $missing', async ({ sleep, missing }) => {
+        await fixture.whenStable();
+        fixture.componentRef.setInput('serviceName', ServiceNames.GarminAPI);
+        fixture.componentRef.setInput('userMetaForService', {});
+        fixture.componentRef.setInput('providerConnected', true);
+        fixture.componentRef.setInput('missingPermissions', [missing]);
+        fixture.componentRef.setInput('inPanel', true);
+        fixture.detectChanges();
+        component.selectSleep(sleep);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const button = () => fixture.nativeElement.querySelector('.review-garmin-permissions');
+        expect(button()?.type).toBe('button');
+        const reviewed = vi.fn();
+        component.reviewGarminPermissions.subscribe(reviewed);
+        button().click();
+        expect(reviewed).toHaveBeenCalledOnce();
+        expect(sleep ? component.canSubmitSleepBackfill : component.formGroup.enabled).toBe(false);
+        fixture.componentRef.setInput('inPanel', false);
+        fixture.detectChanges();
+        expect(button()).toBeNull();
+    });
+
     it('should disable Garmin sleep backfill when health permissions are missing', async () => {
         await fixture.whenStable();
         component.serviceName = ServiceNames.GarminAPI;

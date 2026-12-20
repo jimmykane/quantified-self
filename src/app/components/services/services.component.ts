@@ -592,6 +592,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private settingsScroll = 0;
   private settingsOpener: HTMLElement | null = null;
   public panelPage: ServiceToolLaunch | null = null;
+  public reviewingGarminHistory = false;
   public readonly panelLabels: Record<ServiceToolId, { title: string; hint: string }> = {
     account: { title: 'Account & permissions', hint: '' },
     history: { title: 'Import history', hint: 'Choose dates and data' },
@@ -661,6 +662,11 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
   private changePanelPage(page: ServiceToolLaunch | null): void {
     const previous = this.panelPage;
+
+    // Browser Back updates history.state before the route. Keep the form mounted
+    // through that transition so the selected tab and dates survive the review.
+    this.reviewingGarminHistory = this.activeSection === 'garmin' && previous?.tool === 'history'
+      && page?.tool === 'account' && !this.showAccountRecovery;
     this.panelPage = page;
 
     if (!page && !previous) return;
@@ -895,12 +901,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.serviceToolsDialogRef?.close();
       this.directoryStatuses = {};
       this.settingsOpener = null;
+      this.reviewingGarminHistory = false;
       this.panelPage = null;
       this.panelOpener = null;
 
       // Closing a panel but keeping its exact URL makes Angular ignore the
       // next owner's click on the same row. Leave setup and callback URLs alone.
-      if (user?.uid && this.panelOpen && this.setupParams.has('serviceName')
+      if (this.panelOpen && this.setupParams.has('serviceName')
         && this.setupParams.keys.every(key => ['serviceName', 'panel', 'destination'].includes(key))) {
         void this.router.navigate(['/services'], { replaceUrl: true });
       }

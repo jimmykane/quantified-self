@@ -15,6 +15,12 @@
   <ng-container *ngTemplateOutlet="sleep" />
 }
 
+<ng-template #permissionReview>
+  <button mat-button type="button" class="review-garmin-permissions" (click)="reviewGarminPermissions.emit()">
+    Review Garmin permissions
+  </button>
+</ng-template>
+
 <ng-template #activities>
 @if (isSubmitting) {
 <div class="status-container" role="status" aria-live="polite">
@@ -142,9 +148,12 @@
     <mat-icon>warning</mat-icon>
     <div class="qs-warning-content">
       <strong>Missing Permissions</strong>
-      <p>
-        Export permissions are required for history import. Please reconnect to Garmin and grant all permissions.
-      </p>
+      @if (inPanel) {
+        <p>Allow Activity Sync and History Importer on the same Garmin account to import past activities.</p>
+        <ng-container *ngTemplateOutlet="permissionReview" />
+      } @else {
+        <p>Export permissions are required for history import. Please reconnect to Garmin and grant all permissions.</p>
+      }
     </div>
   </div>
   }
@@ -365,9 +374,14 @@
     <p class="sleep-backfill-note" role="status">The import request did not complete successfully. You can try again.</p>
     }
     @if (isMissingGarminSleepBackfillPermissions) {
-    <p class="sleep-backfill-note">
-      Reconnect Garmin and allow Historical Data Export and Health Export before importing sleep history.
-    </p>
+      @if (inPanel) {
+        <p class="sleep-backfill-note">Allow History Importer and Health Export on the same Garmin account to import sleep history.</p>
+        <ng-container *ngTemplateOutlet="permissionReview" />
+      } @else {
+        <p class="sleep-backfill-note">
+          Reconnect Garmin and allow Historical Data Export and Health Export before importing sleep history.
+        </p>
+      }
     }
     @if (sleepSyncStatus() === 'ready' || isSleepBackfillCooldownActive) {
     <div class="history-import-timing" role="status" aria-label="Sleep history import timing">
