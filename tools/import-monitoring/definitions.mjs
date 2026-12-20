@@ -24,6 +24,7 @@ export function buildImportMonitoring(project, channel) {
   metric('worker_attempts', 'cloud_run_revision', 'jsonPayload.event="worker_attempt" jsonPayload.outcome=("acknowledged" OR "already_processed" OR "already_dead_lettered" OR "cleanup_removed" OR "stale" OR "deferred" OR "token_refresh_deferred" OR "dead_lettered" OR "retry" OR "failed")', 'Worker attempts; acknowledged is NOT successful import.', ['provider', 'outcome']);
   metric('processing_failures', 'cloud_run_revision', 'jsonPayload.event="worker_attempt" jsonPayload.outcome=("retry" OR "failed")', 'Retry/failure attempts; excludes expected token contention, skips, stale and cleanup acknowledgements.');
   metric('worker_latency', 'cloud_run_revision', 'jsonPayload.event="worker_attempt" jsonPayload.durationMs>=0', 'Worker attempt latency, not end-to-end ingestion delay.', ['provider'], 'durationMs', [0, 100, 1000, 10000, 60000, 120000, 300000, 540000]);
+  metric('webhook_failures', 'cloud_run_revision', 'jsonPayload.event="webhook_failure" jsonPayload.outcome=("intake_unavailable" OR "discovery_exhausted" OR "incomplete_window" OR "delete_unresolved")', 'Webhook intake failures, incomplete exercise windows, terminal discovery failures and ambiguous Google removals.');
   metric('dispatch_failures', 'cloud_function', 'jsonPayload.event="dispatch_run" jsonPayload.outcome="failed"', 'Failed scheduled dispatch invocations, not individual task totals.');
   metric('queue_samples', 'cloud_function', 'jsonPayload.event=("queue_sample" OR "queue_sample_unavailable")', '30-minute observation heartbeat, including failed observations and idle queues.');
   metric('sampled_due', 'cloud_function', 'jsonPayload.event="queue_sample" jsonPayload.dueSample>=0', 'Eligible undispatched jobs in a bounded sample; lower bound, not total backlog.', ['provider'], 'dueSample', [0, 1, 5, 10, 20]);
@@ -57,6 +58,7 @@ export function buildImportMonitoring(project, channel) {
     filter: `${native('task_attempt_count')} metric.labels.response_code!="ok"`, aggregations: [sum('900s', [])],
     comparison: 'COMPARISON_GT', thresholdValue: 19, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE',
   } }], 'Shared processWorkoutTask HTTP failures. Native response codes do not identify providers or import outcomes; correlate the fixed-label worker charts.');
+  policy('webhook', 'Exercise webhook failures', 'WARNING', [threshold('webhook_failures', 'cloud_run_revision', 2)], 'At least three intake, incomplete exercise window or exhausted discovery failures in 15 minutes. Check the subscriber, verification keys, grant status and discovery worker before investigating the workout queue.');
   policy('telemetry', 'Observations unavailable', 'WARNING', [threshold('probe_failures', 'cloud_function', 1, '5400s'), ...providerSet.map(provider => ({
     displayName: `${provider} heartbeat absent for two hours`, conditionAbsent: { filter: filter('queue_samples', 'cloud_function', `metric.labels.provider="${provider}"`),
       duration: '7200s', aggregations: [sum('1800s')], trigger: { count: 1 } },
@@ -75,6 +77,7 @@ export function buildImportMonitoring(project, channel) {
     chart('Task dispatch delay p95', 'task_attempt_delays', { nativeMetric: true, distribution: true, groups: [], unit: 'ms' }),
     chart('Committed import / skip / dead-letter outcomes', 'committed', { groups: ['metric.label.provider', 'metric.label.outcome'] }),
     chart('Worker attempt outcomes — ACK is not import', 'worker_attempts', { groups: ['metric.label.provider', 'metric.label.outcome'] }),
+    chart('Webhook intake and discovery failures', 'webhook_failures'),
     chart('Worker attempt latency p95', 'worker_latency', { distribution: true, unit: 'ms' }),
     chart('Processing retry/failure attempts', 'processing_failures'), chart('New dead-letter moves', 'new_dead_letters'),
     chart('Eligible undispatched sample (hourly mean, lower bound)', 'sampled_due', { resource: 'cloud_function', sample: true }),

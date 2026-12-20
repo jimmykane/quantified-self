@@ -58,6 +58,8 @@ describe('function target loader', () => {
       'parseGarminAPIActivityQueue',
       'parseSuuntoAppActivityQueue',
       'parseCOROSAPIWorkoutQueue',
+      'googleHealthAPIWebhook',
+      'fanOutGoogleHealthWebhookIngress',
       'parseGoogleHealthAPIWorkoutQueue',
       'parseWahooAPIWorkoutQueue',
       'processActivitySyncTask',

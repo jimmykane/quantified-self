@@ -165,6 +165,8 @@ export interface SetEventWriteOptions {
    * Storage behavior.
    */
   stageOriginalFilesUntilEventWrite?: boolean;
+  /** Record the provider's stable identity atomically with the private parent. */
+  privateImportIdentity?: admin.firestore.DocumentReference;
   /** Provider/account ownership predicate evaluated in every event-write transaction. */
   assertWriteAuthorizationInTransaction?: (
     db: admin.firestore.Firestore,
@@ -234,6 +236,7 @@ export async function setEventDocumentIfUserActive(
   ) => admin.firestore.DocumentData,
   assertAdditionalAuthorization?: SetEventWriteOptions['assertWriteAuthorizationInTransaction'],
   privateSource?: EventServiceMetaData,
+  privateImportIdentity?: admin.firestore.DocumentReference,
 ): Promise<boolean> {
   const db = admin.firestore();
   return db.runTransaction(async (transaction) => {
@@ -264,6 +267,8 @@ export async function setEventDocumentIfUserActive(
       // A retry requires verified provenance as soon as the private parent exists.
       if (privateSource) {
         transaction.set(docRef.collection('metaData').doc(privateSource.serviceName), privateSource.toJSON());
+
+        if (privateImportIdentity) transaction.set(privateImportIdentity, { eventID: docRef.id }, { merge: true });
       }
     }
 
@@ -387,6 +392,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
         isEventDocument ? preserveImportedEventEdits : isActivityDocument ? preserveImportedActivityEdits : undefined,
         assertSourceWrite,
         isEventDocument && originalFile?.privateWorkout ? metaData : undefined,
+        writeOptions.privateImportIdentity,
       );
       if (isEventDocument) created = wasCreated === true;
     },
