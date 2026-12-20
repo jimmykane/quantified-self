@@ -403,9 +403,13 @@ function runCi() {
     return result.split('\n').map(line => line.split('\t')).filter(([head]) => head === candidate).map(([, base]) => base);
   });
 
-  if (!targets.length) console.log('Skill evaluation is enforced on feature branch and pull request checks.');
+  if (!targets.length) console.log('Guidance case coverage is checked on feature branch pushes and pull requests.');
 
-  for (const { base, candidate } of targets) checkGate(root, planGate(root, base, candidate));
+  for (const { base, candidate } of targets) {
+    const plan = planGate(root, base, candidate);
+    requireCoverage(plan);
+    console.log(`Guidance case coverage passed for ${plan.baselineRevision}..${plan.candidateRevision}.`);
+  }
 }
 
 function main(argv) {

@@ -571,7 +571,7 @@ test('independent jobs retain every validation and Rules check without weakening
     'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint', 'lint:anti-slop'];
   const runs = shared.jobs.unit_tests.steps.flatMap(step => step.run?.split('\n').map(line => line.trim()) ?? []);
   for (const command of validationCommands) assert.ok(runs.includes(`npm run ${command}`), command);
-  assert.doesNotMatch(JSON.stringify(shared), /workflow-eval\/|workflow-evaluation\.yml|WORKFLOW_EVAL_CODEX_API_KEY/);
+  assert.doesNotMatch(JSON.stringify(shared), /workflow-evaluation\.yml|WORKFLOW_EVAL_CODEX_API_KEY/);
   assert.ok(runs.includes('npm --prefix tools/quantified-self-plugin test'));
   assert.ok(runs.includes('git diff --exit-code'));
   const credentials = shared.jobs.unit_tests.steps.find(step => step.uses?.startsWith('gitleaks/gitleaks-action@'));
@@ -587,6 +587,17 @@ test('independent jobs retain every validation and Rules check without weakening
     const owners = requiredJobs.filter(id => shared.jobs[id].steps.some(step => step.run === command));
     assert.equal(owners.length, 1, `${command} must run exactly once`);
   }
+});
+
+test('required Testing runs offline guidance coverage without a live evaluation or receipt', () => {
+  const steps = shared.jobs.unit_tests.steps;
+  const coverage = steps.filter(step => step.run?.includes('tools/workflow-eval/'));
+  assert.equal(coverage.length, 1);
+  assert.equal(coverage[0].run, 'node tools/workflow-eval/gate.mjs ci');
+  assert.deepEqual(coverage[0].env, { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' });
+  assert.equal(shared.jobs.unit_tests.environment, undefined);
+  assert.ok(steps.findIndex(step => step.uses === 'actions/setup-node@v4') < steps.indexOf(coverage[0]));
+  assert.ok(steps.indexOf(coverage[0]) < steps.findIndex(step => step.run === 'npm ci'));
 });
 
 // The job expressions use only equality, boolean operators and literals;
