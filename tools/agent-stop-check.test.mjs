@@ -74,7 +74,7 @@ test('tool changes use their own test and shared source changes check both runti
   assert.ok(shared.includes('node functions/node_modules/vitest/vitest.mjs related --run --config functions/vitest.config.ts ../shared/example.ts'));
 });
 
-test('Stop blocks on failure, retries, caches success, and sees committed edits', t => {
+function createFixture(t) {
   const repository = mkdtempSync(join(tmpdir(), 'qs-stop-fixture-'));
   t.after(() => rmSync(repository, { recursive: true, force: true }));
 
@@ -92,20 +92,35 @@ test('Stop blocks on failure, retries, caches success, and sees committed edits'
 
   writeFileSync(join(repository, '.gitignore'), 'tmp/\n');
   const testFile = join(repository, 'tools', 'agent-stop-check.test.mjs');
-  writeFileSync(testFile, 'import assert from "node:assert/strict"; import { writeFileSync } from "node:fs"; assert.ok(process.env.FIXTURE_PASS); if (process.env.FIXTURE_MUTATE) writeFileSync(".claude/settings.json", JSON.stringify({ changed: true }));\n');
+  writeFileSync(testFile, `import assert from 'node:assert/strict';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+assert.ok(process.env.FIXTURE_PASS);
+if (existsSync('.claude/settings.json')) JSON.parse(readFileSync('.claude/settings.json', 'utf8'));
+if (process.env.FIXTURE_MUTATE) writeFileSync('.claude/settings.json', JSON.stringify({ changed: true }));
+`);
   git('add', '.');
   const baseline = git('commit-tree', git('write-tree'), '-m', 'fixture base');
   git('update-ref', 'HEAD', baseline);
   git('update-ref', 'refs/remotes/origin/develop', baseline);
 
   mkdirSync(join(repository, 'tmp'));
+
+  return { repository, git, baseline };
+}
+
+function fixtureHook(repository) {
   const fixtureEnv = { ...process.env, TMPDIR: join(repository, 'tmp'), TEMP: join(repository, 'tmp') };
   delete fixtureEnv.NODE_TEST_CONTEXT;
 
-  const hook = (active = false, pass = false, mutate = false) => spawnSync(process.execPath, ['tools/agent-stop-check.mjs'], {
+  return (active = false, pass = false, mutate = false) => spawnSync(process.execPath, ['tools/agent-stop-check.mjs'], {
     cwd: repository, encoding: 'utf8', input: JSON.stringify({ session_id: 'fixture', stop_hook_active: active }),
     env: { ...fixtureEnv, FIXTURE_PASS: pass ? 'yes' : '', FIXTURE_MUTATE: mutate ? 'yes' : '' },
   });
+}
+
+test('Stop blocks on failure, retries, caches success, and sees committed edits', t => {
+  const { repository, git, baseline } = createFixture(t);
+  const hook = fixtureHook(repository);
 
   assert.equal(hook().stdout.trim(), '{}');
   mkdirSync(join(repository, '.claude'));
@@ -158,4 +173,65 @@ test('Stop blocks on failure, retries, caches success, and sees committed edits'
   git('update-ref', 'HEAD', commit);
   assert.equal(git('status', '--porcelain'), '');
   assert.equal(hook().status, 2);
+});
+
+test('Stop rejects staged content that differs from a restored working copy', t => {
+  const { repository, git, baseline } = createFixture(t);
+  const hook = fixtureHook(repository);
+  const config = '.claude/settings.json';
+  mkdirSync(join(repository, '.claude'));
+  writeFileSync(join(repository, config), '{}');
+  git('add', '--', config);
+  assert.match(JSON.parse(hook(false, true).stdout).systemMessage, /verification passed/);
+
+  writeFileSync(join(repository, config), 'invalid JSON');
+  git('add', '--', config);
+  writeFileSync(join(repository, config), '{}');
+  const divergent = hook(false, true);
+  assert.equal(divergent.status, 2, JSON.stringify(divergent));
+  assert.equal(divergent.stdout, '');
+  assert.match(divergent.stderr, /staged.*working tree/i);
+  assert.match(divergent.stderr, /\.claude\/settings\.json/);
+
+  git('add', '--', config);
+  assert.match(JSON.parse(hook(true, true).stdout).systemMessage, /verification passed/);
+  assert.equal(hook().stdout.trim(), '{}');
+
+  const commit = git('commit-tree', git('write-tree'), '-p', baseline, '-m', 'fixture settings');
+  git('update-ref', 'HEAD', commit);
+  git('rm', '--cached', '--', config);
+  const restoredDeletion = hook(false, true);
+  assert.equal(restoredDeletion.status, 2, JSON.stringify(restoredDeletion));
+  assert.match(restoredDeletion.stderr, /staged.*working tree/i);
+});
+
+test('a single-branch clone needs origin/develop before spending correction attempts', t => {
+  const { repository, git, baseline } = createFixture(t);
+  git('update-ref', 'refs/heads/develop', baseline);
+  const clone = join(repository, 'tmp', 'single-branch');
+  git('clone', '--quiet', '--single-branch', '--branch', 'fixture', repository, clone);
+  const gitInClone = (...args) => execFileSync('git', args, { cwd: clone, encoding: 'utf8' }).trim();
+  assert.equal(gitInClone('status', '--porcelain'), '');
+  assert.equal(gitInClone('branch', '--remotes'), 'origin/fixture');
+
+  mkdirSync(join(clone, 'tmp'));
+  const hook = fixtureHook(clone);
+  const setup = hook();
+  assert.equal(setup.status, 0, JSON.stringify(setup));
+  const blocked = JSON.parse(setup.stdout);
+  assert.equal(blocked.continue, false);
+  assert.match(blocked.stopReason, /git fetch origin develop:refs\/remotes\/origin\/develop/);
+  assert.equal(hook(true).stdout, setup.stdout);
+  assert.deepEqual(readdirSync(join(clone, 'tmp')), []);
+
+  mkdirSync(join(clone, '.claude'));
+  writeFileSync(join(clone, '.claude/settings.json'), '{}');
+  assert.equal(hook(true, true).stdout, setup.stdout);
+  assert.deepEqual(readdirSync(join(clone, 'tmp')), []);
+
+  gitInClone('fetch', '--quiet', 'origin', 'develop:refs/remotes/origin/develop');
+  const failure = hook(true);
+  assert.equal(failure.status, 2, JSON.stringify(failure));
+  assert.match(failure.stderr, /Attempt 1\/3/);
+  assert.match(JSON.parse(hook(true, true).stdout).systemMessage, /verification passed/);
 });

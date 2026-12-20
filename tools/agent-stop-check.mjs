@@ -15,6 +15,9 @@ const emulatorGroups = new Map(Object.entries(EMULATOR_SUITES).flatMap(([group, 
 const sourceExtension = /\.(?:[cm]?[jt]sx?|html|scss|css)$/;
 const specExtension = /\.(?:spec\.ts|test\.mjs)$/;
 const maxBlocks = 3;
+const comparisonRef = 'refs/remotes/origin/develop';
+
+class MissingComparisonRefError extends Error {}
 
 function stem(file) {
   return file.replace(/\.(?:(?:emulator|integration)\.)?spec\.ts$|\.test\.mjs$|\.[^.]+$/, '');
@@ -168,8 +171,36 @@ function paths(...args) {
   return git(...args).split('\0').filter(Boolean);
 }
 
+function verifyStagedPaths() {
+  const status = paths('status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=no');
+  const divergent = [];
+
+  for (const entry of status) {
+    if (entry[0] === ' ') continue;
+
+    const file = entry.slice(3);
+
+    // A staged deletion can leave a working copy that Git now treats as untracked.
+    if (entry[1] !== ' ' || (entry[0] === 'D' && lstatSync(join(root, file), { throwIfNoEntry: false }))) {
+      divergent.push(JSON.stringify(file));
+    }
+  }
+
+  if (divergent.length) {
+    throw new Error(`Staged changes differ from the working tree for:\n${divergent.join('\n')}\nMake the working files match the index, or stage the working files you intend to verify, then retry.`);
+  }
+}
+
 function snapshot() {
-  const base = git('merge-base', 'HEAD', 'origin/develop').trim();
+  const refs = git('for-each-ref', '--format=%(refname)', comparisonRef).trim().split('\n');
+
+  if (!refs.includes(comparisonRef)) {
+    throw new MissingComparisonRefError(`QS verification requires origin/develop. Run git fetch origin develop:${comparisonRef} in this checkout, then retry.`);
+  }
+
+  verifyStagedPaths();
+
+  const base = git('merge-base', 'HEAD', comparisonRef).trim();
   const head = git('rev-parse', 'HEAD').trim();
 
   const changed = [...new Set([
@@ -273,6 +304,10 @@ function main() {
     }
   } catch (failure) {
     error = failure.message;
+
+    if (failure instanceof MissingComparisonRefError) {
+      return { continue: false, stopReason: error, systemMessage: error };
+    }
   }
 
   const previousBlocks = Number.isInteger(previous.blocks) ? previous.blocks : 0;
