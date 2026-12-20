@@ -141,7 +141,7 @@
                 [hasProAccess]="hasProAccess"
                 [proOffer]="proOffer()"
                 [isAdmin]="isAdmin"
-                [showAdvancedTools]="false"
+                [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('garmin', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('garmin', $event)">
               </app-services-garmin>
@@ -158,7 +158,7 @@
                 [user]="user"
                 [hasProAccess]="hasProAccess"
                 [proOffer]="proOffer()"
-                [showAdvancedTools]="false"
+                [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('suunto', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('suunto', $event)">
               </app-services-suunto>
@@ -175,7 +175,7 @@
                 [user]="user"
                 [hasProAccess]="hasProAccess"
                 [proOffer]="proOffer()"
-                [showAdvancedTools]="false"
+                [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('coros', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('coros', $event)">
               </app-services-coros>
@@ -185,7 +185,7 @@
           @if (googleHealthEnabled || activeSection === 'googleHealth') {
             <section class="service-detail" [hidden]="activeSection !== 'googleHealth'" aria-label="Google Health">
               <app-services-google-health [user]="user" [hasProAccess]="hasProAccess"
-                [showAdvancedTools]="false"
+                [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('googleHealth', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('googleHealth', $event)" />
             </section>
@@ -466,7 +466,8 @@
         [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
         [inPanel]="inPanel"
-        (reviewAccount)="reviewAccount($event)">
+        (reviewAccount)="reviewAccount($event)"
+        (reviewReconnect)="reviewAccount($event, true)">
       </app-services-garmin>
       }
       @case ('suunto') {
@@ -479,7 +480,8 @@
         [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
         [inPanel]="inPanel"
-        (reviewAccount)="reviewAccount($event)">
+        (reviewAccount)="reviewAccount($event)"
+        (reviewReconnect)="reviewAccount($event, true)">
       </app-services-suunto>
       }
       @case ('coros') {
@@ -492,7 +494,8 @@
         [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
         [inPanel]="inPanel"
-        (reviewAccount)="reviewAccount($event)">
+        (reviewAccount)="reviewAccount($event)"
+        (reviewReconnect)="reviewAccount($event, true)">
       </app-services-coros>
       }
       @case ('wahoo') {
@@ -505,7 +508,8 @@
         [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
         [inPanel]="inPanel"
-        (reviewAccount)="reviewAccount($event)">
+        (reviewAccount)="reviewAccount($event)"
+        (reviewReconnect)="reviewAccount($event, true)">
       </app-services-wahoo>
       }
     }

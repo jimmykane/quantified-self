@@ -488,8 +488,15 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.panelOpen = !syncSetup && (requested === 'mcp' || !!provider);
       // A permissions failure can require reconnecting an otherwise healthy account.
       this.showAccountRecovery = !!provider && authNavigation;
-      this.changePanelPage(!authNavigation && !params.has('setup') && !params.has('tool') && provider
-        ? this.resolvePanelPage(provider, params) : null);
+
+      // Only a review opened from this owner's history panel has a return step.
+      const historyReview = provider && params.get('reconnect') === '1' && this.panelState().review === 'history'
+        && params.keys.every(key => key === 'serviceName' || key === 'reconnect');
+
+      const page = !authNavigation && !params.has('setup') && !params.has('tool') && provider
+        ? this.resolvePanelPage(provider, params) : null;
+
+      this.changePanelPage(historyReview ? this.accountPage : page);
       // Google Health owns its history inline.
       this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history' && provider
         && this.serviceOverviewCardsBySection[provider].some(card => card.tool === 'history')
@@ -710,14 +717,14 @@ export class ServicesComponent implements OnInit, OnDestroy {
     else this.location.historyGo(-depth);
   }
 
-  public reviewAccount(service: ServiceNames): void {
+  public reviewAccount(service: ServiceNames, reconnect = false): void {
     const section = PROVIDER_SECTION_BY_SERVICE[service];
 
     if (!section || !this.panelPage || this.panelPage.tool === 'account' || !this.hasProAccess) return;
-    this.navigatePanel(section, this.accountPage);
+    this.navigatePanel(section, this.accountPage, reconnect);
   }
 
-  private navigatePanel(section: ProviderServiceSectionId, page: ServiceToolLaunch): void {
+  private navigatePanel(section: ProviderServiceSectionId, page: ServiceToolLaunch, reconnect = false): void {
     const uid = this.user?.uid;
     const fromDirectory = !this.panelOpen;
     const state = this.panelState();
@@ -725,10 +732,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
     const active = this.panelBody()?.nativeElement.ownerDocument.activeElement;
 
     if (fromDirectory && active instanceof HTMLElement) this.panelOpener = active;
-    const queryParams: Params = { serviceName: this.serviceNameByProviderSection[section], panel: page.tool };
+    const serviceName = this.serviceNameByProviderSection[section];
+    const queryParams: Params = reconnect ? { serviceName, reconnect: '1' } : { serviceName, panel: page.tool };
 
     if (page.activitySyncDestination) queryParams.destination = page.activitySyncDestination;
-    this.hapticsService.selection();
+
+    // The shared history status already provides feedback for reviewing a reconnect.
+    if (!reconnect) this.hapticsService.selection();
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams,

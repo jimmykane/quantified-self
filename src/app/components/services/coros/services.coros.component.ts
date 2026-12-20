@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, SimpleChanges } from '@angular/core';
 import { ServiceNames, UserServiceMetaInterface } from '@sports-alliance/sports-lib';
 import { ServiceConnectionAccountProjection } from '@shared/service-connection';
 import { HttpClient } from '@angular/common/http';
@@ -88,9 +88,11 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     return this.serviceMeta;
   }
 
-  override async ngOnChanges() {
-    if (this.initialActivitySyncDestination) {
-      this.activeActivitySyncDestination = this.initialActivitySyncDestination;
+  override async ngOnChanges(changes?: SimpleChanges) {
+    const destination = this.initialActivitySyncDestination;
+
+    if ((!this.inPanel || changes?.initialActivitySyncDestination) && destination) {
+      this.activeActivitySyncDestination = destination;
     }
     await super.ngOnChanges();
     if (this.connectionViewDestroyed) return;

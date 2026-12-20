@@ -67,6 +67,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   @Input() activeProviderTool = 'history';
   @Input() showOnlyActiveProviderTool = false;
   @Output() reviewAccount = new EventEmitter<ServiceNames>();
+  @Output() reviewReconnect = new EventEmitter<ServiceNames>();
   @Output() directoryStatusChange = new EventEmitter<DirectoryStatus>();
   @Output() connectionStateChanged = new EventEmitter<boolean>();
   public isLoading = false;
@@ -341,6 +342,12 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   }
 
   public reviewHistoryReconnect(): void {
+    if (this.inPanel) {
+      this.reviewReconnect.emit(this.serviceName);
+
+      return;
+    }
+
     this.reconnectRequested = true;
     if (!this.showConnectionSummary) {
       void this.router.navigate(['/services'], {queryParams: {serviceName: this.serviceName, reconnect: '1'}});

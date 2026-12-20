@@ -52,7 +52,11 @@
         <mat-icon class="connected-account-icon">account_circle</mat-icon>
         <div class="connected-account-copy">
           <div class="connected-account-title">{{ getCorosOpenId(activeCorosServiceToken!) }}</div>
-          <div class="connected-account-line">Active account · Connected: {{ activeCorosServiceToken!.connectedAtMs || activeCorosServiceToken!.dateCreated | date:'short' }}</div>
+          @let connectedSince = activeCorosServiceToken!.connectedAtMs || activeCorosServiceToken!.dateCreated;
+          <div class="connected-account-line">
+            Active account
+            @if (!inPanel || connectedSince) { · Connected: {{ connectedSince | date:'short' }} }
+          </div>
         </div>
       </div>
     </div>

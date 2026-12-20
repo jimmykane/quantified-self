@@ -1152,6 +1152,35 @@ describe('ServicesComponent', () => {
         expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
+    it('returns from a reconnect review only for the current owner and leaves OAuth callbacks alone', () => {
+        const location = TestBed.inject(Location);
+        const state = vi.spyOn(location, 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        const back = vi.spyOn(location, 'back').mockImplementation(() => undefined);
+        const reconnect = { serviceName: ServiceNames.SuuntoApp, reconnect: '1' };
+        const params = new BehaviorSubject(convertToParamMap({ serviceName: ServiceNames.SuuntoApp, panel: 'history' }));
+        mockActivatedRoute.queryParamMap = params;
+        component.processUser(new User('owner'), true);
+        fixture.detectChanges();
+        component.reviewAccount(ServiceNames.SuuntoApp, true);
+        const review = mockRouter.navigate.mock.calls[0][1];
+
+        expect(review.queryParams).toEqual(reconnect);
+        expect(review.state).toMatchObject({ connectionsDirectoryOwner: 'owner', reviewOwner: 'owner', reviewTool: 'history' });
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+        state.mockReturnValue(review.state);
+        params.next(convertToParamMap(reconnect));
+        expect(component.panelPage?.tool).toBe('account');
+        expect(component.panelBackLabel).toBe('Import history');
+        component.backFromPanel();
+        expect(back).toHaveBeenCalledOnce();
+        params.next(convertToParamMap({ ...reconnect, code: 'callback' }));
+        expect(component.panelPage).toBeNull();
+        state.mockReturnValue({ ...review.state, reviewOwner: 'other' });
+        params.next(convertToParamMap(reconnect));
+        expect(component.panelPage).toBeNull();
+        expect(mockRouter.navigate).toHaveBeenCalledOnce();
+    });
+
     it('keeps a direct history URL passive on Starter and allows account review', () => {
         const routes = new BehaviorSubject(convertToParamMap({ serviceName: ServiceNames.GarminAPI, panel: 'history' }));
         mockActivatedRoute.queryParamMap = routes;

@@ -134,6 +134,18 @@ describe('ServicesGarminComponent', () => {
         expect(component.serviceMeta?.connectionState).toBe('connected');
     });
 
+    it('lets the panel own reconnect navigation and avoids a second haptic or authorization', () => {
+        component.inPanel = true;
+        component.showConnectionSummary = false;
+        const review = vi.fn();
+        component.reviewReconnect.subscribe(review);
+        component.reviewHistoryReconnect();
+        expect(review).toHaveBeenCalledWith(component.serviceName);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        expect(haptics.selection).not.toHaveBeenCalled();
+        expect(mockUserService.requestAndSetCurrentUserGarminAPIAccessToken).not.toHaveBeenCalled();
+    });
+
     it('returns reconnect review from the tools dialog to provider controls without starting OAuth', () => {
         component.showConnectionSummary = false;
         component.reviewHistoryReconnect();
