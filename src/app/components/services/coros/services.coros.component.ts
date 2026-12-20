@@ -108,6 +108,13 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     this.suuntoConnectionSubscription = null;
   }
 
+  // A metadata refresh for the same account does not verify its COROS binding.
+  protected override get directoryCheckState(): 'checking' | 'unavailable' | null {
+    if (this.isCheckingCOROSBindingState) return 'checking';
+
+    return this.corosBindingStateCheckError ? 'unavailable' : null;
+  }
+
   protected override onServiceDataChanged(): void {
     void this.checkCOROSBindingStateIfEligible();
   }
@@ -284,6 +291,8 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     this.lastCOROSBindingStateCheckKey = checkKey;
     this.isCheckingCOROSBindingState = true;
     this.corosBindingStateCheckError = false;
+
+    if (force) this.emitDirectoryStatus();
     this.changeDetectorRef.markForCheck();
     try {
       const result = await this.userService.checkCurrentUserCOROSBindingState(
@@ -315,7 +324,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
           this.lastCOROSBindingStateCheckKey = null;
         }
         this.isCheckingCOROSBindingState = false;
-        this.emitDirectoryStatus(this.corosBindingStateCheckError);
+        this.emitDirectoryStatus();
         this.changeDetectorRef.markForCheck();
       }
     }

@@ -621,11 +621,16 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   // Reuse the connection owner's metadata. Guided setup and tool dialogs
   // keep their original connection event contract.
-  protected emitDirectoryStatus(checkFailed = false): void {
-    if (!this.directoryStatusChange.observed) return;
+  protected get directoryCheckState(): 'checking' | 'unavailable' | null {
+    return null;
+  }
 
-    if (this.connectionReadError || checkFailed) {
-      this.directoryStatusChange.emit({state: 'unavailable'});
+  protected emitDirectoryStatus(): void {
+    if (!this.directoryStatusChange.observed) return;
+    const checkState = this.connectionReadError ? 'unavailable' : this.directoryCheckState;
+
+    if (checkState) {
+      this.directoryStatusChange.emit({state: checkState});
     } else if (isDisconnectPendingServiceConnection(this.serviceMeta)) {
       this.directoryStatusChange.emit({state: this.serviceMeta?.disconnectManualReviewRequired ? 'review' : 'pending'});
     } else if (isReconnectRequiredServiceConnection(this.serviceMeta)) {

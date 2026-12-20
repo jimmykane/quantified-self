@@ -34,7 +34,7 @@ import { of, Subject } from 'rxjs';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '@shared/activity-sync-routes';
 import { ServiceConnectionStatusComponent } from '../service-connection-status/service-connection-status.component';
 import { buildSuuntoServiceConnectionViewModel } from '../../../helpers/suunto-service-connection.helper';
-import { Auth2ServiceTokenInterface, ServiceNames } from '@sports-alliance/sports-lib';
+import { Auth2ServiceTokenInterface, ServiceNames, User } from '@sports-alliance/sports-lib';
 import { AppUserInterface, AppUserServiceMetaInterface } from '../../../models/app-user.interface';
 import { ServiceOAuthCompletionResult } from '@shared/service-connection';
 
@@ -673,6 +673,30 @@ describe('ServicesCorosComponent', () => {
             vi.clearAllTimers();
             vi.useRealTimers();
         }
+    });
+
+    it('keeps the directory unverified across metadata changes until a binding retry succeeds', async () => {
+        const metadata = new Subject<AppUserServiceMetaInterface>();
+        mockUserService.getUserMetaForService.mockReturnValue(metadata);
+        mockUserService.checkCurrentUserCOROSBindingState.mockRejectedValueOnce(new Error('temporarily unavailable'));
+        const status = vi.fn();
+        component.directoryStatusChange.subscribe(status);
+        component.user = new User('user-1');
+        await component.ngOnChanges();
+        const account = { connectionState: 'connected' as const, connectionAccounts: [{ providerUserId: 'coros-user' }] };
+        metadata.next(account);
+        await Promise.resolve();
+        expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
+
+        metadata.next({ ...account, providerUserId: 'coros-user' });
+        expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+        expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
+        expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+
+        component.retryCOROSBindingStateCheck();
+        expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+        await Promise.resolve();
+        expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' });
     });
 
     it('shows a retry action when the binding check is temporarily unavailable', async () => {

@@ -5,6 +5,7 @@ import { afterNextRender, type AfterRenderRef, Component, inject, Injector, OnDe
 import { UntypedFormGroup } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AppFileService } from '../../services/app.file.service';
 import { Subscription, combineLatest, from, of, catchError, take } from 'rxjs';
@@ -363,6 +364,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   public flowCaption = 'Manage activity and route delivery';
 
   private readonly setup = inject(AnalyzeSetupService);
+  private readonly location = inject(Location);
   private setupParams: ParamMap;
   readonly providerSections = PROVIDER_SECTION_BY_SERVICE;
   readonly guidedGarmin = viewChild<ServicesGarminComponent>('guidedGarmin');
@@ -410,13 +412,6 @@ export class ServicesComponent implements OnInit, OnDestroy {
   readonly proOffer = signal<ProMembershipOffer | null>(null);
   private offerReadKey: string | null = null;
   private offerReadSubscription: Subscription | null = null;
-  private readonly serviceNameBySection: Record<ProviderServiceSectionId, ServiceNames> = {
-    suunto: ServiceNames.SuuntoApp,
-    garmin: ServiceNames.GarminAPI,
-    coros: ServiceNames.COROSAPI,
-    wahoo: ServiceNames.WahooAPI,
-    googleHealth: ServiceNames.GoogleHealthAPI,
-  };
 
   constructor(private http: HttpClient, private fileService: AppFileService,
     private eventService: AppEventService,
@@ -464,14 +459,20 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
       if (!syncSetup && this.isSyncSetup) this.isDataFlowExpanded = false;
       this.isSyncSetup = syncSetup;
-      this.activeSection = this.getSectionFromServiceName(params.get('serviceName'));
-      // A default section supplies existing eligibility and tool logic. Only an
-      // explicit link opens management, including the default provider itself.
       const requested = params.get('serviceName');
-      this.panelOpen = !syncSetup && !!requested && (requested === 'mcp'
-        ? this.activeSection === 'mcp' : this.activeSection !== 'mcp' && this.serviceNameBySection[this.activeSection] === requested);
-      this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history'
-        ? this.serviceSectionOptions.find(option => option.serviceName === params.get('serviceName'))?.providerId ?? null : null;
+      this.activeSection = this.getSectionFromServiceName(requested);
+
+      // A bare visit keeps the internal default without opening its panel.
+      const provider = this.activeSection !== 'mcp' && this.serviceNameByProviderSection[this.activeSection] === requested
+        ? this.activeSection : null;
+
+      this.panelOpen = !syncSetup && (requested === 'mcp' || !!provider);
+      // Google Health owns its history inline. Only providers with a history
+      // tool should open the dialog on top of the selected account.
+      this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history' && provider
+        && this.serviceOverviewCardsBySection[provider].some(card => card.tool === 'history')
+        ? provider : null;
+
       if (this.serviceToolsDialogRef && (this.managedService !== this.activeSection || authNavigation)) this.serviceToolsDialogRef.close();
       this.refreshProOffer();
       this.scheduleHistoryDetails();
@@ -515,7 +516,8 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
     const serviceName = section === 'mcp'
       ? 'mcp'
-      : this.serviceNameBySection[section];
+      : this.serviceNameByProviderSection[section];
+
     this.analyticsService.logEvent('service_section_selected', {
       section,
       service_name: serviceName,
@@ -523,6 +525,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     });
     await this.router.navigate([], {
       relativeTo: this.route,
+      state: fromDirectory && this.user?.uid ? { connectionsDirectoryOwner: this.user.uid } : undefined,
       queryParams: { serviceName: serviceName, ...(this.isSyncSetup && section !== 'mcp' ? { setup: 'sync' } : {}) },
       queryParamsHandling: '',
     });
@@ -538,7 +541,16 @@ export class ServicesComponent implements OnInit, OnDestroy {
   public closePanel(): void {
     if (!this.panelOpen) return;
     this.hapticsService.selection();
-    void this.router.navigate(['/services'], { replaceUrl: true });
+    // Pop our own entry so that closing several panels doesn't stack duplicate
+    // directories. A direct link or external return stays inside Connections.
+    // SAFETY: Read the optional marker as unknown and require an exact UID match.
+    const state = this.location.getState() as { connectionsDirectoryOwner?: unknown } | null;
+
+    if (this.user?.uid && state?.connectionsDirectoryOwner === this.user.uid) {
+      this.location.back();
+    } else {
+      void this.router.navigate(['/services'], { replaceUrl: true });
+    }
   }
 
   public openDirectoryPath(path: ProviderDataFlowMatrixRoute): void {
@@ -605,7 +617,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   ): void {
     this.hapticsService.selection();
     this.analyticsService.logEvent('upsell_triggered', {
-      service_name: this.serviceNameBySection[section],
+      service_name: this.serviceNameByProviderSection[section],
       source,
       feature,
     });
@@ -669,6 +681,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.historyDetailsRender?.destroy();
       this.serviceToolsDialogRef?.close();
       this.directoryStatuses = {};
+
+      // Closing a panel but keeping its exact URL makes Angular ignore the
+      // next owner's click on the same row. Leave setup and callback URLs alone.
+      if (user?.uid && this.panelOpen && this.setupParams.keys.length === 1 && this.setupParams.has('serviceName')) {
+        void this.router.navigate(['/services'], { replaceUrl: true });
+      }
+
       this.panelOpen = false;
 
       for (const provider of Object.keys(this.serviceConnectionState) as ProviderServiceSectionId[]) this.serviceConnectionState[provider] = false;

@@ -33,6 +33,12 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   const garmin = directory + ' article[aria-label="Garmin"]';
   const closeTool = () => click('button[aria-label="Close tools dialog"]', 'close tool');
 
+  const pressEscape = async () => {
+    for (const type of ['keyDown', 'keyUp']) {
+      await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    }
+  };
+
   const waitForPanelClose = () => awaitUi('!location.search && getComputedStyle(document.querySelector(".connection-panel")).visibility === "hidden"', 'closed management panel');
 
   const closePanel = async () => {
@@ -54,6 +60,8 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
       .every(el => el.scrollWidth <= el.clientWidth + 1)`), true, 'directory fits ' + width);
     await evaluate('document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))))');
   }
+
+  const directoryIndex = (await send('Page.getNavigationHistory')).currentIndex;
 
   for (const width of [1440, 820, 390, 320]) {
     await checkWidth(width);
@@ -78,13 +86,23 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
 
     if (width === 1440) {
       await awaitUi('document.activeElement?.getAttribute("aria-label") === "Back to connections"', 'management keyboard focus');
-      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await click(panel + ' button[aria-label="Choose dates & data for Garmin"]', 'history inside management');
+      await awaitUi('!!document.activeElement?.closest("mat-dialog-container")', 'history dialog focus');
+      await pressEscape();
+      await awaitUi('!document.querySelector("mat-dialog-container")', 'Escape closes the history dialog');
+      assert.equal(await evaluate('location.search.includes("Garmin") && !!document.querySelector(".connection-panel.mat-drawer-opened")'), true);
+      await pressEscape();
       await awaitUi('!location.search && document.activeElement?.getAttribute("aria-label") === "Manage Garmin"', 'return focus to Garmin');
+      await waitForPanelClose();
+      await evaluate('window.history.forward()');
+      await awaitUi('location.search.includes("Garmin") && !!document.querySelector(".connection-panel.mat-drawer-opened")', 'Forward reopens management');
+      await evaluate('window.history.back()');
       await waitForPanelClose();
     } else {
       await closePanel();
     }
+
+    assert.equal((await send('Page.getNavigationHistory')).currentIndex, directoryIndex, 'return to the original directory entry');
   }
 
   // Use the demo account preference so a saved theme cannot mask the browser setting.

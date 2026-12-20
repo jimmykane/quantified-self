@@ -176,7 +176,7 @@ export function buildProviderDataFlowSummary(
   }
 
   return {
-    connectedServiceCount: Object.values(options.serviceConnectionState).filter(Boolean).length,
+    connectedServiceCount: matrixRows.filter(row => row.sourceConnected).length,
     matrixRows,
   };
 }
