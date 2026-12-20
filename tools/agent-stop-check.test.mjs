@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,7 +59,11 @@ test('Functions and emulator suites remain isolated, and multiple groups are pre
     'npm run lint:anti-slop', 'npm run test:emulator-coverage', 'npm run test:functions-emulators -- delivery',
     'npm run test:functions-emulators -- lifecycle',
   ]);
-  assert.ok(selected('functions/src/mcp/server.ts').includes('npm run hooks:mcp:pre-push'));
+  assert.deepEqual(selected('functions/src/mcp/server.ts'), ['npm run lint:anti-slop', 'npm run hooks:mcp:pre-push']);
+  const fullFunctions = selected('functions/package-lock.json', 'functions/src/mcp/server.ts');
+  assert.ok(fullFunctions.includes('npm --prefix functions run mcp:contract:check'));
+  assert.ok(fullFunctions.includes('npm --prefix functions test --'));
+  assert.ok(!fullFunctions.includes('npm run hooks:mcp:pre-push'));
   assert.deepEqual(selected('firestore.rules', 'src/storage.rules.spec.ts'), ['npm run test:rules', 'npm run lint:anti-slop']);
 });
 
@@ -88,7 +92,7 @@ test('Stop blocks on failure, retries, caches success, and sees committed edits'
 
   writeFileSync(join(repository, '.gitignore'), 'tmp/\n');
   const testFile = join(repository, 'tools', 'agent-stop-check.test.mjs');
-  writeFileSync(testFile, 'import assert from "node:assert/strict"; assert.ok(process.env.FIXTURE_PASS);\n');
+  writeFileSync(testFile, 'import assert from "node:assert/strict"; import { writeFileSync } from "node:fs"; assert.ok(process.env.FIXTURE_PASS); if (process.env.FIXTURE_MUTATE) writeFileSync(".claude/settings.json", JSON.stringify({ changed: true }));\n');
   git('add', '.');
   const baseline = git('commit-tree', git('write-tree'), '-m', 'fixture base');
   git('update-ref', 'HEAD', baseline);
@@ -98,9 +102,9 @@ test('Stop blocks on failure, retries, caches success, and sees committed edits'
   const fixtureEnv = { ...process.env, TMPDIR: join(repository, 'tmp'), TEMP: join(repository, 'tmp') };
   delete fixtureEnv.NODE_TEST_CONTEXT;
 
-  const hook = (active = false, pass = false) => spawnSync(process.execPath, ['tools/agent-stop-check.mjs'], {
+  const hook = (active = false, pass = false, mutate = false) => spawnSync(process.execPath, ['tools/agent-stop-check.mjs'], {
     cwd: repository, encoding: 'utf8', input: JSON.stringify({ session_id: 'fixture', stop_hook_active: active }),
-    env: { ...fixtureEnv, FIXTURE_PASS: pass ? 'yes' : '' },
+    env: { ...fixtureEnv, FIXTURE_PASS: pass ? 'yes' : '', FIXTURE_MUTATE: mutate ? 'yes' : '' },
   });
 
   assert.equal(hook().stdout.trim(), '{}');
@@ -113,10 +117,15 @@ test('Stop blocks on failure, retries, caches success, and sees committed edits'
   assert.match(failed.stderr, /agent-stop-check\.test\.mjs/);
   assert.match(failed.stderr, /Full output: .*failure\.log/);
   assert.equal(hook(true).status, 2);
-  assert.equal(hook(true).status, 2);
+  const lastAttempt = hook(true);
+  assert.equal(lastAttempt.status, 2);
+  assert.match(lastAttempt.stderr, /last correction attempt/);
   const capped = hook(true);
   assert.equal(capped.status, 0);
-  assert.match(JSON.parse(capped.stdout).systemMessage, /still failing/);
+  const cappedOutput = JSON.parse(capped.stdout);
+  assert.equal(cappedOutput.continue, false);
+  assert.match(cappedOutput.stopReason, /still failing/);
+  assert.equal(cappedOutput.systemMessage, cappedOutput.stopReason);
 
   const fixed = hook(false, true);
   assert.equal(fixed.status, 0);
@@ -124,6 +133,25 @@ test('Stop blocks on failure, retries, caches success, and sees committed edits'
   assert.equal(hook().stdout.trim(), '{}');
   writeFileSync(config, '{"hooks":{}}');
   assert.equal(hook().status, 2);
+
+  const changedDuring = hook(true, true, true);
+  assert.equal(changedDuring.status, 2);
+  assert.match(changedDuring.stderr, /checked inputs changed during verification/);
+  assert.equal(hook(true, true).status, 0);
+
+  const stateDirectory = join(repository, 'tmp', 'agent-stop-check');
+  const [state] = readdirSync(stateDirectory);
+  writeFileSync(join(stateDirectory, state), '{broken');
+  assert.equal(hook(false, true).status, 0);
+
+  rmSync(stateDirectory, { recursive: true });
+  writeFileSync(stateDirectory, 'blocked cache directory');
+  const noCache = hook(false, true);
+  assert.equal(noCache.status, 0);
+  assert.match(JSON.parse(noCache.stdout).systemMessage, /cache unavailable/);
+  assert.equal(hook().status, 2);
+  assert.match(JSON.parse(hook(true).stdout).stopReason, /retry state became unavailable/);
+  rmSync(stateDirectory);
 
   git('add', '.claude/settings.json');
   const commit = git('commit-tree', git('write-tree'), '-p', baseline, '-m', 'fixture changes');

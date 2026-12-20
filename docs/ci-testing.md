@@ -277,7 +277,9 @@ It prefers matching specs, then the closest applicable test directory. Shared so
 related-test discovery in both runtimes. Type checks, anti-slop, contract, Rules, emulator and tooling checks
 are selected by the affected paths. Runner or dependency changes can require a wider suite. Clean checkouts and changes with no mapped checks return immediately.
 An existing unverified branch diff can trigger checks even in a read-only turn. Successful results are cached for
-identical changed inputs in the same agent session under the worktree's ignored `tmp/` directory.
+identical changed inputs in the same agent session under the worktree's ignored `tmp/` directory. If inputs
+change while checks are running, the next pass verifies the updated snapshot. An unavailable cache allows
+the checks to run and limits an unresolved failure to a bounded retry.
 
 A failed command returns its error and the path to its full output in the system temporary directory
 with exit code 2, allowing up to three correction attempts.

@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -130,6 +130,17 @@ export function selectChecks(changed, files) {
 
   if (checks.has('test:agent-docs')) toolSpecs.delete('tools/agent-stop-check.test.mjs');
 
+  if (checks.has('hooks:mcp:pre-push')) {
+    functionsSpecs.delete('functions/src/mcp/tool-output-schemas.spec.ts');
+    functionsSpecs.delete('functions/src/mcp/server.spec.ts');
+    functionsTypes = false;
+
+    if (functionsAll) {
+      checks.delete('hooks:mcp:pre-push');
+      checks.set('MCP contract', ['npm', '--prefix', 'functions', 'run', 'mcp:contract:check']);
+    }
+  }
+
   if (toolSpecs.size) checks.set('tool tests', ['node', '--test', ...[...toolSpecs].sort()]);
 
   if (frontendTypes) checks.set('frontend types', ['node', 'node_modules/typescript/bin/tsc', '--noEmit', '-p', 'src/tsconfig.app.json']);
@@ -168,7 +179,13 @@ function snapshot() {
   ])].sort();
 
   const files = paths('ls-files', '--cached', '--others', '--exclude-standard', '-z')
-    .filter(file => lstatSync(join(root, file), { throwIfNoEntry: false })?.isFile());
+    .filter(file => {
+      if (!specExtension.test(file)) return false;
+
+      const path = join(root, file);
+
+      return lstatSync(path, { throwIfNoEntry: false })?.isFile() && realpathSync(path) === path;
+    });
 
   const checks = selectChecks(changed, files);
   const hash = createHash('sha256').update(JSON.stringify([base, head, process.version, checks]));
@@ -178,9 +195,9 @@ function snapshot() {
     const stat = lstatSync(path, { throwIfNoEntry: false });
     hash.update(JSON.stringify([file, stat?.mode]));
 
-    if (stat?.isFile()) hash.update(readFileSync(path));
+    if (stat?.isFile() && realpathSync(path) === path) hash.update(readFileSync(path));
 
-    if (stat?.isSymbolicLink()) hash.update(readlinkSync(path));
+    if (stat?.isSymbolicLink() && realpathSync(dirname(path)) === dirname(path)) hash.update(readlinkSync(path));
   }
 
   return { checks, fingerprint: hash.digest('hex') };
@@ -207,10 +224,26 @@ function runChecks(checks) {
   return null;
 }
 
+function readState(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) ?? {};
+  } catch {
+    // The cache is optional. Recheck instead of trusting an unreadable record.
+    return {};
+  }
+}
+
 function saveState(file, state) {
-  const temporary = `${file}.${process.pid}.tmp`;
-  writeFileSync(temporary, JSON.stringify(state));
-  renameSync(temporary, file);
+  try {
+    const temporary = `${file}.${process.pid}.tmp`;
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(temporary, JSON.stringify(state));
+    renameSync(temporary, file);
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function main() {
@@ -218,7 +251,7 @@ function main() {
   const session = createHash('sha256').update(input.session_id ?? 'unknown-session').digest('hex');
   const directory = join(root, 'tmp', 'agent-stop-check');
   const stateFile = join(directory, `${session}.json`);
-  const previous = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : {};
+  const previous = readState(stateFile);
   let error;
 
   try {
@@ -228,29 +261,37 @@ function main() {
 
     error = process.versions.node.split('.')[0] !== '22' ? 'Select the repository Node 22 runtime and retry.' : runChecks(checks);
 
-    if (!error) {
-      mkdirSync(directory, { recursive: true });
-      saveState(stateFile, { passed: fingerprint });
+    if (!error && snapshot().fingerprint !== fingerprint) {
+      error = 'The checked inputs changed during verification. Run the checks on the latest changes.';
+    }
 
-      return { systemMessage: `QS verification passed:\n${checks.map(check => check.join(' ')).join('\n').slice(0, 2500)}` };
+    if (!error) {
+      const cached = saveState(stateFile, { passed: fingerprint });
+      const summary = checks.map(check => check.join(' ')).join('\n').slice(0, 2500);
+
+      return { systemMessage: `QS verification passed:\n${summary}${cached ? '' : '\nResult cache unavailable; the next Stop will recheck.'}` };
     }
   } catch (failure) {
     error = failure.message;
   }
 
-  mkdirSync(directory, { recursive: true });
+  const previousBlocks = Number.isInteger(previous.blocks) ? previous.blocks : 0;
+  const blocks = input.stop_hook_active ? previousBlocks + 1 : 1;
+  const saved = saveState(stateFile, { blocks });
 
-  const blocks = input.stop_hook_active ? (previous.blocks ?? 0) + 1 : 1;
-  saveState(stateFile, { blocks });
-
-  if (blocks <= maxBlocks) {
-    console.error(`QS verification failed. Fix the cause and rerun the affected checks before stopping. Attempt ${blocks}/${maxBlocks}.\n${error}`);
+  if (blocks <= maxBlocks && (saved || !input.stop_hook_active)) {
+    const finalAttempt = blocks === maxBlocks ? '\nThis is the last correction attempt. If a blocker remains, report the unresolved verification failure in your final response.' : '';
+    console.error(`QS verification failed. Fix the cause and rerun the affected checks before stopping. Attempt ${blocks}/${maxBlocks}.${finalAttempt}\n${error}`);
     process.exitCode = 2;
 
     return;
   }
 
-  return { systemMessage: `QS verification is still failing after ${maxBlocks} correction attempts. ${error}` };
+  const reason = saved ? `${maxBlocks} correction attempts` : 'the retry state became unavailable';
+
+  const message = `QS verification is still failing after ${reason}. ${error}`;
+
+  return { continue: false, stopReason: message, systemMessage: message };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
