@@ -360,6 +360,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   public isDataFlowExpanded = false;
   public isSyncSetup = false;
   public panelOpen = false;
+  private panelOpener: HTMLElement | null = null;
   public directoryStatuses: Partial<Record<ProviderServiceSectionId, DirectoryStatus>> = {};
   public flowCaption = 'Manage activity and route delivery';
 
@@ -535,7 +536,25 @@ export class ServicesComponent implements OnInit, OnDestroy {
     // Preserve native open-in-new-tab/window behavior for these real provider links.
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+
+    if (fromDirectory && event.currentTarget instanceof HTMLElement) this.panelOpener = event.currentTarget;
     void this.selectService(section, fromDirectory);
+  }
+
+  public restoreDirectoryFocus(): void {
+    if (this.panelOpen) return;
+
+    const opener = this.panelOpener;
+    this.panelOpener = null;
+
+    if (!opener?.isConnected) return;
+
+    // Material can leave focus inside the closing panel until the browser blurs it.
+    const { activeElement, body } = opener.ownerDocument;
+
+    if (activeElement === body || activeElement?.closest('.connection-panel')) {
+      opener.focus({ preventScroll: true });
+    }
   }
 
   public closePanel(): void {
@@ -681,6 +700,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.historyDetailsRender?.destroy();
       this.serviceToolsDialogRef?.close();
       this.directoryStatuses = {};
+      this.panelOpener = null;
 
       // Closing a panel but keeping its exact URL makes Angular ignore the
       // next owner's click on the same row. Leave setup and callback URLs alone.

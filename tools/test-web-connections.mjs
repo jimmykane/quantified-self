@@ -1,12 +1,27 @@
 import assert from 'node:assert/strict';
 
+// A scripted click can reverse the drawer before Chrome starts its opening transition.
+function waitForPanelOpen(awaitUi) {
+  return awaitUi('!!document.querySelector(".connection-panel.mat-drawer-opened:not(.mat-drawer-animating)")', 'fully open management panel');
+}
+
+function waitForPanelClose(awaitUi) {
+  return awaitUi('!location.search && getComputedStyle(document.querySelector(".connection-panel")).visibility === "hidden"', 'closed management panel');
+}
+
+async function closePanel(awaitUi, click) {
+  await waitForPanelOpen(awaitUi);
+  await click('.connection-panel button[aria-label="Back to connections"]', 'return to directory');
+  await waitForPanelClose(awaitUi);
+}
+
 export async function checkStarterDirectory({ send, url, awaitUi, visibleText, click, evaluate }) {
   await send('Page.navigate', { url: new URL('services', url).href });
   await awaitUi(visibleText('app-connections-directory', '0 of 4 connected'), 'Starter directory');
   assert.equal(await evaluate('!!document.querySelector("app-mcp-connections, .connection-panel.mat-drawer-opened")'), false);
   await click('app-connections-directory a[aria-label="Explore Pro Garmin"]', 'review Garmin on Starter');
   await awaitUi(visibleText('.connection-panel .membership-offer', 'Keep using Starter'), 'Starter offer without checkout');
-  await click('.connection-panel button[aria-label="Back to connections"]', 'dismiss the offer');
+  await closePanel(awaitUi, click);
   await click('app-connections-directory a[aria-label="Manage MCP permissions"]', 'free MCP on Starter');
   await awaitUi(visibleText('app-mcp-connections', 'No MCP clients are connected'), 'Starter MCP access', 30000);
   console.log('Verified the Starter directory, provider offer and free MCP access.');
@@ -37,16 +52,6 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     for (const type of ['keyDown', 'keyUp']) {
       await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     }
-  };
-
-  // A scripted click can reverse the drawer before Chrome starts its opening transition.
-  const waitForPanelOpen = () => awaitUi('!!document.querySelector(".connection-panel.mat-drawer-opened:not(.mat-drawer-animating)")', 'fully open management panel');
-  const waitForPanelClose = () => awaitUi('!location.search && getComputedStyle(document.querySelector(".connection-panel")).visibility === "hidden"', 'closed management panel');
-
-  const closePanel = async () => {
-    await waitForPanelOpen();
-    await click(panel + ' button[aria-label="Back to connections"]', 'return to directory');
-    await waitForPanelClose();
   };
 
   await send('Page.navigate', { url: new URL('services', url).href });
@@ -88,22 +93,24 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     assert.equal(await evaluate('document.querySelectorAll(".connection-panel app-services-garmin").length'), 1);
 
     if (width === 1440) {
+      await waitForPanelOpen(awaitUi);
       await awaitUi('document.activeElement?.getAttribute("aria-label") === "Back to connections"', 'management keyboard focus');
       await click(panel + ' button[aria-label="Choose dates & data for Garmin"]', 'history inside management');
       await awaitUi('!!document.activeElement?.closest("mat-dialog-container")', 'history dialog focus');
       await pressEscape();
       await awaitUi('!document.querySelector("mat-dialog-container")', 'Escape closes the history dialog');
+      await awaitUi('!!document.activeElement?.closest(".connection-panel")', 'dialog returns focus to management before the second Escape');
       assert.equal(await evaluate('location.search.includes("Garmin") && !!document.querySelector(".connection-panel.mat-drawer-opened")'), true);
       await pressEscape();
       await awaitUi('!location.search && document.activeElement?.getAttribute("aria-label") === "Manage Garmin"', 'return focus to Garmin');
-      await waitForPanelClose();
+      await waitForPanelClose(awaitUi);
       await evaluate('window.history.forward()');
       await awaitUi('location.search.includes("Garmin") && !!document.querySelector(".connection-panel.mat-drawer-opened")', 'Forward reopens management');
-      await waitForPanelOpen();
+      await waitForPanelOpen(awaitUi);
       await evaluate('window.history.back()');
-      await waitForPanelClose();
+      await waitForPanelClose(awaitUi);
     } else {
-      await closePanel();
+      await closePanel(awaitUi, click);
     }
 
     assert.equal((await send('Page.getNavigationHistory')).currentIndex, directoryIndex, 'return to the original directory entry');
@@ -135,15 +142,15 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(visibleText(directory, '2 paths need a connection'), 'inactive sync paths');
   await click(directory + ' .issue a', 'review reconnect');
   await awaitUi(visibleText(panel + ' app-services-suunto', 'Reconnect'), 'existing reconnect controls');
-  await closePanel();
+  await closePanel(awaitUi, click);
   await click(directory + ' a[aria-label="Manage MCP permissions"]', 'manage MCP');
   await awaitUi(visibleText('app-mcp-connections', 'No MCP clients are connected'), 'free app management', 30000);
-  await closePanel();
+  await closePanel(awaitUi, click);
   await send('Page.navigate', {url: new URL('services?serviceName=Garmin%20API&tool=history', url).href});
   await awaitUi(visibleText('mat-dialog-container', 'History import'), 'history notification deep link');
   await awaitUi('!location.search.includes("tool=")', 'consumed history link');
   await closeTool();
-  await closePanel();
+  await closePanel(awaitUi, click);
   assert.equal((await db.doc('demoAuthorizations/' + uid).get()).get('completions'), 1);
   console.log('Verified the Connections directory, shortcuts, recovery, app permissions and deep links.');
 }

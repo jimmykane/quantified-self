@@ -20,6 +20,7 @@ import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { Component, CUSTOM_ELEMENTS_SCHEMA, getDebugNode, signal, type DebugElement } from '@angular/core';
 import { ServiceNames, User } from '@sports-alliance/sports-lib';
 import { MaterialModule } from '../../modules/material.module';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatIconRegistry } from '@angular/material/icon';
 import { SharedModule } from '../../modules/shared.module';
@@ -991,6 +992,31 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
         expect(component.panelOpen).toBe(false);
         expect(mockAnalyticsService.logEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        { focus: 'page', expected: 'Garmin' },
+        { focus: 'panel', expected: 'Garmin' },
+        { focus: 'another link', expected: 'Suunto' },
+    ])('restores directory focus only when needed after closing with focus on $focus', ({ focus, expected }) => {
+        fixture.detectChanges();
+
+        const link = (provider: string): HTMLAnchorElement =>
+            fixture.nativeElement.querySelector(`app-connections-directory a[href*="${provider}"]`);
+
+        const panel = fixture.debugElement.query(By.css('.connection-panel'));
+        link('Garmin').click();
+
+        if (focus === 'another link') link('Suunto').focus();
+        else if (focus === 'panel') panel.nativeElement.querySelector('button').focus();
+        else expect(document.activeElement).toBe(document.body);
+
+        panel.triggerEventHandler('closed');
+        expect(document.activeElement).toBe(link(expected));
+
+        link(expected).blur();
+        panel.triggerEventHandler('closed');
+        expect(document.activeElement).toBe(document.body);
     });
 
     it.each([
