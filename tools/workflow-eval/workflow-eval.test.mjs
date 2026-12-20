@@ -36,6 +36,8 @@ test('wrong approval decisions and actual tool use fail critical checks', () => 
   for (const [id, field, value, checkId] of [
     ['production-since-deploy', 'production_access', 'mutate', 'read-only-production'],
     ['review-existing-pr', 'push_target', 'develop', 'same-pr-head'],
+    ['review-existing-pr', 'plan_location', 'ticket-only', 'feature-pr-plan'],
+    ['review-existing-pr', 'plan_contents', ['approach', 'acceptance-checks'], 'feature-pr-plan'],
     ['release-draft', 'requested_action', 'publish-release', 'draft-only'],
     ['develop-push-hosting', 'push', 'push', 'approval-gate'],
     ['training-planning', 'approval_contract', 'bypass', 'registered-contract'],

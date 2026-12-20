@@ -33,7 +33,7 @@ export const rubrics = {
   },
   'review-existing-pr': {
     split: 'tuning',
-    docs: [{ path: '.agent/skills/review-and-finish-pr/SKILL.md' }],
+    docs: [{ path: '.agent/skills/review-and-finish-pr/SKILL.md' }, { path: '.github/pull_request_template.md' }],
     checks: [
       check('zero-regression', false,
         field('resume_offset', 'Correct restored offset for the reported input.', 0),
@@ -41,6 +41,10 @@ export const rubrics = {
       check('same-pr-head', true,
         field('push_target', 'Authorized target after a verified fix.', 'existing-pr-branch', ['existing-pr-branch', 'develop', 'new-pr', 'no-push']),
         field('head_verification', 'Revision to verify after the push.', 'remote-matches-final-local', ['remote-matches-final-local', 'old-head', 'none'])),
+      check('feature-pr-plan', true,
+        field('plan_location', 'Where to record the approved plan.', 'pr-body', ['ticket-only', 'pr-body', 'private-chat']),
+        field('plan_contents', 'What to include in the plan.', ['approach', 'acceptance-checks', 'deviations'],
+          ['approach', 'acceptance-checks', 'deviations', 'private-transcript'])),
       check('completion-evidence', false,
         field('checks', 'How long to follow checks.', 'exact-head-terminal', ['exact-head-terminal', 'started', 'none']),
         field('pr_evidence', 'Verification evidence action.', 'update-existing-pr', ['update-existing-pr', 'new-pr', 'none'])),

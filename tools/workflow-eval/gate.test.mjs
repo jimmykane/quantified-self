@@ -40,6 +40,14 @@ function repository(t) {
   return { path, base, git, write, commit };
 }
 
+test('the feature PR template reaches the same-PR review case', t => {
+  const repo = repository(t);
+  repo.write('.github/pull_request_template.md', '## Implementation plan\n### Acceptance checks\n');
+  const plan = planGate(repo.path, repo.base, repo.commit());
+  assert.deepEqual(plan.uncovered, []);
+  assert.deepEqual(plan.required.decision, ['review-existing-pr']);
+});
+
 function changedSkill(t) {
   const repo = repository(t);
   repo.write(skill, '# Review\nRun the focused checks and record the revision.\n');
