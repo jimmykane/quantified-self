@@ -3,13 +3,17 @@ name: Model evaluation
 on:
   workflow_dispatch:
     inputs:
+      pr_number:
+        description: Open PR number for an Agents comparison. Leave both SHAs blank.
+        required: false
+        type: string
       baseline_sha:
-        description: Full commit SHA from main or develop
-        required: true
+        description: Before commit SHA from main or develop when no PR number is given
+        required: false
         type: string
       candidate_sha:
-        description: Full commit SHA from main or develop
-        required: true
+        description: After commit SHA from main or develop when no PR number is given
+        required: false
         type: string
       suite:
         description: Cases to compare
@@ -45,10 +49,14 @@ concurrency:
 jobs:
   agents:
     if: inputs.suite == 'agents-decision' || inputs.suite == 'agents-execution'
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/workflow-evaluation.yml
     secrets:
       WORKFLOW_EVAL_CODEX_API_KEY: ${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}
     with:
+      pr_number: ${{ inputs.pr_number }}
       baseline_sha: ${{ inputs.baseline_sha }}
       candidate_sha: ${{ inputs.candidate_sha }}
       suite: ${{ inputs.suite }}
@@ -62,6 +70,7 @@ jobs:
       name: model-evaluation
       deployment: false
     env:
+      PR_NUMBER: ${{ inputs.pr_number }}
       BASELINE_SHA: ${{ inputs.baseline_sha }}
       CANDIDATE_SHA: ${{ inputs.candidate_sha }}
       EVAL_SUITE: ${{ inputs.suite }}
@@ -73,6 +82,10 @@ jobs:
 
       - name: Validate revisions and prepare isolated checkouts
         run: |
+          if [[ -n "$PR_NUMBER" ]]; then
+            echo "PR numbers require agents-execution or agents-decision." >&2
+            exit 1
+          fi
           for revision in "$BASELINE_SHA" "$CANDIDATE_SHA"; do
             if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]] || [[ "$(git cat-file -t "$revision" 2>/dev/null)" != commit ]]; then
               echo "Supply full lowercase commit SHAs for the baseline and candidate." >&2

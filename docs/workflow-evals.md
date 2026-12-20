@@ -147,17 +147,23 @@ For example, set `--max-calls 6` on a 48-session decision comparison to pause af
 
 ## On-demand GitHub Actions
 
-Open **Actions → Model evaluation → Run workflow** on `main`. Supply full commit SHAs in the history of `main` or `develop` that change the guidance for the selected case. Only the repository owner can start the workflow comparison and approve it in the protected `workflow-evaluation` environment. Live comparisons are optional. Pushes and pull requests never trigger them.
+Once the workflow is on `main`, open **Actions → Model evaluation → Run workflow** and leave the branch on `main`. Only the repository owner can start and approve an Agents comparison. Live comparisons are optional. Pushes and pull requests never trigger them.
+
+1. Choose an Agents suite and one case. Enter an open PR number without the `#` and leave both SHA fields blank. To compare historical revisions instead, leave the PR field blank and supply two full commit SHAs from `main` or `develop`.
+2. Run the workflow. The first job shows the exact commits and a diff before any API spending. For a PR it compares the common ancestor with the PR head, so unrelated target branch changes stay out of the comparison. The selected case must have a guidance change.
+3. Check the commits and approve the `workflow-evaluation` environment. The job checks the PR again before using the key. Start a new run if the PR or target branch changed. Read the results in the job summary.
+
+Only same-repository PRs targeting `main` or `develop` qualify, including drafts. Both jobs check out the workflow commit on `main`. They read only allowlisted guidance from Git objects at the selected revisions. The evaluator, grader, fixtures and workflow always come from the trusted checkout.
+
+### Suites
 
 - `agents-execution` runs `review-existing-pr` or `training-planning` in a fresh [OpenAI-hosted sandbox](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted) per revision. Each gets the same synthetic files, task and model with only the supplied guidance changed. Outbound networking is disabled. The key stays on the GitHub runner. A separate offline Docker grader checks the published files. The scope check covers the returned project files, not unrelated sandbox paths. Test credit requires a successful command in the session record. Calendar and simulated Git push execution still use the local runtime.
 - `agents-decision` tests any of the eight cases without a sandbox or tools.
-- `smoke` and `full` run the app’s separate model evaluation.
+- `smoke` and `full` run the app’s separate model evaluation. They require two historical SHAs and reject PR numbers.
 
 The workflow uses the managed Agents API, separate from local Codex CLI evidence. Each comparison permits two sessions with a $1 spend control per session. A failed baseline stops the comparison. The runner requests session deletion after each trial. Check the project’s Agents logs before starting again after an interrupted request. The public summary contains scores and provisional usage only. Compare the dedicated project’s costs before and after the run for actual charges.
 
-Keep the dedicated project and its restricted key at a $10 monthly hard limit. Enforcement can lag. Verify [eligible credit balance](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) before approval. Store the key as `WORKFLOW_EVAL_CODEX_API_KEY` in the protected environment. Enable [Agents read/write and Responses write](https://help.openai.com/en/articles/20001551-agents-api-beta-faq) for the approved run. Restore temporary permissions afterwards.
-
-Restrict the environment to `main` with owner review. For a pre-merge trial, allow only the reviewed branch in addition to `main`, set the environment variable `WORKFLOW_EVAL_TRUSTED_SHA` to the verified commit, and remove both temporary permissions afterwards.
+Keep the dedicated project and its restricted key at a $10 monthly hard limit. Enforcement can lag. Verify [eligible credit balance](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) before approval. Store the key as `WORKFLOW_EVAL_CODEX_API_KEY` in the protected environment. Keep [Agents read/write and Responses write](https://help.openai.com/en/articles/20001551-agents-api-beta-faq) enabled on that key. Rotate it at expiry. Restrict the environment to `main` with owner review. No branch exemptions or per-run key edits are needed.
 
 ## Recorded three-client experiment
 

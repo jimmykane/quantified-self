@@ -6,11 +6,14 @@ on:
       WORKFLOW_EVAL_CODEX_API_KEY:
         required: true
     inputs:
+      pr_number:
+        required: false
+        type: string
       baseline_sha:
-        required: true
+        required: false
         type: string
       candidate_sha:
-        required: true
+        required: false
         type: string
       suite:
         required: true
@@ -21,33 +24,26 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
+
+env:
+  BASELINE: ${{ inputs.baseline_sha }}
+  CANDIDATE: ${{ inputs.candidate_sha }}
+  PR_NUMBER: ${{ inputs.pr_number }}
+  SUITE: ${{ inputs.suite }}
+  CASE_ID: ${{ inputs.workflow_case }}
 
 jobs:
-  evaluate:
+  plan:
     if: >-
       github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
-      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment:
-      name: workflow-evaluation
-      deployment: false
-    env:
-      BASELINE: ${{ inputs.baseline_sha }}
-      CANDIDATE: ${{ inputs.candidate_sha }}
-      SUITE: ${{ inputs.suite }}
-      CASE_ID: ${{ inputs.workflow_case }}
+    timeout-minutes: 5
+    outputs:
+      revisions: ${{ steps.plan.outputs.revisions }}
     steps:
-      - name: Validate manual request
-        env:
-          APPROVED_SHA: ${{ vars.WORKFLOW_EVAL_TRUSTED_SHA }}
-        run: |
-          set -euo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main || ( -n "$APPROVED_SHA" && "$GITHUB_SHA" == "$APPROVED_SHA" ) ]] || exit 1
-          [[ "$BASELINE" =~ ^[0-9a-f]{40}$ && "$CANDIDATE" =~ ^[0-9a-f]{40}$ && "$BASELINE" != "$CANDIDATE" ]] || exit 1
-          [[ "$SUITE" == agents-execution || "$SUITE" == agents-decision ]] || exit 1
-          [[ "$CASE_ID" =~ ^[a-z][a-z-]+$ ]] || exit 1
-
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           ref: ${{ github.sha }}
@@ -59,13 +55,46 @@ jobs:
           node-version: '22'
           package-manager-cache: false
 
-      - name: Validate revisions and prepare the offline grader
+      - name: Pin the revisions for owner review
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/workflow-eval/revisions.mjs plan
+
+  evaluate:
+    needs: plan
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    name: ${{ inputs.suite }} / ${{ inputs.workflow_case }} at ${{ fromJSON(needs.plan.outputs.revisions).candidate }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: workflow-evaluation
+      deployment: false
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Recheck the approved comparison
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_PLAN: ${{ needs.plan.outputs.revisions }}
+        run: node tools/workflow-eval/revisions.mjs verify
+
+      - name: Prepare the offline grader
         run: |
           set -euo pipefail
-          for revision in "$BASELINE" "$CANDIDATE"; do
-            [[ "$(git cat-file -t "$revision")" == commit ]]
-            git merge-base --is-ancestor "$revision" origin/main || git merge-base --is-ancestor "$revision" origin/develop
-          done
           root="$(mktemp -d "$RUNNER_TEMP/workflow-eval.XXXXXX")"
           printf 'EVAL_ROOT=%s\n' "$root" >> "$GITHUB_ENV"
           git clone --quiet --depth 1 --branch v0.6.0 https://github.com/jimmykane/engineering-workflows.git "$root/engine"
@@ -73,6 +102,8 @@ jobs:
 
       - name: Compare one case with two fresh Agents API sessions
         env:
+          BASELINE: ${{ steps.verified.outputs.baseline }}
+          CANDIDATE: ${{ steps.verified.outputs.candidate }}
           OPENAI_API_KEY: ${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}
         run: |
           node tools/workflow-eval/cli.mjs compare --live --suite "${SUITE#agents-}" --case "$CASE_ID" \

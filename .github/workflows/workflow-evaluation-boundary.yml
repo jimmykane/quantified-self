@@ -5,11 +5,15 @@ on:
     branches: [main, develop]
     paths:
       - 'tools/workflow-eval/**'
+      - '.github/workflows/model-evaluation.yml'
+      - '.github/workflows/workflow-evaluation.yml'
       - '.github/workflows/workflow-evaluation-boundary.yml'
   push:
     branches: [main, develop]
     paths:
       - 'tools/workflow-eval/**'
+      - '.github/workflows/model-evaluation.yml'
+      - '.github/workflows/workflow-evaluation.yml'
       - '.github/workflows/workflow-evaluation-boundary.yml'
 
 permissions:
@@ -34,4 +38,4 @@ jobs:
         env:
           QS_EVAL_DOCKER_TESTS: '1'
           QS_EVAL_CODEX_IMAGE: qs-eval-codex:control
-        run: node --test tools/workflow-eval/isolated-client.test.mjs tools/workflow-eval/agents-api.test.mjs
+        run: node --test tools/workflow-eval/isolated-client.test.mjs tools/workflow-eval/agents-api.test.mjs tools/workflow-eval/revisions.test.mjs

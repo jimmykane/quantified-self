@@ -66,11 +66,12 @@ test('manual model evaluation rejects commits outside main and develop before bu
 
   const githubEnv = resolve(checkout, 'actions.env');
 
-  const run = candidate => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', prepare], {
+  const run = (candidate, prNumber = '') => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', prepare], {
     cwd: checkout, encoding: 'utf8',
-    env: { PATH: process.env.PATH, BASELINE_SHA: main, CANDIDATE_SHA: candidate, RUNNER_TEMP: checkout, GITHUB_ENV: githubEnv },
+    env: { PATH: process.env.PATH, PR_NUMBER: prNumber, BASELINE_SHA: main, CANDIDATE_SHA: candidate, RUNNER_TEMP: checkout, GITHUB_ENV: githubEnv },
   });
 
+  assert.match(run(develop, '1182').stderr, /PR numbers require/);
   assert.match(run('HEAD').stderr, /full lowercase commit SHAs/);
   assert.match(run(unmerged).stderr, /main or develop history/);
   const allowed = run(develop);

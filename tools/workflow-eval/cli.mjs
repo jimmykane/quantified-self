@@ -54,9 +54,16 @@ export function snapshot(ref, directory = root) {
 
   for (const path of paths) {
     // All paths come from the fixed public guidance allowlist. Never read untracked files or local profiles.
-    const exists = git(directory, 'ls-tree', '--name-only', revision, '--', path).trim();
+    const entry = git(directory, 'ls-tree', '-l', revision, '--', path).trim();
 
-    if (exists === path) files.set(path, git(directory, 'show', revision + ':' + path));
+    if (!entry) continue;
+    const blob = /^100644 blob ([0-9a-f]{40}) +([0-9]+)\t(.+)$/.exec(entry);
+
+    if (!blob || blob[3] !== path || Number(blob[2]) > 2 * 1024 * 1024) throw new Error('Invalid guidance file: ' + path);
+    const text = git(directory, 'cat-file', 'blob', blob[1]);
+
+    if (text.includes('\0')) throw new Error('Binary guidance file: ' + path);
+    files.set(path, text);
   }
 
   return { label: ref, revision, files };

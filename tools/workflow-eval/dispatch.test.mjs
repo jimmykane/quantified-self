@@ -19,18 +19,46 @@ test('only an owner-initiated manual run can request the protected, two-session 
   assert.deepEqual(entry.jobs.agents.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
   assert.deepEqual(workflow.on.workflow_call.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: { required: true } });
   assert.deepEqual(Object.keys(workflow.on), ['workflow_call']);
-  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  assert.deepEqual(workflow.permissions, { contents: 'read', 'pull-requests': 'read' });
+  assert.deepEqual(entry.jobs.agents.permissions, workflow.permissions);
+  assert.equal(entry.jobs.agents.with.pr_number, '${{ inputs.pr_number }}');
+  assert.equal(workflow.env.PR_NUMBER, '${{ inputs.pr_number }}');
+
+  for (const name of ['pr_number', 'baseline_sha', 'candidate_sha']) {
+    assert.equal(entry.on.workflow_dispatch.inputs[name].required, false);
+    assert.equal(workflow.on.workflow_call.inputs[name].type, 'string');
+  }
+
   assert.equal(entry.concurrency['cancel-in-progress'], false);
   const job = workflow.jobs.evaluate;
   assert.equal(job['runs-on'], 'ubuntu-latest');
   assert.deepEqual(job.environment, { name: 'workflow-evaluation', deployment: false });
   assert.match(job.if, /github.event_name == 'workflow_dispatch'.*github.run_attempt == 1/);
   assert.match(job.if, /github.actor == github.repository_owner && github.triggering_actor == github.repository_owner/);
-  assert.equal(job.steps[1].with.ref, '${{ github.sha }}');
-  assert.equal(job.steps[1].with['persist-credentials'], false);
+  assert.equal(job.needs, 'plan');
+  const plan = workflow.jobs.plan;
+  assert.equal(plan.environment, undefined);
+  assert.doesNotMatch(JSON.stringify(plan), /secrets\.|WORKFLOW_EVAL_CODEX_API_KEY/);
+  assert.equal(plan.if, job.if);
+  assert.match(job.if, /github.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(JSON.stringify(workflow), /WORKFLOW_EVAL_TRUSTED_SHA|pull_request_target/);
+
+  for (const phase of [plan, job]) {
+    const checkouts = phase.steps.filter(step => step.uses?.startsWith('actions/checkout@'));
+    assert.equal(checkouts.length, 1);
+    assert.deepEqual(checkouts[0].with, { ref: '${{ github.sha }}', 'fetch-depth': 0, 'persist-credentials': false });
+  }
+
+  assert.equal(plan.steps.at(-1).run, 'node tools/workflow-eval/revisions.mjs plan');
+  assert.equal(plan.outputs.revisions, '${{ steps.plan.outputs.revisions }}');
+  const verify = job.steps.find(step => step.id === 'verified');
+  assert.equal(verify.env.APPROVED_PLAN, '${{ needs.plan.outputs.revisions }}');
+  assert.equal(verify.run, 'node tools/workflow-eval/revisions.mjs verify');
   const secrets = job.steps.filter(step => JSON.stringify(step).includes('secrets.'));
   assert.equal(secrets.length, 1);
-  assert.deepEqual(secrets[0].env, { OPENAI_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
+  assert.ok(job.steps.indexOf(verify) < job.steps.indexOf(secrets[0]));
+  assert.deepEqual(secrets[0].env, { OPENAI_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}',
+    BASELINE: '${{ steps.verified.outputs.baseline }}', CANDIDATE: '${{ steps.verified.outputs.candidate }}' });
   assert.doesNotMatch(secrets[0].run, /docker|volume|codex exec|--runtime-config/);
   assert.equal(job.steps.filter(step => step.uses?.includes('artifact')).length, 0);
   const run = job.steps.find(step => step.name?.startsWith('Compare one case')).run;
@@ -42,22 +70,6 @@ test('only an owner-initiated manual run can request the protected, two-session 
 
   for (const step of job.steps.filter(step => step.run)) {
     assert.equal(spawnSync('bash', ['-n', '-c', step.run]).status, 0, step.name);
-  }
-});
-
-test('reject unapproved refs, duplicate revisions and unsafe inputs before running the agent', () => {
-  const script = workflow.jobs.evaluate.steps[0].run;
-
-  const env = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'f'.repeat(40), BASELINE: 'a'.repeat(40),
-    CANDIDATE: 'b'.repeat(40), SUITE: 'agents-execution', CASE_ID: 'review-existing-pr', APPROVED_SHA: '' };
-
-  const validate = overrides => spawnSync('bash', ['-c', script], { env: { ...env, ...overrides } }).status;
-  assert.equal(validate({}), 0);
-  assert.equal(validate({ GITHUB_REF: 'refs/heads/pilot', APPROVED_SHA: env.GITHUB_SHA }), 0);
-
-  for (const bad of [{ GITHUB_REF: 'refs/heads/pilot' }, { CANDIDATE: env.BASELINE }, { BASELINE: 'main' },
-    { CASE_ID: '--all' }, { SUITE: 'smoke' }, { CASE_ID: 'review-existing-pr\nextra' }]) {
-    assert.notEqual(validate(bad), 0);
   }
 });
 

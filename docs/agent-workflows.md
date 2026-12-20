@@ -71,4 +71,4 @@ Use [workflow prompt cases](../.agent/evals/workflows.json) with isolated synthe
 
 Use the [automated workflow evaluation runner](workflow-evals.md) to compare guidance revisions across Codex, Claude Code, and Antigravity, and test a bounded guidance edit against tuning cases before opening reserved cases.
 
-Use [Model evaluation](workflow-evals.md#on-demand-github-actions) to compare one workflow case with the OpenAI Agents API on demand. PRs can merge without a live evaluation or a receipt.
+Use [Model evaluation](workflow-evals.md#on-demand-github-actions) to compare one workflow case with the OpenAI Agents API on demand. Run from `main` and supply an open PR number or two historical commit SHAs. PRs can merge without a live evaluation or a receipt.
