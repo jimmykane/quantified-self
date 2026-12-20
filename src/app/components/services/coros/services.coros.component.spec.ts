@@ -267,6 +267,15 @@ describe('ServicesCorosComponent', () => {
         expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
     });
 
+    it('distinguishes a retained COROS account from an active connection', () => {
+        component.inPanel = true;
+        component.serviceTokens = [{ providerUserId: 'old-account' }];
+        Object.assign(component, { serviceMeta: { connectionState: 'reconnect_required' } });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Previous account');
+        expect(fixture.nativeElement.textContent).not.toContain('Active account');
+    });
+
     it('checks again after the same COROS account reconnects', async () => {
         component.user = { uid: 'user-1', settings: {} } as any;
         component.serviceTokens = [{ accessToken: 'token', openId: 'coros-user' }] as any;

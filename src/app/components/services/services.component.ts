@@ -478,6 +478,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
       if (!syncSetup && this.isSyncSetup) this.isDataFlowExpanded = false;
       this.isSyncSetup = syncSetup;
+      const previousSection = this.activeSection;
       const requested = params.get('serviceName');
       this.activeSection = this.getSectionFromServiceName(requested);
 
@@ -496,7 +497,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       const page = !authNavigation && !params.has('setup') && !params.has('tool') && provider
         ? this.resolvePanelPage(provider, params) : null;
 
-      this.changePanelPage(historyReview ? this.accountPage : page);
+      this.changePanelPage(historyReview ? this.accountPage : page, previousSection);
       this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history' && provider
         && (provider !== 'googleHealth' || this.googleHealthEnabled)
         ? provider : null;
@@ -592,7 +593,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private settingsScroll = 0;
   private settingsOpener: HTMLElement | null = null;
   public panelPage: ServiceToolLaunch | null = null;
-  public reviewingGarminHistory = false;
+  public reviewedTool: { section: ServiceSectionId; page: ServiceToolLaunch } | null = null;
   public readonly panelLabels: Record<ServiceToolId, { title: string; hint: string }> = {
     account: { title: 'Account & permissions', hint: '' },
     history: { title: 'Import history', hint: 'Choose dates and data' },
@@ -622,9 +623,14 @@ export class ServicesComponent implements OnInit, OnDestroy {
       settings: !!owner && state?.settingsOwner === owner,
       reviewSleep: state?.reviewSleep === true,
       review: !!owner && state?.reviewOwner === owner
-        && (state.reviewTool === 'routes' || state.reviewTool === 'uploads' || state.reviewTool === 'history')
+        && (state.reviewTool === 'routes' || state.reviewTool === 'uploads' || state.reviewTool === 'history'
+          || state.reviewTool === 'auto-sync' || state.reviewTool === 'activity-sync')
         ? state.reviewTool : null,
     };
+  }
+
+  get reviewingFailedImport(): boolean {
+    return this.showAccountRecovery && this.panelPage?.tool === 'account' && this.panelState().review === 'history';
   }
 
   get garminPermissionReview(): GarminPermissionReview | null {
@@ -671,13 +677,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
     return card;
   }
 
-  private changePanelPage(page: ServiceToolLaunch | null): void {
+  private changePanelPage(page: ServiceToolLaunch | null, previousSection = this.activeSection): void {
     const previous = this.panelPage;
 
-    // Browser Back updates history.state before the route. Keep the form mounted
-    // through that transition so the selected tab and dates survive the review.
-    this.reviewingGarminHistory = this.activeSection === 'garmin' && previous?.tool === 'history'
-      && page?.tool === 'account' && !this.showAccountRecovery;
+    // Browser Back updates history.state before the route. Keep the original tool
+    // mounted during review, including when the destination is a different provider.
+    this.reviewedTool = page?.tool === 'account' && previous && this.panelState().review === previous.tool
+      ? { section: previousSection, page: previous } : null;
     this.panelPage = page;
 
     if (!page && !previous) return;
@@ -913,7 +919,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.serviceToolsDialogRef?.close();
       this.directoryStatuses = {};
       this.settingsOpener = null;
-      this.reviewingGarminHistory = false;
+      this.reviewedTool = null;
       this.panelPage = null;
       this.panelOpener = null;
 

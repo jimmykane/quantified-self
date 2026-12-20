@@ -256,6 +256,102 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     await closeTool();
   }
 
+  const wahoo = db.doc('users/' + uid + '/meta/Wahoo API');
+  const coros = db.doc('users/' + uid + '/meta/COROS API');
+  const row = name => directory + ' article[aria-label="' + name + '"]';
+  const accountAction = tools + '.connection-history-actions button.qs-mat-primary';
+
+  async function checkAccountOrder(name) {
+    await awaitUi(`(() => {
+      const area = document.querySelector('${tools}');
+      const sync = area.querySelector('.service-sync-summary');
+      const disconnect = area.querySelector('.connection-disconnect-button');
+      return !!sync && !!disconnect && !!disconnect.getClientRects().length
+        && sync.getBoundingClientRect().bottom <= disconnect.getBoundingClientRect().top;
+    })()`, name + ' Disconnect follows automatic sync');
+  }
+
+  async function checkDestination(source, destination, verb) {
+    const option = tools + 'mat-button-toggle[value="' + destination.toLowerCase() + '"]';
+    const action = tools + '.provider-tool-panel:not([hidden]) button[mat-stroked-button]';
+    await click(row(source) + ' .manage', 'manage ' + source);
+    await waitForPanelOpen(awaitUi);
+    await click(tools + 'button[data-tool$="-sync"]', 'manage automatic sending');
+    await checkPanelPage('Automatic sending');
+    await click(option + ' button', 'select ' + destination);
+    await awaitUi(visibleText(action, verb + ' ' + destination), source + ' to ' + destination);
+    await click(action, 'review the destination without starting authorization');
+    await checkPanelPage('Account & permissions');
+    await awaitUi(visibleText(accountAction, verb), verb + ' on the destination account');
+    await awaitUi(visibleText(panel + ' .management-header', 'Automatic sending'), 'return to sending');
+
+    if (verb === 'Reconnect') {
+      await checkAccountOrder(destination);
+    } else {
+      assert.equal(await evaluate(visibleText(tools + '.service-sync-summary', 'Enabled automatic sync')), false);
+    }
+
+    await evaluate('window.history.back()');
+    await checkPanelPage('Automatic sending');
+    await awaitUi(visibleText(option + '.mat-button-toggle-checked', destination), 'restored destination');
+    await closeTool();
+  }
+
+  const accountState = (name, connectionState) => ({
+    connectionState, providerUserId: name, connectionAccounts: [{ providerUserId: name }],
+  });
+
+  await checkDestination('Garmin', 'COROS', 'Connect');
+  await checkDestination('Suunto', 'Wahoo', 'Connect');
+  await coros.set(accountState('demo-coros', 'reconnect_required'));
+  await wahoo.set(accountState('demo-wahoo', 'reconnect_required'));
+  await awaitUi(visibleText(row('COROS'), 'Reconnect required'), 'expired COROS');
+  await awaitUi(visibleText(row('Wahoo'), 'Reconnect required'), 'expired Wahoo');
+  await checkDestination('Garmin', 'COROS', 'Reconnect');
+  await checkDestination('Suunto', 'Wahoo', 'Reconnect');
+  await click(row('COROS') + ' .manage', 'review retained COROS account');
+  await awaitUi(visibleText(tools + '.connected-account-line', 'Previous account'), 'COROS is no longer active');
+  await closePanel(awaitUi, click);
+  await coros.update({ connectionState: 'connected' });
+  await wahoo.update({ connectionState: 'connected' });
+  await awaitUi(visibleText(directory, '4 of 4 connected'), 'connected recovery fixtures');
+  await suunto.update({ connectionState: 'reconnect_required' });
+  await awaitUi(visibleText(row('Suunto'), 'Reconnect required'), 'expired Suunto');
+
+  for (const source of ['Garmin', 'COROS', 'Wahoo']) {
+    await checkDestination(source, 'Suunto', 'Reconnect');
+  }
+
+  await suunto.update({ connectionState: 'connected' });
+  await awaitUi(visibleText(directory, '4 of 4 connected'), 'restored Suunto');
+
+  for (const name of ['Suunto', 'COROS', 'Wahoo']) {
+    await click(row(name) + ' .manage', 'connected ' + name);
+    await waitForPanelOpen(awaitUi);
+    await click(tools + '.management-account button', 'review ' + name);
+    await checkPanelPage('Account & permissions');
+    await checkAccountOrder(name);
+
+    if (name === 'Wahoo') {
+      await awaitUi(visibleText(accountAction, 'Reconnect'), 'renew connected Wahoo permissions');
+      await click(panel + ' button[aria-label="Back to Wahoo settings"]', 'return to Wahoo');
+      await click(tools + 'button[data-tool="uploads"]', 'Wahoo route access');
+      await checkPanelPage('Send route files');
+      await click(tools + '.provider-tool-panel app-status-info button', 'review Wahoo route access');
+      await checkPanelPage('Account & permissions');
+      await awaitUi(visibleText(accountAction, 'Reconnect'), 'Wahoo route permission renewal');
+      await click(panel + ' button[aria-label="Back to Send route files"]', 'restore Wahoo route upload');
+      await checkPanelPage('Send route files');
+    }
+
+    await closeTool();
+  }
+
+  await wahoo.set({ connectionState: null, connectionAccounts: [] });
+  await coros.set({ connectionState: null, connectionAccounts: [] });
+  await awaitUi(visibleText(directory, '2 of 4 connected'), 'restored directory');
+
+
   // Use the demo account preference so a saved theme cannot mask the browser setting.
   await settings.update({ 'appSettings.themePreference': 'Dark', 'appSettings.theme': 'Dark' });
   await send('Page.navigate', { url: new URL('services', url).href });
@@ -298,6 +394,8 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await click(tools + '.history-actions button[mat-button]', 'review reconnect options');
   await awaitUi(visibleText(tools + '.connection-history-actions button.qs-mat-primary', 'Reconnect'), 'review without starting authorization');
   await checkPanelPage('Account & permissions');
+  await awaitUi(visibleText(panel + ' .management-hint', 'Reconnect Suunto to restore access for your history import'), 'reconnect explains the failed import');
+  await checkAccountOrder('Suunto');
   assert.equal(await evaluate(visibleText(tools + '.connected-account-line', 'Connected:')), false, 'no empty connection date');
   await click(panel + ' button[aria-label="Back to Import history"]', 'return to the failed import');
   await checkPanelPage('Import history');

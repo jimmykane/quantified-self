@@ -107,6 +107,9 @@ describe('ServicesGoogleHealthComponent', () => {
     const status = fixture.nativeElement.querySelector('app-connection-history-status');
     status.dispatchEvent(new Event('reconnect'));
     fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('button');
+    expect(buttons[buttons.length - 1].textContent).toContain('Disconnect');
+    expect(fixture.nativeElement.textContent).toContain('restore access for your history import');
     expect(fixture.nativeElement.querySelector('.tool-actions button')?.textContent.trim()).toBe('Reconnect');
     expect(navigate).not.toHaveBeenCalled();
     expect(exchange).not.toHaveBeenCalled();

@@ -20,6 +20,14 @@
   <div class="service-container">
     @let showConnect = enabled && !isDisconnectPending && (!connected || reconnectRequested);
     @let showImports = hasProAccess && !isDisconnectPending && (importsEnabled || (connected && liveEnabled));
+    <ng-template #disconnect>
+      @if (connected || isReconnectRequired) {
+        <button type="button" mat-button
+          [disabled]="!user || busy" (click)="deauthorizeService($event)">
+          {{ isDisconnecting ? 'Disconnecting…' : 'Disconnect' }}
+        </button>
+      }
+    </ng-template>
     <app-service-connection-status
       serviceLabel="Google Health"
       [description]="connectionDescription"
@@ -33,14 +41,14 @@
       [statusIconOverride]="isDisconnectPending || isReconnectRequired ? 'sync_problem' : null"
       [statusTone]="isDisconnectPending || isReconnectRequired ? 'attention' : 'default'">
       <div connection-actions>
-        @if (connected || isReconnectRequired) {
-          <button type="button" mat-button
-            [disabled]="!user || busy" (click)="deauthorizeService($event)">
-            {{ isDisconnecting ? 'Disconnecting…' : 'Disconnect' }}
-          </button>
+        @if (!inPanel) {
+          <ng-container *ngTemplateOutlet="disconnect" />
         }
       </div>
       <div connection-body class="connection-details">
+        @if (inPanel && showConnect && reconnectRequested && importsEnabled && hasProAccess) {
+          <p role="status">Reconnect Google Health to restore access for your history import.</p>
+        }
         @if (showImports) {
           @if (liveEnabled) {
             <div>
@@ -84,6 +92,9 @@
           [userMetaForService]="serviceMeta" [providerConnected]="true" [isLoadingParent]="busy"
           (importInitiated)="onHistoryImportInitiated($event)" />
       }
+    }
+    @if (inPanel) {
+      <ng-container *ngTemplateOutlet="disconnect" />
     }
   </div>
 }

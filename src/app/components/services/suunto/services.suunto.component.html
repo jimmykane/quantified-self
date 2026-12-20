@@ -1,3 +1,19 @@
+<ng-template #disconnect>
+  <button mat-stroked-button type="button" class="connection-disconnect-button qs-mat-warn"
+    [disabled]="isLoading || isDisconnecting || (inPanel && isConnecting)" (click)="deauthorizeService($event)">
+    @if (isDisconnecting) {
+    <span class="connection-action-content">
+      <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
+      Disconnecting...
+    </span>
+    } @else {
+    <span class="connection-action-content">
+      <mat-icon>link_off</mat-icon> Disconnect
+    </span>
+    }
+  </button>
+</ng-template>
+
 @if (connectionReadError) {
 <app-status-info type="warning" title="Connection status unavailable" role="alert">
   We couldn't check your Suunto connection. Retry before reconnecting your account.
@@ -75,19 +91,9 @@
     }
       </div>
 
-      <button mat-stroked-button class="connection-disconnect-button qs-mat-warn"
-        [disabled]="isLoading || isDisconnecting" (click)="deauthorizeService($event)">
-        @if (isDisconnecting) {
-        <span class="connection-action-content">
-          <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
-          Disconnecting...
-        </span>
-        } @else {
-        <span class="connection-action-content">
-          <mat-icon>link_off</mat-icon> Disconnect
-        </span>
-        }
-      </button>
+      @if (!inPanel) {
+        <ng-container *ngTemplateOutlet="disconnect" />
+      }
     </div>
     }
     </div>
@@ -400,6 +406,7 @@
           </div>
           @if (canEnableSuuntoToWahooRoute) {
             <p class="description-text">{{ suuntoToWahooRouteStatusMessage }} Wahoo receives a FIT course.</p>
+            <button mat-button type="button" (click)="reviewAccount.emit(serviceNames.WahooAPI)">Reconnect Wahoo</button>
           }
         } @else {
         <div class="tool-subsection-header">
@@ -556,7 +563,7 @@
       </mat-button-toggle-group>
       }
       @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'wahoo') {
-      <app-activity-sync-route-control
+      <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
@@ -566,7 +573,7 @@
       </app-activity-sync-route-control>
       }
       @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'coros') {
-      <app-activity-sync-route-control
+      <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
@@ -581,4 +588,13 @@
   </ng-template>
   }
 </div>
+}
+
+@if (inPanel && showConnectionSummary) {
+  <div class="connection-details">
+    <ng-content />
+    @if (!connectionReadError && isServiceConnected) {
+      <ng-container *ngTemplateOutlet="disconnect" />
+    }
+  </div>
 }

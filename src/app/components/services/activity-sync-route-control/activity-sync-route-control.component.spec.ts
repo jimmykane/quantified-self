@@ -73,6 +73,39 @@ describe('ActivitySyncRouteControlComponent', () => {
     component.ngOnChanges();
   });
 
+  it.each([
+    [false, false, 'Connect Wahoo'],
+    [false, true, 'Reconnect Wahoo'],
+    [true, false, 'Reconnect Wahoo'],
+  ] as const)('reviews the destination without switching sync on (%s, %s)', (connected, reconnect, label) => {
+    component.inPanel = true;
+    component.destinationConnected = connected;
+    component.destinationReconnectRequired = reconnect;
+    const review = vi.fn();
+    component.reviewAccount.subscribe(review);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button');
+    expect(button.textContent.trim()).toBe(label);
+    button.click();
+    expect(review).toHaveBeenCalledWith(ServiceNames.WahooAPI);
+    expect(userService.updateActivitySyncRouteSettings).not.toHaveBeenCalled();
+    expect(hapticsService.selection).not.toHaveBeenCalled();
+  });
+
+  it('keeps recovery out of setup, pending disconnects and locked routes', () => {
+    component.destinationConnected = false;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    component.inPanel = true;
+    component.destinationDisconnectPending = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    component.destinationDisconnectPending = false;
+    component.hasProAccess = false;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+  });
+
   it('resolves the Garmin to Wahoo route and requires both connections', () => {
     expect(component.routeId).toBe(ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI);
     expect(component.destinationConnected).toBe(true);

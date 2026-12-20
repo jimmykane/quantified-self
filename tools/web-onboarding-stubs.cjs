@@ -15,6 +15,8 @@ exports.getGarminHealthSyncAvailability = onCall(options, () => ({ available: tr
 
 exports.getSuuntoHealthSyncAvailability = onCall(options, () => ({ available: true }));
 
+exports.getCOROSAPIBindingState = onCall(options, () => ({ status: 'bound', bound: true }));
+
 exports.listMcpConnections = onCall(options, () => ({ connections: [] }));
 
 const start = service => onCall(options, async ({ auth, data, rawRequest }) => {

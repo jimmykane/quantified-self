@@ -32,6 +32,10 @@
   <app-status-info type="info" title="{{ destinationName }} disconnect pending">
     Wait for the {{ destinationName }} disconnect to finish before syncing activities.
   </app-status-info>
+  } @else if (inPanel && sourceConnected && !sourceReconnectRequired && (!destinationConnected || destinationReconnectRequired)) {
+  <button mat-stroked-button type="button" (click)="reviewAccount.emit(destinationServiceName)">
+    {{ destinationReconnectRequired ? 'Reconnect' : 'Connect' }} {{ destinationName }}
+  </button>
   } @else if (sourceReconnectRequired || destinationReconnectRequired) {
   <app-status-info type="info" title="Reconnect required">
     Reconnect {{ sourceReconnectRequired ? sourceName : destinationName }} before syncing activities.
@@ -51,6 +55,9 @@
   }
   @if (destinationServiceName === 'Wahoo API') {
   <p class="activity-sync-route-control__description">If Wahoo was connected before activity sending was available, reconnect it once to grant workout write access.</p>
+  @if (inPanel) {
+    <button mat-button type="button" (click)="reviewAccount.emit(destinationServiceName)">Reconnect Wahoo</button>
+  }
   }
 
   }

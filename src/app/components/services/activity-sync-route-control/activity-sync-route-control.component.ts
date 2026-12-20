@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, output } from '@angular/core';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { Subscription, combineLatest, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -26,6 +26,8 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
   @Input() destinationServiceName!: ServiceNames;
   @Input() sourceConnected = false;
   @Input() sourceReconnectRequired = false;
+  @Input() inPanel = false;
+  readonly reviewAccount = output<ServiceNames>();
   @Input() showTopDivider = false;
 
   public routeId: ActivitySyncRouteId | null = null;

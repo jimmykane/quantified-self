@@ -81,7 +81,9 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
   }
 
   get shouldShowConnectAction(): boolean {
-    return (this.reconnectRequested || !this.isConnectedToService() || this.isReconnectRequired) && !this.isDisconnectPending;
+    const renewAccess = this.inPanel && this.showConnectionSummary && this.hasProAccess;
+
+    return !this.isDisconnectPending && (renewAccess || this.reconnectRequested || !this.isConnectedToService() || this.isReconnectRequired);
   }
 
   get connectButtonLabel(): string {

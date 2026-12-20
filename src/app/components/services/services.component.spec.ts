@@ -1257,6 +1257,36 @@ describe('ServicesComponent', () => {
         expect(form.isConnected).toBe(false);
     });
 
+    it('keeps automatic sending mounted during destination review and releases it on exit', () => {
+        const location = TestBed.inject(Location);
+        const state = vi.spyOn(location, 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        const source = convertToParamMap({serviceName: ServiceNames.GarminAPI, panel: 'auto-sync', destination: 'wahoo'});
+        const routes = new BehaviorSubject(source);
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('garmin', {state: 'connected'});
+        fixture.detectChanges();
+        const sending = fixture.nativeElement.querySelectorAll('app-services-garmin')[1];
+        component.reviewAccount(ServiceNames.COROSAPI);
+        const review = mockRouter.navigate.mock.calls[0][1];
+        expect(review.queryParams).toEqual({serviceName: ServiceNames.COROSAPI, panel: 'account'});
+        expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+        state.mockReturnValue(review.state);
+        routes.next(convertToParamMap(review.queryParams));
+        fixture.detectChanges();
+        expect(component.panelBackLabel).toBe('Automatic sending');
+        expect(sending.closest('[hidden]')).toBeTruthy();
+        state.mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        fixture.detectChanges();
+        routes.next(source);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('app-services-garmin')[1]).toBe(sending);
+        expect(sending.closest('[hidden]')).toBeNull();
+        routes.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(sending.isConnected).toBe(false);
+    });
+
     it('returns from a reconnect review only for the current owner and leaves OAuth callbacks alone', () => {
         const location = TestBed.inject(Location);
         const state = vi.spyOn(location, 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });

@@ -1,3 +1,19 @@
+<ng-template #disconnect>
+  <button mat-stroked-button type="button" class="connection-disconnect-button qs-mat-warn"
+    [disabled]="isLoading || isDisconnecting || (inPanel && isConnecting)" (click)="deauthorizeService($event)">
+    @if (isDisconnecting) {
+    <span class="connection-action-content">
+      <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
+      Disconnecting...
+    </span>
+    } @else {
+    <span class="connection-action-content">
+      <mat-icon>link_off</mat-icon> Disconnect
+    </span>
+    }
+  </button>
+</ng-template>
+
 @if (connectionReadError) {
 <app-status-info type="warning" title="Connection status unavailable" role="alert">
   We couldn't check your COROS connection. Retry before reconnecting your account.
@@ -54,7 +70,7 @@
           <div class="connected-account-title">{{ getCorosOpenId(activeCorosServiceToken!) }}</div>
           @let connectedSince = activeCorosServiceToken!.connectedAtMs || activeCorosServiceToken!.dateCreated;
           <div class="connected-account-line">
-            Active account
+            {{ inPanel && isReconnectRequired ? 'Previous account' : 'Active account' }}
             @if (!inPanel || connectedSince) { · Connected: {{ connectedSince | date:'short' }} }
           </div>
         </div>
@@ -63,19 +79,9 @@
     }
       </div>
 
-      <button mat-stroked-button class="connection-disconnect-button qs-mat-warn"
-        [disabled]="isLoading || isDisconnecting" (click)="deauthorizeService($event)">
-        @if (isDisconnecting) {
-        <span class="connection-action-content">
-          <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
-          Disconnecting...
-        </span>
-        } @else {
-        <span class="connection-action-content">
-          <mat-icon>link_off</mat-icon> Disconnect
-        </span>
-        }
-      </button>
+      @if (!inPanel) {
+        <ng-container *ngTemplateOutlet="disconnect" />
+      }
     </div>
     }
     @if (isCheckingCOROSBindingState) {
@@ -322,6 +328,14 @@
         <app-status-info type="info" title="Reconnect COROS Required">
           Reconnect COROS before syncing activities.
         </app-status-info>
+        } @else if (inPanel && suuntoConnectionView.disconnectPending) {
+        <app-status-info type="info" title="Suunto disconnect pending">
+          Wait for the disconnect to finish before syncing activities.
+        </app-status-info>
+        } @else if (inPanel && isConnectedToService() && !isSuuntoConnected) {
+        <button mat-stroked-button type="button" (click)="reviewAccount.emit(serviceNames.SuuntoApp)">
+          {{ isSuuntoReconnectRequired ? 'Reconnect' : 'Connect' }} Suunto
+        </button>
         } @else if (isSuuntoReconnectRequired) {
         <app-status-info type="info" title="Reconnect Suunto Required">
           Reconnect Suunto before syncing COROS activities.
@@ -340,7 +354,7 @@
         }
 
         @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'wahoo') {
-      <app-activity-sync-route-control
+      <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
@@ -355,4 +369,13 @@
   </ng-template>
   }
 </div>
+}
+
+@if (inPanel && showConnectionSummary) {
+  <div class="connection-details">
+    <ng-content />
+    @if (!connectionReadError && hasStoredCOROSConnection) {
+      <ng-container *ngTemplateOutlet="disconnect" />
+    }
+  </div>
 }
