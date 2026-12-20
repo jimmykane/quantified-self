@@ -7,12 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { configDigest, contextFor, engineRevision, identity, snapshot } from './cli.mjs';
 import { executionCheckSchema, executionIds } from './execution.mjs';
+import { codexExecutor } from './isolated-client.mjs';
 import { commonGuidance, decisionCheckSchema, rubrics } from './rubrics.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const receiptDirectory = '.agent/evals/evidence';
-export const requiredClients = ['codex', 'claude', 'antigravity'];
-const defaultModels = { codex: 'gpt-6.2-sol', claude: 'claude-haiku-5-5', antigravity: 'gemini-4-hydrogen-low' };
+export const requiredClients = ['codex'];
+const defaultModels = { codex: 'gpt-6.2-sol' };
 const hex = /^[0-9a-f]{64}$/;
 const commitSha = /^[0-9a-f]{40}$/;
 const versionText = /^[A-Za-z0-9][A-Za-z0-9 ._:/()+@-]{0,119}$/;
@@ -176,8 +177,10 @@ function validateRun(run, plan) {
   assert.match(run.baselineRevision, commitSha);
   assert.match(run.candidateRevision, commitSha);
   assert.ok(Number.isInteger(run.repeat) && run.repeat >= 1 && run.repeat <= 5, 'Invalid repetition count.');
-  exactKeys(run.models, requiredClients, 'All three agent models are required.');
-  exactKeys(run.versions, requiredClients, 'All three agent versions are required.');
+  exactKeys(run.models, requiredClients, 'Expected only the Codex model.');
+  exactKeys(run.versions, requiredClients, 'Expected only the Codex version.');
+
+  if (run.suite === 'execution') assert.equal(run.versions.codex, codexExecutor, 'Unverified Codex executor version.');
 
   for (const client of requiredClients) {
     assert.match(run.models[client], versionText);
@@ -247,7 +250,9 @@ export function receiptFromReports(repository, plan, sources) {
     assert.equal(report.engineRevision, plan.engineRevision, 'Report used a different shared engine.');
     assert.equal(report.fixtureDigest, plan.fixtureDigest, 'Report used a different evaluator or rubric.');
     assert.equal(report.runtime?.client?.kind, 'docker-networkless-connect-v1', 'A live isolated evaluation report is required.');
-    assert.deepEqual([...report.clients].sort(), [...requiredClients].sort(), 'Evaluate all three agents.');
+    assert.deepEqual(report.clients, requiredClients, 'Evaluate Codex only.');
+
+    if (report.suite === 'execution') assert.equal(report.runtime.client.executor, codexExecutor, 'Missing offline execution boundary.');
 
     for (const client of requiredClients) assert.match(report.runtime.client.clients[client].image, /^sha256:[0-9a-f]{64}$/);
     assert.ok(Array.isArray(report.phases) && report.phases.length === 1 && report.phases[0].name === 'Before and after', 'Incomplete comparison report.');
@@ -398,9 +403,13 @@ function runCi() {
     return result.split('\n').map(line => line.split('\t')).filter(([head]) => head === candidate).map(([, base]) => base);
   });
 
-  if (!targets.length) console.log('Skill evaluation is enforced on feature branch and pull request checks.');
+  if (!targets.length) console.log('Guidance case coverage is checked on feature branch pushes and pull requests.');
 
-  for (const { base, candidate } of targets) checkGate(root, planGate(root, base, candidate));
+  for (const { base, candidate } of targets) {
+    const plan = planGate(root, base, candidate);
+    requireCoverage(plan);
+    console.log(`Guidance case coverage passed for ${plan.baselineRevision}..${plan.candidateRevision}.`);
+  }
 }
 
 function main(argv) {

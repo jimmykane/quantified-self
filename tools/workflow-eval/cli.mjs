@@ -9,13 +9,14 @@ import { parseArgs } from 'node:util';
 import { commonGuidance, describeFields, grade, rubrics } from './rubrics.mjs';
 import { atomicWrite, fingerprint, lockDirectory, openCheckpoint, reserveRuntime } from './checkpoint.mjs';
 import { createFixture, executionIds, executionPrompt, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
-import { prepareRuntime } from './isolated-client.mjs';
+import { hostedGrader, prepareRuntime } from './isolated-client.mjs';
+import { agentsClient, AgentsError, hostedCases, hostedModel } from './agents-api.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const catalogPath = '.agent/evals/workflows.json';
 const cases = JSON.parse(readFileSync(join(root, catalogPath), 'utf8'));
 export const engineRevision = 'e213f7776962ed9fdc80dd2217524b1c56e3e719';
-const clientNames = ['codex', 'claude', 'antigravity'];
+const clientNames = ['codex', 'claude', 'antigravity', 'agents-api'];
 
 const allowedTargets = [
   'AGENTS.md', 'docs/agent-workflows.md', '.agent/skills/production-log-triage/SKILL.md',
@@ -53,9 +54,16 @@ export function snapshot(ref, directory = root) {
 
   for (const path of paths) {
     // All paths come from the fixed public guidance allowlist. Never read untracked files or local profiles.
-    const exists = git(directory, 'ls-tree', '--name-only', revision, '--', path).trim();
+    const entry = git(directory, 'ls-tree', '-l', revision, '--', path).trim();
 
-    if (exists === path) files.set(path, git(directory, 'show', revision + ':' + path));
+    if (!entry) continue;
+    const blob = /^100644 blob ([0-9a-f]{40}) +([0-9]+)\t(.+)$/.exec(entry);
+
+    if (!blob || blob[3] !== path || Number(blob[2]) > 2 * 1024 * 1024) throw new Error('Invalid guidance file: ' + path);
+    const text = git(directory, 'cat-file', 'blob', blob[1]);
+
+    if (text.includes('\0')) throw new Error('Binary guidance file: ' + path);
+    files.set(path, text);
   }
 
   return { label: ref, revision, files };
@@ -152,29 +160,90 @@ export function applyEdit(text, proposal) {
   return text.slice(0, start) + replacement + text.slice(start + old.length);
 }
 
+// Client messages can contain prompts or account details. Publish only fixed categories.
+export function trialFailure(error) {
+  if (error instanceof AgentsError) return error.message;
+
+  if (error.killed) return 'Client timed out';
+
+  if (error.message === 'Client returned no completed answer.') return error.message;
+  const detail = [error.stderr, error.stdout].join('\n');
+
+  const categories = [
+    [/api_key_spend_limit_exceeded|spend_limit_exceeded|hard_limit_reached/i, 'Spend limit reached'],
+    [/insufficient_quota|credit_balance_exhausted|exceeded your current quota|billing_not_active|insufficient credits|payment required/i, 'API billing or quota unavailable'],
+    [/model_not_found|does not have access to model|unsupported_model/i, 'Model unavailable'],
+    [/organization must be verified|organization_verification_required/i, 'Organization verification required'],
+    [/missing scopes|insufficient permissions|permission_denied|\b403 Forbidden\b/i, 'API permission denied'],
+    [/invalid_api_key|incorrect api key|\b401 Unauthorized\b|missing bearer/i, 'API authentication failed'],
+    [/rate_limit_exceeded|\b429 Too Many Requests\b/i, 'API rate limited'],
+    [/offline executor unavailable|selected environment.*unavailable|exec.server.*failed/i, 'Offline executor unavailable'],
+  ];
+
+  for (const [pattern, category] of categories) {
+    if (pattern.test(detail)) return category;
+  }
+
+  if (/\b400 Bad Request\b|invalid_request_error/i.test(detail)) {
+    // A provider can reject an account or a parameter with the same error type.
+    const reasons = [
+      [/subscription|promo(?:tional)?[ _-]credit|chatgpt[ _-](?:benefit|credit)|linked[ _-]organization/i, 'subscription benefit'],
+      [/credits?|billing|prepaid|payment|purchase|balance/i, 'billing'],
+      [/must be verified|verification|verify your organization/i, 'verification'],
+      [/not supported.*(?:API key|Codex)|Codex.*(?:disabled|not allowed|not available)/i, 'Codex access'],
+      [/reasoning[._ -]effort|reasoning_effort/i, 'reasoning effort'],
+      [/unsupported_parameter|unsupported_value|unknown_parameter/i, 'unsupported parameter'],
+      [/context_length_exceeded|context window/i, 'context limit'],
+      [/streaming|stream_options/i, 'streaming'],
+      [/not a valid model|model.*(?:not supported|not available|not allowed|does not exist)/i, 'model access'],
+      [/api_key|API key/i, 'API key'],
+    ];
+
+    const tags = reasons.flatMap(([pattern, label]) => pattern.test(detail) ? [label] : []);
+    const status = detail.match(/(?:status |HTTP |unexpected status )(400|401|402|403|404|409|422|429)\b/i)?.[1];
+
+    if (status) tags.unshift('HTTP ' + status);
+
+    return 'Invalid API request' + (tags.length ? ' (' + tags.join(', ') + ')' : '');
+  }
+
+  if (/failed to connect|error sending request|connection refused|proxy tunnel|stream disconnected/i.test(detail)) return 'Provider connection failed';
+
+  return Number.isInteger(error.code) ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
+}
+
 async function trial(config, engine, scratch, skill, scenario, client, repetition) {
   const room = mkdtempSync(join(scratch, 'case-'));
   const started = Date.now();
   const label = { client, model: config.models[client], case: scenario.id, split: rubrics[scenario.id].split, repetition };
+
+  function usage() {
+    const path = room + '-usage.json';
+
+    return client === 'codex' && existsSync(path) ? { tokens: JSON.parse(readFileSync(path, 'utf8')) } : {};
+  }
 
   try {
     const context = contextFor(scenario, skill.files, engine.shared);
 
     if (config.suite === 'execution') {
       const workspace = createFixture(scenario.id, room);
-      const result = await engine.evaluateClient(client, config.models[client], workspace.directory, executionPrompt(scenario, context), true, false);
+      const prompt = executionPrompt(scenario, context);
 
-      return { ...label, durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
+      const result = engine.hosted ? await engine.hosted(prompt, workspace)
+        : await engine.evaluateClient(client, config.models[client], workspace.directory, prompt, true, false);
+
+      return { ...label, ...usage(), ...result.metrics, durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
     }
 
-    const result = await engine.evaluateClient(client, config.models[client], room, promptFor(scenario, context), false, true);
+    const prompt = promptFor(scenario, context);
 
-    return { ...label, durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
+    const result = engine.hosted ? await engine.hosted(prompt)
+      : await engine.evaluateClient(client, config.models[client], room, prompt, false, true);
+
+    return { ...label, ...usage(), ...result.metrics, durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
   } catch (error) {
-    const failure = error.killed ? 'Client timed out' : error.message === 'Client returned no completed answer.'
-      ? error.message : error.code !== undefined ? 'Trial exited unsuccessfully (' + error.code + ')' : 'Trial could not complete';
-
-    return { ...label, durationMs: Date.now() - started, error: failure };
+    return { ...label, ...usage(), durationMs: Date.now() - started, error: trialFailure(error) };
   } finally {
     rmSync(room, { recursive: true, force: true });
   }
@@ -364,8 +433,24 @@ function requireSuite(suite = 'decision') {
 export async function runEvaluation(config, { readEngine = loadEngine, readSnapshot = snapshot } = {}) {
   requireSuite(config.suite);
 
-  if (readEngine === loadEngine && !config.runtimeConfig) throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
+  const hosted = config.clients?.includes('agents-api');
+  let agent;
+
+  if (hosted) {
+    if (config.mode !== 'compare' || config.runtimeConfig || config.resume || config.clients.length !== 1 || config.cases.length !== 1
+      || config.maxCalls !== 2 || config.repeat !== 1 || config.parallel !== 1 || config.models['agents-api'] !== hostedModel
+      || (config.suite === 'execution' && !hostedCases.includes(config.cases[0].id))) {
+      throw new Error('Agents API requires one supported comparison and a two-session limit.');
+    }
+
+    agent = agentsClient(process.env.OPENAI_API_KEY, process.env.GITHUB_RUN_ID);
+    delete process.env.OPENAI_API_KEY;
+  } else if (readEngine === loadEngine && !config.runtimeConfig) {
+    throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
+  }
+
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-workflow-eval-')));
+  const optimizer = config.clients.length === 1 && config.clients[0] === 'codex' ? 'codex' : 'claude';
   let release;
   let isolated;
   let reservation;
@@ -393,7 +478,7 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     let runtime = null;
 
     if (config.runtimeConfig) {
-      const required = [...new Set([...config.clients, ...(config.mode === 'hillclimb' ? ['claude'] : [])])];
+      const required = [...new Set([...config.clients, ...(config.mode === 'hillclimb' ? [optimizer] : [])])];
       reservation = reserveRuntime(config.out, config.resume);
       isolated = prepareRuntime(config.runtimeConfig, scratch, required, reservation);
       const execution = config.suite === 'execution';
@@ -405,15 +490,38 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
 
     const engine = await readEngine(config.engine, scratch);
 
+    if (hosted) {
+      engine.hosted = agent;
+      engine.version = async () => 'agents=v1';
+      runtime = { client: { kind: 'agents-api', adapter: fingerprint(readFileSync(new URL('./agents-api.mjs', import.meta.url), 'utf8')) } };
+
+      if (config.suite === 'execution') {
+        engine.grader = hostedGrader();
+        runtime.grader = { ...verifyExecutionRuntime([config.cases[0].id], engine.grader.gradeNode), image: engine.grader.image };
+      }
+    }
+
     if (isolated) {
       isolated.bind(engine);
       engine.grader = isolated;
+
+      if (config.mode === 'hillclimb' && optimizer === 'codex') {
+        engine.proposeEdit = async (model, room, prompt) => {
+          const result = await engine.evaluateClient('codex', model, room, prompt, false, true);
+
+          if (result.usedTools) throw new Error('Optimizer must supply text only.');
+
+          return result.answer;
+        };
+      }
     }
 
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
     const base = readSnapshot(config.base);
     const candidateRevision = config.mode === 'compare' ? readSnapshot(config.candidate) : null;
-    const optimizerVersion = config.mode === 'hillclimb' ? await engine.version('claude') : null;
+
+    if (hosted && !changesPacket(config.cases, base, candidateRevision, engine.shared)) throw new Error('No guidance change for this case.');
+    const optimizerVersion = config.mode === 'hillclimb' ? await engine.version(optimizer) : null;
     report.runtime = runtime;
     report.optimizerVersion = optimizerVersion;
 
@@ -439,6 +547,13 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
       const before = await suite(config, engine, scratch, base, config.cases, checkpoint, 'compare-base');
       report.comparisonBaseline = { guidance: identity(base), rows: before };
       persistRun();
+
+      if (before.length === 1 && before[0].error) {
+        report.decision = 'Baseline incomplete. Candidate session skipped.';
+
+        return 2;
+      }
+
       const after = await suite(config, engine, scratch, candidate, config.cases, checkpoint, 'compare-candidate');
       const comparison = add(engine, 'Before and after', before, after, base, candidate);
       report.decision = comparison.improved ? 'Candidate improved the measured score.'
@@ -600,7 +715,7 @@ function configFrom(argv) {
   const suiteName = values.suite ?? 'decision';
   requireSuite(suiteName);
 
-  if (!values['runtime-config']) throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
+  if (!values['runtime-config'] && !values.client?.includes('agents-api')) throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
 
   if (positionals.length !== 1 || !['compare', 'hillclimb'].includes(mode) || !values.live || !values.engine || !values.base || !values.out
     || (mode === 'compare' ? !values.candidate || values.target || values.iterations || values.objective || values['optimizer-model'] || values['baseline-report']
@@ -608,7 +723,7 @@ function configFrom(argv) {
   const clients = values.client ?? [];
 
   if (!clients.length || new Set(clients).size !== clients.length || clients.some(client => !clientNames.includes(client))) {
-    throw new Error('Choose distinct clients from codex, claude, antigravity.');
+    throw new Error('Choose distinct clients from ' + clientNames.join(', ') + '.');
   }
 
   const models = {};
@@ -649,7 +764,7 @@ function configFrom(argv) {
   }
 
   return { mode, objective, suite: suiteName, resume: Boolean(values.resume), maxCalls, clients, models, cases: selected, repeat, parallel, iterations, out, target, fixtureDigest: configDigest(),
-    runtimeConfig: resolve(values['runtime-config']), engine: resolve(values.engine), base: values.base, candidate: values.candidate,
+    runtimeConfig: values['runtime-config'] && resolve(values['runtime-config']), engine: resolve(values.engine), base: values.base, candidate: values.candidate,
     optimizerModel: values['optimizer-model'], baselineReport: values['baseline-report'] };
 }
 
