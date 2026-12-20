@@ -87,6 +87,13 @@ required history and retry. To check just local edits plus
 the portal, run `npm run lint:anti-slop -- --base HEAD`. Add `--debug=files` after the npm
 separator to list selected paths without running the rules.
 
+Run `npm run hooks:install` once per checkout to enable the Git hooks. Pre-commit runs ESLint's
+existing autofixes and stages the results before `npm run lint:anti-slop -- --staged`. The staged
+mode compares the Git index with `HEAD`, lints the staged contents and applies the same changed-line
+rules. New files and staged developer portal files receive a full-file check. Unstaged and untracked
+changes are left out, including additional edits to a partially staged file. The broader agent Stop
+and CI checks continue to cover the branch diff and the complete developer portal.
+
 ## Ordinary unit runner
 
 All check jobs use Node 22, matching `functions/package.json` rather than testing Functions on an older

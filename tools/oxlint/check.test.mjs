@@ -44,6 +44,10 @@ function checkout(t) {
     return spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', env });
   }
 
+  function stagedLint() {
+    return spawnSync(process.execPath, [cli, '--staged'], { cwd, encoding: 'utf8' });
+  }
+
   function audit(launcher = cli, env) {
     const result = spawnSync(process.execPath, [launcher, '--full-audit'], { cwd, encoding: 'utf8', env });
 
@@ -71,7 +75,7 @@ function checkout(t) {
   write('developers/playground.js', clean);
   write('tools/developers.test.mjs', clean);
 
-  return { cwd, git, write, commit, lint, audit, adopt };
+  return { cwd, git, write, commit, lint, stagedLint, audit, adopt };
 }
 
 function gitWithPathOutput(cwd, option, output) {
@@ -206,6 +210,125 @@ test('the entire branch, staged and untracked scripts are checked without lintin
 
   assert.doesNotMatch(result.stderr, /echarts|example\.ts/);
   assert.match(lint('missing-ref').stderr, /Cannot compare anti-slop changes/);
+});
+
+test('staged lint reads the index even when the working file and lint configuration differ', t => {
+  const { cwd, git, write, commit, stagedLint } = checkout(t);
+  const file = 'src/partially staged.ts';
+  write(file, clean);
+  commit();
+  write(file, clean.replace('5', '7'));
+  git('add', file);
+  write(file, clean.replace('5', '7') + '\n' + violation);
+  write('untracked.ts', violation);
+  write('oxlint.anti-slop.json', 'unfinished config');
+
+  const before = git('write-tree');
+  const passed = stagedLint();
+  assert.equal(passed.status, 0, passed.stderr);
+  assert.match(passed.stdout, /checked 1 staged files/);
+  assert.equal(git('write-tree'), before);
+  assert.equal(readFileSync(join(cwd, file), 'utf8'), clean.replace('5', '7') + '\n' + violation);
+
+  git('add', file);
+  write(file, clean);
+  const rejected = stagedLint();
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.match(rejected.stderr, /src\/partially staged\.ts:.*no-conditional-empty-object-spread/);
+  assert.equal(readFileSync(join(cwd, file), 'utf8'), clean);
+  assert.match(git('show', ':' + file), /enabled \?/);
+});
+
+test('staged lint checks new and renamed files and retains changed-line filtering', t => {
+  const { git, write, commit, stagedLint } = checkout(t);
+  const original = 'src/legacy.ts';
+  const renamed = 'src/renamed.ts';
+  write(original, violation + '\n' + clean);
+  write('developers/playground.js', violation);
+  commit();
+  git('mv', original, renamed);
+  write(renamed, violation + '\n' + clean.replace('5', '7'));
+  git('add', renamed);
+  const passed = stagedLint();
+  assert.equal(passed.status, 0, passed.stderr);
+
+  write('src/new.ts', violation);
+  git('add', 'src/new.ts');
+  write('src/new.ts', clean);
+  const rejected = stagedLint();
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.match(rejected.stderr, /src\/new.ts:1:.*no-conditional-empty-object-spread/);
+  assert.doesNotMatch(rejected.stderr, /renamed|developers/);
+});
+
+test('staged lint skips unrelated and excluded files and checks staged spacing boundaries', t => {
+  const { git, write, commit, stagedLint } = checkout(t);
+  const file = 'src/spacing.mjs';
+  const source = 'export function run(enabled) {\n  if (enabled) {\n    prepare();\n  }\n\n  record();\n}\n';
+  write(file, source);
+  commit();
+  write('notes.md', 'Documentation-only change');
+  git('add', 'notes.md');
+  write(file, source.replace('\n\n  record()', '\n  record()'));
+  assert.equal(stagedLint().status, 0);
+
+  write('.agent/example.ts', violation);
+  git('add', '.agent/example.ts');
+  const ignored = stagedLint();
+  assert.equal(ignored.status, 0, ignored.stderr);
+
+  git('add', file);
+  write(file, source);
+  const rejected = stagedLint();
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.match(rejected.stderr, /src\/spacing.mjs:5:.*require-readable-spacing/);
+});
+
+test('the installed pre-commit hook checks ESLint fixes and preserves partial commits', t => {
+  const { cwd, git, write, commit } = checkout(t);
+  const file = 'src/partial.ts';
+  const source = clean + '\n' + Array.from({ length: 10 }, (_, index) => `export const item${index} = ${index};\n`).join('');
+  const fixed = source.replace('limit = 5', 'limit = 8');
+  const pending = '\n' + violation;
+  write(file, source);
+  write('lefthook.yml', readFileSync(join(root, 'lefthook.yml'), 'utf8'));
+  write('package.json', JSON.stringify({ scripts: {
+    'credentials:check-staged-files': 'node -e ""',
+    'lint:anti-slop': `node ${JSON.stringify(cli)}`,
+  } }));
+  const baseline = commit();
+  const bin = join(cwd, '.git', 'test-bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'gitleaks'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'npx'), `#!/usr/bin/env node
+const fs = require('node:fs');
+for (const file of process.argv.slice(3, -1)) {
+  const data = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, data.replace('limit = 7', 'limit = 8'));
+}
+`, { mode: 0o755 });
+  const env = { ...process.env, PATH: [bin, process.env.PATH].join(delimiter) };
+  execFileSync(join(root, 'node_modules/.bin/lefthook'), ['install'], { cwd, env });
+
+  write(file, source.replace('limit = 5', 'limit = 7'));
+  git('add', file);
+  write(file, source.replace('limit = 5', 'limit = 7') + pending);
+  const accepted = spawnSync('git', ['commit', '--no-gpg-sign', '-m', 'staged fix'], { cwd, env, encoding: 'utf8' });
+  assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
+  assert.match(accepted.stdout + accepted.stderr, /Anti-slop checked 1 staged files/);
+  assert.notEqual(git('rev-parse', 'HEAD'), baseline);
+  assert.equal(git('show', 'HEAD:' + file), fixed.trimEnd());
+  assert.equal(readFileSync(join(cwd, file), 'utf8'), fixed + pending);
+
+  const head = git('rev-parse', 'HEAD');
+  git('add', file);
+  write(file, fixed);
+  const rejected = spawnSync('git', ['commit', '--no-gpg-sign', '-m', 'staged violation'], { cwd, env, encoding: 'utf8' });
+  assert.equal(rejected.status, 1, rejected.stdout + rejected.stderr);
+  assert.match(rejected.stdout + rejected.stderr, /no-conditional-empty-object-spread/);
+  assert.equal(git('rev-parse', 'HEAD'), head);
+  assert.equal(git('show', ':' + file), (fixed + pending).trimEnd());
+  assert.equal(readFileSync(join(cwd, file), 'utf8'), fixed);
 });
 
 test('a change inside a multiline finding counts, and unchanged portal code remains covered', t => {
