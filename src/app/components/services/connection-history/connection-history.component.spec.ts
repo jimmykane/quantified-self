@@ -20,6 +20,25 @@ beforeEach(() => { vi.clearAllMocks(); users.user.set({ uid: 'owner' });
   providers: [{ provide: AppHapticsService, useValue: haptics }, { provide: AppUserService, useValue: users },
     { provide: RecordedHistoryStartService, useValue: history }] }); });
 describe('recent history option', () => {
+  it('states the fixed Google Health range before opt-in without opening a single-choice menu', () => {
+    const fixture = TestBed.createComponent(ConnectionHistoryOptionComponent);
+    fixture.componentRef.setInput('service', ServiceNames.GoogleHealthAPI);
+    fixture.componentRef.setInput('checked', false);
+    fixture.componentRef.setInput('range', '30_days');
+    const changed = vi.fn();
+    fixture.componentInstance.checkedChange.subscribe(changed);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('label')?.textContent).toContain('last 30 days');
+    expect(haptics.selection).not.toHaveBeenCalled();
+    root.querySelector('input')!.click();
+    fixture.componentRef.setInput('checked', true);
+    fixture.detectChanges();
+    expect(changed).toHaveBeenCalledExactlyOnceWith(true);
+    expect(haptics.selection).toHaveBeenCalledOnce();
+    expect(root.querySelector('.history-range-button')).toBeNull();
+  });
+
   async function rangeMenu(service = ServiceNames.GarminAPI) {
     TestBed.configureTestingModule({ imports: [NoopAnimationsModule] });
     const fixture = TestBed.createComponent(ConnectionHistoryOptionComponent);

@@ -305,14 +305,18 @@ describe('ServicesComponent', () => {
         });
     });
 
-    it.each(['garmin', 'suunto', 'coros', 'wahoo'] as const)('keeps the main %s connection badge authoritative while its dialog initializes', section => {
+    it.each(['garmin', 'suunto', 'coros', 'wahoo', 'googleHealth'] as const)('keeps the main %s connection badge authoritative while its dialog initializes', section => {
         component.processUser({uid: 'owner'} as User, true); fixture.detectChanges();
         component.managedService = section; component.setServiceConnectionState(section, true);
         const template = (component as unknown as {serviceToolsDialog: import('@angular/core').TemplateRef<unknown>}).serviceToolsDialog;
         const view = template.createEmbeddedView({}); view.detectChanges();
+        const tag = section === 'googleHealth' ? 'google-health' : section;
+
         const child = view.rootNodes.flatMap((node: Node) => node instanceof Element
-            ? [...node.querySelectorAll(`app-services-${section}`)] : [])[0];
+            ? [...node.querySelectorAll(`app-services-${tag}`)] : [])[0];
+
         expect(child).toBeTruthy();
+        expect(child.showConnectionSummary).toBe(false);
         (getDebugNode(child) as DebugElement).triggerEventHandler('connectionStateChanged', false);
         expect(component.serviceConnectionState[section]).toBe(true);
         view.destroy();
@@ -1344,9 +1348,9 @@ describe('ServicesComponent', () => {
         );
         const historyFormRule = historyFormStyles.match(/\.history-import-form\s*\{[^}]*\}/)?.[0] ?? '';
 
-        expect(toolsOnlyBindings).toHaveLength(4);
-        expect(initialToolBindings).toHaveLength(4);
-        expect(focusedToolBindings).toHaveLength(4);
+        expect(toolsOnlyBindings).toHaveLength(5);
+        expect(initialToolBindings).toHaveLength(5);
+        expect(focusedToolBindings).toHaveLength(5);
         expect(template).not.toContain('service-tools-dialog__description');
         expect(toolsOnlyRule).toContain('width: 100%');
         expect(toolsOnlyRule).toContain('max-width: none');
