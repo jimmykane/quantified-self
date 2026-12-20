@@ -39,9 +39,12 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     }
   };
 
+  // A scripted click can reverse the drawer before Chrome starts its opening transition.
+  const waitForPanelOpen = () => awaitUi('!!document.querySelector(".connection-panel.mat-drawer-opened:not(.mat-drawer-animating)")', 'fully open management panel');
   const waitForPanelClose = () => awaitUi('!location.search && getComputedStyle(document.querySelector(".connection-panel")).visibility === "hidden"', 'closed management panel');
 
   const closePanel = async () => {
+    await waitForPanelOpen();
     await click(panel + ' button[aria-label="Back to connections"]', 'return to directory');
     await waitForPanelClose();
   };
@@ -96,6 +99,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
       await waitForPanelClose();
       await evaluate('window.history.forward()');
       await awaitUi('location.search.includes("Garmin") && !!document.querySelector(".connection-panel.mat-drawer-opened")', 'Forward reopens management');
+      await waitForPanelOpen();
       await evaluate('window.history.back()');
       await waitForPanelClose();
     } else {
