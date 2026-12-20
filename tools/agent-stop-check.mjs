@@ -1,0 +1,265 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { EMULATOR_SUITES } from './functions-emulator-suites.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const rulesSpecs = ['src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts'];
+
+const emulatorGroups = new Map(Object.entries(EMULATOR_SUITES).flatMap(([group, files]) =>
+  files.map(file => [`functions/${file}`, group])));
+
+const sourceExtension = /\.(?:[cm]?[jt]sx?|html|scss|css)$/;
+const specExtension = /\.(?:spec\.ts|test\.mjs)$/;
+const maxBlocks = 3;
+
+function stem(file) {
+  return file.replace(/\.(?:(?:emulator|integration)\.)?spec\.ts$|\.test\.mjs$|\.[^.]+$/, '');
+}
+
+function siblingSpecs(file, specs) {
+  return specs.filter(spec => stem(spec) === stem(file));
+}
+
+// Prefer an exact spec, then the narrowest directory with existing specs.
+function nearbySpecs(file, specs) {
+  const siblings = siblingSpecs(file, specs);
+
+  if (siblings.length) return siblings;
+
+  let directory = dirname(file);
+
+  while (directory !== '.') {
+    const nearby = specs.filter(spec => spec.startsWith(`${directory}/`));
+
+    if (nearby.length) return nearby;
+
+    directory = dirname(directory);
+  }
+
+  return [];
+}
+
+export function selectChecks(changed, files) {
+  const frontend = files.filter(file => file.endsWith('.spec.ts') && !file.startsWith('functions/') && !rulesSpecs.includes(file));
+
+  const functions = files.filter(file => file.startsWith('functions/') && file.endsWith('.spec.ts') && !emulatorGroups.has(file)
+    && !/\.(?:emulator|integration)\.spec\.ts$/.test(file));
+
+  const tools = files.filter(file => file.startsWith('tools/') && file.endsWith('.test.mjs'));
+  const frontendSpecs = new Set();
+  const functionsSpecs = new Set();
+  const toolSpecs = new Set();
+  const groups = new Set();
+  const sharedSources = new Set();
+  const checks = new Map();
+  const npm = (script, ...args) => checks.set(script, ['npm', 'run', script, ...args]);
+  let frontendAll = false;
+  let functionsAll = false;
+  let frontendTypes = false;
+  let functionsTypes = false;
+
+  for (const file of changed) {
+    if (/\.[cm]?[jt]sx?$/.test(file) || file === 'oxlint.anti-slop.json') npm('lint:anti-slop');
+
+    if (rulesSpecs.includes(file) || /^(?:firestore|storage).*\.rules$/.test(file) || file === 'vitest.rules.config.ts') {
+      npm('test:rules');
+    } else if (file === 'firestore.indexes.json') {
+      npm('test:stats-indexes');
+      frontendSpecs.add('src/firestore-indexes.config.spec.ts');
+    } else if (file === 'firebase.functions-test.json' || file === 'functions/vitest.emulators.config.ts' || file === 'tools/test-functions-emulators.mjs' || file === 'tools/functions-emulator-suites.mjs') {
+      npm('test:emulator-coverage');
+      npm('test:delivery-shards');
+    } else if (file === 'package.json') {
+      npm('test:workflows');
+      npm('test:agent-docs');
+    } else if (file === 'package-lock.json' || file === 'tsconfig.base.json') {
+      npm('test:workflows');
+      npm('test:public-snapshots');
+      frontendAll = functionsAll = frontendTypes = functionsTypes = true;
+    } else if (/^(?:angular\.json|vitest\.config\.ts|tsconfig\.json|src\/(?:tsconfig[^/]*\.json|test-setup\.ts))$/.test(file)) {
+      npm('test:frontend-config');
+      frontendAll = frontendTypes = true;
+    } else if (/^functions\/(?:package(?:-lock)?\.json|tsconfig\.json|vitest\.config\.ts|src\/test-setup\.ts)$/.test(file)) {
+      functionsAll = functionsTypes = true;
+    } else if (/^tools\/frontend-test-environment(?:s|-reasons)\.json$/.test(file)) {
+      npm('test:frontend-config');
+      npm('test:frontend-policy');
+    } else if (file === 'firebase.json' || file.startsWith('.github/') || file === 'lefthook.yml') {
+      npm('test:workflows');
+    } else if (file.endsWith('AGENTS.md') || file.startsWith('.agent/') || file.startsWith('.agents/') || file.startsWith('docs/')) {
+      npm('test:agent-docs');
+    } else if (file.startsWith('.codex/') || file.startsWith('.claude/')) {
+      toolSpecs.add('tools/agent-stop-check.test.mjs');
+    } else if ((file.startsWith('src/') || file.startsWith('scripts/')) && sourceExtension.test(file)) {
+      for (const spec of nearbySpecs(file, frontend)) frontendSpecs.add(spec);
+
+      if (specExtension.test(file)) npm('test:frontend-policy');
+      else frontendTypes = true;
+    } else if (file.startsWith('functions/src/')) {
+      if (file.startsWith('functions/src/mcp/') || file === 'functions/src/scripts/mcp-contract.ts') npm('hooks:mcp:pre-push');
+
+      for (const [spec, group] of emulatorGroups) {
+        if (spec === file || (!specExtension.test(file) && stem(spec) === stem(file))) groups.add(group);
+      }
+
+      if (emulatorGroups.has(file) || /\.(?:emulator|integration)\.spec\.ts$/.test(file)) {
+        npm('test:emulator-coverage');
+      } else {
+        for (const spec of nearbySpecs(file, functions)) functionsSpecs.add(spec);
+
+        if (!specExtension.test(file)) functionsTypes = true;
+      }
+    } else if (file.startsWith('shared/') && sourceExtension.test(file)) {
+      sharedSources.add(file);
+      frontendTypes = functionsTypes = true;
+    } else if (file.startsWith('tools/')) {
+      const direct = siblingSpecs(file, tools);
+      const candidates = direct.length || dirname(file) === 'tools' ? direct : nearbySpecs(file, tools);
+
+      for (const spec of candidates) toolSpecs.add(spec);
+    } else if (file.startsWith('developers/')) {
+      toolSpecs.add('tools/developers.test.mjs');
+    } else if (file.startsWith('android/')) {
+      for (const spec of tools.filter(path => path.startsWith('tools/android/'))) toolSpecs.add(spec);
+    }
+  }
+
+  if (checks.has('test:agent-docs')) toolSpecs.delete('tools/agent-stop-check.test.mjs');
+
+  if (toolSpecs.size) checks.set('tool tests', ['node', '--test', ...[...toolSpecs].sort()]);
+
+  if (frontendTypes) checks.set('frontend types', ['node', 'node_modules/typescript/bin/tsc', '--noEmit', '-p', 'src/tsconfig.app.json']);
+
+  if (functionsTypes) checks.set('Functions types', ['node', 'functions/node_modules/typescript/bin/tsc', '--noEmit', '-p', 'functions/tsconfig.json']);
+
+  if (frontendAll || frontendSpecs.size) checks.set('frontend tests', ['node', 'node_modules/vitest/vitest.mjs', 'run', ...(frontendAll ? [] : [...frontendSpecs].sort())]);
+
+  if (functionsAll || functionsSpecs.size) checks.set('Functions tests', ['npm', '--prefix', 'functions', 'test', '--', ...(functionsAll ? [] : [...functionsSpecs].sort().map(file => file.slice('functions/'.length)))]);
+
+  if (sharedSources.size && !frontendAll) checks.set('shared frontend tests', ['node', 'node_modules/vitest/vitest.mjs', 'related', '--run', ...sharedSources]);
+
+  if (sharedSources.size && !functionsAll) checks.set('shared Functions tests', ['node', 'functions/node_modules/vitest/vitest.mjs', 'related', '--run', '--config', 'functions/vitest.config.ts', ...[...sharedSources].map(file => `../${file}`)]);
+
+  for (const group of groups) checks.set(`emulators: ${group}`, ['npm', 'run', 'test:functions-emulators', '--', group]);
+
+  return [...checks.values()];
+}
+
+function git(...args) {
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+}
+
+function paths(...args) {
+  return git(...args).split('\0').filter(Boolean);
+}
+
+function snapshot() {
+  const base = git('merge-base', 'HEAD', 'origin/develop').trim();
+  const head = git('rev-parse', 'HEAD').trim();
+
+  const changed = [...new Set([
+    ...paths('diff', '--name-only', '--no-renames', '-z', base, '--'),
+    ...paths('diff', '--cached', '--name-only', '--no-renames', '-z', base, '--'),
+    ...paths('ls-files', '--others', '--exclude-standard', '-z'),
+  ])].sort();
+
+  const files = paths('ls-files', '--cached', '--others', '--exclude-standard', '-z')
+    .filter(file => lstatSync(join(root, file), { throwIfNoEntry: false })?.isFile());
+
+  const checks = selectChecks(changed, files);
+  const hash = createHash('sha256').update(JSON.stringify([base, head, process.version, checks]));
+
+  for (const file of changed) {
+    const path = join(root, file);
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    hash.update(JSON.stringify([file, stat?.mode]));
+
+    if (stat?.isFile()) hash.update(readFileSync(path));
+
+    if (stat?.isSymbolicLink()) hash.update(readlinkSync(path));
+  }
+
+  return { checks, fingerprint: hash.digest('hex') };
+}
+
+function runChecks(checks) {
+  const deadline = Date.now() + 19 * 60 * 1000;
+
+  for (const [command, ...args] of checks) {
+    const result = spawnSync(command === 'node' ? process.execPath : command, args, {
+      cwd: root, env: { ...process.env, CI: 'true' }, encoding: 'utf8', timeout: Math.max(1, deadline - Date.now()),
+      maxBuffer: 32 * 1024 * 1024,
+    });
+
+    if (result.status !== 0) {
+      const output = (result.stdout ?? '') + (result.stderr ?? '');
+      const log = join(mkdtempSync(join(tmpdir(), 'qs-stop-check-')), 'failure.log');
+      writeFileSync(log, output, { mode: 0o600 });
+
+      return `${[command, ...args].join(' ')} failed (${result.error?.message ?? result.signal ?? result.status}). Full output: ${log}\n${output.slice(-6000)}`;
+    }
+  }
+
+  return null;
+}
+
+function saveState(file, state) {
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, JSON.stringify(state));
+  renameSync(temporary, file);
+}
+
+function main() {
+  const input = JSON.parse(readFileSync(0, 'utf8'));
+  const session = createHash('sha256').update(input.session_id ?? 'unknown-session').digest('hex');
+  const directory = join(root, 'tmp', 'agent-stop-check');
+  const stateFile = join(directory, `${session}.json`);
+  const previous = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : {};
+  let error;
+
+  try {
+    const { checks, fingerprint } = snapshot();
+
+    if (!checks.length || previous.passed === fingerprint) return {};
+
+    error = process.versions.node.split('.')[0] !== '22' ? 'Select the repository Node 22 runtime and retry.' : runChecks(checks);
+
+    if (!error) {
+      mkdirSync(directory, { recursive: true });
+      saveState(stateFile, { passed: fingerprint });
+
+      return { systemMessage: `QS verification passed:\n${checks.map(check => check.join(' ')).join('\n').slice(0, 2500)}` };
+    }
+  } catch (failure) {
+    error = failure.message;
+  }
+
+  mkdirSync(directory, { recursive: true });
+
+  const blocks = input.stop_hook_active ? (previous.blocks ?? 0) + 1 : 1;
+  saveState(stateFile, { blocks });
+
+  if (blocks <= maxBlocks) {
+    console.error(`QS verification failed. Fix the cause and rerun the affected checks before stopping. Attempt ${blocks}/${maxBlocks}.\n${error}`);
+    process.exitCode = 2;
+
+    return;
+  }
+
+  return { systemMessage: `QS verification is still failing after ${maxBlocks} correction attempts. ${error}` };
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const result = main();
+
+    if (!process.exitCode) console.log(JSON.stringify(result ?? {}));
+  } catch (error) {
+    console.error(`QS verification could not run: ${error.message}`);
+    process.exitCode = 2;
+  }
+}

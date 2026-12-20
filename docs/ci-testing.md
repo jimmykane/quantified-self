@@ -264,6 +264,27 @@ one worker and serial files. It uses the JSON reporter to avoid progress-reporti
 result to the ignored `tmp/mcp-pre-push-results.json`. Test failures and unhandled runner errors still fail the push;
 the reporter change does not filter tests or alter their timeouts. `npm run test:workflows` protects these requirements.
 
+## Agent Stop hook
+
+[Codex](../.codex/hooks.json) and [Claude Code](../.claude/settings.json) invoke the same
+[local verification script](../tools/agent-stop-check.mjs) when an agent tries to finish. Use the normal
+Node 22 setup and installed dependencies. For Codex, review and trust the project hook in `/hooks` before
+its first run. Claude Code uses the project settings when the checkout is trusted.
+
+The script compares the worktree and index against the merge base with `origin/develop` and includes
+untracked, non-ignored files. This covers work committed on a feature branch before the agent finishes.
+It prefers matching specs, then the closest applicable test directory. Shared source uses Vitest
+related-test discovery in both runtimes. Type checks, anti-slop, contract, Rules, emulator and tooling checks
+are selected by the affected paths. Runner or dependency changes can require a wider suite. Clean checkouts and changes with no mapped checks return immediately.
+An existing unverified branch diff can trigger checks even in a read-only turn. Successful results are cached for
+identical changed inputs in the same agent session under the worktree's ignored `tmp/` directory.
+
+A failed command returns its error and the path to its full output in the system temporary directory
+with exit code 2, allowing up to three correction attempts.
+If the checks still fail, the hook reports the unresolved verification failure. The
+[verification matrix](../.agent/rules/verify-changes-with-tests.md) and required GitHub CI cover behavior beyond
+the automatic path selection. Run `node --test tools/agent-stop-check.test.mjs` to verify the hook itself.
+
 ## Deployment triggers
 
 Publishing a GitHub release or prerelease does not run a build or deployment workflow. The former release-triggered
