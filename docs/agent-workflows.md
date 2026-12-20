@@ -18,12 +18,14 @@ Codex discovers the repository entries in `.agents/skills/`. In Hermes, run `her
 
 ## Feature delivery
 
-Install the shared `engineering-feature-delivery` skill in your Codex, Claude Code, or Antigravity profile using the [Engineering Workflows personal setup](https://github.com/jimmykane/engineering-workflows#install-and-update). Choose a published release and open a fresh client session after installing. Quantified Self uses the personal install because its repository is public.
+Install the shared `engineering-feature-delivery` skill in your Codex, Claude Code, or Antigravity profile using the [Engineering Workflows personal setup](https://github.com/jimmykane/engineering-workflows#install-and-update). Use [v0.7.0](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.7.0) and open a fresh client session after installing. Quantified Self uses the personal install because its repository is public.
 
 Start with the ticket or an [Engineering Workflows task brief](https://github.com/jimmykane/engineering-workflows/blob/main/templates/task-brief.md). Include the goal, current behavior and sanitized evidence, constraints, and acceptance checks. Use the shared skill with the scoped Quantified Self instructions and apply these repo rules in every case.
 
 - Use a feature branch for PR work. Get explicit maintainer approval for dependency changes and decisions about migrations, authentication, and payments, including during routine fixes. Pause the affected change while approval is pending and continue independent work within the approved scope.
 - Use the [verification matrix](../.agent/rules/verify-changes-with-tests.md) and run relevant type checks. For UI changes, check the main flow and relevant failure states in the browser. Review in-app Help for feature changes and update it as needed.
+- Open feature PRs with a `feat:` title or the `feature` label. Put the approved plan in the PR body under `## Implementation plan`. Fill in `### Approach`, `### Acceptance checks` for success and failure, and `### Deviations` with approved changes and reasons or “None”. Summarize private discussions without private links. Keep the plan current on the same PR. Routine fixes can remove the whole section.
+- The [Feature PR plan check](../.github/workflows/pr-plan.yml) reads the PR description on creation and updates, including edits. It also recognizes scoped feature titles, `feature:`, `feature/` branches, the `enhancement` label and the explicit plan heading. Reviewers check that the content matches the approved plan.
 - Record verification and gaps in the [PR template](../.github/pull_request_template.md). Merge after maintainer review and successful CI on the current PR head. Follow the [Git and release approvals](#git-and-release-effects).
 
 If the skill is unavailable, start from the ticket, sanitized evidence, and scoped repository rules. For a new feature or a change that needs a design or rollout decision, get maintainer approval on a short plan covering scope and acceptance checks before implementing. For routine fixes, stay within agreed behavior.
