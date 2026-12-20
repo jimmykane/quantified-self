@@ -1,3 +1,4 @@
+import type { DirectoryStatus } from './connections-directory/connections-directory.component';
 import { AnalyzeSetupService, analyzeHistoryRange } from '../../services/analyze-setup.service';
 import {
   ChangeDetectorRef,
@@ -32,6 +33,7 @@ import { ConfirmationDialogComponent, ConfirmationDialogData } from '../confirma
 import equal from 'fast-deep-equal';
 import {
   SERVICE_OAUTH_COMPLETION_OUTCOMES,
+  isDisconnectPendingServiceConnection,
   isReconnectRequiredServiceConnection,
   serviceConnectionAccountsFromMeta,
   SUUNTO_OAUTH_RESTART_REQUIRED_REASON,
@@ -63,6 +65,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   @Input() proOffer: ProMembershipOffer | null = null;
   @Input() activeProviderTool = 'history';
   @Input() showOnlyActiveProviderTool = false;
+  @Output() directoryStatusChange = new EventEmitter<DirectoryStatus>();
   @Output() connectionStateChanged = new EventEmitter<boolean>();
   public isLoading = false;
   public connectionReadError = false;
@@ -312,6 +315,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.connectionReadError = true;
 
       if (this.guided) this.connectionStateChanged.emit(false);
+      this.emitDirectoryStatus();
       this.logger.error('Service connection status unavailable', { serviceName: this.serviceName },
         new Error('Service connection status unavailable'));
     } });
@@ -615,7 +619,30 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     this.changeDetectorRef.detectChanges();
   }
 
+  // Reuse the connection owner's metadata. Guided setup and tool dialogs
+  // keep their original connection event contract.
+  protected emitDirectoryStatus(checkFailed = false): void {
+    if (!this.directoryStatusChange.observed) return;
+
+    if (this.connectionReadError || checkFailed) {
+      this.directoryStatusChange.emit({state: 'unavailable'});
+    } else if (isDisconnectPendingServiceConnection(this.serviceMeta)) {
+      this.directoryStatusChange.emit({state: this.serviceMeta?.disconnectManualReviewRequired ? 'review' : 'pending'});
+    } else if (isReconnectRequiredServiceConnection(this.serviceMeta)) {
+      this.directoryStatusChange.emit({state: 'reconnect'});
+    } else if (this.isConnectedToService()) {
+      const accounts = this.serviceTokens ?? [];
+      this.directoryStatusChange.emit({
+        state: 'connected',
+        account: accounts.length > 1 ? `${accounts.length} accounts` : accounts[0]?.providerUserId,
+      });
+    } else {
+      this.directoryStatusChange.emit({state: this.serviceTokens ? 'disconnected' : 'checking'});
+    }
+  }
+
   private emitConnectionState(): void {
+    this.emitDirectoryStatus();
     // A retained account may still need the provider's Reconnect action.
     const needsReconnect = this.guided && isReconnectRequiredServiceConnection(this.serviceMeta);
     this.connectionStateChanged.emit(!needsReconnect && this.isConnectedToService());

@@ -122,6 +122,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     if (didDisconnect) {
       this.disconnectedCOROSConnectionKey = connectionKey;
       this.connectionStateChanged.emit(this.isConnectedToService());
+      this.emitDirectoryStatus();
     }
     // Cancellation or a newer connection can outlive a discarded check without
     // another metadata update. The disconnected generation remains ineligible.
@@ -314,6 +315,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
           this.lastCOROSBindingStateCheckKey = null;
         }
         this.isCheckingCOROSBindingState = false;
+        this.emitDirectoryStatus(this.corosBindingStateCheckError);
         this.changeDetectorRef.markForCheck();
       }
     }

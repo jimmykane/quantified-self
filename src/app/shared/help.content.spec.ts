@@ -2706,8 +2706,8 @@ describe('help.content', () => {
 
     expect(serviceConnectionsSection?.content).toContain('saved-route row and bulk sends');
     expect(serviceConnectionsSection?.content).toContain('available to every signed-in account');
-    expect(serviceConnectionsSection?.content).toContain('marked **PRO**');
-    expect(serviceConnectionsSection?.content).toContain('MCP is marked **FREE**');
+    expect(serviceConnectionsSection?.content).toContain('Provider features require **Pro**');
+    expect(serviceConnectionsSection?.content).toContain('Under **Connected apps**, you can manage **MCP** access for free');
     expect(serviceConnectionsSection?.content).toContain('can always be disconnected');
     expect(serviceConnectionsSection?.content).toContain("each account's last-reported access for supported permissions");
     expect(serviceConnectionsSection?.content).toContain('including **Training** and **Course Import**');
@@ -2731,8 +2731,8 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('instead of showing it as connected');
     expect(serviceConnectionsSection?.content).toContain('partial cleanup remains visible as pending');
     expect(serviceConnectionsSection?.content).toContain('an automated subscription check disconnects');
-    expect(serviceConnectionsSection?.content).toContain('Services opens each provider on a compact connection overview');
-    expect(serviceConnectionsSection?.content).toContain('provider tabs keep their full labels');
+    expect(serviceConnectionsSection?.content).toContain('Choose a row under **Fitness providers**');
+    expect(serviceConnectionsSection?.content).toContain('Use the back arrow to return to the list');
     expect(serviceConnectionsSection?.content).toContain('Both open Membership to review the selected price and current terms');
     expect(serviceConnectionsSection?.content).toContain('without starting checkout or connecting a provider automatically');
     expect(serviceConnectionsSection?.content).toContain('Existing disconnect, reconnect and recovery controls remain available');

@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ConnectionsDirectoryComponent } from './connections-directory/connections-directory.component';
 import { ServicesComponent } from './services.component';
 import { AppUserService } from '../../services/app.user.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -109,6 +110,7 @@ describe('ServicesComponent', () => {
                 SharedModule,
                 NoopAnimationsModule,
                 ProviderDataFlowMatrixComponent,
+                ConnectionsDirectoryComponent,
                 CorosStatusStub,
             ],
             providers: [
@@ -589,6 +591,7 @@ describe('ServicesComponent', () => {
     });
 
     it('keeps full provider labels in the shared Material tab selector', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         fixture.detectChanges();
 
         const providerSelector = fixture.nativeElement.querySelector('.provider-selector');
@@ -602,6 +605,7 @@ describe('ServicesComponent', () => {
     });
 
     it('marks provider tabs as Pro and MCP as Free for non-Pro users', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         component.hasProAccess = false;
         fixture.detectChanges();
 
@@ -622,6 +626,7 @@ describe('ServicesComponent', () => {
     });
 
     it('hides entitlement labels for Pro users', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         component.hasProAccess = true;
         fixture.detectChanges();
 
@@ -654,6 +659,7 @@ describe('ServicesComponent', () => {
     });
 
     it('renders one paginated Material tab selector with MCP after Wahoo', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         fixture.detectChanges();
 
         const providerSelector = fixture.nativeElement.querySelector('.provider-selector');
@@ -675,7 +681,9 @@ describe('ServicesComponent', () => {
 
         expect(fixture.nativeElement.querySelector('.desktop-section-nav')).toBeNull();
         expect(fixture.nativeElement.querySelector('app-workspace-section-navigation')).toBeNull();
-        expect(fixture.nativeElement.querySelector('.provider-selector')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('.provider-selector')).toBeNull();
+        expect(fixture.nativeElement.querySelector('app-connections-directory')).toBeTruthy();
+        expect(component.panelOpen).toBe(false);
     });
 
     it('shows a connect-first data-flow state when no services are connected', () => {
@@ -960,32 +968,109 @@ describe('ServicesComponent', () => {
         expect(servicePanels[2].querySelector('.service-overview')).toBe(corosOverview);
     });
 
-    it('mounts MCP status only in the MCP tab and hides provider-only data flow', () => {
+    it('opens the default provider only when requested and keeps its owner across directory navigation', () => {
+        const params = new BehaviorSubject(convertToParamMap({}));
+        mockActivatedRoute.queryParamMap = params;
         fixture.detectChanges();
-
-        component.activeSection = 'mcp';
+        const get = (selector: string) => fixture.nativeElement.querySelector(selector);
+        const owner = get('app-services-garmin');
+        expect(component.panelOpen).toBe(false);
+        get('app-connections-directory a[href*="Garmin"]').click();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], {
+            relativeTo: mockActivatedRoute, queryParams: {serviceName: ServiceNames.GarminAPI}, queryParamsHandling: '',
+        });
+        expect(mockHapticsService.selection).toHaveBeenCalledTimes(1);
+        params.next(convertToParamMap({serviceName: ServiceNames.GarminAPI}));
         fixture.detectChanges();
+        expect(component.panelOpen).toBe(true);
+        expect(get('app-services-garmin')).toBe(owner);
+        params.next(convertToParamMap({serviceName: 'unknown'}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+        expect(mockAnalyticsService.logEvent).toHaveBeenCalledTimes(1);
+    });
 
-        const mcpPanel = fixture.nativeElement.querySelector('.service-detail[aria-label="MCP"]');
-        const dataFlow = fixture.nativeElement.querySelector('.service-data-flow');
-        const workspace = fixture.nativeElement.querySelector('.services-workspace-main');
-        const styles = readFileSync(
-            resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
-            'utf8',
-        );
+    it('counts unique directed paths and launches the source from the destination row', () => {
+        const user = Object.assign(new User('demo'), {
+            settings: { serviceSyncSettings: {
+                activitySyncRoutes: { [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: { enabled: true } },
+                routeDeliverySyncRoutes: { [ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_GarminAPI]: { enabled: true } },
+            } },
+        });
 
-        expect(mcpPanel.hidden).toBe(false);
-        expect(mcpPanel.querySelector('app-mcp-connections')).toBeTruthy();
-        expect(fixture.nativeElement.querySelector('app-services-garmin')).toBeNull();
-        expect(fixture.nativeElement.querySelector('app-services-suunto')).toBeNull();
-        expect(fixture.nativeElement.querySelector('app-services-coros')).toBeNull();
-        expect(fixture.nativeElement.querySelector('app-services-wahoo')).toBeNull();
-        expect(dataFlow.hidden).toBe(true);
-        expect(styles).toMatch(/\.service-data-flow\[hidden\]\s*\{[^}]*display:\s*none;/);
-        expect(
-            fixture.nativeElement.querySelector('.service-detail[aria-label="Wahoo"]'),
-        ).toBeNull();
-        expect(workspace.classList.contains('services-workspace-main--mcp')).toBe(true);
+        component.processUser(user, true);
+        component.updateDirectoryStatus('garmin', {state:'connected'});
+        component.updateDirectoryStatus('suunto', {state:'connected'});
+        component.updateDirectoryStatus('wahoo', {state:'disconnected'});
+        component.updateDirectoryStatus('coros', {state:'disconnected'});
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        expect(directory.textContent).toContain('2 of 4 connected');
+        expect(directory.textContent).toContain('2 active sync paths');
+        expect(directory.querySelectorAll('.paths button')).toHaveLength(4);
+        const buttons: HTMLButtonElement[] = Array.from(directory.querySelectorAll('article[aria-label="Suunto"] .paths button'));
+        buttons.find(button => button.textContent.includes('Activities from'))!.click();
+        expect(component.managedService).toBe('garmin');
+        expect(component.managedActivitySyncDestination).toBe('suunto');
+        expect(component.managedTool).toBe('auto-sync');
+        expect(component.panelOpen).toBe(false);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        dialogClosed$.next();
+        component.updateDirectoryStatus('suunto', {state: 'reconnect'});
+        fixture.detectChanges();
+        expect(directory.textContent).toContain('1 of 4 connected');
+        expect(directory.textContent).toContain('2 paths need a connection');
+        expect(directory.querySelector('.issue').textContent).toContain('Reconnect required');
+    });
+
+    it('limits directory history to the signed-in owner and clears status after an account switch', () => {
+        component.processUser(new User('demo'), true);
+        component.updateDirectoryStatus('garmin', {state:'connected', account:'demo-account'});
+        component.updateDirectoryStatus('coros', {state:'unavailable'});
+        importOwner.set({uid:'another'});
+        importItems.set(buildHistoryImportItems([{ serviceName: ServiceNames.GarminAPI, projection: {
+            runId: 'demo-import', active: false, updatedAtMs: Date.now(),
+            steps: [{id:'activities', resources:['activities'], status:'requested'}],
+        } }]));
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        expect(directory.textContent).toContain('demo-account');
+        expect(directory.querySelector('.issue').textContent).toContain('Status unavailable');
+        expect(directory.textContent).not.toContain('History requested');
+        importOwner.set({uid:'demo'});
+        fixture.detectChanges();
+        expect(directory.textContent).toContain('History requested');
+        directory.querySelector('.history button').click();
+        expect(component.managedService).toBe('garmin');
+        expect(component.managedTool).toBe('history');
+        expect(mockHapticsService.selection).toHaveBeenCalledTimes(1);
+        component.processUser(new User('other'), true);
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('demo-account');
+        expect(directory.textContent).not.toContain('History requested');
+    });
+
+    it('loads free MCP only on explicit selection and keeps the existing connection owners', () => {
+        const params = new BehaviorSubject(convertToParamMap({}));
+        mockActivatedRoute.queryParamMap = params;
+        component.hasProAccess = false;
+        fixture.detectChanges();
+        const get = (selector: string) => fixture.nativeElement.querySelector(selector);
+        const owner = get('app-services-garmin');
+        expect(owner).toBeTruthy();
+        expect(get('app-mcp-connections')).toBeNull();
+        expect(get('a[aria-label="Manage MCP permissions"]').getAttribute('href')).toBe('/services?serviceName=mcp');
+        params.next(convertToParamMap({serviceName: 'mcp'}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(true);
+        expect(get('app-mcp-connections')).toBeTruthy();
+        expect(get('.services-workspace-main--mcp')).toBeTruthy();
+        expect(get('app-services-garmin')).toBe(owner);
+        params.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+        expect(get('app-mcp-connections')).toBeNull();
+        expect(mockPaymentService.getProducts).not.toHaveBeenCalled();
     });
 
     it('opens the three Garmin actions at their matching tools with specific labels', () => {
@@ -1355,6 +1440,7 @@ describe('ServicesComponent', () => {
     });
 
     it('shows live connection state in the desktop provider selector', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         component.setServiceConnectionState('garmin', true);
         fixture.detectChanges();
 

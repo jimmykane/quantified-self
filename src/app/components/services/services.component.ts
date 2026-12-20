@@ -33,22 +33,14 @@ import {
   buildProviderDataFlowSummary,
   createEmptyProviderDataFlowSummary,
   type ProviderDataFlowActivityDestination,
+  type ProviderDataFlowMatrixRoute,
   type ProviderDataFlowToolId,
   type ProviderServiceSectionId,
 } from '../shared/provider-data-flow-matrix/provider-data-flow-matrix.helper';
+import type { DirectoryStatus, ServiceSectionId, ServiceSectionOption } from './connections-directory/connections-directory.component';
 
-type ServiceSectionId = ProviderServiceSectionId | 'mcp';
 type ServiceToolId = 'history' | 'uploads' | 'historical-send' | 'send-activities' | ProviderDataFlowToolId;
 type ServiceDataFlowActivityDestination = ProviderDataFlowActivityDestination;
-
-interface ServiceSectionOption {
-  id: ServiceSectionId;
-  label: string;
-  providerId: ProviderServiceSectionId | null;
-  serviceName: ServiceNames | null;
-  requiresPro: boolean;
-  href: string;
-}
 
 interface ServiceToolLaunch {
   tool: ServiceToolId;
@@ -366,6 +358,10 @@ export class ServicesComponent implements OnInit, OnDestroy {
   public dataFlowSummary = createEmptyProviderDataFlowSummary();
   public isDataFlowExpanded = false;
   public isSyncSetup = false;
+  public panelOpen = false;
+  public directoryStatuses: Partial<Record<ProviderServiceSectionId, DirectoryStatus>> = {};
+  public flowCaption = 'Manage activity and route delivery';
+
   private readonly setup = inject(AnalyzeSetupService);
   private setupParams: ParamMap;
   readonly providerSections = PROVIDER_SECTION_BY_SERVICE;
@@ -465,8 +461,15 @@ export class ServicesComponent implements OnInit, OnDestroy {
       const authNavigation = ['connect', 'code', 'state', 'error', 'reconnect'].some(key => params.get(key) != null);
       const syncSetup = !authNavigation && params.get('setup') === 'sync' && params.get('serviceName') !== 'mcp';
       if (syncSetup && !this.isSyncSetup) this.isDataFlowExpanded = true;
+
+      if (!syncSetup && this.isSyncSetup) this.isDataFlowExpanded = false;
       this.isSyncSetup = syncSetup;
       this.activeSection = this.getSectionFromServiceName(params.get('serviceName'));
+      // A default section supplies existing eligibility and tool logic. Only an
+      // explicit link opens management, including the default provider itself.
+      const requested = params.get('serviceName');
+      this.panelOpen = !syncSetup && !!requested && (requested === 'mcp'
+        ? this.activeSection === 'mcp' : this.activeSection !== 'mcp' && this.serviceNameBySection[this.activeSection] === requested);
       this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history'
         ? this.serviceSectionOptions.find(option => option.serviceName === params.get('serviceName'))?.providerId ?? null : null;
       if (this.serviceToolsDialogRef && (this.managedService !== this.activeSection || authNavigation)) this.serviceToolsDialogRef.close();
@@ -486,8 +489,15 @@ export class ServicesComponent implements OnInit, OnDestroy {
         || !this.serviceToolsDialog || this.serviceToolsDialogRef) return;
       this.requestedHistoryProvider = null;
       this.openServiceTools(provider, {tool: 'history', title: 'History import'});
-      // Consume the display-only request so closing and following the same link works again.
-      void this.router.navigate([], {relativeTo: this.route, queryParams: {tool: null}, queryParamsHandling: 'merge', replaceUrl: true});
+      // Starting navigation during the render hook changes the shell's route
+      // loader mid-check. Consume only this request after the check completes.
+      const params = this.setupParams;
+
+      queueMicrotask(() => {
+        if (this.setupParams !== params || this.user?.uid !== uid || !this.serviceToolsDialogRef) return;
+
+        void this.router.navigate([], {relativeTo: this.route, queryParams: {tool: null}, queryParamsHandling: 'merge', replaceUrl: true});
+      });
     }, {injector: this.injector});
   }
 
@@ -497,8 +507,8 @@ export class ServicesComponent implements OnInit, OnDestroy {
     this.openServiceTools(section, {tool: 'history', title: 'History import'});
   }
 
-  async selectService(section: ServiceSectionId) {
-    if (section === this.activeSection) return;
+  async selectService(section: ServiceSectionId, fromDirectory = false) {
+    if (section === this.activeSection && !fromDirectory) return;
     this.activeSection = section;
     this.hapticsService.selection();
     this.refreshProOffer();
@@ -518,11 +528,35 @@ export class ServicesComponent implements OnInit, OnDestroy {
     });
   }
 
-  public onProviderTabClick(event: MouseEvent, section: ServiceSectionId): void {
+  public onProviderTabClick(event: MouseEvent, section: ServiceSectionId, fromDirectory = false): void {
     // Preserve native open-in-new-tab/window behavior for these real provider links.
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    void this.selectService(section);
+    void this.selectService(section, fromDirectory);
+  }
+
+  public closePanel(): void {
+    if (!this.panelOpen) return;
+    this.hapticsService.selection();
+    void this.router.navigate(['/services'], { replaceUrl: true });
+  }
+
+  public openDirectoryPath(path: ProviderDataFlowMatrixRoute): void {
+    if (this.serviceToolsDialogRef) return;
+
+    if (this.hasProAccess) this.hapticsService.selection();
+
+    this.openServiceTools(path.sourceSection, path);
+  }
+
+  public openDirectoryTool(section: ProviderServiceSectionId, type: 'history' | 'sync'): void {
+    const card = this.serviceOverviewCardsBySection[section].find(item => type === 'history'
+      ? item.tool === 'history' : item.tool === 'activity-sync' || item.tool === 'auto-sync');
+
+    if (!card || this.serviceToolsDialogRef) return;
+
+    if (this.hasProAccess) this.hapticsService.selection();
+    this.openServiceTools(section, card);
   }
 
   public openServiceTools(section: ProviderServiceSectionId, toolLaunch: ServiceToolLaunch): void {
@@ -580,6 +614,10 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
   public openActiveProviderDataFlowPlans(): void {
     if (this.activeSection === 'mcp') {
+      this.hapticsService.selection();
+      this.analyticsService.logEvent('upsell_triggered', {source: 'data_flow', feature: 'provider_data_flow'});
+      void this.router.navigate(['/subscriptions']);
+
       return;
     }
     this.openProPlans(this.activeSection, 'data_flow', 'provider_data_flow');
@@ -614,6 +652,12 @@ export class ServicesComponent implements OnInit, OnDestroy {
     });
   }
 
+  public updateDirectoryStatus(section: ProviderServiceSectionId, status: DirectoryStatus): void {
+    if (this.isSyncSetup) return;
+    this.directoryStatuses = { ...this.directoryStatuses, [section]: status };
+    this.setServiceConnectionState(section, status.state === 'connected');
+  }
+
   public setServiceConnectionState(section: ProviderServiceSectionId, connected: boolean): void {
     this.serviceConnectionState[section] = connected;
     this.refreshDataFlowSummary();
@@ -624,6 +668,9 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.requestedHistoryProvider = null;
       this.historyDetailsRender?.destroy();
       this.serviceToolsDialogRef?.close();
+      this.directoryStatuses = {};
+      this.panelOpen = false;
+
       for (const provider of Object.keys(this.serviceConnectionState) as ProviderServiceSectionId[]) this.serviceConnectionState[provider] = false;
     }
     if (!user) {
@@ -640,10 +687,9 @@ export class ServicesComponent implements OnInit, OnDestroy {
       return;
     }
     this.user = user;
+    this.hasProAccess = isPro;
     this.automaticSyncSummaryBySection = buildAutomaticSyncSummaryBySection(user);
     this.refreshDataFlowSummary();
-
-    this.hasProAccess = isPro;
 
     // Initial check from snapshot if not already set by subscription
     this.activeSection = this.getSectionFromServiceName(this.route.snapshot.queryParamMap.get('serviceName'));
@@ -695,6 +741,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
       activityRouteSettings: this.user?.settings?.serviceSyncSettings?.activitySyncRoutes,
       routeDeliverySettings: this.user?.settings?.serviceSyncSettings?.routeDeliverySyncRoutes,
     });
+    const paths = this.dataFlowSummary.matrixRows.flatMap(row => row.cells.flatMap(cell => cell.routes));
+    const active = paths.filter(path => path.state === 'active').length;
+    const pending = paths.filter(path => path.state === 'attention').length;
+    this.flowCaption = !this.hasProAccess ? 'Automatic sync requires Pro'
+      : pending ? `${pending} ${pending === 1 ? 'path needs' : 'paths need'} a connection`
+      : active ? `${active} active sync ${active === 1 ? 'path' : 'paths'}`
+      : 'Manage activity and route delivery';
   }
 
 }

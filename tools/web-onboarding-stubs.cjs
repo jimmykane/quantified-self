@@ -11,6 +11,12 @@ const options = { region: 'europe-west2' };
 
 exports.linkExistingStripeCustomer = onCall(options, () => ({ linked: false }));
 
+exports.getGarminHealthSyncAvailability = onCall(options, () => ({ available: true }));
+
+exports.getSuuntoHealthSyncAvailability = onCall(options, () => ({ available: true }));
+
+exports.listMcpConnections = onCall(options, () => ({ connections: [] }));
+
 const start = service => onCall(options, async ({ auth, data, rawRequest }) => {
   assert.equal(auth.token.stripeRole, 'pro');
   const callback = new URL(data.redirectUri);

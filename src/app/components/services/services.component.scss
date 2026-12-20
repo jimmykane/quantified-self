@@ -419,3 +419,57 @@
         text-align: start;
     }
 }
+
+.connections {
+    background: transparent;
+}
+
+.connection-panel {
+    position: fixed;
+    top: var(--qs-layout-top-offset, 0px);
+    box-sizing: border-box;
+    width: min(100%, 42rem);
+    padding-inline: var(--space-4);
+    background: var(--mat-sys-surface);
+    --mat-sidenav-container-shape: 0;
+
+    .service-overview-card {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--space-3);
+        padding: var(--space-4);
+    }
+
+    .service-overview-card__action {
+        grid-column: 2;
+        justify-self: start;
+        white-space: normal;
+    }
+}
+
+.management-body {
+    box-sizing: border-box;
+    height: calc(100% - 2 * var(--space-8));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-bottom: calc(var(--space-6) + var(--qs-safe-bottom, 0px));
+}
+
+.management-header {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    height: calc(var(--space-8) * 2);
+    background: var(--mat-sys-surface);
+    h2 { margin: 0; font: var(--mat-sys-title-large); }
+}
+
+@include bp.max-768 {
+    .connection-panel {
+        width: 100%;
+        padding-inline: var(--space-3);
+
+        .service-overview-card__action {
+            grid-column: 1 / -1;
+        }
+    }
+}

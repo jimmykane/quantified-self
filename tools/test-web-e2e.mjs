@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkStarterDirectory } from './test-web-connections.mjs';
 import { checkAnalyzeJourney, runAnalyzeJourneys } from './test-web-onboarding.mjs';
 import { waitFor, withBuiltAngularApp } from './angular-browser-test.mjs';
 import { buildDemoGpx, createDemoAccount, demoAddress, demoConfig, demoIdToken, demoProject,
@@ -260,6 +261,7 @@ async function runBrowser(directory, account, fixture, signal, onboarding) {
       const beforeReload = await evaluate('performance.timeOrigin');
       await send('Page.reload', { ignoreCache: true });
       await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${savedTag})`, 'the saved tag after a full page reload');
+      await checkStarterDirectory({ send, url, awaitUi, visibleText, click, evaluate });
       assert.deepEqual(errors, [], 'Browser errors');
     } catch (error) {
       if (errors.length) console.error('Browser errors\n' + errors.map(({ source, message }) => source + ' ' + message).join('\n'));
