@@ -200,6 +200,16 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     await click(historyTool, 'review history before connecting ' + name);
     await checkPanelPage('Import history');
     await awaitUi(visibleText(tools + ' .connection-history-actions button.qs-mat-primary', 'Connect'), 'reachable Connect ' + name);
+
+    for (const width of [1440, 390]) {
+      await checkWidth(width);
+      assert.equal(await evaluate(`(() => {
+        const status = document.querySelector('${tools}.service-connection-status__copy');
+        const options = document.querySelector('${tools}app-connection-history-option');
+        return status.getBoundingClientRect().bottom <= options.getBoundingClientRect().top;
+      })()`), true, name + ' history controls appear below the account status at ' + width);
+    }
+
     await closeTool();
   }
 
