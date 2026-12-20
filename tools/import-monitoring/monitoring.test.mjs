@@ -12,7 +12,8 @@ const bundle = () => buildImportMonitoring(project, channel);
 
 test('fixed-label metrics distinguish committed imports, attempts, dispatch and bounded samples', () => {
   const config = bundle();
-  assert.equal(config.metrics.length, 11);
+  assert.equal(config.metrics.length, 12);
+
   for (const metric of config.metrics) {
     assert.ok(metric.description.startsWith(`[${OWNER}]`));
     assert.equal(metric.metricDescriptor.metricKind, 'DELTA');
@@ -21,6 +22,12 @@ test('fixed-label metrics distinguish committed imports, attempts, dispatch and 
     assert.match(metric.filter, /"garmin" OR "suunto" OR "coros" OR "wahoo" OR "google_health"/);
     assert.equal(metric.metricDescriptor.valueType, metric.valueExtractor ? 'DISTRIBUTION' : 'INT64');
   }
+
+  const webhook = config.metrics.find(metric => metric.name.includes('webhook_failures'));
+  assert.match(webhook.filter, /webhook_failure.*intake_unavailable.*discovery_exhausted.*incomplete_window.*delete_unresolved/);
+  const alarm = config.policies.find(policy => policy.userLabels.policy_id === 'webhook').conditions[0].conditionThreshold;
+  assert.equal(alarm.thresholdValue, 2);
+  assert.equal(alarm.aggregations[0].alignmentPeriod, '900s');
   const dlq = config.metrics.find(metric => metric.name.includes('new_dead_letters'));
   assert.match(dlq.filter, /event="committed"/);
   assert.doesNotMatch(dlq.filter, /failed_jobs|already_dead_lettered/);
@@ -38,7 +45,9 @@ test('all charts and policies reference defined or exact native queue metrics, w
     if (type.startsWith('cloudtasks')) assert.match(query.filter, /queue_id="processWorkoutTask"/);
     assert.match(query.filter, /resource.type=/);
   }
-  assert.equal(config.policies.length, 6);
+
+  assert.equal(config.policies.length, 7);
+
   for (const policy of config.policies) {
     assert.equal(policy.userLabels.managed_by, OWNER);
     assert.deepEqual(policy.notificationChannels, [channel]);
@@ -88,8 +97,8 @@ test('creation and serial reapply preserve Training/unrelated resources, etags a
   for (const existing of [false, true]) {
     const { calls, request } = transport(existing);
     const result = await applyImportMonitoring(bundle(), request);
-    assert.equal(result.metrics, 11); assert.equal(result.policies, 6);
-    assert.equal(calls.filter(call => call.method === 'POST').length, existing ? 0 : 7);
+    assert.equal(result.metrics, 12); assert.equal(result.policies, 7);
+    assert.equal(calls.filter(call => call.method === 'POST').length, existing ? 0 : 8);
     assert.ok(calls.filter(call => call.method !== 'GET').every(call => !call.url.includes('training')));
     assert.ok(calls.every(call => call.method !== 'DELETE'));
     if (existing) {
@@ -134,7 +143,8 @@ test('empty API inventories remain valid, while malformed later pages fail befor
       const response = await empty.request(method, url, body);
       return method === 'GET' && !url.includes('/notificationChannels/') ? {} : response;
     });
-    assert.equal(empty.calls.filter(call => call.method === 'POST').length, 7);
+    assert.equal(empty.calls.filter(call => call.method === 'POST').length, 1 + build(project, channel).policies.length);
+
     for (const key of ['dashboards', 'alertPolicies', 'metrics']) {
       const source = transport(true);
       await assert.rejects(apply(build(project, channel), async (method, url, body) => {

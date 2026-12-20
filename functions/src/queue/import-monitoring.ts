@@ -26,6 +26,10 @@ function emit(provider: string, event: string, fields: Record<string, number | b
   try { logger.info('[ActivityImport]', { telemetryVersion: 1, provider, event, ...fields }); } catch { /* best effort */ }
 }
 
+export function recordGoogleDiscoveryFailure(outcome: 'intake_unavailable' | 'discovery_exhausted' | 'incomplete_window' | 'delete_unresolved') {
+  emit('google_health', 'webhook_failure', { outcome });
+}
+
 export function recordImportAttempt(service: unknown, outcome: ImportAttemptOutcome, durationMs: number): void {
   const source = SOURCES.find(item => item.service === service);
   if (source) emit(source.provider, 'worker_attempt', { outcome, durationMs: Math.max(0, Math.floor(durationMs)) });

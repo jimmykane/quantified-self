@@ -33,6 +33,8 @@ export interface ProviderImportEventIDRequest {
    */
   allowLegacySecondaryFieldPresenceMatch?: boolean;
   preferProviderIdentityEventID?: boolean;
+  /** Opaque owner/account/workout key for cleanup when private recording upload never completed. */
+  privateImportKey?: string;
   assertWriteAuthorizationInTransaction?: (
     db: admin.firestore.Firestore,
     transaction: admin.firestore.Transaction,
@@ -107,15 +109,19 @@ async function generateProviderIdentityEventID(
   ]);
 }
 
-async function generateReservationID(
-  request: ProviderImportEventIDRequest,
+export async function providerImportReservationRef(
+  db: admin.firestore.Firestore,
+  request: Pick<ProviderImportEventIDRequest, 'userID' | 'serviceName'>,
   primaryEventID: string,
-): Promise<string> {
-  return generateIDFromParts([
+) {
+  const reservationID = await generateIDFromParts([
     request.userID,
     request.serviceName,
     primaryEventID,
   ]);
+
+  return db.collection('users').doc(request.userID)
+    .collection(PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION).doc(reservationID);
 }
 
 function asReservationMap(value: unknown): Record<string, ProviderImportEventIDReservation> {
@@ -163,6 +169,7 @@ function reservationPayload(
   return {
     serviceName: request.serviceName,
     primaryEventID,
+    ...(request.privateImportKey && { privateImportKey: request.privateImportKey }),
     startDateMs: request.startDate.getTime(),
     updatedAtMs: Date.now(),
     providerIdentities: {
@@ -219,7 +226,8 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
       .map(identity =>
       generateProviderIdentityEventID(request, identity)),
   ))).filter(identityKey => identityKey !== providerIdentityEventID);
-  const reservationID = await generateReservationID(request, primaryEventID);
+
+  const reservationRef = await providerImportReservationRef(db, request, primaryEventID);
   const providerIdentityKey = providerIdentityEventID;
 
   const eventRef = db
@@ -228,11 +236,6 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     .collection('events')
     .doc(primaryEventID);
   const metadataRef = eventRef.collection('metaData').doc(request.serviceName);
-  const reservationRef = db
-    .collection('users')
-    .doc(request.userID)
-    .collection(PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION)
-    .doc(reservationID);
 
   const target = await db.runTransaction<ProviderImportTarget>(async (transaction) => {
     let deletionGuard;

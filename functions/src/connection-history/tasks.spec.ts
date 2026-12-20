@@ -49,6 +49,7 @@ vi.mock('firebase-admin', () => {
 });
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import * as logger from 'firebase-functions/logger';
+import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { CONNECTION_HISTORY_COLLECTION, MAX_ISOLATED_HISTORY_FAILURES, createHistoryRun, historyOperationKey, historyProjection, type ConnectionHistoryRun } from './model';
 import { processConnectionHistoryRun, observeHistoryChildren, dispatchConnectionHistoryRun, retryConnectionHistoryImport, classifyHistoryFailure, processConnectionHistoryTask, recoverConnectionHistoryImports, onConnectionHistoryImportWritten } from './tasks';
 import { historyExecution, HistoryLifecycleChangedError, HistoryUnavailableError, withHistoryQueueExecution } from './execution';
@@ -291,6 +292,51 @@ describe('durable history coordinator', () => {
       processed: true, resultStatus: 'skipped', skippedReason: 'connection_history_superseded' });
     await processConnectionHistoryRun(run.id, '0');
     expect(mocks.execute).not.toHaveBeenCalled(); expect(saved().steps[0].status).not.toBe('processed');
+  });
+  it('admits the next Google Health history page after a queued workout is removed', async () => {
+    const rootPath = `${GOOGLE_HEALTH_TOKENS}/owner`;
+    const tokenPath = `${rootPath}/tokens/account`;
+    run = createHistoryRun('owner', ServiceNames.GoogleHealthAPI, { requested: true, rangePreset: '30_days', runId,
+      rootPath, tokenPath, providerUserId: 'account', credentialGeneration: 'credential' }, 'connection', now);
+    mocks.rows.set(path(), run);
+    mocks.rows.set(rootPath, { activeOAuthCredentialGeneration: 'credential' });
+    mocks.rows.set(tokenPath, { tokenCredentialGeneration: 'credential' });
+    mocks.rows.set(`users/owner/meta/${run.serviceName}`, { connectionState: 'connected', connectionStateGeneration: 'connection' });
+
+    const removedPath = `${GOOGLE_HEALTH_WORKOUT_QUEUE}/removed`;
+    const nextPath = `${GOOGLE_HEALTH_WORKOUT_QUEUE}/later`;
+    const queuedWorkout = { connectionHistoryRunId: run.id, processed: false };
+    const removedWorkout = { ...queuedWorkout, processed: true, resultStatus: 'skipped', skippedReason: 'google_removed' };
+    mocks.execute.mockImplementationOnce(async (_run, step, execution: HistoryExecution) => {
+      expect(step).toMatchObject({ page: 1 });
+      mocks.rows.set(removedPath, queuedWorkout);
+      execution.onQueued(removedPath);
+
+      return { count: 1, nextStartMs: run.startMs, nextPage: 2, nextPageToken: 'next-page' };
+    }).mockImplementationOnce(async (_run, step, execution: HistoryExecution) => {
+      expect(step).toMatchObject({ page: 2, pageToken: 'next-page' });
+      mocks.rows.set(nextPath, queuedWorkout);
+      execution.onQueued(nextPath);
+
+      return { count: 1, nextStartMs: run.endMs + 1, nextPage: 1 };
+    });
+
+    await processConnectionHistoryRun(run.id, '0');
+    expect(saved()).toMatchObject({ processed: false, steps: [{ page: 2, childPaths: [removedPath] }] });
+    mocks.rows.set(removedPath, removedWorkout);
+
+    vi.spyOn(Date, 'now').mockReturnValue(saved().nextAttemptAt);
+    await processConnectionHistoryRun(run.id, '1');
+    expect(mocks.execute).toHaveBeenCalledTimes(2);
+    expect(saved()).toMatchObject({ processed: false, steps: [{ status: 'queued', childPaths: [nextPath] }] });
+    expect(mocks.rows.get(nextPath)).toEqual(queuedWorkout);
+    expect(mocks.rows.get(removedPath)).toEqual(removedWorkout);
+
+    mocks.rows.set(nextPath, { ...queuedWorkout, processed: true, resultStatus: 'success' });
+    vi.spyOn(Date, 'now').mockReturnValue(saved().nextAttemptAt);
+    await processConnectionHistoryRun(run.id, '2');
+    expect(saved()).toMatchObject({ processed: true, failed: false, steps: [{ status: 'processed', childPaths: [] }] });
+    expect(mocks.rows.get(removedPath)).toEqual(removedWorkout);
   });
   it('never treats a missing, pending or skipped child as successful ingestion', async () => {
     expect(await observeHistoryChildren(['queue/missing'])).toBe('failed');

@@ -107,7 +107,7 @@ export async function observeHistoryChildren(paths: string[], runId?: string, ex
     const data = row.data();
 
     if (row.ref.parent.id === GOOGLE_HEALTH_WORKOUT_QUEUE && data?.resultStatus === 'skipped'
-      && ['google_summary_only', 'cross_provider_duplicate'].includes(data.skippedReason)) return false;
+      && ['google_summary_only', 'cross_provider_duplicate', 'google_removed'].includes(data.skippedReason)) return false;
     // A verified provider copy or returning QS upload already satisfies this workout import.
     // Other skips still stop the scope when authorization or its connection changed.
     if ([SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME, COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME,

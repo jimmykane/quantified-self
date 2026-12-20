@@ -6,9 +6,12 @@ import { getTokenData } from '../tokens';
 import { GoogleHealthClient, GoogleHealthError } from './client';
 import { GOOGLE_HEALTH_TOKENS } from './constants';
 
+export type GoogleExecution = Pick<HistoryExecution, 'serviceName' | 'userID' | 'providerUserId' | 'tokenPath' | 'inTransaction' | 'beforeRequest'>
+  & { runId?: string };
+
 /** Never carry a grant across pages, retries or a second media request. */
 export async function withGoogleHealthClient<T>(
-  execution: HistoryExecution, read: (api: GoogleHealthClient, owner: string) => Promise<T>,
+  execution: GoogleExecution, read: (api: GoogleHealthClient, owner: string) => Promise<T>,
 ): Promise<T> {
   const { userID, serviceName, tokenPath, providerUserId } = execution;
 

@@ -1685,7 +1685,7 @@ describe('Firestore Security Rules', () => {
         for (const client of [db, testEnv.unauthenticatedContext().firestore(), testEnv.authenticatedContext('other').firestore()]) {
             await assertFails(client.doc(status).set({ connectionState: 'connected' }));
 
-            for (const path of [root, token]) {
+            for (const path of [root, token, root + '/googleHealthWebhookIngress/change', root + '/googleExerciseImports/key']) {
                 await assertFails(client.doc(path).get());
                 await assertFails(client.doc(path).set({ accessToken: 'forged' }));
             }

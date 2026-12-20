@@ -2850,6 +2850,12 @@
       "indexes": []
     },
     {
+      "collectionGroup": "googleHealthWebhookIngress",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "googleHealthAPIWorkoutQueue",
       "fieldPath": "expireAt",
       "ttl": true,
