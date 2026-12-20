@@ -26,16 +26,20 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
 
     if (generation === this.connectionGeneration) return;
 
-    // A disconnect rotates the generation even when another session initiated it.
+    // Honor an explicit reconnect link on first load, then retire it with that connection.
+    if (this.connectionGeneration !== null || !this.serviceMeta?.connectionState) this.reconnectRequested = false;
+
     this.connectionGeneration = generation;
     this.forceConnected = false;
     this.importRecentHistory = false;
-
-    if (!this.serviceMeta?.connectionState) this.reconnectRequested = false;
   }
 
   get connectionDescription(): string {
-    if (this.isDisconnectPending) return 'QS is retrying your disconnect request. Imports are paused.';
+    if (this.isDisconnectPending) {
+      return this.serviceMeta?.disconnectManualReviewRequired
+        ? 'Automatic disconnect retries have stopped. Imports are paused. Contact support to finish disconnecting Google Health.'
+        : 'QS is retrying your disconnect request. Imports are paused.';
+    }
 
     if (!this.enabled && !(this.liveEnabled && this.isConnectedToService())) return 'New Google Health connections are currently disabled.';
 
@@ -55,7 +59,7 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
 
     if (!this.hasProAccess) return 'View Pro plans';
 
-    return this.isReconnectRequired || this.reconnectRequested ? 'Reconnect' : 'Connect';
+    return this.isReconnectRequired || this.isConnectedToService() ? 'Reconnect' : 'Connect';
   }
 
   isConnectedToService(): boolean {

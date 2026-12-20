@@ -1,4 +1,4 @@
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
@@ -116,6 +116,49 @@ describe('ServicesGoogleHealthComponent', () => {
     fixture.detectChanges();
     expect(option().checked).toBe(false);
     expect(component.connectButtonLabel).toBe('Connect');
+  });
+
+  it.each(['connected', 'reconnect_required'])('honors a reconnect link for the initial %s connection only', connectionState => {
+    const updates = new Subject<{ connectionState: string; connectionStateGeneration: string }>();
+    metadata.mockReturnValue(updates);
+    const params = convertToParamMap({ serviceName: name, reconnect: '1' });
+    Object.assign(TestBed.inject(ActivatedRoute), { queryParamMap: of(params) });
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    updates.next({ connectionState, connectionStateGeneration: 'old' });
+    fixture.detectChanges();
+    const card = fixture.nativeElement;
+    expect(card.textContent).toContain('Reconnect');
+    expect(card.querySelector('app-history-import-form')).toBeNull();
+
+    updates.next({ connectionState: 'connected', connectionStateGeneration: 'new' });
+    fixture.detectChanges();
+    expect(card.querySelector('app-history-import-form')).toBeTruthy();
+    expect(card.querySelector('app-connection-history-option')).toBeNull();
+    expect(card.textContent).not.toContain('Reconnect');
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a stopped disconnect from scheduled retries without offering imports', () => {
+    const pending = { connectionState: 'disconnect_pending', disconnectManualReviewRequired: false };
+    const updates = new BehaviorSubject(pending);
+    metadata.mockReturnValue(updates);
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(card.description).toContain('retrying');
+
+    updates.next({ ...pending, disconnectManualReviewRequired: true });
+    fixture.detectChanges();
+    expect(card.description).toContain('retries have stopped');
+    expect(card.description).toContain('Contact support');
+    expect(card.description).not.toContain('retrying');
+    expect(card.automaticImports).toBe(false);
+    expect(fixture.nativeElement.querySelector('button, app-history-import-form, app-connection-history-option')).toBeNull();
   });
 
   it.each(['connected', 'disconnected'])('offers bounded imports only in the enabled %s state', connectionState => {
