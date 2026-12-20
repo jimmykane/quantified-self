@@ -1,9 +1,47 @@
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const sockets = new Set();
+const transport = '/transport/exec.sock';
+
+function relay(target) {
+  return createServer(socket => {
+    const upstream = connect(target);
+
+    for (const stream of [socket, upstream]) {
+      sockets.add(stream);
+      stream.on('close', () => sockets.delete(stream));
+      stream.on('error', () => { socket.destroy(); upstream.destroy(); });
+    }
+
+    socket.pipe(upstream).pipe(socket);
+  });
+}
+
+if (process.argv[2] === 'relay') {
+  const endpoint = { host: '127.0.0.1', port: 23452 };
+
+  for (let count = 0; ; count++) {
+    const probe = connect(endpoint);
+
+    try { await once(probe, 'connect'); break; }
+    catch (error) {
+      if (count >= 40) throw error;
+      await delay(100);
+    } finally { probe.destroy(); }
+  }
+
+  const listener = relay(endpoint).listen(transport);
+  await once(listener, 'listening');
+  chmodSync(transport, 0o666);
+  await once(listener, 'close');
+  process.exit(0);
+}
 
 // This process runs inside the network-less client container. Only the Unix
 // socket shared with the trusted egress proxy can reach provider HTTPS.
@@ -17,19 +55,7 @@ cpSync('/seed', home, { recursive: true, dereference: false, filter: path => {
   return (info.isFile() || info.isDirectory()) && !path.endsWith('/evaluation-credentials.json');
 } });
 
-const sockets = new Set();
-
-const server = createServer(socket => {
-  const upstream = connect({ path: '/proxy/egress.sock' });
-  sockets.add(socket);
-  sockets.add(upstream);
-  socket.on('close', () => { sockets.delete(socket); upstream.destroy(); });
-  upstream.on('close', () => { sockets.delete(upstream); socket.destroy(); });
-  socket.on('error', () => socket.destroy());
-  upstream.on('error', () => socket.destroy());
-  socket.pipe(upstream);
-  upstream.pipe(socket);
-});
+const server = relay({ path: '/proxy/egress.sock' });
 
 server.listen(0, '127.0.0.1');
 
@@ -44,9 +70,25 @@ const env = { PATH: process.env.PATH, HOME: home, TMPDIR: '/tmp', LANG: 'C.UTF-8
   DISABLE_UPDATES: '1', grpc_proxy: proxy, NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' };
 
 const binary = process.argv[2];
+let executor;
+
+if (binary === 'codex') {
+  mkdirSync(env.CODEX_HOME, { recursive: true, mode: 0o700 });
+  env.CODEX_EXEC_SERVER_URL = 'none';
+
+  if (process.env.QS_REMOTE_TOOLS === '1') {
+    for (let count = 0; !existsSync(transport) && count < 50; count++) await delay(100);
+
+    if (!lstatSync(transport).isSocket()) throw new Error('Offline executor unavailable.');
+    executor = relay({ path: transport }).listen(23452, '127.0.0.1');
+    await once(executor, 'listening');
+    env.CODEX_EXEC_SERVER_URL = 'ws://127.0.0.1:23452';
+  }
+}
+
 const authPath = '/seed/evaluation-credentials.json';
 
-const permittedCredentials = { codex: ['OPENAI_API_KEY', 'CODEX_ACCESS_TOKEN'], claude: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'],
+const permittedCredentials = { codex: ['CODEX_API_KEY', 'OPENAI_API_KEY', 'CODEX_ACCESS_TOKEN'], claude: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'],
   agy: ['GEMINI_API_KEY', 'AGY_ADC_AUTH', 'GOOGLE_CLOUD_QUOTA_PROJECT', 'GOOGLE_CLOUD_LOCATION'] };
 
 if (existsSync(authPath)) {
@@ -115,4 +157,5 @@ try {
 finally {
   for (const socket of sockets) socket.destroy();
   server.close();
+  executor?.close();
 }
