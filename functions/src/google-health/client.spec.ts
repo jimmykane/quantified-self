@@ -50,6 +50,24 @@ describe('Google Health v4 reads', () => {
     await expect(client().reconcileExercises('123', ...interval, first.nextPageToken)).rejects.toMatchObject({ code: 'malformed' });
   });
 
+  it('keeps webhook bounds in local civil time and rejects offsets or invalid dates', async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    const begin = '2026-03-29T01:57:00';
+    const end = '2026-03-29T03:04:00';
+    await client().listExercises('123', begin, end);
+    await client().reconcileExercises('123', begin, end);
+
+    for (const [url] of fetch.mock.calls) {
+      expect(new URL(url).searchParams.get('filter')).toBe(
+        'exercise.interval.civil_start_time >= "' + begin + '" AND exercise.interval.civil_start_time < "' + end + '"');
+    }
+
+    await expect(client().listExercises('123', begin + 'Z', end)).rejects.toThrow(RangeError);
+    await expect(client().listExercises('123', '2026-02-31', end)).rejects.toThrow(RangeError);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('requests exactly the two raw media variants', async () => {
     const fetch = vi.fn().mockImplementation(async () => media());
     vi.stubGlobal('fetch', fetch);

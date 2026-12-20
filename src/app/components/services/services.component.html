@@ -387,6 +387,14 @@
 >
       </app-services-coros>
       }
+      @case ('googleHealth') {
+      <app-services-google-health
+        [user]="user"
+        [hasProAccess]="hasProAccess"
+        [showConnectionSummary]="false"
+        [activeProviderTool]="managedTool"
+        [showOnlyActiveProviderTool]="true" />
+      }
       @case ('wahoo') {
       <app-services-wahoo
         [user]="user"

@@ -81,9 +81,14 @@ function item(source: HistoryImportSource): HistoryImportProgressItem | null {
       || step.resources.some(resource => typeof resource !== 'string' || !Object.hasOwn(resourceNames, resource))) return unavailable(serviceName);
     const status = step.status as ConnectionHistoryStatus;
     const count = typeof step.count === 'number' && Number.isSafeInteger(step.count) && step.count >= 0 ? step.count : null;
+
+    const countLabel = requestOnly
+      ? (count === 1 ? 'request scheduled' : 'requests scheduled')
+      : (count === 1 ? 'item or request' : 'items or requests');
+
     steps.push({id: step.id, label: [...new Set(step.resources as HistoryResource[])].map(resource => resourceNames[resource]).join(' & '),
       status, description: requestOnly && status === 'processed' ? requestLabels.processed : descriptions[status], icon: icons[status],
-      count, countLabel: requestOnly ? count === 1 ? 'request scheduled' : 'requests scheduled' : 'items or requests',
+      count, countLabel,
       message: typeof step.message === 'string' && step.message.trim() ? step.message.slice(0, 1000) : null});
   }
   if (!value.active && steps.some(step => step.status === 'queued' || step.status === 'requesting' || step.status === 'retrying')) return unavailable(serviceName);

@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -57,6 +57,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 export class WhatsNewDialogComponent implements OnInit {
   private readonly haptics = inject(AppHapticsService);
   private whatsNewService = inject(AppWhatsNewService);
+  private readonly destroyRef = inject(DestroyRef);
   private updateService = inject(AppUpdateService);
   private analyticsService = inject(AppAnalyticsService);
   private router = inject(Router);
@@ -67,8 +68,7 @@ export class WhatsNewDialogComponent implements OnInit {
 
   ngOnInit() {
     this.analyticsService.logEvent('click_whats_new');
-    // Mark as read when dialog is opened
-    this.whatsNewService.markAsRead();
+    this.whatsNewService.markAsReadWhenLive(this.destroyRef);
   }
 
   reload() {

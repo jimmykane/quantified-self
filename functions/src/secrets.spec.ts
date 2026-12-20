@@ -102,6 +102,8 @@ const EXPECTED_BINDINGS = {
   retryPendingServiceDisconnects: [...COROS, ...GARMIN, ...SUUNTO, ...WAHOO],
   sendRoutesToService: [...COROS, ...SUUNTO_API, ...GARMIN, ...WAHOO],
   sendMarketingTest: ['MARKETING_UNSUBSCRIBE_SIGNING_KEY'],
+  googleHealthAPIWebhook: ['GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION'],
+  fanOutGoogleHealthWebhookIngress: GOOGLE_HEALTH,
   wahooAPIWebhook: ['WAHOOAPI_WEBHOOK_TOKEN'],
 };
 
@@ -116,6 +118,7 @@ describe('Function Secret Manager policy', () => {
       'GEMINI_API_KEY',
       'GOOGLE_HEALTH_CLIENT_ID',
       'GOOGLE_HEALTH_CLIENT_SECRET',
+      'GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION',
       'MAIL_OUTBOX_SMTP',
       'MAPBOX_ACCESS_TOKEN',
       'MARKETING_UNSUBSCRIBE_SIGNING_KEY',

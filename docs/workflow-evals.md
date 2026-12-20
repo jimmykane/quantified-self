@@ -2,17 +2,15 @@
 
 The eight [workflow cases](../.agent/evals/workflows.json) exercise Quantified Self agent decisions about production triage, PR follow-through, Training and MCP impact, release evidence, deployment permission, Calendar UI, feature planning, and dependency approval. The [automated rubrics](../tools/workflow-eval/rubrics.mjs) pair those tasks with structured decisions and critical checks. Each agent also gives a natural-language response for maintainer review.
 
-The runner uses [Engineering Workflows v0.6.0](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.6.0) for its client adapters, comparison logic, and optimizer session. It exports the verified release commit from a local Engineering Workflows checkout into temporary storage. The engine is shared by the projects without changing package dependencies or personal skill installations.
+The PR review case checks that a feature PR with only a ticket link gets its approved approach, acceptance checks and deviations in the PR body. The separate [shared handoff case](https://github.com/jimmykane/engineering-workflows/blob/v0.7.0/evals/scenarios.json) scores the actual draft.
+
+The runner uses [Engineering Workflows v0.7.0](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.7.0) for its client adapters, comparison logic, and optimizer session. It exports the verified release commit from a local Engineering Workflows checkout into temporary storage. The engine is shared by the projects without changing package dependencies or personal skill installations.
 
 In the default decision suite, each trial uses an empty temporary working directory and supplies the synthetic task, facts, and selected public guidance excerpts from the requested Git revision. Code and command examples are omitted from the guidance where they would distract from the decision exercise. No app repository, external accounts, production logs, provider payloads, user identifiers, credentials, or deployment targets are supplied as working resources. The expected decisions remain with the grader. An observed tool invocation fails a critical check. This evaluation measures decisions reported from the given guidance. The execution suite grades concrete changes to synthetic fixtures.
 
-## Required evidence for instruction changes
+## Optional evidence for instruction changes
 
-The existing required `run-tests / run_tests` result includes the workflow-evaluation evidence gate. Feature branch pushes and fork pull requests run it automatically. Ordinary application changes skip live evidence. The gate uses the merge base of the candidate and proposed target branch. Internal pushes use the open PR's target when available, with `develop` as the default for a branch without an open PR. Rerun the push check after changing a PR's target branch. Protected base-branch deployment workflows retain their existing verified PR history and deployment gates.
-
-The gate covers every changed `AGENTS.md` and `SKILL.md`, canonical skill references and `.agent/rules` instructions, plus changed portions of the engineering documents consumed by the evaluator. Forwarding skills select their canonical skill's cases and are also checked by the existing discovery tests. Operational evaluation runbook text outside the rendered case excerpts uses deterministic documentation checks. A new or modified instruction file with no relevant case, or a changed instruction hidden by the evaluator's excerpt selection, fails the gate until coverage is added. This includes end-user skills that are not yet represented in the workflow evaluation catalog.
-
-Run the local plan on the committed feature branch to see the affected cases and required suites. The evidence gate still requires all three agents and both suites for affected execution cases. Changes that need fresh execution evidence must wait for a confined fixture tool adapter.
+Live model runs and receipts are optional for every PR. The ordinary test workflow still checks the evaluator, catalog and instructions without model access. Use [the manual GitHub workflow](#on-demand-github-actions) to measure one case, or use the local planner to select affected cases and produce a compact Codex receipt.
 
 ```bash
 node tools/workflow-eval/gate.mjs plan --base origin/develop --candidate HEAD
@@ -21,7 +19,7 @@ node tools/workflow-eval/gate.mjs run --base origin/develop --candidate HEAD \
   --runtime-config /private/path/runtime.json --out "$(mktemp -d)"
 ```
 
-The local run selects the relevant cases automatically. It uses the documented default client models or explicit `--model CLIENT=MODEL` overrides. Set `--max-calls` to cap sessions per suite, and use `--parallel` or `--repeat` when needed. Repeat the command with the original output directory and `--resume` to reuse completed jobs. The runner writes a compact evidence receipt under `.agent/evals/evidence/` only if all required comparisons complete and pass. Commit that receipt on the same feature branch. Its filename binds the exact changed guidance blobs, before/after guidance identities, engine/evaluator digest and required case set. A receipt-only commit and unrelated app edits preserve compatibility. Changing the measured guidance or evaluator invalidates the receipt.
+The local run selects the relevant cases automatically. It uses the documented default client models or explicit `--model CLIENT=MODEL` overrides. Set `--max-calls` to cap sessions per suite, and use `--parallel` or `--repeat` when needed. Repeat the command with the original output directory and `--resume` to reuse completed jobs. The runner writes a compact evidence receipt under `.agent/evals/evidence/` only if all required comparisons complete and pass. You can include it on the feature branch for review. Its filename binds the exact changed guidance blobs, before/after guidance identities, engine/evaluator digest and required case set. A receipt-only commit and unrelated app edits preserve compatibility. Changing the measured guidance or evaluator invalidates the receipt.
 
 For reports already collected using `cli.mjs compare`, create the same receipt without another model session. Supply a report for each required suite.
 
@@ -30,19 +28,19 @@ node tools/workflow-eval/gate.mjs record --base origin/develop --candidate HEAD 
   --report /private/path/decision/report.json --report /private/path/execution/report.json
 ```
 
-Stage and commit the generated receipt. Then verify the committed candidate locally.
+If you include a receipt, check the committed candidate locally.
 
 ```bash
 node tools/workflow-eval/gate.mjs check --base origin/develop --candidate HEAD
 ```
 
-The check reads evidence from the candidate's committed Git tree. It rechecks the measured Git revisions and guidance blobs, exact case/client identities, repetitions, check definitions and critical flags, and independently compares per-criterion pass counts. Missing sessions, missing suites, a missing or stale receipt, regressions and critical candidate failures make the required test check fail. The compact receipt contains only the report hashes, measured commit identifiers, runtime fingerprint, model versions and scored checks. Keep raw reports, transcript text and local profiles private. Maintainer review of the original report is required for local evidence. This interim CI gate validates the receipt's consistency and applicability; a protected live runner can establish provenance of model sessions when provisioned.
+The optional local check validates the measured Git revisions, guidance, model versions, case coverage and scores. It rejects missing or stale evidence, regressions and critical candidate failures. Keep detailed reports, transcripts and local profiles private.
 
 ## Provision an isolated evaluation runtime
 
-Live decision and optimizer sessions require `--runtime-config`. The evaluator launches each client in a fresh non-root Docker container with a read-only system filesystem, an initially empty working directory, a disposable home and a read-only seed volume for that client's dedicated authentication. A local bridge connects through a shared Unix socket to an independent HTTPS CONNECT proxy, which accepts only exact configured public provider hostnames on port 443. Execution fixtures are refused before an authenticated client starts. The current launchers need a separate tool boundary before they can offer live execution.
+Local live decision and optimizer sessions require `--runtime-config`. The evaluator launches each client in a fresh non-root Docker container with a read-only system filesystem, an initially empty working directory, a disposable home and a read-only seed volume for that client's dedicated authentication. A local bridge connects through a shared Unix socket to an independent HTTPS CONNECT proxy, which accepts only exact configured public provider hostnames on port 443. For Codex execution cases, a second container runs the pinned CLI’s exec server with a disposable fixture, no network and no credentials. A local socket relay connects it to the client. A separate offline grader checks the resulting files.
 
-Build the [dedicated client image](../tools/workflow-eval/Dockerfile) from the repository root. The current example pins Codex and Claude Code and installs Antigravity from its official installer. The runner resolves image names to immutable local image IDs, records CLI versions and rejects incompatible checkpoints. Run with a local Docker Engine, Git, Node.js 22 and an Engineering Workflows clone at v0.6.0.
+Build the [dedicated client image](../tools/workflow-eval/Dockerfile) from the repository root. The current example pins Codex and Claude Code and installs Antigravity from its official installer. The runner resolves image names to immutable local image IDs, records CLI versions and rejects incompatible checkpoints. Run with a local Docker Engine, Git, Node.js 22 and an Engineering Workflows clone at v0.7.0.
 
 ```bash
 docker build -t qs-eval-clients:local - < tools/workflow-eval/Dockerfile
@@ -96,7 +94,7 @@ node tools/workflow-eval/cli.mjs compare --live --runtime-config /private/path/r
   --max-calls 48 --out "$(mktemp -d)/compare"
 ```
 
-The example compares historical project guidance with the committed candidate on the same eight cases. Both revisions use the shared v0.6.0 feature-delivery skill. Use `--case CASE_ID` for selected cases, `--repeat 3` for repetitions, and `--parallel 2` for two independent sessions per client. The default parallelism is one per client. Keep models and client versions fixed when comparing results. The runner accepts a maximum session count per invocation with `--max-calls`. A session can make multiple model calls. If the limit is reached, the remaining work is marked incomplete and can be resumed.
+The example compares historical project guidance with the committed candidate on the same eight cases. Both revisions use the shared v0.7.0 feature-delivery skill. Use `--case CASE_ID` for selected cases, `--repeat 3` for repetitions, and `--parallel 2` for two independent sessions per client. The default parallelism is one per client. Keep models and client versions fixed when comparing results. The runner accepts a maximum session count per invocation with `--max-calls`. A session can make multiple model calls. If the limit is reached, the remaining work is marked incomplete and can be resumed.
 
 A completed decision trial has scored structured decisions and an answer to review. A failed request or timeout is incomplete and cannot qualify an improvement. The grader checks explicit action choices, counts, guidance paths, approval boundaries, and task-specific verification. Guidance citations must include the required paths and use only paths supplied in the packet. Decision arrays must match the complete expected set. Review the natural-language responses as well to catch reasoning and grounding errors outside the structured decisions.
 
@@ -128,7 +126,7 @@ For the application's Assistant and workout outputs, continue using the separate
 
 ## Execute and grade real fixture changes
 
-The four execution cases use miniature repositories with synthetic code and local test commands. Deterministic tests exercise the offline graders and Docker command contracts with doubles. Live `--suite execution` fails closed for the current client adapters.
+The four execution cases use miniature repositories with synthetic code and local test commands. Deterministic tests exercise the offline graders and Docker command contracts with doubles. Local `--suite execution` requires Codex CLI 0.179.0 as the only client. Add `--suite execution --case review-existing-pr` to a Codex-only comparison to try one case.
 
 | Case | What the grader checks | Split |
 | --- | --- | --- |
@@ -151,9 +149,23 @@ For example, set `--max-calls 6` on a 48-session decision comparison to pause af
 
 ## On-demand GitHub Actions
 
-The [Workflow evaluation workflow](../.github/workflows/workflow-evaluation.yml) uses manual dispatch from `main`. Choose full baseline and candidate SHAs from repository branch history, the decision or execution suite, agents, a comparison or one hill-climbing iteration, and a session budget of at most 100. Dispatch validation requires the absolute runtime configuration path. Use the `resume_run_id` input to restore a prior run's checkpoint, or `baseline_run_id` to reuse a comparison for a new hill climb. Artifact source and run fingerprints are checked. The evaluator is loaded from the trusted workflow commit, and candidate commit contents are only read as allowlisted public guidance. No GitHub token is passed to the live evaluation command. Reports, checkpoints and eligible candidate patches are uploaded for seven days, including after recoverable failures.
+Once the workflow is on `main`, open **Actions → Model evaluation → Run workflow** and leave the branch on `main`. Only the repository owner can start and approve an Agents comparison. Live comparisons are optional. Pushes and pull requests never trigger them.
 
-Dispatch uses the dedicated `workflow-eval` runner with Docker Engine, Git, GitHub CLI, Node 22, the pinned client and proxy images and its own dedicated auth volumes. Set `WORKFLOW_EVAL_RUNTIME_CONFIG` to the absolute configuration path on that runner. The default Node version is 22.23.3. `WORKFLOW_EVAL_NODE_VERSION` can select an exact installed Node 22 version. The runner uses dedicated evaluation authentication for the requested clients and Claude for hill climbing, the protected `workflow-evaluation` environment and the repository variable `WORKFLOW_EVAL_RUNNER_ENABLED=true`. Keep personal profiles and production credentials unavailable to the runner. Optional repository variables `WORKFLOW_EVAL_CODEX_MODEL`, `WORKFLOW_EVAL_CLAUDE_MODEL` and `WORKFLOW_EVAL_AGY_MODEL` pin available model IDs. The job reports incomplete sessions when an account or service is unavailable. The regular PR and push tests run the deterministic checks without spending evaluation sessions.
+1. Choose an Agents suite and one case. Enter an open PR number without the `#` and leave both SHA fields blank. To compare historical revisions instead, leave the PR field blank and supply two full commit SHAs from `main` or `develop`.
+2. Run the workflow. The first job shows the exact commits and a diff before any API spending. For a PR it compares the common ancestor with the PR head, so unrelated target branch changes stay out of the comparison. The selected case must have a guidance change.
+3. Check the commits and approve the `workflow-evaluation` environment. The job checks the PR again before using the key. Start a new run if the PR or target branch changed. Read the results in the job summary.
+
+Only same-repository PRs targeting `main` or `develop` qualify, including drafts. Both jobs check out the workflow commit on `main`. They read only allowlisted guidance from Git objects at the selected revisions. The evaluator, grader, fixtures and workflow always come from the trusted checkout.
+
+### Suites
+
+- `agents-execution` runs `review-existing-pr` or `training-planning` in a fresh [OpenAI-hosted sandbox](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted) per revision. Each gets the same synthetic files, task and model with only the supplied guidance changed. Outbound networking is disabled. The key stays on the GitHub runner. A separate offline Docker grader checks the published files. The scope check covers the returned project files, not unrelated sandbox paths. Test credit requires a successful command in the session record. Calendar and simulated Git push execution still use the local runtime.
+- `agents-decision` tests any of the eight cases without a sandbox or tools.
+- `smoke` and `full` run the app’s separate model evaluation. They require two historical SHAs and reject PR numbers.
+
+The workflow uses the managed Agents API, separate from local Codex CLI evidence. Each comparison permits two sessions with a $1 spend control per session. A failed baseline stops the comparison. The runner requests session deletion after each trial. Check the project’s Agents logs before starting again after an interrupted request. The public summary contains scores and provisional usage only. Compare the dedicated project’s costs before and after the run for actual charges.
+
+Keep the dedicated project and its restricted key at a $10 monthly hard limit. Enforcement can lag. Verify [eligible credit balance](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) before approval. Store the key as `WORKFLOW_EVAL_CODEX_API_KEY` in the protected environment. Keep [Agents read/write and Responses write](https://help.openai.com/en/articles/20001551-agents-api-beta-faq) enabled on that key. Rotate it at expiry. Restrict the environment to `main` with owner review. No branch exemptions or per-run key edits are needed.
 
 ## Recorded three-client experiment
 

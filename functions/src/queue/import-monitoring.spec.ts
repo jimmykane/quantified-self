@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { observeImportQueue, recordImportAttempt, recordImportCommit, recordImportCompletion, recordImportDispatch, recordImportQueueUnavailable } from './import-monitoring';
+import { recordGoogleDiscoveryFailure, observeImportQueue, recordImportAttempt, recordImportCommit, recordImportCompletion, recordImportDispatch, recordImportQueueUnavailable } from './import-monitoring';
 
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
 
@@ -20,6 +20,12 @@ describe('privacy-safe recorded import telemetry', () => {
     recordImportDispatch(service, 'failed');
     expect(logger.info).toHaveBeenCalledWith('[ActivityImport]', { telemetryVersion: 1, provider, event: 'committed', outcome: 'skipped' });
     expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toContain('PRIVATE');
+  });
+  it('distinguishes Google intake failures from queue outcomes', () => {
+    recordGoogleDiscoveryFailure('intake_unavailable');
+    expect(logger.info).toHaveBeenCalledWith('[ActivityImport]', {
+      telemetryVersion: 1, provider: 'google_health', event: 'webhook_failure', outcome: 'intake_unavailable',
+    });
   });
   it('ignores unrelated queues and arbitrary service labels', () => {
     recordImportCommit('sleepSyncQueue', 'imported');

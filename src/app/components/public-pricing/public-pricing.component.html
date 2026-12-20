@@ -6,9 +6,14 @@
 
   @if (catalog$ | async; as catalog) {
     @if (catalog.paidPlansUnavailable) {
-      <p class="catalog-status" role="status">
+      <p class="catalog-status" role="status" data-catalog-unavailable>
         <mat-icon aria-hidden="true">info</mat-icon>
         Pro is temporarily unavailable. You can still use Starter for free.
+      </p>
+    } @else if (usingPublishedPrices()) {
+      <p class="catalog-status" role="status" data-published-pricing>
+        <mat-icon aria-hidden="true">info</mat-icon>
+        Showing published prices. Sign in to review current offers.
       </p>
     }
     @if (catalog.showBillingSelector) {

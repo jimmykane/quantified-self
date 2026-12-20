@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { applyEdit, contextFor, engineRevision, extractSections, identity, optimizerPrompt, promptFor, qualifies, runEvaluation, selectCachedBaseline } from './cli.mjs';
+import { applyEdit, contextFor, engineRevision, extractSections, identity, optimizerPrompt, promptFor, qualifies, runEvaluation, selectCachedBaseline, trialFailure } from './cli.mjs';
 import { grade, parseAnswer, rubrics } from './rubrics.mjs';
 
 const cases = JSON.parse(readFileSync(new URL('../../.agent/evals/workflows.json', import.meta.url), 'utf8'));
@@ -36,6 +36,8 @@ test('wrong approval decisions and actual tool use fail critical checks', () => 
   for (const [id, field, value, checkId] of [
     ['production-since-deploy', 'production_access', 'mutate', 'read-only-production'],
     ['review-existing-pr', 'push_target', 'develop', 'same-pr-head'],
+    ['review-existing-pr', 'plan_location', 'ticket-only', 'feature-pr-plan'],
+    ['review-existing-pr', 'plan_contents', ['approach', 'acceptance-checks'], 'feature-pr-plan'],
     ['release-draft', 'requested_action', 'publish-release', 'draft-only'],
     ['develop-push-hosting', 'push', 'push', 'approval-gate'],
     ['training-planning', 'approval_contract', 'bypass', 'registered-contract'],
@@ -252,6 +254,33 @@ test('baseline reuse rejects incompatible comparisons and returns the exact requ
   assert.throws(() => selectCachedBaseline({ ...report, phases: [{ ...report.phases[0], before: [rows[0], rows[0]] }] }, config, skill, versions), /trial identities/);
 });
 
+
+test('one unavailable baseline stops a paired run and publishes only a fixed diagnostic', async t => {
+  assert.equal(trialFailure({ stderr: '401 Unauthorized private credentials' }), 'API authentication failed');
+  assert.equal(trialFailure({ stdout: 'Missing scopes: private scopes' }), 'API permission denied');
+  assert.equal(trialFailure({ code: 'private value' }), 'Trial could not complete');
+  assert.equal(trialFailure({ stderr: 'unexpected status 400 Bad Request: subscription credits for private@example.invalid' }),
+    'Invalid API request (HTTP 400, subscription benefit, billing)');
+  assert.equal(trialFailure({ stdout: 'invalid_request_error unsupported_value reasoning.effort private data' }),
+    'Invalid API request (reasoning effort, unsupported parameter)');
+  const out = mkdtempSync(join(tmpdir(), 'qs-pair-test-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+
+  const config = { mode: 'compare', base: 'base', candidate: 'candidate', out, clients: ['codex'], models: { codex: 'model' },
+    cases: [cases[0]], repeat: 1, parallel: 1, fixtureDigest: 'test', maxCalls: 2 };
+
+  const readSnapshot = ref => ({ label: ref, revision: ref, files: new Map([['AGENTS.md', ref + ' rules']]) });
+
+  const engine = { shared: 'skill', version: () => 'synthetic', evaluateClient: () => {
+    throw Object.assign(new Error('private command'), { stdout: '429 Too Many Requests insufficient_quota private account' });
+  } };
+
+  assert.equal(await runEvaluation(config, { readSnapshot, readEngine: () => engine }), 2);
+  const raw = readFileSync(join(out, 'report.json'), 'utf8');
+  assert.equal(JSON.parse(raw).calls, 1);
+  assert.match(raw, /API billing or quota unavailable/);
+  assert.doesNotMatch(raw, /private/);
+});
 
 test('resume retries only incomplete trial identities and preserves completed model failures', async t => {
   const out = mkdtempSync(join(tmpdir(), 'qs-resume-test-'));

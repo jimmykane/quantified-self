@@ -117,6 +117,20 @@ describe('EventWriter', () => {
         if (phase === 'prepare') expect(adapter.setDoc).not.toHaveBeenCalled();
     });
 
+    it('never starts private activity writes if the parent loses authorization', async () => {
+        const denied = new Error('Removed during import');
+        denied.name = 'HistoryLifecycleChangedError';
+        vi.mocked(adapter.setDoc).mockImplementation(async path => {
+            if (path[2] === 'events') throw denied;
+        });
+        await expect(writer.writeAllEventData('user-1', eventMock, {
+            data: Buffer.from('synthetic'), extension: 'tcx', startDate: new Date(0), privateWorkout: true,
+        })).rejects.toBe(denied);
+        expect(adapter.setDoc).toHaveBeenCalledExactlyOnceWith(
+            ['users', 'user-1', 'events', 'event-1'], expect.objectContaining({ privateWorkout: true }),
+        );
+    });
+
     it('should write activities, streams, and event in order', async () => {
         await writer.writeAllEventData('user-1', eventMock);
 

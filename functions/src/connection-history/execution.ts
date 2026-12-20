@@ -38,8 +38,14 @@ export class HistoryImportAdmissionError extends HttpsError {
   }
 }
 export async function assertHistoryConnectionCurrent(run: ConnectionHistoryRun, transaction: admin.firestore.Transaction): Promise<void> {
+  await assertProviderConnectionCurrent(run, historyRootCredentialGeneration(run), transaction);
+}
+
+export async function assertProviderConnectionCurrent(
+  run: Pick<ConnectionHistoryRun, 'userID' | 'serviceName' | 'rootPath' | 'tokenPath' | 'credentialGeneration' | 'connectionGeneration'>,
+  rootGeneration: string, transaction: admin.firestore.Transaction,
+) {
   const db = admin.firestore();
-  const rootGeneration = historyRootCredentialGeneration(run);
   const deletion = await getUserDeletionGuardStateInTransaction(db, transaction, run.userID);
   const [root, token, meta] = await Promise.all([
     transaction.get(db.doc(run.rootPath)), transaction.get(db.doc(run.tokenPath)),
@@ -52,6 +58,8 @@ export async function assertHistoryConnectionCurrent(run: ConnectionHistoryRun, 
     || root.data()?.disconnectOperationGeneration || root.data()?.disconnectGeneration
     || meta.data()?.connectionState !== 'connected'
     || meta.data()?.connectionStateGeneration !== run.connectionGeneration) throw new HistoryLifecycleChangedError();
+
+  return token;
 }
 export function historyExecution(run: ConnectionHistoryRun, paths: string[], lease?: { owner: string; revision: number }): HistoryExecution {
   const assertAuthorized = async (tx: admin.firestore.Transaction) => {

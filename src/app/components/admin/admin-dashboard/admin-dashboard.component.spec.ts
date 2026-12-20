@@ -18,13 +18,20 @@ import {
     UserGrowthTrendResponse,
 } from '../../../services/admin.service';
 import { LoggerService } from '../../../services/logger.service';
-import { AppWhatsNewService, ChangelogPost } from '../../../services/app.whats-new.service';
+import { AppWhatsNewService, ChangelogPost, type ChangelogLoadStatus } from '../../../services/app.whats-new.service';
 import { AppThemeService } from '../../../services/app.theme.service';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { AdminUserAnalyticsStore } from '../../../services/admin-user-analytics.store';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
 import { By } from '@angular/platform-browser';
+
+interface ChangelogServiceMock {
+    changelogs: WritableSignal<ChangelogPost[]>;
+    loadStatus: WritableSignal<ChangelogLoadStatus>;
+    setAdminMode: ReturnType<typeof vi.fn>;
+    requestAdminMode: ReturnType<typeof vi.fn>;
+}
 
 describe('AdminDashboardComponent', () => {
     let fixture: ComponentFixture<AdminDashboardComponent>;
@@ -38,11 +45,8 @@ describe('AdminDashboardComponent', () => {
         getQueueStats: ReturnType<typeof vi.fn>;
         getMaintenanceStatus: ReturnType<typeof vi.fn>;
     };
-    let whatsNewServiceSpy: {
-        changelogs: WritableSignal<ChangelogPost[]>;
-        setAdminMode: ReturnType<typeof vi.fn>;
-        requestAdminMode: ReturnType<typeof vi.fn>;
-    };
+
+    let whatsNewServiceSpy: ChangelogServiceMock;
     let loggerSpy: { error: ReturnType<typeof vi.fn>; log: ReturnType<typeof vi.fn> };
     let releaseChangelogAdminModeSpy: ReturnType<typeof vi.fn>;
     let userAnalyticsSpy: {
@@ -256,6 +260,7 @@ describe('AdminDashboardComponent', () => {
         };
         releaseChangelogAdminModeSpy = vi.fn();
         whatsNewServiceSpy = {
+            loadStatus: signal<ChangelogLoadStatus>('live'),
             changelogs: signal([
                 { id: 'old', title: 'Old', description: '', date: new Date('2026-01-01T00:00:00Z'), published: true, type: 'minor' },
                 { id: 'new', title: 'New Draft', description: '', date: new Date('2026-02-01T00:00:00Z'), published: false, type: 'patch' },
@@ -309,6 +314,16 @@ describe('AdminDashboardComponent', () => {
         component = fixture.componentInstance;
         fixture.detectChanges();
     }
+
+    it('reports unavailable changelog data in place of draft counts', () => {
+        createComponent();
+        whatsNewServiceSpy.loadStatus.set('unavailable');
+        fixture.detectChanges();
+
+        expect(component.changelogOverview()).toEqual({ value: 'Unavailable', subtitle: 'Release notes could not load' });
+        expect(fixture.nativeElement.textContent).toContain('Changelog entries are temporarily unavailable.');
+        expect(fixture.nativeElement.textContent).not.toContain('Total Entries');
+    });
 
     it('should request scoped changelog admin mode', () => {
         createComponent();

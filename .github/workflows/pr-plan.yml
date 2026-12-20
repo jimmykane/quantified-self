@@ -1,0 +1,13 @@
+name: Feature PR plan
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled, ready_for_review]
+
+permissions: {}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: jimmykane/engineering-workflows/scripts/check-pr-plan@fe8a2a2cc33aca0016c30eaa79deef79e1f92672 # v0.7.0

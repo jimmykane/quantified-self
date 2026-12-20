@@ -1,7 +1,7 @@
 import { Injectable, Inject, OnDestroy, PLATFORM_ID } from '@angular/core';
 import { Title, Meta } from '@angular/platform-browser';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
-import { filter, map, mergeMap } from 'rxjs/operators';
+import { filter, map, switchMap } from 'rxjs/operators';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -11,11 +11,18 @@ const PRODUCTION_CANONICAL_ORIGIN = 'https://quantified-self.io';
 export const DEFAULT_SOCIAL_IMAGE_URL = `${PRODUCTION_CANONICAL_ORIGIN}/assets/images/og-image-v4.jpg`;
 export const DEFAULT_SOCIAL_IMAGE_ALT = 'Quantified Self training charts and activity analysis';
 
+interface RouteJsonLd {
+    '@context': string;
+    '@type': string;
+}
+
+
 @Injectable({
     providedIn: 'root'
 })
 export class SeoService implements OnDestroy {
     private routerEventsSubscription?: Subscription;
+    private readonly routeJsonLd = new WeakMap<ActivatedRoute, RouteJsonLd>();
 
     constructor(
         private titleService: Title,
@@ -33,21 +40,32 @@ export class SeoService implements OnDestroy {
 
         this.routerEventsSubscription = this.router.events.pipe(
             filter(event => event instanceof NavigationEnd),
-            map(() => this.activatedRoute),
-            map(route => {
-                while (route.firstChild) {
-                    route = route.firstChild;
-                }
-                return route;
-            }),
+            map(() => this.currentRoute()),
             filter(route => route.outlet === 'primary'),
-            mergeMap(route => route.data)
-        ).subscribe(data => {
+            switchMap(route => route.data.pipe(map(data => ({ route, data }))))
+        ).subscribe(({ route, data }) => {
             this.updateTitle(data['title']);
             this.updateMetaTags(data);
             this.updateCanonicalTag();
-            this.updateJsonLd(data);
+            this.updateJsonLd(data, route);
         });
+    }
+
+    /** Updates structured data when a rendered route's live content changes. */
+    public updateRouteJsonLd(route: ActivatedRoute, data: RouteJsonLd): void {
+        this.routeJsonLd.set(route, data);
+
+        if (this.currentRoute() === route) this.setJsonLd(data);
+    }
+
+    private currentRoute(): ActivatedRoute {
+        let route = this.activatedRoute;
+
+        while (route.firstChild) {
+            route = route.firstChild;
+        }
+
+        return route;
     }
 
     ngOnDestroy(): void {
@@ -189,9 +207,12 @@ export class SeoService implements OnDestroy {
         }
     }
 
-    private updateJsonLd(data: any) {
-        if (data['jsonLd']) {
-            this.setJsonLd(data['jsonLd']);
+    private updateJsonLd(data: any, route: ActivatedRoute) {
+        const jsonLd = this.routeJsonLd.get(route) ?? data['jsonLd'];
+
+        if (jsonLd) {
+            this.setJsonLd(jsonLd);
+
             return;
         }
 

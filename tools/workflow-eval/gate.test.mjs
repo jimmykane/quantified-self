@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { identity, snapshot } from './cli.mjs';
 import { executionCheckSchema } from './execution.mjs';
 import { decisionCheckSchema, rubrics } from './rubrics.mjs';
@@ -36,8 +37,16 @@ function repository(t) {
   write('docs/agent-workflows.md', '# Workflows\n## Feature delivery\nVerify the feature.\n## Evaluate workflow changes\nOriginal runbook.\n');
   const base = commit();
 
-  return { path, base, write, commit };
+  return { path, base, git, write, commit };
 }
+
+test('the feature PR template reaches the same-PR review case', t => {
+  const repo = repository(t);
+  repo.write('.github/pull_request_template.md', '## Implementation plan\n### Acceptance checks\n');
+  const plan = planGate(repo.path, repo.base, repo.commit());
+  assert.deepEqual(plan.uncovered, []);
+  assert.deepEqual(plan.required.decision, ['review-existing-pr']);
+});
 
 function changedSkill(t) {
   const repo = repository(t);
@@ -50,7 +59,7 @@ function changedSkill(t) {
 function syntheticReport(repo, suite) {
   const { plan } = repo;
   const models = Object.fromEntries(requiredClients.map(client => [client, client + '-model']));
-  const versions = Object.fromEntries(requiredClients.map(client => [client, '1.0']));
+  const versions = { codex: 'codex-cli 0.179.0' };
 
   const rows = requiredClients.flatMap(client => plan.required[suite].map(id => ({
     client, model: models[client], case: id, split: rubrics[id].split, repetition: 1,
@@ -59,7 +68,8 @@ function syntheticReport(repo, suite) {
   })));
 
   return { suite, mode: 'compare', engineRevision: plan.engineRevision, fixtureDigest: plan.fixtureDigest, clients: requiredClients, models, versions, repeat: 1,
-    runtime: { client: { kind: 'docker-networkless-connect-v1', clients: Object.fromEntries(requiredClients.map(client => [client, { image: 'sha256:' + 'a'.repeat(64), volume: 'private-profile-name' }])) } },
+    runtime: { client: { kind: 'docker-networkless-connect-v1', executor: suite === 'execution' ? versions.codex : undefined,
+      clients: Object.fromEntries(requiredClients.map(client => [client, { image: 'sha256:' + 'a'.repeat(64), volume: 'private-profile-name' }])) } },
     cases: plan.required[suite].map(id => ({ id, split: rubrics[id].split })),
     phases: [{ name: 'Before and after', baseline: identity(snapshot(repo.base, repo.path)), candidate: identity(snapshot(repo.candidate, repo.path)),
       before: structuredClone(rows), after: structuredClone(rows), comparison: { complete: true, preserved: true } }] };
@@ -84,6 +94,7 @@ test('root guidance requires all decision and applicable execution cases; scoped
   assert.equal(shared.required.decision.length, 8);
   assert.equal(shared.required.execution.length, 4);
   const scoped = changedSkill(t).plan;
+  assert.deepEqual(scoped.clients, ['codex']);
   assert.deepEqual(scoped.required, { decision: ['review-existing-pr'], execution: ['review-existing-pr'] });
   assert.deepEqual(scoped.uncovered, []);
 });
@@ -154,10 +165,14 @@ test('incomplete sessions, missing suites or clients, stale reports and regressi
   const repo = changedSkill(t);
   const complete = syntheticReport(repo, 'decision');
   const execution = encode(syntheticReport(repo, 'execution'));
+  const unconfined = syntheticReport(repo, 'execution');
+  delete unconfined.runtime.client.executor;
+  assert.throws(() => receiptFromReports(repo.path, repo.plan, [encode(complete), encode(unconfined)]), /execution boundary/);
 
   for (const [edit, expected] of [
     [r => { r.phases[0].after[0].error = 'Quota unavailable'; }, /Incomplete live trial/],
-    [r => { r.clients = ['codex', 'claude']; }, /all three agents/i],
+    [r => { r.clients = ['codex', 'claude']; }, /Codex only/i],
+    [r => { r.clients = ['claude']; }, /Codex only/i],
     [r => { r.phases[0].after.pop(); }, /Missing or incomplete/],
     [r => { r.fixtureDigest = 'stale'; }, /different evaluator/],
     [r => { r.phases[0].candidate.guidanceDigest = 'wrong'; }, /guidance fingerprint/],
@@ -198,4 +213,59 @@ test('CI evaluates exact PR revisions and actual push targets, with no base depl
   assert.deepEqual(ciTargets('push', { after: candidate }, 'refs/heads/codex/test', () => []), [{ base: 'origin/develop', candidate }]);
   assert.deepEqual(ciTargets('pull_request', { pull_request: { base: { sha: base }, head: { sha: candidate } } }, 'refs/pull/1/merge', () => []), [{ base, candidate }]);
   assert.deepEqual(ciTargets('push', { after: candidate }, 'refs/heads/develop', () => { throw new Error('unexpected lookup'); }), []);
+});
+
+test('CI checks the incoming PR and internal-push ranges without a receipt', t => {
+  const repo = repository(t);
+  repo.git('update-ref', 'refs/remotes/origin/develop', repo.base);
+  repo.write('tools/inherited/AGENTS.md', '# Already in the PR target\n');
+  const guidance = '# Review\nRun the focused checks.\n\n```sh\nold example\n```\n';
+  repo.write(skill, guidance);
+  const base = repo.commit();
+  repo.write('src/feature.ts', 'export const demo = 1;\n');
+  const unchanged = repo.commit();
+  repo.write(skill, guidance.replace('Run the focused checks.', 'Run and record the focused checks.'));
+  const covered = repo.commit();
+  repo.git('switch', '--detach', base);
+  repo.write(skill, guidance.replace('old example', 'new example'));
+  const omitted = repo.commit();
+  repo.git('switch', '--detach', covered);
+  repo.write('tools/new/AGENTS.md', '# Unmapped instructions\n');
+  const uncovered = repo.commit();
+  repo.write('src/feature.ts', 'export const demo = 2;\n');
+  const followup = repo.commit();
+
+  const bin = join(repo.path, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\ntest "$GITHUB_EVENT_NAME" = push || exit 1\nprintf "%s\\n" "$PR_BASES"\n', { mode: 0o700 });
+  const eventPath = join(repo.path, 'event.json');
+  const cli = fileURLToPath(new URL('./gate.mjs', import.meta.url));
+
+  for (const { before, candidate, error } of [
+    { before: base, candidate: unchanged },
+    { before: unchanged, candidate: covered },
+    { before: base, candidate: omitted, error: /review-and-finish-pr\/SKILL\.md \(review-existing-pr does not receive the changed text\)/ },
+    { before: uncovered, candidate: followup, error: /tools\/new\/AGENTS\.md \(no case consumes this guidance\)/ },
+  ]) {
+    for (const [event, ref, payload] of [
+      ['pull_request', 'refs/pull/1/merge', { pull_request: { base: { sha: base }, head: { sha: candidate } } }],
+      ['push', 'refs/heads/codex/test', { before, after: candidate }],
+    ]) {
+      writeFileSync(eventPath, JSON.stringify(payload));
+
+      const result = spawnSync(process.execPath, [cli, 'ci'], {
+        encoding: 'utf8',
+        env: { PATH: [bin, process.env.PATH].join(delimiter), GIT_DIR: join(repo.path, '.git'), GIT_WORK_TREE: repo.path,
+          GITHUB_EVENT_NAME: event, GITHUB_EVENT_PATH: eventPath, GITHUB_REF: ref, GITHUB_REF_NAME: 'codex/test',
+          GITHUB_REPOSITORY: 'owner/project', GITHUB_REPOSITORY_OWNER: 'owner', PR_BASES: `${base}\t${repo.base}\n${candidate}\t${base}` },
+      });
+
+      assert.equal(result.status, error ? 1 : 0, `${event}: ${result.stderr}`);
+
+      if (error) {
+        assert.match(result.stderr, /Add evaluation coverage for the changed guidance/);
+        assert.match(result.stderr, error);
+      }
+    }
+  }
 });

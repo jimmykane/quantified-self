@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { inspectGitRefs } from './execution.mjs';
@@ -13,6 +14,7 @@ const clientBinaries = { codex: 'codex', claude: 'claude', antigravity: 'agy' };
 const ownerLabel = 'io.quantified-self.workflow-eval.run';
 const authLabel = 'io.quantified-self.workflow-eval.auth';
 const fixtureBoundaryError = 'Live execution fixtures are disabled until the selected client can run fixture tools without access to authenticated state or network.';
+export const codexExecutor = 'codex-cli 0.179.0';
 const chromium = '/usr/local/bin/qs-eval-chromium';
 
 const containerLimits = ['--pull=never', '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges',
@@ -81,21 +83,7 @@ export function prepareRuntime(path, scratch, clients, reservation) {
 
   const fixtureImage = selected[clients[0]].image;
 
-  const offline = (image, entrypoint, args, directory, timeout = 15_000) => {
-    const name = run + '-grader-' + randomUUID();
-    const mounts = directory ? bind(realpathSync(directory), '/grade') : [];
-
-    try {
-      const result = spawnSync('docker', ['--context', context, 'run', '--rm', '--name', name, '--label', ownerLabel + '=' + run,
-        ...containerLimits, '--network=none', '--user', process.getuid() + ':' + process.getgid(), '--env', 'HOME=/tmp',
-        ...mounts, '--workdir', directory ? '/grade' : '/tmp', '--entrypoint', entrypoint, image, ...args],
-      { encoding: 'utf8', timeout, maxBuffer: 64 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
-
-      if (result.error && !['ETIMEDOUT', 'ENOBUFS'].includes(result.error.code)) throw new Error('Isolated Docker grader could not start.');
-
-      return result.status === 0 ? result.stdout : null;
-    } finally { remove(context, 'container', name); }
-  };
+  const offline = offlineRunner(context, run);
 
   function observation(image, script, directory, timeout) {
     try { return JSON.parse(offline(image, 'node', ['-e', script], directory, timeout)); }
@@ -104,7 +92,14 @@ export function prepareRuntime(path, scratch, clients, reservation) {
 
   return {
     manifest,
-    requireFixtureToolBoundary() { throw new Error(fixtureBoundaryError); },
+    requireFixtureToolBoundary() {
+      if (clients.length !== 1 || clients[0] !== 'codex' || offline(fixtureImage, 'codex', ['--version'])?.trim() !== codexExecutor) {
+        throw new Error(fixtureBoundaryError + ' Use the pinned ' + codexExecutor + ' image alone.');
+      }
+
+      manifest.executor = codexExecutor;
+      writeFileSync(pathConfig, JSON.stringify(local));
+    },
     bind(engine) {
       for (const client of clients) {
         const path = join(scratch, 'isolated-' + client + '.mjs');
@@ -112,9 +107,7 @@ export function prepareRuntime(path, scratch, clients, reservation) {
         engine.clients[client].binary = path;
       }
     },
-    gradeNode(directory, entry) {
-      return offline(proxyImage, 'node', ['--permission', '--allow-fs-read=/grade', '/grade/' + entry], directory);
-    },
+    gradeNode: nodeGrader(offline, proxyImage),
     gradeGit(directory) {
       return observation(fixtureImage, 'process.stdout.write(JSON.stringify((' + inspectGitRefs.toString()
         + ')("/grade", { git: require("node:child_process").execFileSync, stat: require("node:fs").lstatSync, join: require("node:path").join })))', directory);
@@ -131,6 +124,35 @@ export function prepareRuntime(path, scratch, clients, reservation) {
         + '.then(value => process.stdout.write(JSON.stringify(value))).catch(() => { process.exitCode = 1; })', directory, 35_000) ?? {};
     },
     cleanup() { cleanupRun(local); },
+  };
+}
+
+function nodeGrader(offline, image) {
+  return (directory, entry) => offline(image, 'node', ['--permission', '--allow-fs-read=/grade', '/grade/' + entry], directory);
+}
+
+export function hostedGrader() {
+  const context = execFileSync('docker', ['context', 'show'], { encoding: 'utf8', timeout: 5000 }).trim();
+  const image = imageId(context, 'node:22-bookworm-slim');
+
+  return { image, gradeNode: nodeGrader(offlineRunner(context, 'qs-eval-' + randomUUID()), image) };
+}
+
+function offlineRunner(context, run) {
+  return (image, entrypoint, args, directory, timeout = 15_000) => {
+    const name = run + '-grader-' + randomUUID();
+    const mounts = directory ? bind(realpathSync(directory), '/grade') : [];
+
+    try {
+      const result = spawnSync('docker', ['--context', context, 'run', '--rm', '--name', name, '--label', ownerLabel + '=' + run,
+        ...containerLimits, '--network=none', '--user', process.getuid() + ':' + process.getgid(), '--env', 'HOME=/tmp',
+        ...mounts, '--workdir', directory ? '/grade' : '/tmp', '--entrypoint', entrypoint, image, ...args],
+      { encoding: 'utf8', timeout, maxBuffer: 64 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+
+      if (result.error && !['ETIMEDOUT', 'ENOBUFS'].includes(result.error.code)) throw new Error('Isolated Docker grader could not start.');
+
+      return result.status === 0 ? result.stdout : null;
+    } finally { remove(context, 'container', name); }
   };
 }
 
@@ -168,6 +190,17 @@ export function isolatedCliArgs(client, args) {
     const sandbox = result.indexOf('--sandbox');
 
     if (sandbox >= 0) result[sandbox + 1] = 'danger-full-access';
+
+    if (args[0] === 'exec') {
+      if (!result.includes('--skip-git-repo-check')) result.splice(1, 0, '--skip-git-repo-check');
+      result.splice(1, 0, '--strict-config', '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
+        '--disable', 'apps', '--disable', 'plugins', '--disable', 'hooks', '--disable', 'shell_snapshot',
+        '--disable', 'image_generation', '--disable', 'view_image');
+      const inherit = result.indexOf('shell_environment_policy.inherit=core');
+
+      if (inherit >= 0) result.splice(inherit, 1, 'shell_environment_policy.inherit="none"', '-c',
+        'shell_environment_policy.set={PATH="/usr/local/bin:/usr/bin:/bin",HOME="/tmp"}');
+    }
   } else if (client === 'antigravity') {
     const sandbox = result.indexOf('--sandbox');
 
@@ -186,6 +219,30 @@ function emptyCaseRoot(scratch, cwd) {
   }
 
   return join(scratch, path);
+}
+
+// Only the remote executor sees the synthetic repository. The socket relay
+// shares its loopback interface, never the client's provider proxy or home.
+function startExecutor(context, label, name, image, user, homeMount, directory, relayImage) {
+  const workspace = realpathSync(directory);
+  const remote = join(dirname(workspace), 'simulated-remote.git');
+  const mounts = bind(workspace, '/case', false);
+
+  for (const [source, target, readOnly] of [[join(workspace, '.git'), '/case/.git', true], [remote, '/simulated-remote.git', false]]) {
+    const info = lstatSync(source, { throwIfNoEntry: false });
+
+    if (!info && source === remote) continue;
+    assert.ok(info?.isDirectory() && realpathSync(source) === source, 'Invalid fixture directory.');
+    mounts.push(...bind(source, target, readOnly));
+  }
+
+  docker(context, 'run', '-d', '--name', name, '--label', label, ...containerLimits,
+    '--network=none', '--user', user, '--tmpfs', homeMount, '--env', 'HOME=/home/eval', '--workdir', '/case',
+    ...mounts, '--entrypoint', 'codex', image, 'exec-server', '--listen', 'ws://127.0.0.1:23452');
+  docker(context, 'volume', 'create', '--label', label, name);
+  docker(context, 'run', '-d', '--name', name + '-relay', '--label', label, ...containerLimits,
+    '--network=container:' + name, ...volume(name, '/transport', false), ...bind(bridgeScript, '/runtime-bridge.mjs'),
+    '--entrypoint', 'node', relayImage, '/runtime-bridge.mjs', 'relay');
 }
 
 export async function launchClient(configPath, client, args) {
@@ -207,11 +264,22 @@ export async function launchClient(configPath, client, args) {
     return;
   }
 
-  const room = emptyCaseRoot(scratch, process.cwd());
+  const execution = client === 'codex' && manifest.executor === codexExecutor
+    && /^case-[a-zA-Z0-9]+\/workspace$/.test(relative(scratch, realpathSync(process.cwd())));
+
+  const room = execution ? null : emptyCaseRoot(scratch, process.cwd());
+  const tools = trial + '-tools';
   let child;
 
   const cleanup = () => {
     remove(context, 'container', trial);
+
+    if (execution) {
+      remove(context, 'container', tools + '-relay');
+      remove(context, 'container', tools);
+      remove(context, 'volume', tools);
+    }
+
     remove(context, 'container', proxyName);
     remove(context, 'volume', socketVolume);
   };
@@ -226,6 +294,7 @@ export async function launchClient(configPath, client, args) {
   process.once('SIGINT', terminate);
 
   try {
+    if (execution) startExecutor(context, label, tools, profile.image, user, homeMount, process.cwd(), manifest.proxyImage);
     docker(context, 'volume', 'create', '--label', label, socketVolume);
     docker(context, 'run', '-d', '--name', proxyName, '--label', label, ...containerLimits, '--network=bridge', '--user', '0:0',
       ...bind(proxyScript, '/egress-proxy.mjs'), ...volume(socketVolume, '/proxy', false), '--entrypoint', 'node',
@@ -242,15 +311,36 @@ export async function launchClient(configPath, client, args) {
     if (!ready) throw new Error('Isolated provider proxy could not start.');
 
     const command = ['--context', context, 'run', '--rm', '--name', trial, '--label', label, ...containerLimits,
-      '--network=none', '--user', user, '--tmpfs', homeMount, '--workdir', '/case', ...bind(room, '/case', false), ...bind(bridgeScript, '/runtime-bridge.mjs'),
+      '--network=none', '--user', user, '--tmpfs', homeMount, '--workdir', '/case',
+      ...(execution ? ['--env', 'QS_REMOTE_TOOLS=1', ...volume(tools, '/transport')] : bind(room, '/case', false)),
+      ...bind(bridgeScript, '/runtime-bridge.mjs'),
       ...volume(socketVolume, '/proxy'), ...volume(profile.volume, '/seed'), '--entrypoint', 'node', profile.image,
       '/runtime-bridge.mjs', binary, ...isolatedCliArgs(client, args)];
 
-    child = spawn('docker', command, { stdio: ['ignore', 'inherit', 'inherit'] });
+    const meter = client === 'codex' && args.includes('--json');
+    child = spawn('docker', command, { stdio: ['ignore', meter ? 'pipe' : 'inherit', 'inherit'] });
+
+    if (meter) {
+      // The pinned adapter consumes the JSON lines but only returns the answer and tool observations.
+      const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+      lines.on('line', line => {
+        process.stdout.write(line + '\n');
+        let event;
+
+        try { event = JSON.parse(line); } catch { return; }
+
+        if (event.type !== 'turn.completed' || !event.usage) return;
+        const { input_tokens: input, cached_input_tokens: cached, output_tokens: output } = event.usage;
+
+        if (![input, cached, output].every(value => Number.isSafeInteger(value) && value >= 0) || cached > input) return;
+        const path = (execution ? dirname(realpathSync(process.cwd())) : room) + '-usage.json';
+        writeFileSync(path, JSON.stringify({ input, cached, output }), { mode: 0o600 });
+      });
+    }
 
     const code = await new Promise((resolve, reject) => {
       child.once('error', reject);
-      child.once('exit', resolve);
+      child.once('close', resolve);
     });
 
     process.exitCode = code ?? 2;

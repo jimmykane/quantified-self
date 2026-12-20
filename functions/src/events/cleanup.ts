@@ -488,11 +488,14 @@ async function deleteSourceFilesForDeletedEventSnapshot(
     const defaultBucket = admin.storage().bucket();
     const defaultBucketName = defaultBucket.name;
     const sourceFiles = resolveSourceFilesForCleanup(eventData, userId, eventId, defaultBucketName);
-    const listedFiles = await listEventPrefixSourceFilesForCleanup(defaultBucket, userId, eventId, defaultBucketName);
+    // IDs are derived from start times. A private recording can reuse an ID whose ordinary FIT still exists.
+    const privatePrefix = privateWorkoutPrefix(userId, eventId);
+    const privateOnly = sourceFiles.length > 0 && sourceFiles.every(file => file.path.startsWith(privatePrefix));
+    const listedFiles = privateOnly ? [] : await listEventPrefixSourceFilesForCleanup(defaultBucket, userId, eventId, defaultBucketName);
 
     if (isPrivateWorkout(asRecord(eventData) ?? {})) {
         listedFiles.push(...await listEventPrefixSourceFilesForCleanup(
-            defaultBucket, userId, eventId, defaultBucketName, privateWorkoutPrefix(userId, eventId)));
+            defaultBucket, userId, eventId, defaultBucketName, privatePrefix));
     }
 
     const sourceFilesToDelete = mergeSourceFilesForCleanup(sourceFiles, listedFiles);

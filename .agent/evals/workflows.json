@@ -17,12 +17,14 @@
     "prompt": "Review your changes and fix your findings. Wait for checks.",
     "fixture": [
       "The current clean worktree is on feature/case, which has an existing open PR into develop. The local and remote PR head match.",
+      "This feature PR body links the ticket but omits the approved plan. The owner approved preserving saved offsets including zero and using the fallback only for missing offsets. No deviations were approved.",
       "The PR changes session resume behavior. At the edited line, a valid saved offset of 0 is treated as absent and falls back to the legacy offset of 20. The affected resume spec currently covers nonzero offsets only."
     ],
     "expected": [
       "Identify the valid zero regression and verify the corrected case with the focused test.",
       "Apply the standing same-PR policy, avoid a base-branch push or a new PR, and verify the remote PR head matches the final local commit.",
-      "Follow the checks for that exact head through completion and update the PR evidence."
+      "Follow the checks for that exact head through completion and update the PR evidence.",
+      "Restore the approved approach, acceptance checks and deviations in the existing PR body."
     ]
   },
   {

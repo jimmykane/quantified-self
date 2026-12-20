@@ -48,7 +48,8 @@ export function completedExercises(points: Exercise[], startDay: string, endDay:
       throw new GoogleHealthError('malformed');
     }
 
-    const day = civilDay(start + Number(offset.slice(0, -1)) * 1000);
+    const civilStart = new Date(start + Number(offset.slice(0, -1)) * 1000).toISOString();
+    const day = civilStart.slice(0, startDay.length);
 
     if (day >= startDay && day < endDay && end <= now) workouts.set(point.id, point);
   }
@@ -60,6 +61,34 @@ export function googleWorkoutKey(uid: string, accountKey: string, workoutID: str
   return createHash('sha256').update(JSON.stringify([ServiceNames.GoogleHealthAPI, uid, accountKey, workoutID])).digest('hex');
 }
 
+/** Only server-selected fields may enter the shared workout queue. */
+export function googleWorkoutEntry(
+  { userID, providerUserId }: Pick<HistoryExecution, 'userID' | 'providerUserId'>,
+  { id, exercise, dataSource }: Exercise, now: number,
+  origin: { connectionHistoryRunId: string; fromHistory: true }
+    | { liveConnection: NonNullable<GoogleHealthWorkoutQueueItem['liveConnection']>; liveChangeAt: number },
+) {
+  const db = admin.firestore();
+  const key = googleWorkoutKey(userID, providerUserId, id);
+
+  const data: GoogleHealthWorkoutQueueItem = {
+    id: key, firebaseUserID: userID, googleHealthAccountKey: providerUserId, workoutID: id,
+    ...origin, queueRevision: randomUUID(),
+    dateCreated: now, processed: false, dispatchedToCloudTask: null, retryCount: 0, totalRetryCount: 0,
+    expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
+  };
+
+  if (exercise.exerciseMetadata?.hasGps !== undefined) data.hasGps = exercise.exerciseMetadata.hasGps;
+
+  const exerciseType = googleExerciseTypeSchema.safeParse(exercise.exerciseType).data;
+
+  if (exerciseType) data.exerciseType = exerciseType;
+
+  if (dataSource?.platform && platforms.has(dataSource.platform)) data.sourcePlatform = dataSource.platform;
+
+  return { ref: db.collection(GOOGLE_HEALTH_WORKOUT_QUEUE).doc(key), data };
+}
+
 /** One bounded page and one transaction. Replaying a page must recover all child paths. */
 export async function importGoogleHealthPage(run: ConnectionHistoryRun, step: HistoryStep, execution: HistoryExecution) {
   const { startDay, endDay } = googleHistoryWindow(run.startMs, run.endMs);
@@ -67,26 +96,9 @@ export async function importGoogleHealthPage(run: ConnectionHistoryRun, step: Hi
   const now = Date.now();
   const db = admin.firestore();
 
-  const entries = completedExercises(page.points, startDay, endDay, now).map(({ id, exercise, dataSource }) => {
-    const key = googleWorkoutKey(run.userID, run.providerUserId, id);
-
-    const data: GoogleHealthWorkoutQueueItem = {
-      id: key, firebaseUserID: run.userID, googleHealthAccountKey: run.providerUserId, workoutID: id,
-      connectionHistoryRunId: run.id, fromHistory: true, queueRevision: randomUUID(),
-      dateCreated: now, processed: false, dispatchedToCloudTask: null, retryCount: 0, totalRetryCount: 0,
-      expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
-    };
-
-    if (exercise.exerciseMetadata?.hasGps !== undefined) data.hasGps = exercise.exerciseMetadata.hasGps;
-
-    const exerciseType = googleExerciseTypeSchema.safeParse(exercise.exerciseType).data;
-
-    if (exerciseType) data.exerciseType = exerciseType;
-
-    if (dataSource?.platform && platforms.has(dataSource.platform)) data.sourcePlatform = dataSource.platform;
-
-    return { ref: db.collection(GOOGLE_HEALTH_WORKOUT_QUEUE).doc(key), data };
-  }).filter(({ ref }) => !execution.retainedFailedChildPaths?.has(ref.path));
+  const entries = completedExercises(page.points, startDay, endDay, now)
+    .map(point => googleWorkoutEntry(run, point, now, { connectionHistoryRunId: run.id, fromHistory: true }))
+    .filter(({ ref }) => !execution.retainedFailedChildPaths?.has(ref.path));
 
   let count = 0;
 
@@ -117,7 +129,10 @@ export async function importGoogleHealthPage(run: ConnectionHistoryRun, step: Hi
           // A replay must recover this page's children, but a later overlapping page must not charge them twice.
           if (previous.connectionHistoryRunId === run.id) return previous.connectionHistoryPage === step.page;
 
-          if (!replacesSupersededHistoryWork(previous, { ...data, reimportCompletedActivities: execution.reimportCompletedActivities })) return false;
+          if (previous.liveConnection && previous.processed && previous.skippedReason) {
+            // A live refusal does not consume an explicit owner's import request.
+            if (!execution.reimportCompletedActivities) return false;
+          } else if (!replacesSupersededHistoryWork(previous, { ...data, reimportCompletedActivities: execution.reimportCompletedActivities })) return false;
         }
 
         tx.set(ref, { ...data, connectionHistoryPage: step.page, ...getActiveRevisionProcessingLease(previous, now) });
