@@ -107,7 +107,7 @@
 
   @if (showAdvancedTools && activeProviderTool === 'history') {
   <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
-    [inline]="!showConnectionSummary" [connectionState]="serviceMeta?.connectionState ?? null"
+    [compact]="inPanel" [inline]="!showConnectionSummary && !inPanel" [connectionState]="serviceMeta?.connectionState ?? null"
     [disabled]="!hasProAccess || isConnecting || isDisconnecting"
     (reconnect)="reviewHistoryReconnect()"></app-connection-history-status>
   }
@@ -132,7 +132,7 @@
       <span>Wahoo history import is a Pro feature.</span>
     </button>
     } @else if (isConnectedToService()) {
-    <app-history-import-form [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
+    <app-history-import-form [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
       [providerConnected]="true" [isLoadingParent]="isLoading"
       (importInitiated)="onHistoryImportInitiated($event)"></app-history-import-form>
     } @else {
@@ -143,7 +143,8 @@
 
   @if (!showOnlyActiveProviderTool || activeProviderTool === 'uploads') {
   <section class="provider-tool-panel" [hidden]="activeProviderTool !== 'uploads'">
-    <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
+    @if (!inPanel) {
+      <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
       <div class="tool-subsection-header">
         <div class="tool-subsection-title">
           <mat-icon>cloud_upload</mat-icon>
@@ -165,6 +166,7 @@
       <app-status-info type="info" title="Connect Account First">Connect Wahoo before sending FIT activities.</app-status-info>
       }
     </section>
+      }
 
     <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
       <div class="tool-subsection-header">

@@ -22,6 +22,10 @@
   <app-status-info type="info" title="{{ destinationName }} disconnect pending">
     Wait for the disconnect to finish before sending routes.
   </app-status-info>
+  } @else if (inPanel && (!destinationConnected || destinationReconnectRequired)) {
+  <button mat-stroked-button type="button" (click)="reviewAccount.emit(destinationServiceName)">
+    {{ destinationReconnectRequired ? 'Reconnect' : 'Connect' }} {{ destinationName }}
+  </button>
   } @else if (sourceReconnectRequired || destinationReconnectRequired) {
   <app-status-info type="info" title="Reconnect required">
     Reconnect {{ sourceReconnectRequired ? sourceName : destinationName }} before sending routes.

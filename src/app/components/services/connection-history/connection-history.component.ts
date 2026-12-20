@@ -68,6 +68,7 @@ export class ConnectionHistoryStatusComponent {
   readonly status = input<ConnectionHistoryStatusProjection | null>(null);
   readonly disabled = input(false);
   readonly inline = input(false);
+  readonly compact = input(false);
   readonly connectionState = input<ServiceConnectionState | null>();
   readonly progressItem = computed(() => buildHistoryImportItems([{serviceName: this.service(),
     projection: this.status(), connectionState: this.connectionState()}])[0] ?? null);

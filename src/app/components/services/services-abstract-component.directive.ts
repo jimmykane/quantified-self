@@ -53,6 +53,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   @Input() hasProAccess!: boolean;
   @Input() isAdmin: boolean = false;
+  @Input() inPanel = false;
   @Input() showAdvancedTools = true;
   @Input() guided = false;
   private readonly setup = inject(AnalyzeSetupService);
@@ -65,6 +66,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   @Input() proOffer: ProMembershipOffer | null = null;
   @Input() activeProviderTool = 'history';
   @Input() showOnlyActiveProviderTool = false;
+  @Output() reviewAccount = new EventEmitter<ServiceNames>();
   @Output() directoryStatusChange = new EventEmitter<DirectoryStatus>();
   @Output() connectionStateChanged = new EventEmitter<boolean>();
   public isLoading = false;

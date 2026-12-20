@@ -87,16 +87,30 @@
         } @else {
           <mat-drawer-container class="connections" (backdropClick)="closePanel()">
             <mat-drawer class="connection-panel" position="end" mode="over" [opened]="panelOpen"
-              [disableClose]="true" (keydown.escape)="closePanel()" (openedStart)="panelBody.scrollTop = 0"
+              [disableClose]="true" (keydown.escape)="!$event.defaultPrevented && backFromPanel()" (openedStart)="panelBody.scrollTop = 0"
               (closed)="restoreDirectoryFocus()"
               [attr.aria-label]="serviceLabelBySection[activeSection] + ' settings'">
               <header class="management-header">
-                <button mat-icon-button type="button" aria-label="Back to connections" (click)="closePanel()">
-                  <mat-icon>arrow_back</mat-icon>
+                @let backLabel = panelBackLabel;
+                <button #panelBack mat-button type="button" [attr.aria-label]="backLabel === 'Connections' ? 'Back to connections' : 'Back to ' + backLabel"
+                  (click)="backFromPanel()">
+                  <mat-icon>arrow_back</mat-icon>{{ backLabel }}
                 </button>
-                <h2>{{ serviceLabelBySection[activeSection] }} settings</h2>
+                <button mat-icon-button type="button" aria-label="Close settings" (click)="closePanel()">
+                  <mat-icon>close</mat-icon>
+                </button>
               </header>
               <div #panelBody class="management-body">
+                <div class="management-title">
+                  <h2>{{ panelPage ? panelLabels[panelPage.tool].title : serviceLabelBySection[activeSection] + ' settings' }}</h2>
+                  @if (activeSection !== 'mcp') {
+                    <app-service-source-icon [sourceServiceName]="serviceNameByProviderSection[activeSection]"
+                      [iconWidth]="80" [iconHeight]="28" [showTooltip]="false" />
+                  }
+                </div>
+                @if (panelPage && panelPage.tool !== 'account' && activeSection !== 'mcp' && directoryStatuses[activeSection]?.state === 'disconnected') {
+                  <p class="management-hint">Connect {{ serviceLabelBySection[activeSection] }} to use this tool.</p>
+                }
                 <ng-container *ngTemplateOutlet="serviceDetails" />
               </div>
             </mat-drawer>
@@ -121,61 +135,52 @@
             class="service-detail"
             [hidden]="activeSection !== 'garmin'"
             aria-label="Garmin Connect">
-            <app-services-garmin
-              [user]="user"
-              [hasProAccess]="hasProAccess"
-              [proOffer]="proOffer()"
-              [isAdmin]="isAdmin"
-              [showAdvancedTools]="false"
-              (connectionStateChanged)="isSyncSetup && setServiceConnectionState('garmin', $event)"
-              (directoryStatusChange)="updateDirectoryStatus('garmin', $event)">
-            </app-services-garmin>
-            <ng-container
-              *ngTemplateOutlet="automaticSyncSummary; context: { $implicit: 'garmin' }">
-            </ng-container>
-            <ng-container
-              *ngTemplateOutlet="serviceOverview; context: { $implicit: 'garmin' }">
-            </ng-container>
+            <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.garmin && panelPage?.tool !== 'account'">
+              <app-services-garmin #garminAccount
+                [user]="user"
+                [hasProAccess]="hasProAccess"
+                [proOffer]="proOffer()"
+                [isAdmin]="isAdmin"
+                [showAdvancedTools]="false"
+                (connectionStateChanged)="isSyncSetup && setServiceConnectionState('garmin', $event)"
+                (directoryStatusChange)="updateDirectoryStatus('garmin', $event)">
+              </app-services-garmin>
+            </div>
+            <ng-container *ngTemplateOutlet="providerPage; context: { $implicit: 'garmin', provider: garminAccount }" />
           </section>
 
           <section
             class="service-detail"
             [hidden]="activeSection !== 'suunto'"
             aria-label="Suunto App">
-            <app-services-suunto
-              [user]="user"
-              [hasProAccess]="hasProAccess"
-              [proOffer]="proOffer()"
-              [showAdvancedTools]="false"
-              (connectionStateChanged)="isSyncSetup && setServiceConnectionState('suunto', $event)"
-              (directoryStatusChange)="updateDirectoryStatus('suunto', $event)">
-            </app-services-suunto>
-            <ng-container
-              *ngTemplateOutlet="automaticSyncSummary; context: { $implicit: 'suunto' }">
-            </ng-container>
-            <ng-container
-              *ngTemplateOutlet="serviceOverview; context: { $implicit: 'suunto' }">
-            </ng-container>
+            <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.suunto && panelPage?.tool !== 'account'">
+              <app-services-suunto #suuntoAccount
+                [user]="user"
+                [hasProAccess]="hasProAccess"
+                [proOffer]="proOffer()"
+                [showAdvancedTools]="false"
+                (connectionStateChanged)="isSyncSetup && setServiceConnectionState('suunto', $event)"
+                (directoryStatusChange)="updateDirectoryStatus('suunto', $event)">
+              </app-services-suunto>
+            </div>
+            <ng-container *ngTemplateOutlet="providerPage; context: { $implicit: 'suunto', provider: suuntoAccount }" />
           </section>
 
           <section
             class="service-detail"
             [hidden]="activeSection !== 'coros'"
             aria-label="COROS">
-            <app-services-coros
-              [user]="user"
-              [hasProAccess]="hasProAccess"
-              [proOffer]="proOffer()"
-              [showAdvancedTools]="false"
-              (connectionStateChanged)="isSyncSetup && setServiceConnectionState('coros', $event)"
-              (directoryStatusChange)="updateDirectoryStatus('coros', $event)">
-            </app-services-coros>
-            <ng-container
-              *ngTemplateOutlet="automaticSyncSummary; context: { $implicit: 'coros' }">
-            </ng-container>
-            <ng-container
-              *ngTemplateOutlet="serviceOverview; context: { $implicit: 'coros' }">
-            </ng-container>
+            <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.coros && panelPage?.tool !== 'account'">
+              <app-services-coros #corosAccount
+                [user]="user"
+                [hasProAccess]="hasProAccess"
+                [proOffer]="proOffer()"
+                [showAdvancedTools]="false"
+                (connectionStateChanged)="isSyncSetup && setServiceConnectionState('coros', $event)"
+                (directoryStatusChange)="updateDirectoryStatus('coros', $event)">
+              </app-services-coros>
+            </div>
+            <ng-container *ngTemplateOutlet="providerPage; context: { $implicit: 'coros', provider: corosAccount }" />
           </section>
           @if (googleHealthEnabled || activeSection === 'googleHealth') {
             <section class="service-detail" [hidden]="activeSection !== 'googleHealth'" aria-label="Google Health">
@@ -189,20 +194,17 @@
             class="service-detail"
             [hidden]="activeSection !== 'wahoo'"
             aria-label="Wahoo">
-            <app-services-wahoo
-              [user]="user"
-              [hasProAccess]="hasProAccess"
-              [proOffer]="proOffer()"
-              [showAdvancedTools]="false"
-              (connectionStateChanged)="isSyncSetup && setServiceConnectionState('wahoo', $event)"
-              (directoryStatusChange)="updateDirectoryStatus('wahoo', $event)">
-            </app-services-wahoo>
-            <ng-container
-              *ngTemplateOutlet="automaticSyncSummary; context: { $implicit: 'wahoo' }">
-            </ng-container>
-            <ng-container
-              *ngTemplateOutlet="serviceOverview; context: { $implicit: 'wahoo' }">
-            </ng-container>
+            <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.wahoo && panelPage?.tool !== 'account'">
+              <app-services-wahoo #wahooAccount
+                [user]="user"
+                [hasProAccess]="hasProAccess"
+                [proOffer]="proOffer()"
+                [showAdvancedTools]="false"
+                (connectionStateChanged)="isSyncSetup && setServiceConnectionState('wahoo', $event)"
+                (directoryStatusChange)="updateDirectoryStatus('wahoo', $event)">
+              </app-services-wahoo>
+            </div>
+            <ng-container *ngTemplateOutlet="providerPage; context: { $implicit: 'wahoo', provider: wahooAccount }" />
           </section>
           }
           <section
@@ -322,6 +324,66 @@
           </mat-card>
         </ng-template>
 
+        <ng-template #providerPage let-section let-provider="provider">
+          @if (isSyncSetup || showAccountRecovery || panelPage?.tool === 'account' || (!panelPage && !serviceConnectionState[section])) {
+            @if (!isSyncSetup && section === 'wahoo' && serviceConnectionState[section] && panelPage?.tool === 'account') {
+              <app-status-info type="info" title="Wahoo activity access">
+                Reconnect Wahoo if you connected before activity sending was available. This grants workout write access.
+              </app-status-info>
+            }
+            <ng-container *ngTemplateOutlet="automaticSyncSummary; context: { $implicit: section }" />
+          }
+          @if (isSyncSetup) {
+            <ng-container *ngTemplateOutlet="serviceOverview; context: { $implicit: section }" />
+          } @else {
+            @let page = activeSection === section && (hasProAccess || panelPage?.tool === 'account') ? panelPage : null;
+            @let history = user?.uid && historyImportProgress.owner()?.uid === user.uid && latestHistory()[section];
+            @if (page && page.tool !== 'account' && (serviceConnectionState[section] || (page.tool === 'history' && history))) {
+              <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: section, tool: page.tool,
+                destination: page.activitySyncDestination || null, inPanel: true }" />
+            }
+            <div [hidden]="!!page">
+              @if (serviceConnectionState[section] && !showAccountRecovery) {
+                <div class="management-account">
+                  <div>
+                    <span><mat-icon>check_circle_outline</mat-icon> Connected</span>
+                    <small>{{ directoryStatuses[section]?.account }}</small>
+                  </div>
+                  <button mat-button type="button" (click)="openServiceTools(section, accountPage)">
+                    <mat-icon>tune</mat-icon> Account &amp; permissions
+                  </button>
+                </div>
+              }
+              <h3 class="management-subtitle">Tools</h3>
+              <mat-action-list class="management-tools" aria-label="Connection features">
+                @for (card of serviceOverviewCardsBySection[section]; track card.tool) {
+                  @let label = panelLabels[card.tool];
+                  <button mat-list-item type="button" [attr.aria-label]="label.title + ' for ' + serviceLabelBySection[section] + (hasProAccess ? '' : ', Unlock with Pro')"
+                    [attr.data-tool]="card.tool" (click)="openServiceTools(section, card)">
+                    <mat-icon matListItemIcon>{{ card.icon }}</mat-icon>
+                    <span matListItemTitle>{{ label.title }}</span>
+                    <span matListItemLine>
+                      @if (hasProAccess && card.tool === 'send-activities' && provider.serviceMeta?.uploadedActivitiesCount > 0) {
+                        {{ provider.serviceMeta.uploadedActivitiesCount | number }} uploaded ·
+                      }
+                      {{ !hasProAccess && card.tool !== 'send-activities' && card.tool !== 'historical-send' ? 'Unlock with Pro'
+                        : card.tool === 'history' && history ? history + ' · View progress' : label.hint }}
+                    </span>
+                    <mat-icon matListItemMeta>{{ !hasProAccess ? 'workspace_premium' :
+                      card.tool === 'send-activities' || card.tool === 'historical-send' ? 'arrow_forward' : 'chevron_right' }}</mat-icon>
+                  </button>
+                }
+              </mat-action-list>
+              @if (serviceConnectionState[section] && !showAccountRecovery) {
+                <button mat-button type="button" class="qs-mat-warn" [disabled]="provider.isLoading || provider.isConnecting || provider.isDisconnecting"
+                  (click)="provider.deauthorizeService($event)">
+                  <mat-icon>link_off</mat-icon> Disconnect {{ serviceLabelBySection[section] }}
+                </button>
+              }
+            </div>
+          }
+        </ng-template>
+
         <ng-template #serviceOverview let-section>
           <section class="service-overview" aria-label="Connection features">
             @for (card of serviceOverviewCardsBySection[section]; track card.title) {
@@ -384,6 +446,14 @@
         [hasProAccess]="hasProAccess">
       </app-historical-activity-send>
     } @else {
+      <ng-container *ngTemplateOutlet="toolContent; context: {
+        $implicit: service, tool: managedTool, destination: managedActivitySyncDestination, inPanel: false }" />
+    }
+  </mat-dialog-content>
+  }
+</ng-template>
+
+<ng-template #toolContent let-service let-tool="tool" let-destination="destination" let-inPanel="inPanel">
     @switch (service) {
       @case ('garmin') {
       <app-services-garmin
@@ -392,10 +462,11 @@
         [isAdmin]="isAdmin"
         [showAdvancedTools]="true"
         [showConnectionSummary]="false"
-        [activeProviderTool]="managedTool"
-        [initialActivitySyncDestination]="managedActivitySyncDestination"
+        [activeProviderTool]="tool"
+        [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
->
+        [inPanel]="inPanel"
+        (reviewAccount)="reviewAccount($event)">
       </app-services-garmin>
       }
       @case ('suunto') {
@@ -404,10 +475,11 @@
         [hasProAccess]="hasProAccess"
         [showAdvancedTools]="true"
         [showConnectionSummary]="false"
-        [activeProviderTool]="managedTool"
-        [initialActivitySyncDestination]="managedActivitySyncDestination"
+        [activeProviderTool]="tool"
+        [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
->
+        [inPanel]="inPanel"
+        (reviewAccount)="reviewAccount($event)">
       </app-services-suunto>
       }
       @case ('coros') {
@@ -416,10 +488,11 @@
         [hasProAccess]="hasProAccess"
         [showAdvancedTools]="true"
         [showConnectionSummary]="false"
-        [activeProviderTool]="managedTool"
-        [initialActivitySyncDestination]="managedActivitySyncDestination"
+        [activeProviderTool]="tool"
+        [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
->
+        [inPanel]="inPanel"
+        (reviewAccount)="reviewAccount($event)">
       </app-services-coros>
       }
       @case ('wahoo') {
@@ -428,14 +501,12 @@
         [hasProAccess]="hasProAccess"
         [showAdvancedTools]="true"
         [showConnectionSummary]="false"
-        [activeProviderTool]="managedTool"
-        [initialActivitySyncDestination]="managedActivitySyncDestination"
+        [activeProviderTool]="tool"
+        [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
->
+        [inPanel]="inPanel"
+        (reviewAccount)="reviewAccount($event)">
       </app-services-wahoo>
       }
     }
-    }
-  </mat-dialog-content>
-  }
 </ng-template>

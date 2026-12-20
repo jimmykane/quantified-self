@@ -1,7 +1,7 @@
 import type { ServicesGarminComponent } from './garmin/services.garmin.component';
 import type { ServicesCorosComponent } from './coros/services.coros.component';
 import { AnalyzeSetupService } from '../../services/analyze-setup.service';
-import { afterNextRender, type AfterRenderRef, Component, inject, Injector, OnDestroy, OnInit, TemplateRef, ViewChild, signal, viewChild } from '@angular/core';
+import { afterNextRender, type AfterRenderRef, Component, computed, ElementRef, inject, Injector, OnDestroy, OnInit, TemplateRef, ViewChild, signal, viewChild } from '@angular/core';
 import { UntypedFormGroup } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -11,7 +11,7 @@ import { AppFileService } from '../../services/app.file.service';
 import { Subscription, combineLatest, from, of, catchError, take } from 'rxjs';
 import { AppEventService } from '../../services/app.event.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
-import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
 import { AppWindowService } from '../../services/app.window.service';
 import { Auth2ServiceTokenInterface } from '@sports-alliance/sports-lib';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -40,7 +40,8 @@ import {
 } from '../shared/provider-data-flow-matrix/provider-data-flow-matrix.helper';
 import type { DirectoryStatus, ServiceSectionId, ServiceSectionOption } from './connections-directory/connections-directory.component';
 
-type ServiceToolId = 'history' | 'uploads' | 'historical-send' | 'send-activities' | ProviderDataFlowToolId;
+type ServiceToolId = 'account' | 'history' | 'uploads' | 'historical-send' | 'send-activities' | ProviderDataFlowToolId;
+
 type ServiceDataFlowActivityDestination = ProviderDataFlowActivityDestination;
 
 interface ServiceToolLaunch {
@@ -360,6 +361,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   public isDataFlowExpanded = false;
   public isSyncSetup = false;
   public panelOpen = false;
+  public showAccountRecovery = false;
   private panelOpener: HTMLElement | null = null;
   public directoryStatuses: Partial<Record<ProviderServiceSectionId, DirectoryStatus>> = {};
   public flowCaption = 'Manage activity and route delivery';
@@ -410,6 +412,15 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private readonly paymentService = inject(AppPaymentService);
   readonly hapticsService = inject(AppHapticsService);
   readonly historyImportProgress = inject(HistoryImportProgressService);
+  readonly latestHistory = computed(() => {
+    const labels: Partial<Record<ProviderServiceSectionId, string>> = {};
+
+    for (const item of this.historyImportProgress.latestImports()) {
+      labels[PROVIDER_SECTION_BY_SERVICE[item.serviceName]] = item.label;
+    }
+
+    return labels;
+  });
   readonly proOffer = signal<ProMembershipOffer | null>(null);
   private offerReadKey: string | null = null;
   private offerReadSubscription: Subscription | null = null;
@@ -443,6 +454,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
       } else if (user) {
         this.user = user;
         this.hasProAccess = AppUserUtilities.hasProAccess(user, this.isAdmin);
+
+        if (!this.hasProAccess && this.panelPage && this.panelPage.tool !== 'account') {
+          this.changePanelPage(null);
+          void this.router.navigate([], { relativeTo: this.route, replaceUrl: true,
+            queryParams: { panel: null, destination: null }, queryParamsHandling: 'merge' });
+        }
+
         this.automaticSyncSummaryBySection = buildAutomaticSyncSummaryBySection(user);
         this.refreshDataFlowSummary();
         this.refreshProOffer();
@@ -468,8 +486,11 @@ export class ServicesComponent implements OnInit, OnDestroy {
         ? this.activeSection : null;
 
       this.panelOpen = !syncSetup && (requested === 'mcp' || !!provider);
-      // Google Health owns its history inline. Only providers with a history
-      // tool should open the dialog on top of the selected account.
+      // A permissions failure can require reconnecting an otherwise healthy account.
+      this.showAccountRecovery = !!provider && authNavigation;
+      this.changePanelPage(!authNavigation && !params.has('setup') && !params.has('tool') && provider
+        ? this.resolvePanelPage(provider, params) : null);
+      // Google Health owns its history inline.
       this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history' && provider
         && this.serviceOverviewCardsBySection[provider].some(card => card.tool === 'history')
         ? provider : null;
@@ -490,22 +511,25 @@ export class ServicesComponent implements OnInit, OnDestroy {
       if (this.requestedHistoryProvider !== provider || this.user?.uid !== uid || !this.hasProAccess
         || !this.serviceToolsDialog || this.serviceToolsDialogRef) return;
       this.requestedHistoryProvider = null;
-      this.openServiceTools(provider, {tool: 'history', title: 'History import'});
+
+      if (this.isSyncSetup) this.openServiceTools(provider, {tool: 'history', title: 'History import'});
       // Starting navigation during the render hook changes the shell's route
       // loader mid-check. Consume only this request after the check completes.
       const params = this.setupParams;
 
       queueMicrotask(() => {
-        if (this.setupParams !== params || this.user?.uid !== uid || !this.serviceToolsDialogRef) return;
+        if (this.setupParams !== params || this.user?.uid !== uid || !this.hasProAccess) return;
 
-        void this.router.navigate([], {relativeTo: this.route, queryParams: {tool: null}, queryParamsHandling: 'merge', replaceUrl: true});
+        const queryParams = this.isSyncSetup ? { tool: null } : { tool: null, panel: 'history' };
+        void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
       });
     }, {injector: this.injector});
   }
 
   public openHistoryProgress(section: ProviderServiceSectionId): void {
     if (!this.user?.uid || !this.hasProAccess || this.serviceToolsDialogRef) return;
-    this.hapticsService.selection();
+
+    if (this.guided || this.isSyncSetup) this.hapticsService.selection();
     this.openServiceTools(section, {tool: 'history', title: 'History import'});
   }
 
@@ -557,25 +581,168 @@ export class ServicesComponent implements OnInit, OnDestroy {
     }
   }
 
+  private readonly panelBody = viewChild<ElementRef<HTMLElement>>('panelBody');
+  private readonly panelBack = viewChild('panelBack', { read: ElementRef<HTMLButtonElement> });
+  private settingsScroll = 0;
+  private settingsOpener: HTMLElement | null = null;
+  public panelPage: ServiceToolLaunch | null = null;
+  public readonly panelLabels: Record<ServiceToolId, { title: string; hint: string }> = {
+    account: { title: 'Account & permissions', hint: '' },
+    history: { title: 'Import history', hint: 'Choose dates and data' },
+    uploads: { title: 'Send route files', hint: 'Choose a GPX or FIT route' },
+    'auto-sync': { title: 'Automatic sending', hint: 'Send new activities automatically' },
+    'activity-sync': { title: 'Automatic sending', hint: 'Send new activities automatically' },
+    routes: { title: 'Route sync', hint: 'Import and send saved routes' },
+    'send-activities': { title: 'Send activities', hint: 'Choose local FIT files' },
+    'historical-send': { title: 'Send past activities', hint: 'Choose saved activities by date' },
+  };
+  public readonly accountPage: ServiceToolLaunch = { tool: 'account', title: this.panelLabels.account.title };
+
+  private panelState() {
+    // SAFETY: Only use our own navigation markers after checking the signed-in owner.
+    const state = this.location.getState() as {
+      connectionsDirectoryOwner?: unknown;
+      settingsOwner?: unknown;
+      reviewOwner?: unknown;
+      reviewTool?: unknown;
+    } | null;
+
+    const owner = this.user?.uid;
+
+    return {
+      directory: !!owner && state?.connectionsDirectoryOwner === owner,
+      settings: !!owner && state?.settingsOwner === owner,
+      review: !!owner && state?.reviewOwner === owner
+        && (state.reviewTool === 'routes' || state.reviewTool === 'uploads' || state.reviewTool === 'history')
+        ? state.reviewTool : null,
+    };
+  }
+
+  get panelBackLabel(): string {
+    if (!this.panelPage) return 'Connections';
+    const state = this.panelState();
+
+    if (state.review) return this.panelLabels[state.review].title;
+
+    return state.settings || !state.directory ? this.serviceLabelBySection[this.activeSection] + ' settings' : 'Connections';
+  }
+
+  private resolvePanelPage(section: ProviderServiceSectionId, params: ParamMap): ServiceToolLaunch | null {
+    const tool = params.get('panel');
+
+    if (!tool || section === 'googleHealth') return null;
+
+    if (tool === 'account') return this.accountPage;
+
+    if (tool === 'send-activities' || tool === 'historical-send') return null;
+    const card = this.serviceOverviewCardsBySection[section].find(item => item.tool === tool);
+
+    if (!card || !this.hasProAccess) return null;
+    const destination = params.get('destination');
+
+    if ((tool === 'auto-sync' || tool === 'activity-sync') && destination !== section
+      && (destination === 'suunto' || destination === 'coros' || destination === 'wahoo')) {
+      return { ...card, activitySyncDestination: destination };
+    }
+
+    return card;
+  }
+
+  private changePanelPage(page: ServiceToolLaunch | null): void {
+    const previous = this.panelPage;
+    this.panelPage = page;
+
+    if (!page && !previous) return;
+
+    const body = this.panelBody()?.nativeElement;
+
+    if (page && !previous && body) {
+      this.settingsScroll = body.scrollTop;
+      const active = body.ownerDocument.activeElement;
+      this.settingsOpener = active instanceof HTMLElement && body.contains(active) ? active : null;
+    }
+
+    afterNextRender(() => {
+      const current = this.panelBody()?.nativeElement;
+
+      if (!current || !this.panelOpen || page !== this.panelPage) return;
+      current.scrollTop = page ? 0 : this.settingsScroll;
+      const opener = this.settingsOpener;
+      const target = !page && opener?.isConnected && opener.getClientRects().length ? opener : this.panelBack()?.nativeElement;
+      target?.focus({ preventScroll: true });
+    }, { injector: this.injector });
+  }
+
+  public backFromPanel(): void {
+    const state = this.panelState();
+
+    if (!this.panelPage || (state.directory && !state.settings && !state.review)) {
+      this.closePanel();
+
+      return;
+    }
+
+    this.hapticsService.selection();
+
+    if (state.settings || state.review) {
+      this.location.back();
+    } else {
+      void this.router.navigate([], { relativeTo: this.route, replaceUrl: true,
+        queryParams: { panel: null, destination: null }, queryParamsHandling: 'merge' });
+    }
+  }
+
   public closePanel(): void {
     if (!this.panelOpen) return;
     this.hapticsService.selection();
-    // Pop our own entry so that closing several panels doesn't stack duplicate
-    // directories. A direct link or external return stays inside Connections.
-    // SAFETY: Read the optional marker as unknown and require an exact UID match.
-    const state = this.location.getState() as { connectionsDirectoryOwner?: unknown } | null;
+    const state = this.panelState();
 
-    if (this.user?.uid && state?.connectionsDirectoryOwner === this.user.uid) {
-      this.location.back();
-    } else {
+    // Only pop entries created by this owner's directory and settings clicks.
+    if (!state.directory) {
       void this.router.navigate(['/services'], { replaceUrl: true });
+
+      return;
     }
+
+    const depth = 1 + Number(state.settings) + Number(!!state.review);
+
+    if (depth === 1) this.location.back();
+    else this.location.historyGo(-depth);
+  }
+
+  public reviewAccount(service: ServiceNames): void {
+    const section = PROVIDER_SECTION_BY_SERVICE[service];
+
+    if (!section || !this.panelPage || this.panelPage.tool === 'account' || !this.hasProAccess) return;
+    this.navigatePanel(section, this.accountPage);
+  }
+
+  private navigatePanel(section: ProviderServiceSectionId, page: ServiceToolLaunch): void {
+    const uid = this.user?.uid;
+    const fromDirectory = !this.panelOpen;
+    const state = this.panelState();
+    const reviewing = !!this.panelPage && page.tool === 'account';
+    const active = this.panelBody()?.nativeElement.ownerDocument.activeElement;
+
+    if (fromDirectory && active instanceof HTMLElement) this.panelOpener = active;
+    const queryParams: Params = { serviceName: this.serviceNameByProviderSection[section], panel: page.tool };
+
+    if (page.activitySyncDestination) queryParams.destination = page.activitySyncDestination;
+    this.hapticsService.selection();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      state: {
+        connectionsDirectoryOwner: fromDirectory || state.directory ? uid : undefined,
+        settingsOwner: !fromDirectory && (!reviewing || state.settings) ? uid : undefined,
+        reviewOwner: reviewing ? uid : undefined,
+        reviewTool: reviewing ? this.panelPage.tool : undefined,
+      },
+    });
   }
 
   public openDirectoryPath(path: ProviderDataFlowMatrixRoute): void {
     if (this.serviceToolsDialogRef) return;
-
-    if (this.hasProAccess) this.hapticsService.selection();
 
     this.openServiceTools(path.sourceSection, path);
   }
@@ -586,7 +753,6 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
     if (!card || this.serviceToolsDialogRef) return;
 
-    if (this.hasProAccess) this.hapticsService.selection();
     this.openServiceTools(section, card);
   }
 
@@ -595,10 +761,18 @@ export class ServicesComponent implements OnInit, OnDestroy {
       void this.router.navigate(['/send-activities', section], { queryParams: { source: toolLaunch.tool === 'historical-send' ? 'saved' : 'files' } });
       return;
     }
-    if (!this.hasProAccess) {
+
+    if (toolLaunch.tool !== 'account' && !this.hasProAccess) {
       this.openProPlans(section, 'capability_card', toolLaunch.tool);
       return;
     }
+
+    if (!this.isSyncSetup && !this.guided) {
+      this.navigatePanel(section, toolLaunch);
+
+      return;
+    }
+
     if (!this.serviceToolsDialog || this.serviceToolsDialogRef) {
       return;
     }
@@ -700,11 +874,14 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.historyDetailsRender?.destroy();
       this.serviceToolsDialogRef?.close();
       this.directoryStatuses = {};
+      this.settingsOpener = null;
+      this.panelPage = null;
       this.panelOpener = null;
 
       // Closing a panel but keeping its exact URL makes Angular ignore the
       // next owner's click on the same row. Leave setup and callback URLs alone.
-      if (user?.uid && this.panelOpen && this.setupParams.keys.length === 1 && this.setupParams.has('serviceName')) {
+      if (user?.uid && this.panelOpen && this.setupParams.has('serviceName')
+        && this.setupParams.keys.every(key => ['serviceName', 'panel', 'destination'].includes(key))) {
         void this.router.navigate(['/services'], { replaceUrl: true });
       }
 

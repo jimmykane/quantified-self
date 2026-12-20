@@ -281,8 +281,8 @@ describe('help.content', () => {
       'Finished results, including failed or skipped work', 'including after signing out and back in',
       '**Requesting Garmin history**', '**requests scheduled**', 'not records received',
       '**Waiting for history retries**', 'quiet clock icon instead of a spinner',
-      "**History import** dialog in Connections directly", 'same counts, stages and explanations',
-      '**View import progress**', 'it does not start authorization',
+      "**Import history** panel in Connections directly", 'same counts, stages and explanations',
+      'expand **Details** to review progress', 'it does not start authorization',
       'Later queued sections wait for the current section', 'pending retries do not count as a finished import',
       'delivery completion is not tracked here',
       'a new import or a retried result appears again', 'recovery controls remain in Connections']) expect(copy).toContain(phrase);
@@ -687,7 +687,8 @@ describe('help.content', () => {
 
   it('explains pending history requests, delayed records, and the Sleep status retry', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'service-connections')!.content;
-    for (const phrase of ['History import buttons lock as soon as a request starts', 'reopening the tool in the same app',
+
+    for (const phrase of ['History import buttons lock as soon as a request starts', 'Reopening the tool in the same app',
       'separate requests and cooldowns', 'records may arrive later', '**Checking import status**', '**Retry status check**',
       'keeps the action disabled until that time', 'keeps your selection and shows a date error']) {
       expect(copy).toContain(phrase);
@@ -2715,7 +2716,7 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).not.toMatch(/MCT_EXPORT|Menstrual|Women's Health/i);
     expect(serviceConnectionsSection?.content).toContain('**Not reported**');
     expect(serviceConnectionsSection?.content).toContain('**Permission details unavailable**');
-    expect(serviceConnectionsSection?.content).toContain('close that tool and select **Manage in Garmin**');
+    expect(serviceConnectionsSection?.content).toContain('choose **Review Garmin permissions**, then **Manage in Garmin**');
     expect(serviceConnectionsSection?.content).toContain('**Manage in Garmin**');
     expect(serviceConnectionsSection?.content).toContain('You do not need to disconnect in QS first');
     expect(serviceConnectionsSection?.content).toContain('**Reconnect** is reserved for connection recovery');
@@ -2732,13 +2733,13 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('partial cleanup remains visible as pending');
     expect(serviceConnectionsSection?.content).toContain('an automated subscription check disconnects');
     expect(serviceConnectionsSection?.content).toContain('Choose a row under **Fitness providers**');
-    expect(serviceConnectionsSection?.content).toContain('Use the back arrow to return to the list');
+    expect(serviceConnectionsSection?.content).toContain('Close returns to Connections');
     expect(serviceConnectionsSection?.content).toContain('Both open Membership to review the selected price and current terms');
     expect(serviceConnectionsSection?.content).toContain('without starting checkout or connecting a provider automatically');
     expect(serviceConnectionsSection?.content).toContain('Existing disconnect, reconnect and recovery controls remain available');
     expect(serviceConnectionsSection?.content).toContain('specific actions for route uploads and automatic sending');
-    expect(serviceConnectionsSection?.content).toContain('provider tool in a dialog');
-    expect(serviceConnectionsSection?.content).toContain('unchanged overview');
+    expect(serviceConnectionsSection?.content).toContain('tools open in the same panel');
+    expect(serviceConnectionsSection?.content).toContain('Back or Escape returns to the previous level');
     expect(serviceConnectionsSection?.content).toContain('**Your data flow**');
     expect(serviceConnectionsSection?.content).toContain('With no services connected');
     expect(serviceConnectionsSection?.content).toContain('provider-to-provider matrix');
@@ -2885,10 +2886,10 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('importing available COROS Sleep and Health history from the last three months');
     expect(serviceConnectionsSection?.content).toContain('COROS does not send sleep stages through this connection');
     expect(serviceConnectionsSection?.content).toContain('14d, 30d, 90d, and 1y range control');
-    expect(serviceConnectionsSection?.content).toContain('single **Import history** card');
+    expect(serviceConnectionsSection?.content).toContain('Use **Import history** to choose activity dates');
     expect(serviceConnectionsSection?.content).toContain('even after its notification expires or is dismissed');
-    expect(serviceConnectionsSection?.content).toContain('**Choose dates & data**');
-    expect(serviceConnectionsSection?.content).toContain('automatic activity imports beside their connection status');
+    expect(serviceConnectionsSection?.content).toContain('**Account & permissions**');
+    expect(serviceConnectionsSection?.content).toContain('automatic activity imports beside the connection status');
     expect(serviceConnectionsSection?.content).toContain('independent from dashboard event filters');
     expect(serviceConnectionsSection?.content).toContain('overlays available vitals');
     expect(serviceConnectionsSection?.content).toContain('average sleep heart rate');
@@ -2924,7 +2925,7 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('only the latest rolling **5 years** of activity data');
     expect(serviceConnectionsSection?.content).toContain('does not support an arbitrary older five-year period');
     expect(serviceConnectionsSection?.content).toContain('While Garmin activity history is being requested, another request is blocked');
-    expect(serviceConnectionsSection?.content).toContain('Closing the dialog does not cancel the request');
+    expect(serviceConnectionsSection?.content).toContain('Closing the panel does not cancel the request');
     expect(serviceConnectionsSection?.content).toContain('usual **30-day cooldown** applies while activities continue arriving from Garmin');
     expect(serviceConnectionsSection?.content).toContain('Garmin Sleep and Health history import is separate from activity history import');
     expect(serviceConnectionsSection?.content).toContain('If Garmin Health is temporarily disabled, the control falls back to **Import Sleep history**');
@@ -3141,7 +3142,7 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('wait for queued activities before reporting completion');
     expect(serviceConnectionsSection?.content).toContain('Workouts without a FIT file are skipped');
     expect(serviceConnectionsSection?.content).toContain('Services shows **Import already running** and prevents another request');
-    expect(serviceConnectionsSection?.content).toContain('Closing the dialog does not cancel the import');
+    expect(serviceConnectionsSection?.content).toContain('Closing the panel does not cancel the import');
     expect(serviceConnectionsSection?.content).toContain('queued activities continue processing in the background');
     expect(serviceConnectionsSection?.content).toContain('does **not** delete activities already imported');
     expect(serviceConnectionsSection?.content).toContain('send a FIT activity file directly to Wahoo');

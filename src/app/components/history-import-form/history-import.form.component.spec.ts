@@ -155,6 +155,20 @@ describe('HistoryImportFormComponent', () => {
         fixture.detectChanges();
     });
 
+    it('only signals a change when switching history tabs and preserves confirmation', () => {
+        component.inPanel = true;
+        component.formGroup.get('accepted')!.setValue(true);
+        component.selectSleep(false);
+        expect(haptics.selection).not.toHaveBeenCalled();
+        component.selectSleep(true);
+        component.selectSleep(true);
+        expect(component.showSleep).toBe(true);
+        expect(haptics.selection).toHaveBeenCalledTimes(1);
+        component.selectSleep(false);
+        expect(component.formGroup.get('accepted')!.value).toBe(true);
+        expect(haptics.selection).toHaveBeenCalledTimes(2);
+    });
+
     it('defaults Google Health to 30 days and rejects longer custom ranges', async () => {
         const google = TestBed.createComponent(HistoryImportFormComponent);
         const form = google.componentInstance;

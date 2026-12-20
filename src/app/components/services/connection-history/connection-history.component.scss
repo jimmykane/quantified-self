@@ -18,3 +18,10 @@
 .stored-history { margin-block: 16px; }
 .stored-history h3 { font: var(--mat-sys-title-small); margin-block: 0 8px; }
 .stored-history p { overflow-wrap: anywhere; }
+.history-compact {
+  background: var(--mat-sys-surface-container-low);
+  box-shadow: none;
+
+  small { display: block; font: var(--mat-sys-body-small); }
+  mat-panel-description { flex: 0 0 auto; color: var(--qs-status-info); }
+}

@@ -32,6 +32,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
 
   const history = (status) => ({
     runId: 'demo-import', active: false, updatedAtMs: Date.now(),
+    startMs: Date.now() - 365 * 86400000, endMs: Date.now(),
     steps: [{ id: 'activities', resources: ['activities'], status }],
   });
 
@@ -46,7 +47,23 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   const directory = 'app-connections-directory';
   const panel = '.connection-panel';
   const garmin = directory + ' article[aria-label="Garmin"]';
-  const closeTool = () => click('button[aria-label="Close tools dialog"]', 'close tool');
+  const tools = panel + ' .service-detail:not([hidden]) ';
+  const title = panel + ' .management-title';
+  const historyTool = tools + 'button[data-tool="history"]';
+
+  const closeTool = async () => {
+    await waitForPanelOpen(awaitUi);
+    await click(panel + ' button[aria-label="Close settings"]', 'close to directory');
+    await waitForPanelClose(awaitUi);
+  };
+
+  async function checkPanelPage(name) {
+    await awaitUi(visibleText(title, name), name + ' title');
+    await waitForPanelOpen(awaitUi);
+    assert.equal(await evaluate('document.querySelectorAll(".connection-panel.mat-drawer-opened").length'), 1);
+    assert.equal(await evaluate('!!document.querySelector("mat-dialog-container")'), false, name + ' stays inside settings');
+    assert.equal(await evaluate('document.querySelector(".management-body").scrollWidth <= document.querySelector(".management-body").clientWidth + 1'), true, name + ' fits');
+  }
 
   const pressEscape = async () => {
     for (const type of ['keyDown', 'keyUp']) {
@@ -92,28 +109,98 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     assert.equal(await evaluate('document.querySelector(".connection-panel").offsetWidth === innerWidth'), width < 600);
     assert.equal(await evaluate('document.querySelectorAll(".connection-panel app-services-garmin").length'), 1);
 
+    await waitForPanelOpen(awaitUi);
+    await awaitUi('document.activeElement?.getAttribute("aria-label") === "Back to connections"', 'management keyboard focus');
+    await evaluate(`document.querySelector('${historyTool}').focus()`);
+    await click(historyTool, 'history inside management');
+    await checkPanelPage('Import history');
+    await awaitUi(visibleText(tools + ' mat-select', 'years'), 'Garmin history range');
+    await awaitUi('document.activeElement?.getAttribute("aria-label") === "Back to Garmin settings"', 'tool keyboard focus');
+    await click(tools + ' .history-compact mat-expansion-panel-header', 'show history detail');
+    await awaitUi(visibleText(tools + ' .history-explanation', 'range requested'), 'requested activity history detail');
+    await click(tools + ' .history-compact mat-expansion-panel-header', 'hide history detail');
+    const confirm = tools + ' .confirmation-section input';
+    const submit = tools + ' .panel-import-action button';
+    assert.equal(await evaluate(`document.querySelector('${submit}').disabled`), true);
+    await click(confirm, 'confirm cooldown');
+    await awaitUi(`!document.querySelector('${submit}').disabled`, 'confirmation enables import');
+    assert.equal(await evaluate(`[...document.querySelectorAll('${tools} .history-tabs button[mat-tab-link]')].every(tab => {
+      const rect = tab.getBoundingClientRect();
+      const bounds = tab.closest('nav').getBoundingClientRect();
+
+      return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+    })`), true, 'both history tabs fit at ' + width);
+    await click(tools + ' nav[aria-label="History data"] button:last-child', 'review sleep');
+    await awaitUi(visibleText(tools + '.sleep-backfill-section', ''), 'sleep controls');
+    await click(tools + ' nav[aria-label="History data"] button:first-child', 'return to activities');
+    await awaitUi(`document.querySelector('${confirm}')?.checked`, 'preserved form state');
+
     if (width === 1440) {
-      await waitForPanelOpen(awaitUi);
-      await awaitUi('document.activeElement?.getAttribute("aria-label") === "Back to connections"', 'management keyboard focus');
-      await click(panel + ' button[aria-label="Choose dates & data for Garmin"]', 'history inside management');
-      await awaitUi('!!document.activeElement?.closest("mat-dialog-container")', 'history dialog focus');
       await pressEscape();
-      await awaitUi('!document.querySelector("mat-dialog-container")', 'Escape closes the history dialog');
-      await awaitUi('!!document.activeElement?.closest(".connection-panel")', 'dialog returns focus to management before the second Escape');
-      assert.equal(await evaluate('location.search.includes("Garmin") && !!document.querySelector(".connection-panel.mat-drawer-opened")'), true);
+      await checkPanelPage('Garmin settings');
+      await awaitUi(`document.activeElement === document.querySelector('${historyTool}')`, 'restore focus to history');
       await pressEscape();
       await awaitUi('!location.search && document.activeElement?.getAttribute("aria-label") === "Manage Garmin"', 'return focus to Garmin');
       await waitForPanelClose(awaitUi);
       await evaluate('window.history.forward()');
-      await awaitUi('location.search.includes("Garmin") && !!document.querySelector(".connection-panel.mat-drawer-opened")', 'Forward reopens management');
-      await waitForPanelOpen(awaitUi);
+      await checkPanelPage('Garmin settings');
+      await evaluate('window.history.forward()');
+      await checkPanelPage('Import history');
+      await evaluate('window.history.back()');
+      await checkPanelPage('Garmin settings');
       await evaluate('window.history.back()');
       await waitForPanelClose(awaitUi);
     } else {
-      await closePanel(awaitUi, click);
+      await closeTool();
     }
 
     assert.equal((await send('Page.getNavigationHistory')).currentIndex, directoryIndex, 'return to the original directory entry');
+  }
+
+  await checkWidth(390);
+  await click(garmin + ' .manage', 'manage Garmin');
+  await waitForPanelOpen(awaitUi);
+  await click(tools + '.management-account button', 'review account');
+  await checkPanelPage('Account & permissions');
+  await awaitUi(visibleText(tools + 'app-garmin-permissions', ''), 'Garmin permissions');
+  await click(panel + ' button[aria-label="Back to Garmin settings"]', 'back from account');
+  await checkPanelPage('Garmin settings');
+  await click(tools + 'button[data-tool="uploads"]', 'review Garmin route uploads');
+  await checkPanelPage('Send route files');
+  await awaitUi(visibleText(tools + '.provider-tool-panel', 'Allow Course Import'), 'Garmin permissions blocker');
+  await closeTool();
+
+  await click(directory + ' article[aria-label="Suunto"] .manage', 'manage Suunto');
+  await waitForPanelOpen(awaitUi);
+  await click(tools + 'button[data-tool="routes"]', 'manage Suunto routes');
+  await checkPanelPage('Route sync');
+  await awaitUi(visibleText(tools + ' .delivery-row', 'Garmin Course Import'), 'permission-specific destination');
+  await click(tools + 'button[aria-label="Review Garmin connection"]', 'review blocked destination');
+  await checkPanelPage('Account & permissions');
+  await awaitUi(visibleText(tools + 'app-garmin-permissions', ''), 'destination permissions');
+  await click(panel + ' button[aria-label="Back to Route sync"]', 'return to Suunto route delivery');
+  await checkPanelPage('Route sync');
+  await click(tools + 'nav[aria-label="Route sync"] button:last-child', 'switch to importing routes');
+  await awaitUi(visibleText(tools + ' .tool-actions button', 'Import existing routes'), 'import routes action');
+  await click(panel + ' button[aria-label="Back to Suunto settings"]', 'return to Suunto');
+  await checkPanelPage('Suunto settings');
+
+  for (const [tool, source] of [['send-activities', 'files'], ['historical-send', 'saved']]) {
+    await click(tools + 'button[data-tool="' + tool + '"]', 'send ' + source);
+    await awaitUi('location.pathname === "/send-activities/suunto" && location.search === "?source=' + source + '"', 'Suunto ' + source);
+    await evaluate('window.history.back()');
+    await checkPanelPage('Suunto settings');
+  }
+
+  await closePanel(awaitUi, click);
+
+  for (const name of ['COROS', 'Wahoo']) {
+    await click(directory + ' article[aria-label="' + name + '"] .manage', 'manage ' + name);
+    await waitForPanelOpen(awaitUi);
+    await click(historyTool, 'review history before connecting ' + name);
+    await checkPanelPage('Import history');
+    await awaitUi(visibleText(tools + ' .connection-history-actions button.qs-mat-primary', 'Connect'), 'reachable Connect ' + name);
+    await closeTool();
   }
 
   // Use the demo account preference so a saved theme cannot mask the browser setting.
@@ -125,17 +212,20 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await checkWidth(1440);
   await checkWidth(390);
   await click(garmin + ' .history button', 'review Garmin import');
-  await awaitUi(visibleText('mat-dialog-container', 'Import history'), 'Garmin import tool');
+  await checkPanelPage('Import history');
+  await awaitUi(visibleText('.management-header', 'Connections'), 'shortcut returns directly to directory');
   await closeTool();
   await awaitUi('!document.querySelector("mat-dialog-container")', 'closed import tool');
   await click(directory + ' article[aria-label="Suunto"] .paths button', 'edit incoming Garmin activities');
-  await awaitUi(visibleText('mat-dialog-container', 'Send activities to Suunto'), 'source activity sync tool');
+  await checkPanelPage('Automatic sending');
+  await awaitUi(visibleText(tools + '.provider-tool-panel', 'Send Garmin activities to Suunto'), 'source activity sync tool');
   await closeTool();
   await awaitUi('!document.querySelector("mat-dialog-container")', 'closed sync tool');
   await suunto.update({ connectionHistoryImport: history('failed') });
   await awaitUi(visibleText(directory + ' .issue', 'Finished with issues'), 'live history issue');
   await click(directory + ' .issue button', 'review failed history');
-  await awaitUi(visibleText('mat-dialog-container', 'Suunto'), 'Suunto import tool');
+  await checkPanelPage('Import history');
+  await awaitUi(visibleText(tools + '.history-compact', 'Finished with issues'), 'Suunto import issue');
   await closeTool();
   await suunto.update({ connectionState: 'reconnect_required' });
   await awaitUi(visibleText(directory, '1 of 4 connected'), 'reconnect removes Suunto from count');
@@ -147,10 +237,15 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(visibleText('app-mcp-connections', 'No MCP clients are connected'), 'free app management', 30000);
   await closePanel(awaitUi, click);
   await send('Page.navigate', {url: new URL('services?serviceName=Garmin%20API&tool=history', url).href});
-  await awaitUi(visibleText('mat-dialog-container', 'History import'), 'history notification deep link');
+  await checkPanelPage('Import history');
   await awaitUi('!location.search.includes("tool=")', 'consumed history link');
-  await closeTool();
+  await click(panel + ' button[aria-label="Back to Garmin settings"]', 'return from notification');
+  await checkPanelPage('Garmin settings');
+  await closePanel(awaitUi, click);
+  await send('Page.navigate', {url: new URL('services?serviceName=Garmin%20API&reconnect=1', url).href});
+  await checkPanelPage('Garmin settings');
+  await awaitUi(visibleText(tools + '.connection-history-actions button.qs-mat-primary', 'Reconnect'), 'reconnect despite healthy metadata');
   await closePanel(awaitUi, click);
   assert.equal((await db.doc('demoAuthorizations/' + uid).get()).get('completions'), 1);
-  console.log('Verified the Connections directory, shortcuts, recovery, app permissions and deep links.');
+  console.log('Verified the Connections directory, single-panel tools, keyboard and browser navigation, shortcuts, recovery, app permissions and deep links.');
 }

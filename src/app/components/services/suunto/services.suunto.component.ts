@@ -46,6 +46,14 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
   public readonly suuntoToWahooRouteID = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_WahooAPI;
   public activeActivitySyncDestination: 'wahoo' | 'coros' = 'wahoo';
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
+  importRoutes = false;
+
+  selectRouteImport(value: boolean): void {
+    if (this.importRoutes === value) return;
+    this.importRoutes = value;
+    this.hapticsService.selection();
+  }
+
   clicks = 0;
   isQueueingRoutes = false;
   isSavingRouteDeliverySyncRoute = false;

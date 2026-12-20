@@ -6,11 +6,20 @@
     <ng-container [ngTemplateOutlet]="details" />
   </section>
   } @else {
-  <mat-expansion-panel [expanded]="expanded()" (opened)="setExpanded(true)" (closed)="setExpanded(false)">
-    <mat-expansion-panel-header><mat-panel-title>History import</mat-panel-title></mat-expansion-panel-header>
+  <mat-expansion-panel [class.history-compact]="compact()" [expanded]="expanded()" (opened)="setExpanded(true)" (closed)="setExpanded(false)">
+    <mat-expansion-panel-header [collapsedHeight]="compact() ? '64px' : '48px'">
+      <mat-panel-title>
+        @if (compact()) {
+          <span aria-live="polite">{{ summary() }}
+            @if (progress.updatedAtMs) { <small>{{ progress.updatedAtMs | date:'short' }}</small> }
+          </span>
+        } @else { History import }
+      </mat-panel-title>
+      @if (compact()) { <mat-panel-description>Details</mat-panel-description> }
+    </mat-expansion-panel-header>
     <ng-container [ngTemplateOutlet]="details" />
   </mat-expansion-panel>
-  <p class="history-summary" aria-live="polite">{{ summary() }}</p>
+  @if (!compact()) { <p class="history-summary" aria-live="polite">{{ summary() }}</p> }
   }
   <ng-template #details>
     <app-history-import-summary [item]="progress" />

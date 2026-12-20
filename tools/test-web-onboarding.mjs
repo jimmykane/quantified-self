@@ -68,6 +68,11 @@ async function checkSyncSetup({ send, url, awaitUi, visibleText, click, evaluate
   await awaitUi('location.search.includes("setup=sync") && location.search.includes("Suunto")', 'preserved sync context');
   assert.equal(await evaluate('!!document.querySelector("app-connections-directory, .connection-panel, app-analyze-setup")'), false);
   assert.equal(await evaluate('document.querySelector(".provider-selector a[href*=Suunto]")?.getAttribute("aria-selected")'), 'true');
+  await click('.service-detail:not([hidden]) button[aria-label="Choose dates & data for Suunto"]', 'sync setup history');
+  await awaitUi(visibleText('mat-dialog-container', 'Import history'), 'existing sync setup dialog');
+  assert.equal(await evaluate('!!document.querySelector(".connection-panel")'), false);
+  await click('button[aria-label="Close tools dialog"]', 'close sync setup history');
+  await awaitUi('!document.querySelector("mat-dialog-container")', 'back to sync setup');
 }
 
 export async function checkAnalyzeJourney({ account, auth, db, providerFirst, url, click, awaitUi, visibleText, evaluate, send, signal }) {

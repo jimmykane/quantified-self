@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, output } from '@angular/core';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { combineLatest, of, Subscription } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -23,6 +23,8 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
   standalone: false,
 })
 export class RouteDeliverySyncRouteControlComponent implements OnChanges, OnDestroy {
+  readonly reviewAccount = output<ServiceNames>();
+  @Input() inPanel = false;
   @Input() user: AppUserInterface | null | undefined;
   @Input() hasProAccess = false;
   @Input() sourceServiceName!: ServiceNames;

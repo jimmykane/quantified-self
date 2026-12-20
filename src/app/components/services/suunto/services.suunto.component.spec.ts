@@ -1,4 +1,5 @@
 
+import { AppHapticsService } from '../../../services/app.haptics.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ServicesSuuntoComponent } from './services.suunto.component';
@@ -121,6 +122,7 @@ describe('ServicesSuuntoComponent', () => {
                 { provide: AppAnalyticsService, useValue: mockAnalyticsService },
                 { provide: MatSnackBar, useValue: mockSnackBar },
                 { provide: MatDialog, useValue: mockDialog },
+                { provide: AppHapticsService, useValue: { selection: vi.fn(), success: vi.fn(), error: vi.fn() } },
             ],
             schemas: [CUSTOM_ELEMENTS_SCHEMA]
         }).compileComponents();
@@ -130,6 +132,18 @@ describe('ServicesSuuntoComponent', () => {
         fixture = TestBed.createComponent(ServicesSuuntoComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+    });
+
+    it('signals only an accepted change of route direction', () => {
+        const haptics = TestBed.inject(AppHapticsService);
+        component.selectRouteImport(false);
+        expect(haptics.selection).not.toHaveBeenCalled();
+        component.selectRouteImport(true);
+        component.selectRouteImport(true);
+        expect(component.importRoutes).toBe(true);
+        expect(haptics.selection).toHaveBeenCalledTimes(1);
+        component.selectRouteImport(false);
+        expect(haptics.selection).toHaveBeenCalledTimes(2);
     });
 
     it.each(['denied', 'incomplete'])('settles a %s callback in the main view without claiming a connection', async kind => {
