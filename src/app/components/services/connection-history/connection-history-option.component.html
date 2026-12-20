@@ -1,7 +1,12 @@
+@let fixedRange = rangeOptions().length === 1 ? rangeOptions()[0] : null;
 <mat-checkbox [checked]="checked()" [disabled]="disabled()" (change)="change($event.checked)">
-  Import history from this service
+  @if (fixedRange) {
+    Import workouts from the last {{ fixedRange.label }}
+  } @else {
+    Import history from this service
+  }
 </mat-checkbox>
-@if (checked()) {
+@if (checked() && !fixedRange) {
 <div class="history-range-control">
   <button mat-button type="button" class="history-range-button" #rangeTrigger="matMenuTrigger"
     [matMenuTriggerFor]="rangeMenu" [class.is-open]="rangeTrigger.menuOpen" [disabled]="disabled()"
@@ -26,4 +31,6 @@
   </mat-menu>
 </div>
 }
-<p class="history-option-description">{{ description() }}</p>
+@if (!fixedRange) {
+  <p class="history-option-description">{{ description() }}</p>
+}

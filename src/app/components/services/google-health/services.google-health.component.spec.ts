@@ -89,6 +89,65 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(exchange).not.toHaveBeenCalled();
   });
 
+  it.each(['disconnected', 'connected', 'reconnect_required'])('explains history without promising live sync when %s', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: false });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.compact).toBeFalsy();
+    expect(status.description).toContain('activity and location');
+    expect(status.description).toContain('private');
+    expect(status.description).toContain('only a summary');
+    expect(status.automaticImports).toBe(false);
+    expect(status.textContent).toContain('Automatic imports are off');
+    expect(status.textContent).toContain('leaves your QS copy intact');
+  });
+
+  it('keeps the deletion notice for an existing live connection when new connections stop', () => {
+    Object.assign(component, { enabled: false, importsEnabled: false, liveEnabled: true });
+    metadata.mockReturnValue(of({ connectionState: 'connected' }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.automaticImports).toBe(true);
+    expect(status.textContent).toContain('your edits');
+    expect(status.querySelector('button').textContent.trim()).toBe('Disconnect');
+    expect(status.querySelector('app-connection-history-option')).toBeNull();
+  });
+
+  it.each(['disconnected', 'connected', 'reconnect_required'])('explains automatic imports and edits at risk when %s', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.automaticImports).toBe(connectionState === 'connected');
+
+    if (connectionState !== 'connected') expect(status.textContent).toContain('automatically');
+
+    expect(status.textContent).toContain('your edits');
+    expect(status.textContent).toContain('other providers');
+    expect(status.textContent).not.toContain('Automatic imports are off');
+  });
+
+  it.each(['disconnect_pending', 'connected'])('does not advertise active imports when access is paused for %s', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', connectionState === 'disconnect_pending');
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.automaticImports).toBe(false);
+    expect(status.description).toContain('paused');
+    expect(status.textContent).not.toContain('your edits');
+  });
+
   it.each([
     ['disconnected', false],
     ['connected', true],

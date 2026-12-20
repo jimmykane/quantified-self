@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { GOOGLE_HEALTH_IMPORT_ENABLED, GOOGLE_HEALTH_OAUTH_ENABLED } from '@shared/google-health';
+import { GOOGLE_HEALTH_IMPORT_ENABLED, GOOGLE_HEALTH_OAUTH_ENABLED, GOOGLE_HEALTH_WEBHOOK_ENABLED } from '@shared/google-health';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import {
   SERVICE_CONNECTION_STATES,
@@ -18,6 +18,27 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
   public serviceName = ServiceNames.GoogleHealthAPI;
   public readonly enabled = GOOGLE_HEALTH_OAUTH_ENABLED;
   public readonly importsEnabled = GOOGLE_HEALTH_OAUTH_ENABLED && GOOGLE_HEALTH_IMPORT_ENABLED;
+  public readonly liveEnabled = GOOGLE_HEALTH_IMPORT_ENABLED && GOOGLE_HEALTH_WEBHOOK_ENABLED;
+
+  get connectionDescription(): string {
+    if (this.isDisconnectPending) return 'QS is retrying your disconnect request. Imports are paused.';
+
+    if (!this.enabled && !(this.liveEnabled && this.isConnectedToService())) return 'New Google Health connections are currently disabled.';
+
+    if (!this.importsEnabled && !this.liveEnabled) return 'QS can read activity and location data in the background. Workout imports are off.';
+
+    if (!this.hasProAccess) return 'Workout imports are paused. A Pro plan is required to import from Google Health.';
+
+    return 'QS reads activity and location data in the background. Recordings stay private. QS skips workouts with only a summary.';
+  }
+
+  get connectButtonLabel(): string {
+    if (this.isConnecting) return 'Connecting…';
+
+    if (!this.hasProAccess) return 'View Pro plans';
+
+    return this.isReconnectRequired || this.reconnectRequested ? 'Reconnect' : 'Connect';
+  }
 
   isConnectedToService(): boolean {
     return !this.isDisconnectPending

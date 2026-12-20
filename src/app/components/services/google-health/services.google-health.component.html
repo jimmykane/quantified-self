@@ -6,46 +6,64 @@
   </app-status-info>
 } @else {
   <div class="service-container">
+    @let connected = isConnectedToService();
+    @let showConnect = enabled && !isDisconnectPending && (!connected || reconnectRequested);
+    @let showImports = hasProAccess && !isDisconnectPending && (importsEnabled || (connected && liveEnabled));
     <app-service-connection-status
       serviceLabel="Google Health"
-      [description]="isDisconnectPending ? 'QS is retrying your disconnect request.' : importsEnabled
-        ? 'Allow QS to read activity and location data. Imported recordings stay private. QS skips workouts with only a summary.'
-        : enabled ? 'Allow QS to read activity and location data, including when you’re away. Workout imports are not enabled yet.'
-        : 'New Google Health connections are currently disabled.'"
-      [connected]="isConnectedToService()"
+      [description]="connectionDescription"
+      [connected]="connected"
+      [automaticImports]="connected && showImports && liveEnabled"
       [loading]="isLoading"
-      [compact]="true"
-      [locked]="!canConnectServiceWithCurrentAccess && !isConnectedToService()"
-      [proRequired]="!canConnectServiceWithCurrentAccess && !isConnectedToService()"
+      [showDetails]="showConnect || showImports"
+      [locked]="!canConnectServiceWithCurrentAccess && !connected"
+      [proRequired]="!canConnectServiceWithCurrentAccess && !connected"
       [statusLabelOverride]="isDisconnectPending ? 'Disconnect pending' : isReconnectRequired ? 'Reconnect required' : null"
       [statusIconOverride]="isDisconnectPending || isReconnectRequired ? 'sync_problem' : null"
       [statusTone]="isDisconnectPending || isReconnectRequired ? 'attention' : 'default'">
       <div connection-actions>
-        @if (enabled && !isDisconnectPending && (!isConnectedToService() || reconnectRequested)) {
-          @if (importsEnabled) {
+        @if (connected || isReconnectRequired) {
+          <button type="button" mat-button
+            [disabled]="!user || isLoading || isConnecting || isDisconnecting" (click)="deauthorizeService($event)">
+            {{ isDisconnecting ? 'Disconnecting…' : 'Disconnect' }}
+          </button>
+        }
+      </div>
+      <div connection-body class="connection-details">
+        @if (showImports) {
+          @if (liveEnabled) {
+            <div>
+              @if (!connected) {
+                <strong>New workouts import automatically after you {{ isReconnectRequired ? 'reconnect' : 'connect' }}.</strong>
+              }
+              Deleting a workout in Google Health also removes it and your edits from QS if Google Health is its only source.
+              Recordings from other providers stay in QS.
+            </div>
+          } @else {
+            <div><strong>Automatic imports are off.</strong> Import workouts on request. Deleting a workout in Google Health leaves your QS copy intact.</div>
+          }
+        }
+        @if (showConnect) {
+          @if (showImports) {
             <app-connection-history-option [service]="serviceName" [checked]="importRecentHistory" [range]="importHistoryRange"
               [disabled]="!user || isLoading || isConnecting || !hasProAccess"
               (checkedChange)="setHistoryChoice($event, importHistoryRange)"
               (rangeChange)="setHistoryChoice(importRecentHistory, $event)" />
           }
-          <button type="button" mat-flat-button class="qs-mat-primary"
-            [disabled]="!user || isLoading || isConnecting || isDisconnecting" (click)="connectWithService($event)">
-            {{ isReconnectRequired || reconnectRequested ? 'Reconnect' : 'Connect' }}
-          </button>
-        }
-        @if (isConnectedToService() || isReconnectRequired) {
-          <button type="button" mat-button
-            [disabled]="!user || isLoading || isConnecting || isDisconnecting" (click)="deauthorizeService($event)">
-            Disconnect
-          </button>
+          <div class="tool-actions">
+            <button type="button" mat-flat-button class="qs-mat-primary"
+              [disabled]="!user || isLoading || isConnecting || isDisconnecting" (click)="connectWithService($event)">
+              {{ connectButtonLabel }}
+            </button>
+          </div>
         }
       </div>
     </app-service-connection-status>
-    @if (importsEnabled && (isConnectedToService() || isReconnectRequired)) {
+    @if (importsEnabled && (connected || isReconnectRequired)) {
       <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
         [connectionState]="serviceMeta?.connectionState ?? null" [disabled]="!hasProAccess || isConnecting || isDisconnecting"
         (reconnect)="reviewHistoryReconnect()" />
-      @if (isConnectedToService() && hasProAccess && !reconnectRequested) {
+      @if (connected && hasProAccess && !reconnectRequested) {
         <app-history-import-form [showTrackedHistoryStatus]="false" [serviceName]="serviceName"
           [userMetaForService]="serviceMeta" [providerConnected]="true" [isLoadingParent]="isLoading"
           (importInitiated)="onHistoryImportInitiated($event)" />
