@@ -65,7 +65,8 @@ export interface GoogleHealthWorkoutQueueItem extends QueueItemInterface {
   firebaseUserID: string;
   googleHealthAccountKey: string;
   workoutID: string;
-  connectionHistoryRunId: string;
+  liveConnection?: { credentialGeneration: string; connectionGeneration: string };
+  liveChangeAt?: number;
   queueRevision: string;
   hasGps?: boolean;
   exerciseType?: string;

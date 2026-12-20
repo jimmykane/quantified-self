@@ -9,6 +9,14 @@ export const currentHistoryExecution = (): HistoryExecution | undefined => execu
 export function withHistoryExecution<T>(execution: HistoryExecution, operation: () => Promise<T>): Promise<T> {
   return executions.run(execution, operation);
 }
+
+const liveWriteGuards = new AsyncLocalStorage<HistoryExecution['inTransaction']>();
+
+export function withLiveWriteGuard<T>(guard: HistoryExecution['inTransaction'], operation: () => Promise<T>) {
+  return liveWriteGuards.run(guard, operation);
+}
+
 export async function assertHistoryWrite(transaction: firestore.Transaction): Promise<void> {
   await currentHistoryExecution()?.inTransaction(transaction);
+  await liveWriteGuards.getStore()?.(transaction);
 }

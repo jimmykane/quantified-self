@@ -1,3 +1,4 @@
+import { googleHealthLiveEnabled } from './google-health/constants';
 import { withHistoryQueueExecution, type HistoryExecution } from './connection-history/execution';
 import { notifyNewActivityAfterPersistence } from './web-push/activity-admission';
 import * as functions from 'firebase-functions/v1';
@@ -325,7 +326,7 @@ export async function dispatchQueueItemTasks(serviceName: ServiceNames) {
 }
 
 interface HistoryWorkoutBatch {
-  execution: HistoryExecution;
+  execution: Pick<HistoryExecution, 'userID' | 'providerUserId' | 'serviceName' | 'beforeRequest'> & { runId?: string };
   queueItemIds: readonly string[];
 }
 
@@ -337,6 +338,17 @@ export async function dispatchConnectionHistoryWorkoutBatch(execution: HistoryEx
     throw new Error('Unsupported connection-history activity batch.');
   }
   if (!queueItemIds.length) return;
+  await execution.beforeRequest();
+  await dispatchQueueItemTasksInternal(execution.serviceName, { execution, queueItemIds });
+}
+
+export async function dispatchGoogleLiveBatch(execution: HistoryWorkoutBatch['execution'], queueItemIds: readonly string[]) {
+  if (!googleHealthLiveEnabled() || !queueItemIds.length) return;
+
+  if (execution.serviceName !== ServiceNames.GoogleHealthAPI || execution.runId || queueItemIds.length > 25) {
+    throw new Error('Unsupported live exercise batch.');
+  }
+
   await execution.beforeRequest();
   await dispatchQueueItemTasksInternal(execution.serviceName, { execution, queueItemIds });
 }
@@ -377,6 +389,8 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
   const promises = querySnapshot.docs.map(async (doc, index): Promise<boolean> => {
     const delay = Math.floor(index * delayPerItem);
     const data = doc.data() as QueueItemInterface;
+
+    if (serviceName === ServiceNames.GoogleHealthAPI && !data.connectionHistoryRunId && !googleHealthLiveEnabled()) return false;
 
     if (!data.dateCreated) {
       logger.error(`Queue item ${doc.id} missing dateCreated, skipping dispatch.`);
@@ -471,7 +485,9 @@ async function readHistoryWorkoutBatch(serviceName: ServiceNames, batch: History
   const now = Date.now();
   const docs = snapshots.filter(snapshot => {
     const data = snapshot.data();
-    return data?.connectionHistoryRunId === batch.execution.runId
+
+    return !!data && data.connectionHistoryRunId === batch.execution.runId
+      && (!!batch.execution.runId || !!data.liveConnection)
       && data.firebaseUserID === batch.execution.userID
       && data[serviceName === ServiceNames.GoogleHealthAPI ? 'googleHealthAccountKey'
         : serviceName === ServiceNames.SuuntoApp ? 'userName' : 'openId'] === batch.execution.providerUserId

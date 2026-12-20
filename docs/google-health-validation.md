@@ -15,11 +15,11 @@ The Connections page uses the shared OAuth lifecycle and the Google Health adapt
 ## Private workout history
 
 The pilot uses the existing QS web grant and the activity step in [Connection History](connection-history-import.md).
-Both rollout flags in `shared/google-health.ts` default to false. With both enabled, a Pro user can opt in to 30 days
+The OAuth and import flags in `shared/google-health.ts` default to false. With both enabled, a Pro user can opt in to 30 days
 when connecting or reconnecting, or choose up to 30 inclusive calendar days per request in Connections.
 The app sends manual dates as calendar labels. The initial window ends on the UTC connection date.
 An exercise belongs to the day it started at its recorded offset. QS ignores unfinished sessions and future end times.
-An existing connection does not start an import by itself. There is no continuous sync in this phase.
+An existing connection does not start a history import by itself. Automatic imports have a separate, disabled gate.
 
 1. The server verifies App Check, authentication, entitlement, connection generation and the current private credential.
    No account identifier, provider cursor or workout list goes into the status projection. The manual callable accepts only
@@ -37,11 +37,12 @@ An existing connection does not start an import by itself. There is no continuou
    lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish the recording device.
 5. The ordinary event writer stages the retained bytes, sanitizes the documents and promotes the original under
    `users/{uid}/private-workouts/{eventID}/sources/{digest}/original.tcx`. Owner hydration bypasses the persistent byte cache.
-   The private event and its Google identity commit together so a retry can finish an interrupted upload.
+   The private event and its Google identity commit together before the activity writes start. A rejected
+   parent cannot leave unmatched private activities. A retry can finish an interrupted upload.
    Sharing, merging and MCP chart or sample access to the original are blocked. Existing event edits survive a verified
    reimport. A replacement with fewer samples in a retained channel is rejected. Exact, proven cross-provider copies are
    skipped. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
-   Google. A different start time can still produce a separate workout.
+   Google. Distinct exercise IDs at different start times can still produce separate workouts.
 
 ### Sport classification
 
@@ -58,6 +59,91 @@ An explicit new code takes precedence. See the [reparse runbook](../functions/sr
 for older imports. When Google changes the enum, review `shared/google-health-sport.ts` and update the 375-case
 snapshot in `functions/src/google-health/sports.spec.ts`. It covers 127 Sports Lib matches, 27 aliases, 167 broader
 families and 54 codes that leave the TCX sport alone.
+
+### Exercise notifications
+
+`GOOGLE_HEALTH_WEBHOOK_ENABLED` defaults to false. The HTTPS receiver, discovery worker, dispatch and live
+recording worker also require `GOOGLE_HEALTH_IMPORT_ENABLED`. Leaving live imports off preserves manual and
+connection-time imports. Neither linking an account nor deploying code registers a subscriber.
+
+1. For a future approved pilot, use one [automatic exercise subscriber](https://developers.google.com/health/webhooks).
+   For subscriber management, use a separate service account with short-lived credentials on the Health project.
+   [Google Health API Editor](https://docs.cloud.google.com/iam/docs/roles-permissions/health) includes
+   `health.subscribers.create`, update, list and delete. Use Viewer for readback. The QS receiver and discovery
+   worker need no subscriber management role. Automatic subscriptions cover existing and future eligible grants.
+   There is no per-user subscription step. Limit the OAuth audience
+   before enabling it. Set the complete Authorization header secret only on `googleHealthAPIWebhook` and set
+   `GOOGLE_HEALTH_WEBHOOK_SUBSCRIPTION` to the exact `auto-<project-number>-<subscriber-id>-WEBHOOK_DATA_TYPE_EXERCISE` name.
+   The receiver answers the authenticated verification POST with 200 and the unauthenticated one with 401.
+2. For [notifications](https://developers.google.com/health/notifications), check the header and verify the signature
+   over the original request bytes with Node crypto. Cache Google's enabled P-256 keys for one hour and refresh on an
+   unknown key ID. Accept batches of 1–99 notifications up to 1 MiB. Ignore unrelated subscriptions, data types,
+   malformed entries, ambiguous owners and inactive grants. Check intervals independently so one malformed interval
+   cannot hide valid windows or an identified deletion. Coalesce overlapping civil windows per account.
+   Resolve the unique OAuth token by its hashed Health identity and verify its canonical path, active generations,
+   Pro access and deletion state. Return 204 after durable admission or intentional skips. Key or persistence failures
+   return 503 so Google can retry the batch. No exercise API call runs in the receiver.
+3. Each accepted window creates a private `googleHealthAPIAccessTokens/{uid}/googleHealthWebhookIngress/{id}`
+   document. A retryable Firestore trigger reloads it and rechecks authorization. The worker queries both exercise
+   views for that local start-time range, including the start and excluding the end. Use the same calendar labels across
+   DST transitions. Reconcile can collapse sources, so list supplies the full set of eligible recording IDs, sport and
+   source. Each view is bounded to ten pages of 25. Cursor cycles and overflow fail before admitting a partial page set.
+   Empty or inconsistent lists get two retries, then only confirmed list results can proceed. Other transient discovery
+   errors get up to six attempts. Successful and stale windows are removed. Failed windows expire under the seven-day
+   ingress TTL. Never infer a delete from a missing result.
+4. Live jobs share history's stable workout key, revision checks, leases, immediate dispatch, scheduled recovery,
+   TCX fallback, classification, private storage and edit preservation. Leave open history jobs alone. Newer listings
+   can correct a pending live job's sport, GPS flag or platform without restarting dispatch or resetting retries.
+   The worker reads these fields when it claims the job. A correction during an active export uses the bounded
+   discovery retries while other workouts proceed. A later update can refetch a completed activity. Replayed
+   deliveries may cost extra reads, queue updates and exports. They do not consume history progress or cooldown.
+   Live summary-only recordings use the first two ordinary retries to allow time for samples to arrive,
+   then skip. There is no automatic forwarding.
+5. The private event write also stores the event ID under `googleExerciseImports/{workoutKey}` on the same token root.
+   For a verified cross-provider duplicate, store the link to the retained event and leave its data untouched.
+   This adds one small Firestore write per saved Google event or verified duplicate, including history. It lets
+   future notifications detect owner deletion after the workout queue expires. No old events are backfilled.
+   A changed start that would move the same Google exercise to a different event ID stops for review before
+   reserving that start time. Account removal recursively clears the token root and its subcollections.
+
+#### Deleting an exercise in Google Health
+
+QS treats an authenticated exercise `DELETE` with a numeric record ID as a request to remove the Google copy.
+This is the QS product decision for this integration. The [notification contract](https://developers.google.com/health/notifications)
+distinguishes exercise changes from revoking a grant or deleting an account.
+
+- Admission requires both rollout flags, a unique current connection and Pro access. Record a deletion marker
+  for that connection on the hashed workout key. Both live and history workers check it before claiming a job
+  and before writing. A repeat delivery does not schedule another removal. An interval alone cannot identify
+  a workout. Never infer a deletion from a missing result, a similar start time or a missing GPS trace.
+- Each new marker also queues a private removal on the existing ingress trigger. It uses no Google API quota.
+  An accepted removal can finish if Pro lapses. The transaction still verifies the owner, active grant, both
+  generations, rollout flags and account deletion guard. Waiting for an existing import lease during the first
+  ten minutes does not spend the six failure attempts. The worker checks that the event predates the notification.
+  A single private TCX under the owner's event prefix, matching Google account and exercise
+  metadata and no other provider are required. A conflicting reservation, multiple originals or a recreated
+  event produce `delete_unresolved` and preserve the workout.
+- Remove the exact Google reservation and clear the event pointer, retaining the opaque marker. A duplicate
+  recorded by another provider keeps its independent event and source. For a Google-only event, deleting the
+  parent starts the ordinary `cleanupEventFile` flow for activities, metadata, reflections, completion links
+  and generation-checked private originals. When all retained sources are private, cleanup lists only the
+  private prefix. An ordinary FIT at a reused event ID stays untouched. Edits to the Google event disappear
+  with it. Existing operational queue records follow their normal expiry. No raw notification or original
+  bytes enter the removal job.
+- The initial reservation includes the opaque workout key in the existing write. If the upload stopped
+  before saving an event link, the worker queries that owner's reservations by key, reading at most two.
+  Only a single matching reservation with no event can be released this way. A reservation alone never
+  authorizes deleting a recording. Before rollout, check for pre-link imports, verify the existing cleanup
+  trigger and explain deletion in the connection disclosure. Check `delete_unresolved`, exhausted jobs and
+  cleanup failures separately. A webhook acknowledgement only confirms admission or an intentional skip.
+
+#### Rollout and rollback
+
+Before activation, separately approve the secret, runtime configuration, TTL, Functions, subscriber, policy review and
+[monitoring](activity-import-monitoring.md). Verify both challenges, real delivery latency, quota and export fidelity
+with the approved test user. Confirm no change to manually imported edits or sharing controls. For rollback, stop the
+subscriber first. A disabled receiver returns 404, which discards deliveries. A trigger received while disabled does
+not resume on a flag change. Check gaps using a bounded manual import. No background polling runs.
 
 ### Verification and release
 
