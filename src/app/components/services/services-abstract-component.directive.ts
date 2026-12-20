@@ -342,7 +342,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   }
 
   public reviewHistoryReconnect(): void {
-    if (this.inPanel) {
+    if (this.inPanel && !this.showConnectionSummary) {
       this.reviewReconnect.emit(this.serviceName);
 
       return;

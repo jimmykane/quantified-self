@@ -316,14 +316,18 @@ describe('ServicesComponent', () => {
         });
     });
 
-    it.each(['garmin', 'suunto', 'coros', 'wahoo'] as const)('keeps the main %s connection badge authoritative while its dialog initializes', section => {
+    it.each(['garmin', 'suunto', 'coros', 'wahoo', 'googleHealth'] as const)('keeps the main %s connection badge authoritative while its dialog initializes', section => {
         component.processUser({uid: 'owner'} as User, true); fixture.detectChanges();
         component.managedService = section; component.setServiceConnectionState(section, true);
         const template = (component as unknown as {serviceToolsDialog: import('@angular/core').TemplateRef<unknown>}).serviceToolsDialog;
         const view = template.createEmbeddedView({}); view.detectChanges();
+        const tag = section === 'googleHealth' ? 'google-health' : section;
+
         const child = view.rootNodes.flatMap((node: Node) => node instanceof Element
-            ? [...node.querySelectorAll(`app-services-${section}`)] : [])[0];
+            ? [...node.querySelectorAll(`app-services-${tag}`)] : [])[0];
+
         expect(child).toBeTruthy();
+        expect(child.showConnectionSummary).toBe(false);
         (getDebugNode(child) as DebugElement).triggerEventHandler('connectionStateChanged', false);
         expect(component.serviceConnectionState[section]).toBe(true);
         view.destroy();
@@ -1065,7 +1069,56 @@ describe('ServicesComponent', () => {
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
     });
 
-    it('leaves Google Health recovery in its panel and excludes it from sync and provider tool dialogs', async () => {
+    it('offers history review for a failed Google Health import without offering provider sync', () => {
+        const serviceName = ServiceNames.GoogleHealthAPI;
+        Object.assign(component, { googleHealthEnabled: true, serviceSectionOptions: [
+            {id: 'googleHealth', providerId: 'googleHealth', serviceName, label: 'Google Health', href: '/services', requiresPro: true},
+        ] });
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('googleHealth', {state:'connected'});
+        importOwner.set({uid: 'owner'});
+        importItems.set([{ serviceName, name: 'Google Health', kind: 'attention', label: 'Finished with issues',
+            runId: 'demo', rangeLabel: null, steps: [] }]);
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        expect(directory.querySelector('.issue').textContent).toContain('Finished with issues');
+        expect(directory.querySelector('.paths')).toBeNull();
+        expect(directory.querySelector('app-service-source-icon').textContent).toContain('Google Health');
+        expect(directory.querySelector('app-service-source-icon mat-icon')).toBeNull();
+        directory.querySelector('.issue button').click();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {serviceName, panel: 'history'}}));
+        expect(mockDialog.open).not.toHaveBeenCalled();
+    });
+
+    it('shows Google Health history links in the panel only during rollout and leaves account controls with their owner', async () => {
+        Object.assign(component, { googleHealthEnabled: true });
+        const routes = new BehaviorSubject(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, tool: 'history'}));
+        mockActivatedRoute.queryParamMap = routes;
+        mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'pro'}, isPro: true}};
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {tool: null, panel: 'history'}, replaceUrl: true}));
+        routes.next(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, panel: 'history'}));
+        fixture.detectChanges();
+        const views = fixture.nativeElement.querySelectorAll('.connection-panel app-services-google-health');
+        expect(views).toHaveLength(2);
+        expect(views[0].hidden).toBe(true);
+        expect(views[1].showConnectionSummary).toBe(false);
+        expect(views[1].activeProviderTool).toBe('history');
+        expect(views[1].inPanel).toBe(true);
+        const title = fixture.nativeElement.querySelector('.management-title app-service-source-icon');
+        expect(title.textContent).toContain('Google Health');
+        expect(title.querySelector('mat-icon')).toBeNull();
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        routes.next(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, reconnect: '1', panel: 'history'}));
+        fixture.detectChanges();
+        expect(views[0].hidden).toBe(false);
+        expect(views[1].isConnected).toBe(false);
+    });
+
+    it('keeps Google Health account recovery available without opening history when rollout is off', async () => {
+        Object.assign(component, { googleHealthEnabled: false });
+        mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'pro'}, isPro: true}};
         const params = convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, tool: 'history'});
         mockActivatedRoute.queryParamMap = of(params);
         component.user = new User('owner');
@@ -1076,6 +1129,7 @@ describe('ServicesComponent', () => {
         await fixture.whenStable();
         expect(component.panelOpen).toBe(true);
         expect(fixture.nativeElement.querySelector('.connection-panel app-services-google-health')).toBeTruthy();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
         expect(mockDialog.open).not.toHaveBeenCalled();
         expect(component.dataFlowSummary.connectedServiceCount).toBe(1);
     });
@@ -1660,9 +1714,9 @@ describe('ServicesComponent', () => {
         );
         const historyFormRule = historyFormStyles.match(/\.history-import-form\s*\{[^}]*\}/)?.[0] ?? '';
 
-        expect(toolsOnlyBindings).toHaveLength(4);
-        expect(initialToolBindings).toHaveLength(4);
-        expect(focusedToolBindings).toHaveLength(4);
+        expect(toolsOnlyBindings).toHaveLength(5);
+        expect(initialToolBindings).toHaveLength(5);
+        expect(focusedToolBindings).toHaveLength(5);
         expect(template).not.toContain('service-tools-dialog__description');
         expect(toolsOnlyRule).toContain('width: 100%');
         expect(toolsOnlyRule).toContain('max-width: none');

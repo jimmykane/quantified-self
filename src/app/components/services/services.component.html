@@ -103,8 +103,9 @@
               <div #panelBody class="management-body">
                 <div class="management-title">
                   <h2>{{ panelPage ? panelLabels[panelPage.tool].title : serviceLabelBySection[activeSection] + ' settings' }}</h2>
-                  @if (activeSection !== 'mcp') {
+                  @if (activeSection !== 'mcp' && (activeSection !== 'googleHealth' || panelPage)) {
                     <app-service-source-icon [sourceServiceName]="serviceNameByProviderSection[activeSection]"
+                      [showIcon]="activeSection !== 'googleHealth'" [showText]="activeSection === 'googleHealth'"
                       [iconWidth]="80" [iconHeight]="28" [showTooltip]="false" />
                   }
                 </div>
@@ -184,10 +185,14 @@
           </section>
           @if (googleHealthEnabled || activeSection === 'googleHealth') {
             <section class="service-detail" [hidden]="activeSection !== 'googleHealth'" aria-label="Google Health">
-              <app-services-google-health [user]="user" [hasProAccess]="hasProAccess"
+              @let showHistory = activeSection === 'googleHealth' && panelPage?.tool === 'history';
+              <app-services-google-health [hidden]="showHistory" [user]="user" [hasProAccess]="hasProAccess"
                 [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('googleHealth', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('googleHealth', $event)" />
+              @if (showHistory) {
+                <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: 'googleHealth', tool: 'history', inPanel: true }" />
+              }
             </section>
           }
           <section
@@ -497,6 +502,16 @@
         (reviewAccount)="reviewAccount($event)"
         (reviewReconnect)="reviewAccount($event, true)">
       </app-services-coros>
+      }
+      @case ('googleHealth') {
+      <app-services-google-health
+        [user]="user"
+        [hasProAccess]="hasProAccess"
+        [showConnectionSummary]="false"
+        [activeProviderTool]="tool"
+        [showOnlyActiveProviderTool]="true"
+        [inPanel]="inPanel"
+        (reviewReconnect)="reviewAccount($event, true)" />
       }
       @case ('wahoo') {
       <app-services-wahoo

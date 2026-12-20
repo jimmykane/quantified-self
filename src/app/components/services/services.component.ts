@@ -497,9 +497,8 @@ export class ServicesComponent implements OnInit, OnDestroy {
         ? this.resolvePanelPage(provider, params) : null;
 
       this.changePanelPage(historyReview ? this.accountPage : page);
-      // Google Health owns its history inline.
       this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history' && provider
-        && this.serviceOverviewCardsBySection[provider].some(card => card.tool === 'history')
+        && (provider !== 'googleHealth' || this.googleHealthEnabled)
         ? provider : null;
 
       if (this.serviceToolsDialogRef && (this.managedService !== this.activeSection || authNavigation)) this.serviceToolsDialogRef.close();
@@ -637,7 +636,12 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private resolvePanelPage(section: ProviderServiceSectionId, params: ParamMap): ServiceToolLaunch | null {
     const tool = params.get('panel');
 
-    if (!tool || section === 'googleHealth') return null;
+    if (!tool) return null;
+
+    if (section === 'googleHealth') {
+      return this.googleHealthEnabled && this.hasProAccess && tool === 'history'
+        ? { tool, title: this.panelLabels.history.title } : null;
+    }
 
     if (tool === 'account') return this.accountPage;
 
@@ -758,6 +762,12 @@ export class ServicesComponent implements OnInit, OnDestroy {
   }
 
   public openDirectoryTool(section: ProviderServiceSectionId, type: 'history' | 'sync'): void {
+    if (section === 'googleHealth' && type === 'history' && this.googleHealthEnabled) {
+      this.openHistoryProgress(section);
+
+      return;
+    }
+
     const card = this.serviceOverviewCardsBySection[section].find(item => type === 'history'
       ? item.tool === 'history' : item.tool === 'activity-sync' || item.tool === 'auto-sync');
 

@@ -11,7 +11,7 @@
 @for (row of issues(); track row.section) {
   <div class="issue">
     <mat-icon>error_outline</mat-icon>
-    @if (row.historyIssue && row.hasTools) {
+    @if (row.historyIssue) {
       <span>{{ row.option.label }} history · {{ row.item?.label }}</span>
       <button mat-button type="button" (click)="history.emit(row.section)">Review import</button>
     } @else {
@@ -29,7 +29,9 @@
     </div>
     @for (row of rows(); track row.section) {
       <article class="row" [class.attention]="row.attention" [attr.aria-label]="row.option.label">
-        <app-service-source-icon [sourceServiceName]="row.option.serviceName" [showTooltip]="false" [iconWidth]="92" [iconHeight]="28" />
+        <app-service-source-icon [sourceServiceName]="row.option.serviceName" [showTooltip]="false"
+          [showIcon]="row.section !== 'googleHealth'" [showText]="row.section === 'googleHealth'"
+          [iconWidth]="92" [iconHeight]="28" />
         <div class="account">
           <span [class.connected]="row.connected">
             @if (row.connected) { <mat-icon>check_circle_outline</mat-icon> }
