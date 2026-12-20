@@ -5,11 +5,15 @@ on:
     branches: [main, develop]
     paths:
       - 'tools/workflow-eval/**'
+      - '.github/workflows/model-evaluation.yml'
+      - '.github/workflows/workflow-evaluation.yml'
       - '.github/workflows/workflow-evaluation-boundary.yml'
   push:
     branches: [main, develop]
     paths:
       - 'tools/workflow-eval/**'
+      - '.github/workflows/model-evaluation.yml'
+      - '.github/workflows/workflow-evaluation.yml'
       - '.github/workflows/workflow-evaluation-boundary.yml'
 
 permissions:
@@ -27,8 +31,11 @@ jobs:
         with:
           node-version: '22'
       - name: Prepare disposable synthetic client base image
-        run: docker pull node:22-bookworm-slim
+        run: |
+          docker pull node:22-bookworm-slim
+          docker build --target codex --tag qs-eval-codex:control tools/workflow-eval
       - name: Verify container boundary without model credentials
         env:
           QS_EVAL_DOCKER_TESTS: '1'
-        run: node --test tools/workflow-eval/isolated-client.test.mjs
+          QS_EVAL_CODEX_IMAGE: qs-eval-codex:control
+        run: node --test tools/workflow-eval/isolated-client.test.mjs tools/workflow-eval/agents-api.test.mjs tools/workflow-eval/revisions.test.mjs

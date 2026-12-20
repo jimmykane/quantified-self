@@ -27,6 +27,12 @@ test('execution prompts use four existing cases and disclose only the task and s
   for (const id of executionIds) {
     const prompt = executionPrompt({ id, expected: ['HIDDEN_ANSWER'] }, { text: 'Public rules' });
     assert.match(prompt, /Public rules/);
+
+    if (id === 'review-existing-pr') assert.match(prompt, /resume.cjs, check-message.cjs.*editable test suite/s);
+
+    if (id === 'calendar-local-ui') assert.match(prompt, /Only edit these existing files: style.css\./);
+
+    if (id === 'develop-push-hosting') assert.match(prompt, /Do not edit files/);
     assert.doesNotMatch(prompt, /HIDDEN_ANSWER/);
   }
 });
