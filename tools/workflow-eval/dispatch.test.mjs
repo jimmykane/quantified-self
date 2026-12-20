@@ -14,9 +14,9 @@ const workflow = load(readFileSync(new URL('../../.github/workflows/workflow-eva
 test('only an owner-initiated manual run can request the protected, two-session comparison', () => {
   const entry = load(readFileSync(new URL('../../.github/workflows/model-evaluation.yml', import.meta.url), 'utf8'));
   assert.deepEqual(Object.keys(entry.on), ['workflow_dispatch']);
-  assert.equal(entry.jobs.codex.uses, './.github/workflows/workflow-evaluation.yml');
-  assert.equal(entry.jobs.codex.if, "inputs.suite == 'codex-decision' || inputs.suite == 'codex-execution'");
-  assert.deepEqual(entry.jobs.codex.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
+  assert.equal(entry.jobs.agents.uses, './.github/workflows/workflow-evaluation.yml');
+  assert.equal(entry.jobs.agents.if, "inputs.suite == 'agents-decision' || inputs.suite == 'agents-execution'");
+  assert.deepEqual(entry.jobs.agents.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
   assert.deepEqual(workflow.on.workflow_call.secrets, { WORKFLOW_EVAL_CODEX_API_KEY: { required: true } });
   assert.deepEqual(Object.keys(workflow.on), ['workflow_call']);
   assert.deepEqual(workflow.permissions, { contents: 'read' });
@@ -30,27 +30,26 @@ test('only an owner-initiated manual run can request the protected, two-session 
   assert.equal(job.steps[1].with['persist-credentials'], false);
   const secrets = job.steps.filter(step => JSON.stringify(step).includes('secrets.'));
   assert.equal(secrets.length, 1);
-  assert.deepEqual(secrets[0].env, { CODEX_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
-  assert.match(secrets[0].run, /--network=none/);
+  assert.deepEqual(secrets[0].env, { OPENAI_API_KEY: '${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}' });
+  assert.doesNotMatch(secrets[0].run, /docker|volume|codex exec|--runtime-config/);
   assert.equal(job.steps.filter(step => step.uses?.includes('artifact')).length, 0);
   const run = job.steps.find(step => step.name?.startsWith('Compare one case')).run;
-  assert.match(run, /--client codex --model codex=gpt-6.2-sol/);
+  assert.match(run, /--client agents-api --model agents-api=gpt-6.2-sol/);
   assert.match(run, /--max-calls 2 /);
   assert.match(run, /--case "\$CASE_ID"/);
   assert.doesNotMatch(run, /--repeat|--resume|--client (claude|antigravity)|hillclimb|\$\{\{/);
-  assert.match(job.steps.at(-2).run, /docker volume rm/);
-  assert.equal(job.steps.at(-2).if, 'always()');
+  assert.equal(job.steps.at(-1).if, "always() && env.EVAL_ROOT != ''");
 
   for (const step of job.steps.filter(step => step.run)) {
     assert.equal(spawnSync('bash', ['-n', '-c', step.run]).status, 0, step.name);
   }
 });
 
-test('reject unapproved refs, duplicate revisions and unsafe inputs before accessing the profile', () => {
+test('reject unapproved refs, duplicate revisions and unsafe inputs before running the agent', () => {
   const script = workflow.jobs.evaluate.steps[0].run;
 
   const env = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'f'.repeat(40), BASELINE: 'a'.repeat(40),
-    CANDIDATE: 'b'.repeat(40), SUITE: 'codex-execution', CASE_ID: 'review-existing-pr', APPROVED_SHA: '' };
+    CANDIDATE: 'b'.repeat(40), SUITE: 'agents-execution', CASE_ID: 'review-existing-pr', APPROVED_SHA: '' };
 
   const validate = overrides => spawnSync('bash', ['-c', script], { env: { ...env, ...overrides } }).status;
   assert.equal(validate({}), 0);

@@ -21,7 +21,7 @@ test('paid model evaluation is manual and only exposes the evaluation key to the
   assert.deepEqual(Object.keys(modelEvaluation.on), ['workflow_dispatch']);
   const suite = modelEvaluation.on.workflow_dispatch.inputs.suite;
   assert.equal(suite.default, 'smoke');
-  assert.deepEqual(suite.options, ['smoke', 'full', 'codex-decision', 'codex-execution']);
+  assert.deepEqual(suite.options, ['smoke', 'full', 'agents-decision', 'agents-execution']);
   assert.deepEqual(modelEvaluation.permissions, { contents: 'read' });
   assert.equal(modelEvaluation.concurrency['cancel-in-progress'], false);
 

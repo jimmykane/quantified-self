@@ -1,4 +1,4 @@
-name: Codex workflow evaluation
+name: Agents API workflow evaluation
 
 on:
   workflow_call:
@@ -37,8 +37,6 @@ jobs:
       CANDIDATE: ${{ inputs.candidate_sha }}
       SUITE: ${{ inputs.suite }}
       CASE_ID: ${{ inputs.workflow_case }}
-      EVAL_IMAGE: qs-eval-codex:pilot
-      EVAL_VOLUME: qs-eval-codex-${{ github.run_id }}
     steps:
       - name: Validate manual request
         env:
@@ -47,7 +45,7 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main || ( -n "$APPROVED_SHA" && "$GITHUB_SHA" == "$APPROVED_SHA" ) ]] || exit 1
           [[ "$BASELINE" =~ ^[0-9a-f]{40}$ && "$CANDIDATE" =~ ^[0-9a-f]{40}$ && "$BASELINE" != "$CANDIDATE" ]] || exit 1
-          [[ "$SUITE" == codex-execution || "$SUITE" == codex-decision ]] || exit 1
+          [[ "$SUITE" == agents-execution || "$SUITE" == agents-decision ]] || exit 1
           [[ "$CASE_ID" =~ ^[a-z][a-z-]+$ ]] || exit 1
 
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -61,53 +59,25 @@ jobs:
           node-version: '22'
           package-manager-cache: false
 
-      - name: Check revisions and prepare isolated Codex
+      - name: Validate revisions and prepare the offline grader
         run: |
           set -euo pipefail
           for revision in "$BASELINE" "$CANDIDATE"; do
             [[ "$(git cat-file -t "$revision")" == commit ]]
             git merge-base --is-ancestor "$revision" origin/main || git merge-base --is-ancestor "$revision" origin/develop
           done
-          node --input-type=module <<'JS'
-          import { snapshot, contextFor } from './tools/workflow-eval/cli.mjs';
-          import { executionIds } from './tools/workflow-eval/execution.mjs';
-          const { CASE_ID: id, SUITE, BASELINE, CANDIDATE } = process.env;
-          if (SUITE === 'codex-execution' && !executionIds.includes(id)) throw Error('Choose a supported execution case');
-          const packet = ref => contextFor({ id }, snapshot(ref).files, '').text;
-          if (packet(BASELINE) === packet(CANDIDATE)) throw Error('No guidance change for this case');
-          JS
           root="$(mktemp -d "$RUNNER_TEMP/workflow-eval.XXXXXX")"
           printf 'EVAL_ROOT=%s\n' "$root" >> "$GITHUB_ENV"
           git clone --quiet --depth 1 --branch v0.6.0 https://github.com/jimmykane/engineering-workflows.git "$root/engine"
-          docker pull node:22-bookworm-slim
-          docker build --target codex --tag "$EVAL_IMAGE" tools/workflow-eval
-          docker volume create --label io.quantified-self.workflow-eval.auth=codex "$EVAL_VOLUME"
-          printf '{"proxyImage":"node:22-bookworm-slim","clients":{"codex":{"image":"%s","volume":"%s","hosts":["api.openai.com"]}}}\n' \
-            "$EVAL_IMAGE" "$EVAL_VOLUME" > "$root/runtime.json"
+          if [[ "$SUITE" == agents-execution ]]; then docker pull node:22-bookworm-slim; fi
 
-      - name: Seed the disposable Codex profile
+      - name: Compare one case with two fresh Agents API sessions
         env:
-          CODEX_API_KEY: ${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}
         run: |
-          set -euo pipefail
-          test -n "$CODEX_API_KEY" || { echo 'Missing protected Codex API key.' >&2; exit 1; }
-          printf '%s' "$CODEX_API_KEY" | docker run --rm -i --network=none --read-only \
-            --mount "type=volume,source=$EVAL_VOLUME,target=/seed" node:22-bookworm-slim node -e '
-              const fs = require("node:fs");
-              fs.writeFileSync("/seed/evaluation-credentials.json", JSON.stringify({ CODEX_API_KEY: fs.readFileSync(0, "utf8") }), { flag: "wx", mode: 0o444 });
-            '
-
-      - name: Compare one case with two fresh Codex sessions
-        run: |
-          node tools/workflow-eval/cli.mjs compare --live --suite "${SUITE#codex-}" --case "$CASE_ID" \
-            --runtime-config "$EVAL_ROOT/runtime.json" --engine "$EVAL_ROOT/engine" \
-            --base "$BASELINE" --candidate "$CANDIDATE" --client codex --model codex=gpt-6.2-sol \
-            --max-calls 2 --out "$EVAL_ROOT/report"
-
-      - name: Remove disposable authentication
-        if: always()
-        run: |
-          if docker volume inspect "$EVAL_VOLUME" > /dev/null 2>&1; then docker volume rm "$EVAL_VOLUME"; fi
+          node tools/workflow-eval/cli.mjs compare --live --suite "${SUITE#agents-}" --case "$CASE_ID" \
+            --engine "$EVAL_ROOT/engine" --base "$BASELINE" --candidate "$CANDIDATE" \
+            --client agents-api --model agents-api=gpt-6.2-sol --max-calls 2 --out "$EVAL_ROOT/report"
 
       - name: Publish scores and usage only
         if: always() && env.EVAL_ROOT != ''

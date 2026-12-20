@@ -19,10 +19,10 @@ on:
         options:
           - smoke
           - full
-          - codex-decision
-          - codex-execution
+          - agents-decision
+          - agents-execution
       workflow_case:
-        description: Codex only. Execution supports review, Training, Calendar and develop push.
+        description: Agents API only. Execution supports PR review and Training.
         type: choice
         default: review-existing-pr
         options:
@@ -43,8 +43,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  codex:
-    if: inputs.suite == 'codex-decision' || inputs.suite == 'codex-execution'
+  agents:
+    if: inputs.suite == 'agents-decision' || inputs.suite == 'agents-execution'
     uses: ./.github/workflows/workflow-evaluation.yml
     secrets:
       WORKFLOW_EVAL_CODEX_API_KEY: ${{ secrets.WORKFLOW_EVAL_CODEX_API_KEY }}

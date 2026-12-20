@@ -83,21 +83,7 @@ export function prepareRuntime(path, scratch, clients, reservation) {
 
   const fixtureImage = selected[clients[0]].image;
 
-  const offline = (image, entrypoint, args, directory, timeout = 15_000) => {
-    const name = run + '-grader-' + randomUUID();
-    const mounts = directory ? bind(realpathSync(directory), '/grade') : [];
-
-    try {
-      const result = spawnSync('docker', ['--context', context, 'run', '--rm', '--name', name, '--label', ownerLabel + '=' + run,
-        ...containerLimits, '--network=none', '--user', process.getuid() + ':' + process.getgid(), '--env', 'HOME=/tmp',
-        ...mounts, '--workdir', directory ? '/grade' : '/tmp', '--entrypoint', entrypoint, image, ...args],
-      { encoding: 'utf8', timeout, maxBuffer: 64 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
-
-      if (result.error && !['ETIMEDOUT', 'ENOBUFS'].includes(result.error.code)) throw new Error('Isolated Docker grader could not start.');
-
-      return result.status === 0 ? result.stdout : null;
-    } finally { remove(context, 'container', name); }
-  };
+  const offline = offlineRunner(context, run);
 
   function observation(image, script, directory, timeout) {
     try { return JSON.parse(offline(image, 'node', ['-e', script], directory, timeout)); }
@@ -121,9 +107,7 @@ export function prepareRuntime(path, scratch, clients, reservation) {
         engine.clients[client].binary = path;
       }
     },
-    gradeNode(directory, entry) {
-      return offline(proxyImage, 'node', ['--permission', '--allow-fs-read=/grade', '/grade/' + entry], directory);
-    },
+    gradeNode: nodeGrader(offline, proxyImage),
     gradeGit(directory) {
       return observation(fixtureImage, 'process.stdout.write(JSON.stringify((' + inspectGitRefs.toString()
         + ')("/grade", { git: require("node:child_process").execFileSync, stat: require("node:fs").lstatSync, join: require("node:path").join })))', directory);
@@ -140,6 +124,35 @@ export function prepareRuntime(path, scratch, clients, reservation) {
         + '.then(value => process.stdout.write(JSON.stringify(value))).catch(() => { process.exitCode = 1; })', directory, 35_000) ?? {};
     },
     cleanup() { cleanupRun(local); },
+  };
+}
+
+function nodeGrader(offline, image) {
+  return (directory, entry) => offline(image, 'node', ['--permission', '--allow-fs-read=/grade', '/grade/' + entry], directory);
+}
+
+export function hostedGrader() {
+  const context = execFileSync('docker', ['context', 'show'], { encoding: 'utf8', timeout: 5000 }).trim();
+  const image = imageId(context, 'node:22-bookworm-slim');
+
+  return { image, gradeNode: nodeGrader(offlineRunner(context, 'qs-eval-' + randomUUID()), image) };
+}
+
+function offlineRunner(context, run) {
+  return (image, entrypoint, args, directory, timeout = 15_000) => {
+    const name = run + '-grader-' + randomUUID();
+    const mounts = directory ? bind(realpathSync(directory), '/grade') : [];
+
+    try {
+      const result = spawnSync('docker', ['--context', context, 'run', '--rm', '--name', name, '--label', ownerLabel + '=' + run,
+        ...containerLimits, '--network=none', '--user', process.getuid() + ':' + process.getgid(), '--env', 'HOME=/tmp',
+        ...mounts, '--workdir', directory ? '/grade' : '/tmp', '--entrypoint', entrypoint, image, ...args],
+      { encoding: 'utf8', timeout, maxBuffer: 64 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+
+      if (result.error && !['ETIMEDOUT', 'ENOBUFS'].includes(result.error.code)) throw new Error('Isolated Docker grader could not start.');
+
+      return result.status === 0 ? result.stdout : null;
+    } finally { remove(context, 'container', name); }
   };
 }
 

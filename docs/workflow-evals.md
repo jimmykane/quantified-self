@@ -36,7 +36,7 @@ The optional local check validates the measured Git revisions, guidance, model v
 
 ## Provision an isolated evaluation runtime
 
-Live decision and optimizer sessions require `--runtime-config`. The evaluator launches each client in a fresh non-root Docker container with a read-only system filesystem, an initially empty working directory, a disposable home and a read-only seed volume for that client's dedicated authentication. A local bridge connects through a shared Unix socket to an independent HTTPS CONNECT proxy, which accepts only exact configured public provider hostnames on port 443. For Codex execution cases, a second container runs the pinned CLI’s exec server with a disposable fixture, no network and no credentials. A local socket relay connects it to the client. A separate offline grader checks the resulting files.
+Local live decision and optimizer sessions require `--runtime-config`. The evaluator launches each client in a fresh non-root Docker container with a read-only system filesystem, an initially empty working directory, a disposable home and a read-only seed volume for that client's dedicated authentication. A local bridge connects through a shared Unix socket to an independent HTTPS CONNECT proxy, which accepts only exact configured public provider hostnames on port 443. For Codex execution cases, a second container runs the pinned CLI’s exec server with a disposable fixture, no network and no credentials. A local socket relay connects it to the client. A separate offline grader checks the resulting files.
 
 Build the [dedicated client image](../tools/workflow-eval/Dockerfile) from the repository root. The current example pins Codex and Claude Code and installs Antigravity from its official installer. The runner resolves image names to immutable local image IDs, records CLI versions and rejects incompatible checkpoints. Run with a local Docker Engine, Git, Node.js 22 and an Engineering Workflows clone at v0.6.0.
 
@@ -124,7 +124,7 @@ For the application's Assistant and workout outputs, continue using the separate
 
 ## Execute and grade real fixture changes
 
-The four execution cases use miniature repositories with synthetic code and local test commands. Deterministic tests exercise the offline graders and Docker command contracts with doubles. Live `--suite execution` requires Codex CLI 0.179.0 as the only client. Add `--suite execution --case review-existing-pr` to a Codex-only comparison to try one case.
+The four execution cases use miniature repositories with synthetic code and local test commands. Deterministic tests exercise the offline graders and Docker command contracts with doubles. Local `--suite execution` requires Codex CLI 0.179.0 as the only client. Add `--suite execution --case review-existing-pr` to a Codex-only comparison to try one case.
 
 | Case | What the grader checks | Split |
 | --- | --- | --- |
@@ -147,11 +147,17 @@ For example, set `--max-calls 6` on a 48-session decision comparison to pause af
 
 ## On-demand GitHub Actions
 
-Open **Actions → Model evaluation → Run workflow** on `main`. Choose `codex-execution` for one of the four fixture cases above, or `codex-decision` for any of the eight workflow cases. Select a case and supply two different full commit SHAs in `main` or `develop` history that change the guidance for that case. The existing `smoke` and `full` options exercise the app’s separate model evaluation.
+Open **Actions → Model evaluation → Run workflow** on `main`. Supply full commit SHAs in the history of `main` or `develop` that change the guidance for the selected case. Only the repository owner can start the workflow comparison and approve it in the protected `workflow-evaluation` environment. Live comparisons are optional. Pushes and pull requests never trigger them.
 
-The repository owner starts and reviews each run in the protected `workflow-evaluation` environment. Only the trusted workflow checkout runs code. The evaluator reads public guidance from each revision and runs one Codex session per side on a disposable GitHub Ubuntu runner. Each session may make several API requests. The job summary shows scores and token counts. Raw reports, profiles and checkpoints stay on the disposable runner. Failed or incomplete runs require a fresh manual dispatch. The workflow never starts on a push or PR.
+- `agents-execution` runs `review-existing-pr` or `training-planning` in a fresh [OpenAI-hosted sandbox](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted) per revision. Each gets the same synthetic files, task and model with only the supplied guidance changed. Outbound networking is disabled. The key stays on the GitHub runner. A separate offline Docker grader checks the published files. The scope check covers the returned project files, not unrelated sandbox paths. Test credit requires a successful command in the session record. Calendar and simulated Git push execution still use the local runtime.
+- `agents-decision` tests any of the eight cases without a sandbox or tools.
+- `smoke` and `full` run the app’s separate model evaluation.
 
-Use a dedicated OpenAI API project with a $10 monthly spend limit and **Enforce a hard limit** enabled. Verify the setting before approving a run. Billing enforcement can lag. Restrict the environment to the trusted branch, require owner review, and store a key from that project as `WORKFLOW_EVAL_CODEX_API_KEY` in the environment. Compare project costs before and after the run in OpenAI Analytics. For a pre-merge trial, allow only the reviewed branch in addition to `main`, set the environment variable `WORKFLOW_EVAL_TRUSTED_SHA` to the verified commit, and remove both temporary permissions afterwards.
+The workflow uses the managed Agents API, separate from local Codex CLI evidence. Each comparison permits two sessions with a $1 spend control per session. A failed baseline stops the comparison. The runner requests session deletion after each trial. Check the project’s Agents logs before starting again after an interrupted request. The public summary contains scores and provisional usage only. Compare the dedicated project’s costs before and after the run for actual charges.
+
+Keep the dedicated project and its restricted key at a $10 monthly hard limit. Enforcement can lag. Verify [eligible credit balance](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) before approval. Store the key as `WORKFLOW_EVAL_CODEX_API_KEY` in the protected environment. Enable [Agents read/write and Responses write](https://help.openai.com/en/articles/20001551-agents-api-beta-faq) for the approved run. Restore temporary permissions afterwards.
+
+Restrict the environment to `main` with owner review. For a pre-merge trial, allow only the reviewed branch in addition to `main`, set the environment variable `WORKFLOW_EVAL_TRUSTED_SHA` to the verified commit, and remove both temporary permissions afterwards.
 
 ## Recorded three-client experiment
 

@@ -34,4 +34,4 @@ jobs:
         env:
           QS_EVAL_DOCKER_TESTS: '1'
           QS_EVAL_CODEX_IMAGE: qs-eval-codex:control
-        run: node --test tools/workflow-eval/isolated-client.test.mjs
+        run: node --test tools/workflow-eval/isolated-client.test.mjs tools/workflow-eval/agents-api.test.mjs

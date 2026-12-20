@@ -9,13 +9,14 @@ import { parseArgs } from 'node:util';
 import { commonGuidance, describeFields, grade, rubrics } from './rubrics.mjs';
 import { atomicWrite, fingerprint, lockDirectory, openCheckpoint, reserveRuntime } from './checkpoint.mjs';
 import { createFixture, executionIds, executionPrompt, gradeExecution, verifyExecutionRuntime } from './execution.mjs';
-import { prepareRuntime } from './isolated-client.mjs';
+import { hostedGrader, prepareRuntime } from './isolated-client.mjs';
+import { agentsClient, AgentsError, hostedCases, hostedModel } from './agents-api.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const catalogPath = '.agent/evals/workflows.json';
 const cases = JSON.parse(readFileSync(join(root, catalogPath), 'utf8'));
 export const engineRevision = 'e213f7776962ed9fdc80dd2217524b1c56e3e719';
-const clientNames = ['codex', 'claude', 'antigravity'];
+const clientNames = ['codex', 'claude', 'antigravity', 'agents-api'];
 
 const allowedTargets = [
   'AGENTS.md', 'docs/agent-workflows.md', '.agent/skills/production-log-triage/SKILL.md',
@@ -154,6 +155,8 @@ export function applyEdit(text, proposal) {
 
 // Client messages can contain prompts or account details. Publish only fixed categories.
 export function trialFailure(error) {
+  if (error instanceof AgentsError) return error.message;
+
   if (error.killed) return 'Client timed out';
 
   if (error.message === 'Client returned no completed answer.') return error.message;
@@ -218,14 +221,20 @@ async function trial(config, engine, scratch, skill, scenario, client, repetitio
 
     if (config.suite === 'execution') {
       const workspace = createFixture(scenario.id, room);
-      const result = await engine.evaluateClient(client, config.models[client], workspace.directory, executionPrompt(scenario, context), true, false);
+      const prompt = executionPrompt(scenario, context);
 
-      return { ...label, ...usage(), durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
+      const result = engine.hosted ? await engine.hosted(prompt, workspace)
+        : await engine.evaluateClient(client, config.models[client], workspace.directory, prompt, true, false);
+
+      return { ...label, ...usage(), ...result.metrics, durationMs: Date.now() - started, ...await gradeExecution(workspace, result, engine.grader) };
     }
 
-    const result = await engine.evaluateClient(client, config.models[client], room, promptFor(scenario, context), false, true);
+    const prompt = promptFor(scenario, context);
 
-    return { ...label, ...usage(), durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
+    const result = engine.hosted ? await engine.hosted(prompt)
+      : await engine.evaluateClient(client, config.models[client], room, prompt, false, true);
+
+    return { ...label, ...usage(), ...result.metrics, durationMs: Date.now() - started, ...grade(scenario.id, result, context.available) };
   } catch (error) {
     return { ...label, ...usage(), durationMs: Date.now() - started, error: trialFailure(error) };
   } finally {
@@ -417,7 +426,22 @@ function requireSuite(suite = 'decision') {
 export async function runEvaluation(config, { readEngine = loadEngine, readSnapshot = snapshot } = {}) {
   requireSuite(config.suite);
 
-  if (readEngine === loadEngine && !config.runtimeConfig) throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
+  const hosted = config.clients?.includes('agents-api');
+  let agent;
+
+  if (hosted) {
+    if (config.mode !== 'compare' || config.runtimeConfig || config.resume || config.clients.length !== 1 || config.cases.length !== 1
+      || config.maxCalls !== 2 || config.repeat !== 1 || config.parallel !== 1 || config.models['agents-api'] !== hostedModel
+      || (config.suite === 'execution' && !hostedCases.includes(config.cases[0].id))) {
+      throw new Error('Agents API requires one supported comparison and a two-session limit.');
+    }
+
+    agent = agentsClient(process.env.OPENAI_API_KEY, process.env.GITHUB_RUN_ID);
+    delete process.env.OPENAI_API_KEY;
+  } else if (readEngine === loadEngine && !config.runtimeConfig) {
+    throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
+  }
+
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-workflow-eval-')));
   const optimizer = config.clients.length === 1 && config.clients[0] === 'codex' ? 'codex' : 'claude';
   let release;
@@ -459,6 +483,17 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
 
     const engine = await readEngine(config.engine, scratch);
 
+    if (hosted) {
+      engine.hosted = agent;
+      engine.version = async () => 'agents=v1';
+      runtime = { client: { kind: 'agents-api', adapter: fingerprint(readFileSync(new URL('./agents-api.mjs', import.meta.url), 'utf8')) } };
+
+      if (config.suite === 'execution') {
+        engine.grader = hostedGrader();
+        runtime.grader = { ...verifyExecutionRuntime([config.cases[0].id], engine.grader.gradeNode), image: engine.grader.image };
+      }
+    }
+
     if (isolated) {
       isolated.bind(engine);
       engine.grader = isolated;
@@ -477,6 +512,8 @@ export async function runEvaluation(config, { readEngine = loadEngine, readSnaps
     report.versions = Object.fromEntries(await Promise.all(config.clients.map(async client => [client, await engine.version(client)])));
     const base = readSnapshot(config.base);
     const candidateRevision = config.mode === 'compare' ? readSnapshot(config.candidate) : null;
+
+    if (hosted && !changesPacket(config.cases, base, candidateRevision, engine.shared)) throw new Error('No guidance change for this case.');
     const optimizerVersion = config.mode === 'hillclimb' ? await engine.version(optimizer) : null;
     report.runtime = runtime;
     report.optimizerVersion = optimizerVersion;
@@ -671,7 +708,7 @@ function configFrom(argv) {
   const suiteName = values.suite ?? 'decision';
   requireSuite(suiteName);
 
-  if (!values['runtime-config']) throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
+  if (!values['runtime-config'] && !values.client?.includes('agents-api')) throw new Error('Live evaluation requires --runtime-config and a dedicated isolated Docker runtime.');
 
   if (positionals.length !== 1 || !['compare', 'hillclimb'].includes(mode) || !values.live || !values.engine || !values.base || !values.out
     || (mode === 'compare' ? !values.candidate || values.target || values.iterations || values.objective || values['optimizer-model'] || values['baseline-report']
@@ -679,7 +716,7 @@ function configFrom(argv) {
   const clients = values.client ?? [];
 
   if (!clients.length || new Set(clients).size !== clients.length || clients.some(client => !clientNames.includes(client))) {
-    throw new Error('Choose distinct clients from codex, claude, antigravity.');
+    throw new Error('Choose distinct clients from ' + clientNames.join(', ') + '.');
   }
 
   const models = {};
@@ -720,7 +757,7 @@ function configFrom(argv) {
   }
 
   return { mode, objective, suite: suiteName, resume: Boolean(values.resume), maxCalls, clients, models, cases: selected, repeat, parallel, iterations, out, target, fixtureDigest: configDigest(),
-    runtimeConfig: resolve(values['runtime-config']), engine: resolve(values.engine), base: values.base, candidate: values.candidate,
+    runtimeConfig: values['runtime-config'] && resolve(values['runtime-config']), engine: resolve(values.engine), base: values.base, candidate: values.candidate,
     optimizerModel: values['optimizer-model'], baselineReport: values['baseline-report'] };
 }
 
