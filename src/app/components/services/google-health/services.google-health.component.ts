@@ -27,7 +27,11 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
 
     if (!this.importsEnabled && !this.liveEnabled) return 'QS can read activity and location data in the background. Workout imports are off.';
 
-    if (!this.hasProAccess) return 'Workout imports are paused. A Pro plan is required to import from Google Health.';
+    if (!this.hasProAccess) {
+      return this.isConnectedToService() || this.isReconnectRequired
+        ? 'Workout imports are paused. A Pro plan is required to resume imports.'
+        : 'A Pro plan is required to import workouts from Google Health.';
+    }
 
     return 'QS reads activity and location data in the background. Recordings stay private. QS skips workouts with only a summary.';
   }

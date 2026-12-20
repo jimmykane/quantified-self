@@ -11,6 +11,7 @@ import { AppAnalyticsService } from '../../../services/app.analytics.service';
 import { AppEventService } from '../../../services/app.event.service';
 import { AppFileService } from '../../../services/app.file.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
 import { AppUserService } from '../../../services/app.user.service';
 import { AppWindowService } from '../../../services/app.window.service';
 import { LoggerService } from '../../../services/logger.service';
@@ -29,7 +30,7 @@ describe('ServicesGoogleHealthComponent', () => {
     navigate.mockReset().mockResolvedValue(true);
     metadata.mockReset().mockReturnValue(of(undefined));
     await TestBed.configureTestingModule({
-      declarations: [ServicesGoogleHealthComponent],
+      declarations: [ServicesGoogleHealthComponent, HapticTapDirective],
       providers: [
         { provide: HttpClient, useValue: {} },
         { provide: AppFileService, useValue: {} },
@@ -82,6 +83,80 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(rendered('app-connection-history-option')).toBe(!connected);
     expect(rendered('app-connection-history-status')).toBe(connected);
     expect(rendered('app-history-import-form')).toBe(connected);
+  });
+
+  it('shows only the current history details in the dialog and leaves OAuth to the main card', () => {
+    const history = { runId: 'demo' };
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState: 'connected', connectionHistoryImport: history }));
+    TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
+      serviceName: name, connect: '1', state: 'test', code: 'test',
+    });
+    fixture.componentRef.setInput('showConnectionSummary', false);
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement;
+    const status = dialog.querySelector('app-connection-history-status');
+    expect(status.inline).toBe(true);
+    expect(status.status).toEqual(history);
+    expect(dialog.querySelector('app-service-connection-status, app-history-import-form, button')).toBeNull();
+    expect(exchange).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each(['connected', 'disconnect_pending'])('explains unavailable history for a stale %s link', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('showConnectionSummary', false);
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No Google Health import history is available');
+    expect(fixture.nativeElement.querySelector('app-history-import-form, button')).toBeNull();
+  });
+
+  it('locks manual imports and history selection while disconnecting', () => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState: 'connected' }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    component.isDisconnecting = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-history-import-form').isLoadingParent).toBe(true);
+    component.reconnectRequested = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-connection-history-option').disabled).toBe(true);
+  });
+
+  it('offers Pro without suggesting a first connection is paused or starting OAuth', () => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', false);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.description).not.toContain('paused');
+    expect(status.textContent).toContain('View Pro plans');
+    expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
+    status.querySelector('button').click();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/subscriptions']);
+    expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it('lets the shared connect action handle Pro feedback once and leaves history off by default', async () => {
+    const start = vi.fn().mockResolvedValue({ redirect_uri: 'https://example.test/authorize' });
+    Object.assign(TestBed.inject(AppUserService), { getCurrentUserServiceTokenAndRedirectURI: start });
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('button').click();
+    await fixture.whenStable();
+    expect(start).toHaveBeenCalledExactlyOnceWith(name, false, '30_days', expect.any(Function));
+    expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
   });
 
   it('rejects a declined consent without sending a code', async () => {
