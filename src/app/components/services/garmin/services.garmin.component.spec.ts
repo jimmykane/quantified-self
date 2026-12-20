@@ -380,6 +380,45 @@ describe('ServicesGarminComponent', () => {
             expect(mockUserService.deauthorizeService).not.toHaveBeenCalled();
         });
 
+        it.each([
+            ['activities', ['HISTORICAL_DATA_EXPORT'], 'Activity Sync'],
+            ['sleep', ['HISTORICAL_DATA_EXPORT'], 'Health Export'],
+            ['routes', ['ACTIVITY_EXPORT'], 'Course Import'],
+            ['sleep', ['HEALTH_EXPORT'], 'History Importer'],
+            ['activities', undefined, 'hasn’t reported'],
+        ] as const)('prioritizes the current %s blocker and puts Disconnect last (%j)', (review, permissions, label) => {
+            component.inPanel = true;
+            component.showAdvancedTools = false;
+            component.permissionReview = review;
+            component.serviceTokens = [{ providerUserId: 'first', permissions: permissions && [...permissions] }];
+            fixture.detectChanges();
+            const details = fixture.nativeElement.querySelector('.connection-details');
+            expect(details.querySelector('[role="status"]').textContent).toContain(label);
+            expect(details.querySelector('button').textContent).toContain('Manage in Garmin');
+            const buttons = fixture.nativeElement.querySelectorAll('button');
+            expect(buttons[buttons.length - 1].textContent).toContain('Disconnect');
+            expect(fixture.nativeElement.querySelectorAll('.connection-disconnect-button')).toHaveLength(1);
+            expect(haptics.selection).not.toHaveBeenCalled();
+            expect(mockUserService.deauthorizeService).not.toHaveBeenCalled();
+        });
+
+        it('updates the review when one account grants both permissions and preserves the guided layout', () => {
+            component.inPanel = true;
+            component.permissionReview = 'sleep';
+            component.serviceTokens = [{ providerUserId: 'first', permissions: ['HEALTH_EXPORT'] },
+                { providerUserId: 'second', permissions: ['HISTORICAL_DATA_EXPORT'] }];
+            fixture.detectChanges();
+            const details = fixture.nativeElement.querySelector('.connection-details');
+            expect(details.textContent).toContain('Allow History Importer');
+            component.serviceTokens = [{ providerUserId: 'first', permissions: ['HEALTH_EXPORT', 'HISTORICAL_DATA_EXPORT'] }];
+            fixture.detectChanges();
+            expect(details.textContent).not.toContain('Allow History Importer');
+            component.inPanel = false;
+            fixture.detectChanges();
+            expect(details.querySelector('.connection-account-row button').textContent).toContain('Disconnect');
+            expect(details.lastElementChild.textContent).toContain('Connected Apps');
+        });
+
         it('opens Garmin permission management with one haptic and no local grant write', () => {
             const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
                 .find(item => item.textContent?.includes('Manage in Garmin'))!;

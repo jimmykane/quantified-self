@@ -1213,6 +1213,8 @@ describe('ServicesComponent', () => {
         mockActivatedRoute.queryParamMap = params;
         component.updateDirectoryStatus('garmin', { state: 'connected' });
         fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[aria-label="Back to connections"]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('[aria-label="Close settings"]')).toBeNull();
         const account = fixture.nativeElement.querySelector('app-services-garmin').parentElement;
         expect(account.hidden).toBe(true);
         params.next(convertToParamMap({ serviceName: ServiceNames.GarminAPI, reconnect: '1' }));
@@ -1234,11 +1236,13 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
         const form = fixture.nativeElement.querySelectorAll('app-services-garmin')[1];
         expect(form.activeProviderTool).toBe('history');
-        component.reviewAccount(serviceName);
+        component.reviewAccount(serviceName, false, 'sleep');
         state.mockReturnValue(mockRouter.navigate.mock.calls[0][1].state);
         routes.next(convertToParamMap({serviceName, panel: 'account'}));
         fixture.detectChanges();
         expect(form.closest('[hidden]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('[aria-label="Close settings"]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('app-services-garmin').permissionReview).toBe('sleep');
         expect(component.panelBackLabel).toBe('Import history');
 
         // popstate precedes the router's updated query parameters.

@@ -438,7 +438,7 @@
     height: calc(100% - 2 * var(--space-8));
     overflow: auto;
     overscroll-behavior: contain;
-    padding: var(--space-6) var(--space-6) var(--qs-safe-bottom, 0px);
+    padding: var(--space-6) var(--space-6) calc(var(--space-6) + var(--qs-safe-bottom, 0px));
     scroll-padding-bottom: calc(2 * var(--space-8));
 }
 
@@ -508,7 +508,7 @@
 
 @include bp.max-768 {
     .connection-panel { width: 100%; }
-    .management-body { padding: var(--space-4) var(--space-4) var(--qs-safe-bottom, 0px); }
+    .management-body { padding: var(--space-4) var(--space-4) calc(var(--space-4) + var(--qs-safe-bottom, 0px)); }
     .management-title h2 { font: var(--mat-sys-title-large); font-weight: 600; }
     .management-tools mat-icon { margin-inline: var(--space-2); }
 }

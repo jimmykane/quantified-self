@@ -107,7 +107,19 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     assert.equal(await evaluate(`document.querySelector('${blocked}').disabled`), true);
     await click(review, 'review missing Garmin permissions');
     await checkPanelPage('Account & permissions');
-    await awaitUi(visibleText(tools + 'app-services-garmin', 'Manage in Garmin'), 'permission management without starting OAuth');
+    const details = tools + 'app-services-garmin .connection-details';
+    await awaitUi(visibleText(details + ' [role="status"]', sleep ? 'Allow Health Export' : 'Allow Activity Sync'), 'specific missing grant');
+    assert.equal(await evaluate(`(() => {
+      const account = document.querySelector('${tools}app-services-garmin');
+      const manage = account.querySelector('.connection-details button');
+      const disconnect = account.querySelector('.connection-disconnect-button');
+      const sync = account.querySelector('.service-sync-summary');
+      const bounds = manage.getBoundingClientRect();
+      return manage.innerText.includes('Manage in Garmin') && !manage.disabled
+        && bounds.top >= account.closest('.management-body').getBoundingClientRect().top && bounds.bottom <= innerHeight
+        && disconnect.getBoundingClientRect().top > innerHeight
+        && !!(sync.compareDocumentPosition(disconnect) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })()`), true, 'show the fix without scrolling and keep Disconnect after automatic sync');
     await click(panel + ' button[aria-label="Back to Import history"]', 'return to blocked import');
     await checkPanelPage('Import history');
     await awaitUi(visibleText(review, 'Review Garmin permissions'), 'restored history warning');
@@ -140,6 +152,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
 
     await waitForPanelOpen(awaitUi);
     await awaitUi('document.activeElement?.getAttribute("aria-label") === "Back to connections"', 'management keyboard focus');
+    assert.equal(await evaluate(`!!document.querySelector('.connection-panel [aria-label="Close settings"]')`), false, 'one exit from provider settings');
     await evaluate(`document.querySelector('${historyTool}').focus()`);
     await click(historyTool, 'history inside management');
     await checkPanelPage('Import history');
@@ -207,6 +220,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await click(tools + 'button[aria-label="Review Garmin connection"]', 'review blocked destination');
   await checkPanelPage('Account & permissions');
   await awaitUi(visibleText(tools + 'app-garmin-permissions', ''), 'destination permissions');
+  await awaitUi(visibleText(tools + '.connection-details [role="status"]', 'Allow Course Import'), 'destination-specific permission');
   await click(panel + ' button[aria-label="Back to Route sync"]', 'return to Suunto route delivery');
   await checkPanelPage('Route sync');
   await click(tools + 'nav[aria-label="Route sync"] button:last-child', 'switch to importing routes');

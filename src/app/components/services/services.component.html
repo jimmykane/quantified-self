@@ -96,9 +96,11 @@
                   (click)="backFromPanel()">
                   <mat-icon>arrow_back</mat-icon>{{ backLabel }}
                 </button>
-                <button mat-icon-button type="button" aria-label="Close settings" (click)="closePanel()">
-                  <mat-icon>close</mat-icon>
-                </button>
+                @if (panelPage) {
+                  <button mat-icon-button type="button" aria-label="Close settings" (click)="closePanel()">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                }
               </header>
               <div #panelBody class="management-body">
                 <div class="management-title">
@@ -138,6 +140,7 @@
             aria-label="Garmin Connect">
             <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.garmin && panelPage?.tool !== 'account'">
               <app-services-garmin #garminAccount
+                [permissionReview]="garminPermissionReview"
                 [user]="user"
                 [hasProAccess]="hasProAccess"
                 [proOffer]="proOffer()"
@@ -145,6 +148,9 @@
                 [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('garmin', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('garmin', $event)">
+                @if (!isSyncSetup && (showAccountRecovery || panelPage?.tool === 'account' || (!panelPage && !serviceConnectionState.garmin))) {
+                  <ng-container *ngTemplateOutlet="automaticSyncSummary; context: { $implicit: 'garmin' }" />
+                }
               </app-services-garmin>
             </div>
             <ng-container *ngTemplateOutlet="providerPage; context: { $implicit: 'garmin', provider: garminAccount }" />
@@ -336,7 +342,9 @@
                 Reconnect Wahoo if you connected before activity sending was available. This grants workout write access.
               </app-status-info>
             }
-            <ng-container *ngTemplateOutlet="automaticSyncSummary; context: { $implicit: section }" />
+            @if (isSyncSetup || section !== 'garmin') {
+              <ng-container *ngTemplateOutlet="automaticSyncSummary; context: { $implicit: section }" />
+            }
           }
           @if (isSyncSetup) {
             <ng-container *ngTemplateOutlet="serviceOverview; context: { $implicit: section }" />
@@ -475,6 +483,7 @@
         [initialActivitySyncDestination]="destination"
         [showOnlyActiveProviderTool]="true"
         [inPanel]="inPanel"
+        (reviewHistoryPermissions)="reviewAccount(serviceNames.GarminAPI, false, $event)"
         (reviewAccount)="reviewAccount($event)"
         (reviewReconnect)="reviewAccount($event, true)">
       </app-services-garmin>

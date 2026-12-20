@@ -1,15 +1,42 @@
-<ng-template #garminPermissionUpdateGuidance>
-  <p><strong>Change permissions in Garmin Connect</strong></p>
+<ng-template #disconnectGarmin>
+  <button mat-stroked-button type="button" class="connection-disconnect-button qs-mat-warn"
+    [disabled]="isLoading || isDisconnecting || isConnecting" (click)="deauthorizeService($event)">
+    @if (isDisconnecting) {
+    <span class="connection-action-content">
+      <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
+      Disconnecting...
+    </span>
+    } @else {
+    <span class="connection-action-content">
+      <mat-icon>link_off</mat-icon> Disconnect
+    </span>
+    }
+  </button>
+</ng-template>
+
+<ng-template #manageGarmin>
   <button mat-button type="button" (click)="openGarminConnectApp()"
     [disabled]="!user || isLoading || isConnecting || isDisconnecting || isDisconnectPending">
     <mat-icon>open_in_new</mat-icon> Manage in Garmin
   </button>
-  <p><strong>Navigate to:</strong></p>
+</ng-template>
+
+<ng-template #garminPermissionUpdateGuidance>
+  @if (!inPanel || !isConnectedToService()) {
+    <p><strong>Change permissions in Garmin Connect</strong></p>
+    <ng-container *ngTemplateOutlet="manageGarmin" />
+  }
+  <p><strong>{{ inPanel ? 'Find Connected Apps in Garmin Connect' : 'Navigate to:' }}</strong></p>
   <ul class="permissions-list">
     <li><strong>Web:</strong> Account Information, then Connected Apps</li>
     <li><strong>App:</strong> More, Settings, then Connected Apps</li>
   </ul>
-  <p class="permission-description">Select Quantified Self under Connected Apps to manage the permissions Garmin offers. Changes appear here after Garmin reports them. You do not need to disconnect in Quantified Self first.</p>
+  <p class="permission-description">
+    @if (!inPanel || !isConnectedToService()) {
+      Select Quantified Self under Connected Apps to manage the permissions Garmin offers.
+    }
+    Changes appear here after Garmin reports them. You do not need to disconnect in Quantified Self first.
+  </p>
 </ng-template>
 
 <ng-template #unknownGarminPermissions>
@@ -68,6 +95,13 @@
     </div>
     }
     @if (isConnectedToService()) {
+    @if (inPanel) {
+      @if (permissionReviewNotice; as notice) {
+        <p role="status"><strong>{{ notice }}</strong></p>
+      }
+      <ng-container *ngTemplateOutlet="manageGarmin" />
+      <p class="permission-description">In Garmin Connect, select Quantified Self under Connected Apps.</p>
+    }
     <div class="connection-account-row">
       <div class="connection-account-info">
     @if (isLoading || !garminUserID) {
@@ -108,24 +142,14 @@
     }
       </div>
 
-      <button mat-stroked-button class="connection-disconnect-button qs-mat-warn"
-        [disabled]="isLoading || isDisconnecting || isConnecting" (click)="deauthorizeService($event)">
-        @if (isDisconnecting) {
-        <span class="connection-action-content">
-          <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
-          Disconnecting...
-        </span>
-        } @else {
-        <span class="connection-action-content">
-          <mat-icon>link_off</mat-icon> Disconnect
-        </span>
-        }
-      </button>
+      @if (!inPanel) {
+        <ng-container *ngTemplateOutlet="disconnectGarmin" />
+      }
     </div>
 
     }
     <app-garmin-permissions [accounts]="user ? serviceTokens : undefined" [loading]="isLoading"></app-garmin-permissions>
-    <ng-container [ngTemplateOutlet]="garminPermissionUpdateGuidance"></ng-container>
+    <ng-container *ngTemplateOutlet="garminPermissionUpdateGuidance" />
     </div>
 
     <div connection-actions class="tool-actions connection-history-actions">
@@ -157,7 +181,6 @@
 
     </div>
   </app-service-connection-status>
-
   }
 
   @if (showAdvancedTools && activeProviderTool === 'history') {
@@ -239,9 +262,9 @@
       } @else if (!hasPermissionsLoaded) {
       <ng-container [ngTemplateOutlet]="unknownGarminPermissions"></ng-container>
       } @else {
-      <app-history-import-form [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
+      <app-history-import-form #historyForm [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
         [missingPermissions]="missingPermissions" [isLoadingParent]="isHistoryImportLoading"
-        (reviewGarminPermissions)="reviewAccount.emit(serviceName)"
+        (reviewGarminPermissions)="reviewHistoryPermissions.emit(historyForm.showSleep ? 'sleep' : 'activities')"
         [providerConnected]="true"
         (importInitiated)="onHistoryImportInitiated()"></app-history-import-form>
       }
@@ -392,4 +415,13 @@
   </ng-template>
   }
 </div>
+}
+
+@if (inPanel && showConnectionSummary) {
+  <div class="connection-details">
+    <ng-content />
+    @if (!connectionReadError && isConnectedToService()) {
+      <ng-container *ngTemplateOutlet="disconnectGarmin" />
+    }
+  </div>
 }

@@ -1,4 +1,4 @@
-import type { ServicesGarminComponent } from './garmin/services.garmin.component';
+import type { GarminPermissionReview, ServicesGarminComponent } from './garmin/services.garmin.component';
 import type { ServicesCorosComponent } from './coros/services.coros.component';
 import { AnalyzeSetupService } from '../../services/analyze-setup.service';
 import { afterNextRender, type AfterRenderRef, Component, computed, ElementRef, inject, Injector, OnDestroy, OnInit, TemplateRef, ViewChild, signal, viewChild } from '@angular/core';
@@ -612,6 +612,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       settingsOwner?: unknown;
       reviewOwner?: unknown;
       reviewTool?: unknown;
+      reviewSleep?: unknown;
     } | null;
 
     const owner = this.user?.uid;
@@ -619,10 +620,20 @@ export class ServicesComponent implements OnInit, OnDestroy {
     return {
       directory: !!owner && state?.connectionsDirectoryOwner === owner,
       settings: !!owner && state?.settingsOwner === owner,
+      reviewSleep: state?.reviewSleep === true,
       review: !!owner && state?.reviewOwner === owner
         && (state.reviewTool === 'routes' || state.reviewTool === 'uploads' || state.reviewTool === 'history')
         ? state.reviewTool : null,
     };
+  }
+
+  get garminPermissionReview(): GarminPermissionReview | null {
+    if (this.activeSection !== 'garmin' || this.panelPage?.tool !== 'account' || this.showAccountRecovery) return null;
+    const { review, reviewSleep } = this.panelState();
+
+    if (review === 'history') return reviewSleep ? 'sleep' : 'activities';
+
+    return review === 'routes' || review === 'uploads' ? 'routes' : null;
   }
 
   get panelBackLabel(): string {
@@ -727,14 +738,14 @@ export class ServicesComponent implements OnInit, OnDestroy {
     else this.location.historyGo(-depth);
   }
 
-  public reviewAccount(service: ServiceNames, reconnect = false): void {
+  public reviewAccount(service: ServiceNames, reconnect = false, history?: 'sleep' | 'activities'): void {
     const section = PROVIDER_SECTION_BY_SERVICE[service];
 
     if (!section || !this.panelPage || this.panelPage.tool === 'account' || !this.hasProAccess) return;
-    this.navigatePanel(section, this.accountPage, reconnect);
+    this.navigatePanel(section, this.accountPage, reconnect, history);
   }
 
-  private navigatePanel(section: ProviderServiceSectionId, page: ServiceToolLaunch, reconnect = false): void {
+  private navigatePanel(section: ProviderServiceSectionId, page: ServiceToolLaunch, reconnect = false, history?: 'sleep' | 'activities'): void {
     const uid = this.user?.uid;
     const fromDirectory = !this.panelOpen;
     const state = this.panelState();
@@ -757,6 +768,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
         settingsOwner: !fromDirectory && (!reviewing || state.settings) ? uid : undefined,
         reviewOwner: reviewing ? uid : undefined,
         reviewTool: reviewing ? this.panelPage.tool : undefined,
+        reviewSleep: history === 'sleep' || undefined,
       },
     });
   }

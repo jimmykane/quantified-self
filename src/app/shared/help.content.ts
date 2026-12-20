@@ -1507,7 +1507,7 @@ The **Connections** page is available to every signed-in account. Choose a row u
 
 When you start a connection in the Android app, authorize the provider in your browser and tap **Return to Quantified Self**. Use the same signed-in Quantified Self account in the app to finish connecting.
 
-Provider settings open in a side panel on desktop and fill the available screen on phones. Back or Escape returns to the previous level. Close returns to Connections. A shortcut from the list opens its tool directly. A disconnected provider can show a Pro benefit preview. **Try Pro free for N days** appears only when the current Pro offer includes a trial and your account has no paid subscription history; otherwise the action is **Get Pro**. Both open Membership to review the selected price and current terms, without starting checkout or connecting a provider automatically. **Keep using Starter** returns to Dashboard; paid accounts keep their current plan. Manual file uploads and analysis stay available with Starter. Existing disconnect, reconnect and recovery controls remain available after Pro access ends.
+Provider settings open in a side panel on desktop and fill the available screen on phones. Back or Escape returns to the previous level. Inside a tool or account page, Close returns to Connections. A shortcut from the list opens its tool directly. A disconnected provider can show a Pro benefit preview. **Try Pro free for N days** appears only when the current Pro offer includes a trial and your account has no paid subscription history; otherwise the action is **Get Pro**. Both open Membership to review the selected price and current terms, without starting checkout or connecting a provider automatically. **Keep using Starter** returns to Dashboard; paid accounts keep their current plan. Manual file uploads and analysis stay available with Starter. Existing disconnect, reconnect and recovery controls remain available after Pro access ends.
 
 Under **Account & permissions**, review connection details, automatic activity imports beside the connection status and enabled sync paths. Use **Import history** to choose activity dates or switch to Sleep and Health where supported. The latest status stays available even after its notification expires or is dismissed. Open **Details** for dates, progress and recovery options.
 
@@ -1522,6 +1522,8 @@ For **Suunto, COROS and Wahoo**, activity-history imports—both manual imports 
 ### Garmin permissions
 
 In **Connections → Garmin → Account & permissions**, **Permissions** shows each account's last-reported access for supported permissions, including **Training** and **Course Import**. **Granted** and **Not granted** describe Garmin's saved response. **Not reported** means QS does not yet have permission details for that connection—not that you denied access. A granted permission does not mean every related feature is available in QS.
+
+When an import or route needs more access, **Review Garmin permissions** shows the missing permission above **Manage in Garmin**. You can return to your import with Back.
 
 If a Garmin history or route-upload tool says **Permission details unavailable**, choose **Review Garmin permissions**, then **Manage in Garmin** to check access. Contact support if permission details remain unavailable.
 
