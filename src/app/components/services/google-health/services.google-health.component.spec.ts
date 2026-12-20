@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
@@ -68,6 +68,54 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(exchange).toHaveBeenCalledExactlyOnceWith('state-1', 'code-1');
     expect(component.isConnectedToService()).toBe(true);
     expect(component.importRecentHistory).toBe(false);
+  });
+
+  it('stops showing imports when another session disconnects after the OAuth callback', async () => {
+    const updates = new BehaviorSubject<object>({});
+    metadata.mockReturnValue(updates);
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
+    const route = TestBed.inject(ActivatedRoute);
+    route.snapshot.queryParamMap = convertToParamMap({ serviceName: name, connect: '1', state: 's', code: 'c' });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    const badge = vi.fn();
+    component.connectionStateChanged.subscribe(badge);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+    route.snapshot.queryParamMap = convertToParamMap({ serviceName: name });
+    updates.next({ connectionState: 'connected', connectionStateGeneration: 'linked' });
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(card.automaticImports).toBe(true);
+
+    updates.next({ connectionStateGeneration: 'cleared' });
+    fixture.detectChanges();
+    expect(badge).toHaveBeenLastCalledWith(false);
+    expect(card.connected).toBe(false);
+    expect(card.automaticImports).toBe(false);
+    expect(fixture.nativeElement.querySelector('app-history-import-form')).toBeNull();
+    expect(exchange).toHaveBeenCalledOnce();
+  });
+
+  it('preserves the history choice for the current reconnect only', () => {
+    const reconnect = { connectionState: 'reconnect_required', connectionStateGeneration: 'original' };
+    const updates = new BehaviorSubject<object>(reconnect);
+    metadata.mockReturnValue(updates);
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    component.reviewHistoryReconnect();
+    component.setHistoryChoice(true, '30_days');
+    updates.next({ ...reconnect, connectionHistoryImport: { runId: 'updated' } });
+    fixture.detectChanges();
+    const option = () => fixture.nativeElement.querySelector('app-connection-history-option');
+    expect(option().checked).toBe(true);
+
+    updates.next({ connectionStateGeneration: 'cleared' });
+    fixture.detectChanges();
+    expect(option().checked).toBe(false);
+    expect(component.connectButtonLabel).toBe('Connect');
   });
 
   it.each(['connected', 'disconnected'])('offers bounded imports only in the enabled %s state', connectionState => {

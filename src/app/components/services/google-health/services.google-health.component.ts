@@ -19,6 +19,20 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
   public readonly enabled = GOOGLE_HEALTH_OAUTH_ENABLED;
   public readonly importsEnabled = GOOGLE_HEALTH_OAUTH_ENABLED && GOOGLE_HEALTH_IMPORT_ENABLED;
   public readonly liveEnabled = GOOGLE_HEALTH_IMPORT_ENABLED && GOOGLE_HEALTH_WEBHOOK_ENABLED;
+  private connectionGeneration: string | null = null;
+
+  protected override onServiceDataChanged(): void {
+    const generation = this.serviceMeta?.connectionStateGeneration ?? null;
+
+    if (generation === this.connectionGeneration) return;
+
+    // A disconnect rotates the generation even when another session initiated it.
+    this.connectionGeneration = generation;
+    this.forceConnected = false;
+    this.importRecentHistory = false;
+
+    if (!this.serviceMeta?.connectionState) this.reconnectRequested = false;
+  }
 
   get connectionDescription(): string {
     if (this.isDisconnectPending) return 'QS is retrying your disconnect request. Imports are paused.';
