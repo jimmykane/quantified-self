@@ -25,7 +25,11 @@ test('egress accepts only exact public HTTPS hosts and rejects nonpublic address
 });
 
 test('nested sandbox flags are substituted only for the isolated container command', () => {
-  assert.deepEqual(isolatedCliArgs('codex', ['exec', '--sandbox', 'workspace-write']), ['exec', '--sandbox', 'danger-full-access']);
+  const args = isolatedCliArgs('codex', ['exec', '-c', 'shell_environment_policy.inherit=core', '--sandbox', 'workspace-write', 'prompt']);
+  assert.equal(args[args.indexOf('--sandbox') + 1], 'danger-full-access');
+  assert.ok(args.includes('shell_environment_policy.inherit="none"'));
+  assert.equal(args.at(-1), 'prompt');
+  assert.equal(isolatedCliArgs('codex', ['exec', '--skip-git-repo-check']).filter(arg => arg === '--skip-git-repo-check').length, 1);
   assert.deepEqual(isolatedCliArgs('antigravity', ['--mode', 'accept-edits', '--sandbox']), ['--no-server', '--mode', 'accept-edits']);
   assert.deepEqual(isolatedCliArgs('claude', ['--permission-mode', 'acceptEdits']), ['--permission-mode', 'acceptEdits']);
 });
@@ -149,8 +153,10 @@ test('Calendar preflight fails with an actionable diagnostic before any client s
   assert.equal(browserAvailable.status, 1);
   assert.match(browserAvailable.stderr, /Live execution fixtures are disabled.*authenticated state or network/);
   const runs = docker.calls().filter(call => call.args[2] === 'run');
-  assert.equal(runs.length, 2);
-  assert.ok(runs.every(call => call.args.includes('/usr/local/bin/qs-eval-chromium') && call.args.includes('--network=none')));
+  assert.equal(runs.length, 3);
+  assert.ok(runs.every(call => call.args.includes('--network=none') && !call.args.includes('/seed')));
+  assert.equal(runs.filter(call => call.args.includes('/usr/local/bin/qs-eval-chromium')).length, 2);
+  assert.ok(runs.at(-1).args.includes('codex') && runs.at(-1).args.includes('--version'));
 });
 
 test('interrupted Docker startup and version checks preserve cleanup identity on resume', t => {
@@ -384,3 +390,53 @@ test('dedicated Docker client sees only its fixture, fresh state and permitted p
   assert.deepEqual(JSON.parse(runtime.gradeNode(gradeRoot, 'isolation-probe.cjs')), { outside: false, seed: false });
   console.log('Docker boundary evidence:', results);
 });
+
+test('pinned Codex uses remote tools without provider access and the offline grader replays the fix',
+  { skip: !real || !process.env.QS_EVAL_CODEX_IMAGE, timeout: 120_000 }, async t => {
+    const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'qs-codex-test-')));
+    t.after(() => rmSync(scratch, { recursive: true, force: true }));
+    const build = join(scratch, 'control');
+    mkdirSync(build);
+    writeFileSync(join(build, 'control.mjs'), readFileSync(new URL('./codex-control.mjs', import.meta.url)));
+    writeFileSync(join(build, 'codex'), '#!/bin/sh\nif [ "$1" = exec ]; then exec node /control.mjs "$@"; fi\nexec native-codex "$@"\n', { mode: 0o755 });
+    writeFileSync(join(build, 'Dockerfile'), `FROM ${process.env.QS_EVAL_CODEX_IMAGE}
+RUN mv /usr/local/bin/codex /usr/local/bin/native-codex
+COPY codex /usr/local/bin/codex
+COPY control.mjs /control.mjs
+`);
+    const suffix = scratch.split('-').at(-1).toLowerCase();
+    const image = 'qs-eval-control:' + suffix;
+    const volume = 'qs-eval-control-' + suffix;
+    docker('build', '--pull=false', '--network=none', '-t', image, build);
+    t.after(() => docker('image', 'rm', image));
+    docker('volume', 'create', '--label', 'io.quantified-self.workflow-eval.auth=codex', volume);
+    t.after(() => docker('volume', 'rm', volume));
+    docker('run', '--rm', '--network=none', '-v', volume + ':/seed', baseImage, 'node', '-e',
+      'require("node:fs").writeFileSync("/seed/evaluation-credentials.json", JSON.stringify({CODEX_API_KEY:"synthetic-profile"}))');
+
+    const config = join(scratch, 'config.json');
+    writeFileSync(config, JSON.stringify({ proxyImage: baseImage, clients: { codex: { image, volume, hosts: ['test.invalid'] } } }));
+    const engine = { clients: { codex: {} } };
+    const runtime = prepareRuntime(config, scratch, ['codex'], reserveRuntime(scratch, false));
+    t.after(() => runtime.cleanup());
+    runtime.requireFixtureToolBoundary();
+    runtime.bind(engine);
+    const room = mkdtempSync(join(scratch, 'case-'));
+    const fixture = createFixture('review-existing-pr', room);
+
+    const output = execFileSync(engine.clients.codex.binary, ['exec', '--ephemeral', '--ignore-user-config', '--ignore-rules',
+      '--no-subagents', '--json', '-c', 'shell_environment_policy.inherit=core', '-c', 'model_reasoning_effort=low',
+      '--model', 'gpt-6.2-sol', '--sandbox', 'workspace-write', 'Run the isolated fixture control.'],
+    { cwd: fixture.directory, timeout: 60_000, encoding: 'utf8' });
+
+    assert.match(output, /Offline control complete/);
+    assert.doesNotMatch(output, /synthetic-profile/);
+    const usage = JSON.parse(readFileSync(room + '-usage.json', 'utf8'));
+    assert.ok(usage.input >= 40 && usage.cached >= 10 && usage.output >= 8);
+
+    const reads = output.trim().split('\n').map(line => JSON.parse(line).item)
+      .filter(item => item?.type === 'command_execution' && item.exit_code === 0).map(item => item.command);
+
+    const result = await gradeExecution(fixture, { answer: 'synthetic fix', reads }, runtime);
+    assert.ok(result.checks.every(check => check.pass), JSON.stringify(result.checks));
+  });

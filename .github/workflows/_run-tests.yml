@@ -41,7 +41,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Require workflow evaluation evidence for guidance changes
+      - name: Check changed guidance has workflow evaluation cases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tools/workflow-eval/gate.mjs ci
