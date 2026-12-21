@@ -112,9 +112,10 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
   // A metadata refresh for the same account does not verify its COROS binding.
   protected override get directoryCheckState(): 'checking' | 'unavailable' | null {
-    if (this.isCheckingCOROSBindingState) return 'checking';
+    if (this.isCheckingCOROSBindingState || this.corosBindingStateAutomaticStaleRetryTimer !== null) return 'checking';
 
-    return this.corosBindingStateCheckError ? 'unavailable' : null;
+    // The key outlives the timer when the single automatic retry is also stale.
+    return this.corosBindingStateCheckError || this.corosBindingStateAutomaticStaleRetryKey !== null ? 'unavailable' : null;
   }
 
   protected override onServiceDataChanged(): void {
@@ -302,14 +303,16 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
         `${this.getCOROSProviderUserId(this.activeCorosServiceToken) || ''}`.trim(),
         this.serviceMeta?.connectionStateGeneration,
       );
-      if (!isCurrentCheck()) return;
-      if (this.lastCOROSBindingStateCheckKey === checkKey) {
-        this.clearCOROSBindingStateRetryCooldown();
-      }
-      if (result.status === 'stale' && this.lastCOROSBindingStateCheckKey === checkKey) {
+
+      if (!isCurrentCheck() || this.lastCOROSBindingStateCheckKey !== checkKey) return;
+
+      this.clearCOROSBindingStateRetryCooldown();
+
+      if (result.status === 'stale') {
         this.lastCOROSBindingStateCheckKey = null;
         this.scheduleCOROSBindingStateAutomaticStaleRetry(checkKey, result.retryAt);
-      } else if (this.lastCOROSBindingStateCheckKey === checkKey) {
+      } else if (result.status === 'bound' || !this.inPanel) {
+        // After an unbound retry, the directory waits for the reconnect metadata.
         this.clearCOROSBindingStateAutomaticStaleRetry(checkKey);
       }
     } catch (error) {
@@ -333,11 +336,17 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   }
 
   private scheduleCOROSBindingStateAutomaticStaleRetry(checkKey: string, rawRetryAt: unknown): void {
-    if (this.corosBindingStateAutomaticStaleRetryKey === checkKey) return;
+    const retryAt = Number(rawRetryAt);
+
+    if (this.corosBindingStateAutomaticStaleRetryKey === checkKey) {
+      if (this.inPanel && Number.isFinite(retryAt)) this.setCOROSBindingStateRetryCooldown(retryAt);
+
+      return;
+    }
+
     this.clearCOROSBindingStateAutomaticStaleRetry();
     this.corosBindingStateAutomaticStaleRetryKey = checkKey;
 
-    const retryAt = Number(rawRetryAt);
     const delayMs = Number.isFinite(retryAt) && retryAt > 0
       ? Math.max(0, retryAt - Date.now())
       : COROS_BINDING_STATE_STALE_RETRY_FALLBACK_MS;

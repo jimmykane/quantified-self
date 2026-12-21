@@ -26,21 +26,23 @@
   [class.service-container--advanced]="showAdvancedTools"
   [class.service-container--tools-only]="!showConnectionSummary">
   @if (showConnectionSummary) {
+  @let checkState = inPanel ? directoryCheckState : null;
+  @let needsAttention = isDisconnectPending || isReconnectRequired || checkState === 'unavailable';
   <app-service-connection-status
     serviceLabel="COROS"
     providerIcon="coros"
     [proOffer]="proOffer"
     [automaticImports]="hasProAccess"
     [description]="connectionDescription"
-    [connected]="isConnectedToService()"
-    [loading]="isLoading"
+    [connected]="isConnectedToService() && !checkState"
+    [loading]="isLoading || checkState === 'checking'"
     [compact]="!showAdvancedTools"
     [locked]="!canConnectServiceWithCurrentAccess && !isConnectedToService()"
     [proRequired]="!canConnectServiceWithCurrentAccess && !isConnectedToService()"
     [showDetails]="isConnectedToService() || isReconnectRequired || isDisconnectPending"
-    [statusLabelOverride]="isDisconnectManualReviewRequired ? 'Reconnect needed' : isDisconnectPending ? 'Disconnect pending' : isReconnectRequired ? 'Reconnect required' : null"
-    [statusIconOverride]="isDisconnectPending || isReconnectRequired ? 'sync_problem' : null"
-    [statusTone]="isDisconnectPending || isReconnectRequired ? 'attention' : 'default'">
+    [statusLabelOverride]="isDisconnectManualReviewRequired ? 'Reconnect needed' : isDisconnectPending ? 'Disconnect pending' : isReconnectRequired ? 'Reconnect required' : checkState === 'unavailable' ? 'Status unavailable' : null"
+    [statusIconOverride]="needsAttention ? 'sync_problem' : null"
+    [statusTone]="needsAttention ? 'attention' : 'default'">
     <div connection-body class="connection-details">
     @if (isDisconnectPending) {
     <div class="reconnect-required-banner" [attr.role]="isDisconnectManualReviewRequired ? 'alert' : 'status'">
@@ -70,8 +72,8 @@
           <div class="connected-account-title">{{ getCorosOpenId(activeCorosServiceToken!) }}</div>
           @let connectedSince = activeCorosServiceToken!.connectedAtMs || activeCorosServiceToken!.dateCreated;
           <div class="connected-account-line">
-            {{ inPanel && isReconnectRequired ? 'Previous account' : 'Active account' }}
-            @if (!inPanel || connectedSince) { · Connected: {{ connectedSince | date:'short' }} }
+            {{ inPanel && isReconnectRequired ? 'Previous account' : checkState ? 'Saved account' : 'Active account' }}
+            @if (!inPanel || (!checkState && connectedSince)) { · Connected: {{ connectedSince | date:'short' }} }
           </div>
         </div>
       </div>
@@ -84,12 +86,12 @@
       }
     </div>
     }
-    @if (isCheckingCOROSBindingState) {
+    @if (!inPanel && isCheckingCOROSBindingState) {
     <div class="coros-binding-check" role="status">
       <mat-spinner diameter="18"></mat-spinner>
       <span>Checking the COROS connection…</span>
     </div>
-    } @else if (corosBindingStateCheckError && isConnectedToService() && !isReconnectRequired && !isDisconnectPending) {
+    } @else if ((corosBindingStateCheckError || checkState === 'unavailable') && isConnectedToService() && !isReconnectRequired && !isDisconnectPending) {
     <div class="coros-binding-check coros-binding-check--error" role="status">
       <mat-icon>cloud_off</mat-icon>
       <span>Could not verify the COROS connection.</span>
@@ -101,7 +103,7 @@
     </div>
 
     <div connection-actions class="tool-actions connection-history-actions">
-      @if (isConnectedToService() && hasActiveSyncRoutesUsingService) {
+      @if (!checkState && isConnectedToService() && hasActiveSyncRoutesUsingService) {
       <div class="active-sync-usage">
         <mat-icon aria-hidden="true">sync_alt</mat-icon>
         <span>{{ activeSyncRouteUsageLabel }}</span>

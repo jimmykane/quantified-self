@@ -684,17 +684,101 @@ describe('ServicesCorosComponent', () => {
         }
     });
 
-    it('keeps the directory unverified across metadata changes until a binding retry succeeds', async () => {
+    async function openDirectoryAccount() {
         const metadata = new Subject<AppUserServiceMetaInterface>();
         mockUserService.getUserMetaForService.mockReturnValue(metadata);
-        mockUserService.checkCurrentUserCOROSBindingState.mockRejectedValueOnce(new Error('temporarily unavailable'));
         const status = vi.fn();
         component.directoryStatusChange.subscribe(status);
+        component.inPanel = true;
         component.user = new User('user-1');
         await component.ngOnChanges();
         const account = { connectionState: 'connected' as const, connectionAccounts: [{ providerUserId: 'coros-user' }] };
         metadata.next(account);
         await Promise.resolve();
+
+        return { status, metadata, account };
+    }
+
+    it('keeps the directory checking throughout the stale interval until COROS confirms the binding', async () => {
+        vi.useFakeTimers();
+
+        try {
+            mockUserService.checkCurrentUserCOROSBindingState
+                .mockResolvedValueOnce({ status: 'stale', bound: null, retryAt: Date.now() + 15_000 })
+                .mockResolvedValueOnce({ status: 'bound', bound: true });
+            const { status, metadata, account } = await openDirectoryAccount();
+            expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+
+            await vi.advanceTimersByTimeAsync(14_999);
+            metadata.next({ ...account, providerUserId: 'coros-user' });
+            fixture.detectChanges();
+            expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+            expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+            expect(fixture.nativeElement.querySelector('.service-connection-status__state').textContent).toContain('Checking');
+            expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(1);
+            expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(2);
+            expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps COROS unavailable after a second stale result until a manual retry succeeds', async () => {
+        vi.useFakeTimers();
+
+        try {
+            mockUserService.checkCurrentUserCOROSBindingState
+                .mockResolvedValueOnce({ status: 'stale', bound: null, retryAt: Date.now() + 15_000 })
+                .mockResolvedValueOnce({ status: 'stale', bound: null, retryAt: Date.now() + 30_000 })
+                .mockResolvedValueOnce({ status: 'bound', bound: true });
+            const { status, metadata, account } = await openDirectoryAccount();
+            await vi.advanceTimersByTimeAsync(15_000);
+            expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
+            metadata.next({ ...account, providerUserId: 'coros-user' });
+            fixture.detectChanges();
+            const retry = fixture.nativeElement.querySelector('.coros-binding-check--error button');
+            expect(retry.disabled).toBe(true);
+            expect(fixture.nativeElement.querySelector('.service-connection-status__state').textContent).toContain('unavailable');
+
+            await vi.advanceTimersByTimeAsync(15_000);
+            fixture.detectChanges();
+            expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(2);
+            expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
+            expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+            expect(retry.disabled).toBe(false);
+            retry.click();
+            expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+            await Promise.resolve();
+            expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not publish a connected account between an unbound retry and the reconnect metadata', async () => {
+        vi.useFakeTimers();
+
+        try {
+            mockUserService.checkCurrentUserCOROSBindingState
+                .mockResolvedValueOnce({ status: 'stale', bound: null })
+                .mockResolvedValueOnce({ status: 'unbound', bound: false });
+            const { status, metadata, account } = await openDirectoryAccount();
+            await vi.advanceTimersByTimeAsync(15_000);
+            expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(2);
+            expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+
+            metadata.next({ ...account, connectionState: 'reconnect_required' });
+            expect(status).toHaveBeenLastCalledWith({ state: 'reconnect' });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps the directory unverified across metadata changes until a binding retry succeeds', async () => {
+        mockUserService.checkCurrentUserCOROSBindingState.mockRejectedValueOnce(new Error('temporarily unavailable'));
+        const { status, metadata, account } = await openDirectoryAccount();
         expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
 
         metadata.next({ ...account, providerUserId: 'coros-user' });
