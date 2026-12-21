@@ -189,11 +189,19 @@ export class AppRemoteConfigService {
             const hasQueryParam = this.windowService.windowRef.location.search.includes('bypass_maintenance=true');
 
             if (hasQueryParam) {
-                this.storage.setItem(STORAGE_KEY, 'true');
+                try {
+                    this.storage.setItem(STORAGE_KEY, 'true');
+                } catch { /* The URL preference still applies to this visit. */ }
+
                 return true;
             }
         }
 
-        return this.storage.getItem(STORAGE_KEY) === 'true';
+        try {
+            return this.storage.getItem(STORAGE_KEY) === 'true';
+        } catch {
+            // An unreadable preference must leave maintenance mode in effect.
+            return false;
+        }
     }
 }

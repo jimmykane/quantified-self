@@ -1,4 +1,12 @@
-const theme = localStorage.getItem('appTheme');
+function readStartupPreference(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+const theme = readStartupPreference('appTheme');
 const followsSystem = !theme || theme === 'System';
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 const shouldUseDarkTheme = theme === 'Dark' || (followsSystem && prefersDark);
@@ -10,4 +18,19 @@ if (location.origin === 'https://localhost' && /Android/i.test(navigator.userAge
   document.body.classList.add('qs-android-app');
   window.qsBootMark = new Image();
   window.qsBootMark.src = 'assets/logos/app/logo-mark.png';
+} else if (location.pathname === '/' && !location.search && !location.hash
+  && readStartupPreference('qsReturningUser') === '1') {
+  // Keep the prerendered DOM intact. The hint only covers the page while the existing redirect resolves.
+  const screen = document.createElement('div');
+  screen.id = 'qs-home-startup';
+  screen.className = 'qs-app-boot-screen qs-app-boot-screen--pending';
+  screen.setAttribute('role', 'status');
+  screen.setAttribute('aria-label', 'Loading Quantified Self');
+  const brand = document.createElement('span');
+  brand.className = 'qs-app-boot-brand';
+  brand.textContent = 'Quantified Self';
+  screen.append(brand);
+  document.body.append(screen);
+  // The public page must also become visible if Angular never starts.
+  setTimeout(() => screen.remove(), 3000);
 }

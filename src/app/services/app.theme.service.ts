@@ -5,6 +5,7 @@ import { AppThemes, User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { AppUserService } from './app.user.service';
 import { AppAuthService } from '../authentication/app.auth.service';
+import { readStoredThemePreference, storeThemePreference } from './storage/theme-preference.storage';
 import { isAndroidWebView, updateAndroidNightMode, updateAndroidWindowAppearance } from '../helpers/android-webview.helper';
 import {
   AppThemePreference,
@@ -19,7 +20,6 @@ type ThemeChangeOrigin = MouseEvent | HTMLElement | { x: number; y: number } | n
 })
 export class AppThemeService implements OnDestroy {
 
-  private readonly LOCAL_STORAGE_KEY = 'appTheme';
   private readonly MEDIA_QUERY = '(prefers-color-scheme: dark)';
 
   private appThemeSubject: BehaviorSubject<AppThemes> = new BehaviorSubject<AppThemes>(AppThemes.Normal);
@@ -67,7 +67,7 @@ export class AppThemeService implements OnDestroy {
         return;
       }
 
-      if (!this.hasExplicitUserThemePreference(user) && this.getThemePreferenceFromStorage()) {
+      if (!this.hasExplicitUserThemePreference(user) && readStoredThemePreference()) {
         return;
       }
 
@@ -76,7 +76,8 @@ export class AppThemeService implements OnDestroy {
   }
 
   private initializeTheme() {
-    const storedPreference = this.getThemePreferenceFromStorage();
+    const storedPreference = readStoredThemePreference();
+
     if (storedPreference) {
       this.applyThemePreference(storedPreference, false, true);
       return;
@@ -140,7 +141,7 @@ export class AppThemeService implements OnDestroy {
     }
 
     if (saveToStorage) {
-      localStorage.setItem(this.LOCAL_STORAGE_KEY, themePreference);
+      storeThemePreference(themePreference);
     }
 
     if (this.androidNightMode !== themePreference && isAndroidWebView(window)) {
@@ -230,7 +231,7 @@ export class AppThemeService implements OnDestroy {
     // Ensure explicit user selections are persisted even when already on the same state.
     if (!preferenceChanged
       && !themeChanged
-      && this.getThemePreferenceFromStorage() === themePreference) {
+      && readStoredThemePreference() === themePreference) {
       return;
     }
 
@@ -275,19 +276,6 @@ export class AppThemeService implements OnDestroy {
       x: window.innerWidth / 2,
       y: window.innerHeight / 2,
     };
-  }
-
-  private getThemePreferenceFromStorage(): AppThemePreference | null {
-    const item = localStorage.getItem(this.LOCAL_STORAGE_KEY);
-    if (!item) {
-      return null;
-    }
-
-    if (isAppThemePreference(item)) {
-      return item;
-    }
-
-    return null;
   }
 
   ngOnDestroy(): void {

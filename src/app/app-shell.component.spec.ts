@@ -9,6 +9,9 @@ import { AppAuthService } from './authentication/app.auth.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
 import { AppUserService } from './services/app.user.service';
 import { AppRemoteConfigService } from './services/app.remote-config.service';
+import { RemoteConfig } from './firebase/remote-config';
+import { APP_STORAGE_PROVIDER } from './services/storage/app.storage.token';
+import * as remoteConfig from 'firebase/remote-config';
 import { AppAnalyticsService } from './services/app.analytics.service';
 import { SeoService } from './services/seo.service';
 import { AppIconService } from './services/app.icon.service';
@@ -65,8 +68,8 @@ describe('AppShellComponent', () => {
     };
 
     const mockAppAuthService = {
-        user$: of(null),
-        authState$: of(null),
+        user$: of<{ uid: string } | null>(null),
+        authState$: new Subject<{ uid: string } | null>(),
     };
 
     const mockRouter = {
@@ -140,7 +143,11 @@ describe('AppShellComponent', () => {
         return () => resumeIdle();
     };
 
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        localStorage.removeItem('qsReturningUser');
+        document.getElementById('qs-home-startup')?.remove();
+    });
 
     beforeEach(async () => {
         navigationLifecycle.created.mockClear();
@@ -151,6 +158,7 @@ describe('AppShellComponent', () => {
         mockRouter.lastSuccessfulNavigation = {};
         mockThemeService.themeChange$ = new Subject();
         mockAppAuthService.user$ = of(null);
+        mockAppAuthService.authState$ = new Subject();
         mockAppSideNavService.closeIfOpen.mockReset();
         mockHapticsService.selection.mockClear();
         mockLocaleService.reconcileAccountPreference.mockReset();
@@ -487,7 +495,7 @@ describe('AppShellComponent', () => {
     it('keeps public content visible when authentication is pending', async () => {
         vi.useFakeTimers();
         const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
-        mockAppAuthService.user$ = new Subject().asObservable();
+        mockAppAuthService.user$ = new Subject<{ uid: string } | null>().asObservable();
         const publicFixture = TestBed.createComponent(AppShellComponent);
         publicFixture.detectChanges();
         try {
@@ -496,6 +504,107 @@ describe('AppShellComponent', () => {
             expect(publicFixture.componentInstance.showInitialLoader).toBe(false);
             expect(report).not.toHaveBeenCalled();
         } finally { publicFixture.destroy(); vi.useRealTimers(); }
+    });
+
+    function startReturningVisit() {
+        localStorage.setItem('qsReturningUser', '1');
+        const screen = document.createElement('div');
+        screen.id = 'qs-home-startup';
+        document.body.append(screen);
+        const users = new Subject<{ uid: string } | null>();
+        mockAppAuthService.user$ = users.asObservable();
+        renderShellFixture();
+
+        return { users, screen };
+    }
+
+    it('holds the returning visit through home navigation and profile loading until Dashboard opens', () => {
+        const { users, screen } = startReturningVisit();
+        mockRouter.events.next(new NavigationEnd(1, '/', '/'));
+        expect(screen.isConnected).toBe(true);
+        expect(component.showInitialLoader).toBe(false);
+        users.next({ uid: 'synthetic' });
+        mockRouter.events.next(new NavigationStart(2, '/dashboard'));
+        expect(screen.isConnected).toBe(true);
+        mockRouter.url = '/dashboard';
+        mockRouter.events.next(new NavigationEnd(2, '/dashboard', '/dashboard'));
+        expect(screen.isConnected).toBe(false);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('sets only a visual hint after a confirmed user and removes it on sign-out', () => {
+        const users = new Subject<{ uid: string } | null>();
+        mockAppAuthService.user$ = users.asObservable();
+        renderShellFixture();
+        mockAppAuthService.authState$.next({ uid: 'synthetic' });
+        expect(localStorage.getItem('qsReturningUser')).toBeNull();
+        users.next({ uid: 'synthetic' });
+        expect(localStorage.getItem('qsReturningUser')).toBe('1');
+        expect(document.getElementById('qs-home-startup')).toBeNull();
+        mockAppAuthService.authState$.next(null);
+        users.next(null);
+        expect(localStorage.getItem('qsReturningUser')).toBeNull();
+    });
+
+    it('reveals home on a failed profile read but keeps the hint until Firebase confirms sign-out', () => {
+        const { users, screen } = startReturningVisit();
+        mockAppAuthService.authState$.next({ uid: 'synthetic' });
+        users.next(null);
+        expect(screen.isConnected).toBe(false);
+        expect(localStorage.getItem('qsReturningUser')).toBe('1');
+
+        // The profile stream deduplicates consecutive null results.
+        mockAppAuthService.authState$.next(null);
+        expect(localStorage.getItem('qsReturningUser')).toBeNull();
+    });
+
+    it('clears a stale hint and immediately reveals home when the session has expired', () => {
+        const { screen } = startReturningVisit();
+        mockAppAuthService.authState$.next(null);
+        expect(localStorage.getItem('qsReturningUser')).toBeNull();
+        expect(screen.isConnected).toBe(false);
+    });
+
+    it.each(['error', 'complete', 'navigation error', 'destroy'])('reveals home on %s', outcome => {
+        const { users, screen } = startReturningVisit();
+
+        switch (outcome) {
+            case 'error': users.error(new Error('Unavailable')); break;
+            case 'complete': users.complete(); break;
+            case 'navigation error': mockRouter.events.next(new NavigationError(2, '/dashboard', new Error('Failed'))); break;
+            case 'destroy': fixture.destroy(); break;
+        }
+
+        expect(screen.isConnected).toBe(false);
+        expect(component.startupStalled()).toBe(false);
+    });
+
+    it('keeps session and visibility updates working when hint writes are blocked', () => {
+        const { users, screen } = startReturningVisit();
+        const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Blocked'); });
+        const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('Blocked'); });
+
+        try {
+            mockAppAuthService.authState$.next({ uid: 'synthetic' });
+            users.next({ uid: 'synthetic' });
+            expect(component.authState).toBe(true);
+            expect(set).toHaveBeenCalledWith('qsReturningUser', '1');
+            mockAppAuthService.authState$.next(null);
+            users.next(null);
+            expect(remove).toHaveBeenCalledWith('qsReturningUser');
+            expect(component.authState).toBe(false);
+            expect(screen.isConnected).toBe(false);
+        } finally { set.mockRestore(); remove.mockRestore(); }
+    });
+
+    it('does not save a web startup hint in the packaged Android app', () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
+        try {
+            mockAppAuthService.user$ = of({ uid: 'synthetic' });
+            renderShellFixture();
+            expect(localStorage.getItem('qsReturningUser')).toBeNull();
+        } finally { platform.mockRestore(); }
     });
 
     it.each(['error', 'complete'])('shows startup recovery when the user stream ends with %s before emitting', end => {
@@ -961,6 +1070,45 @@ describe('AppShellComponent', () => {
 
             fixture.detectChanges();
             expect(fixture.nativeElement.querySelector('app-preferences-setup'), route).toBeNull();
+        }
+    });
+
+    it('renders home during maintenance when the browser denies storage reads', async () => {
+        const fetch = vi.spyOn(remoteConfig, 'fetchAndActivate').mockResolvedValue(true);
+
+        const readConfig = vi.spyOn(remoteConfig, 'getString').mockImplementation((_config, key) =>
+            key === 'dev_enabled' ? 'true' : '');
+
+        const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new DOMException('Denied', 'SecurityError');
+        });
+
+        try {
+            TestBed.configureTestingModule({
+                providers: [
+                    AppRemoteConfigService,
+                    { provide: RemoteConfig, useValue: { settings: {} } },
+                    APP_STORAGE_PROVIDER,
+                ],
+            });
+            const config = TestBed.inject(AppRemoteConfigService);
+            await vi.waitFor(() => expect(config.configLoaded()).toBe(true));
+            renderShellFixture();
+            expect(read).toHaveBeenCalledWith('bypass_maintenance');
+            expect(fixture.nativeElement.querySelector('router-outlet')).not.toBeNull();
+            expect(fixture.nativeElement.querySelector('app-maintenance')).toBeNull();
+
+            syncRoute('/#home-plans');
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('router-outlet')).not.toBeNull();
+
+            syncRoute('/dashboard');
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('app-maintenance')).not.toBeNull();
+        } finally {
+            read.mockRestore();
+            readConfig.mockRestore();
+            fetch.mockRestore();
         }
     });
 
