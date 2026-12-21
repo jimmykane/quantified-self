@@ -1,7 +1,8 @@
 import { isUtf8 } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -70,21 +71,24 @@ function adoptionBase(base) {
 }
 
 // Git returns NUL-delimited paths, with the original and new names for renames.
-function selectFiles(base) {
-  const full = ['developers', 'tools/developers.test.mjs'];
+function selectFiles(base, tree) {
+  const full = tree ? [] : ['developers', 'tools/developers.test.mjs'];
   const files = new Set(full);
   const modified = new Map();
 
   function add(file, original) {
-    if (file.startsWith('developers/') || full.includes(file) || !isSourceFile(file)) return;
+    if (tree ? !script.test(file) : file.startsWith('developers/') || full.includes(file) || !isSourceFile(file)) return;
 
     files.add(file);
 
-    if (original && script.test(original)) modified.set(file, original);
+    if (original && script.test(original) && !file.startsWith('developers/') && file !== 'tools/developers.test.mjs') {
+      modified.set(file, original);
+    }
   }
 
-  const paths = gitPaths('diff', '--name-status', '-z', '--find-renames', '--diff-filter=AMRT', base, '--');
-  const untracked = gitPaths('ls-files', '--others', '--exclude-standard', '-z');
+  const revisions = tree ? [base, tree] : [base];
+  const paths = gitPaths('diff', '--name-status', '-z', '--find-renames', '--diff-filter=AMRT', ...revisions, '--');
+  const untracked = tree ? [] : gitPaths('ls-files', '--others', '--exclude-standard', '-z');
 
   for (let i = 0; i < paths.length;) {
     const status = paths[i++];
@@ -101,9 +105,11 @@ function selectFiles(base) {
 }
 
 // Only compute hunks for existing files that actually have findings.
-function changedLines(base, file, original) {
+function changedLines(base, file, original, tree) {
+  const revisions = tree ? [base, tree] : [base];
+
   const diff = git('diff', '--find-renames', '--no-ext-diff', '--no-textconv', '--no-color',
-    '--unified=0', '--inter-hunk-context=0', base, '--', original, file);
+    '--unified=0', '--inter-hunk-context=0', ...revisions, '--', original, file);
 
   const ranges = [];
   const spacingRanges = [];
@@ -124,7 +130,7 @@ function changedLines(base, file, original) {
   return { ranges, spacingRanges };
 }
 
-function relevantDiagnostics(diagnostics, base, modified) {
+function relevantDiagnostics(diagnostics, base, modified, tree, cwd = '.') {
   const changes = new Map();
 
   return diagnostics.filter(({ code, filename, labels }) => {
@@ -132,8 +138,8 @@ function relevantDiagnostics(diagnostics, base, modified) {
 
     if (!changes.has(filename)) {
       changes.set(filename, {
-        ...changedLines(base, filename, modified.get(filename)),
-        source: readFileSync(filename),
+        ...changedLines(base, filename, modified.get(filename), tree),
+        source: readFileSync(join(cwd, filename)),
       });
     }
 
@@ -179,9 +185,11 @@ function auditFiles() {
     !trackedIgnored.has(file) && hasRealParent(file) && isSourceFile(file));
 }
 
-function runLint(files) {
-  return spawnSync(process.execPath, [...lintArgs(), '--format=json', '--', ...files], {
-    encoding: 'utf8', maxBuffer,
+function runLint(files, cwd) {
+  const options = cwd ? ['--no-error-on-unmatched-pattern'] : [];
+
+  return spawnSync(process.execPath, [...lintArgs(), '--format=json', ...options, '--', ...files], {
+    cwd, encoding: 'utf8', maxBuffer,
   });
 }
 
@@ -314,10 +322,84 @@ function fullAudit() {
   process.exitCode = report.toolErrors.length || report.parserErrors.length ? 2 : Number(report.lintFindings > 0);
 }
 
+function checkChanges(base, files, modified, tree, cwd) {
+  const result = runLint(files, cwd);
+
+  if (result.error) throw result.error;
+
+  if (result.stderr) process.stderr.write(result.stderr);
+
+  const report = JSON.parse(result.stdout);
+
+  if (result.status !== 0 && (result.status !== 1 || !report.diagnostics.length)) {
+    throw new Error(`Oxlint failed (status ${result.status}).`);
+  }
+
+  const errors = relevantDiagnostics(report.diagnostics, base, modified, tree, cwd);
+
+  for (const { filename, labels, code, message } of errors) {
+    const span = labels?.[0]?.span;
+    console.error(`${filename}:${span?.line ?? 1}:${span?.column ?? 1}  ${code ?? 'Oxlint'}  ${message}`);
+  }
+
+  console.log(`Anti-slop checked ${report.number_of_files} ${tree ? 'staged ' : ''}files against ${base.slice(0, 10)} and found ${errors.length} errors.`);
+
+  if (errors.length) process.exitCode = 1;
+}
+
+function checkStaged() {
+  const base = git('rev-parse', 'HEAD').trim();
+  const tree = git('write-tree').trim();
+  const { files, modified } = selectFiles(base, tree);
+
+  if (!files.size) return;
+
+  const cwd = mkdtempSync(join(tmpdir(), 'qs-lint-staged-'));
+
+  try {
+    // Read the immutable index tree, including the lint policy, without modifying the checkout.
+    const entries = gitPaths('ls-tree', '-r', '-z', tree, '--', config, '.agent/skills/install-anti-slop/assets', ...files);
+
+    for (const entry of entries) {
+      const tab = entry.indexOf('\t');
+      const [mode, , blob] = entry.slice(0, tab).split(' ');
+      const file = entry.slice(tab + 1);
+
+      if (mode !== '100644' && mode !== '100755') continue;
+
+      const target = join(cwd, file);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, gitOutput('cat-file', 'blob', blob));
+    }
+
+    const staged = [...files].filter(file => isSourceFile(join(cwd, file)));
+
+    if (!staged.length) return;
+
+    const modules = resolve(dirname(fileURLToPath(import.meta.resolve('oxlint/package.json'))), '..');
+    symlinkSync(modules, join(cwd, 'node_modules'), 'dir');
+    checkChanges(base, staged, modified, tree, cwd);
+
+    if (git('write-tree').trim() !== tree) throw new Error('The index changed during staged anti-slop lint. Retry the commit.');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
 function main() {
   const { values } = parseArgs({
-    options: { base: { type: 'string' }, debug: { type: 'string' }, 'full-audit': { type: 'boolean' } },
+    options: { base: { type: 'string' }, debug: { type: 'string' }, 'full-audit': { type: 'boolean' }, staged: { type: 'boolean' } },
   });
+
+  if (values.staged) {
+    if (values.base !== undefined || values.debug !== undefined || values['full-audit']) {
+      throw new Error('--staged cannot be combined with --base, --debug or --full-audit.');
+    }
+
+    checkStaged();
+
+    return;
+  }
 
   if (values['full-audit']) {
     if (values.base !== undefined || values.debug !== undefined) {
@@ -339,28 +421,7 @@ function main() {
     return;
   }
 
-  const result = runLint(files);
-
-  if (result.error) throw result.error;
-
-  if (result.stderr) process.stderr.write(result.stderr);
-
-  const report = JSON.parse(result.stdout);
-
-  if (result.status !== 0 && (result.status !== 1 || !report.diagnostics.length)) {
-    throw new Error(`Oxlint failed (status ${result.status}).`);
-  }
-
-  const errors = relevantDiagnostics(report.diagnostics, base, modified);
-
-  for (const { filename, labels, code, message } of errors) {
-    const span = labels?.[0]?.span;
-    console.error(`${filename}:${span?.line ?? 1}:${span?.column ?? 1}  ${code ?? 'Oxlint'}  ${message}`);
-  }
-
-  console.log(`Anti-slop checked ${report.number_of_files} files against ${base.slice(0, 10)} and found ${errors.length} errors.`);
-
-  if (errors.length) process.exitCode = 1;
+  checkChanges(base, files, modified);
 }
 
 try {
