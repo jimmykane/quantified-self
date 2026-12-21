@@ -1141,9 +1141,8 @@ describe('ServicesCorosComponent', () => {
             const routeId = ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_SuuntoApp;
             const route = { enabled: true };
 
-            component.user = new User('user-1');
-            Object.assign(component.user.settings, {
-                serviceSyncSettings: { activitySyncRoutes: { [routeId]: route } },
+            component.user = Object.assign(new User('user-1'), {
+                settings: { serviceSyncSettings: { activitySyncRoutes: { [routeId]: route } } },
             });
             component.inPanel = true;
             component.showOnlyActiveProviderTool = true;
