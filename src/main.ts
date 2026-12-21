@@ -9,6 +9,7 @@ import * as Sentry from '@sentry/angular';
 import { registerAppLocale } from './app/shared/adapters/date-locale.config';
 import { redirectFromFirebaseHostingAlias } from './app/shared/adapters/firebase-hosting-redirect';
 import { SYSTEM_THEME_PREFERENCE } from './app/models/app-theme-preference.type';
+import { readStoredThemePreference } from './app/services/storage/theme-preference.storage';
 import { appCheckBeforeBreadcrumb } from './app/helpers/app-check-console-diagnostics.helper';
 import { appCheckBeforeSend } from './app/helpers/app-check-sentry-filter.helper';
 import { scrubSentryOAuthEvent } from './app/helpers/sentry-oauth-url.helper';
@@ -56,7 +57,7 @@ if (!handleAndroidProviderBrowserReturn() && !redirectFromFirebaseHostingAlias(e
   }
 
   // Set the theme before app is running
-  const storedThemePreference = localStorage.getItem('appTheme');
+  const storedThemePreference = readStoredThemePreference();
   const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   const followsSystem = !storedThemePreference || storedThemePreference === SYSTEM_THEME_PREFERENCE;
   const shouldUseDarkTheme = storedThemePreference === AppThemes.Dark || (followsSystem && systemPrefersDark);

@@ -243,8 +243,13 @@ describe('AppRemoteConfigService', () => {
             expect(service.maintenanceMessage()).toBe('Cached maintenance');
         });
 
-        it('should bypass maintenance mode with query parameter', async () => {
+        it.each(['allowed', 'blocked'])('honors the maintenance query parameter with %s storage writes', async writes => {
             mockWindow.location.search = '?bypass_maintenance=true';
+
+            if (writes === 'blocked') {
+                mockStorage.setItem.mockImplementation(() => { throw new DOMException('Denied', 'SecurityError'); });
+            }
+
             vi.mocked(getString).mockImplementation((_rc, key) => {
                 if (key === 'dev_enabled') return 'true';
                 if (key === 'dev_message') return 'Maintenance';
@@ -266,6 +271,7 @@ describe('AppRemoteConfigService', () => {
             await new Promise(resolve => setTimeout(resolve, 50));
 
             expect(service.maintenanceMode()).toBe(false);
+            expect(mockStorage.setItem).toHaveBeenCalledWith('bypass_maintenance', 'true');
         });
 
         it('should bypass maintenance mode with localStorage flag', async () => {

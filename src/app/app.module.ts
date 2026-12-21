@@ -49,8 +49,7 @@ import { AppRemoteConfigService } from './services/app.remote-config.service';
 import { FirebaseAnalyticsTrackingService } from './services/firebase-analytics-tracking.service';
 
 import { MAT_DATE_LOCALE_PROVIDER, getAppLocale } from './shared/adapters/date-locale.config';
-import { APP_STORAGE } from './services/storage/app.storage.token';
-import { MemoryStorage } from './services/storage/memory.storage';
+import { APP_STORAGE_PROVIDER } from './services/storage/app.storage.token';
 import { shouldProvideClientHydrationForRuntime } from './shared/public-startup-route';
 import { initializeProductionAnalytics } from './helpers/analytics-runtime.helper';
 
@@ -202,16 +201,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     { provide: MAT_BOTTOM_SHEET_DEFAULT_OPTIONS, useValue: { autoFocus: 'dialog', panelClass: 'qs-bottom-sheet-container' } },
     MAT_DATE_LOCALE_PROVIDER,
     { provide: LOCALE_ID, useFactory: getAppLocale },
-    {
-      provide: APP_STORAGE,
-      useFactory: () => {
-        if (isPlatformBrowser(inject(PLATFORM_ID)) && typeof localStorage !== 'undefined') {
-          return localStorage;
-        }
-
-        return new MemoryStorage();
-      }
-    },
+    APP_STORAGE_PROVIDER,
     provideAppInitializer(() => {
       if (isolatedEmulators || isAndroidBeta || !isPlatformBrowser(inject(PLATFORM_ID))) {
         return;
