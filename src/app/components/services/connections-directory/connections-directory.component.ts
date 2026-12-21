@@ -95,7 +95,12 @@ export class ConnectionsDirectoryComponent {
     if (!section || !option.serviceName) return [];
     const { state, account } = this.statuses()[section] ?? { state: 'checking' };
     const connected = state === 'connected';
-    const item = connected && this.pro() ? this.imports().find(entry => entry.serviceName === option.serviceName) : undefined;
+    const latest = this.pro() ? this.imports().find(entry => entry.serviceName === option.serviceName) : undefined;
+
+    const retainedFailure = state === 'reconnect' && latest?.kind === 'attention'
+      && latest.steps.some(step => step.status === 'failed');
+
+    const item = connected || retainedFailure ? latest : undefined;
     const historyIssue = item?.kind === 'attention' || item?.kind === 'unavailable';
     const attention = historyIssue || state === 'reconnect' || state === 'review' || state === 'unavailable';
     const paths = syncPaths(this.flow(), section);

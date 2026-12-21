@@ -1,4 +1,5 @@
-import { Component, Input, OnChanges, OnDestroy, output } from '@angular/core';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
+import { Component, inject, Input, OnChanges, OnDestroy, output } from '@angular/core';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { Subscription, combineLatest, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -36,6 +37,7 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
   public destinationDisconnectPending = false;
   public isSaving = false;
 
+  private readonly directory = inject(ConnectionsDirectoryState, { optional: true });
   private destinationConnectionSubscription: Subscription | null = null;
 
   constructor(
@@ -72,8 +74,17 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
       && this.user?.settings?.serviceSyncSettings?.activitySyncRoutes?.[this.routeId]?.enabled === true;
   }
 
+  get corosBlocker() {
+    if (!this.inPanel || this.destinationServiceName !== ServiceNames.COROSAPI) return null;
+
+    const state = this.directory?.statuses().coros?.state ?? 'checking';
+
+    return state === 'connected' ? null : state;
+  }
+
   get canUseRoute(): boolean {
-    return this.sourceConnected
+    return !this.corosBlocker
+      && this.sourceConnected
       && !this.sourceReconnectRequired
       && this.destinationConnected
       && !this.destinationReconnectRequired

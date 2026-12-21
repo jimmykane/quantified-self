@@ -38,6 +38,7 @@ import {
   type ProviderDataFlowToolId,
   type ProviderServiceSectionId,
 } from '../shared/provider-data-flow-matrix/provider-data-flow-matrix.helper';
+import { ConnectionsDirectoryState } from './connections-directory/connections-directory-state';
 import type { DirectoryStatus, ServiceSectionId, ServiceSectionOption } from './connections-directory/connections-directory.component';
 
 type ServiceToolId = 'account' | 'history' | 'uploads' | 'historical-send' | 'send-activities' | ProviderDataFlowToolId;
@@ -137,6 +138,7 @@ function buildAutomaticSyncSummaryBySection(
 
 @Component({
   selector: 'app-services',
+  providers: [ConnectionsDirectoryState],
   templateUrl: './services.component.html',
   styleUrls: ['./services.component.scss'],
   standalone: false
@@ -363,7 +365,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   public panelOpen = false;
   public showAccountRecovery = false;
   private panelOpener: HTMLElement | null = null;
-  public directoryStatuses: Partial<Record<ProviderServiceSectionId, DirectoryStatus>> = {};
+  readonly directoryStatuses = inject(ConnectionsDirectoryState).statuses;
   public flowCaption = 'Manage activity and route delivery';
   private garminRouteDeliveryReady = false;
 
@@ -904,7 +906,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
   public updateDirectoryStatus(section: ProviderServiceSectionId, status: DirectoryStatus): void {
     if (this.isSyncSetup) return;
-    this.directoryStatuses = { ...this.directoryStatuses, [section]: status };
+    this.directoryStatuses.update(statuses => ({ ...statuses, [section]: status }));
     this.setServiceConnectionState(section, status.state === 'connected');
   }
 
@@ -924,7 +926,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.requestedHistoryProvider = null;
       this.historyDetailsRender?.destroy();
       this.serviceToolsDialogRef?.close();
-      this.directoryStatuses = {};
+      this.directoryStatuses.set({});
       this.garminRouteDeliveryReady = false;
       this.settingsOpener = null;
       this.reviewedTool = null;

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -37,6 +38,7 @@ describe('ActivitySyncRouteControlComponent', () => {
     await TestBed.configureTestingModule({
       declarations: [ActivitySyncRouteControlComponent],
       providers: [
+        ConnectionsDirectoryState,
         { provide: AppUserService, useValue: userService },
         { provide: AppAnalyticsService, useValue: analyticsService },
         { provide: LoggerService, useValue: { error: vi.fn() } },
@@ -71,6 +73,47 @@ describe('ActivitySyncRouteControlComponent', () => {
     component.destinationServiceName = ServiceNames.WahooAPI;
     component.sourceConnected = true;
     component.ngOnChanges();
+  });
+
+  it('requires live COROS verification through a stale retry, but still allows turning sync off', async () => {
+    const directory = TestBed.inject(ConnectionsDirectoryState);
+    const route = { enabled: false };
+    Object.assign(component.user!.settings!.serviceSyncSettings!, {
+      activitySyncRoutes: { [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI]: route },
+    });
+    component.destinationServiceName = ServiceNames.COROSAPI;
+    component.inPanel = true;
+    component.ngOnChanges();
+    expect(component.destinationConnected).toBe(true);
+    expect(component.canUseRoute).toBe(false);
+
+    for (const state of ['checking', 'unavailable', 'reconnect', 'checking'] as const) {
+      directory.statuses.set({ coros: { state } });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('mat-slide-toggle')).toBeNull();
+      await component.onRouteToggle(true);
+      expect(userService.updateActivitySyncRouteSettings).not.toHaveBeenCalled();
+    }
+
+    route.enabled = true;
+    directory.statuses.set({ coros: { state: 'unavailable' } });
+    fixture.detectChanges();
+    const toggle = fixture.nativeElement.querySelector('mat-slide-toggle');
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(false);
+    await component.onRouteToggle(false);
+    expect(userService.updateActivitySyncRouteSettings).toHaveBeenCalledWith(
+      component.user, { [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI]: false },
+    );
+
+    route.enabled = false;
+    directory.statuses.set({ coros: { state: 'connected' } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-slide-toggle').disabled).toBe(false);
+    await component.onRouteToggle(true);
+    expect(userService.updateActivitySyncRouteSettings).toHaveBeenLastCalledWith(
+      component.user, { [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI]: true },
+    );
   });
 
   it.each([

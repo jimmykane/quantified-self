@@ -1367,6 +1367,42 @@ describe('ServicesComponent', () => {
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/services'], { replaceUrl: true });
     });
 
+    it('keeps a failed import review separate from reconnect and scoped to the current Pro owner', () => {
+        const user = new User('owner');
+        component.processUser(user, true);
+        component.updateDirectoryStatus('suunto', { state: 'reconnect' });
+        const serviceName = ServiceNames.SuuntoApp;
+
+        const projection = {
+            runId: 'failed-import', active: false, updatedAtMs: Date.now(),
+            steps: [{ id: 'activities', resources: ['activities'], status: 'failed' }],
+        };
+
+        importItems.set(buildHistoryImportItems([{ serviceName, projection, connectionState: 'reconnect_required' }]));
+        importOwner.set({ uid: 'another' });
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        expect(directory.textContent).not.toContain('Review import');
+
+        importOwner.set({ uid: 'owner' });
+        fixture.detectChanges();
+        expect(directory.textContent).toContain('Reconnect required');
+        expect(directory.textContent).toContain('Review import');
+        expect(directory.querySelector('article[aria-label="Suunto"] .account .connected')).toBeNull();
+        directory.querySelector('.issue button').click();
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith([], expect.objectContaining({
+            queryParams: { serviceName, panel: 'history' },
+        }));
+
+        component.processUser(user, false);
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+        component.processUser(user, true);
+        component.updateDirectoryStatus('suunto', { state: 'disconnected' });
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+    });
+
     it('limits directory history to the signed-in owner and clears status after an account switch', () => {
         component.processUser(new User('demo'), true);
         component.updateDirectoryStatus('garmin', {state:'connected', account:'demo-account'});

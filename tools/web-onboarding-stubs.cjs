@@ -15,7 +15,15 @@ exports.getGarminHealthSyncAvailability = onCall(options, () => ({ available: tr
 
 exports.getSuuntoHealthSyncAvailability = onCall(options, () => ({ available: true }));
 
-exports.getCOROSAPIBindingState = onCall(options, () => ({ status: 'bound', bound: true }));
+exports.getCOROSAPIBindingState = onCall(options, async ({ auth }) => {
+  const fixture = await getFirestore().doc('demoCorosChecks/' + auth.uid).get();
+
+  if (fixture.get('stale')) {
+    return { status: 'stale', bound: null, retryAt: Date.now() + 1000 };
+  }
+
+  return { status: 'bound', bound: true };
+});
 
 exports.listMcpConnections = onCall(options, () => ({ connections: [] }));
 

@@ -111,7 +111,7 @@
                       [iconWidth]="80" [iconHeight]="28" [showTooltip]="false" />
                   }
                 </div>
-                @if (panelPage && panelPage.tool !== 'account' && activeSection !== 'mcp' && directoryStatuses[activeSection]?.state === 'disconnected') {
+                @if (panelPage && panelPage.tool !== 'account' && activeSection !== 'mcp' && directoryStatuses()[activeSection]?.state === 'disconnected') {
                   <p class="management-hint">Connect {{ serviceLabelBySection[activeSection] }} to use this tool.</p>
                 }
                 @if (reviewingFailedImport && activeSection !== 'googleHealth') {
@@ -121,7 +121,7 @@
               </div>
             </mat-drawer>
             <mat-drawer-content>
-              <app-connections-directory [sections]="serviceSectionOptions" [statuses]="directoryStatuses"
+              <app-connections-directory [sections]="serviceSectionOptions" [statuses]="directoryStatuses()"
                 [flow]="dataFlowSummary" [pro]="hasProAccess"
                 [imports]="user?.uid && hasProAccess && historyImportProgress.owner()?.uid === user.uid ? historyImportProgress.latestImports() : []"
                 (selectSection)="onProviderTabClick($event.event, $event.section, true)"
@@ -133,6 +133,9 @@
           </mat-drawer-container>
         }
         <ng-template #serviceDetails>
+        @let reviewingHistory = panelPage?.tool === 'history' && activeSection !== 'mcp' && hasProAccess
+          && user?.uid && historyImportProgress.owner()?.uid === user.uid && latestHistory()[activeSection]
+          && directoryStatuses()[activeSection]?.state === 'reconnect';
         <section
           class="services-workspace-main"
           [class.services-workspace-main--mcp]="activeSection === 'mcp'">
@@ -141,7 +144,7 @@
             class="service-detail"
             [hidden]="activeSection !== 'garmin'"
             aria-label="Garmin Connect">
-            <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.garmin && panelPage?.tool !== 'account'">
+            <div [hidden]="!isSyncSetup && !showAccountRecovery && (serviceConnectionState.garmin || reviewingHistory) && panelPage?.tool !== 'account'">
               <app-services-garmin #garminAccount
                 [permissionReview]="garminPermissionReview"
                 [user]="user"
@@ -161,7 +164,7 @@
             class="service-detail"
             [hidden]="activeSection !== 'suunto'"
             aria-label="Suunto App">
-            <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.suunto && panelPage?.tool !== 'account'">
+            <div [hidden]="!isSyncSetup && !showAccountRecovery && (serviceConnectionState.suunto || reviewingHistory) && panelPage?.tool !== 'account'">
               <app-services-suunto #suuntoAccount
                 [user]="user"
                 [hasProAccess]="hasProAccess"
@@ -180,7 +183,7 @@
             class="service-detail"
             [hidden]="activeSection !== 'coros'"
             aria-label="COROS">
-            <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.coros && panelPage?.tool !== 'account'">
+            <div [hidden]="!isSyncSetup && !showAccountRecovery && (serviceConnectionState.coros || reviewingHistory) && panelPage?.tool !== 'account'">
               <app-services-coros #corosAccount
                 [user]="user"
                 [hasProAccess]="hasProAccess"
@@ -209,7 +212,7 @@
             class="service-detail"
             [hidden]="activeSection !== 'wahoo'"
             aria-label="Wahoo">
-            <div [hidden]="!isSyncSetup && !showAccountRecovery && serviceConnectionState.wahoo && panelPage?.tool !== 'account'">
+            <div [hidden]="!isSyncSetup && !showAccountRecovery && (serviceConnectionState.wahoo || reviewingHistory) && panelPage?.tool !== 'account'">
               <app-services-wahoo #wahooAccount
                 [user]="user"
                 [hasProAccess]="hasProAccess"
@@ -368,7 +371,7 @@
                 <div class="management-account">
                   <div>
                     <span><mat-icon>check_circle_outline</mat-icon> Connected</span>
-                    <small>{{ directoryStatuses[section]?.account }}</small>
+                    <small>{{ directoryStatuses()[section]?.account }}</small>
                   </div>
                   <button mat-button type="button" (click)="openServiceTools(section, accountPage)">
                     <mat-icon>tune</mat-icon> Account &amp; permissions

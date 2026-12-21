@@ -757,6 +757,23 @@ describe('ServicesCorosComponent', () => {
         }
     });
 
+    it('keeps the first unbound result across old account snapshots until the generation changes', async () => {
+        mockUserService.checkCurrentUserCOROSBindingState.mockResolvedValueOnce({ status: 'unbound', bound: false });
+        const { status, metadata, account } = await openDirectoryAccount();
+        metadata.next({ ...account, providerUserId: 'coros-user' });
+        fixture.detectChanges();
+
+        expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+        expect(status).toHaveBeenLastCalledWith({ state: 'reconnect' });
+        expect(fixture.nativeElement.querySelector('.service-connection-status__state').textContent).toContain('Reconnect required');
+        expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+
+        metadata.next({ ...account, connectionStateGeneration: 'next' });
+        expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+        await Promise.resolve();
+        expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' });
+    });
+
     it('does not publish a connected account between an unbound retry and the reconnect metadata', async () => {
         vi.useFakeTimers();
 

@@ -630,7 +630,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   // Reuse the connection owner's metadata. Guided setup and tool dialogs
   // keep their original connection event contract.
-  protected get directoryCheckState(): 'checking' | 'unavailable' | null {
+  protected get directoryCheckState(): 'checking' | 'unavailable' | 'reconnect' | null {
     return null;
   }
 

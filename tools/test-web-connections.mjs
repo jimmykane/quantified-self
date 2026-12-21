@@ -320,9 +320,39 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await click(row('COROS') + ' .manage', 'review retained COROS account');
   await awaitUi(visibleText(tools + '.connected-account-line', 'Previous account'), 'COROS is no longer active');
   await closePanel(awaitUi, click);
-  await coros.update({ connectionState: 'connected' });
+  const binding = db.doc('demoCorosChecks/' + uid);
+  await binding.set({ stale: true });
   await wahoo.update({ connectionState: 'connected' });
+  await coros.update({ connectionState: 'connected' });
+  await awaitUi(visibleText(row('COROS') + ' .account', 'Status unavailable'), 'COROS stale after retry');
+  await awaitUi(visibleText(directory, '3 of 4 connected'), 'exclude the unverified COROS account');
+
+  await click(garmin + ' .manage', 'manage Garmin while COROS is stale');
+  await waitForPanelOpen(awaitUi);
+  await click(tools + 'button[data-tool$="-sync"]', 'manage automatic sending');
+  await checkPanelPage('Automatic sending');
+  await click(tools + 'mat-button-toggle[value="coros"] button', 'select COROS');
+  const activities = tools + '.provider-tool-panel:not([hidden]) app-activity-sync-route-control';
+  await awaitUi(visibleText(activities, 'Review COROS connection'), 'block automatic activities until verified');
+  assert.equal(await evaluate('!!document.querySelector("' + activities + ' mat-slide-toggle")'), false);
+  await closeTool();
+
+  const routes = tools + 'app-route-delivery-sync-route-control';
+  await click(row('Suunto') + ' .manage', 'manage Suunto while COROS is stale');
+  await waitForPanelOpen(awaitUi);
+  await click(tools + 'button[data-tool="routes"]', 'manage Suunto routes');
+  await checkPanelPage('Route sync');
+  await awaitUi(visibleText(routes, 'Review COROS connection'), 'block sending routes until verified');
+  assert.equal(await evaluate('!!document.querySelector("' + routes + ' :is(mat-slide-toggle, button[mat-flat-button])")'), false);
+  await binding.set({ stale: false });
+  await click(routes + ' button[mat-stroked-button]', 'review COROS verification');
+  await checkPanelPage('Account & permissions');
+  await click(tools + '.coros-binding-check--error button', 'retry COROS verification');
   await awaitUi(visibleText(directory, '4 of 4 connected'), 'connected recovery fixtures');
+  await evaluate('window.history.back()');
+  await checkPanelPage('Route sync');
+  await awaitUi(visibleText(routes + ' button[mat-flat-button]', 'Send routes'), 'allow saved routes after verification');
+  await closeTool();
   await suunto.update({ connectionState: 'reconnect_required' });
   await awaitUi(visibleText(row('Suunto'), 'Reconnect required'), 'expired Suunto');
 
@@ -413,6 +443,14 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await suunto.update({ connectionState: 'reconnect_required' });
   await awaitUi(visibleText(directory, '1 of 4 connected'), 'reconnect removes Suunto from count');
   await awaitUi(visibleText(directory, '2 paths need a connection'), 'inactive sync paths');
+  await click(directory + ' .issue button', 'review saved import during reconnect');
+  await checkPanelPage('Import history');
+  await awaitUi(visibleText(tools + '.history-compact', 'Finished with issues'), 'saved failure remains available');
+  await click(tools + '.history-compact mat-expansion-panel-header', 'show saved failure details');
+  await awaitUi(visibleText(tools + '.history-actions', 'Review reconnect options'), 'separate reconnect action');
+  assert.equal(await evaluate('location.search.includes("reconnect=")'), false);
+  assert.deepEqual((await suunto.get()).get('connectionHistoryImport'), failed);
+  await closeTool();
   await click(directory + ' .issue a', 'review reconnect');
   await awaitUi(visibleText(panel + ' app-services-suunto', 'Reconnect'), 'existing reconnect controls');
   await closePanel(awaitUi, click);

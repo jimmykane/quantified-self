@@ -56,6 +56,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   private lastCOROSBindingStateCheckKey: string | null = null;
   private corosBindingStateCheckRevision = 0;
   private disconnectedCOROSConnectionKey: string | null = null;
+  private unboundCOROSConnectionKey: string | null = null;
   private corosBindingStateRetryTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private corosBindingStateAutomaticStaleRetryKey: string | null = null;
   private corosBindingStateAutomaticStaleRetryTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
@@ -111,7 +112,9 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   }
 
   // A metadata refresh for the same account does not verify its COROS binding.
-  protected override get directoryCheckState(): 'checking' | 'unavailable' | null {
+  protected override get directoryCheckState(): 'checking' | 'unavailable' | 'reconnect' | null {
+    if (this.hasUnboundAccount) return 'reconnect';
+
     if (this.isCheckingCOROSBindingState || this.corosBindingStateAutomaticStaleRetryTimer !== null) return 'checking';
 
     // The key outlives the timer when the single automatic retry is also stale.
@@ -119,6 +122,10 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   }
 
   protected override onServiceDataChanged(): void {
+    if (this.unboundCOROSConnectionKey !== this.getCOROSConnectionKey() || isReconnectRequiredServiceConnection(this.serviceMeta)) {
+      this.unboundCOROSConnectionKey = null;
+    }
+
     void this.checkCOROSBindingStateIfEligible();
   }
 
@@ -161,8 +168,13 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
   isConnectedToService = () => !this.isReconnectRequired && this.hasStoredCOROSConnection;
 
+  private get hasUnboundAccount(): boolean {
+    return this.inPanel && this.unboundCOROSConnectionKey !== null
+      && this.unboundCOROSConnectionKey === this.getCOROSConnectionKey() && this.hasStoredCOROSConnection;
+  }
+
   get isReconnectRequired(): boolean {
-    return isReconnectRequiredServiceConnection(this.serviceMeta);
+    return this.hasUnboundAccount || isReconnectRequiredServiceConnection(this.serviceMeta);
   }
 
   get isDisconnectPending(): boolean {
@@ -311,8 +323,10 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       if (result.status === 'stale') {
         this.lastCOROSBindingStateCheckKey = null;
         this.scheduleCOROSBindingStateAutomaticStaleRetry(checkKey, result.retryAt);
-      } else if (result.status === 'bound' || !this.inPanel) {
-        // After an unbound retry, the directory waits for the reconnect metadata.
+      } else {
+        // The callable can finish before Firestore delivers the reconnect snapshot.
+        if (this.inPanel && result.status === 'unbound') this.unboundCOROSConnectionKey = checkKey;
+
         this.clearCOROSBindingStateAutomaticStaleRetry(checkKey);
       }
     } catch (error) {
