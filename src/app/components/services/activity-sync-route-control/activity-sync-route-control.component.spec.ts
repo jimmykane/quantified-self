@@ -75,6 +75,32 @@ describe('ActivitySyncRouteControlComponent', () => {
     component.ngOnChanges();
   });
 
+  it('allows disabling COROS to Wahoo while the source is unverified and blocks re-enabling', async () => {
+    const routeId = ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_WahooAPI;
+    const route = { enabled: true };
+    Object.assign(component.user!.settings!.serviceSyncSettings!, { activitySyncRoutes: { [routeId]: route } });
+    component.sourceServiceName = ServiceNames.COROSAPI;
+    component.sourceVerified = false;
+    component.inPanel = true;
+    component.ngOnChanges();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-slide-toggle').disabled).toBe(false);
+    await component.onRouteToggle(false);
+    expect(userService.updateActivitySyncRouteSettings).toHaveBeenCalledWith(component.user, { [routeId]: false });
+
+    route.enabled = false;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-slide-toggle')).toBeNull();
+    await component.onRouteToggle(true);
+    expect(userService.updateActivitySyncRouteSettings).toHaveBeenCalledOnce();
+
+    component.sourceVerified = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-slide-toggle').disabled).toBe(false);
+    await component.onRouteToggle(true);
+    expect(userService.updateActivitySyncRouteSettings).toHaveBeenLastCalledWith(component.user, { [routeId]: true });
+  });
+
   it('requires live COROS verification through a stale retry, but still allows turning sync off', async () => {
     const directory = TestBed.inject(ConnectionsDirectoryState);
     const route = { enabled: false };

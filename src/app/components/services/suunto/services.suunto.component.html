@@ -251,7 +251,12 @@
             <h3 class="tool-subsection-title">Route destinations</h3>
             <p class="description-text">Switch on automatic sending for new and updated routes. You can also send missing routes from your saved library while automatic sending is off.</p>
           }
-          <ng-container *ngTemplateOutlet="importRoutes ? routeImport : routeSending" />
+          <div [hidden]="importRoutes">
+            <ng-container *ngTemplateOutlet="routeSending" />
+          </div>
+          @if (importRoutes) {
+            <ng-container *ngTemplateOutlet="routeImport" />
+          }
         </mat-tab-nav-panel>
       } @else {
         <ng-container *ngTemplateOutlet="routeImport" />

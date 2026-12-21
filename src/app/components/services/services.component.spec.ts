@@ -1367,7 +1367,7 @@ describe('ServicesComponent', () => {
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/services'], { replaceUrl: true });
     });
 
-    it('keeps a failed import review separate from reconnect and scoped to the current Pro owner', () => {
+    it.each(['failed', 'skipped'])('keeps a %s import review separate from reconnect and scoped to the current Pro owner', status => {
         const user = new User('owner');
         component.processUser(user, true);
         component.updateDirectoryStatus('suunto', { state: 'reconnect' });
@@ -1375,7 +1375,7 @@ describe('ServicesComponent', () => {
 
         const projection = {
             runId: 'failed-import', active: false, updatedAtMs: Date.now(),
-            steps: [{ id: 'activities', resources: ['activities'], status: 'failed' }],
+            steps: [{ id: 'activities', resources: ['activities'], status, message: 'Reconnect to restore permission.' }],
         };
 
         importItems.set(buildHistoryImportItems([{ serviceName, projection, connectionState: 'reconnect_required' }]));

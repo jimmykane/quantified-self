@@ -29,6 +29,10 @@
     <mat-icon>lock</mat-icon>
     <span>Activity sync is a Pro feature.</span>
   </div>
+  } @else if (!sourceVerified) {
+  <app-status-info type="info" title="{{ sourceName }} verification required">
+    Verify the {{ sourceName }} connection before turning on automatic sending.
+  </app-status-info>
   } @else if (destinationDisconnectPending || blocked === 'pending') {
   <app-status-info type="info" title="{{ destinationName }} disconnect pending">
     Wait for the {{ destinationName }} disconnect to finish before syncing activities.
@@ -51,7 +55,7 @@
   </app-status-info>
   }
 
-  @if (hasProAccess && routeId && (canUseRoute || (blocked && routeEnabled))) {
+  @if (hasProAccess && routeId && (canUseRoute || ((blocked || !sourceVerified) && routeEnabled))) {
   <mat-slide-toggle class="activity-sync-route-control__toggle" [checked]="routeEnabled" [disabled]="isSaving"
     (change)="onRouteToggle($event.checked)">
     Automatically send new {{ sourceName }} activities to {{ destinationName }}

@@ -360,7 +360,10 @@
             @let history = user?.uid && historyImportProgress.owner()?.uid === user.uid && latestHistory()[section];
             @let retained = hasProAccess && reviewedTool?.section === section ? reviewedTool.page : null;
             @let tool = retained?.tool ?? page?.tool;
-            @if (tool && tool !== 'account' && (serviceConnectionState[section] || (tool === 'history' && history))) {
+            @let corosState = directoryStatuses().coros?.state;
+            @let reviewSending = section === 'coros' && tool === 'auto-sync'
+              && (corosState === 'checking' || corosState === 'unavailable' || corosState === 'reconnect');
+            @if (tool && tool !== 'account' && (serviceConnectionState[section] || reviewSending || (tool === 'history' && history))) {
               <div [hidden]="!!retained">
                 <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: section, tool,
                   destination: (retained ?? page)?.activitySyncDestination || null, inPanel: true }" />

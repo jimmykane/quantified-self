@@ -97,10 +97,10 @@ export class ConnectionsDirectoryComponent {
     const connected = state === 'connected';
     const latest = this.pro() ? this.imports().find(entry => entry.serviceName === option.serviceName) : undefined;
 
-    const retainedFailure = state === 'reconnect' && latest?.kind === 'attention'
-      && latest.steps.some(step => step.status === 'failed');
+    const retainedIssue = state === 'reconnect' && latest?.kind === 'attention'
+      && latest.steps.some(step => step.status === 'failed' || (step.status === 'skipped' && step.message));
 
-    const item = connected || retainedFailure ? latest : undefined;
+    const item = connected || retainedIssue ? latest : undefined;
     const historyIssue = item?.kind === 'attention' || item?.kind === 'unavailable';
     const attention = historyIssue || state === 'reconnect' || state === 'review' || state === 'unavailable';
     const paths = syncPaths(this.flow(), section);

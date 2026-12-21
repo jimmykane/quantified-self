@@ -326,6 +326,10 @@
           <mat-icon>lock</mat-icon>
           <span>Sending COROS activities to Suunto is a Pro feature.</span>
         </div>
+        } @else if (!sourceVerified) {
+        <app-status-info type="info" title="COROS verification required">
+          Verify the COROS connection before turning on automatic sending.
+        </app-status-info>
         } @else if (isReconnectRequired) {
         <app-status-info type="info" title="Reconnect COROS Required">
           Reconnect COROS before syncing activities.
@@ -346,7 +350,9 @@
         <app-status-info type="info" title="Connect COROS + Suunto First">
           Connect COROS and Suunto before syncing activities.
         </app-status-info>
-        } @else {
+        }
+        @if (hasProAccess && ((inPanel && isCorosToSuuntoRouteEnabled)
+          || (sourceVerified && isConnectedToService() && isSuuntoConnected && !isSuuntoReconnectRequired))) {
         <mat-slide-toggle [checked]="isCorosToSuuntoRouteEnabled" [disabled]="isSavingSyncRoute"
           (change)="onCorosToSuuntoRouteToggle($event.checked)">
           Automatically send new COROS activities to Suunto
@@ -362,6 +368,7 @@
         [sourceServiceName]="serviceName"
         [destinationServiceName]="serviceNames.WahooAPI"
         [sourceConnected]="isConnectedToService()"
+        [sourceVerified]="sourceVerified"
         [sourceReconnectRequired]="isReconnectRequired"
         [showTopDivider]="!showOnlyActiveProviderTool">
       </app-activity-sync-route-control>

@@ -1,4 +1,5 @@
-import { Component, Input, SimpleChanges } from '@angular/core';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
+import { Component, inject, Input, SimpleChanges } from '@angular/core';
 import { ServiceNames, UserServiceMetaInterface } from '@sports-alliance/sports-lib';
 import { ServiceConnectionAccountProjection } from '@shared/service-connection';
 import { HttpClient } from '@angular/common/http';
@@ -53,6 +54,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
 
   private suuntoConnectionSubscription: Subscription | null = null;
+  private readonly directory = inject(ConnectionsDirectoryState, { optional: true });
   private lastCOROSBindingStateCheckKey: string | null = null;
   private corosBindingStateCheckRevision = 0;
   private disconnectedCOROSConnectionKey: string | null = null;
@@ -445,6 +447,10 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     return this.suuntoConnectionView.reconnectRequired;
   }
 
+  get sourceVerified(): boolean {
+    return !this.inPanel || this.directory?.statuses().coros?.state === 'connected';
+  }
+
   get isCorosToSuuntoRouteEnabled(): boolean {
     return this.user?.settings?.serviceSyncSettings?.activitySyncRoutes?.[this.corosToSuuntoRouteID]?.enabled === true;
   }
@@ -467,6 +473,8 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       this.snackBar.open('Activity sync is not available for this account.', undefined, { duration: 4000 });
       return;
     }
+
+    if (enabled && !this.sourceVerified) return;
 
     if (enabled && this.isSuuntoReconnectRequired) {
       this.snackBar.open('Reconnect Suunto before turning on automatic activity sync.', undefined, { duration: 4000 });

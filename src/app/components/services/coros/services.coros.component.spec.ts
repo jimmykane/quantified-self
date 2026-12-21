@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
 import { ServicesCorosComponent } from './services.coros.component';
 import { ServiceSyncingStateComponent } from '../../shared/service-syncing-state/service-syncing-state.component';
 import { MatCardModule } from '@angular/material/card';
@@ -97,6 +98,7 @@ describe('ServicesCorosComponent', () => {
                 MatTabsModule,
             ],
             providers: [
+                ConnectionsDirectoryState,
                 { provide: AppFileService, useValue: {} },
                 { provide: Analytics, useValue: {} },
                 { provide: AppEventService, useValue: {} },
@@ -1132,6 +1134,41 @@ describe('ServicesCorosComponent', () => {
 
             const routeToggle = fixture.nativeElement.querySelector('mat-slide-toggle');
             expect(routeToggle).toBeTruthy();
+        });
+
+        it('allows only opt-out from COROS to Suunto until the account is verified', async () => {
+            const directory = TestBed.inject(ConnectionsDirectoryState);
+            const routeId = ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_SuuntoApp;
+            const route = { enabled: true };
+
+            component.user = new User('user-1');
+            Object.assign(component.user.settings, {
+                serviceSyncSettings: { activitySyncRoutes: { [routeId]: route } },
+            });
+            component.inPanel = true;
+            component.showOnlyActiveProviderTool = true;
+            component.activeProviderTool = 'auto-sync';
+            component.hasProAccess = true;
+            component.serviceTokens = [{ providerUserId: 'coros-user' }];
+            component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true });
+            directory.statuses.set({ coros: { state: 'checking' } });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('mat-slide-toggle button').disabled).toBe(false);
+            await component.onCorosToSuuntoRouteToggle(false);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenCalledWith(component.user, { [routeId]: false });
+
+            route.enabled = false;
+            directory.statuses.set({ coros: { state: 'unavailable' } });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('mat-slide-toggle')).toBeNull();
+            await component.onCorosToSuuntoRouteToggle(true);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenCalledOnce();
+
+            directory.statuses.set({ coros: { state: 'connected' } });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('mat-slide-toggle button').disabled).toBe(false);
+            await component.onCorosToSuuntoRouteToggle(true);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenLastCalledWith(component.user, { [routeId]: true });
         });
 
         it('should persist COROS->Suunto route toggle to settings', async () => {

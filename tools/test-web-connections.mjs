@@ -327,6 +327,23 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(visibleText(row('COROS') + ' .account', 'Status unavailable'), 'COROS stale after retry');
   await awaitUi(visibleText(directory, '3 of 4 connected'), 'exclude the unverified COROS account');
 
+  const toSuunto = 'serviceSyncSettings.activitySyncRoutes.COROSAPI_to_SuuntoApp.enabled';
+  const toWahoo = 'serviceSyncSettings.activitySyncRoutes.COROSAPI_to_WahooAPI.enabled';
+  await settings.update({ [toSuunto]: true, [toWahoo]: true });
+  await click(row('COROS') + ' .manage', 'manage unverified COROS');
+  await waitForPanelOpen(awaitUi);
+  await click(tools + 'button[data-tool="auto-sync"]', 'manage existing sends from COROS');
+  await checkPanelPage('Automatic sending');
+  const outgoing = tools + '.provider-tool-panel:not([hidden]) mat-slide-toggle button';
+
+  for (const [destination, key] of [['suunto', toSuunto], ['wahoo', toWahoo]]) {
+    await click(tools + 'mat-button-toggle[value="' + destination + '"] button', 'review ' + destination);
+    await click(outgoing + '[aria-checked="true"]', 'disable sending to ' + destination);
+    await awaitUi('!document.querySelector("' + outgoing + '")', 'cannot re-enable while COROS is unavailable');
+    assert.equal((await settings.get()).get(key), false);
+  }
+
+  await closeTool();
   await click(garmin + ' .manage', 'manage Garmin while COROS is stale');
   await waitForPanelOpen(awaitUi);
   await click(tools + 'button[data-tool$="-sync"]', 'manage automatic sending');
@@ -450,6 +467,16 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(visibleText(tools + '.history-actions', 'Review reconnect options'), 'separate reconnect action');
   assert.equal(await evaluate('location.search.includes("reconnect=")'), false);
   assert.deepEqual((await suunto.get()).get('connectionHistoryImport'), failed);
+  await closeTool();
+  const skipped = history('skipped');
+  skipped.steps[0].message = 'Authorization expired. Reconnect Suunto to import activities.';
+  await suunto.update({ connectionHistoryImport: skipped });
+  await click(directory + ' .issue button', 'review import skipped for authorization');
+  await checkPanelPage('Import history');
+  await click(tools + '.history-compact mat-expansion-panel-header', 'show skipped import details');
+  await awaitUi(visibleText(tools + '.step-explanation', skipped.steps[0].message), 'retained authorization reason');
+  assert.equal(await evaluate('location.search.includes("reconnect=")'), false);
+  assert.deepEqual((await suunto.get()).get('connectionHistoryImport'), skipped);
   await closeTool();
   await click(directory + ' .issue a', 'review reconnect');
   await awaitUi(visibleText(panel + ' app-services-suunto', 'Reconnect'), 'existing reconnect controls');

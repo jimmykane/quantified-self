@@ -2,6 +2,8 @@
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { RouteDeliverySyncRouteControlComponent } from '../route-delivery-sync-route-control/route-delivery-sync-route-control.component';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
 import { ServicesSuuntoComponent } from './services.suunto.component';
 import { ServiceSyncingStateComponent } from '../../shared/service-syncing-state/service-syncing-state.component';
 import { MatCardModule } from '@angular/material/card';
@@ -27,7 +29,7 @@ import { AppAnalyticsService } from '../../../services/app.analytics.service';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { of, BehaviorSubject } from 'rxjs';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
-import { ServiceNames } from '@sports-alliance/sports-lib';
+import { ServiceNames, User } from '@sports-alliance/sports-lib';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '@shared/activity-sync-routes';
 import { ROUTE_DELIVERY_SYNC_ROUTE_IDS } from '@shared/route-delivery-sync-routes';
 import { ServiceConnectionStatusComponent } from '../service-connection-status/service-connection-status.component';
@@ -97,7 +99,7 @@ describe('ServicesSuuntoComponent', () => {
         };
 
         await TestBed.configureTestingModule({
-            declarations: [ServicesSuuntoComponent, ServiceSyncingStateComponent, ServiceConnectionStatusComponent],
+            declarations: [ServicesSuuntoComponent, RouteDeliverySyncRouteControlComponent, ServiceSyncingStateComponent, ServiceConnectionStatusComponent],
             imports: [
                 MatCardModule,
                 MatChipsModule,
@@ -112,6 +114,7 @@ describe('ServicesSuuntoComponent', () => {
                 RouterTestingModule
             ],
             providers: [
+                ConnectionsDirectoryState,
                 { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) }, queryParamMap: routeParams } },
                 { provide: Analytics, useValue: {} },
                 { provide: AppEventService, useValue: mockEventService },
@@ -132,6 +135,45 @@ describe('ServicesSuuntoComponent', () => {
         fixture = TestBed.createComponent(ServicesSuuntoComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+    });
+
+    it('keeps the original COROS send and its result through route tab changes', async () => {
+        let finish!: () => void;
+        const pending = new Promise<void>(resolve => { finish = resolve; });
+
+        mockUserService.backfillRouteDeliverySyncRouteForCurrentUser.mockReturnValue(
+            pending.then(() => ({ scanned: 8, queued: 5, failedCount: 0 })),
+        );
+        mockUserService.watchActivityServiceConnectionState.mockReturnValue(of({ [ServiceNames.COROSAPI]: true }));
+        TestBed.inject(ConnectionsDirectoryState).statuses.set({ coros: { state: 'connected' } });
+        component.user = new User('user-1');
+        component.hasProAccess = true;
+        component.inPanel = true;
+        component.showOnlyActiveProviderTool = true;
+        component.activeProviderTool = 'routes';
+        component.serviceTokens = [{ providerUserId: 'suunto-user' }];
+        fixture.detectChanges();
+
+        const control = () => fixture.nativeElement.querySelector('app-route-delivery-sync-route-control');
+        const send = () => control().querySelector('button[mat-flat-button]');
+
+        const switchTabs = () => {
+            component.selectRouteImport(true);
+            fixture.detectChanges();
+            component.selectRouteImport(false);
+            fixture.detectChanges();
+        };
+
+        send().click();
+        switchTabs();
+        expect(send().disabled).toBe(true);
+        send().click();
+        expect(mockUserService.backfillRouteDeliverySyncRouteForCurrentUser).toHaveBeenCalledOnce();
+        finish();
+        await fixture.whenStable();
+        switchTabs();
+        expect(send().disabled).toBe(false);
+        expect(control().textContent).toContain('Found: 8 | Scheduled: 5');
     });
 
     it('signals only an accepted change of route direction', () => {

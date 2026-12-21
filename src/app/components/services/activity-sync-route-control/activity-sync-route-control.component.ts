@@ -26,6 +26,7 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
   @Input() sourceServiceName!: ServiceNames;
   @Input() destinationServiceName!: ServiceNames;
   @Input() sourceConnected = false;
+  @Input() sourceVerified = true;
   @Input() sourceReconnectRequired = false;
   @Input() inPanel = false;
   readonly reviewAccount = output<ServiceNames>();
@@ -83,7 +84,8 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
   }
 
   get canUseRoute(): boolean {
-    return !this.corosBlocker
+    return this.sourceVerified
+      && !this.corosBlocker
       && this.sourceConnected
       && !this.sourceReconnectRequired
       && this.destinationConnected
