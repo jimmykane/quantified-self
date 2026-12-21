@@ -69,7 +69,7 @@ describe('AppShellComponent', () => {
 
     const mockAppAuthService = {
         user$: of<{ uid: string } | null>(null),
-        authState$: of(null),
+        authState$: new Subject<{ uid: string } | null>(),
     };
 
     const mockRouter = {
@@ -158,6 +158,7 @@ describe('AppShellComponent', () => {
         mockRouter.lastSuccessfulNavigation = {};
         mockThemeService.themeChange$ = new Subject();
         mockAppAuthService.user$ = of(null);
+        mockAppAuthService.authState$ = new Subject();
         mockAppSideNavService.closeIfOpen.mockReset();
         mockHapticsService.selection.mockClear();
         mockLocaleService.reconcileAccountPreference.mockReset();
@@ -535,17 +536,31 @@ describe('AppShellComponent', () => {
         const users = new Subject<{ uid: string } | null>();
         mockAppAuthService.user$ = users.asObservable();
         renderShellFixture();
+        mockAppAuthService.authState$.next({ uid: 'synthetic' });
         expect(localStorage.getItem('qsReturningUser')).toBeNull();
         users.next({ uid: 'synthetic' });
         expect(localStorage.getItem('qsReturningUser')).toBe('1');
         expect(document.getElementById('qs-home-startup')).toBeNull();
+        mockAppAuthService.authState$.next(null);
         users.next(null);
         expect(localStorage.getItem('qsReturningUser')).toBeNull();
     });
 
-    it('clears a stale hint and immediately reveals home when the session has expired', () => {
+    it('reveals home on a failed profile read but keeps the hint until Firebase confirms sign-out', () => {
         const { users, screen } = startReturningVisit();
+        mockAppAuthService.authState$.next({ uid: 'synthetic' });
         users.next(null);
+        expect(screen.isConnected).toBe(false);
+        expect(localStorage.getItem('qsReturningUser')).toBe('1');
+
+        // The profile stream deduplicates consecutive null results.
+        mockAppAuthService.authState$.next(null);
+        expect(localStorage.getItem('qsReturningUser')).toBeNull();
+    });
+
+    it('clears a stale hint and immediately reveals home when the session has expired', () => {
+        const { screen } = startReturningVisit();
+        mockAppAuthService.authState$.next(null);
         expect(localStorage.getItem('qsReturningUser')).toBeNull();
         expect(screen.isConnected).toBe(false);
     });
@@ -570,9 +585,13 @@ describe('AppShellComponent', () => {
         const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('Blocked'); });
 
         try {
+            mockAppAuthService.authState$.next({ uid: 'synthetic' });
             users.next({ uid: 'synthetic' });
             expect(component.authState).toBe(true);
+            expect(set).toHaveBeenCalledWith('qsReturningUser', '1');
+            mockAppAuthService.authState$.next(null);
             users.next(null);
+            expect(remove).toHaveBeenCalledWith('qsReturningUser');
             expect(component.authState).toBe(false);
             expect(screen.isConnected).toBe(false);
         } finally { set.mockRestore(); remove.mockRestore(); }

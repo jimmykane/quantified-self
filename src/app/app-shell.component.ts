@@ -375,15 +375,25 @@ export class AppShellComponent implements OnInit, OnDestroy {
         this.showStartupRecovery('navigation-error');
       });
 
+    // A profile or claims error can emit null and mask a later sign-out in user$.
+    if (!isAndroidWebView(this.documentRef.defaultView)) {
+      this.authService.authState$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: session => {
+          if (session) return;
+          dismissHomeStartup();
+          this.rememberReturningUser(false);
+        },
+        error: dismissHomeStartup,
+      });
+    }
+
     this.authService.user$
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(dismissHomeStartup))
       .subscribe({
         next: async user => {
           if (!user) dismissHomeStartup();
 
-          if (!this.initialAuthResolved || !!user !== this.authState) {
-            this.rememberReturningUser(!!user);
-          }
+          if (user && !this.authState) this.rememberReturningUser(true);
 
           const adminLookupVersion = ++this.adminLookupVersion;
           if (user?.uid !== this.currentUser?.uid) {
