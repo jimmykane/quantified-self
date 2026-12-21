@@ -9,7 +9,7 @@ import { ConnectionsDirectoryComponent } from './connections-directory/connectio
 import { ServicesComponent } from './services.component';
 import { AppUserService } from '../../services/app.user.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, NavigationSkipped, NavigationSkippedCode, Router, convertToParamMap } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
@@ -1460,6 +1460,106 @@ describe('ServicesComponent', () => {
         component.closePanel();
         expect(historyGo).toHaveBeenCalledTimes(1);
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/services'], { replaceUrl: true });
+    });
+
+    it.each([
+        { settings: false, skipped: false, depth: 1 },
+        { settings: true, skipped: false, depth: 2 },
+        { settings: true, skipped: true, depth: 2 },
+    ])('closes a nested direct-link drawer after unwinding $depth owned entries (same URL: $skipped)', async ({ settings, skipped, depth }) => {
+        const owner = 'owner';
+        const serviceName = ServiceNames.SuuntoApp;
+        const location = TestBed.inject(Location);
+
+        const state = vi.spyOn(location, 'getState').mockReturnValue({
+            settingsOwner: settings ? owner : undefined, reviewOwner: owner, reviewTool: 'history',
+        });
+
+        const historyGo = vi.spyOn(location, 'historyGo').mockImplementation(() => undefined);
+        const events = new Subject<NavigationEnd | NavigationSkipped>();
+        mockRouter.events = events;
+        mockRouter.currentNavigation = vi.fn(() => ({ trigger: 'popstate' }));
+        const reviewParams = convertToParamMap({ serviceName, panel: 'account' });
+        const routes = new BehaviorSubject(reviewParams);
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User(owner), true);
+        fixture.detectChanges();
+
+        component.closePanel();
+        component.closePanel();
+        expect(historyGo).toHaveBeenCalledExactlyOnceWith(-depth);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        state.mockReturnValue({});
+
+        if (!skipped) routes.next(convertToParamMap(settings ? { serviceName } : { serviceName, panel: 'history' }));
+        const url = '/services?serviceName=Suunto%20app';
+        events.next(skipped
+            ? new NavigationSkipped(2, url, 'Same URL', NavigationSkippedCode.IgnoredSameUrlNavigation)
+            : new NavigationEnd(2, url, url));
+        await Promise.resolve();
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith(['/services'], { replaceUrl: true });
+        routes.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+    });
+
+    it('does not replace another navigation while closing a direct-link review', async () => {
+        const location = TestBed.inject(Location);
+        const state = vi.spyOn(location, 'getState').mockReturnValue({ reviewOwner: 'owner', reviewTool: 'history' });
+        vi.spyOn(location, 'historyGo').mockImplementation(() => undefined);
+        const events = new Subject<NavigationEnd>();
+        mockRouter.events = events;
+        mockRouter.currentNavigation = vi.fn(() => ({ trigger: 'imperative' }));
+        const routes = new BehaviorSubject(convertToParamMap({ serviceName: ServiceNames.COROSAPI, panel: 'account' }));
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User('owner'), true);
+        fixture.detectChanges();
+        component.closePanel();
+        state.mockReturnValue({});
+        routes.next(convertToParamMap({ serviceName: ServiceNames.GarminAPI }));
+        events.next(new NavigationEnd(2, '/services?serviceName=Garmin', '/services?serviceName=Garmin'));
+        await Promise.resolve();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it.each(['failed', 'skipped'])('keeps a saved COROS %s receipt accessible through repeated verification outages', status => {
+        const owner = new User('owner');
+        component.processUser(owner, true);
+        const serviceName = ServiceNames.COROSAPI;
+        importOwner.set({ uid: owner.uid });
+        importItems.set(buildHistoryImportItems([{ serviceName, connectionState: 'connected', projection: {
+            runId: 'failed-coro-import', active: false, updatedAtMs: Date.now(),
+            steps: [{ id: 'activities', resources: ['activities'], status, message: 'Import requires attention.' }],
+        } }]));
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+
+        for (const state of ['checking', 'unavailable', 'checking', 'unavailable', 'connected'] as const) {
+            component.updateDirectoryStatus('coros', { state });
+            fixture.detectChanges();
+            expect(directory.querySelector('.issue')?.textContent).toContain('COROS history');
+            expect(directory.querySelector('.issue button')?.textContent).toContain('Review import');
+
+            if (state === 'unavailable') expect(directory.querySelector('.issue a')?.textContent).toContain('Review connection');
+            expect(!!directory.querySelector('article[aria-label="COROS"] .account .connected')).toBe(state === 'connected');
+        }
+
+        directory.querySelector('.issue button').click();
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith([], expect.objectContaining({
+            queryParams: { serviceName, panel: 'history' },
+        }));
+        component.updateDirectoryStatus('coros', { state: 'unavailable' });
+        importOwner.set({ uid: 'another' });
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+        importOwner.set({ uid: owner.uid });
+        component.processUser(owner, false);
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+        component.processUser(owner, true);
+        component.updateDirectoryStatus('coros', { state: 'disconnected' });
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
     });
 
     it.each(['failed', 'skipped'])('keeps a %s import review separate from reconnect and scoped to the current Pro owner', status => {

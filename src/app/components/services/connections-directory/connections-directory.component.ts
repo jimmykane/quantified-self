@@ -98,7 +98,9 @@ export class ConnectionsDirectoryComponent {
     const connected = state === 'connected';
     const latest = this.pro() ? this.imports().find(entry => entry.serviceName === option.serviceName) : undefined;
 
-    const retainedIssue = state === 'reconnect' && latest?.kind === 'attention'
+    const verifyingCoros = section === 'coros' && (state === 'checking' || state === 'unavailable');
+
+    const retainedIssue = (state === 'reconnect' || verifyingCoros) && latest?.kind === 'attention'
       && latest.steps.some(step => step.status === 'failed' || (step.status === 'skipped' && step.message));
 
     const item = connected || retainedIssue ? latest : undefined;

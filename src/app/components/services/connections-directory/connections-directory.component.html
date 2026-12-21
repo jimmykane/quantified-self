@@ -15,8 +15,8 @@
       <span>{{ row.option.label }} history · {{ row.item?.label }}</span>
       <div class="history">
         <button mat-button type="button" (click)="history.emit(row.section)">Review import</button>
-        @if (row.state === 'reconnect') {
-          <a mat-button [href]="row.option.href" (click)="selectSection.emit({event: $event, section: row.section})">Reconnect</a>
+        @if (row.state === 'reconnect' || row.state === 'unavailable') {
+          <a mat-button [href]="row.option.href" (click)="selectSection.emit({event: $event, section: row.section})">{{ row.state === 'reconnect' ? 'Reconnect' : 'Review connection' }}</a>
         }
       </div>
     } @else {

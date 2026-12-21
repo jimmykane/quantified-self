@@ -8,10 +8,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AppFileService } from '../../services/app.file.service';
-import { Subscription, combineLatest, from, of, catchError, take } from 'rxjs';
+import { Subscription, combineLatest, from, of, catchError, filter, take } from 'rxjs';
 import { AppEventService } from '../../services/app.event.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
-import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
+import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, ParamMap, Params, Router } from '@angular/router';
 import { AppWindowService } from '../../services/app.window.service';
 import { Auth2ServiceTokenInterface } from '@sports-alliance/sports-lib';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -406,6 +406,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
   private userSubscription!: Subscription;
   private routeSubscription!: Subscription;
+  private directPanelClose: Subscription | null = null;
   private serviceToolsDialogRef: MatDialogRef<unknown> | null = null;
   private readonly injector = inject(Injector);
   private requestedHistoryProvider: ProviderServiceSectionId | null = null;
@@ -735,21 +736,58 @@ export class ServicesComponent implements OnInit, OnDestroy {
   }
 
   public closePanel(): void {
-    if (!this.panelOpen) return;
+    if (!this.panelOpen || this.directPanelClose) return;
     this.hapticsService.selection();
     const state = this.panelState();
+    const depth = Number(state.directory) + Number(state.settings) + Number(!!state.review);
 
-    // Only pop entries created by this owner's directory and settings clicks.
+    // Direct links have no directory entry to return to. Pop any nested pages
+    // created by this owner before replacing the original direct link.
     if (!state.directory) {
-      void this.router.navigate(['/services'], { replaceUrl: true });
+      if (depth) this.closeDirectPanel(depth);
+      else void this.router.navigate(['/services'], { replaceUrl: true });
 
       return;
     }
 
-    const depth = 1 + Number(state.settings) + Number(!!state.review);
-
     if (depth === 1) this.location.back();
     else this.location.historyGo(-depth);
+  }
+
+  private closeDirectPanel(depth: number): void {
+    const owner = this.user?.uid;
+
+    const closing = this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd || event instanceof NavigationSkipped
+        || event instanceof NavigationCancel || event instanceof NavigationError),
+      take(1),
+    ).subscribe(event => {
+      if (!(event instanceof NavigationEnd || event instanceof NavigationSkipped)
+        || this.router.currentNavigation()?.trigger !== 'popstate') {
+        this.directPanelClose = null;
+
+        return;
+      }
+
+      // NavigationSkipped also covers returning to a direct link whose URL
+      // equals the nested account page. Wait for the browser navigation to settle.
+      const params = this.setupParams;
+
+      queueMicrotask(() => {
+        if (this.directPanelClose !== closing) return;
+        this.directPanelClose = null;
+
+        if (this.user?.uid !== owner || this.setupParams !== params || !this.panelOpen) return;
+        const state = this.panelState();
+
+        if (!state.directory && !state.settings && !state.review) {
+          void this.router.navigate(['/services'], { replaceUrl: true });
+        }
+      });
+    });
+
+    this.directPanelClose = closing;
+    this.location.historyGo(-depth);
   }
 
   public reviewAccount(service: ServiceNames, reconnect = false, history?: 'sleep' | 'activities'): void {
@@ -935,6 +973,8 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
   processUser(user: AppUserInterface | null, isPro: boolean) {
     if (this.user?.uid && this.user.uid !== user?.uid) {
+      this.directPanelClose?.unsubscribe();
+      this.directPanelClose = null;
       this.requestedHistoryProvider = null;
       this.historyDetailsRender?.destroy();
       this.serviceToolsDialogRef?.close();
@@ -982,6 +1022,8 @@ export class ServicesComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.directPanelClose?.unsubscribe();
+    this.directPanelClose = null;
     this.requestedHistoryProvider = null;
     this.historyDetailsRender?.destroy();
     this.offerReadSubscription?.unsubscribe();
