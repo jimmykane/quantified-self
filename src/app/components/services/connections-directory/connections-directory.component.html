@@ -61,7 +61,7 @@
                 <button mat-button type="button" (click)="sync.emit(path.route)">
                   <mat-icon [class.route]="path.route.kind === 'route'" [class.warning]="path.route.state === 'attention'">{{ path.route.state === 'attention' ? 'sync_problem' : path.route.kind === 'route' ? 'route' : 'directions_run' }}</mat-icon>
                   {{ path.direction }} <strong>{{ path.partner }}</strong>
-                  @if (path.route.state === 'attention') { <small>Needs connection</small> }
+                  @if (path.route.state === 'attention') { <small>Needs {{ path.route.missingPermission || 'connection' }}</small> }
                 </button>
               } @empty {
                 <button mat-button type="button" (click)="setupSync.emit(row.section)"><mat-icon>add</mat-icon>Set up sync</button>

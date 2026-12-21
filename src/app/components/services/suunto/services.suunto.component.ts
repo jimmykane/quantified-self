@@ -1,4 +1,4 @@
-import { Component, DoCheck, Input, OnDestroy, SimpleChanges } from '@angular/core';
+import { Component, DoCheck, Input, OnDestroy, output, SimpleChanges } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
@@ -42,6 +42,7 @@ type SuuntoConnectionAccountLike = ServiceConnectionAccountProjection & {
 })
 export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective implements DoCheck, OnDestroy {
   public serviceName = ServiceNames.SuuntoApp;
+  readonly garminRouteDeliveryReadyChange = output<boolean>();
   public readonly suuntoToGarminRouteID = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_GarminAPI;
   public readonly suuntoToWahooRouteID = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_WahooAPI;
   public activeActivitySyncDestination: 'wahoo' | 'coros' = 'wahoo';
@@ -538,6 +539,8 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     this.garminRouteSendSubscription = this.userService.watchGarminRouteSendContext(this.user).subscribe(context => {
       this.garminRouteSendContext = context;
+
+      if (this.inPanel) this.garminRouteDeliveryReadyChange.emit(this.isGarminRouteDeliveryReady);
     });
   }
 

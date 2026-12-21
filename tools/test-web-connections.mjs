@@ -74,7 +74,8 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await send('Page.navigate', { url: new URL('services', url).href });
   await awaitUi(visibleText(directory, '2 of 4 connected'), 'directory connection count');
   await awaitUi(visibleText(garmin, 'History requested'), 'Garmin request status');
-  await awaitUi(visibleText(directory, '2 active sync paths'), 'unique active paths');
+  await awaitUi(visibleText(garmin + ' .paths', 'Needs Course Import'), 'blocked incoming Garmin route');
+  await awaitUi(visibleText(directory, '1 active sync path'), 'only the Garmin activity path is active');
   assert.equal(await evaluate('!!document.querySelector("app-analyze-setup, .provider-selector, app-mcp-connections")'), false);
   assert.equal(await evaluate('document.querySelector(".service-data-flow mat-expansion-panel-header").getAttribute("aria-expanded")'), 'false');
 
@@ -88,6 +89,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
 
   const garminMeta = db.doc('users/' + uid + '/meta/Garmin API');
   const account = { providerUserId: 'demo-provider', permissions: ['ACTIVITY_EXPORT', 'HISTORICAL_DATA_EXPORT'] };
+  const withCourses = { ...account, permissions: [...account.permissions, 'COURSE_IMPORT'] };
   const withoutActivity = { ...account, permissions: ['HEALTH_EXPORT', 'HISTORICAL_DATA_EXPORT'] };
   const form = tools + 'app-history-import-form ';
   const sleepTab = form + 'nav[aria-label="History data"] button:last-child';
@@ -223,6 +225,12 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(visibleText(tools + '.connection-details [role="status"]', 'Allow Course Import'), 'destination-specific permission');
   await click(panel + ' button[aria-label="Back to Route sync"]', 'return to Suunto route delivery');
   await checkPanelPage('Route sync');
+  await garminMeta.update({ connectionAccounts: [withCourses] });
+  await awaitUi(visibleText(tools + ' .delivery-row', 'Automatic sending on'), 'Course Import enables the saved route');
+  await awaitUi(visibleText(directory, '2 active sync paths'), 'count the route once after granting Course Import');
+  await garminMeta.update({ connectionAccounts: [account] });
+  await awaitUi(visibleText(tools + ' .delivery-row', 'Garmin Course Import'), 'route blocked after revocation');
+  await awaitUi(visibleText(directory, '1 active sync path'), 'remove the blocked route from the count');
   await click(tools + 'nav[aria-label="Route sync"] button:last-child', 'switch to importing routes');
   await awaitUi(visibleText(tools + ' .tool-actions button', 'Import existing routes'), 'import routes action');
   await click(panel + ' button[aria-label="Back to Suunto settings"]', 'return to Suunto');
@@ -375,6 +383,8 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   const selectedWahoo = visibleText(tools + 'app-activity-sync-route-control', 'Send Garmin activities to Wahoo');
   await click(tools + 'mat-button-toggle[value="wahoo"] button', 'switch destination from the shortcut');
   await awaitUi(selectedWahoo, 'Wahoo destination');
+  await garminMeta.update({ connectionAccounts: [withCourses] });
+  await awaitUi(visibleText(directory, '2 active sync paths'), 'restore route access before changing activity sync');
   const routeSetting = 'serviceSyncSettings.activitySyncRoutes.GarminAPI_to_SuuntoApp.enabled';
   await settings.update({ [routeSetting]: false });
   await awaitUi(visibleText(directory, '1 active sync path'), 'live settings update');

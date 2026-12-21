@@ -832,7 +832,7 @@ describe('ServicesComponent', () => {
         expect(matrix.querySelectorAll('.provider-data-flow-matrix__route--attention')).toHaveLength(1);
     });
 
-    it('shows supported matrix routes and marks enabled delivery as active', () => {
+    it('marks the enabled Suunto route active only after Garmin grants Course Import', () => {
         component.processUser({
             uid: 'test-user-uid',
             settings: {
@@ -847,6 +847,13 @@ describe('ServicesComponent', () => {
         component.setServiceConnectionState('garmin', true);
         fixture.detectChanges();
 
+        const suunto = fixture.debugElement.query(By.css('app-services-suunto'));
+        const blocked = fixture.nativeElement.querySelector('.provider-data-flow-matrix__route--attention');
+        expect(blocked.textContent).toContain('Needs Course Import');
+        expect(component.flowCaption).toContain('Course Import');
+
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', true);
+        fixture.detectChanges();
         const matrix = fixture.nativeElement.querySelector('.provider-data-flow-matrix__table');
 
         expect(matrix.textContent).toContain('Activity');
@@ -1167,6 +1174,14 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
         const directory = fixture.nativeElement.querySelector('app-connections-directory');
         expect(directory.textContent).toContain('2 of 4 connected');
+        expect(component.flowCaption).toBe('1 active sync path');
+        expect(directory.querySelectorAll('.paths small')).toHaveLength(2);
+        expect(directory.querySelector('.paths small').textContent).toContain('Needs Course Import');
+
+        const suunto = fixture.debugElement.query(By.css('app-services-suunto'));
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', true);
+        fixture.detectChanges();
+        expect(directory.querySelector('.paths small')).toBeNull();
         expect(directory.textContent).toContain('2 active sync paths');
         expect(directory.querySelectorAll('.paths button')).toHaveLength(4);
         const buttons: HTMLButtonElement[] = Array.from(directory.querySelectorAll('article[aria-label="Suunto"] .paths button'));
@@ -1176,6 +1191,10 @@ describe('ServicesComponent', () => {
             state: expect.objectContaining({ connectionsDirectoryOwner: component.user.uid }),
         }));
         expect(mockDialog.open).not.toHaveBeenCalled();
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', false);
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('1 active sync path');
+        expect(directory.textContent).toContain('2 of 4 connected');
         component.updateDirectoryStatus('suunto', {state: 'reconnect'});
         fixture.detectChanges();
         expect(directory.textContent).toContain('1 of 4 connected');

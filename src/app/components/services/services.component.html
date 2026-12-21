@@ -168,6 +168,7 @@
                 [proOffer]="proOffer()"
                 [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('suunto', $event)"
+                (garminRouteDeliveryReadyChange)="setGarminRouteDeliveryReady($event)"
                 (directoryStatusChange)="updateDirectoryStatus('suunto', $event)">
                 <ng-container *ngTemplateOutlet="panelSummary; context: { $implicit: 'suunto' }" />
               </app-services-suunto>

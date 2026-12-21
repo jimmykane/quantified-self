@@ -365,6 +365,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private panelOpener: HTMLElement | null = null;
   public directoryStatuses: Partial<Record<ProviderServiceSectionId, DirectoryStatus>> = {};
   public flowCaption = 'Manage activity and route delivery';
+  private garminRouteDeliveryReady = false;
 
   private readonly setup = inject(AnalyzeSetupService);
   private readonly location = inject(Location);
@@ -907,6 +908,12 @@ export class ServicesComponent implements OnInit, OnDestroy {
     this.setServiceConnectionState(section, status.state === 'connected');
   }
 
+  public setGarminRouteDeliveryReady(ready: boolean): void {
+    if (this.garminRouteDeliveryReady === ready) return;
+    this.garminRouteDeliveryReady = ready;
+    this.refreshDataFlowSummary();
+  }
+
   public setServiceConnectionState(section: ProviderServiceSectionId, connected: boolean): void {
     this.serviceConnectionState[section] = connected;
     this.refreshDataFlowSummary();
@@ -918,6 +925,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.historyDetailsRender?.destroy();
       this.serviceToolsDialogRef?.close();
       this.directoryStatuses = {};
+      this.garminRouteDeliveryReady = false;
       this.settingsOpener = null;
       this.reviewedTool = null;
       this.panelPage = null;
@@ -999,15 +1007,17 @@ export class ServicesComponent implements OnInit, OnDestroy {
     this.dataFlowSummary = buildProviderDataFlowSummary({
       uid: `${this.user?.uid || ''}`,
       serviceConnectionState: this.serviceConnectionState,
+      garminRouteDeliveryReady: this.isSyncSetup || this.garminRouteDeliveryReady,
       activityRouteSettings: this.user?.settings?.serviceSyncSettings?.activitySyncRoutes,
       routeDeliverySettings: this.user?.settings?.serviceSyncSettings?.routeDeliverySyncRoutes,
     });
     const paths = this.dataFlowSummary.matrixRows.flatMap(row => row.cells.flatMap(cell => cell.routes));
     const active = paths.filter(path => path.state === 'active').length;
-    const pending = paths.filter(path => path.state === 'attention').length;
+    const pending = paths.filter(path => path.state === 'attention' && !path.missingPermission).length;
     this.flowCaption = !this.hasProAccess ? 'Automatic sync requires Pro'
       : pending ? `${pending} ${pending === 1 ? 'path needs' : 'paths need'} a connection`
       : active ? `${active} active sync ${active === 1 ? 'path' : 'paths'}`
+      : paths.some(path => path.missingPermission) ? 'Garmin needs Course Import'
       : 'Manage activity and route delivery';
   }
 
