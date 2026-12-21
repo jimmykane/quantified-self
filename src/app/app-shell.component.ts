@@ -108,10 +108,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly isDashboardRouteComputed = computed(() => this.currentUrlSignal().includes('/dashboard'));
   private readonly isLoginRouteComputed = computed(() => this.currentUrlSignal().includes('/login'));
   private readonly isAdminRouteComputed = computed(() => this.currentUrlSignal().includes('/admin'));
-  private readonly isHomeRouteComputed = computed(() => {
-    const currentUrl = this.currentUrlSignal();
-    return currentUrl === '/' || currentUrl.split('?')[0] === '/';
-  });
+  private readonly isHomeRouteComputed = computed(() => this.currentUrlSignal().split(/[?#]/, 1)[0] === '/');
   private destroyRef = inject(DestroyRef);
   private shellNavigationEffectsService = inject(ShellNavigationEffectsService);
   private readonly onboardingCompletedSignal = signal(true); // Default to true to avoid hiding chrome of non-authenticated users prematurely

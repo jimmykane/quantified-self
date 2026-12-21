@@ -9,6 +9,9 @@ import { AppAuthService } from './authentication/app.auth.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
 import { AppUserService } from './services/app.user.service';
 import { AppRemoteConfigService } from './services/app.remote-config.service';
+import { RemoteConfig } from './firebase/remote-config';
+import { APP_STORAGE_PROVIDER } from './services/storage/app.storage.token';
+import * as remoteConfig from 'firebase/remote-config';
 import { AppAnalyticsService } from './services/app.analytics.service';
 import { SeoService } from './services/seo.service';
 import { AppIconService } from './services/app.icon.service';
@@ -1048,6 +1051,45 @@ describe('AppShellComponent', () => {
 
             fixture.detectChanges();
             expect(fixture.nativeElement.querySelector('app-preferences-setup'), route).toBeNull();
+        }
+    });
+
+    it('renders home during maintenance when the browser denies storage reads', async () => {
+        const fetch = vi.spyOn(remoteConfig, 'fetchAndActivate').mockResolvedValue(true);
+
+        const readConfig = vi.spyOn(remoteConfig, 'getString').mockImplementation((_config, key) =>
+            key === 'dev_enabled' ? 'true' : '');
+
+        const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new DOMException('Denied', 'SecurityError');
+        });
+
+        try {
+            TestBed.configureTestingModule({
+                providers: [
+                    AppRemoteConfigService,
+                    { provide: RemoteConfig, useValue: { settings: {} } },
+                    APP_STORAGE_PROVIDER,
+                ],
+            });
+            const config = TestBed.inject(AppRemoteConfigService);
+            await vi.waitFor(() => expect(config.configLoaded()).toBe(true));
+            renderShellFixture();
+            expect(read).toHaveBeenCalledWith('bypass_maintenance');
+            expect(fixture.nativeElement.querySelector('router-outlet')).not.toBeNull();
+            expect(fixture.nativeElement.querySelector('app-maintenance')).toBeNull();
+
+            syncRoute('/#home-plans');
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('router-outlet')).not.toBeNull();
+
+            syncRoute('/dashboard');
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('app-maintenance')).not.toBeNull();
+        } finally {
+            read.mockRestore();
+            readConfig.mockRestore();
+            fetch.mockRestore();
         }
     });
 
