@@ -65,7 +65,7 @@ describe('AppShellComponent', () => {
     };
 
     const mockAppAuthService = {
-        user$: of(null),
+        user$: of<{ uid: string } | null>(null),
         authState$: of(null),
     };
 
@@ -140,7 +140,11 @@ describe('AppShellComponent', () => {
         return () => resumeIdle();
     };
 
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        localStorage.removeItem('qsReturningUser');
+        document.getElementById('qs-home-startup')?.remove();
+    });
 
     beforeEach(async () => {
         navigationLifecycle.created.mockClear();
@@ -487,7 +491,7 @@ describe('AppShellComponent', () => {
     it('keeps public content visible when authentication is pending', async () => {
         vi.useFakeTimers();
         const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
-        mockAppAuthService.user$ = new Subject().asObservable();
+        mockAppAuthService.user$ = new Subject<{ uid: string } | null>().asObservable();
         const publicFixture = TestBed.createComponent(AppShellComponent);
         publicFixture.detectChanges();
         try {
@@ -496,6 +500,89 @@ describe('AppShellComponent', () => {
             expect(publicFixture.componentInstance.showInitialLoader).toBe(false);
             expect(report).not.toHaveBeenCalled();
         } finally { publicFixture.destroy(); vi.useRealTimers(); }
+    });
+
+    function startReturningVisit() {
+        localStorage.setItem('qsReturningUser', '1');
+        const screen = document.createElement('div');
+        screen.id = 'qs-home-startup';
+        document.body.append(screen);
+        const users = new Subject<{ uid: string } | null>();
+        mockAppAuthService.user$ = users.asObservable();
+        renderShellFixture();
+
+        return { users, screen };
+    }
+
+    it('holds the returning visit through home navigation and profile loading until Dashboard opens', () => {
+        const { users, screen } = startReturningVisit();
+        mockRouter.events.next(new NavigationEnd(1, '/', '/'));
+        expect(screen.isConnected).toBe(true);
+        expect(component.showInitialLoader).toBe(false);
+        users.next({ uid: 'synthetic' });
+        mockRouter.events.next(new NavigationStart(2, '/dashboard'));
+        expect(screen.isConnected).toBe(true);
+        mockRouter.url = '/dashboard';
+        mockRouter.events.next(new NavigationEnd(2, '/dashboard', '/dashboard'));
+        expect(screen.isConnected).toBe(false);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('sets only a visual hint after a confirmed user and removes it on sign-out', () => {
+        const users = new Subject<{ uid: string } | null>();
+        mockAppAuthService.user$ = users.asObservable();
+        renderShellFixture();
+        expect(localStorage.getItem('qsReturningUser')).toBeNull();
+        users.next({ uid: 'synthetic' });
+        expect(localStorage.getItem('qsReturningUser')).toBe('1');
+        expect(document.getElementById('qs-home-startup')).toBeNull();
+        users.next(null);
+        expect(localStorage.getItem('qsReturningUser')).toBeNull();
+    });
+
+    it('clears a stale hint and immediately reveals home when the session has expired', () => {
+        const { users, screen } = startReturningVisit();
+        users.next(null);
+        expect(localStorage.getItem('qsReturningUser')).toBeNull();
+        expect(screen.isConnected).toBe(false);
+    });
+
+    it.each(['error', 'complete', 'navigation error', 'destroy'])('reveals home on %s', outcome => {
+        const { users, screen } = startReturningVisit();
+
+        switch (outcome) {
+            case 'error': users.error(new Error('Unavailable')); break;
+            case 'complete': users.complete(); break;
+            case 'navigation error': mockRouter.events.next(new NavigationError(2, '/dashboard', new Error('Failed'))); break;
+            case 'destroy': fixture.destroy(); break;
+        }
+
+        expect(screen.isConnected).toBe(false);
+        expect(component.startupStalled()).toBe(false);
+    });
+
+    it('keeps session and visibility updates working when hint writes are blocked', () => {
+        const { users, screen } = startReturningVisit();
+        const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Blocked'); });
+        const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('Blocked'); });
+
+        try {
+            users.next({ uid: 'synthetic' });
+            expect(component.authState).toBe(true);
+            users.next(null);
+            expect(component.authState).toBe(false);
+            expect(screen.isConnected).toBe(false);
+        } finally { set.mockRestore(); remove.mockRestore(); }
+    });
+
+    it('does not save a web startup hint in the packaged Android app', () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
+        try {
+            mockAppAuthService.user$ = of({ uid: 'synthetic' });
+            renderShellFixture();
+            expect(localStorage.getItem('qsReturningUser')).toBeNull();
+        } finally { platform.mockRestore(); }
     });
 
     it.each(['error', 'complete'])('shows startup recovery when the user stream ends with %s before emitting', end => {

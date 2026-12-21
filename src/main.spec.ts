@@ -1,4 +1,6 @@
 import { createHash, webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { BrowserClient, defaultStackParser, logger, withScope, type Envelope } from '@sentry/browser';
 import { logBrowserPushRemoval } from './app/helpers/push-removal-log.helper';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +33,63 @@ vi.mock('./environments/environment', () => ({ environment: startup.environment 
 vi.mock('./app/authentication/android-provider-browser-return', () => ({ handleAndroidProviderBrowserReturn: startup.providerReturn }));
 vi.mock('./app/shared/adapters/date-locale.config', () => ({ registerAppLocale: startup.registerLocale }));
 vi.mock('./app/shared/adapters/firebase-hosting-redirect', () => ({ redirectFromFirebaseHostingAlias: startup.redirect }));
+
+describe('homepage before Angular starts', () => {
+  const script = readFileSync('src/assets/theme-init.js', 'utf8');
+
+  function start(path = '/', userAgent = 'Browser') {
+    const page = document.implementation.createHTMLDocument();
+    runInNewContext(script, {
+      document: page, location: new URL(path, 'https://localhost'), navigator: { userAgent },
+      window: { matchMedia: () => ({ matches: false }) }, Image, localStorage, setTimeout,
+    });
+
+    return page;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.setItem('qsReturningUser', '1');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('covers only the plain home document and releases it after three seconds without Angular', () => {
+    localStorage.setItem('appTheme', 'Dark');
+    const page = start();
+    const screen = page.getElementById('qs-home-startup');
+    expect(page.body.classList.contains('dark-theme')).toBe(true);
+    expect(screen?.classList.contains('qs-app-boot-screen--pending')).toBe(true);
+    expect(screen?.textContent).toContain('Quantified Self');
+    vi.advanceTimersByTime(2999);
+    expect(screen?.isConnected).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(screen?.isConnected).toBe(false);
+  });
+
+  it.each(['/help', '/dashboard', '/?source=link', '/#home-plans'])('leaves %s alone', path => {
+    expect(start(path).getElementById('qs-home-startup')).toBeNull();
+  });
+
+  it('preserves the packaged Android startup screen', () => {
+    const page = start('/', 'Android');
+    expect(page.body.classList.contains('qs-android-app')).toBe(true);
+    expect(page.getElementById('qs-home-startup')).toBeNull();
+  });
+
+  it('shows public content immediately without a valid hint or access to storage', () => {
+    localStorage.clear();
+    expect(start().getElementById('qs-home-startup')).toBeNull();
+    localStorage.setItem('qsReturningUser', 'invalid');
+    expect(start().getElementById('qs-home-startup')).toBeNull();
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Blocked'); });
+    expect(start().getElementById('qs-home-startup')).toBeNull();
+  });
+});
 
 describe('browser startup', () => {
   beforeEach(() => {
