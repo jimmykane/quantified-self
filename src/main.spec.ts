@@ -164,6 +164,17 @@ describe('browser startup', () => {
     expect(document.body.classList.contains('dark-theme')).toBe(true);
   });
 
+  it('still starts Angular with the system theme when the browser denies storage reads', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('Denied', 'SecurityError'); });
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+
+    await import('./main');
+    await vi.dynamicImportSettled();
+
+    expect(startup.bootstrapModule).toHaveBeenCalledExactlyOnceWith(startup.AppModule);
+    expect(document.body.classList.contains('dark-theme')).toBe(true);
+  });
+
   it('emits a timestamped Sentry log with searchable references and no raw identity or credentials', async () => {
     await import('./main'); await vi.dynamicImportSettled();
     const { enableLogs, beforeSendLog } = startup.initSentry.mock.calls[0][0];

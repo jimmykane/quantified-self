@@ -205,8 +205,10 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     {
       provide: APP_STORAGE,
       useFactory: () => {
-        if (isPlatformBrowser(inject(PLATFORM_ID)) && typeof localStorage !== 'undefined') {
-          return localStorage;
+        if (isPlatformBrowser(inject(PLATFORM_ID))) {
+          try {
+            return window.localStorage ?? new MemoryStorage();
+          } catch { /* Even accessing window.localStorage can throw when storage is disabled. */ }
         }
 
         return new MemoryStorage();

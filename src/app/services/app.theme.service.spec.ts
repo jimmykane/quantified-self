@@ -397,6 +397,21 @@ describe('AppThemeService', () => {
     });
 
     describe('user settings integration', () => {
+        it('applies the account theme even if the browser blocks reading and saving preferences', () => {
+            const denied = () => { throw new DOMException('Denied', 'SecurityError'); };
+            const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(denied);
+            const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(denied);
+
+            try {
+                userSubject.next({ uid: 'demo', settings: { appSettings: { theme: AppThemes.Dark } } });
+                expect(service.appTheme()).toBe(AppThemes.Dark);
+                expect(document.body.classList.contains('dark-theme')).toBe(true);
+            } finally {
+                read.mockRestore();
+                write.mockRestore();
+            }
+        });
+
         it('should apply user theme when user logs in', async () => {
             const mockUser = {
                 settings: {

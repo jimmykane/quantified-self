@@ -1540,7 +1540,9 @@ signed-out result. This flag controls presentation only. On a direct visit to `/
 `theme-init.js` can show the same branded screen outside the prerendered Angular root before first paint.
 The screen stays through the existing homepage redirect until navigation finishes. A missing profile, startup
 error or independent three-second timeout reveals the page. A late successful profile still redirects normally.
-First visits and browsers without the flag keep the immediate public homepage.
+First visits and browsers without the flag keep the immediate public homepage. When the browser denies access
+to local storage, the app uses in-memory storage for that page and follows the system theme until a user
+preference is available. Startup must also tolerate a storage object that rejects individual reads or writes.
 
 The Material drawer content is the workspace scroll owner. Capture its offset before navigation and restore it by
 browser history entry on Back and Forward. Activities, Dashboard and Routes restore their transient list controls
