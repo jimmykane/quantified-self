@@ -1195,6 +1195,23 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
         expect(component.flowCaption).toBe('1 active sync path');
         expect(directory.textContent).toContain('2 of 4 connected');
+
+        component.updateDirectoryStatus('garmin', { state: 'connected', activityExportGranted: false });
+        fixture.detectChanges();
+        expect(directory.querySelectorAll('.paths small')).toHaveLength(4);
+        expect(component.flowCaption).toContain('Activity Export');
+        expect(component.flowCaption).toContain('Course Import');
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', true);
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('1 active sync path');
+        expect(directory.querySelectorAll('.paths small')).toHaveLength(2);
+        expect(directory.querySelector('.paths small').textContent).toContain('Needs Activity Export');
+        expect(directory.querySelectorAll('.paths button')).toHaveLength(4);
+        component.updateDirectoryStatus('garmin', { state: 'connected', activityExportGranted: true });
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('2 active sync paths');
+        expect(directory.querySelector('.paths small')).toBeNull();
+
         component.updateDirectoryStatus('suunto', {state: 'reconnect'});
         fixture.detectChanges();
         expect(directory.textContent).toContain('1 of 4 connected');

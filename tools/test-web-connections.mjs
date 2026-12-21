@@ -228,6 +228,13 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await garminMeta.update({ connectionAccounts: [withCourses] });
   await awaitUi(visibleText(tools + ' .delivery-row', 'Automatic sending on'), 'Course Import enables the saved route');
   await awaitUi(visibleText(directory, '2 active sync paths'), 'count the route once after granting Course Import');
+  const coursesOnly = { ...account, permissions: ['COURSE_IMPORT'] };
+  await garminMeta.update({ connectionAccounts: [coursesOnly] });
+  await awaitUi(visibleText(garmin + ' .paths', 'Needs Activity Export'), 'blocked outgoing Garmin activity');
+  await awaitUi(visibleText(directory, '1 active sync path'), 'Course Import still permits route sending');
+  await awaitUi(visibleText(tools + ' .delivery-row', 'Automatic sending on'), 'route stays enabled without Activity Export');
+  await garminMeta.update({ connectionAccounts: [withoutActivity] });
+  await awaitUi(visibleText(directory, 'Garmin needs Activity Export and Course Import'), 'both permissions revoked');
   await garminMeta.update({ connectionAccounts: [account] });
   await awaitUi(visibleText(tools + ' .delivery-row', 'Garmin Course Import'), 'route blocked after revocation');
   await awaitUi(visibleText(directory, '1 active sync path'), 'remove the blocked route from the count');

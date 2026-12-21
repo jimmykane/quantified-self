@@ -45,7 +45,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
   readonly garminRouteDeliveryReadyChange = output<boolean>();
   public readonly suuntoToGarminRouteID = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_GarminAPI;
   public readonly suuntoToWahooRouteID = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_WahooAPI;
-  public activeActivitySyncDestination: 'wahoo' | 'coros' = 'wahoo';
+  public override activeActivitySyncDestination: 'wahoo' | 'coros' = 'wahoo';
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
   importRoutes = false;
 

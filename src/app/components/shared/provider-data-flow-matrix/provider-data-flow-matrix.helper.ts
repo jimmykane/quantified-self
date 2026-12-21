@@ -58,6 +58,7 @@ export interface BuildProviderDataFlowSummaryOptions {
   uid: string;
   serviceConnectionState: Record<ProviderServiceSectionId, boolean>;
   garminRouteDeliveryReady?: boolean;
+  garminActivityExportGranted?: boolean;
   activityRouteSettings?: Partial<Record<ActivitySyncRouteId, RouteEnabledSetting>>;
   routeDeliverySettings?: Partial<Record<RouteDeliverySyncRouteId, RouteEnabledSetting>>;
 }
@@ -132,8 +133,15 @@ export function buildProviderDataFlowSummary(
     const destinationConnected = options.serviceConnectionState[destinationSection];
     const connected = sourceConnected && destinationConnected;
 
-    const missingPermission = enabled && connected && kind === 'route' && destinationSection === 'garmin'
-      && !options.garminRouteDeliveryReady ? 'Course Import' : undefined;
+    let missingPermission: string | undefined;
+
+    if (enabled && connected) {
+      if (kind === 'activity' && sourceSection === 'garmin' && options.garminActivityExportGranted === false) {
+        missingPermission = 'Activity Export';
+      } else if (kind === 'route' && destinationSection === 'garmin' && !options.garminRouteDeliveryReady) {
+        missingPermission = 'Course Import';
+      }
+    }
 
     cell.routes.push({
       id: `${kind}-${id}`,

@@ -26,6 +26,7 @@ export interface ServiceSectionOption {
 export interface DirectoryStatus {
   state: 'checking' | 'connected' | 'disconnected' | 'reconnect' | 'pending' | 'review' | 'unavailable';
   account?: string;
+  activityExportGranted?: boolean;
 }
 
 const states = {

@@ -330,7 +330,7 @@
           class="activity-sync-destination-selector" [hideSingleSelectionIndicator]="inPanel"
           aria-label="Activity sync destination"
           [value]="activeActivitySyncDestination"
-          (change)="activeActivitySyncDestination = $event.value">
+          (change)="selectActivitySyncDestination($event.value)">
           <mat-button-toggle value="suunto">{{ inPanel ? 'Suunto' : 'To Suunto' }}</mat-button-toggle>
           <mat-button-toggle value="wahoo">{{ inPanel ? 'Wahoo' : 'To Wahoo' }}</mat-button-toggle>
           <mat-button-toggle value="coros">{{ inPanel ? 'COROS' : 'To COROS' }}</mat-button-toggle>

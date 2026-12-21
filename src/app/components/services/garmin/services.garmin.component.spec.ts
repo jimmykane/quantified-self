@@ -20,6 +20,8 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { User } from '@sports-alliance/sports-lib';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -223,6 +225,7 @@ describe('ServicesGarminComponent', () => {
                 MatFormFieldModule,
                 MatSlideToggleModule,
                 MatButtonModule,
+                MatButtonToggleModule,
                 MatDividerModule,
                 MatProgressBarModule,
                 MatTabsModule,
@@ -740,6 +743,37 @@ describe('ServicesGarminComponent', () => {
         expect(panels[0].hidden).toBe(true);
         expect(getComputedStyle(panels[0]).display).toBe('none');
         expect(panels[2].hidden).toBe(false);
+    });
+
+    it('signals each accepted destination change once and stays silent on refresh or reselection', async () => {
+        component.inPanel = true;
+        component.activeProviderTool = 'auto-sync';
+        component.showOnlyActiveProviderTool = true;
+        component.hasProAccess = true;
+        component.user = new User('owner');
+        component.initialActivitySyncDestination = 'suunto';
+        fixture.detectChanges();
+        const buttons = fixture.nativeElement.querySelectorAll('.activity-sync-destination-selector button');
+        expect(buttons).toHaveLength(3);
+        expect(haptics.selection).not.toHaveBeenCalled();
+
+        buttons[1].click();
+        fixture.detectChanges();
+        expect(component.activeActivitySyncDestination).toBe('wahoo');
+        expect(haptics.selection).toHaveBeenCalledOnce();
+        buttons[1].click();
+        fixture.detectChanges();
+        expect(haptics.selection).toHaveBeenCalledOnce();
+
+        buttons[1].dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight', keyCode: 39 }));
+        fixture.detectChanges();
+        expect(component.activeActivitySyncDestination).toBe('coros');
+        expect(haptics.selection).toHaveBeenCalledTimes(2);
+
+        await component.ngOnChanges();
+        fixture.detectChanges();
+        expect(component.activeActivitySyncDestination).toBe('coros');
+        expect(haptics.selection).toHaveBeenCalledTimes(2);
     });
 
     it('shows the direct Garmin route uploader when Course Import is granted', () => {

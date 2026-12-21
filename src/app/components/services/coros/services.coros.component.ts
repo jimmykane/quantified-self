@@ -47,7 +47,6 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   public minDate = dayjs().subtract(COROS_HISTORY_IMPORT_LIMIT_MONTHS, 'month').toDate();
   public readonly corosToSuuntoRouteID = ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_SuuntoApp;
   public isSavingSyncRoute = false;
-  public activeActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' = 'suunto';
   public isCheckingCOROSBindingState = false;
   public corosBindingStateCheckError = false;
   public isCOROSBindingStateRetryDisabled = false;

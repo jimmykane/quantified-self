@@ -51,7 +51,6 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
 
   public readonly garminToSuuntoRouteID = ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp;
   public isSavingSyncRoute = false;
-  public activeActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' = 'suunto';
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
 
   @Input() permissionReview: GarminPermissionReview | null = null;

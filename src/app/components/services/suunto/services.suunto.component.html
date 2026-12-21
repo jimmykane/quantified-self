@@ -562,7 +562,7 @@
         class="activity-sync-destination-selector"
         aria-label="Activity sync destination"
         [value]="activeActivitySyncDestination"
-        (change)="activeActivitySyncDestination = $event.value">
+        (change)="selectActivitySyncDestination($event.value)">
         <mat-button-toggle value="wahoo">To Wahoo</mat-button-toggle>
         <mat-button-toggle value="coros">To COROS</mat-button-toggle>
       </mat-button-toggle-group>

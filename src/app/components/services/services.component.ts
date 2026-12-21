@@ -904,6 +904,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
     });
   }
 
+  public updateGarminDirectoryStatus(status: DirectoryStatus, account: ServicesGarminComponent): void {
+    this.updateDirectoryStatus('garmin', {
+      ...status,
+      activityExportGranted: account.hasPermissionsLoaded ? account.hasGarminActivityExportPermission : undefined,
+    });
+  }
+
   public updateDirectoryStatus(section: ProviderServiceSectionId, status: DirectoryStatus): void {
     if (this.isSyncSetup) return;
     this.directoryStatuses.update(statuses => ({ ...statuses, [section]: status }));
@@ -1010,16 +1017,18 @@ export class ServicesComponent implements OnInit, OnDestroy {
       uid: `${this.user?.uid || ''}`,
       serviceConnectionState: this.serviceConnectionState,
       garminRouteDeliveryReady: this.isSyncSetup || this.garminRouteDeliveryReady,
+      garminActivityExportGranted: this.isSyncSetup || this.directoryStatuses().garmin?.activityExportGranted,
       activityRouteSettings: this.user?.settings?.serviceSyncSettings?.activitySyncRoutes,
       routeDeliverySettings: this.user?.settings?.serviceSyncSettings?.routeDeliverySyncRoutes,
     });
     const paths = this.dataFlowSummary.matrixRows.flatMap(row => row.cells.flatMap(cell => cell.routes));
     const active = paths.filter(path => path.state === 'active').length;
     const pending = paths.filter(path => path.state === 'attention' && !path.missingPermission).length;
+    const permissions = new Set(paths.flatMap(path => path.missingPermission ? [path.missingPermission] : []));
     this.flowCaption = !this.hasProAccess ? 'Automatic sync requires Pro'
       : pending ? `${pending} ${pending === 1 ? 'path needs' : 'paths need'} a connection`
       : active ? `${active} active sync ${active === 1 ? 'path' : 'paths'}`
-      : paths.some(path => path.missingPermission) ? 'Garmin needs Course Import'
+      : permissions.size ? 'Garmin needs ' + [...permissions].join(' and ')
       : 'Manage activity and route delivery';
   }
 

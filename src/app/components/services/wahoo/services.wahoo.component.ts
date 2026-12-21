@@ -30,7 +30,6 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
   public serviceName = ServiceNames.WahooAPI;
   public readonly wahooAccountId = signal<string | null>(null);
   public readonly isLoadingWahooAccountId = signal(false);
-  public activeActivitySyncDestination: 'suunto' | 'coros' = 'suunto';
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
 
   private readonly functionsService = inject(AppFunctionsService);

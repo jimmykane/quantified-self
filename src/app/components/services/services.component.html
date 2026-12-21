@@ -153,7 +153,7 @@
                 [isAdmin]="isAdmin"
                 [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('garmin', $event)"
-                (directoryStatusChange)="updateDirectoryStatus('garmin', $event)">
+                (directoryStatusChange)="updateGarminDirectoryStatus($event, garminAccount)">
                 <ng-container *ngTemplateOutlet="panelSummary; context: { $implicit: 'garmin' }" />
               </app-services-garmin>
             </div>

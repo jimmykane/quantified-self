@@ -1,3 +1,4 @@
+import type { ProviderDataFlowActivityDestination } from '../shared/provider-data-flow-matrix/provider-data-flow-matrix.helper';
 import type { DirectoryStatus } from './connections-directory/connections-directory.component';
 import { AnalyzeSetupService, analyzeHistoryRange } from '../../services/analyze-setup.service';
 import {
@@ -65,6 +66,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   @Input() showConnectionSummary = true;
   @Input() proOffer: ProMembershipOffer | null = null;
   @Input() activeProviderTool = 'history';
+  activeActivitySyncDestination: ProviderDataFlowActivityDestination = 'suunto';
   @Input() showOnlyActiveProviderTool = false;
   @Output() reviewAccount = new EventEmitter<ServiceNames>();
   @Output() reviewReconnect = new EventEmitter<ServiceNames>();
@@ -364,6 +366,14 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   get canConnectServiceWithCurrentAccess(): boolean {
     return this.hasProAccess || this.canConnectWithoutProAccess;
+  }
+
+  selectActivitySyncDestination(destination: ProviderDataFlowActivityDestination): void {
+    if (this.activeActivitySyncDestination === destination) return;
+
+    this.activeActivitySyncDestination = destination;
+
+    if (this.inPanel) this.hapticsService.selection();
   }
 
   selectProviderTool(tool: string): void {
