@@ -310,6 +310,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
               this.isConnecting = false;
               // Metadata may already have arrived while the OAuth action was locked.
               this.onServiceDataChanged();
+
+              if (this.inPanel) this.emitDirectoryStatus();
             }
           }
         }

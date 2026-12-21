@@ -54,6 +54,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
   private suuntoConnectionSubscription: Subscription | null = null;
   private readonly directory = inject(ConnectionsDirectoryState, { optional: true });
+  private verifiedCOROSConnectionKey: string | null = null;
   private lastCOROSBindingStateCheckKey: string | null = null;
   private corosBindingStateCheckRevision = 0;
   private disconnectedCOROSConnectionKey: string | null = null;
@@ -114,12 +115,19 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
   // A metadata refresh for the same account does not verify its COROS binding.
   protected override get directoryCheckState(): 'checking' | 'unavailable' | 'reconnect' | null {
+    if (this.inPanel && this.showConnectionSummary && (this.isConnecting || this.hasPendingAuthorization)) return 'checking';
+
     if (this.hasUnboundAccount) return 'reconnect';
 
     if (this.isCheckingCOROSBindingState || this.corosBindingStateAutomaticStaleRetryTimer !== null) return 'checking';
 
     // The key outlives the timer when the single automatic retry is also stale.
-    return this.corosBindingStateCheckError || this.corosBindingStateAutomaticStaleRetryKey !== null ? 'unavailable' : null;
+    if (this.corosBindingStateCheckError || this.corosBindingStateAutomaticStaleRetryKey !== null) return 'unavailable';
+
+    if (this.inPanel && this.showConnectionSummary && this.isConnectedToService()
+      && (!this.verifiedCOROSConnectionKey || this.verifiedCOROSConnectionKey !== this.getCOROSConnectionKey())) return 'checking';
+
+    return null;
   }
 
   protected override onServiceDataChanged(): void {
@@ -262,16 +270,21 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       : null;
   }
 
+  private get hasPendingAuthorization(): boolean {
+    const params = this.route.snapshot.queryParamMap;
+
+    // Metadata emits before the base subscription locks the OAuth callback.
+    return params.get('serviceName') === this.serviceName
+      && (!!params.get('connect') || (!!params.get('code') && !!params.get('state')));
+  }
+
   private getCOROSBindingStateCheckKey(): string | null {
     const connectionKey = this.getCOROSConnectionKey();
-    const params = this.route.snapshot.queryParamMap;
-    // Metadata emits before the base subscription locks the OAuth callback.
-    const hasPendingAuthorization = params.get('serviceName') === this.serviceName
-      && (!!params.get('connect') || (!!params.get('code') && !!params.get('state')));
+
     const isEligible = this.showConnectionSummary
       && connectionKey !== null
       && this.hasStoredCOROSConnection
-      && !hasPendingAuthorization
+      && !this.hasPendingAuthorization
       && !this.isConnecting
       && !this.isDisconnecting
       && !this.isReconnectRequired
@@ -283,6 +296,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     if (this.isDestroyed) return;
     const checkKey = this.getCOROSBindingStateCheckKey();
     if (checkKey === null) {
+      this.verifiedCOROSConnectionKey = null;
       this.corosBindingStateCheckRevision++;
       this.lastCOROSBindingStateCheckKey = null;
       this.isCheckingCOROSBindingState = false;
@@ -304,6 +318,8 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     const isCurrentCheck = () => !this.isDestroyed
       && this.corosBindingStateCheckRevision === checkRevision
       && this.getCOROSBindingStateCheckKey() === checkKey;
+
+    this.verifiedCOROSConnectionKey = null;
     this.lastCOROSBindingStateCheckKey = checkKey;
     this.isCheckingCOROSBindingState = true;
     this.corosBindingStateCheckError = false;
@@ -320,6 +336,8 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       if (!isCurrentCheck() || this.lastCOROSBindingStateCheckKey !== checkKey) return;
 
       this.clearCOROSBindingStateRetryCooldown();
+
+      if (result.status === 'bound' && result.bound === true) this.verifiedCOROSConnectionKey = checkKey;
 
       if (result.status === 'stale') {
         this.lastCOROSBindingStateCheckKey = null;

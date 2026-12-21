@@ -334,6 +334,19 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(visibleText(row('COROS') + ' .account', 'Status unavailable'), 'COROS stale after retry');
   await awaitUi(visibleText(directory, '3 of 4 connected'), 'exclude the unverified COROS account');
 
+  const receipt = { ...history('failed'), canRetry: true };
+  await coros.update({ connectionHistoryImport: receipt });
+  await click(row('COROS') + ' .manage', 'manage saved COROS imports');
+  await waitForPanelOpen(awaitUi);
+  await click(historyTool, 'open saved COROS import');
+  await checkPanelPage('Import history');
+  await click(tools + '.history-compact mat-expansion-panel-header', 'open saved COROS receipt');
+  const retryImport = tools + '.history-actions button[mat-stroked-button]';
+  await awaitUi('document.querySelector("' + retryImport + '")?.disabled', 'wait to retry the stored import');
+  assert.equal(await evaluate('!!document.querySelector("' + tools + 'app-history-import-form")'), false);
+  assert.deepEqual((await coros.get()).get('connectionHistoryImport'), receipt);
+  await closeTool();
+
   const toSuunto = 'serviceSyncSettings.activitySyncRoutes.COROSAPI_to_SuuntoApp.enabled';
   const toWahoo = 'serviceSyncSettings.activitySyncRoutes.COROSAPI_to_WahooAPI.enabled';
   await settings.update({ [toSuunto]: true, [toWahoo]: true });
@@ -376,6 +389,30 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await evaluate('window.history.back()');
   await checkPanelPage('Route sync');
   await awaitUi(visibleText(routes + ' button[mat-flat-button]', 'Send routes'), 'allow saved routes after verification');
+  await closeTool();
+
+  await click(row('COROS') + ' .history button', 'review the verified COROS import');
+  await checkPanelPage('Import history');
+  await click(tools + '.history-compact mat-expansion-panel-header', 'open verified COROS receipt');
+  await awaitUi('document.querySelector("' + retryImport + '")?.disabled === false', 'retry enabled after verification');
+  await awaitUi(visibleText(tools + 'app-history-import-form', ''), 'allow fresh imports after verification');
+  await closeTool();
+  await coros.update({ connectionHistoryImport: null });
+
+  await click(garmin + ' .manage', 'manage activity export');
+  await waitForPanelOpen(awaitUi);
+  await click(tools + 'button[data-tool="auto-sync"]', 'manage Garmin sending');
+  await checkPanelPage('Automatic sending');
+
+  for (const destination of ['wahoo', 'coros']) {
+    await click(tools + 'mat-button-toggle[value="' + destination + '"] button', 'review Garmin to ' + destination);
+    await garminMeta.update({ connectionAccounts: [withoutActivity] });
+    await awaitUi(visibleText(activities, 'Allow Activity Export'), 'permission guidance for ' + destination);
+    assert.equal(await evaluate('!!document.querySelector("' + activities + ' mat-slide-toggle")'), false);
+    await garminMeta.update({ connectionAccounts: [account] });
+    await awaitUi(visibleText(activities + ' mat-slide-toggle', 'Automatically send'), 'restored Garmin access for ' + destination);
+  }
+
   await closeTool();
   await suunto.update({ connectionState: 'reconnect_required' });
   await awaitUi(visibleText(row('Suunto'), 'Reconnect required'), 'expired Suunto');

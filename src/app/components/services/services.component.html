@@ -203,8 +203,12 @@
                 [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('googleHealth', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('googleHealth', $event)" />
-              @if (showHistory) {
-                <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: 'googleHealth', tool: 'history', inPanel: true }" />
+              @let retainedHistory = hasProAccess && googleHealthEnabled && reviewedTool?.section === 'googleHealth'
+                && reviewedTool?.page?.tool === 'history';
+              @if (showHistory || retainedHistory) {
+                <div [hidden]="!showHistory">
+                  <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: 'googleHealth', tool: 'history', inPanel: true }" />
+                </div>
               }
             </section>
           }

@@ -1261,6 +1261,84 @@ describe('ServicesComponent', () => {
         expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['owner', 'Back'], ['owner', 'Escape'], ['owner', 'Close'], ['other', 'Back'],
+        [undefined, 'Back'], [undefined, 'Escape'], [undefined, 'Close'],
+    ] as const)('unwinds only the current owner’s settings on Pro loss (%s, %s)', (settingsOwner, dismissal) => {
+        const location = TestBed.inject(Location);
+        const back = vi.spyOn(location, 'back').mockImplementation(() => undefined);
+        const state = vi.spyOn(location, 'getState').mockReturnValue({ settingsOwner, connectionsDirectoryOwner: settingsOwner });
+        const serviceName = ServiceNames.GarminAPI;
+        const params = new BehaviorSubject(convertToParamMap({ serviceName, panel: 'history' }));
+        mockActivatedRoute.queryParamMap = params;
+        component.processUser(new User('owner'), true);
+        fixture.detectChanges();
+        expect(component.panelPage?.tool).toBe('history');
+        mockAuthService.user$.next({ uid: 'owner', stripeRole: 'basic' });
+        fixture.detectChanges();
+        expect(component.panelPage).toBeNull();
+
+        if (settingsOwner === 'owner') {
+            expect(back).toHaveBeenCalledOnce();
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+            state.mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        } else {
+            expect(back).not.toHaveBeenCalled();
+            expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+            state.mockReturnValue({});
+        }
+
+        params.next(convertToParamMap({ serviceName }));
+        fixture.detectChanges();
+
+        if (dismissal === 'Escape') {
+            fixture.nativeElement.querySelector('.connection-panel').dispatchEvent(
+                new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+            );
+        } else if (dismissal === 'Close') {
+            component.closePanel();
+        } else {
+            fixture.nativeElement.querySelector('[aria-label="Back to connections"]').click();
+        }
+
+        expect(back).toHaveBeenCalledTimes(settingsOwner === 'owner' ? 2 : 0);
+
+        if (settingsOwner !== 'owner') expect(mockRouter.navigate).toHaveBeenLastCalledWith(['/services'], { replaceUrl: true });
+        params.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+    });
+
+    it('retains the Google Health history instance through permission review and Back', () => {
+        Object.assign(component, { googleHealthEnabled: true });
+        const state = vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        const serviceName = ServiceNames.GoogleHealthAPI;
+        const history = convertToParamMap({ serviceName, panel: 'history' });
+        const routes = new BehaviorSubject(history);
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('googleHealth', { state: 'reconnect' });
+        fixture.detectChanges();
+        const receipt = fixture.nativeElement.querySelectorAll('app-services-google-health')[1];
+        expect(receipt.activeProviderTool).toBe('history');
+        component.reviewAccount(serviceName, true);
+        state.mockReturnValue(mockRouter.navigate.mock.calls.at(-1)[1].state);
+        routes.next(convertToParamMap({ serviceName, reconnect: '1' }));
+        fixture.detectChanges();
+        expect(receipt.isConnected).toBe(true);
+        expect(receipt.closest('[hidden]')).toBeTruthy();
+        expect(component.panelBackLabel).toBe('Import history');
+
+        state.mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        routes.next(history);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('app-services-google-health')[1]).toBe(receipt);
+        expect(receipt.closest('[hidden]')).toBeNull();
+        routes.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(receipt.isConnected).toBe(false);
+    });
+
     it('keeps the Garmin import form through browser Back from permissions and removes it when leaving history', () => {
         const state = vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
         const serviceName = ServiceNames.GarminAPI;

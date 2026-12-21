@@ -55,7 +55,13 @@
   </app-status-info>
   }
 
-  @if (hasProAccess && routeId && (canUseRoute || ((blocked || !sourceVerified) && routeEnabled))) {
+  @if (hasProAccess && missingActivityExport) {
+  <app-status-info type="info" title="Garmin permission required">
+    Allow Activity Export in Garmin Connect to send new Garmin activities to {{ destinationName }}.
+  </app-status-info>
+  }
+
+  @if (hasProAccess && routeId && (canUseRoute || ((blocked || !sourceVerified || missingActivityExport) && routeEnabled))) {
   <mat-slide-toggle class="activity-sync-route-control__toggle" [checked]="routeEnabled" [disabled]="isSaving"
     (change)="onRouteToggle($event.checked)">
     Automatically send new {{ sourceName }} activities to {{ destinationName }}

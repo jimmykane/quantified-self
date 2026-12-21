@@ -56,7 +56,7 @@
   @if (error()) { <p role="alert">{{ error() }}</p> }
   <div class="history-actions">
     @if (history.canRetry) {
-    <button mat-stroked-button type="button" [disabled]="disabled() || retrying()" (click)="retry()">
+    <button mat-stroked-button type="button" [disabled]="disabled() || retryDisabled() || retrying()" (click)="retry()">
       {{ retrying() ? 'Requesting retry…' : 'Retry failed imports' }}
     </button>
     }

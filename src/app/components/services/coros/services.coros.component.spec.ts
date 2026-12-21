@@ -308,7 +308,15 @@ describe('ServicesCorosComponent', () => {
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
     });
 
-    it.each(['existing connection', 'new connection'] as const)('pauses and resumes binding checks around OAuth for the %s', async connection => {
+    it.each(['existing connection', 'new connection', 'late first snapshot'] as const)('pauses and resumes binding checks around OAuth for the %s', async connection => {
+        const status = vi.fn();
+        component.inPanel = true;
+        component.directoryStatusChange.subscribe(status);
+        let finishCheck!: () => void;
+
+        mockUserService.checkCurrentUserCOROSBindingState.mockReturnValueOnce(
+            new Promise<void>(resolve => { finishCheck = resolve; }).then(() => ({ status: 'bound', bound: true })),
+        );
         const meta$ = new Subject<AppUserServiceMetaInterface | undefined>();
         mockUserService.getUserMetaForService.mockReturnValue(meta$);
         let completeOAuth!: (result: ServiceOAuthCompletionResult) => void;
@@ -332,17 +340,61 @@ describe('ServicesCorosComponent', () => {
         expect(component.isConnecting).toBe(true);
         expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
 
-        meta$.next({ connectionState: 'connected', providerUserId: 'coros-user', connectionStateGeneration: 'new-generation',
-            connectionAccounts: [{ providerUserId: 'coros-user' }] });
+        const account = { connectionState: 'connected' as const, providerUserId: 'coros-user', connectionStateGeneration: 'new-generation',
+            connectionAccounts: [{ providerUserId: 'coros-user' }] };
+
+        if (connection !== 'late first snapshot') meta$.next(account);
+
         expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
+        expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
         completeOAuth({ connected: true, outcome: 'connected' });
 
         await vi.waitFor(() => expect(component.isConnecting).toBe(false));
+
+        if (connection === 'late first snapshot') {
+            expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+            expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
+            meta$.next(account);
+        }
+
         await vi.waitFor(() => expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1));
         expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledWith('user-1', 'coros-user', 'new-generation');
+        fixture.detectChanges();
+        expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+        expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+        expect(fixture.nativeElement.querySelector('.service-connection-status__state').textContent).not.toContain('Connected');
+        finishCheck();
+        await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' }));
         expect(TestBed.inject(LoggerService).error).not.toHaveBeenCalled();
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
         expect(mockHapticsService.success).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the COROS receipt and recovery available while new imports and retries wait for verification', () => {
+        const directory = TestBed.inject(ConnectionsDirectoryState);
+        component.user = new User('owner');
+        component.hasProAccess = true;
+        component.inPanel = true;
+        component.showOnlyActiveProviderTool = true;
+        component.showConnectionSummary = false;
+        component.activeProviderTool = 'history';
+        component.serviceTokens = [{ providerUserId: 'coros-user' }];
+        const root = fixture.nativeElement;
+
+        for (const state of ['checking', 'unavailable', 'reconnect'] as const) {
+            directory.statuses.set({ coros: { state } });
+            fixture.detectChanges();
+            const receipt = root.querySelector('app-connection-history-status');
+            expect(receipt.retryDisabled).toBe(true);
+            expect(receipt.disabled).toBe(false);
+            expect(root.querySelector('app-history-import-form')).toBeNull();
+        }
+
+        directory.statuses.set({ coros: { state: 'connected' } });
+        fixture.detectChanges();
+        expect(root.querySelector('app-connection-history-status').retryDisabled).toBe(false);
+        expect(root.querySelector('app-history-import-form')).toBeTruthy();
+        expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
     });
 
     it('keeps a completed disconnect disconnected while its old account projection is still visible', async () => {

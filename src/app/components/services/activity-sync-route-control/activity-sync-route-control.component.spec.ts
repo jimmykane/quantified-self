@@ -75,6 +75,39 @@ describe('ActivitySyncRouteControlComponent', () => {
     component.ngOnChanges();
   });
 
+  it.each([ServiceNames.WahooAPI, ServiceNames.COROSAPI])('honors known Garmin Activity Export access for %s', async destination => {
+    const directory = TestBed.inject(ConnectionsDirectoryState);
+    component.destinationServiceName = destination;
+    component.inPanel = true;
+    component.ngOnChanges();
+    const route = { enabled: true };
+    Object.assign(component.user!.settings!.serviceSyncSettings!, { activitySyncRoutes: { [component.routeId!]: route } });
+
+    const setAccess = (activityExportGranted?: boolean) => {
+      directory.statuses.set({ garmin: { state: 'connected', activityExportGranted }, coros: { state: 'connected' } });
+      fixture.detectChanges();
+    };
+
+    setAccess(false);
+    expect(fixture.nativeElement.textContent).toContain('Activity Export');
+    expect(fixture.nativeElement.querySelector('mat-slide-toggle').disabled).toBe(false);
+    await component.onRouteToggle(false);
+    expect(userService.updateActivitySyncRouteSettings).toHaveBeenCalledWith(component.user, { [component.routeId!]: false });
+    route.enabled = false;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-slide-toggle')).toBeNull();
+    await component.onRouteToggle(true);
+    expect(userService.updateActivitySyncRouteSettings).toHaveBeenCalledOnce();
+
+    setAccess();
+    expect(fixture.nativeElement.textContent).not.toContain('Allow Activity Export');
+    expect(component.canUseRoute).toBe(true);
+    setAccess(true);
+    expect(fixture.nativeElement.textContent).not.toContain('Allow Activity Export');
+    await component.onRouteToggle(true);
+    expect(userService.updateActivitySyncRouteSettings).toHaveBeenLastCalledWith(component.user, { [component.routeId!]: true });
+  });
+
   it('allows disabling COROS to Wahoo while the source is unverified and blocks re-enabling', async () => {
     const routeId = ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_WahooAPI;
     const route = { enabled: true };

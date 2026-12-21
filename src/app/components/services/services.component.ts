@@ -460,8 +460,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
         if (!this.hasProAccess && this.panelPage && this.panelPage.tool !== 'account') {
           this.changePanelPage(null);
-          void this.router.navigate([], { relativeTo: this.route, replaceUrl: true,
-            queryParams: { panel: null, destination: null }, queryParamsHandling: 'merge' });
+
+          if (this.panelState().settings) {
+            this.location.back();
+          } else {
+            void this.router.navigate([], { relativeTo: this.route, replaceUrl: true,
+              queryParams: { panel: null, destination: null }, queryParamsHandling: 'merge' });
+          }
         }
 
         this.automaticSyncSummaryBySection = buildAutomaticSyncSummaryBySection(user);

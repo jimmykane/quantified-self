@@ -138,6 +138,7 @@
   <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
     [compact]="inPanel" [inline]="!showConnectionSummary && !inPanel" [connectionState]="serviceMeta?.connectionState ?? null"
     [disabled]="!hasProAccess || isConnecting || isDisconnecting"
+    [retryDisabled]="inPanel && (!sourceVerified || !isConnectedToService())"
     (reconnect)="reviewHistoryReconnect()"></app-connection-history-status>
   }
 
@@ -211,6 +212,11 @@
       <app-status-info type="info" title="Reconnect COROS Required">
         Reconnect COROS before importing history.
       </app-status-info>
+      } @else if (!sourceVerified) {
+      <app-status-info type="info" title="COROS verification required">
+        Verify the COROS connection before importing history.
+      </app-status-info>
+      <button mat-button type="button" (click)="reviewAccount.emit(serviceName)">Review COROS connection</button>
       } @else if (isConnectedToService()) {
       <app-history-import-form [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [minDate]="minDate" [userMetaForService]="serviceMeta"
         [providerConnected]="true" [isLoadingParent]="isLoading"
