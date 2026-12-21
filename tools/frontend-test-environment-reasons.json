@@ -307,6 +307,10 @@
     "environment": "angular",
     "reason": "Uses TestBed injection and the current-user signal to verify bounded owner-only Firestore SDK reads, cancellation and same-UID account replacement fences."
   },
+  "src/app/services/storage/app.storage.token.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses TestBed to resolve the APP_STORAGE provider with the browser PLATFORM_ID and verify that repeated injections share the in-memory fallback when the localStorage getter throws."
+  },
   "src/app/services/timeline-note-comparison-navigation.service.spec.ts": {
     "environment": "angular",
     "reason": "Uses TestBed for the injected Router and account signal/effect lifecycle, verifying owner-scoped return navigation and memory invalidation."
