@@ -367,7 +367,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   private panelOpener: HTMLElement | null = null;
   readonly directoryStatuses = inject(ConnectionsDirectoryState).statuses;
   public flowCaption = 'Manage activity and route delivery';
-  private garminRouteDeliveryReady = false;
+  private garminRouteDeliveryReady: boolean | undefined;
 
   private readonly setup = inject(AnalyzeSetupService);
   private readonly location = inject(Location);
@@ -483,10 +483,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
       // for incomplete or denied callbacks. Do not consume or rewrite that URL.
       const authNavigation = ['connect', 'code', 'state', 'error', 'reconnect'].some(key => params.get(key) != null);
       const syncSetup = !authNavigation && params.get('setup') === 'sync' && params.get('serviceName') !== 'mcp';
-      if (syncSetup && !this.isSyncSetup) this.isDataFlowExpanded = true;
 
-      if (!syncSetup && this.isSyncSetup) this.isDataFlowExpanded = false;
-      this.isSyncSetup = syncSetup;
+      if (this.isSyncSetup !== syncSetup) {
+        this.isDataFlowExpanded = syncSetup;
+        this.isSyncSetup = syncSetup;
+        this.refreshDataFlowSummary();
+      }
+
       const previousSection = this.activeSection;
       const requested = params.get('serviceName');
       this.activeSection = this.getSectionFromServiceName(requested);
@@ -979,7 +982,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.historyDetailsRender?.destroy();
       this.serviceToolsDialogRef?.close();
       this.directoryStatuses.set({});
-      this.garminRouteDeliveryReady = false;
+      this.garminRouteDeliveryReady = undefined;
       this.settingsOpener = null;
       this.reviewedTool = null;
       this.panelPage = null;
@@ -1060,9 +1063,22 @@ export class ServicesComponent implements OnInit, OnDestroy {
   }
 
   private refreshDataFlowSummary(): void {
+    const checkingServices = new Set<ProviderServiceSectionId>();
+    const statuses = this.directoryStatuses();
+
+    if (!this.isSyncSetup) {
+      for (const { providerId } of this.serviceSectionOptions) {
+        if (providerId && !this.serviceConnectionState[providerId]
+          && (!statuses[providerId] || statuses[providerId].state === 'checking')) {
+          checkingServices.add(providerId);
+        }
+      }
+    }
+
     this.dataFlowSummary = buildProviderDataFlowSummary({
       uid: `${this.user?.uid || ''}`,
       serviceConnectionState: this.serviceConnectionState,
+      checkingServices,
       garminRouteDeliveryReady: this.isSyncSetup || this.garminRouteDeliveryReady,
       garminActivityExportGranted: this.isSyncSetup || this.directoryStatuses().garmin?.activityExportGranted,
       activityRouteSettings: this.user?.settings?.serviceSyncSettings?.activitySyncRoutes,
@@ -1070,10 +1086,12 @@ export class ServicesComponent implements OnInit, OnDestroy {
     });
     const paths = this.dataFlowSummary.matrixRows.flatMap(row => row.cells.flatMap(cell => cell.routes));
     const active = paths.filter(path => path.state === 'active').length;
-    const pending = paths.filter(path => path.state === 'attention' && !path.missingPermission).length;
+    const needsConnection = paths.filter(path => path.state === 'attention' && !path.missingPermission).length;
+    const checking = paths.some(path => path.state === 'checking');
     const permissions = new Set(paths.flatMap(path => path.missingPermission ? [path.missingPermission] : []));
     this.flowCaption = !this.hasProAccess ? 'Automatic sync requires Pro'
-      : pending ? `${pending} ${pending === 1 ? 'path needs' : 'paths need'} a connection`
+      : needsConnection ? `${needsConnection} ${needsConnection === 1 ? 'path needs' : 'paths need'} a connection`
+      : checking ? 'Checking sync connections…'
       : active ? `${active} active sync ${active === 1 ? 'path' : 'paths'}`
       : permissions.size ? 'Garmin needs ' + [...permissions].join(' and ')
       : 'Manage activity and route delivery';

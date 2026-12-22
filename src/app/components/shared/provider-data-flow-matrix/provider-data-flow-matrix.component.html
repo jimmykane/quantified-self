@@ -144,6 +144,8 @@
     @if (showRouteState()) {
       @if (route.state === 'active') {
       <small>On</small>
+      } @else if (route.state === 'checking') {
+      <small>Checking…</small>
       } @else if (route.state === 'attention') {
       <small><mat-icon aria-hidden="true">sync_problem</mat-icon> Needs {{ route.missingPermission || 'connection' }}</small>
       } @else {

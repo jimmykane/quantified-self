@@ -489,6 +489,38 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(visibleText(row('COROS') + ' .account', 'Connected'), 'verification resumes on returning to Connections');
   assert.equal((await calls.get()).get('calls'), beforeMcp + 1);
 
+  const activityToCoros = 'serviceSyncSettings.activitySyncRoutes.GarminAPI_to_COROSAPI.enabled';
+  const routeToCoros = 'serviceSyncSettings.routeDeliverySyncRoutes.SuuntoApp_to_COROSAPI.enabled';
+  const savedSettings = await settings.get();
+  await settings.update({
+    [activityToCoros]: true, [routeToCoros]: true,
+    'appSettings.themePreference': 'Dark', 'appSettings.theme': 'Dark',
+  });
+  await binding.set({ stale: false, delayVerification: true });
+  await checkWidth(390);
+  await send('Page.reload', { ignoreCache: true });
+  await awaitUi(visibleText(garmin + ' .account', 'Connected'), 'Garmin loaded during COROS verification');
+  await awaitUi(visibleText(row('Suunto') + ' .account', 'Connected'), 'Suunto loaded during COROS verification');
+  await awaitUi(visibleText(row('Wahoo') + ' .account', 'Connected'), 'Wahoo loaded during COROS verification');
+  await awaitUi(visibleText(row('COROS') + ' .account', 'Checking'), 'saved COROS connection awaiting verification');
+
+  const pendingPath = source => `Array.from(document.querySelectorAll(${JSON.stringify(row(source) + ' .paths button')}))
+    .some(button => button.innerText.includes('COROS') && button.innerText.includes('Checking…') && !button.querySelector('.warning'))`;
+
+  await awaitUi(pendingPath('Garmin'), 'neutral Garmin to COROS activity path');
+  await awaitUi(pendingPath('Suunto'), 'neutral Suunto to COROS route path');
+  await awaitUi(visibleText('.service-data-flow', 'Checking sync connections…'), 'neutral sync summary while verification is pending');
+  assert.equal(await evaluate(visibleText(directory, 'Needs connection')), false);
+  await awaitUi(visibleText(directory, '4 of 4 connected'), 'all providers verified', 20000);
+  assert.equal(await evaluate(pendingPath('Garmin')), false);
+  assert.equal(await evaluate(pendingPath('Suunto')), false);
+  assert.equal(await evaluate(visibleText(directory, 'Needs connection')), false);
+  await binding.set({ stale: false });
+  await settings.update({
+    [activityToCoros]: savedSettings.get(activityToCoros) ?? false,
+    [routeToCoros]: savedSettings.get(routeToCoros) ?? false,
+  });
+
   await wahoo.set({ connectionState: null, connectionAccounts: [] });
   await coros.set({ connectionState: null, connectionAccounts: [] });
   await awaitUi(visibleText(directory, '2 of 4 connected'), 'restored directory');

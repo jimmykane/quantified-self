@@ -24,6 +24,10 @@ exports.getCOROSAPIBindingState = onCall(options, async ({ auth }) => {
     return { status: 'stale', bound: null, retryAt: Date.now() + 1000 };
   }
 
+  if (fixture.get('delayVerification')) {
+    await new Promise(resolve => setTimeout(resolve, 6000));
+  }
+
   return { status: 'bound', bound: true };
 });
 
