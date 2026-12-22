@@ -205,7 +205,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private sendAttempt = 0;
   private quotaSequence = 0;
   private appliedQuotaSequence = 0;
-  private currentQuotaRefresh: { uid: string; queued: boolean; completion: Promise<void> } | null = null;
+  private readonly requestQuotaRefresh: () => void;
   private lastStoppedRequestId: string | null = null;
   private stopQuotaRefresh = 0;
   private stopQuotaTimer?: ReturnType<typeof setTimeout>;
@@ -342,7 +342,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   });
 
   constructor() {
-    watchAssistantQuotaRenewal(this.quota, () => this.refreshCurrentQuota(), () => this.viewOwnerUid);
+    this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshCurrentQuota(), () => this.viewOwnerUid);
   }
 
   private applyQuota(sequence: number, status: AssistantQuotaStatus | null): boolean {
@@ -353,42 +353,22 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  private async refreshQuota(current: () => boolean): Promise<number | null> {
+  private async refreshQuota(current: () => boolean, preserveOnFailure = false): Promise<number | null> {
     const sequence = ++this.quotaSequence;
     const status = await this.quotaService.loadQuotaStatus().catch(() => null);
 
-    return current() && this.applyQuota(sequence, status) ? sequence : null;
+    if (!current() || (preserveOnFailure && status === null)) return null;
+
+    return this.applyQuota(sequence, status) ? sequence : null;
   }
 
-  private refreshCurrentQuota(): Promise<void> {
+  private async refreshCurrentQuota(): Promise<boolean> {
     const uid = this.viewOwnerUid;
 
-    if (!uid || !this.canApplyAccountResult(uid)) return Promise.resolve();
-    const pending = this.currentQuotaRefresh;
+    if (!uid || !this.canApplyAccountResult(uid)) return false;
+    const applied = await this.refreshQuota(() => this.canApplyAccountResult(uid), true);
 
-    if (pending?.uid === uid) {
-      // Coalesce callers arriving during a read into one subsequent read.
-      // Its snapshot must also cover the event that arrived during the first read.
-      pending.queued = true;
-
-      return pending.completion;
-    }
-
-    const refresh = { uid, queued: true, completion: Promise.resolve() };
-    this.currentQuotaRefresh = refresh;
-    const current = () => this.currentQuotaRefresh === refresh && this.canApplyAccountResult(uid);
-    refresh.completion = (async () => {
-      try {
-        while (refresh.queued && current()) {
-          refresh.queued = false;
-          await this.refreshQuota(current);
-        }
-      } finally {
-        if (this.currentQuotaRefresh === refresh) this.currentQuotaRefresh = null;
-      }
-    })();
-
-    return refresh.completion;
+    return applied !== null;
   }
 
   async ngOnInit(): Promise<void> {
@@ -785,11 +765,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       // reconcile a response from a different entitlement or renewal window.
       const currentQuota = this.quota();
 
-      if (currentQuota && !hasSameAssistantQuotaWindow(response.quota, currentQuota)) {
-        void this.refreshCurrentQuota();
-      } else if (!this.applyQuota(quotaSequence, response.quota)) {
-        void this.refreshCurrentQuota();
-      }
+      const differentWindow = currentQuota !== null && !hasSameAssistantQuotaWindow(response.quota, currentQuota);
+
+      if (differentWindow || !this.applyQuota(quotaSequence, response.quota)) this.requestQuotaRefresh();
 
       if (response.pendingRequestId === request.requestId) {
         this.errorMessage.set(null);
@@ -1425,7 +1403,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   }
 
   private clearAccountView(): void {
-    this.currentQuotaRefresh = null;
     this.cancelStopQuotaRefresh();
     this.planRequest.set(null);
     this.planRequestSession = null;

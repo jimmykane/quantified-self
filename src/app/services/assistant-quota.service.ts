@@ -13,98 +13,132 @@ export function hasSameAssistantQuotaWindow(candidate: AssistantQuotaStatus, cur
 }
 
 const ASSISTANT_QUOTA_RETRY_DELAY_MS = 5_000;
+const ASSISTANT_QUOTA_MAX_RETRY_DELAY_MS = 60_000;
+const ASSISTANT_QUOTA_PAYMENT_CHECK_MS = 60_000;
 
-/** Refresh an open quota display once its server-reported reset date arrives. */
+/** Refresh an open allowance at renewal and while it awaits a successful payment. */
 export function watchAssistantQuotaRenewal(
   quota: Signal<AssistantQuotaStatus | null>,
-  refresh: () => Promise<void>,
+  refresh: () => Promise<boolean>,
   owner: () => string | null = () => null,
-): void {
+): () => void {
   const zone = inject(NgZone);
   const destroyRef = inject(DestroyRef);
-  let requestedWindow: string | undefined;
-  let pendingWindow: string | undefined;
-  let retryTimer: ReturnType<typeof setTimeout> | undefined;
-  let retryWindow: string | undefined;
 
-  const quotaWindowKey = (status: AssistantQuotaStatus | null) => status?.resetMode === 'date' && status.periodEnd
-    ? JSON.stringify([owner(), status.role, status.limit, status.periodKind, status.periodStart, status.periodEnd]) : undefined;
+  if (typeof window === 'undefined') return () => {};
 
-  const refreshExpiredWindow = async (windowKey: string, retryOnce: boolean): Promise<void> => {
-    if (destroyRef.destroyed || quotaWindowKey(quota()) !== windowKey || pendingWindow === windowKey) return;
-    pendingWindow = windowKey;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let observedWindow: string | null = null;
+  let nextAttemptAt: number | null = null;
+  let retryDelay = ASSISTANT_QUOTA_RETRY_DELAY_MS;
+  let running = false;
+  let queuedOwner: string | null | undefined;
 
-    try {
-      await zone.run(refresh);
-    } catch {
-      return;
-    } finally {
-      if (pendingWindow === windowKey) pendingWindow = undefined;
+  const renewalAt = (status: AssistantQuotaStatus | null): number | null => {
+    if (status?.resetMode !== 'date' || !status.periodEnd) return null;
+    const end = Date.parse(status.periodEnd);
+
+    return Number.isFinite(end) ? end : null;
+  };
+
+  const syncWindow = () => {
+    const status = quota();
+
+    const key = status ? JSON.stringify([owner(), status.role, status.limit, status.periodKind,
+      status.resetMode, status.periodStart, status.periodEnd]) : null;
+
+    if (key !== observedWindow) {
+      observedWindow = key;
+      retryDelay = ASSISTANT_QUOTA_RETRY_DELAY_MS;
+      nextAttemptAt = status?.resetMode === 'next_successful_payment'
+        ? Date.now() + ASSISTANT_QUOTA_PAYMENT_CHECK_MS : renewalAt(status);
     }
 
-    if (!retryOnce || destroyRef.destroyed || quotaWindowKey(quota()) !== windowKey) return;
-    // Retry once after a stale reply, even if the quota signal did not change.
-    // The delay and per-window request guard bound automatic calls.
-    clearTimeout(retryTimer);
-    retryWindow = windowKey;
+    return status;
+  };
+
+  const schedule = () => {
+    clearTimeout(timer);
+    syncWindow();
+
+    if (destroyRef.destroyed || running || document.hidden || nextAttemptAt === null) return;
+    const delay = Math.min(Math.max(0, nextAttemptAt - Date.now()), 2_147_483_647);
     zone.runOutsideAngular(() => {
-      retryTimer = setTimeout(() => {
-        retryWindow = undefined;
-        void refreshExpiredWindow(windowKey, false);
-      }, ASSISTANT_QUOTA_RETRY_DELAY_MS);
+      timer = setTimeout(() => {
+        if (nextAttemptAt !== null && Date.now() >= nextAttemptAt) void refreshNow(false);
+        else schedule();
+      }, delay);
     });
   };
 
-  destroyRef.onDestroy(() => clearTimeout(retryTimer));
-  effect(onCleanup => {
-    const status = quota();
-    const windowKey = quotaWindowKey(status);
+  const refreshNow = async (queueIfBusy: boolean): Promise<void> => {
+    if (destroyRef.destroyed) return;
 
-    if (!windowKey || !status?.periodEnd || typeof window === 'undefined') return;
-    const end = Date.parse(status.periodEnd);
+    if (running) {
+      if (queueIfBusy) queuedOwner = owner();
 
-    if (!Number.isFinite(end)) return;
+      return;
+    }
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    clearTimeout(timer);
+    const startedOwner = owner();
+    running = true;
+    let success = false;
 
-    const refreshIfDue = (onFocus = false) => {
-      if (Date.now() < end || pendingWindow === windowKey || (!onFocus && requestedWindow === windowKey)) return;
+    try {
+      success = await zone.run(refresh);
+    } catch {
+      // A failed read has no authoritative allowance. Retry with backoff.
+    } finally {
+      running = false;
+    }
 
-      if (retryWindow === windowKey) {
-        clearTimeout(retryTimer);
-        retryWindow = undefined;
+    if (destroyRef.destroyed) return;
+    const pendingOwner = queuedOwner;
+    queuedOwner = undefined;
+
+    if (pendingOwner !== undefined && pendingOwner === owner()) {
+      void refreshNow(false);
+
+      return;
+    }
+
+    const status = syncWindow();
+
+    if (startedOwner === owner() && status) {
+      const end = renewalAt(status);
+
+      if (!success || (end !== null && end <= Date.now())) {
+        nextAttemptAt = Date.now() + retryDelay;
+        retryDelay = Math.min(retryDelay * 2, ASSISTANT_QUOTA_MAX_RETRY_DELAY_MS);
+      } else {
+        retryDelay = ASSISTANT_QUOTA_RETRY_DELAY_MS;
+        nextAttemptAt = status.resetMode === 'next_successful_payment'
+          ? Date.now() + ASSISTANT_QUOTA_PAYMENT_CHECK_MS : end;
       }
+    }
 
-      requestedWindow = windowKey;
-      clearTimeout(timer);
-      void refreshExpiredWindow(windowKey, true);
-    };
+    schedule();
+  };
 
-    const refreshOnFocus = () => refreshIfDue(true);
+  const refreshOnFocus = () => {
+    if (quota() && !document.hidden) void refreshNow(false);
+  };
 
-    const schedule = () => {
-      const delay = end - Date.now();
-
-      if (delay <= 0) {
-        refreshIfDue();
-
-        return;
-      }
-
-      timer = setTimeout(schedule, Math.min(delay, 2_147_483_647));
-    };
-    // Keep renewal timers outside Angular's stability tracking.
-
-    zone.runOutsideAngular(() => {
-      if (end > Date.now()) schedule();
-      else if (requestedWindow !== windowKey) timer = setTimeout(schedule, 0);
-      window.addEventListener('focus', refreshOnFocus);
-    });
-    onCleanup(() => {
-      clearTimeout(timer);
-      window.removeEventListener('focus', refreshOnFocus);
-    });
+  zone.runOutsideAngular(() => {
+    window.addEventListener('focus', refreshOnFocus);
+    document.addEventListener('visibilitychange', schedule);
   });
+  destroyRef.onDestroy(() => {
+    clearTimeout(timer);
+    window.removeEventListener('focus', refreshOnFocus);
+    document.removeEventListener('visibilitychange', schedule);
+  });
+  effect(() => schedule());
+
+  // A chat can report a different allowance while another read is running.
+  // Coalesce those events into a subsequent authoritative read for that owner.
+  return () => { void refreshNow(true); };
 }
 
 @Injectable({

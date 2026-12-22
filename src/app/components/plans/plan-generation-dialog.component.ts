@@ -86,13 +86,18 @@ export class PlanGenerationDialogComponent {
       }
     });
     void this.refreshQuota();
-    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota());
+    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(true));
   }
-  private refreshQuota(): Promise<void> {
+  private refreshQuota(preserveOnFailure = false): Promise<boolean> {
     this.quotaLoading.set(true);
 
     return this.quotaService.loadQuotaStatus().then(quota => {
-      if (this.isCurrent()) { this.quota.set(quota); this.quotaLoading.set(false); }
+      if (!this.isCurrent()) return false;
+
+      if (quota || !preserveOnFailure) this.quota.set(quota);
+      this.quotaLoading.set(false);
+
+      return quota !== null;
     });
   }
   private isCurrent(): boolean { return !this.destroyRef.destroyed && this.auth.currentUser === this.session
