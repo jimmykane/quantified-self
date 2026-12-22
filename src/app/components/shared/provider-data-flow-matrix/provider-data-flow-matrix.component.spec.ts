@@ -69,6 +69,9 @@ describe('ProviderDataFlowMatrixComponent', () => {
 
     fixture.componentRef.setInput('rows', summary.matrixRows);
     fixture.detectChanges();
+    const presentation = fixture.componentInstance.presentationRows();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presentationRows()).toBe(presentation);
 
     for (const selector of ['.provider-data-flow-matrix__table', '.provider-data-flow-matrix__mobile']) {
       const layout = fixture.nativeElement.querySelector(selector);
@@ -82,8 +85,15 @@ describe('ProviderDataFlowMatrixComponent', () => {
 
     fixture.componentRef.setInput('showRouteState', false);
     fixture.detectChanges();
+    expect(fixture.componentInstance.presentationRows()).not.toBe(presentation);
     const hiddenState = fixture.nativeElement.querySelector('button[aria-label^="Manage activity delivery from Garmin to COROS"]');
     expect(hiddenState.getAttribute('aria-label')).not.toContain('Checking');
+
+    fixture.componentRef.setInput('interactive', false);
+    fixture.detectChanges();
+    const passiveState = fixture.nativeElement.querySelector('span[aria-label="Activity delivery from Garmin to COROS"]');
+    expect(passiveState).toBeTruthy();
+    expect(passiveState.querySelector('small')).toBeNull();
   });
 
   it('emits the selected live route and preserves active connection state', () => {

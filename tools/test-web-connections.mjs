@@ -525,6 +525,18 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   assert.equal(await evaluate(pendingPath('Garmin')), false);
   assert.equal(await evaluate(pendingPath('Suunto')), false);
   assert.equal(await evaluate(visibleText(directory, 'Needs connection')), false);
+
+  const flowHeader = '.service-data-flow mat-expansion-panel-header';
+  await click(flowHeader + '[aria-expanded="false"]', 'expand verified data flow');
+  const matrix = '.provider-data-flow-matrix__mobile';
+
+  for (const [source, kind] of [['Garmin', 'activity'], ['Suunto', 'route']]) {
+    const active = matrix + ' button.provider-data-flow-matrix__route--active[aria-label="Manage ' + kind + ' delivery from ' + source + ' to COROS, On"] small';
+    await awaitUi(visibleText(active, 'On'), 'saved ' + kind + ' path from ' + source + ' to COROS is active');
+  }
+
+  console.log('Verified both saved Garmin and Suunto delivery paths to COROS are On after verification.');
+  await click(flowHeader + '[aria-expanded="true"]', 'collapse verified data flow');
   await binding.set({ stale: false });
   await settings.update({
     [activityToCoros]: savedSettings.get(activityToCoros) ?? false,

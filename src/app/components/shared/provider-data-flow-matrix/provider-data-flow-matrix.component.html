@@ -6,7 +6,7 @@
       <thead>
         <tr>
           <th scope="col">From · To</th>
-          @for (provider of rows(); track provider.sourceServiceName) {
+          @for (provider of presentationRows(); track provider.sourceServiceName) {
           <th scope="col">
             <span class="provider-data-flow-matrix__provider-label">
               {{ provider.sourceLabel }}
@@ -20,7 +20,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (row of rows(); track row.sourceServiceName) {
+        @for (row of presentationRows(); track row.sourceServiceName) {
         <tr>
           <th scope="row">
             <span class="provider-data-flow-matrix__provider-label">
@@ -31,7 +31,7 @@
               }
             </span>
           </th>
-          @for (provider of rows(); track provider.sourceServiceName; let columnIndex = $index) {
+          @for (provider of presentationRows(); track provider.sourceServiceName; let columnIndex = $index) {
           @let cell = row.cells[columnIndex];
           @if (provider.sourceServiceName === row.sourceServiceName) {
           <td class="provider-data-flow-matrix__cell provider-data-flow-matrix__cell--same"
@@ -40,7 +40,8 @@
           <td class="provider-data-flow-matrix__cell">
             @if (cell.routes.length) {
             <div class="provider-data-flow-matrix__routes">
-              @for (route of cell.routes; track route.id) {
+              @for (presentation of cell.routes; track presentation.route.id) {
+                @let route = presentation.route;
                 @if (interactive()) {
                 <button mat-button type="button"
                   class="provider-data-flow-matrix__route"
@@ -48,18 +49,18 @@
                   [class.provider-data-flow-matrix__route--route]="route.kind === 'route'"
                   [class.provider-data-flow-matrix__route--active]="route.state === 'active'"
                   [class.provider-data-flow-matrix__route--attention]="route.state === 'attention'"
-                  [attr.aria-label]="routeAccessibleName(route, row.sourceLabel, cell.destinationLabel, true)"
+                  [attr.aria-label]="presentation.accessibleName"
                   (click)="selectRoute(route)">
                   <ng-container [ngTemplateOutlet]="routeContent"
-                    [ngTemplateOutletContext]="{ $implicit: route }"></ng-container>
+                    [ngTemplateOutletContext]="{ $implicit: presentation }"></ng-container>
                 </button>
                 } @else {
                 <span class="provider-data-flow-matrix__route"
                   [class.provider-data-flow-matrix__route--activity]="route.kind === 'activity'"
                   [class.provider-data-flow-matrix__route--route]="route.kind === 'route'"
-                  [attr.aria-label]="routeAccessibleName(route, row.sourceLabel, cell.destinationLabel, false)">
+                  [attr.aria-label]="presentation.accessibleName">
                   <ng-container [ngTemplateOutlet]="routeContent"
-                    [ngTemplateOutletContext]="{ $implicit: route }"></ng-container>
+                    [ngTemplateOutletContext]="{ $implicit: presentation }"></ng-container>
                 </span>
                 }
               }
@@ -79,7 +80,7 @@
   @if (!compact()) {
   <div class="provider-data-flow-matrix__mobile"
     [attr.aria-label]="caption()">
-    @for (row of rows(); track row.sourceServiceName) {
+    @for (row of presentationRows(); track row.sourceServiceName) {
     <section class="provider-data-flow-matrix__mobile-group">
       <h2>
         <span class="provider-data-flow-matrix__provider-label">
@@ -103,7 +104,8 @@
           </span>
         </h3>
         <div class="provider-data-flow-matrix__routes">
-          @for (route of cell.routes; track route.id) {
+          @for (presentation of cell.routes; track presentation.route.id) {
+            @let route = presentation.route;
             @if (interactive()) {
             <button mat-button type="button"
               class="provider-data-flow-matrix__route"
@@ -111,18 +113,18 @@
               [class.provider-data-flow-matrix__route--route]="route.kind === 'route'"
               [class.provider-data-flow-matrix__route--active]="route.state === 'active'"
               [class.provider-data-flow-matrix__route--attention]="route.state === 'attention'"
-              [attr.aria-label]="routeAccessibleName(route, row.sourceLabel, cell.destinationLabel, true)"
+              [attr.aria-label]="presentation.accessibleName"
               (click)="selectRoute(route)">
               <ng-container [ngTemplateOutlet]="routeContent"
-                [ngTemplateOutletContext]="{ $implicit: route }"></ng-container>
+                [ngTemplateOutletContext]="{ $implicit: presentation }"></ng-container>
             </button>
             } @else {
             <span class="provider-data-flow-matrix__route"
               [class.provider-data-flow-matrix__route--activity]="route.kind === 'activity'"
               [class.provider-data-flow-matrix__route--route]="route.kind === 'route'"
-              [attr.aria-label]="routeAccessibleName(route, row.sourceLabel, cell.destinationLabel, false)">
+              [attr.aria-label]="presentation.accessibleName">
               <ng-container [ngTemplateOutlet]="routeContent"
-                [ngTemplateOutletContext]="{ $implicit: route }"></ng-container>
+                [ngTemplateOutletContext]="{ $implicit: presentation }"></ng-container>
             </span>
             }
           }
@@ -136,15 +138,15 @@
   }
 </div>
 
-<ng-template #routeContent let-route>
+<ng-template #routeContent let-presentation>
   <span class="provider-data-flow-matrix__route-content">
     <span class="provider-data-flow-matrix__route-label">
-      {{ route.kind === 'activity' ? 'Activity' : 'Route' }}
+      {{ presentation.kindLabel }}
     </span>
-    @if (showRouteState()) {
+    @if (presentation.stateLabel) {
       <small>
-        @if (route.state === 'attention') { <mat-icon aria-hidden="true">sync_problem</mat-icon> }
-        {{ routeStateLabel(route) }}
+        @if (presentation.route.state === 'attention') { <mat-icon aria-hidden="true">sync_problem</mat-icon> }
+        {{ presentation.stateLabel }}
       </small>
     }
   </span>
