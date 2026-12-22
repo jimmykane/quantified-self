@@ -274,6 +274,14 @@
                 </button>
               </div>
             </div>
+            } @else if (dataFlowSummary.connectedServiceCount < 2 && dataFlowSummary.checkingServiceCount > 0) {
+            <div class="service-data-flow__empty" role="status">
+              <mat-icon aria-hidden="true">schedule</mat-icon>
+              <div>
+                <h2>Checking connections…</h2>
+                <p>Sync status will update as each provider is checked.</p>
+              </div>
+            </div>
             } @else if (dataFlowSummary.connectedServiceCount === 0) {
             <div class="service-data-flow__empty">
               <mat-icon aria-hidden="true">hub</mat-icon>

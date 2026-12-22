@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { waitFor } from './angular-browser-test.mjs';
 
 // A scripted click can reverse the drawer before Chrome starts its opening transition.
@@ -488,6 +489,59 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await closePanel(awaitUi, click);
   await awaitUi(visibleText(row('COROS') + ' .account', 'Connected'), 'verification resumes on returning to Connections');
   assert.equal((await calls.get()).get('calls'), beforeMcp + 1);
+
+  const activityToCoros = 'serviceSyncSettings.activitySyncRoutes.GarminAPI_to_COROSAPI.enabled';
+  const routeToCoros = 'serviceSyncSettings.routeDeliverySyncRoutes.SuuntoApp_to_COROSAPI.enabled';
+  const savedSettings = await settings.get();
+  await settings.update({
+    [activityToCoros]: true, [routeToCoros]: true,
+    'appSettings.themePreference': 'Dark', 'appSettings.theme': 'Dark',
+  });
+  // Hold verification until the browser has observed it, even when another provider is late.
+  const savedWahoo = (await wahoo.get()).data();
+  assert.ok(savedWahoo);
+  const beforeHold = (await calls.get()).get('calls');
+  await wahoo.set({ connectionState: null, connectionAccounts: [] });
+  await binding.set({ stale: false, holdVerification: true });
+  await checkWidth(390);
+  await send('Page.reload', { ignoreCache: true });
+  await awaitUi(visibleText(garmin + ' .account', 'Connected'), 'Garmin loaded during COROS verification');
+  await awaitUi(visibleText(row('Suunto') + ' .account', 'Connected'), 'Suunto loaded during COROS verification');
+  await awaitUi(visibleText(row('COROS') + ' .account', 'Checking'), 'saved COROS connection awaiting verification');
+  await waitFor(async () => (await calls.get()).get('calls') === beforeHold + 1, 'held COROS verification started');
+  await delay(6500);
+  await wahoo.set(savedWahoo);
+  await awaitUi(visibleText(row('Wahoo') + ' .account', 'Connected'), 'delayed Wahoo readiness during COROS verification');
+
+  const pendingPath = source => `Array.from(document.querySelectorAll(${JSON.stringify(row(source) + ' .paths button')}))
+    .some(button => button.innerText.includes('COROS') && button.innerText.includes('Checking…') && !button.querySelector('.warning'))`;
+
+  await awaitUi(pendingPath('Garmin'), 'neutral Garmin to COROS activity path');
+  await awaitUi(pendingPath('Suunto'), 'neutral Suunto to COROS route path');
+  await awaitUi(visibleText('.service-data-flow', 'Checking sync connections…'), 'neutral sync summary while verification is pending');
+  assert.equal(await evaluate(visibleText(directory, 'Needs connection')), false);
+  await binding.update({ holdVerification: false });
+  await awaitUi(visibleText(directory, '4 of 4 connected'), 'all providers verified', 20000);
+  assert.equal(await evaluate(pendingPath('Garmin')), false);
+  assert.equal(await evaluate(pendingPath('Suunto')), false);
+  assert.equal(await evaluate(visibleText(directory, 'Needs connection')), false);
+
+  const flowHeader = '.service-data-flow mat-expansion-panel-header';
+  await click(flowHeader + '[aria-expanded="false"]', 'expand verified data flow');
+  const matrix = '.provider-data-flow-matrix__mobile';
+
+  for (const [source, kind] of [['Garmin', 'activity'], ['Suunto', 'route']]) {
+    const active = matrix + ' button.provider-data-flow-matrix__route--active[aria-label="Manage ' + kind + ' delivery from ' + source + ' to COROS, On"] small';
+    await awaitUi(visibleText(active, 'On'), 'saved ' + kind + ' path from ' + source + ' to COROS is active');
+  }
+
+  console.log('Verified both saved Garmin and Suunto delivery paths to COROS are On after verification.');
+  await click(flowHeader + '[aria-expanded="true"]', 'collapse verified data flow');
+  await binding.set({ stale: false });
+  await settings.update({
+    [activityToCoros]: savedSettings.get(activityToCoros) ?? false,
+    [routeToCoros]: savedSettings.get(routeToCoros) ?? false,
+  });
 
   await wahoo.set({ connectionState: null, connectionAccounts: [] });
   await coros.set({ connectionState: null, connectionAccounts: [] });
