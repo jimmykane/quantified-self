@@ -13,6 +13,7 @@ import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-
 import { getUserRoleAndGracePeriod } from '../utils';
 import { isGracePeriodActive } from '../shared/user-entitlement';
 import { readProMonthlyQuotaStart } from './quota-policy';
+import { getTimestampMillis } from '../stripe/subscription-state';
 
 // Starting a separate Assistant ledger deliberately resets the allowance during
 // the AI Insights replacement; legacy usage is purged after the cutover.
@@ -457,17 +458,22 @@ async function resolveAssistantQuotaWindow(
 
   if (hasGrace) {
     if (latestPaidPeriod) {
-      // Grace deadlines are established from the paid end or the observed
-      // downgrade plus 30 days. Freeze the last paid month's balance, including
-      // cancellation exactly at midnight on the first day of a month.
-      const lastPaidInstant = Math.min(
-        (gracePeriodUntil ?? 0) - GRACE_PERIOD_MILLISECONDS,
-        Date.parse(latestPaidPeriod.endDate),
-      ) - 1;
+      if (latestPaidPeriod.role === 'pro' && proMonthlyStart !== null) {
+        const status = (await dependencies.db().doc(`users/${userID}/system/status`).get()).data();
+        const observedDowngrade = getTimestampMillis(status?.lastDowngradedAt);
+        // A scheduled grace deadline can outlive an earlier loss of paid
+        // access. Bound the paid window by the recorded downgrade as well as
+        // the scheduled end, preserving the ledger across later reads.
 
-      if (latestPaidPeriod.role === 'pro' && proMonthlyStart !== null
-        && lastPaidInstant >= proMonthlyStart && lastPaidInstant < now.getTime()) {
-        return buildProMonthlyWindow(buildCalendarMonthPeriod(new Date(lastPaidInstant)), true);
+        const lastPaidInstant = Math.min(
+          (gracePeriodUntil ?? 0) - GRACE_PERIOD_MILLISECONDS,
+          Date.parse(latestPaidPeriod.endDate),
+          observedDowngrade ?? Infinity,
+        ) - 1;
+
+        if (lastPaidInstant >= proMonthlyStart && lastPaidInstant < now.getTime()) {
+          return buildProMonthlyWindow(buildCalendarMonthPeriod(new Date(lastPaidInstant)), true);
+        }
       }
 
       return {

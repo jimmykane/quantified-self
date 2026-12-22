@@ -38,8 +38,13 @@ vi.mock('app/firebase/auth', async original => ({ ...await original<typeof impor
 const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Dumbbell squat', sets: [
   { id: 'one', ending: { kind: 'repetitions' as const, repetitions: 8 }, externalLoadKg: 12.5, restAfterSeconds: 90 },
 ] }] };
+
+const quotaFixtureMonth = new Date();
+
 const quotaStatus: AssistantQuotaStatus = { role: 'pro', limit: 100, successfulRequestCount: 12,
-  activeRequestCount: 0, remainingCount: 88, periodStart: '2026-10-01T00:00:00Z', periodEnd: '2026-11-01T00:00:00Z',
+  activeRequestCount: 0, remainingCount: 88,
+  periodStart: new Date(Date.UTC(quotaFixtureMonth.getUTCFullYear(), quotaFixtureMonth.getUTCMonth(), 1)).toISOString(),
+  periodEnd: new Date(Date.UTC(quotaFixtureMonth.getUTCFullYear(), quotaFixtureMonth.getUTCMonth() + 1, 1)).toISOString(),
   periodKind: 'subscription', resetMode: 'date', isEligible: true, blockedReason: null };
 function response(requestId: string): GenerateDayWorkoutResponse {
   return { requestId, kind: 'workout', observedAt: '2026-10-28T12:00:00Z', rationale: 'Keep this controlled.',

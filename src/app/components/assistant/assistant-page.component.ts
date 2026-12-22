@@ -40,7 +40,7 @@ import {
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { ASSISTANT_CREATE_PLAN_PROMPT } from '@shared/assistant.prompts';
 import { MaterialModule } from '../../modules/material.module';
-import { AssistantQuotaService, isAssistantQuotaFromPriorWindow, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
+import { AssistantQuotaService, hasSameAssistantQuotaWindow, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
 import { assistantMeasurementReviewDetails } from '../../helpers/assistant-measurement-review.helper';
@@ -203,6 +203,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private readonly pendingRequestId = signal<string | null>(null);
   private readonly pendingStopRequest = signal<RememberedAssistantRequestId | null>(null);
   private sendAttempt = 0;
+  private quotaSequence = 0;
+  private appliedQuotaSequence = 0;
   private lastStoppedRequestId: string | null = null;
   private stopQuotaRefresh = 0;
   private stopQuotaTimer?: ReturnType<typeof setTimeout>;
@@ -339,19 +341,29 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   });
 
   constructor() {
-    watchAssistantQuotaRenewal(this.quota, () => { void this.refreshQuotaAfterRenewal(); });
+    watchAssistantQuotaRenewal(this.quota, () => { void this.refreshQuotaAfterRenewal(); }, () => this.viewOwnerUid);
+  }
+
+  private applyQuota(sequence: number, status: AssistantQuotaStatus | null): boolean {
+    if (sequence < this.appliedQuotaSequence) return false;
+    this.appliedQuotaSequence = sequence;
+    this.quota.set(status);
+
+    return true;
+  }
+
+  private async refreshQuota(current: () => boolean): Promise<number | null> {
+    const sequence = ++this.quotaSequence;
+    const status = await this.quotaService.loadQuotaStatus().catch(() => null);
+
+    return current() && this.applyQuota(sequence, status) ? sequence : null;
   }
 
   private async refreshQuotaAfterRenewal(): Promise<void> {
     const uid = this.viewOwnerUid;
-    const previous = this.quota();
 
     if (!this.canApplyAccountResult(uid)) return;
-    const quota = await this.quotaService.loadQuotaStatus();
-
-    if (this.canApplyAccountResult(uid) && (this.quota() === previous || isAssistantQuotaFromPriorWindow(this.quota(), quota))) {
-      this.quota.set(quota);
-    }
+    await this.refreshQuota(() => this.canApplyAccountResult(uid));
   }
 
   async ngOnInit(): Promise<void> {
@@ -376,6 +388,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     let requestToStop: RememberedAssistantRequestId | null = null;
     const rememberedStop = rememberedRequest && 'cancelRequestedAtMs' in rememberedRequest
       && rememberedRequest.cancelRequestedAtMs !== undefined ? rememberedRequest : null;
+
+    const quotaSequence = ++this.quotaSequence;
+
     const [conversationResult, quotaResult] = await Promise.allSettled([
       this.assistantService.getConversationState(),
       this.quotaService.loadQuotaStatus(),
@@ -463,7 +478,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       );
     }
     if (quotaResult.status === 'fulfilled') {
-      this.quota.set(quotaResult.value);
+      this.applyQuota(quotaSequence, quotaResult.value);
     }
     this.loadingConversation.set(false);
     if (!this.planRequest() && !this.conversationLoadError()) {
@@ -654,6 +669,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     const currentUid = this.viewOwnerUid ?? '';
     if (!this.canApplyAccountResult(currentUid)) return;
     const sendAttempt = ++this.sendAttempt;
+    const quotaSequence = ++this.quotaSequence;
     const current = () => this.sendAttempt === sendAttempt && this.canApplyAccountResult(currentUid);
     this.cancelStopQuotaRefresh();
     this.lastStoppedRequestId = null;
@@ -740,7 +756,15 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.pendingTrainingProposal.set(response.pendingTrainingProposal ?? null);
       this.pendingContentProposal.set(response.pendingContentProposal ?? null);
 
-      if (!isAssistantQuotaFromPriorWindow(response.quota, this.quota())) this.quota.set(response.quota);
+      // A chat settles the allowance it reserved. Only a current read can
+      // reconcile a response from a different entitlement or renewal window.
+      const currentQuota = this.quota();
+
+      if (currentQuota && !hasSameAssistantQuotaWindow(response.quota, currentQuota)) {
+        if (quotaSequence >= this.appliedQuotaSequence) void this.refreshQuota(current);
+      } else if (!this.applyQuota(quotaSequence, response.quota)) {
+        void this.refreshQuota(current);
+      }
 
       if (response.pendingRequestId === request.requestId) {
         this.errorMessage.set(null);
@@ -825,15 +849,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         }
         this.hapticsService.error();
       }
-      try {
-        const quota = await this.quotaService.loadQuotaStatus();
-        if (!current()) return;
-        this.quota.set(quota);
-      } catch {
-        if (!current()) return;
-        // Do not present a potentially stale allowance after a failed attempt.
-        this.quota.set(null);
-      }
+
+      await this.refreshQuota(current);
     } finally {
       if (current() && this.pendingRequestId() !== request.requestId) {
         this.pendingUserMessage.set(null);
@@ -916,9 +933,13 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.cancelStopQuotaRefresh();
     const refresh = this.stopQuotaRefresh;
     const sendAttempt = this.sendAttempt;
-    const quota = await this.quotaService.loadQuotaStatus();
-    if (refresh !== this.stopQuotaRefresh || sendAttempt !== this.sendAttempt || !this.canApplyAccountResult(uid)) return;
-    this.quota.set(quota);
+    const current = () => refresh === this.stopQuotaRefresh && sendAttempt === this.sendAttempt && this.canApplyAccountResult(uid);
+
+    const sequence = await this.refreshQuota(current);
+
+    if (sequence === null || sequence !== this.appliedQuotaSequence || !current()) return;
+    const quota = this.quota();
+
     if (quota?.isEligible && quota.remainingCount === 0 && quota.activeRequestCount > 0) {
       if (Date.now() >= deadline) {
         this.quota.set(null);
@@ -1350,14 +1371,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (this.errorMessage() && pendingText) {
       this.promptControl.setValue(pendingText);
     }
-    try {
-      const quota = await this.quotaService.loadQuotaStatus();
-      if (!current()) return;
-      this.quota.set(quota);
-    } catch {
-      if (!current()) return;
-      this.quota.set(null);
-    }
+
+    await this.refreshQuota(current);
+
+    if (!current()) return;
+
     if (this.isEmpty()) {
       this.scrollToPageStart();
     } else {
@@ -1403,7 +1421,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.pendingContentProposal.set(null);
     this.trainingProposalResult.set(null);
     this.contentProposalResult.set(null);
-    this.quota.set(null);
+    this.applyQuota(++this.quotaSequence, null);
     this.retryRequest.set(null);
     this.pendingRequestId.set(null);
     this.pendingStopRequest.set(null);

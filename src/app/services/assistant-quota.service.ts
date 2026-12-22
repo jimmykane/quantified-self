@@ -6,15 +6,20 @@ import type {
 import { AppFunctionsService } from './app.functions.service';
 import { LoggerService } from './logger.service';
 
-export function isAssistantQuotaFromPriorWindow(candidate: AssistantQuotaStatus | null, current: AssistantQuotaStatus | null): boolean {
-  return candidate?.resetMode === 'date' && current?.resetMode === 'date'
-    && !!candidate.periodEnd && !!current.periodStart
-    && Date.parse(candidate.periodEnd) <= Date.parse(current.periodStart);
+export function hasSameAssistantQuotaWindow(candidate: AssistantQuotaStatus, current: AssistantQuotaStatus | null): boolean {
+  return current !== null && candidate.role === current.role && candidate.limit === current.limit
+    && candidate.periodKind === current.periodKind && candidate.resetMode === current.resetMode
+    && candidate.periodStart === current.periodStart && candidate.periodEnd === current.periodEnd;
 }
 
 /** Refresh an open quota display once its server-reported reset date arrives. */
-export function watchAssistantQuotaRenewal(quota: Signal<AssistantQuotaStatus | null>, refresh: () => void): void {
+export function watchAssistantQuotaRenewal(
+  quota: Signal<AssistantQuotaStatus | null>,
+  refresh: () => void,
+  owner: () => string | null = () => null,
+): void {
   const zone = inject(NgZone);
+  let requestedWindow: string | undefined;
   effect(onCleanup => {
     const status = quota();
 
@@ -22,15 +27,20 @@ export function watchAssistantQuotaRenewal(quota: Signal<AssistantQuotaStatus | 
     const end = Date.parse(status.periodEnd);
 
     if (!Number.isFinite(end)) return;
+
+    const windowKey = JSON.stringify([owner(), status.role, status.periodKind, status.periodStart, status.periodEnd]);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let requested = false;
 
-    const refreshIfDue = () => {
-      if (requested || Date.now() < end) return;
+    const refreshIfDue = (onFocus = false) => {
+      if (requested || Date.now() < end || (!onFocus && requestedWindow === windowKey)) return;
       requested = true;
+      requestedWindow = windowKey;
       clearTimeout(timer);
       zone.run(refresh);
     };
+
+    const refreshOnFocus = () => refreshIfDue(true);
 
     const schedule = () => {
       const delay = end - Date.now();
@@ -43,16 +53,17 @@ export function watchAssistantQuotaRenewal(quota: Signal<AssistantQuotaStatus | 
 
       timer = setTimeout(schedule, Math.min(delay, 2_147_483_647));
     };
-    // Keep a potentially month-long timer outside Angular's stability tracking.
-    // Focus also covers a suspended tab or a quota reply from an expired window.
+    // Also cover a response arriving after its reset date. Defer the refresh
+    // outside the effect and remember the window to avoid a repeated stale-reply loop.
 
     zone.runOutsideAngular(() => {
       if (end > Date.now()) schedule();
-      window.addEventListener('focus', refreshIfDue);
+      else if (requestedWindow !== windowKey) timer = setTimeout(schedule, 0);
+      window.addEventListener('focus', refreshOnFocus);
     });
     onCleanup(() => {
       clearTimeout(timer);
-      window.removeEventListener('focus', refreshIfDue);
+      window.removeEventListener('focus', refreshOnFocus);
     });
   });
 }

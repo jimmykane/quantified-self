@@ -712,10 +712,13 @@ The Starter calendar document remains intact if a legacy paid billing period exa
 any pre-existing overlap expires with that old Starter window.
 
 Grace periods that began before activation keep the previous paid ledger and limit until paid access resumes or grace
-expires. After activation, Pro grace holds the month containing the last paid instant, determined from the existing
-30-day grace deadline and projected paid period end. A new successful payment resumes the current month's balance.
+expires. After activation, Pro grace holds the month containing the last paid instant, using the recorded grace
+transition and applicable paid-period boundaries. A new successful payment resumes the current month's balance.
 The retired Basic grace allowance remains 50. Admin user enrichment uses the same quota window as the callable and
 reports its consumed count. Usage fields and the reservation map remain server-only under existing indexing exemptions.
+Open allowance displays refresh when the reported renewal date arrives, including when a status reply arrives after that
+date. The Assistant page preserves newer quota observations when earlier requests finish and refreshes the current
+entitlement if a chat response alone cannot establish the current window.
 
 ## Operations and rollout
 

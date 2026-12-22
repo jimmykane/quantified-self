@@ -769,6 +769,23 @@ describe('Assistant quota', () => {
       expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 200, periodStart: PERIOD_END });
     });
 
+    it('holds the allowance from the recorded downgrade when the scheduled grace deadline differs', async () => {
+      await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
+      activePeriod = null;
+      roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-05-15T00:00:00.000Z') };
+      fakeDb.seedDocument('users/user-1/system/status', {
+        lastDowngradedAt: new Date('2026-03-20T00:00:00.000Z'),
+      });
+      now = new Date('2026-03-20T00:00:00.000Z');
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({
+        remainingCount: 199, periodStart: PERIOD_START, periodKind: 'grace_hold',
+      });
+      now = new Date('2026-04-20T00:00:00.000Z');
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({
+        remainingCount: 199, periodStart: PERIOD_START, periodKind: 'grace_hold',
+      });
+    });
+
     it('resumes the same Pro month after payment in grace and returns to Starter after grace expiry', async () => {
       await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
       now = new Date('2026-03-20T00:00:00.000Z');
@@ -787,6 +804,17 @@ describe('Assistant quota', () => {
     it('retains the old paid window and limit for a grace period that began before activation', async () => {
       activePeriod = null;
       roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-04-03T00:00:00.000Z') };
+      const path = `users/user-1/assistantUsage/period_${Date.parse(annualPeriod.startDate)}_${Date.parse(annualPeriod.endDate)}`;
+      fakeDb.seedDocument(path, buildUsageDoc({ successfulRequestCount: 80 }));
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ limit: 100, remainingCount: 20, periodKind: 'grace_hold' });
+    });
+
+    it('preserves the legacy allowance when its recorded grace transition preceded activation', async () => {
+      activePeriod = null;
+      roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-04-19T00:00:00.000Z') };
+      fakeDb.seedDocument('users/user-1/system/status', {
+        lastDowngradedAt: new Date('2026-03-05T00:00:00.000Z'),
+      });
       const path = `users/user-1/assistantUsage/period_${Date.parse(annualPeriod.startDate)}_${Date.parse(annualPeriod.endDate)}`;
       fakeDb.seedDocument(path, buildUsageDoc({ successfulRequestCount: 80 }));
       expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ limit: 100, remainingCount: 20, periodKind: 'grace_hold' });
