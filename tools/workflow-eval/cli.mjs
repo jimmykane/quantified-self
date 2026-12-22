@@ -15,7 +15,7 @@ import { agentsClient, AgentsError, hostedCases, hostedModel } from './agents-ap
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const catalogPath = '.agent/evals/workflows.json';
 const cases = JSON.parse(readFileSync(join(root, catalogPath), 'utf8'));
-export const engineRevision = 'fa56caedea3ed8d04e5d4bbd63d91761e4bf7b14';
+export const engineRevision = '38e919db3f86ff0645a38f426c8c2cf0a2ee5035';
 const clientNames = ['codex', 'claude', 'antigravity', 'agents-api'];
 
 const allowedTargets = [
@@ -36,7 +36,7 @@ function resolveRevision(directory, ref) {
 }
 
 async function loadEngine(directory, scratch) {
-  if (resolveRevision(directory, 'v0.8.2') !== engineRevision) throw new Error('Use an Engineering Workflows clone with the verified v0.8.2 tag.');
+  if (resolveRevision(directory, 'v0.8.3') !== engineRevision) throw new Error('Use an Engineering Workflows clone with the verified v0.8.3 tag.');
   const engine = join(scratch, 'engine');
   mkdirSync(engine);
   const archive = execFileSync('git', ['-C', directory, 'archive', '--format=tar', engineRevision], { maxBuffer: 8 * 1024 * 1024 });
@@ -93,7 +93,7 @@ function withoutExamples(text) {
 export function contextFor(scenario, files, shared) {
   const docs = [...commonGuidance, ...rubrics[scenario.id].docs];
   const available = [];
-  const sections = ['## Shared Engineering Workflows v0.8.2 skill\n' + shared];
+  const sections = ['## Shared Engineering Workflows v0.8.3 skill\n' + shared];
 
   for (const doc of docs) {
     if (!files.has(doc.path)) continue;
