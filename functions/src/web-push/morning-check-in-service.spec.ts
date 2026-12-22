@@ -40,6 +40,7 @@ function harness(initialNow = now) {
           if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.values)
             ? ref.values.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.values))
             .slice(0, ref.max).map(snapshot) };
+
           return snapshot(ref.path);
         },
         getAll: async (...args: any[]) => {
@@ -58,6 +59,7 @@ function harness(initialNow = now) {
       const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
     }); lock = operation.then(() => undefined, () => undefined); return operation;
   } });
+
   const deps: MorningCheckInDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), outcome: vi.fn() };
   const seed = (provider = SLEEP_PROVIDERS.GarminAPI as SleepSession['source']['provider']) => {

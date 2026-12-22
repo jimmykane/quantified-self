@@ -120,7 +120,7 @@ export function selectChecks(changed, files) {
       sharedSources.add(file);
       frontendTypes = functionsTypes = true;
     } else if (file.startsWith('tools/')) {
-      const direct = siblingSpecs(file, tools);
+      const direct = file === 'tools/agent-stop-hook.mjs' ? ['tools/agent-stop-check.test.mjs'] : siblingSpecs(file, tools);
       const candidates = direct.length || dirname(file) === 'tools' ? direct : nearbySpecs(file, tools);
 
       for (const spec of candidates) toolSpecs.add(spec);

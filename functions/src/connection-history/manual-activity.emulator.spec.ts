@@ -170,6 +170,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     await ref.set(run); await meta.set({ connectionHistoryImport: historyProjection(run) }, { merge: true });
     const deps: HistoryPushDependencies = { db: mocks.db, now: Date.now, configuration: async () => ({ enabled: true, publicKey }),
       send: vi.fn(async () => ({})), sendAndroid: vi.fn().mockResolvedValue(undefined), outcome: vi.fn() };
+
     return { run, deps };
   }
 

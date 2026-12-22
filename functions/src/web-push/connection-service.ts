@@ -11,6 +11,7 @@ import { connectionIncident, connectionNotificationPayload, connectionStatePath,
 export type ConnectionPushDependencies = PushDependencies;
 
 interface Batch { id: string; dueAt: number; categoryRevision: number; entries: ConnectionIncident[]; targets: PushTarget[]; }
+
 interface State { attempts: number[]; incidents: Partial<Record<ConnectionService, ConnectionReceipt>>;
   pending?: Batch; dueAt?: number; lastClaimId?: string; }
 function readState(value: Partial<State> | undefined): State {
@@ -54,6 +55,7 @@ export async function admitConnectionNotification(uid: string, incident: Connect
       notificationTargets(db, tx, uid, config, CONNECTION_PUSH.deviceLimit),
     ]);
     if (!live) return;
+
     if (!targets.length) return;
     if (state.pending && (state.pending.categoryRevision !== preference.revision || now > state.pending.dueAt + CONNECTION_PUSH.expiryMs)) {
       delete state.pending; delete state.dueAt;
@@ -92,6 +94,7 @@ export async function sendConnectionNotification(uid: string, deps: ConnectionPu
     if (!batch || batch.dueAt > now) return null;
     const preference = readNotificationCategoryPreference(pref.data());
     checkBrowserKey(config, batch.targets);
+
     const live = config.enabled && preference?.enabled && preference.revision === batch.categoryRevision && now <= batch.dueAt + CONNECTION_PUSH.expiryMs
       ? await entries(tx, state, batch, now) : [];
     const outcome = !live.length ? 'cancelled' as const : !budget(state, now) ? 'limited' as const : null;

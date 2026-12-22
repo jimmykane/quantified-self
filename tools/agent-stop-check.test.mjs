@@ -20,15 +20,18 @@ function selected(...changed) {
   return selectChecks(changed, files).map(check => check.join(' '));
 }
 
-test('client configs run one shared synchronous Stop command', () => {
+test('client configs register one shared session and Stop dispatcher', () => {
   const codex = JSON.parse(readFileSync(join(root, '.codex/hooks.json'), 'utf8'));
   const claude = JSON.parse(readFileSync(join(root, '.claude/settings.json'), 'utf8'));
   assert.deepEqual(codex, claude);
-  assert.deepEqual(Object.keys(codex.hooks), ['Stop']);
-  const [handler] = codex.hooks.Stop[0].hooks;
-  assert.match(handler.command, /tools\/agent-stop-check\.mjs/);
-  assert.equal(handler.type, 'command');
-  assert.ok(!handler.async);
+  assert.deepEqual(Object.keys(codex.hooks), ['SessionStart', 'Stop']);
+
+  for (const event of ['SessionStart', 'Stop']) {
+    const [handler] = codex.hooks[event][0].hooks;
+    assert.match(handler.command, /tools\/agent-stop-hook\.mjs/);
+    assert.equal(handler.type, 'command');
+    assert.ok(!handler.async);
+  }
 });
 
 test('clean and unmapped changes do not run unrelated suites', () => {
@@ -69,6 +72,7 @@ test('Functions and emulator suites remain isolated, and multiple groups are pre
 
 test('tool changes use their own test and shared source changes check both runtimes', () => {
   assert.deepEqual(selected('tools/agent-stop-check.mjs'), ['npm run lint:anti-slop', 'node --test tools/agent-stop-check.test.mjs']);
+  assert.deepEqual(selected('tools/agent-stop-hook.mjs'), ['npm run lint:anti-slop', 'node --test tools/agent-stop-check.test.mjs']);
   const shared = selected('shared/example.ts');
   assert.ok(shared.includes('node node_modules/vitest/vitest.mjs related --run shared/example.ts'));
   assert.ok(shared.includes('node functions/node_modules/vitest/vitest.mjs related --run --config functions/vitest.config.ts ../shared/example.ts'));
@@ -86,7 +90,7 @@ function createFixture(t) {
   git('init', '-q', '-b', 'fixture');
   mkdirSync(join(repository, 'tools'));
 
-  for (const filename of ['agent-stop-check.mjs', 'functions-emulator-suites.mjs']) {
+  for (const filename of ['agent-stop-check.mjs', 'agent-stop-hook.mjs', 'functions-emulator-suites.mjs']) {
     cpSync(join(root, 'tools', filename), join(repository, 'tools', filename));
   }
 
@@ -234,4 +238,119 @@ test('a single-branch clone needs origin/develop before spending correction atte
   assert.equal(failure.status, 2, JSON.stringify(failure));
   assert.match(failure.stderr, /Attempt 1\/3/);
   assert.match(JSON.parse(hook(true, true).stdout).systemMessage, /verification passed/);
+});
+
+function fixtureDispatcher(repository) {
+  const fixtureEnv = { ...process.env, TMPDIR: join(repository, 'tmp'), TEMP: join(repository, 'tmp') };
+  delete fixtureEnv.NODE_TEST_CONTEXT;
+
+  const invoke = (args, input, pass = false) => spawnSync(process.execPath, ['tools/agent-stop-hook.mjs', ...args], {
+    cwd: repository, encoding: 'utf8', input: JSON.stringify(input),
+    env: { ...fixtureEnv, FIXTURE_PASS: pass ? 'yes' : '' },
+  });
+
+  return {
+    start: (sessionId = 'owned-session', source = 'startup') => invoke([], {
+      hook_event_name: 'SessionStart', session_id: sessionId, cwd: repository, source,
+    }),
+    stop: (sessionId = 'owned-session', pass = false) => invoke([], {
+      hook_event_name: 'Stop', session_id: sessionId, cwd: repository, stop_hook_active: false,
+    }, pass),
+    bind: (target, sessionId = 'owned-session') => invoke(['--bind-worktree', target, '--session-id', sessionId], {}),
+  };
+}
+
+test('the registered checkout is verified and a parallel branch switch produces one ownership diagnostic', t => {
+  const { repository, git } = createFixture(t);
+  const dispatcher = fixtureDispatcher(repository);
+  const initialized = dispatcher.start();
+  assert.equal(initialized.status, 0, JSON.stringify(initialized));
+  assert.match(JSON.parse(initialized.stdout).hookSpecificOutput.additionalContext, /refs\/heads\/fixture/);
+
+  mkdirSync(join(repository, '.claude'));
+  writeFileSync(join(repository, '.claude/settings.json'), '{}');
+  const verified = dispatcher.stop('owned-session', true);
+  assert.equal(verified.status, 0, JSON.stringify(verified));
+  assert.match(JSON.parse(verified.stdout).systemMessage, /verification passed/);
+
+  git('switch', '-c', 'parallel-task');
+  writeFileSync(join(repository, '.claude/settings.json'), 'invalid unrelated JSON');
+  const mismatch = dispatcher.stop();
+  assert.equal(mismatch.status, 0, JSON.stringify(mismatch));
+  assert.equal(mismatch.stderr, '');
+  const response = JSON.parse(mismatch.stdout);
+  assert.equal(response.continue, false);
+  assert.match(response.stopReason, /registered checkout changed from refs\/heads\/fixture/);
+  assert.match(response.stopReason, /refs\/heads\/parallel-task/);
+  assert.match(response.stopReason, /No checks ran/);
+});
+
+test('an explicitly registered linked worktree is checked instead of another session’s checkout', t => {
+  const { repository, git } = createFixture(t);
+  const dispatcher = fixtureDispatcher(repository);
+  assert.equal(dispatcher.start().status, 0);
+
+  const owned = join(repository, 'tmp', 'owned-worktree');
+  git('worktree', 'add', '--quiet', '-b', 'owned-task', owned);
+  assert.equal(dispatcher.bind(owned).status, 0);
+
+  git('switch', '-c', 'parallel-task');
+  mkdirSync(join(repository, '.claude'));
+  writeFileSync(join(repository, '.claude/settings.json'), 'unrelated invalid JSON');
+  mkdirSync(join(owned, '.claude'));
+  writeFileSync(join(owned, '.claude/settings.json'), '{}');
+
+  const resumed = dispatcher.start('owned-session', 'resume');
+  assert.match(JSON.parse(resumed.stdout).hookSpecificOutput.additionalContext, /refs\/heads\/owned-task/);
+  const verified = dispatcher.stop('owned-session', true);
+  assert.equal(verified.status, 0, JSON.stringify(verified));
+  assert.match(JSON.parse(verified.stdout).systemMessage, /verification passed/);
+  assert.equal(readFileSync(join(repository, '.claude/settings.json'), 'utf8'), 'unrelated invalid JSON');
+
+  assert.equal(dispatcher.start('parallel-session').status, 0);
+  const other = dispatcher.stop('parallel-session', true);
+  assert.equal(other.status, 2);
+  assert.match(other.stderr, /Full output:/);
+
+  writeFileSync(join(owned, '.claude/settings.json'), 'broken owned JSON');
+  const failed = dispatcher.stop('owned-session', true);
+  assert.equal(failed.status, 2);
+  assert.match(failed.stderr, /Full output:/);
+  assert.equal(readFileSync(join(repository, '.claude/settings.json'), 'utf8'), 'unrelated invalid JSON');
+});
+
+test('missing bindings and different repositories cannot select a verification checkout', t => {
+  const { repository } = createFixture(t);
+  const other = createFixture(t).repository;
+  const dispatcher = fixtureDispatcher(repository);
+  const absent = dispatcher.stop();
+  assert.equal(JSON.parse(absent.stdout).continue, false);
+  assert.match(JSON.parse(absent.stdout).stopReason, /No worktree has been registered/);
+
+  assert.equal(dispatcher.start().status, 0);
+  const rejected = dispatcher.bind(other);
+  assert.equal(rejected.status, 2);
+  assert.match(rejected.stderr, /different repository/);
+  assert.equal(dispatcher.stop().stdout.trim(), '{}');
+});
+
+
+test('a detached task can commit forward, but changing to unrelated detached history blocks verification', t => {
+  const { repository, git, baseline } = createFixture(t);
+  git('checkout', '--detach', baseline);
+  const dispatcher = fixtureDispatcher(repository);
+  assert.equal(dispatcher.start().status, 0);
+
+  mkdirSync(join(repository, '.claude'));
+  writeFileSync(join(repository, '.claude/settings.json'), '{}');
+  git('add', '.claude/settings.json');
+  const advanced = git('commit-tree', git('write-tree'), '-p', baseline, '-m', 'detached fixture changes');
+  git('update-ref', 'HEAD', advanced);
+  assert.match(JSON.parse(dispatcher.stop('owned-session', true).stdout).systemMessage, /verification passed/);
+
+  const unrelated = git('commit-tree', git('write-tree'), '-m', 'unrelated detached history');
+  git('checkout', '--detach', unrelated);
+  const mismatch = JSON.parse(dispatcher.stop().stdout);
+  assert.equal(mismatch.continue, false);
+  assert.match(mismatch.stopReason, /registered checkout changed/);
 });

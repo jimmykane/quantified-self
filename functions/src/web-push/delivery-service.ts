@@ -14,6 +14,7 @@ export type DeliveryPushOutcome = 'accepted' | 'expired' | 'failed' | 'cancelled
 export type DeliveryPushDependencies = PushDependencies;
 
 interface Batch { id: string; deliveryDueAt: number; categoryRevision: number; entries: DeliveryEntry[]; targets: PushTarget[]; }
+
 interface State { attempts: number[]; seen: { id: string; expiresAt: number; claimId?: string }[]; pending?: Batch; dueAt?: number; deliveryDueAt?: number; lastClaimId?: string; }
 const statePath = (uid: string) => `users/${uid}/pushState/activityDelivery`;
 const documentId = (value: string) => typeof value === 'string' && value.length > 0 && value.length <= 256 && !value.includes('/');
@@ -59,6 +60,7 @@ async function prepareDelivery(uid: string, candidate: DeliveryCandidate,
     const targets = await notificationTargets(db, tx, uid, config, DELIVERY_PUSH.deviceLimit, { browser: entry.target });
 
     if (direct) checkBrowserKey(config, targets);
+
     if (!targets.length || entry.categoryRevision !== undefined && entry.categoryRevision !== preference.revision) return;
     const state = readState(stateSnapshot.data() as State | undefined);
     state.attempts = currentAttempts(state, now);
@@ -88,6 +90,7 @@ async function prepareDelivery(uid: string, candidate: DeliveryCandidate,
       if (state.pending.entries.length < DELIVERY_PUSH.batchLimit) {
         const acceptedTargets = targets.filter(target => {
           if (state.pending!.targets.some(saved => sameTarget(saved, target))) return true;
+
           if (state.pending!.targets.length >= DELIVERY_PUSH.deviceLimit) return false;
           state.pending!.targets.push(target); return true;
         });
@@ -119,6 +122,7 @@ export async function sendDeliveryNotification(uid: string, deps: DeliveryPushDe
     if (batch.deliveryDueAt > now) return null;
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data());
     checkBrowserKey(config, batch.targets);
+
     const entries = config.enabled && preference?.enabled && preference.revision === batch.categoryRevision
       && now <= batch.deliveryDueAt + DELIVERY_PUSH.batchExpiryMs
       ? (await Promise.all(batch.entries.map(entry => currentDeliveryEntry(db, tx, uid, entry, now)))).filter((entry): entry is DeliveryEntry => !!entry) : [];

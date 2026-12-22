@@ -72,8 +72,10 @@ function harness() {
       lock = operation.then(() => undefined, () => undefined); return operation;
     },
   });
+
   const deps: HistoryPushDependencies = { db, now: () => now, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), sendAndroid: vi.fn().mockResolvedValue(undefined), outcome: vi.fn() };
+
   return { run, registration, rows, deps, hooks, seed, send: () => sendHistoryCompletion(run.id, structuredClone(run), deps) };
 }
 describe('history completion notification policy', () => {
