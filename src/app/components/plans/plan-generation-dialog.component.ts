@@ -85,13 +85,13 @@ export class PlanGenerationDialogComponent {
         this.goalIds.set(this.goalOptions().slice(0, 1).map(goal => goal.id));
       }
     });
-    this.refreshQuota();
+    void this.refreshQuota();
     watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota());
   }
-  private refreshQuota(): void {
+  private refreshQuota(): Promise<void> {
     this.quotaLoading.set(true);
 
-    void this.quotaService.loadQuotaStatus().then(quota => {
+    return this.quotaService.loadQuotaStatus().then(quota => {
       if (this.isCurrent()) { this.quota.set(quota); this.quotaLoading.set(false); }
     });
   }

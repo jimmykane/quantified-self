@@ -2481,7 +2481,7 @@ describe('AssistantPageComponent', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('refreshes an already expired quota in a focused tab and bounds repeated stale replies', async () => {
+  it('retries an already expired quota automatically in a focused tab', async () => {
     vi.useFakeTimers();
 
     try {
@@ -2498,20 +2498,49 @@ describe('AssistantPageComponent', () => {
       };
 
       const calls = quotaService.loadQuotaStatus.mock.calls.length;
-      quotaService.loadQuotaStatus.mockResolvedValueOnce({ ...expired });
+      quotaService.loadQuotaStatus.mockResolvedValueOnce(expired).mockResolvedValueOnce(renewed);
       component.quota.set(expired);
       fixture.detectChanges();
       await vi.advanceTimersByTimeAsync(1);
-      fixture.detectChanges();
-      await vi.advanceTimersByTimeAsync(1000);
       expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 1);
+      expect(component.quotaBlocked()).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 2);
+      expect(component.quota()).toEqual(renewed);
+      expect(component.quotaBlocked()).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('bounds repeated stale renewal replies and allows a later focus refresh', async () => {
+    vi.useFakeTimers();
+
+    try {
+      vi.setSystemTime(new Date('2026-04-01T00:00:01Z'));
+
+      const expired: AssistantQuotaStatus = {
+        ...chatResponse.quota, remainingCount: 0, blockedReason: 'limit_reached',
+        periodStart: '2026-03-01T00:00:00Z', periodEnd: '2026-04-01T00:00:00Z',
+      };
+
+      const renewed: AssistantQuotaStatus = {
+        ...expired, remainingCount: 20, blockedReason: null,
+        periodStart: '2026-04-01T00:00:00Z', periodEnd: '2026-05-01T00:00:00Z',
+      };
+
+      const calls = quotaService.loadQuotaStatus.mock.calls.length;
+      quotaService.loadQuotaStatus.mockResolvedValueOnce(expired).mockResolvedValueOnce({ ...expired });
+      component.quota.set(expired);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 2);
       expect(component.quotaBlocked()).toBe(true);
 
       quotaService.loadQuotaStatus.mockResolvedValueOnce(renewed);
       window.dispatchEvent(new Event('focus'));
       await vi.advanceTimersByTimeAsync(1);
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 3);
       expect(component.quota()).toEqual(renewed);
-      expect(component.quotaBlocked()).toBe(false);
     } finally { vi.useRealTimers(); }
   });
 
@@ -2567,7 +2596,7 @@ describe('AssistantPageComponent', () => {
 
       let finish: (response: AssistantChatResponse) => void;
       assistantService.sendMessage.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-      quotaService.loadQuotaStatus.mockResolvedValueOnce(renewed);
+      quotaService.loadQuotaStatus.mockResolvedValueOnce(renewed).mockResolvedValueOnce(renewed);
       component.quota.set(previous);
       component.promptControl.setValue('How am I today?');
       fixture.detectChanges();
@@ -2653,7 +2682,7 @@ describe('AssistantPageComponent', () => {
 
       let finish!: (response: AssistantChatResponse) => void;
       assistantService.sendMessage.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
-      quotaService.loadQuotaStatus.mockResolvedValueOnce(renewed);
+      quotaService.loadQuotaStatus.mockResolvedValueOnce(renewed).mockResolvedValueOnce(renewed);
       component.quota.set(previous);
       component.promptControl.setValue('How am I today?');
       fixture.detectChanges();
@@ -2663,6 +2692,65 @@ describe('AssistantPageComponent', () => {
       finish({ ...chatResponse, quota: { ...previous, remainingCount: 0, blockedReason: 'limit_reached' } });
       await sending;
       expect(component.quota()).toEqual(renewed);
+      expect(component.quotaPreventsSend()).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(['completed', 'pending'] as const)('reconciles a different chat allowance after a %s quota refresh', async state => {
+    vi.useFakeTimers();
+
+    try {
+      vi.setSystemTime(new Date('2026-03-15T11:59:59Z'));
+
+      const previous: AssistantQuotaStatus = {
+        ...chatResponse.quota, role: 'pro', limit: 200, remainingCount: 1,
+        periodStart: '2026-03-01T00:00:00Z', periodEnd: '2026-03-15T12:00:00Z',
+      };
+
+      const exhausted: AssistantQuotaStatus = {
+        ...previous, role: 'free', limit: 20, remainingCount: 0, blockedReason: 'limit_reached',
+        periodEnd: '2026-04-01T00:00:00Z',
+      };
+
+      const restored: AssistantQuotaStatus = {
+        ...previous, remainingCount: 199, periodEnd: '2026-04-01T00:00:00Z',
+      };
+
+      let finish!: (response: AssistantChatResponse) => void;
+      let finishRenewal!: (quota: AssistantQuotaStatus) => void;
+      let finishReconcile!: (quota: AssistantQuotaStatus) => void;
+      assistantService.sendMessage.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+      const renewalRead = new Promise<AssistantQuotaStatus>(resolve => { finishRenewal = resolve; });
+      const reconcileRead = new Promise<AssistantQuotaStatus>(resolve => { finishReconcile = resolve; });
+      quotaService.loadQuotaStatus.mockReturnValueOnce(renewalRead).mockReturnValueOnce(reconcileRead);
+      const calls = quotaService.loadQuotaStatus.mock.calls.length;
+      component.quota.set(previous);
+      component.promptControl.setValue('How am I today?');
+      fixture.detectChanges();
+      const sending = component.sendMessage();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 1);
+
+      if (state === 'completed') {
+        finishRenewal(exhausted);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(component.quotaBlocked()).toBe(true);
+      }
+
+      finish({ ...chatResponse, quota: restored });
+      await sending;
+
+      if (state === 'pending') {
+        expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 1);
+        finishRenewal(exhausted);
+      }
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 2);
+      expect(component.quota()).toEqual(exhausted);
+      finishReconcile(restored);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(component.quota()).toEqual(restored);
       expect(component.quotaPreventsSend()).toBe(false);
     } finally { vi.useRealTimers(); }
   });

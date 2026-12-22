@@ -1,4 +1,4 @@
-import { effect, Injectable, inject, NgZone, type Signal } from '@angular/core';
+import { DestroyRef, effect, Injectable, inject, NgZone, type Signal } from '@angular/core';
 import type {
   AssistantQuotaStatus,
   AssistantQuotaStatusResponse,
@@ -12,32 +12,72 @@ export function hasSameAssistantQuotaWindow(candidate: AssistantQuotaStatus, cur
     && candidate.periodStart === current.periodStart && candidate.periodEnd === current.periodEnd;
 }
 
+const ASSISTANT_QUOTA_RETRY_DELAY_MS = 5_000;
+
 /** Refresh an open quota display once its server-reported reset date arrives. */
 export function watchAssistantQuotaRenewal(
   quota: Signal<AssistantQuotaStatus | null>,
-  refresh: () => void,
+  refresh: () => Promise<void>,
   owner: () => string | null = () => null,
 ): void {
   const zone = inject(NgZone);
+  const destroyRef = inject(DestroyRef);
   let requestedWindow: string | undefined;
+  let pendingWindow: string | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryWindow: string | undefined;
+
+  const quotaWindowKey = (status: AssistantQuotaStatus | null) => status?.resetMode === 'date' && status.periodEnd
+    ? JSON.stringify([owner(), status.role, status.limit, status.periodKind, status.periodStart, status.periodEnd]) : undefined;
+
+  const refreshExpiredWindow = async (windowKey: string, retryOnce: boolean): Promise<void> => {
+    if (destroyRef.destroyed || quotaWindowKey(quota()) !== windowKey || pendingWindow === windowKey) return;
+    pendingWindow = windowKey;
+
+    try {
+      await zone.run(refresh);
+    } catch {
+      return;
+    } finally {
+      if (pendingWindow === windowKey) pendingWindow = undefined;
+    }
+
+    if (!retryOnce || destroyRef.destroyed || quotaWindowKey(quota()) !== windowKey) return;
+    // Retry once after a stale reply, even if the quota signal did not change.
+    // The delay and per-window request guard bound automatic calls.
+    clearTimeout(retryTimer);
+    retryWindow = windowKey;
+    zone.runOutsideAngular(() => {
+      retryTimer = setTimeout(() => {
+        retryWindow = undefined;
+        void refreshExpiredWindow(windowKey, false);
+      }, ASSISTANT_QUOTA_RETRY_DELAY_MS);
+    });
+  };
+
+  destroyRef.onDestroy(() => clearTimeout(retryTimer));
   effect(onCleanup => {
     const status = quota();
+    const windowKey = quotaWindowKey(status);
 
-    if (status?.resetMode !== 'date' || !status.periodEnd || typeof window === 'undefined') return;
+    if (!windowKey || !status?.periodEnd || typeof window === 'undefined') return;
     const end = Date.parse(status.periodEnd);
 
     if (!Number.isFinite(end)) return;
 
-    const windowKey = JSON.stringify([owner(), status.role, status.periodKind, status.periodStart, status.periodEnd]);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let requested = false;
 
     const refreshIfDue = (onFocus = false) => {
-      if (requested || Date.now() < end || (!onFocus && requestedWindow === windowKey)) return;
-      requested = true;
+      if (Date.now() < end || pendingWindow === windowKey || (!onFocus && requestedWindow === windowKey)) return;
+
+      if (retryWindow === windowKey) {
+        clearTimeout(retryTimer);
+        retryWindow = undefined;
+      }
+
       requestedWindow = windowKey;
       clearTimeout(timer);
-      zone.run(refresh);
+      void refreshExpiredWindow(windowKey, true);
     };
 
     const refreshOnFocus = () => refreshIfDue(true);
@@ -53,8 +93,7 @@ export function watchAssistantQuotaRenewal(
 
       timer = setTimeout(schedule, Math.min(delay, 2_147_483_647));
     };
-    // Also cover a response arriving after its reset date. Defer the refresh
-    // outside the effect and remember the window to avoid a repeated stale-reply loop.
+    // Keep renewal timers outside Angular's stability tracking.
 
     zone.runOutsideAngular(() => {
       if (end > Date.now()) schedule();
