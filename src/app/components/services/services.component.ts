@@ -1053,6 +1053,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     if (serviceName === ServiceNames.GoogleHealthAPI && !isAndroidBeta) {
       return 'googleHealth';
     }
+
     if (serviceName === ServiceNames.WahooAPI) {
       return 'wahoo';
     }

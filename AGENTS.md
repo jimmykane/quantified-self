@@ -5,6 +5,7 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 ## Working in this repository
 
 - Run the narrowest applicable check after each round of edits. Use the [verification matrix](.agent/rules/verify-changes-with-tests.md) and report any unverified behavior.
+- Start agent tasks in their assigned worktree. When intentionally creating a manual worktree or switching checkout references, register the task's worktree with the [Agent Stop hook](docs/ci-testing.md#agent-stop-hook) before editing.
 - Keep secrets, signing keys, TLS keys, personal data and production exports outside all checkouts, including symlinks. Load [external local configuration](docs/function-secret-management.md#local-emulators-and-scripts) explicitly for the command that needs it. Local profiles must stay unavailable to CI and deployed runtimes. Use `npm run emulators:local -- …` for interactive Functions emulation and dedicated demo runners for tests and CI.
 - Use the exact Firebase CLI pin in `.firebase-tools-version`. Select the intended Node version, install through `npm run firebase:tools`, and invoke Firebase from the root as `npm run firebase -- <args>`. See the [tooling runbook](docs/firebase-tooling.md) for CLI errors or pin changes.
 - Never edit `node_modules/` directly. The official Garmin FIT SDK may only be used as a standalone investigation tool outside the Quantified Self, sports-lib and fit-parser checkouts and their dependency trees. Never add or vendor it as a dependency in any of them.
