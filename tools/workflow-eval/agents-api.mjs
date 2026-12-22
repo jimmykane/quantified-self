@@ -56,9 +56,9 @@ async function boundedBody(response, limit) {
 }
 
 function transport(key, send) {
-  return async (path, method = 'GET', body, binary = false) => {
+  return async (path, method = 'GET', body, binary = false, timeoutMs = 45_000) => {
     const response = await send(endpoint + path, {
-      method, redirect: 'error', signal: AbortSignal.timeout(45_000),
+      method, redirect: 'error', signal: AbortSignal.timeout(Math.min(timeoutMs, 45_000)),
       headers: { Authorization: 'Bearer ' + key, 'OpenAI-Beta': 'agents=v1', 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
     });
@@ -148,11 +148,30 @@ export function agentsClient(key, runId, { send = fetch, wait = delay } = {}) {
 
     try {
       const deadline = Date.now() + 6 * 60_000;
+
+      function remainingTime() {
+        const remaining = deadline - Date.now();
+        requireValue(remaining > 0, 'Agents API session timed out');
+
+        return remaining;
+      }
+
+      async function poll(path) {
+        const remaining = remainingTime();
+
+        try {
+          return await request(path, 'GET', undefined, false, remaining);
+        } finally {
+          remainingTime();
+        }
+      }
+
       let session = created;
       let turn;
       let turnId;
 
       for (;;) {
+        remainingTime();
         requireValue(session.id === created.id && session.agent?.model === hostedModel
           && session.spend_control?.limit === sessionCents && session.environment?.type === body.environment.type
           && (!workspace || (session.environment.network?.access === 'disabled' && session.environment.container_size === 'small')),
@@ -160,7 +179,7 @@ export function agentsClient(key, runId, { send = fetch, wait = delay } = {}) {
         requireValue(['in_progress', 'idle'].includes(session.status), 'Agents API session failed, blocked or over budget');
 
         if (session.status === 'idle') {
-          const turns = await list(request, path + '/turns');
+          const turns = await list(poll, path + '/turns');
           requireValue(turns.length <= 1, 'Unexpected extra agent turn');
 
           if (turns.length) {
@@ -169,17 +188,17 @@ export function agentsClient(key, runId, { send = fetch, wait = delay } = {}) {
 
             if (completed(turn, created.id, turnId)) break;
             // An idle session can still list a pending turn. Recheck that turn without starting another.
-            turn = await request(path + '/turns/' + turnId);
+            turn = await poll(path + '/turns/' + turnId);
 
             if (completed(turn, created.id, turnId)) break;
           }
         }
 
-        requireValue(Date.now() < deadline, 'Agents API session timed out');
-        await wait(3000);
-        session = await request(path);
+        await wait(Math.min(3000, remainingTime()));
+        session = await poll(path);
       }
 
+      remainingTime();
       const items = (await list(request, path + '/items')).filter(item => item.turn_id === turnId);
       const messages = items.filter(item => item.type === 'message' && item.role === 'assistant' && item.status === 'completed');
       const final = messages.at(-1);

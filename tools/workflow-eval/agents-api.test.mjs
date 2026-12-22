@@ -15,7 +15,7 @@ function workspace(t) {
   return createFixture('review-existing-pr', room);
 }
 
-function simulation(room, alter = () => {}, wait = async () => {}) {
+function simulation(room, alter = () => {}, wait = async () => {}, onRequest = () => {}) {
   const calls = [];
 
   const files = room ? [
@@ -62,6 +62,7 @@ function simulation(room, alter = () => {}, wait = async () => {}) {
     assert.equal(target.origin, 'https://api.openai.com');
     const route = init.method + ' ' + (target.pathname.replace(/^\/v1\/agents\/sessions/, '') || '/');
     calls.push({ route, body: init.body && JSON.parse(init.body) });
+    onRequest(route);
     const match = route.match(/^GET \/sess_test\/artifacts\/art_([01])\/content$/);
 
     if (match) return new Response(files[Number(match[1])]);
@@ -172,6 +173,75 @@ test('polling preserves the first turn ID and original timeout', async t => {
     assert.equal(calls.filter(call => call.route === 'POST /').length, 1);
     assert.equal(calls.at(-1).route, 'DELETE /sess_test');
   }
+});
+
+test('a session or completed turn returned at or after the deadline cannot earn a score', async t => {
+  const duration = 6 * 60_000;
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+
+  for (const route of ['GET /sess_test', 'GET /sess_test/turns', 'GET /sess_test/turns/turn_test']) {
+    for (const elapsed of [duration, duration + 1]) {
+      now = 0;
+
+      const { calls, evaluate } = simulation(null, replies => {
+        if (route.endsWith('/turn_test')) replies['GET /sess_test/turns'].data[0].status = 'in_progress';
+      }, async () => {}, requested => {
+        if (requested === route) now = elapsed;
+      });
+
+      await assert.rejects(evaluate('test'), /Agents API session timed out/);
+      assert.equal(calls.some(call => call.route.endsWith('/items')), false);
+      assert.equal(calls.filter(call => call.route === 'POST /').length, 1);
+      assert.equal(calls.at(-1).route, 'DELETE /sess_test');
+    }
+  }
+});
+
+test('polling limits requests and delays to the remaining time but allows completion before the deadline', async t => {
+  const duration = 6 * 60_000;
+  let now = 0;
+  const timeouts = [];
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(AbortSignal, 'timeout', milliseconds => {
+    timeouts.push(milliseconds);
+
+    return new AbortController().signal;
+  });
+
+  const waits = [];
+
+  const { calls, evaluate } = simulation(null, replies => {
+    replies['GET /sess_test/turns'].data[0].status = 'in_progress';
+  }, async milliseconds => {
+    waits.push(milliseconds);
+    now += milliseconds;
+  }, route => {
+    if (route === 'GET /sess_test') now = duration - 1000;
+
+    if (route === 'GET /sess_test/turns/turn_test') now = duration - 1;
+  });
+
+  const result = await evaluate('test');
+  assert.match(result.answer, /I ran node/);
+  assert.deepEqual(timeouts.slice(0, 5), [45_000, 45_000, 1_000, 1_000, 45_000]);
+  assert.deepEqual(waits, [3000]);
+  assert.equal(calls.at(-1).route, 'DELETE /sess_test');
+
+  now = 0;
+
+  const capped = simulation(null, replies => {
+    replies['GET /sess_test'].status = 'in_progress';
+  }, async milliseconds => {
+    waits.push(milliseconds);
+    now += milliseconds;
+  }, route => {
+    if (route === 'GET /sess_test') now = duration - 1000;
+  });
+
+  await assert.rejects(capped.evaluate('test'), /Agents API session timed out/);
+  assert.equal(waits.at(-1), 1000);
+  assert.deepEqual(capped.calls.map(call => call.route), ['POST /', 'GET /sess_test', 'DELETE /sess_test']);
 });
 
 test('decision sessions have no workspace and the two-session comparison cannot expand', async () => {
