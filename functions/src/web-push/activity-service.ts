@@ -13,6 +13,7 @@ export type ActivityPushOutcome = PushOutcome;
 export type ActivityPushDependencies = PushDependencies;
 
 interface Batch { id: string; dueAt: number; categoryRevision: number; entries: ActivityPushEntry[]; targets: PushTarget[]; }
+
 interface State { attempts: number[]; seen: { id: string; expiresAt: number }[]; pending?: Batch; dueAt?: number; lastClaimId?: string; }
 const statePath = (uid: string) => `users/${uid}/pushState/activitySync`;
 const documentId = (value: string) => typeof value === 'string' && value.length > 0 && value.length <= 256 && !value.includes('/');
@@ -101,6 +102,7 @@ export async function sendActivityNotification(uid: string, deps: ActivityPushDe
     if (!batch || batch.dueAt > now) return null;
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data());
     const targets = batch.targets.filter(target => targetEnabled(target, config, deps));
+
     const entries = targets.length && preference?.enabled && preference.revision === batch.categoryRevision
       && now <= batch.dueAt + ACTIVITY_PUSH.batchExpiryMs
       ? (await Promise.all(batch.entries.map(entry => currentEntry(db, tx, uid, entry, now)))).filter((entry): entry is ActivityPushEntry => !!entry) : [];

@@ -12,6 +12,7 @@ import { TRAINING_PUSH, trainingAttention, trainingRecovered, trainingIssuePath,
 export type TrainingPushDependencies = PushDependencies;
 
 interface Batch { id: string; dueAt: number; categoryRevision: number; entries: TrainingEntry[]; targets: PushTarget[]; }
+
 interface State { attempts: number[]; pending?: Batch; dueAt?: number; trainingDueAt?: number; lastClaimId?: string; }
 const statePath = (uid: string) => `users/${uid}/pushState/trainingSync`;
 function readState(value: State | undefined): State {
@@ -75,6 +76,7 @@ export async function observeTrainingNotification(uid: string, candidate: Traini
       }
       return;
     }
+
     if (!targets.length) return;
     reserveTrainingConnectionIncident(db, tx, uid, entry.connectionIncident, now);
     const episode = randomUUID();
@@ -118,6 +120,7 @@ export async function sendTrainingNotification(uid: string, deps: TrainingPushDe
     if (batch.dueAt > now) return null;
     const preference = readNotificationCategoryPreference(pref.data());
     checkBrowserKey(config, batch.targets);
+
     const entries = config.enabled && preference?.enabled && preference.revision === batch.categoryRevision
       && now <= batch.dueAt + TRAINING_PUSH.batchExpiryMs
       ? (await Promise.all(batch.entries.map(entry => current(tx, entry, now)))).filter((entry): entry is TrainingEntry => !!entry) : [];
