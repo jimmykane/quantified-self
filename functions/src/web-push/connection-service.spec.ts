@@ -18,6 +18,7 @@ function harness() {
   }]]);
   const hooks = { afterCommit: (_count: number) => {} };
   const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
+
   const merge = (old: any, next: any): any => Object.fromEntries(Object.entries({ ...old, ...next }).map(([key, value]) => [key,
     value && typeof value === 'object' && !Array.isArray(value) ? merge(old?.[key] ?? {}, value) : value]));
 
@@ -35,6 +36,7 @@ function harness() {
 
         if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.values)
             ? ref.values.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.values)).slice(0, ref.max).map(snapshot) };
+
         return snapshot(ref.path);
       }, getAll: (...refs: { path: string }[]) => refs.map(ref => snapshot(ref.path)),
       set: ({ path }: any, value: DocumentData, options?: { merge?: boolean }) => writes.push(() => rows.set(path,
@@ -43,6 +45,7 @@ function harness() {
       const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
     }); lock = operation.then(() => undefined, () => undefined); return operation;
   } });
+
   const deps: ConnectionPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), outcome: vi.fn() };
   const seed = (service: ConnectionService = ServiceNames.GarminAPI): ConnectionIncident => {

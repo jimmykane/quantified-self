@@ -41,6 +41,7 @@ export async function prepareTrainingSend(runtime: DeliveryRuntime, tx: Transact
   const preference = readNotificationCategoryPreference((await tx.get(db.doc(notificationPreferencePath(uid, 'training_send')))).data());
   if (!preference?.enabled) return null;
   const targets = await notificationTargets(db, tx, uid, config, TRAINING_SEND.deviceLimit);
+
   if (!targets.length) return null;
   const members: Record<string, TrainingSendMember> = {};
   const snapshots = await tx.getAll(...eligible.flatMap(({ workout }) => [

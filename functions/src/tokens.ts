@@ -515,6 +515,7 @@ export async function getTokenData(
         failure.providerErrorCode = failure.isInvalidGrant ? 'invalid_grant' : null;
         failure.logMessage = failure.providerErrorMessage;
       }
+
       const recoverTerminalAuthFailure = options.recoverTerminalAuthFailure !== false;
       const isTerminalAuthFailure = isTerminalRefreshFailureForService(serviceName, failure);
       const isProviderDowngradedAuthFailure = failure.isTerminalAuthFailure && !isTerminalAuthFailure;

@@ -138,6 +138,7 @@ export async function sendTrainingSendResult(uid: string, id: string, deps: Push
       && state.targets.every(target => isPushTarget(target, true));
 
     if (targetsValid) checkBrowserKey(config, state.targets);
+
     const live = config.enabled && targetsValid && preference?.enabled && preference.revision === state.categoryRevision
       && state.createdAt <= deps.now() && deps.now() - state.createdAt <= TRAINING_SEND.lifetimeMs && deps.now() - readyAt <= TRAINING_SEND.expiryMs
       ? await authority(db, tx, uid, state) : null;
