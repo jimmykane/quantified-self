@@ -15,6 +15,7 @@ function harness() {
   const rows = new Map<string, DocumentData>([['users/owner', {}]]);
   const hooks: { afterCommit(count: number): void; beforeRead(path: string): void } = { afterCommit: () => {}, beforeRead: () => {} };
   const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
+
   const query = (path: string, field: string, values: unknown, max = 100) => ({ query: path, field, values, max,
     limit: (size: number) => query(path, field, values, size), select: () => query(path, field, values, max) });
 
@@ -45,6 +46,7 @@ function harness() {
       }); lock = run.then(() => undefined, () => undefined); return run;
     },
   });
+
   const deps: DeliveryPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey: key })), send: vi.fn(async () => ({})), outcome: vi.fn() };
   const register = (device = id, endpoint = device) => rows.set(`users/owner/pushSubscriptions/${device}`, { schemaVersion: 1, generation, origin, vapidPublicKey: key,
     endpoint: `https://web.push.apple.com/${endpoint}`, keys: { p256dh: key, auth: 'A'.repeat(22) } });

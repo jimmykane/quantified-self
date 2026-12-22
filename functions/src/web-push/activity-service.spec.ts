@@ -22,6 +22,7 @@ function harness() {
   let lock = Promise.resolve(); let commits = 0;
   const hooks: { afterCommit(count: number): void; beforeRead(path: string): void } = { afterCommit: () => {}, beforeRead: () => {} };
   const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
+
   const collection = (path: string) => ({ path, doc: (uid: string) => ({ path: `${path}/${uid}` }),
     where: (field: string, _op: string, value: string | string[] | boolean) => {
       const query = { query: path, field, value };
@@ -40,6 +41,7 @@ function harness() {
             hooks.beforeRead(ref.path ?? ref.query);
             if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.value) ? ref.value.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.value))
               .slice(0, ref.max).map(snapshot) };
+
             return snapshot(ref.path);
           },
           getAll: async (ref: any, ...rest: any[]) => {
@@ -58,8 +60,10 @@ function harness() {
       }); lock = operation.then(() => undefined, () => undefined); return operation;
     },
   });
+
   const deps: ActivityPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), sendAndroid: vi.fn(async () => 'synthetic-id'), outcome: vi.fn() };
+
   const seed = (eventID = 'event', service = ServiceNames.SuuntoApp): ActivityPushCandidate => {
     const candidate = { eventID, service, queueId: eventID, queueCreatedAt: clock, queueRevision: null,
       startMs: clock - 3600000, endMs: clock - 60000, connectedAtMs: now - ACTIVITY_PUSH.recentMs };

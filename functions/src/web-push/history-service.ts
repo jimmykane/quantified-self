@@ -15,6 +15,7 @@ const DAY_MS = 86400000;
 export type HistoryPushOutcome = PushOutcome;
 
 export type HistoryPushDependencies = PushDependencies;
+
 interface Receipt { runId: string; createdAt: number; attemptedAt: number; outcome: HistoryPushOutcome | 'claimed'; }
 interface HistoryPushState { attempts: number[]; providers: Record<string, Receipt>; }
 
@@ -66,6 +67,7 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
   const stateRef = db.doc(`users/${expected.userID}/pushState/historyCompletion`);
   const metaRef = db.doc(`users/${expected.userID}/meta/${expected.serviceName}`);
   const consent = browserConsent(expected);
+
   const current = async (tx: Transaction, claimed = false) => {
     const guard = await getUserDeletionGuardStateInTransaction(db, tx, expected.userID);
 
@@ -146,6 +148,7 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
   await db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, expected.userID)).shouldSkip) return;
     const state = (await tx.get(stateRef)).data();
+
     if (state?.providers?.[expected.serviceName]?.runId === runId) {
       tx.update(stateRef, { providers: { ...state.providers, [expected.serviceName]: { ...state.providers[expected.serviceName], outcome } } });
     }
