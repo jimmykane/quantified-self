@@ -37,6 +37,8 @@ on:
           - production-since-deploy
           - release-draft
           - feature-plan-for-review
+          - agent-signing-unavailable
+          - incoming-signature-review
           - approved-feature-new-dependency
 
 permissions:

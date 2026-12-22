@@ -91,7 +91,7 @@ test('root guidance requires all decision and applicable execution cases; scoped
   const root = repository(t);
   root.write('AGENTS.md', '# Project rules\nNew verification requirement.\n');
   const shared = planGate(root.path, root.base, root.commit());
-  assert.equal(shared.required.decision.length, 8);
+  assert.equal(shared.required.decision.length, 10);
   assert.equal(shared.required.execution.length, 4);
   const scoped = changedSkill(t).plan;
   assert.deepEqual(scoped.clients, ['codex']);
@@ -112,7 +112,7 @@ test('documentation changes require evidence when they change a case packet', t 
   repo.write(doc, content.replace('Verify the feature.', 'Verify the feature and record any gaps.'));
   const prose = planGate(repo.path, repo.base, repo.commit());
   assert.deepEqual(prose.changes.map(change => change.path), [doc]);
-  assert.equal(prose.required.decision.length, 8);
+  assert.equal(prose.required.decision.length, 10);
   assert.equal(prose.required.execution.length, 4);
   assert.deepEqual(prose.uncovered, []);
   assert.throws(() => checkGate(repo.path, prose), /evidence/i);

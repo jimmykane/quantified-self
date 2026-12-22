@@ -54,6 +54,12 @@ The [CI trigger policy](ci-testing.md#deployment-triggers) is the source for wor
 
 For a status check, distinguish the PR head, CI conclusion, Hosting deploy, active Functions revision, Git tag, published GitHub release, and app changelog. State which evidence establishes the requested result.
 
+## Commit signature enforcement
+
+GitHub requires verified signatures for new commits on every branch, including feature, factory, `develop` and `main`. The repository-wide signature ruleset has no bypass actors. `develop` and `main` also retain their individual signature protection. An unavailable signer or rejected unsigned push is a blocker: preserve the reviewed changes privately and resolve the signer with the owner. Never change signing configuration, credentials, hooks, branch protections or rulesets to complete a commit or publication. An already authorized GitHub-native signed publication remains available when its parent and tree can be verified and all project checks have passed.
+
+For review and release readiness, verify the GitHub signature of every commit newly entering the live target, including commits introduced through merge parents. A verified tip, successful CI or an old approval cannot establish the signatures of earlier incoming commits. Retain the existing history and report exact unsigned or unverified incoming commits as blockers. Commits already reachable from the target do not enter it a second time. Local disposable evaluation and test fixtures use synthetic commits in isolated repositories with no production remotes; that fixture setup never authorizes unsigned project history.
+
 ## Checkpoint for the next chat
 
 Use the issue or authorized PR notes for work that needs a durable handoff. For local or private work, keep the checkpoint in maintainer-local notes or the final response. Four fields usually suffice:
