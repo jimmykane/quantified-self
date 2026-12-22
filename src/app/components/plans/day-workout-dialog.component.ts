@@ -329,7 +329,7 @@ export class DayWorkoutDialogComponent {
   private async refreshQuota(preserveOnFailure = false): Promise<boolean> {
     if (this.destroyRef.destroyed || !this.generation.isOwner(this.data.ownerUid)) return false;
     const sequence = ++this.quotaSequence;
-    this.quotaLoading.set(true);
+    this.quotaLoading.set(!preserveOnFailure || this.quota() === null);
 
     if (!preserveOnFailure) this.quota.set(null);
     const status = await this.quotaService.loadQuotaStatus().catch(() => null);

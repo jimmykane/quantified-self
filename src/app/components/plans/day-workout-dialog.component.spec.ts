@@ -883,6 +883,23 @@ describe('DayWorkoutDialogComponent', () => {
     expect(text()).toContain('87 of 100 remaining');
     expect(loadQuotaStatus).toHaveBeenCalledTimes(3); expect(mutate).not.toHaveBeenCalled();
   });
+  it('keeps the displayed allowance during a delayed background quota refresh', async () => {
+    const fixture = await render();
+    const component = fixture.componentInstance;
+    let complete!: (status: AssistantQuotaStatus) => void;
+    loadQuotaStatus.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+    const text = () => fixture.nativeElement.querySelector('.allowance').textContent;
+
+    window.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+    expect(loadQuotaStatus).toHaveBeenCalledTimes(2);
+    expect(component.quotaLoading()).toBe(false);
+    expect(text()).toContain('88 of 100 remaining');
+    complete({ ...quotaStatus, remainingCount: 87 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(text()).toContain('87 of 100 remaining');
+  });
   it('distinguishes exhausted allowance from an unavailable read and still lets a reviewed workout be saved', async () => {
     const fixture = await render();
     loadQuotaStatus.mockResolvedValueOnce({ ...quotaStatus, successfulRequestCount: 100, remainingCount: 0, blockedReason: 'limit_reached' });

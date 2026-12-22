@@ -89,7 +89,7 @@ export class PlanGenerationDialogComponent {
     watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(true));
   }
   private refreshQuota(preserveOnFailure = false): Promise<boolean> {
-    this.quotaLoading.set(true);
+    this.quotaLoading.set(!preserveOnFailure || this.quota() === null);
 
     return this.quotaService.loadQuotaStatus().then(quota => {
       if (!this.isCurrent()) return false;

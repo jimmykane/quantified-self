@@ -10,6 +10,7 @@ import { provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { Auth } from 'app/firebase/auth';
 import type { TrainingGoalV1 } from '@shared/training-goals';
+import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { AppUserService } from '../../services/app.user.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
@@ -130,6 +131,39 @@ describe('PlanGenerationDialogComponent', () => {
     component.useRoutine(false); expect(component.options().days).toEqual([1, 4]);
     haptics.selection.mockClear(); component.useRoutine(false); expect(haptics.selection).not.toHaveBeenCalled();
   });
+  it.each([
+    { remaining: 88, refreshed: 0 }, { remaining: 0, refreshed: 88 },
+    { remaining: 88, refreshed: null }, { remaining: 0, refreshed: null },
+  ])(
+    'keeps the known $remaining-request allowance in control during a delayed focus refresh', async ({ remaining, refreshed }) => {
+      const { fixture, component } = await setup([], remaining);
+      const previous = component.quota()!;
+      const loadQuotaStatus = vi.mocked(TestBed.inject(AssistantQuotaService).loadQuotaStatus);
+      let complete!: (quota: AssistantQuotaStatus | null) => void;
+      loadQuotaStatus.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+
+      const root: HTMLElement = fixture.nativeElement;
+
+      const button = [...root.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')]
+        .find(element => element.textContent?.trim() === 'Open Assistant');
+
+      if (!button) throw new Error('Open Assistant button not found');
+
+      window.dispatchEvent(new Event('focus'));
+      fixture.detectChanges();
+      expect(loadQuotaStatus).toHaveBeenCalledTimes(2);
+      expect(component.quotaLoading()).toBe(false);
+      expect(component.quotaText()).toContain(`${remaining} of 100 remaining`);
+      expect(button.disabled).toBe(remaining === 0);
+      complete(refreshed === null ? null : { ...previous, remainingCount: refreshed });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const expected = refreshed ?? remaining;
+
+      expect(component.quotaText()).toContain(`${expected} of 100 remaining`);
+      expect(button.disabled).toBe(expected === 0);
+    },
+  );
   it('blocks depleted allowance and closes without a draft on account changes', async () => {
     const { component, close, auth, changes } = await setup([], 0);
     component.continue(); expect(close).not.toHaveBeenCalled();
