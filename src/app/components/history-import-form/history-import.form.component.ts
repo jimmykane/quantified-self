@@ -80,7 +80,20 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   @Input() isLoadingParent = false;
   @Input() providerConnected = false;
   @Input() showTrackedHistoryStatus = true;
+  @Input() inPanel = false;
+  showSleep = false;
+
+  selectSleep(sleep: boolean): void {
+    if (this.showSleep === sleep) return;
+    this.showSleep = sleep;
+    this.hapticsService.selection();
+  }
+
+  onDisclosureChange(): void {
+    this.hapticsService.selection();
+  }
   @Output() importInitiated = new EventEmitter<void>();
+  @Output() reviewGarminPermissions = new EventEmitter<void>();
 
 
   public formGroup: UntypedFormGroup;

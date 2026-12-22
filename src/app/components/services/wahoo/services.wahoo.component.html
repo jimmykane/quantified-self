@@ -1,3 +1,12 @@
+<ng-template #disconnect>
+  <button mat-stroked-button type="button" class="connection-disconnect-button qs-mat-warn"
+    [disabled]="isLoading || isDisconnecting || (inPanel && isConnecting)" (click)="deauthorizeService($event)">
+    <span class="connection-action-content">
+      <mat-icon>link_off</mat-icon> {{ isDisconnecting ? 'Disconnecting...' : 'Disconnect' }}
+    </span>
+  </button>
+</ng-template>
+
 @if (connectionReadError) {
 <app-status-info type="warning" title="Connection status unavailable" role="alert">
   We couldn't check your Wahoo connection. Retry before reconnecting your account.
@@ -53,8 +62,8 @@
             <div class="connected-account-title">Wahoo account ID: {{ wahooAccountId() }}</div>
             @if (isReconnectRequired) {
             <div class="connected-account-line">This retained account ID identifies the Wahoo account that needs reconnection.</div>
-            } @else {
-            <div class="connected-account-line">OAuth credentials are stored securely on the server.</div>
+            } @else if (!inPanel) {
+              <div class="connected-account-line">OAuth credentials are stored securely on the server.</div>
             }
             } @else if (isLoadingWahooAccountId()) {
             <div class="connected-account-title">Loading Wahoo account ID…</div>
@@ -69,18 +78,18 @@
             }
           </div>
         </div>
-        <button mat-stroked-button class="connection-disconnect-button qs-mat-warn"
-          [disabled]="isLoading || isDisconnecting" (click)="deauthorizeService($event)">
-          <span class="connection-action-content">
-            <mat-icon>link_off</mat-icon> {{ isDisconnecting ? 'Disconnecting...' : 'Disconnect' }}
-          </span>
-        </button>
+        @if (!inPanel) {
+          <ng-container *ngTemplateOutlet="disconnect" />
+        }
       </div>
       }
     </div>
 
     <div connection-actions class="tool-actions connection-history-actions">
       @if (shouldShowConnectAction) {
+      @if (inPanel && isConnectedToService() && !reconnectRequested) {
+        <p class="description-text">If your Wahoo connection lacks workout or route access, reconnect to update permissions.</p>
+      }
       <app-connection-history-option [service]="serviceName" [checked]="importRecentHistory" [range]="importHistoryRange"
         [disabled]="!user || isLoading || isConnecting || !hasProAccess"
         (checkedChange)="setHistoryChoice($event, importHistoryRange)" (rangeChange)="setHistoryChoice(importRecentHistory, $event)"></app-connection-history-option>
@@ -107,7 +116,7 @@
 
   @if (showAdvancedTools && activeProviderTool === 'history') {
   <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
-    [inline]="!showConnectionSummary" [connectionState]="serviceMeta?.connectionState ?? null"
+    [compact]="inPanel" [inline]="!showConnectionSummary && !inPanel" [connectionState]="serviceMeta?.connectionState ?? null"
     [disabled]="!hasProAccess || isConnecting || isDisconnecting"
     (reconnect)="reviewHistoryReconnect()"></app-connection-history-status>
   }
@@ -132,7 +141,7 @@
       <span>Wahoo history import is a Pro feature.</span>
     </button>
     } @else if (isConnectedToService()) {
-    <app-history-import-form [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
+    <app-history-import-form [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
       [providerConnected]="true" [isLoadingParent]="isLoading"
       (importInitiated)="onHistoryImportInitiated($event)"></app-history-import-form>
     } @else {
@@ -143,7 +152,8 @@
 
   @if (!showOnlyActiveProviderTool || activeProviderTool === 'uploads') {
   <section class="provider-tool-panel" [hidden]="activeProviderTool !== 'uploads'">
-    <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
+    @if (!inPanel) {
+      <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
       <div class="tool-subsection-header">
         <div class="tool-subsection-title">
           <mat-icon>cloud_upload</mat-icon>
@@ -160,11 +170,15 @@
       <a mat-stroked-button routerLink="/send-activities/wahoo" appHapticTap>Open activity sending workspace</a>
       <app-status-info type="info" title="Wahoo access">
         If Wahoo was connected before activity sending was available, reconnect it once to grant workout write access.
+        @if (inPanel) {
+          <button mat-button type="button" (click)="reviewAccount.emit(serviceName)">Reconnect Wahoo</button>
+        }
       </app-status-info>
       } @else {
       <app-status-info type="info" title="Connect Account First">Connect Wahoo before sending FIT activities.</app-status-info>
       }
     </section>
+      }
 
     <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
       <div class="tool-subsection-header">
@@ -183,6 +197,9 @@
       <app-upload-route-to-service [user]="user" [hasProAccess]="hasProAccess" [serviceName]="serviceName"></app-upload-route-to-service>
       <app-status-info type="info" title="Wahoo route access">
         If Wahoo was connected before route sending was available, reconnect it once to grant route access. Wahoo receives a FIT course; Quantified Self converts selected GPX routes to FIT before sending.
+        @if (inPanel) {
+          <button mat-button type="button" (click)="reviewAccount.emit(serviceName)">Reconnect Wahoo</button>
+        }
       </app-status-info>
       } @else {
       <app-status-info type="info" title="Connect Account First">Connect Wahoo before sending GPX or FIT routes.</app-status-info>
@@ -199,13 +216,13 @@
       class="activity-sync-destination-selector"
       aria-label="Activity sync destination"
       [value]="activeActivitySyncDestination"
-      (change)="activeActivitySyncDestination = $event.value">
+      (change)="selectActivitySyncDestination($event.value)">
       <mat-button-toggle value="suunto">To Suunto</mat-button-toggle>
       <mat-button-toggle value="coros">To COROS</mat-button-toggle>
     </mat-button-toggle-group>
     }
     @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'suunto') {
-    <app-activity-sync-route-control
+    <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
       [user]="user"
       [hasProAccess]="hasProAccess"
       [sourceServiceName]="serviceName"
@@ -214,7 +231,7 @@
     </app-activity-sync-route-control>
     }
     @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'coros') {
-    <app-activity-sync-route-control
+    <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
       [user]="user"
       [hasProAccess]="hasProAccess"
       [sourceServiceName]="serviceName"
@@ -227,4 +244,13 @@
   }
   }
 </div>
+}
+
+@if (inPanel && showConnectionSummary) {
+  <div class="connection-details">
+    <ng-content />
+    @if (!connectionReadError && (isConnectedToService() || isReconnectRequired)) {
+      <ng-container *ngTemplateOutlet="disconnect" />
+    }
+  </div>
 }

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { BehaviorSubject, of } from 'rxjs';
@@ -43,6 +44,7 @@ describe('RouteDeliverySyncRouteControlComponent', () => {
     await TestBed.configureTestingModule({
       declarations: [RouteDeliverySyncRouteControlComponent],
       providers: [
+        ConnectionsDirectoryState,
         { provide: AppUserService, useValue: userService },
         { provide: AppAnalyticsService, useValue: analytics },
         { provide: LoggerService, useValue: { error: vi.fn() } },
@@ -69,6 +71,53 @@ describe('RouteDeliverySyncRouteControlComponent', () => {
     component.destinationServiceName = ServiceNames.COROSAPI;
     component.sourceConnected = true;
     component.ngOnChanges();
+  });
+
+  it('requires live COROS verification through a stale retry, but still allows turning sync off', async () => {
+    const directory = TestBed.inject(ConnectionsDirectoryState);
+    const route = { enabled: false };
+    Object.assign(component.user!.settings!.serviceSyncSettings!, {
+      routeDeliverySyncRoutes: { [ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI]: route },
+    });
+    component.destinationServiceName = ServiceNames.COROSAPI;
+    component.inPanel = true;
+    component.ngOnChanges();
+    expect(component.destinationConnected).toBe(true);
+    expect(component.canUseRoute).toBe(false);
+
+    for (const state of ['checking', 'unavailable', 'reconnect', 'checking'] as const) {
+      directory.statuses.set({ coros: { state } });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('mat-slide-toggle')).toBeNull();
+      await component.onRouteToggle(true);
+      expect(userService.updateRouteDeliverySyncRouteSettings).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('.activity-sync-route-control__action')).toBeNull();
+      await component.runBackfill(new Event('click'));
+      expect(userService.backfillRouteDeliverySyncRouteForCurrentUser).not.toHaveBeenCalled();
+    }
+
+    route.enabled = true;
+    directory.statuses.set({ coros: { state: 'unavailable' } });
+    fixture.detectChanges();
+    const toggle = fixture.nativeElement.querySelector('mat-slide-toggle');
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(false);
+    await component.onRouteToggle(false);
+    expect(userService.updateRouteDeliverySyncRouteSettings).toHaveBeenCalledWith(
+      component.user, { [ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI]: false },
+    );
+
+    route.enabled = false;
+    directory.statuses.set({ coros: { state: 'connected' } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-slide-toggle').disabled).toBe(false);
+    await component.onRouteToggle(true);
+    expect(userService.updateRouteDeliverySyncRouteSettings).toHaveBeenLastCalledWith(
+      component.user, { [ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI]: true },
+    );
+    expect(fixture.nativeElement.querySelector('.activity-sync-route-control__action')).toBeTruthy();
+    await component.runBackfill(new Event('click'));
+    expect(userService.backfillRouteDeliverySyncRouteForCurrentUser).toHaveBeenCalledOnce();
   });
 
   it('uses the shared Suunto-to-COROS route definition and connection state', () => {

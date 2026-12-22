@@ -1,4 +1,4 @@
-import { Component, DoCheck, Input, OnDestroy } from '@angular/core';
+import { Component, DoCheck, Input, OnDestroy, output, SimpleChanges } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
@@ -42,10 +42,19 @@ type SuuntoConnectionAccountLike = ServiceConnectionAccountProjection & {
 })
 export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective implements DoCheck, OnDestroy {
   public serviceName = ServiceNames.SuuntoApp;
+  readonly garminRouteDeliveryReadyChange = output<boolean>();
   public readonly suuntoToGarminRouteID = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_GarminAPI;
   public readonly suuntoToWahooRouteID = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_WahooAPI;
-  public activeActivitySyncDestination: 'wahoo' | 'coros' = 'wahoo';
+  public override activeActivitySyncDestination: 'wahoo' | 'coros' = 'wahoo';
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
+  importRoutes = false;
+
+  selectRouteImport(value: boolean): void {
+    if (this.importRoutes === value) return;
+    this.importRoutes = value;
+    this.hapticsService.selection();
+  }
+
   clicks = 0;
   isQueueingRoutes = false;
   isSavingRouteDeliverySyncRoute = false;
@@ -86,9 +95,11 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
   private garminRouteSendSubscription: Subscription | null = null;
   private wahooRouteDeliverySubscription: Subscription | null = null;
 
-  override async ngOnChanges() {
-    if (this.initialActivitySyncDestination === 'wahoo' || this.initialActivitySyncDestination === 'coros') {
-      this.activeActivitySyncDestination = this.initialActivitySyncDestination;
+  override async ngOnChanges(changes?: SimpleChanges) {
+    const destination = this.initialActivitySyncDestination;
+
+    if ((!this.inPanel || changes?.initialActivitySyncDestination) && (destination === 'wahoo' || destination === 'coros')) {
+      this.activeActivitySyncDestination = destination;
     }
     await super.ngOnChanges();
     if (this.connectionViewDestroyed) return;
@@ -528,6 +539,8 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     this.garminRouteSendSubscription = this.userService.watchGarminRouteSendContext(this.user).subscribe(context => {
       this.garminRouteSendContext = context;
+
+      if (this.inPanel) this.garminRouteDeliveryReadyChange.emit(this.isGarminRouteDeliveryReady);
     });
   }
 

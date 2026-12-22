@@ -232,12 +232,20 @@
     }
 }
 
-// The guided card shares a desktop row with the onboarding artwork.
-@container analyze (min-width: 0px) {
+@mixin stack-connection-actions {
     .service-connection-status__summary { flex-wrap: wrap; }
     .service-connection-status__actions {
         flex-basis: 100%;
         min-width: 0;
         justify-content: flex-start;
     }
+}
+
+// Both the settings drawer and the guided card are narrow even on desktop.
+:host-context(.connection-panel) {
+    @include stack-connection-actions;
+}
+
+@container analyze (min-width: 0px) {
+    @include stack-connection-actions;
 }

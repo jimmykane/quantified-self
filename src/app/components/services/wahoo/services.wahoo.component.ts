@@ -1,4 +1,4 @@
-import { Component, inject, Input, signal } from '@angular/core';
+import { Component, inject, Input, signal, SimpleChanges } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
@@ -30,7 +30,6 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
   public serviceName = ServiceNames.WahooAPI;
   public readonly wahooAccountId = signal<string | null>(null);
   public readonly isLoadingWahooAccountId = signal(false);
-  public activeActivitySyncDestination: 'suunto' | 'coros' = 'suunto';
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
 
   private readonly functionsService = inject(AppFunctionsService);
@@ -49,9 +48,11 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
     super(http, fileService, eventService, authService, userService, route, windowService, snackBar);
   }
 
-  override async ngOnChanges(): Promise<void> {
-    if (this.initialActivitySyncDestination === 'suunto' || this.initialActivitySyncDestination === 'coros') {
-      this.activeActivitySyncDestination = this.initialActivitySyncDestination;
+  override async ngOnChanges(changes?: SimpleChanges): Promise<void> {
+    const destination = this.initialActivitySyncDestination;
+
+    if ((!this.inPanel || changes?.initialActivitySyncDestination) && (destination === 'suunto' || destination === 'coros')) {
+      this.activeActivitySyncDestination = destination;
     }
     await super.ngOnChanges();
   }
@@ -79,7 +80,9 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
   }
 
   get shouldShowConnectAction(): boolean {
-    return (this.reconnectRequested || !this.isConnectedToService() || this.isReconnectRequired) && !this.isDisconnectPending;
+    const renewAccess = this.inPanel && this.showConnectionSummary && this.hasProAccess;
+
+    return !this.isDisconnectPending && (renewAccess || this.reconnectRequested || !this.isConnectedToService() || this.isReconnectRequired);
   }
 
   get connectButtonLabel(): string {

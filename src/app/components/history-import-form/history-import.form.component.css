@@ -374,3 +374,60 @@ mat-checkbox {
   .date-fields { flex-direction: column; }
   .date-fields mat-form-field { min-width: 0; width: 100%; }
 }
+
+.history-tabs button[mat-tab-link] {
+  min-width: 0;
+  padding-inline: var(--space-2);
+}
+
+.history-panel {
+  display: block;
+  padding-top: var(--space-4);
+}
+
+.panel-import {
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+}
+
+.panel-import .date-fields {
+  flex-direction: row;
+  gap: var(--space-3);
+}
+
+.panel-import .date-fields mat-form-field {
+  min-width: min(100%, 10rem);
+  flex: 1 1 10rem;
+}
+
+.panel-limit {
+  font: var(--mat-sys-body-medium);
+  padding: var(--space-3) var(--space-4) 0;
+  background: var(--mat-sys-surface-container-low);
+  border-radius: var(--radius-md);
+}
+
+.panel-limit p { margin: var(--space-1) 0; }
+
+.history-limits {
+  background: transparent;
+  box-shadow: none;
+}
+
+.history-limits mat-expansion-panel-header { padding-inline: 0 var(--space-2); }
+
+.panel-import .panel-import-action {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-direction: row;
+  background: var(--mat-sidenav-container-background-color);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding-block: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-import .panel-import-action button { width: auto; }
+.panel-import-action small { color: var(--mat-sys-on-surface-variant); }

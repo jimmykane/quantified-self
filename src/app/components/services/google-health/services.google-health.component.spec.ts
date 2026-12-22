@@ -97,6 +97,24 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(exchange).toHaveBeenCalledOnce();
   });
 
+  it('reveals reconnect controls locally when history is on the account panel', () => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState: 'connected', connectionStateGeneration: 'current' }));
+    fixture.componentRef.setInput('inPanel', true);
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('app-connection-history-status');
+    status.dispatchEvent(new Event('reconnect'));
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('button');
+    expect(buttons[buttons.length - 1].textContent).toContain('Disconnect');
+    expect(fixture.nativeElement.textContent).toContain('restore access for your history import');
+    expect(fixture.nativeElement.querySelector('.tool-actions button')?.textContent.trim()).toBe('Reconnect');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
   it('preserves the history choice for the current reconnect only', () => {
     const reconnect = { connectionState: 'reconnect_required', connectionStateGeneration: 'original' };
     const updates = new BehaviorSubject<object>(reconnect);

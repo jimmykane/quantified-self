@@ -1,7 +1,31 @@
+@if (inPanel && isSleepBackfillVisible) {
+  <nav mat-tab-nav-bar class="history-tabs" [tabPanel]="historyContent" aria-label="History data">
+    <button mat-tab-link type="button" [active]="!showSleep" (click)="selectSleep(false)">
+      <mat-icon>directions_run</mat-icon> Activities
+    </button>
+    <button mat-tab-link type="button" [active]="showSleep" (click)="selectSleep(true)">
+      <mat-icon>bedtime</mat-icon> {{ isSleepAndHealthBackfill ? 'Sleep & Health' : 'Sleep' }}
+    </button>
+  </nav>
+  <mat-tab-nav-panel #historyContent class="history-panel">
+    <ng-container *ngTemplateOutlet="showSleep ? sleep : activities" />
+  </mat-tab-nav-panel>
+} @else {
+  <ng-container *ngTemplateOutlet="activities" />
+  <ng-container *ngTemplateOutlet="sleep" />
+}
+
+<ng-template #permissionReview>
+  <button mat-button type="button" class="review-garmin-permissions" (click)="reviewGarminPermissions.emit()">
+    Review Garmin permissions
+  </button>
+</ng-template>
+
+<ng-template #activities>
 @if (isSubmitting) {
 <div class="status-container" role="status" aria-live="polite">
   <app-status-info type="pending" title="Starting history import">
-    Your request is in progress. Closing this dialog does not cancel it.
+    Your request is in progress. Closing this {{ inPanel ? 'panel' : 'dialog' }} does not cancel it.
   </app-status-info>
 </div>
 } @else if (!showTrackedHistoryStatus && backgroundActivityImport()?.runId
@@ -19,9 +43,9 @@
     [title]="history.active ? (garminRequests ? 'Requesting Garmin history' : 'History import in progress') : backgroundImportNeedsAttention ? 'History import needs attention' : garminRequests ? 'History requested' : 'History import finished'">
     @if (history.active) {
       @if (garminRequests) {
-    We’re requesting your selected history from Garmin in the background. You can close this dialog or leave the app.
+    We’re requesting your selected history from Garmin in the background. You can close this {{ inPanel ? 'panel' : 'dialog' }} or leave the app.
       } @else {
-    Your selected history is importing in the background. You can close this dialog or leave the app.
+    Your selected history is importing in the background. You can close this {{ inPanel ? 'panel' : 'dialog' }} or leave the app.
       }
     } @else if (backgroundImportNeedsAttention) {
     Some history could not be imported. Check History import in Connections for details and retry options.
@@ -40,7 +64,7 @@
 <div class="status-container" role="status">
   <app-status-info type="pending" title="Import already running">
     {{ historyImportRunningMessage }}
-    Closing this dialog does not cancel the import.
+    Closing this {{ inPanel ? 'panel' : 'dialog' }} does not cancel the import.
   </app-status-info>
 </div>
 } @else if (hasAcceptedActivityImport() && (isHistoryImportPending() || pendingImportResult()?.successCount === 0)) {
@@ -118,18 +142,23 @@
 
 @if (formGroup && isAllowedToDoHistoryImport && !isHistoryImportPending() && !isActivityHistoryImportRunning()) {
 @if (isPro) {
-<form [formGroup]="formGroup" class="qs-form history-import-form">
+<form [formGroup]="formGroup" class="qs-form history-import-form" [class.panel-import]="inPanel">
   @if (isMissingGarminPermissions) {
   <div class="qs-warning-box" style="margin-bottom: 24px;">
     <mat-icon>warning</mat-icon>
     <div class="qs-warning-content">
       <strong>Missing Permissions</strong>
-      <p>
-        Export permissions are required for history import. Please reconnect to Garmin and grant all permissions.
-      </p>
+      @if (inPanel) {
+        <p>Allow Activity Sync and History Importer on the same Garmin account to import past activities.</p>
+        <ng-container *ngTemplateOutlet="permissionReview" />
+      } @else {
+        <p>Export permissions are required for history import. Please reconnect to Garmin and grant all permissions.</p>
+      }
     </div>
   </div>
   }
+  @if (!inPanel) { <ng-container *ngTemplateOutlet="limits" /> }
+  <ng-template #limits>
   @if (serviceName === serviceNames.GarminAPI) {
   <app-status-info title="Available Garmin history">
     Garmin's API limits history imports to once per month. Dates before {{ minDate | date:'mediumDate' }} are disabled
@@ -143,6 +172,7 @@
     {{ corosHistoryLimitMonths }} months are selected by default, which is the full available range.
   </app-status-info>
   }
+  </ng-template>
   <mat-form-field appearance="outline" class="history-range-field">
     <mat-label>Activity history range</mat-label>
     <mat-select [value]="selectedHistoryRange" [disabled]="formGroup.disabled"
@@ -189,6 +219,29 @@
   @if (formGroup.hasError('googleHistoryTooLong')) {
     <mat-error role="alert">Select at most 30 calendar days per Google Health import.</mat-error>
   }
+  @if (inPanel) {
+    <div class="panel-limit">
+      @if (serviceName === serviceNames.GarminAPI) {
+        <strong>One activity import every {{ garminCooldownDays }} days</strong>
+        <p>Check your dates before requesting. Garmin delivers activities separately.</p>
+      } @else {
+        <p>The wait before another import is one day per {{ activitiesPerDayLimit | number }} activities scheduled.</p>
+      }
+      @if (usesAllAvailableHistory) {
+        <p>All available history through {{ formGroup.get('endDate')?.value | date:'mediumDate' }} (your local time).</p>
+      }
+      <mat-expansion-panel class="history-limits" (opened)="onDisclosureChange()" (closed)="onDisclosureChange()">
+        <mat-expansion-panel-header collapsedHeight="44px" expandedHeight="44px">
+          <mat-panel-title>Availability and limits</mat-panel-title>
+        </mat-expansion-panel-header>
+        <ng-container *ngTemplateOutlet="limits" />
+        <ng-container *ngTemplateOutlet="rangeReview" />
+      </mat-expansion-panel>
+    </div>
+  } @else {
+    <ng-container *ngTemplateOutlet="rangeReview" />
+  }
+  <ng-template #rangeReview>
   <div class="history-range-review" role="status" aria-live="polite">
     @if (usesAllAvailableHistory) {
     <p><strong>Selected range:</strong> All available history through
@@ -211,6 +264,7 @@
     <p>Only eligible FIT-backed workouts are included. Workouts from third-party fitness apps are excluded.</p>
     }
   </div>
+  </ng-template>
   @if (historyNotificationSupported && (push.historyNotificationsAvailable() || notifyHistory())) {
   <div class="history-notification-option">
     <mat-checkbox [checked]="notifyHistory()" [disabled]="(!push.canNotifyHistory() && !notifyHistory()) || formGroup.disabled"
@@ -235,12 +289,14 @@
         I understand this import continues in the background.
         }
         @if (serviceName === serviceNames.GarminAPI) {
-        I understand I can only import once every {{garminCooldownDays}} days (Garmin API limit).
+        @if (inPanel) { I understand the {{ garminCooldownDays }}-day limit. }
+        @else { I understand I can only import once every {{garminCooldownDays}} days (Garmin API limit). }
         }
       </span>
     </mat-checkbox>
   </div>
-  <div class="qs-form-actions">
+  <div class="qs-form-actions" [class.panel-import-action]="inPanel">
+    @if (inPanel) { <small>Activities only</small> }
     <button mat-flat-button class="qs-mat-primary" (click)="onSubmit($event)"
       [disabled]="!formGroup.valid || isSubmitting || isLoadingParent || formGroup.disabled">
       <span class="history-import-action-content">
@@ -261,7 +317,9 @@
 </div>
 }
 }
+</ng-template>
 
+<ng-template #sleep>
 @if (isSleepBackfillVisible) {
 <section class="sleep-backfill-section"
   [attr.aria-label]="historyBackfillAriaLabel">
@@ -309,16 +367,21 @@
     }
     @if (isSleepBackfillSubmitting()) {
     <p class="sleep-backfill-note" role="status" aria-live="polite">
-      Your import request is in progress. Closing this dialog does not cancel it.
+      Your import request is in progress. Closing this {{ inPanel ? 'panel' : 'dialog' }} does not cancel it.
     </p>
     }
     @if (sleepImportFailed()) {
     <p class="sleep-backfill-note" role="status">The import request did not complete successfully. You can try again.</p>
     }
     @if (isMissingGarminSleepBackfillPermissions) {
-    <p class="sleep-backfill-note">
-      Reconnect Garmin and allow Historical Data Export and Health Export before importing sleep history.
-    </p>
+      @if (inPanel) {
+        <p class="sleep-backfill-note">Allow History Importer and Health Export on the same Garmin account to import sleep history.</p>
+        <ng-container *ngTemplateOutlet="permissionReview" />
+      } @else {
+        <p class="sleep-backfill-note">
+          Reconnect Garmin and allow Historical Data Export and Health Export before importing sleep history.
+        </p>
+      }
     }
     @if (sleepSyncStatus() === 'ready' || isSleepBackfillCooldownActive) {
     <div class="history-import-timing" role="status" aria-label="Sleep history import timing">
@@ -356,3 +419,4 @@
   </button>
 </section>
 }
+</ng-template>

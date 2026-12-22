@@ -1,13 +1,15 @@
 import { AnalyzeSetupService } from '../../services/analyze-setup.service';
 
+import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ConnectionsDirectoryComponent } from './connections-directory/connections-directory.component';
 import { ServicesComponent } from './services.component';
 import { AppUserService } from '../../services/app.user.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, NavigationSkipped, NavigationSkippedCode, Router, convertToParamMap } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
@@ -15,9 +17,10 @@ import { AppFileService } from '../../services/app.file.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppWindowService } from '../../services/app.window.service';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
-import { Component, CUSTOM_ELEMENTS_SCHEMA, getDebugNode, signal, type DebugElement } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, getDebugNode, Input, signal, type DebugElement } from '@angular/core';
 import { ServiceNames, User } from '@sports-alliance/sports-lib';
 import { MaterialModule } from '../../modules/material.module';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatIconRegistry } from '@angular/material/icon';
 import { SharedModule } from '../../modules/shared.module';
@@ -32,6 +35,7 @@ import { buildHistoryImportItems, type HistoryImportProgressItem } from '../../h
 
 @Component({ selector: 'app-services-coros', template: '', standalone: true })
 class CorosStatusStub {
+    @Input() allowBindingVerification = true;
     corosBindingStateCheckError = false;
 }
 
@@ -76,9 +80,7 @@ describe('ServicesComponent', () => {
                     get: vi.fn()
                 }
             },
-            queryParamMap: of({
-                get: vi.fn()
-            })
+            queryParamMap: of(convertToParamMap({}))
         };
         mockIconRegistry = {
             getDefaultFontSetClass: vi.fn(() => ['material-icons']),
@@ -109,6 +111,7 @@ describe('ServicesComponent', () => {
                 SharedModule,
                 NoopAnimationsModule,
                 ProviderDataFlowMatrixComponent,
+                ConnectionsDirectoryComponent,
                 CorosStatusStub,
             ],
             providers: [
@@ -240,11 +243,11 @@ describe('ServicesComponent', () => {
         mockActivatedRoute.snapshot.queryParamMap = params; mockActivatedRoute.queryParamMap = of(params);
         mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'pro'}, isPro: true}};
         fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-        expect(mockDialog.open).toHaveBeenCalledTimes(1);
-        expect(component.managedService).toBe(section); expect(component.managedTool).toBe('history');
-        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {tool: null}, replaceUrl: true}));
+        expect(component.activeSection).toBe(section);
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {tool: null, panel: 'history'}, replaceUrl: true}));
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
-        fixture.detectChanges(); expect(mockDialog.open).toHaveBeenCalledTimes(1);
+        fixture.detectChanges(); expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
     });
 
     it('waits for the verified profile and allows closing and following the same history link again', async () => {
@@ -254,10 +257,15 @@ describe('ServicesComponent', () => {
         fixture.detectChanges(); expect(mockDialog.open).not.toHaveBeenCalled();
         mockAuthService.user$.next({uid: 'owner', stripeRole: 'pro'});
         fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-        expect(mockDialog.open).toHaveBeenCalledTimes(1);
-        dialogClosed$.next(); fixture.detectChanges(); expect(component.managedService).toBeNull();
+        expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
+        routes.next(convertToParamMap({serviceName: ServiceNames.SuuntoApp, panel: 'history'}));
+        fixture.detectChanges();
+        expect(component.panelPage?.tool).toBe('history');
+        routes.next(convertToParamMap({serviceName: ServiceNames.SuuntoApp}));
+        expect(component.panelPage).toBeNull();
         routes.next(params); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-        expect(mockDialog.open).toHaveBeenCalledTimes(2);
+        expect(mockRouter.navigate).toHaveBeenCalledTimes(2);
+        expect(mockDialog.open).not.toHaveBeenCalled();
     });
 
     it.each([null, 'mcp', 'unknown'])('does not open history tools for invalid provider %s', async serviceName => {
@@ -287,19 +295,23 @@ describe('ServicesComponent', () => {
         expect(mockDialog.open).not.toHaveBeenCalled(); expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
-    it('keeps the details link passive without Pro and closes an open dialog on account change', async () => {
+    it('keeps the details link passive without Pro and closes an open panel on account change', async () => {
         const params = convertToParamMap({serviceName: ServiceNames.WahooAPI, tool: 'history'});
-        mockActivatedRoute.snapshot.queryParamMap = params; mockActivatedRoute.queryParamMap = of(params);
+        const routes = new BehaviorSubject(params);
+        mockActivatedRoute.snapshot.queryParamMap = params; mockActivatedRoute.queryParamMap = routes;
         mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'free'}, isPro: false}};
-        fixture.detectChanges(); await fixture.whenStable(); expect(mockDialog.open).not.toHaveBeenCalled();
+        fixture.detectChanges(); await fixture.whenStable(); expect(mockRouter.navigate).not.toHaveBeenCalled();
         mockAuthService.user$.next({uid: 'owner', stripeRole: 'pro'});
         fixture.detectChanges(); await fixture.whenStable();
         // Access-only updates must still allow the user's pending navigation to finish.
-        expect(mockDialog.open).toHaveBeenCalledTimes(1);
+        expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
+        routes.next(convertToParamMap({serviceName: ServiceNames.WahooAPI, panel: 'history'}));
+        expect(component.panelPage?.tool).toBe('history');
         component.setServiceConnectionState('wahoo', true);
         component.setServiceConnectionState('googleHealth', true);
         component.processUser({uid: 'different-owner'} as User, true);
-        expect(mockDialog.open.mock.results[0].value.close).toHaveBeenCalledTimes(1);
+        expect(component.panelPage).toBeNull();
+        expect(mockDialog.open).not.toHaveBeenCalled();
         expect(component.serviceConnectionState).toEqual({
             garmin: false, suunto: false, coros: false, wahoo: false, googleHealth: false,
         });
@@ -328,11 +340,13 @@ describe('ServicesComponent', () => {
         mockActivatedRoute.queryParamMap = routes;
         mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'pro'}, isPro: true}};
         fixture.detectChanges(); await fixture.whenStable();
+        routes.next(convertToParamMap({serviceName: ServiceNames.GarminAPI, panel: 'history'}));
+        expect(component.panelPage?.tool).toBe('history');
         mockRouter.navigate.mockClear();
-        routes.next(convertToParamMap({serviceName: ServiceNames.GarminAPI, tool: 'history', ...auth}));
-        expect(mockDialog.open.mock.results[0].value.close).toHaveBeenCalledTimes(1);
-        dialogClosed$.next(); fixture.detectChanges(); await fixture.whenStable();
-        expect(mockDialog.open).toHaveBeenCalledTimes(1); expect(mockRouter.navigate).not.toHaveBeenCalled();
+        routes.next(convertToParamMap({serviceName: ServiceNames.GarminAPI, tool: 'history', panel: 'history', ...auth}));
+        expect(component.panelPage).toBeNull();
+        fixture.detectChanges(); await fixture.whenStable();
+        expect(mockDialog.open).not.toHaveBeenCalled(); expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
     function setStarterCatalog() {
@@ -593,6 +607,7 @@ describe('ServicesComponent', () => {
     });
 
     it('keeps full provider labels in the shared Material tab selector', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         fixture.detectChanges();
 
         const providerSelector = fixture.nativeElement.querySelector('.provider-selector');
@@ -606,6 +621,7 @@ describe('ServicesComponent', () => {
     });
 
     it('marks provider tabs as Pro and MCP as Free for non-Pro users', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         component.hasProAccess = false;
         fixture.detectChanges();
 
@@ -626,6 +642,7 @@ describe('ServicesComponent', () => {
     });
 
     it('hides entitlement labels for Pro users', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         component.hasProAccess = true;
         fixture.detectChanges();
 
@@ -658,6 +675,7 @@ describe('ServicesComponent', () => {
     });
 
     it('renders one paginated Material tab selector with MCP after Wahoo', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         fixture.detectChanges();
 
         const providerSelector = fixture.nativeElement.querySelector('.provider-selector');
@@ -679,7 +697,9 @@ describe('ServicesComponent', () => {
 
         expect(fixture.nativeElement.querySelector('.desktop-section-nav')).toBeNull();
         expect(fixture.nativeElement.querySelector('app-workspace-section-navigation')).toBeNull();
-        expect(fixture.nativeElement.querySelector('.provider-selector')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('.provider-selector')).toBeNull();
+        expect(fixture.nativeElement.querySelector('app-connections-directory')).toBeTruthy();
+        expect(component.panelOpen).toBe(false);
     });
 
     it('shows a connect-first data-flow state when no services are connected', () => {
@@ -813,7 +833,7 @@ describe('ServicesComponent', () => {
         expect(matrix.querySelectorAll('.provider-data-flow-matrix__route--attention')).toHaveLength(1);
     });
 
-    it('shows supported matrix routes and marks enabled delivery as active', () => {
+    it('marks the enabled Suunto route active only after Garmin grants Course Import', () => {
         component.processUser({
             uid: 'test-user-uid',
             settings: {
@@ -828,6 +848,13 @@ describe('ServicesComponent', () => {
         component.setServiceConnectionState('garmin', true);
         fixture.detectChanges();
 
+        const suunto = fixture.debugElement.query(By.css('app-services-suunto'));
+        const blocked = fixture.nativeElement.querySelector('.provider-data-flow-matrix__route--attention');
+        expect(blocked.textContent).toContain('Needs Course Import');
+        expect(component.flowCaption).toContain('Course Import');
+
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', true);
+        fixture.detectChanges();
         const matrix = fixture.nativeElement.querySelector('.provider-data-flow-matrix__table');
 
         expect(matrix.textContent).toContain('Activity');
@@ -873,7 +900,8 @@ describe('ServicesComponent', () => {
         expect(columnStatuses[0].getAttribute('aria-label')).toBe('Connected');
     });
 
-    it('opens the matching source settings dialog from activity and route data-flow paths', () => {
+    it('during sync setup, opens the matching source settings dialog from activity and route data-flow paths', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync', serviceName: ServiceNames.GarminAPI}));
         component.processUser({
             uid: 'test-user-uid',
             settings: {
@@ -942,8 +970,8 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
 
         const servicePanels = fixture.nativeElement.querySelectorAll('.service-detail');
-        const garminOverview = servicePanels[0].querySelector('.service-overview');
-        const corosOverview = servicePanels[2].querySelector('.service-overview');
+        const garminOverview = servicePanels[0].querySelector('.management-tools');
+        const corosOverview = servicePanels[2].querySelector('.management-tools');
 
         expect(servicePanels.length).toBe(5);
         expect(garminOverview).toBeTruthy();
@@ -960,39 +988,691 @@ describe('ServicesComponent', () => {
 
         expect(fixture.nativeElement.querySelector('.service-detail[aria-label="garmin connect" i]').hidden).toBe(true);
         expect(fixture.nativeElement.querySelector('.service-detail[aria-label="coros" i]').hidden).toBe(false);
-        expect(servicePanels[0].querySelector('.service-overview')).toBe(garminOverview);
-        expect(servicePanels[2].querySelector('.service-overview')).toBe(corosOverview);
+        expect(servicePanels[0].querySelector('.management-tools')).toBe(garminOverview);
+        expect(servicePanels[2].querySelector('.management-tools')).toBe(corosOverview);
     });
 
-    it('mounts MCP status only in the MCP tab and hides provider-only data flow', () => {
+    it('pauses verification on a direct MCP link and resumes on Connections with the same COROS owner', () => {
+        const params = new BehaviorSubject(convertToParamMap({ serviceName: 'mcp' }));
+        mockActivatedRoute.queryParamMap = params;
+        mockActivatedRoute.snapshot.data = { userData: { user: { uid: 'owner', stripeRole: 'pro' }, isPro: true } };
         fixture.detectChanges();
+        const owner = fixture.debugElement.query(By.directive(CorosStatusStub)).componentInstance;
+        expect(component.panelOpen).toBe(true);
+        expect(owner.allowBindingVerification).toBe(false);
 
-        component.activeSection = 'mcp';
+        params.next(convertToParamMap({}));
         fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+        expect(fixture.debugElement.query(By.directive(CorosStatusStub)).componentInstance).toBe(owner);
+        expect(owner.allowBindingVerification).toBe(true);
 
-        const mcpPanel = fixture.nativeElement.querySelector('.service-detail[aria-label="MCP"]');
-        const dataFlow = fixture.nativeElement.querySelector('.service-data-flow');
-        const workspace = fixture.nativeElement.querySelector('.services-workspace-main');
-        const styles = readFileSync(
-            resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
-            'utf8',
-        );
-
-        expect(mcpPanel.hidden).toBe(false);
-        expect(mcpPanel.querySelector('app-mcp-connections')).toBeTruthy();
-        expect(fixture.nativeElement.querySelector('app-services-garmin')).toBeNull();
-        expect(fixture.nativeElement.querySelector('app-services-suunto')).toBeNull();
-        expect(fixture.nativeElement.querySelector('app-services-coros')).toBeNull();
-        expect(fixture.nativeElement.querySelector('app-services-wahoo')).toBeNull();
-        expect(dataFlow.hidden).toBe(true);
-        expect(styles).toMatch(/\.service-data-flow\[hidden\]\s*\{[^}]*display:\s*none;/);
-        expect(
-            fixture.nativeElement.querySelector('.service-detail[aria-label="Wahoo"]'),
-        ).toBeNull();
-        expect(workspace.classList.contains('services-workspace-main--mcp')).toBe(true);
+        params.next(convertToParamMap({ serviceName: 'mcp' }));
+        fixture.detectChanges();
+        expect(owner.allowBindingVerification).toBe(false);
     });
 
-    it('opens the three Garmin actions at their matching tools with specific labels', () => {
+    it('opens the default provider only when requested and keeps its owner across directory navigation', () => {
+        const params = new BehaviorSubject(convertToParamMap({}));
+        mockActivatedRoute.queryParamMap = params;
+        fixture.detectChanges();
+        const get = (selector: string) => fixture.nativeElement.querySelector(selector);
+        const owner = get('app-services-garmin');
+        component.user = new User('owner');
+        expect(component.panelOpen).toBe(false);
+        get('app-connections-directory a[href*="Garmin"]').click();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], {
+            relativeTo: mockActivatedRoute, queryParams: {serviceName: ServiceNames.GarminAPI}, queryParamsHandling: '',
+            state: { connectionsDirectoryOwner: 'owner' },
+        });
+        expect(mockHapticsService.selection).toHaveBeenCalledTimes(1);
+        params.next(convertToParamMap({serviceName: ServiceNames.GarminAPI}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(true);
+        expect(get('app-services-garmin')).toBe(owner);
+        params.next(convertToParamMap({serviceName: 'unknown'}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+        expect(mockAnalyticsService.logEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        { focus: 'page', expected: 'Garmin' },
+        { focus: 'panel', expected: 'Garmin' },
+        { focus: 'another link', expected: 'Suunto' },
+    ])('restores directory focus only when needed after closing with focus on $focus', ({ focus, expected }) => {
+        fixture.detectChanges();
+
+        const link = (provider: string): HTMLAnchorElement =>
+            fixture.nativeElement.querySelector(`app-connections-directory a[href*="${provider}"]`);
+
+        const panel = fixture.debugElement.query(By.css('.connection-panel'));
+        link('Garmin').click();
+
+        if (focus === 'another link') link('Suunto').focus();
+        else if (focus === 'panel') panel.nativeElement.querySelector('button').focus();
+        else expect(document.activeElement).toBe(document.body);
+
+        panel.triggerEventHandler('closed');
+        expect(document.activeElement).toBe(link(expected));
+
+        link(expected).blur();
+        panel.triggerEventHandler('closed');
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it.each([
+        { previousOwner: 'owner', useBack: true },
+        { previousOwner: 'other', useBack: false },
+        { previousOwner: undefined, useBack: false },
+    ])('only goes Back for a directory entry opened by the same owner ($previousOwner)', ({previousOwner, useBack}) => {
+        const location = TestBed.inject(Location);
+        vi.spyOn(location, 'getState').mockReturnValue({ connectionsDirectoryOwner: previousOwner });
+        const back = vi.spyOn(location, 'back').mockImplementation(() => undefined);
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({serviceName: ServiceNames.GarminAPI}));
+        component.user = new User('owner');
+        fixture.detectChanges();
+        component.closePanel();
+        expect(mockHapticsService.selection).toHaveBeenCalledTimes(1);
+
+        if (useBack) {
+            expect(back).toHaveBeenCalledTimes(1);
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+        } else {
+            expect(back).not.toHaveBeenCalled();
+            expect(mockRouter.navigate).toHaveBeenCalledWith(['/services'], { replaceUrl: true });
+        }
+    });
+
+    it.each([false, true])('clears the panel URL before a new owner selects the same provider (temporary sign-out: %s)', async signedOut => {
+        const params = convertToParamMap({ serviceName: ServiceNames.GarminAPI });
+        mockActivatedRoute.snapshot.queryParamMap = params;
+        mockActivatedRoute.queryParamMap = of(params);
+        component.user = new User('owner');
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(true);
+
+        if (signedOut) mockAuthService.user$.next(null);
+
+        mockAuthService.user$.next(new User('new-owner'));
+        expect(component.panelOpen).toBe(false);
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith(['/services'], { replaceUrl: true });
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+        await component.selectService('garmin', true);
+        expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+            queryParams: { serviceName: ServiceNames.GarminAPI },
+            state: { connectionsDirectoryOwner: 'new-owner' },
+        }));
+    });
+
+    it.each([{setup: 'sync'}, {reconnect: '1'}, {code: 'demo', state: 'test'}])('preserves a %j URL through temporary sign-out', extra => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({serviceName: ServiceNames.GarminAPI, ...extra}));
+        component.user = new User('owner');
+        fixture.detectChanges();
+        mockAuthService.user$.next(null);
+        mockAuthService.user$.next(new User('new-owner'));
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('offers history review for a failed Google Health import without offering provider sync', () => {
+        const serviceName = ServiceNames.GoogleHealthAPI;
+        Object.assign(component, { googleHealthEnabled: true, serviceSectionOptions: [
+            {id: 'googleHealth', providerId: 'googleHealth', serviceName, label: 'Google Health', href: '/services', requiresPro: true},
+        ] });
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('googleHealth', {state:'connected'});
+        importOwner.set({uid: 'owner'});
+        importItems.set([{ serviceName, name: 'Google Health', kind: 'attention', label: 'Finished with issues',
+            runId: 'demo', rangeLabel: null, steps: [] }]);
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        expect(directory.querySelector('.issue').textContent).toContain('Finished with issues');
+        expect(directory.querySelector('.paths')).toBeNull();
+        expect(directory.querySelector('app-service-source-icon').textContent).toContain('Google Health');
+        expect(directory.querySelector('app-service-source-icon mat-icon')).toBeNull();
+        directory.querySelector('.issue button').click();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {serviceName, panel: 'history'}}));
+        expect(mockDialog.open).not.toHaveBeenCalled();
+    });
+
+    it('shows Google Health history links in the panel only during rollout and leaves account controls with their owner', async () => {
+        Object.assign(component, { googleHealthEnabled: true });
+        const routes = new BehaviorSubject(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, tool: 'history'}));
+        mockActivatedRoute.queryParamMap = routes;
+        mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'pro'}, isPro: true}};
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {tool: null, panel: 'history'}, replaceUrl: true}));
+        routes.next(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, panel: 'history'}));
+        fixture.detectChanges();
+        const views = fixture.nativeElement.querySelectorAll('.connection-panel app-services-google-health');
+        expect(views).toHaveLength(2);
+        expect(views[0].hidden).toBe(true);
+        expect(views[1].showConnectionSummary).toBe(false);
+        expect(views[1].activeProviderTool).toBe('history');
+        expect(views[1].inPanel).toBe(true);
+        const title = fixture.nativeElement.querySelector('.management-title app-service-source-icon');
+        expect(title.textContent).toContain('Google Health');
+        expect(title.querySelector('mat-icon')).toBeNull();
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        routes.next(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, reconnect: '1', panel: 'history'}));
+        fixture.detectChanges();
+        expect(views[0].hidden).toBe(false);
+        expect(views[1].isConnected).toBe(false);
+    });
+
+    it('keeps Google Health account recovery available without opening history when rollout is off', async () => {
+        Object.assign(component, { googleHealthEnabled: false });
+        mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'pro'}, isPro: true}};
+        const params = convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, tool: 'history'});
+        mockActivatedRoute.queryParamMap = of(params);
+        component.user = new User('owner');
+        fixture.detectChanges();
+        component.updateDirectoryStatus('googleHealth', { state: 'connected' });
+        component.updateDirectoryStatus('garmin', { state: 'connected' });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.panelOpen).toBe(true);
+        expect(fixture.nativeElement.querySelector('.connection-panel app-services-google-health')).toBeTruthy();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        expect(component.dataFlowSummary.connectedServiceCount).toBe(1);
+    });
+
+    it('counts unique directed paths and launches the source from the destination row', () => {
+        const user = Object.assign(new User('demo'), {
+            settings: { serviceSyncSettings: {
+                activitySyncRoutes: { [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: { enabled: true } },
+                routeDeliverySyncRoutes: { [ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_GarminAPI]: { enabled: true } },
+            } },
+        });
+
+        component.processUser(user, true);
+        component.updateDirectoryStatus('garmin', {state:'connected'});
+        component.updateDirectoryStatus('suunto', {state:'connected'});
+        component.updateDirectoryStatus('wahoo', {state:'disconnected'});
+        component.updateDirectoryStatus('coros', {state:'disconnected'});
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        expect(directory.textContent).toContain('2 of 4 connected');
+        expect(component.flowCaption).toBe('1 active sync path');
+        expect(directory.querySelectorAll('.paths small')).toHaveLength(2);
+        expect(directory.querySelector('.paths small').textContent).toContain('Needs Course Import');
+
+        const suunto = fixture.debugElement.query(By.css('app-services-suunto'));
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', true);
+        fixture.detectChanges();
+        expect(directory.querySelector('.paths small')).toBeNull();
+        expect(directory.textContent).toContain('2 active sync paths');
+        expect(directory.querySelectorAll('.paths button')).toHaveLength(4);
+        const buttons: HTMLButtonElement[] = Array.from(directory.querySelectorAll('article[aria-label="Suunto"] .paths button'));
+        buttons.find(button => button.textContent.includes('Activities from'))!.click();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+            queryParams: {serviceName: ServiceNames.GarminAPI, panel: 'auto-sync', destination: 'suunto'},
+            state: expect.objectContaining({ connectionsDirectoryOwner: component.user.uid }),
+        }));
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', false);
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('1 active sync path');
+        expect(directory.textContent).toContain('2 of 4 connected');
+
+        component.updateDirectoryStatus('garmin', { state: 'connected', activityExportGranted: false });
+        fixture.detectChanges();
+        expect(directory.querySelectorAll('.paths small')).toHaveLength(4);
+        expect(component.flowCaption).toContain('Activity Export');
+        expect(component.flowCaption).toContain('Course Import');
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', true);
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('1 active sync path');
+        expect(directory.querySelectorAll('.paths small')).toHaveLength(2);
+        expect(directory.querySelector('.paths small').textContent).toContain('Needs Activity Export');
+        expect(directory.querySelectorAll('.paths button')).toHaveLength(4);
+        component.updateDirectoryStatus('garmin', { state: 'connected', activityExportGranted: true });
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('2 active sync paths');
+        expect(directory.querySelector('.paths small')).toBeNull();
+
+        component.updateDirectoryStatus('suunto', {state: 'reconnect'});
+        fixture.detectChanges();
+        expect(directory.textContent).toContain('1 of 4 connected');
+        expect(directory.textContent).toContain('2 paths need a connection');
+        expect(directory.querySelector('.issue').textContent).toContain('Reconnect required');
+    });
+
+    it.each([
+        { serviceName: ServiceNames.GarminAPI, panel: 'auto-sync', destination: 'coros' },
+        { serviceName: ServiceNames.SuuntoApp, panel: 'activity-sync', destination: 'wahoo' },
+        { serviceName: ServiceNames.WahooAPI, panel: 'auto-sync', destination: 'coros' },
+        { serviceName: ServiceNames.COROSAPI, panel: 'auto-sync', destination: 'suunto' },
+    ])('restores the selected destination from the matrix for $serviceName', params => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap(params));
+        fixture.detectChanges();
+        expect(component.panelPage?.activitySyncDestination).toBe(params.destination);
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { panel: 'routes' }, { panel: 'send-activities' }, { panel: 'unknown' },
+        { panel: 'history', setup: 'sync' }, { panel: 'history', setup: 'analyze' },
+        { panel: 'account', code: 'callback' }, { panel: 'account', reconnect: '1' },
+    ])('ignores a panel that is invalid for this provider or setup context %j', params => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({ serviceName: ServiceNames.GarminAPI, ...params }));
+        fixture.detectChanges();
+        expect(component.panelPage).toBeNull();
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('exposes reconnect controls even when the last connection projection is healthy', () => {
+        const params = new BehaviorSubject(convertToParamMap({ serviceName: ServiceNames.GarminAPI }));
+        mockActivatedRoute.queryParamMap = params;
+        component.updateDirectoryStatus('garmin', { state: 'connected' });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[aria-label="Back to connections"]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('[aria-label="Close settings"]')).toBeNull();
+        const account = fixture.nativeElement.querySelector('app-services-garmin').parentElement;
+        expect(account.hidden).toBe(true);
+        params.next(convertToParamMap({ serviceName: ServiceNames.GarminAPI, reconnect: '1' }));
+        fixture.detectChanges();
+        expect(account.hidden).toBe(false);
+        expect(component.panelPage).toBeNull();
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['owner', 'Back'], ['owner', 'Escape'], ['owner', 'Close'], ['other', 'Back'],
+        [undefined, 'Back'], [undefined, 'Escape'], [undefined, 'Close'],
+    ] as const)('unwinds only the current owner’s settings on Pro loss (%s, %s)', (settingsOwner, dismissal) => {
+        const location = TestBed.inject(Location);
+        const back = vi.spyOn(location, 'back').mockImplementation(() => undefined);
+        const state = vi.spyOn(location, 'getState').mockReturnValue({ settingsOwner, connectionsDirectoryOwner: settingsOwner });
+        const serviceName = ServiceNames.GarminAPI;
+        const params = new BehaviorSubject(convertToParamMap({ serviceName, panel: 'history' }));
+        mockActivatedRoute.queryParamMap = params;
+        component.processUser(new User('owner'), true);
+        fixture.detectChanges();
+        expect(component.panelPage?.tool).toBe('history');
+        mockAuthService.user$.next({ uid: 'owner', stripeRole: 'basic' });
+        fixture.detectChanges();
+        expect(component.panelPage).toBeNull();
+
+        if (settingsOwner === 'owner') {
+            expect(back).toHaveBeenCalledOnce();
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+            state.mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        } else {
+            expect(back).not.toHaveBeenCalled();
+            expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+            state.mockReturnValue({});
+        }
+
+        params.next(convertToParamMap({ serviceName }));
+        fixture.detectChanges();
+
+        if (dismissal === 'Escape') {
+            fixture.nativeElement.querySelector('.connection-panel').dispatchEvent(
+                new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+            );
+        } else if (dismissal === 'Close') {
+            component.closePanel();
+        } else {
+            fixture.nativeElement.querySelector('[aria-label="Back to connections"]').click();
+        }
+
+        expect(back).toHaveBeenCalledTimes(settingsOwner === 'owner' ? 2 : 0);
+
+        if (settingsOwner !== 'owner') expect(mockRouter.navigate).toHaveBeenLastCalledWith(['/services'], { replaceUrl: true });
+        params.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+    });
+
+    it('retains the Google Health history instance through permission review and Back', () => {
+        Object.assign(component, { googleHealthEnabled: true });
+        const state = vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        const serviceName = ServiceNames.GoogleHealthAPI;
+        const history = convertToParamMap({ serviceName, panel: 'history' });
+        const routes = new BehaviorSubject(history);
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('googleHealth', { state: 'reconnect' });
+        fixture.detectChanges();
+        const receipt = fixture.nativeElement.querySelectorAll('app-services-google-health')[1];
+        expect(receipt.activeProviderTool).toBe('history');
+        component.reviewAccount(serviceName, true);
+        state.mockReturnValue(mockRouter.navigate.mock.calls.at(-1)[1].state);
+        routes.next(convertToParamMap({ serviceName, reconnect: '1' }));
+        fixture.detectChanges();
+        expect(receipt.isConnected).toBe(true);
+        expect(receipt.closest('[hidden]')).toBeTruthy();
+        expect(component.panelBackLabel).toBe('Import history');
+
+        state.mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        routes.next(history);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('app-services-google-health')[1]).toBe(receipt);
+        expect(receipt.closest('[hidden]')).toBeNull();
+        routes.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(receipt.isConnected).toBe(false);
+    });
+
+    it('keeps the Garmin import form through browser Back from permissions and removes it when leaving history', () => {
+        const state = vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        const serviceName = ServiceNames.GarminAPI;
+        const history = convertToParamMap({serviceName, panel: 'history'});
+        const routes = new BehaviorSubject(history);
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('garmin', {state: 'connected'});
+        fixture.detectChanges();
+        const form = fixture.nativeElement.querySelectorAll('app-services-garmin')[1];
+        expect(form.activeProviderTool).toBe('history');
+        component.reviewAccount(serviceName, false, 'sleep');
+        state.mockReturnValue(mockRouter.navigate.mock.calls[0][1].state);
+        routes.next(convertToParamMap({serviceName, panel: 'account'}));
+        fixture.detectChanges();
+        expect(form.closest('[hidden]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('[aria-label="Close settings"]')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('app-services-garmin').permissionReview).toBe('sleep');
+        expect(component.panelBackLabel).toBe('Import history');
+
+        // popstate precedes the router's updated query parameters.
+        state.mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        fixture.detectChanges();
+        routes.next(history);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('app-services-garmin')[1]).toBe(form);
+        expect(form.closest('[hidden]')).toBeNull();
+        routes.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(form.isConnected).toBe(false);
+    });
+
+    it('keeps automatic sending mounted during destination review and releases it on exit', () => {
+        const location = TestBed.inject(Location);
+        const state = vi.spyOn(location, 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        const source = convertToParamMap({serviceName: ServiceNames.GarminAPI, panel: 'auto-sync', destination: 'wahoo'});
+        const routes = new BehaviorSubject(source);
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('garmin', {state: 'connected'});
+        fixture.detectChanges();
+        const sending = fixture.nativeElement.querySelectorAll('app-services-garmin')[1];
+        component.reviewAccount(ServiceNames.COROSAPI);
+        const review = mockRouter.navigate.mock.calls[0][1];
+        expect(review.queryParams).toEqual({serviceName: ServiceNames.COROSAPI, panel: 'account'});
+        expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+        state.mockReturnValue(review.state);
+        routes.next(convertToParamMap(review.queryParams));
+        fixture.detectChanges();
+        expect(component.panelBackLabel).toBe('Automatic sending');
+        expect(sending.closest('[hidden]')).toBeTruthy();
+        state.mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        fixture.detectChanges();
+        routes.next(source);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('app-services-garmin')[1]).toBe(sending);
+        expect(sending.closest('[hidden]')).toBeNull();
+        routes.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(sending.isConnected).toBe(false);
+    });
+
+    it('returns from a reconnect review only for the current owner and leaves OAuth callbacks alone', () => {
+        const location = TestBed.inject(Location);
+        const state = vi.spyOn(location, 'getState').mockReturnValue({ connectionsDirectoryOwner: 'owner' });
+        const back = vi.spyOn(location, 'back').mockImplementation(() => undefined);
+        const reconnect = { serviceName: ServiceNames.SuuntoApp, reconnect: '1' };
+        const params = new BehaviorSubject(convertToParamMap({ serviceName: ServiceNames.SuuntoApp, panel: 'history' }));
+        mockActivatedRoute.queryParamMap = params;
+        component.processUser(new User('owner'), true);
+        fixture.detectChanges();
+        component.reviewAccount(ServiceNames.SuuntoApp, true);
+        const review = mockRouter.navigate.mock.calls[0][1];
+
+        expect(review.queryParams).toEqual(reconnect);
+        expect(review.state).toMatchObject({ connectionsDirectoryOwner: 'owner', reviewOwner: 'owner', reviewTool: 'history' });
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+        state.mockReturnValue(review.state);
+        params.next(convertToParamMap(reconnect));
+        expect(component.panelPage?.tool).toBe('account');
+        expect(component.panelBackLabel).toBe('Import history');
+        component.backFromPanel();
+        expect(back).toHaveBeenCalledOnce();
+        params.next(convertToParamMap({ ...reconnect, code: 'callback' }));
+        expect(component.panelPage).toBeNull();
+        state.mockReturnValue({ ...review.state, reviewOwner: 'other' });
+        params.next(convertToParamMap(reconnect));
+        expect(component.panelPage).toBeNull();
+        expect(mockRouter.navigate).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a direct history URL passive on Starter and allows account review', () => {
+        const routes = new BehaviorSubject(convertToParamMap({ serviceName: ServiceNames.GarminAPI, panel: 'history' }));
+        mockActivatedRoute.queryParamMap = routes;
+        component.hasProAccess = false;
+        fixture.detectChanges();
+        expect(component.panelPage).toBeNull();
+        routes.next(convertToParamMap({ serviceName: ServiceNames.GarminAPI, panel: 'account' }));
+        expect(component.panelPage?.tool).toBe('account');
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('only closes the full route review stack owned by the active account', () => {
+        const location = TestBed.inject(Location);
+        const historyGo = vi.spyOn(location, 'historyGo').mockImplementation(() => undefined);
+
+        const state = vi.spyOn(location, 'getState').mockReturnValue({
+            connectionsDirectoryOwner: 'owner', settingsOwner: 'owner', reviewOwner: 'owner', reviewTool: 'routes',
+        });
+
+        component.processUser(new User('owner'), true);
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({ serviceName: ServiceNames.GarminAPI, panel: 'account' }));
+        fixture.detectChanges();
+        expect(component.panelBackLabel).toBe('Route sync');
+        component.closePanel();
+        expect(historyGo).toHaveBeenCalledWith(-3);
+        state.mockReturnValue({ connectionsDirectoryOwner: 'other', settingsOwner: 'other', reviewOwner: 'other', reviewTool: 'routes' });
+        component.closePanel();
+        expect(historyGo).toHaveBeenCalledTimes(1);
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/services'], { replaceUrl: true });
+    });
+
+    it.each([
+        { settings: false, skipped: false, depth: 1 },
+        { settings: true, skipped: false, depth: 2 },
+        { settings: true, skipped: true, depth: 2 },
+    ])('closes a nested direct-link drawer after unwinding $depth owned entries (same URL: $skipped)', async ({ settings, skipped, depth }) => {
+        const owner = 'owner';
+        const serviceName = ServiceNames.SuuntoApp;
+        const location = TestBed.inject(Location);
+
+        const state = vi.spyOn(location, 'getState').mockReturnValue({
+            settingsOwner: settings ? owner : undefined, reviewOwner: owner, reviewTool: 'history',
+        });
+
+        const historyGo = vi.spyOn(location, 'historyGo').mockImplementation(() => undefined);
+        const events = new Subject<NavigationEnd | NavigationSkipped>();
+        mockRouter.events = events;
+        mockRouter.currentNavigation = vi.fn(() => ({ trigger: 'popstate' }));
+        const reviewParams = convertToParamMap({ serviceName, panel: 'account' });
+        const routes = new BehaviorSubject(reviewParams);
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User(owner), true);
+        fixture.detectChanges();
+
+        component.closePanel();
+        component.closePanel();
+        expect(historyGo).toHaveBeenCalledExactlyOnceWith(-depth);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        state.mockReturnValue({});
+
+        if (!skipped) routes.next(convertToParamMap(settings ? { serviceName } : { serviceName, panel: 'history' }));
+        const url = '/services?serviceName=Suunto%20app';
+        events.next(skipped
+            ? new NavigationSkipped(2, url, 'Same URL', NavigationSkippedCode.IgnoredSameUrlNavigation)
+            : new NavigationEnd(2, url, url));
+        await Promise.resolve();
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith(['/services'], { replaceUrl: true });
+        routes.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+    });
+
+    it('does not replace another navigation while closing a direct-link review', async () => {
+        const location = TestBed.inject(Location);
+        const state = vi.spyOn(location, 'getState').mockReturnValue({ reviewOwner: 'owner', reviewTool: 'history' });
+        vi.spyOn(location, 'historyGo').mockImplementation(() => undefined);
+        const events = new Subject<NavigationEnd>();
+        mockRouter.events = events;
+        mockRouter.currentNavigation = vi.fn(() => ({ trigger: 'imperative' }));
+        const routes = new BehaviorSubject(convertToParamMap({ serviceName: ServiceNames.COROSAPI, panel: 'account' }));
+        mockActivatedRoute.queryParamMap = routes;
+        component.processUser(new User('owner'), true);
+        fixture.detectChanges();
+        component.closePanel();
+        state.mockReturnValue({});
+        routes.next(convertToParamMap({ serviceName: ServiceNames.GarminAPI }));
+        events.next(new NavigationEnd(2, '/services?serviceName=Garmin', '/services?serviceName=Garmin'));
+        await Promise.resolve();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it.each(['failed', 'skipped'])('keeps a saved COROS %s receipt accessible through repeated verification outages', status => {
+        const owner = new User('owner');
+        component.processUser(owner, true);
+        const serviceName = ServiceNames.COROSAPI;
+        importOwner.set({ uid: owner.uid });
+        importItems.set(buildHistoryImportItems([{ serviceName, connectionState: 'connected', projection: {
+            runId: 'failed-coro-import', active: false, updatedAtMs: Date.now(),
+            steps: [{ id: 'activities', resources: ['activities'], status, message: 'Import requires attention.' }],
+        } }]));
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+
+        for (const state of ['checking', 'unavailable', 'checking', 'unavailable', 'connected'] as const) {
+            component.updateDirectoryStatus('coros', { state });
+            fixture.detectChanges();
+            expect(directory.querySelector('.issue')?.textContent).toContain('COROS history');
+            expect(directory.querySelector('.issue button')?.textContent).toContain('Review import');
+
+            if (state === 'unavailable') expect(directory.querySelector('.issue a')?.textContent).toContain('Review connection');
+            expect(!!directory.querySelector('article[aria-label="COROS"] .account .connected')).toBe(state === 'connected');
+        }
+
+        directory.querySelector('.issue button').click();
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith([], expect.objectContaining({
+            queryParams: { serviceName, panel: 'history' },
+        }));
+        component.updateDirectoryStatus('coros', { state: 'unavailable' });
+        importOwner.set({ uid: 'another' });
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+        importOwner.set({ uid: owner.uid });
+        component.processUser(owner, false);
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+        component.processUser(owner, true);
+        component.updateDirectoryStatus('coros', { state: 'disconnected' });
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+    });
+
+    it.each(['failed', 'skipped'])('keeps a %s import review separate from reconnect and scoped to the current Pro owner', status => {
+        const user = new User('owner');
+        component.processUser(user, true);
+        component.updateDirectoryStatus('suunto', { state: 'reconnect' });
+        const serviceName = ServiceNames.SuuntoApp;
+
+        const projection = {
+            runId: 'failed-import', active: false, updatedAtMs: Date.now(),
+            steps: [{ id: 'activities', resources: ['activities'], status, message: 'Reconnect to restore permission.' }],
+        };
+
+        importItems.set(buildHistoryImportItems([{ serviceName, projection, connectionState: 'reconnect_required' }]));
+        importOwner.set({ uid: 'another' });
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        expect(directory.textContent).not.toContain('Review import');
+
+        importOwner.set({ uid: 'owner' });
+        fixture.detectChanges();
+        expect(directory.textContent).toContain('Reconnect required');
+        expect(directory.textContent).toContain('Review import');
+        expect(directory.querySelector('article[aria-label="Suunto"] .account .connected')).toBeNull();
+        directory.querySelector('.issue button').click();
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith([], expect.objectContaining({
+            queryParams: { serviceName, panel: 'history' },
+        }));
+
+        component.processUser(user, false);
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+        component.processUser(user, true);
+        component.updateDirectoryStatus('suunto', { state: 'disconnected' });
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('Review import');
+    });
+
+    it('limits directory history to the signed-in owner and clears status after an account switch', () => {
+        component.processUser(new User('demo'), true);
+        component.updateDirectoryStatus('garmin', {state:'connected', account:'demo-account'});
+        component.updateDirectoryStatus('coros', {state:'unavailable'});
+        importOwner.set({uid:'another'});
+        importItems.set(buildHistoryImportItems([{ serviceName: ServiceNames.GarminAPI, projection: {
+            runId: 'demo-import', active: false, updatedAtMs: Date.now(),
+            steps: [{id:'activities', resources:['activities'], status:'requested'}],
+        } }]));
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        expect(directory.textContent).toContain('demo-account');
+        expect(directory.querySelector('.issue').textContent).toContain('Status unavailable');
+        expect(directory.textContent).not.toContain('History requested');
+        importOwner.set({uid:'demo'});
+        fixture.detectChanges();
+        expect(directory.textContent).toContain('History requested');
+        directory.querySelector('.history button').click();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+            queryParams: {serviceName: ServiceNames.GarminAPI, panel: 'history'},
+        }));
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        expect(mockHapticsService.selection).toHaveBeenCalledTimes(1);
+        component.processUser(new User('other'), true);
+        fixture.detectChanges();
+        expect(directory.textContent).not.toContain('demo-account');
+        expect(directory.textContent).not.toContain('History requested');
+    });
+
+    it('loads free MCP only on explicit selection and keeps the existing connection owners', () => {
+        const params = new BehaviorSubject(convertToParamMap({}));
+        mockActivatedRoute.queryParamMap = params;
+        component.hasProAccess = false;
+        fixture.detectChanges();
+        const get = (selector: string) => fixture.nativeElement.querySelector(selector);
+        const owner = get('app-services-garmin');
+        expect(owner).toBeTruthy();
+        expect(get('app-mcp-connections')).toBeNull();
+        expect(get('a[aria-label="Manage MCP permissions"]').getAttribute('href')).toBe('/services?serviceName=mcp');
+        params.next(convertToParamMap({serviceName: 'mcp'}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(true);
+        expect(get('app-mcp-connections')).toBeTruthy();
+        expect(get('.services-workspace-main--mcp')).toBeTruthy();
+        expect(get('app-services-garmin')).toBe(owner);
+        params.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+        expect(get('app-mcp-connections')).toBeNull();
+        expect(mockPaymentService.getProducts).not.toHaveBeenCalled();
+    });
+
+    it('during sync setup, opens the three Garmin actions at their matching tools with specific labels', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync', serviceName: ServiceNames.GarminAPI}));
         fixture.detectChanges();
         const panel = fixture.nativeElement.querySelector('[aria-label="Garmin Connect"]');
         const buttons = panel.querySelectorAll('.service-overview-card button') as NodeListOf<HTMLButtonElement>;
@@ -1023,6 +1703,7 @@ describe('ServicesComponent', () => {
     });
 
     it('shows only the current owner and provider history status below the unified action', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync', serviceName: ServiceNames.GarminAPI}));
         component.user = { uid: 'owner' } as User;
         importOwner.set({ uid: 'owner' });
         const now = Date.now();
@@ -1041,18 +1722,53 @@ describe('ServicesComponent', () => {
         expect(panel.querySelector('.service-overview-card__status')).toBeNull();
     });
 
-    it('maps provider overview cards to distinct tools', () => {
-        expect(component.serviceOverviewCardsBySection.garmin.map(card => card.tool)).toEqual(['history', 'uploads', 'auto-sync']);
-        expect(component.serviceOverviewCardsBySection.suunto.map(card => card.tool)).toEqual(['history', 'routes', 'send-activities', 'historical-send', 'activity-sync', 'uploads']);
+    it.each([
+        { section: 'garmin', tools: ['history', 'uploads', 'auto-sync'] },
+        { section: 'suunto', tools: ['history', 'routes', 'send-activities', 'historical-send', 'activity-sync', 'uploads'] },
+        { section: 'coros', tools: ['history', 'send-activities', 'historical-send', 'auto-sync', 'uploads'] },
+        { section: 'wahoo', tools: ['history', 'send-activities', 'historical-send', 'auto-sync', 'uploads'] },
+    ] as const)('opens every $section directory action at its provider and source', ({section, tools}) => {
+        const serviceName = component.serviceNameByProviderSection[section];
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({ serviceName }));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(true);
+        expect(component.activeSection).toBe(section);
+
+        const root: HTMLElement = fixture.nativeElement;
+
+        const actions = root.querySelectorAll<HTMLButtonElement>(
+            '.connection-panel .service-detail:not([hidden]) button[data-tool]'
+        );
+
+        expect(actions).toHaveLength(tools.length);
+
+        tools.forEach((tool, i) => {
+            mockRouter.navigate.mockClear();
+            actions[i].click();
+
+            if (tool === 'send-activities' || tool === 'historical-send') {
+                expect(component.managedService).toBeNull();
+                expect(mockRouter.navigate).toHaveBeenCalledWith(['/send-activities', section], {
+                    queryParams: { source: tool === 'historical-send' ? 'saved' : 'files' },
+                });
+            } else {
+                expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+                    queryParams: { serviceName, panel: tool },
+                }));
+                expect(mockDialog.open).not.toHaveBeenCalled();
+            }
+        });
+    });
+
+    it('describes the supported file and saved activity sources', () => {
         expect(component.serviceOverviewCardsBySection.suunto[2].description)
             .toBe('Review local FIT files or saved activities and send them to Suunto in the background.');
-        expect(component.serviceOverviewCardsBySection.coros.map(card => card.tool)).toEqual(['history', 'send-activities', 'historical-send', 'auto-sync', 'uploads']);
         expect(component.serviceOverviewCardsBySection.coros[1].description)
             .toBe('Send a FIT activity directly to COROS without adding it to your Quantified Self archive.');
-        expect(component.serviceOverviewCardsBySection.wahoo.map(card => card.tool)).toEqual(['history', 'send-activities', 'historical-send', 'auto-sync', 'uploads']);
     });
 
     it.each(['garmin', 'suunto', 'coros', 'wahoo'] as const)('keeps %s feature cards focused on their description and action', section => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync', serviceName: ServiceNames.GarminAPI}));
         fixture.detectChanges();
         component.activeSection = section;
         fixture.detectChanges();
@@ -1233,7 +1949,8 @@ describe('ServicesComponent', () => {
         }]);
     });
 
-    it('opens the Suunto route and upload cards at their matching tools', () => {
+    it('during sync setup, opens the Suunto route and upload cards at their matching tools', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync', serviceName: ServiceNames.SuuntoApp}));
         component.activeSection = 'suunto';
         fixture.detectChanges();
 
@@ -1282,7 +1999,8 @@ describe('ServicesComponent', () => {
         expect(component.managedToolTitle).toBe('Send activities to connected services');
     });
 
-    it('opens the unified COROS history action including Sleep and daily Health data', () => {
+    it('during sync setup, opens the unified COROS history action including Sleep and daily Health data', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync', serviceName: ServiceNames.COROSAPI}));
         component.activeSection = 'coros';
         fixture.detectChanges();
 
@@ -1335,7 +2053,7 @@ describe('ServicesComponent', () => {
             'utf8'
         );
         const toolsOnlyBindings = template.match(/\[showConnectionSummary\]="false"/g) ?? [];
-        const initialToolBindings = template.match(/\[activeProviderTool\]="managedTool"/g) ?? [];
+        const initialToolBindings = template.match(/\[activeProviderTool\]="tool"/g) ?? [];
         const focusedToolBindings = template.match(/\[showOnlyActiveProviderTool\]="true"/g) ?? [];
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/services/services-abstract-component.directive.scss'),
@@ -1359,6 +2077,7 @@ describe('ServicesComponent', () => {
     });
 
     it('shows live connection state in the desktop provider selector', () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         component.setServiceConnectionState('garmin', true);
         fixture.detectChanges();
 

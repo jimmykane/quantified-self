@@ -1,0 +1,96 @@
+<header>
+  <h1>Connections</h1>
+  <div class="count" role="status">
+    @if (checking()) { Checking connections… } @else { {{ connected() }} of {{ rows().length }} connected }
+    <div class="meter" aria-hidden="true">
+      @for (row of rows(); track row.section) { <span [class.filled]="$index < connected()"></span> }
+    </div>
+  </div>
+  <p>{{ pro() ? 'Manage provider connections, imports and sync.' : 'Explore provider features with Pro. MCP access is free.' }}</p>
+</header>
+@for (row of issues(); track row.section) {
+  <div class="issue">
+    <mat-icon>error_outline</mat-icon>
+    @if (row.historyIssue) {
+      <span>{{ row.option.label }} history · {{ row.item?.label }}</span>
+      <div class="history">
+        <button mat-button type="button" (click)="history.emit(row.section)">Review import</button>
+        @if (row.state === 'reconnect' || row.state === 'unavailable') {
+          <a mat-button [href]="row.option.href" (click)="selectSection.emit({event: $event, section: row.section})">{{ row.state === 'reconnect' ? 'Reconnect' : 'Review connection' }}</a>
+        }
+      </div>
+    } @else {
+      <span>{{ row.option.label }} · {{ row.status }}</span>
+      <a mat-button [href]="row.option.href" (click)="selectSection.emit({event: $event, section: row.section})">{{ row.action }}</a>
+    }
+  </div>
+}
+<ng-content />
+<section aria-labelledby="fitness-providers">
+  <h2 id="fitness-providers">Fitness providers</h2>
+  <div class="directory">
+    <div class="row labels" aria-hidden="true">
+      <span>Service</span><span>Account</span><span>History import</span><span>Automatic sync</span>
+    </div>
+    @for (row of rows(); track row.section) {
+      <article class="row" [class.attention]="row.attention" [attr.aria-label]="row.option.label">
+        <app-service-source-icon [sourceServiceName]="row.option.serviceName" [showTooltip]="false"
+          [showIcon]="row.section !== 'googleHealth'" [showText]="row.section === 'googleHealth'"
+          [iconWidth]="92" [iconHeight]="28" />
+        <div class="account">
+          <span [class.connected]="row.connected">
+            @if (row.connected) { <mat-icon>check_circle_outline</mat-icon> }
+            {{ row.status }}
+          </span>
+          @if (row.connected && row.account) { <small>{{ row.account }}</small> }
+        </div>
+        <a class="manage" [href]="row.option.href" [attr.aria-label]="row.action + ' ' + row.option.label"
+          (click)="selectSection.emit({event: $event, section: row.section})">
+          <span [class.compact]="row.connected">{{ row.action }}</span><mat-icon>chevron_right</mat-icon>
+        </a>
+        @if (row.connected && row.hasTools) {
+          <div class="history">
+            <button type="button" mat-button [attr.aria-label]="'History import for ' + row.option.label + (row.item ? ' · ' + row.item.label : '')"
+              (click)="history.emit(row.section)">
+              <mat-icon>{{ row.historyIssue ? 'error_outline' : row.item ? 'history' : 'download' }}</mat-icon>
+              {{ row.item?.label || 'Import history' }}
+            </button>
+            @if (row.step) { <small>{{ row.step }}</small> }
+            @else if (row.item?.updatedAtMs) { <small>Updated {{ row.item?.updatedAtMs | date:'short' }}</small> }
+          </div>
+          <div class="paths">
+            @if (!pro() && row.paths.length) {
+              <span>Paused without Pro</span>
+            } @else {
+              @for (path of row.paths; track path.route.id) {
+                <button mat-button type="button" (click)="sync.emit(path.route)">
+                  <mat-icon [class.route]="path.route.kind === 'route'" [class.warning]="path.route.state === 'attention'">{{ path.route.state === 'attention' ? 'sync_problem' : path.route.kind === 'route' ? 'route' : 'directions_run' }}</mat-icon>
+                  {{ path.direction }} <strong>{{ path.partner }}</strong>
+                  @if (path.route.state === 'attention') { <small>Needs {{ path.route.missingPermission || 'connection' }}</small> }
+                </button>
+              } @empty {
+                <button mat-button type="button" (click)="setupSync.emit(row.section)"><mat-icon>add</mat-icon>Set up sync</button>
+              }
+            }
+          </div>
+        } @else {
+          <div class="hint">
+            @if (!pro()) { <mat-chip-set><mat-chip>Pro</mat-chip></mat-chip-set> }
+            {{ row.hint || row.item?.label }}
+          </div>
+        }
+      </article>
+    }
+  </div>
+</section>
+@if (mcp(); as app) {
+  <section aria-labelledby="connected-apps">
+    <h2 id="connected-apps">Connected apps</h2>
+    <article class="directory row app">
+      <strong><mat-icon>devices</mat-icon> MCP</strong>
+      <div class="hint"><mat-chip-set><mat-chip>Free</mat-chip></mat-chip-set>Manage ChatGPT and other apps’ permissions and data access.</div>
+      <a class="manage" [href]="app.href" aria-label="Manage MCP permissions"
+        (click)="selectSection.emit({event: $event, section: app.id})">Manage <mat-icon>chevron_right</mat-icon></a>
+    </article>
+  </section>
+}

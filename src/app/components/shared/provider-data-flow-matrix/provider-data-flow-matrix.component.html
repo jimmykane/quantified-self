@@ -145,7 +145,7 @@
       @if (route.state === 'active') {
       <small>On</small>
       } @else if (route.state === 'attention') {
-      <small><mat-icon aria-hidden="true">sync_problem</mat-icon> Needs connection</small>
+      <small><mat-icon aria-hidden="true">sync_problem</mat-icon> Needs {{ route.missingPermission || 'connection' }}</small>
       } @else {
       <small>Available</small>
       }

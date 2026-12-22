@@ -1,3 +1,19 @@
+<ng-template #disconnect>
+  <button mat-stroked-button type="button" class="connection-disconnect-button qs-mat-warn"
+    [disabled]="isLoading || isDisconnecting || (inPanel && isConnecting)" (click)="deauthorizeService($event)">
+    @if (isDisconnecting) {
+    <span class="connection-action-content">
+      <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
+      Disconnecting...
+    </span>
+    } @else {
+    <span class="connection-action-content">
+      <mat-icon>link_off</mat-icon> Disconnect
+    </span>
+    }
+  </button>
+</ng-template>
+
 @if (connectionReadError) {
 <app-status-info type="warning" title="Connection status unavailable" role="alert">
   We couldn't check your Suunto connection. Retry before reconnecting your account.
@@ -64,7 +80,10 @@
         <mat-icon class="connected-account-icon" (click)="clicks = clicks+1">account_circle</mat-icon>
         <div class="connected-account-copy">
           <div class="connected-account-title">{{ account.userName }}</div>
-          <div class="connected-account-line">Connected: {{ account.serviceToken.connectedAtMs || account.serviceToken.dateCreated | date:'short' }}</div>
+          @let connectedSince = account.serviceToken.connectedAtMs || account.serviceToken.dateCreated;
+          @if (!inPanel || connectedSince) {
+            <div class="connected-account-line">Connected: {{ connectedSince | date:'short' }}</div>
+          }
         </div>
       </div>
       }
@@ -72,19 +91,9 @@
     }
       </div>
 
-      <button mat-stroked-button class="connection-disconnect-button qs-mat-warn"
-        [disabled]="isLoading || isDisconnecting" (click)="deauthorizeService($event)">
-        @if (isDisconnecting) {
-        <span class="connection-action-content">
-          <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
-          Disconnecting...
-        </span>
-        } @else {
-        <span class="connection-action-content">
-          <mat-icon>link_off</mat-icon> Disconnect
-        </span>
-        }
-      </button>
+      @if (!inPanel) {
+        <ng-container *ngTemplateOutlet="disconnect" />
+      }
     </div>
     }
     </div>
@@ -129,7 +138,7 @@
 
   @if (showAdvancedTools && activeProviderTool === 'history') {
   <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
-    [inline]="!showConnectionSummary" [connectionState]="serviceMeta?.connectionState ?? null"
+    [compact]="inPanel" [inline]="!showConnectionSummary && !inPanel" [connectionState]="serviceMeta?.connectionState ?? null"
     [disabled]="!hasProAccess || isConnecting || isDisconnecting"
     (reconnect)="reviewHistoryReconnect()"></app-connection-history-status>
   }
@@ -209,7 +218,7 @@
         <span>History import is a Pro feature.</span>
       </div>
       } @else if (!isReconnectRequired && isServiceConnected) {
-      <app-history-import-form [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
+      <app-history-import-form [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
         [providerConnected]="true"
         [isLoadingParent]="isLoading" (importInitiated)="onHistoryImportInitiated()"></app-history-import-form>
       } @else {
@@ -232,6 +241,28 @@
         <span>Importing and sending routes is a Pro feature.</span>
       </div>
       } @else if (!isReconnectRequired && isServiceConnected) {
+      @if (inPanel) {
+        <nav mat-tab-nav-bar [tabPanel]="routeContent" aria-label="Route sync">
+          <button mat-tab-link type="button" [active]="!importRoutes" (click)="selectRouteImport(false)">Send routes</button>
+          <button mat-tab-link type="button" [active]="importRoutes" (click)="selectRouteImport(true)">Import routes</button>
+        </nav>
+        <mat-tab-nav-panel #routeContent>
+          @if (!importRoutes) {
+            <h3 class="tool-subsection-title">Route destinations</h3>
+            <p class="description-text">Switch on automatic sending for new and updated routes. You can also send missing routes from your saved library while automatic sending is off.</p>
+          }
+          <div [hidden]="importRoutes">
+            <ng-container *ngTemplateOutlet="routeSending" />
+          </div>
+          @if (importRoutes) {
+            <ng-container *ngTemplateOutlet="routeImport" />
+          }
+        </mat-tab-nav-panel>
+      } @else {
+        <ng-container *ngTemplateOutlet="routeImport" />
+        <ng-container *ngTemplateOutlet="routeSending" />
+      }
+      <ng-template #routeImport>
       <section class="tool-subsection">
         <div class="tool-subsection-header">
           <div class="tool-subsection-title">
@@ -273,21 +304,34 @@
           </button>
         </div>
       </section>
-
+      </ng-template>
+      <ng-template #routeSending>
       @if (isSuuntoToGarminRouteAvailableForUser) {
       <section class="tool-subsection">
+        @if (inPanel) {
+          <div class="delivery-row">
+            <div>
+              <app-service-source-icon [sourceServiceName]="serviceNames.GarminAPI" [iconWidth]="86" [iconHeight]="28" [showTooltip]="false" />
+              <p>{{ canEnableSuuntoToGarminRoute ? (isSuuntoToGarminRouteEnabled ? 'Automatic sending on' : 'Automatic sending off') : suuntoToGarminRouteStatusTitle }}</p>
+            </div>
+            @if (canEnableSuuntoToGarminRoute || isSuuntoToGarminRouteEnabled) {
+              <ng-container *ngTemplateOutlet="garminToggle" />
+            }
+            @if (!canEnableSuuntoToGarminRoute) {
+              <button mat-stroked-button type="button" (click)="reviewAccount.emit(serviceNames.GarminAPI)"
+                aria-label="Review Garmin connection">Review</button>
+            }
+          </div>
+          @if (canEnableSuuntoToGarminRoute) {
+            <p class="description-text">{{ suuntoToGarminRouteStatusMessage }}</p>
+          }
+        } @else {
         <div class="tool-subsection-header">
           <div class="tool-subsection-title">
             <mat-icon>directions</mat-icon>
             <span>Send Suunto routes to Garmin</span>
           </div>
-          <mat-slide-toggle
-            color="primary"
-            [checked]="isSuuntoToGarminRouteEnabled"
-            [disabled]="isSavingRouteDeliverySyncRoute || (!isSuuntoToGarminRouteEnabled && !canEnableSuuntoToGarminRoute)"
-            (change)="onSuuntoToGarminRouteToggle($event.checked)">
-            Automatically send new and updated routes
-          </mat-slide-toggle>
+          <ng-container *ngTemplateOutlet="garminToggle" />
         </div>
 
         <app-status-info [type]="suuntoToGarminRouteStatusType" [title]="suuntoToGarminRouteStatusTitle">
@@ -304,7 +348,17 @@
           This checks Suunto routes already saved in Quantified Self and sends any that are missing from Garmin. It
           does not import routes from Suunto, and it works even when automatic route sending is off.
         </app-status-info>
-
+        }
+        <ng-template #garminToggle>
+          <mat-slide-toggle
+            color="primary" [aria-label]="inPanel ? 'Automatically send new and updated routes to Garmin' : null"
+            [checked]="isSuuntoToGarminRouteEnabled"
+            [disabled]="isSavingRouteDeliverySyncRoute || (!isSuuntoToGarminRouteEnabled && !canEnableSuuntoToGarminRoute)"
+            (change)="onSuuntoToGarminRouteToggle($event.checked)">
+            @if (!inPanel) { Automatically send new and updated routes }
+          </mat-slide-toggle>
+        </ng-template>
+        @if (!inPanel || canQueueSuuntoToGarminRouteBackfill || isQueueingRouteDeliverySyncBackfill) {
         <button mat-flat-button class="qs-mat-primary service-tool-primary-action"
           [disabled]="isQueueingRouteDeliverySyncBackfill || !canQueueSuuntoToGarminRouteBackfill"
           (click)="queueSuuntoToGarminRouteDelivery($event)">
@@ -315,10 +369,11 @@
           </span>
           } @else {
           <span class="service-action-content">
-            Send routes
+            {{ inPanel ? 'Send saved routes to Garmin' : 'Send routes' }}
           </span>
           }
         </button>
+        }
 
         @if (routeDeliveryBackfillSummary) {
         <app-status-info type="success" title="Route sending started">
@@ -340,18 +395,31 @@
 
       @if (isSuuntoToWahooRouteAvailableForUser) {
       <section class="tool-subsection">
+        @if (inPanel) {
+          <div class="delivery-row">
+            <div>
+              <app-service-source-icon [sourceServiceName]="serviceNames.WahooAPI" [iconWidth]="86" [iconHeight]="28" [showTooltip]="false" />
+              <p>{{ canEnableSuuntoToWahooRoute ? (isSuuntoToWahooRouteEnabled ? 'Automatic sending on' : 'Automatic sending off') : suuntoToWahooRouteStatusTitle }}</p>
+            </div>
+            @if (canEnableSuuntoToWahooRoute || isSuuntoToWahooRouteEnabled) {
+              <ng-container *ngTemplateOutlet="wahooToggle" />
+            }
+            @if (!canEnableSuuntoToWahooRoute) {
+              <button mat-stroked-button type="button" (click)="reviewAccount.emit(serviceNames.WahooAPI)"
+                aria-label="Review Wahoo connection">Connect</button>
+            }
+          </div>
+          @if (canEnableSuuntoToWahooRoute) {
+            <p class="description-text">{{ suuntoToWahooRouteStatusMessage }} Wahoo receives a FIT course.</p>
+            <button mat-button type="button" (click)="reviewAccount.emit(serviceNames.WahooAPI)">Reconnect Wahoo</button>
+          }
+        } @else {
         <div class="tool-subsection-header">
           <div class="tool-subsection-title">
             <mat-icon>directions</mat-icon>
             <span>Send Suunto routes to Wahoo</span>
           </div>
-          <mat-slide-toggle
-            color="primary"
-            [checked]="isSuuntoToWahooRouteEnabled"
-            [disabled]="isSavingRouteDeliverySyncRoute || (!isSuuntoToWahooRouteEnabled && !canEnableSuuntoToWahooRoute)"
-            (change)="onSuuntoToWahooRouteToggle($event.checked)">
-            Automatically send new and updated routes
-          </mat-slide-toggle>
+          <ng-container *ngTemplateOutlet="wahooToggle" />
         </div>
 
         <app-status-info [type]="suuntoToWahooRouteStatusType" [title]="suuntoToWahooRouteStatusTitle">
@@ -369,7 +437,17 @@
           This checks Suunto routes already saved in Quantified Self and sends any that are missing from Wahoo. It
           does not import routes from Suunto, and it works even when automatic route sending is off.
         </app-status-info>
-
+        }
+        <ng-template #wahooToggle>
+          <mat-slide-toggle
+            color="primary" [aria-label]="inPanel ? 'Automatically send new and updated routes to Wahoo' : null"
+            [checked]="isSuuntoToWahooRouteEnabled"
+            [disabled]="isSavingRouteDeliverySyncRoute || (!isSuuntoToWahooRouteEnabled && !canEnableSuuntoToWahooRoute)"
+            (change)="onSuuntoToWahooRouteToggle($event.checked)">
+            @if (!inPanel) { Automatically send new and updated routes }
+          </mat-slide-toggle>
+        </ng-template>
+        @if (!inPanel || canQueueSuuntoToWahooRouteBackfill || isQueueingWahooRouteDeliverySyncBackfill) {
         <button mat-flat-button class="qs-mat-primary service-tool-primary-action"
           [disabled]="isQueueingWahooRouteDeliverySyncBackfill || !canQueueSuuntoToWahooRouteBackfill"
           (click)="queueSuuntoToWahooRouteDelivery($event)">
@@ -380,10 +458,11 @@
           </span>
           } @else {
           <span class="service-action-content">
-            Send routes
+            {{ inPanel ? 'Send saved routes to Wahoo' : 'Send routes' }}
           </span>
           }
         </button>
+        }
 
         @if (wahooRouteDeliveryBackfillSummary) {
         <app-status-info type="success" title="Route sending started">
@@ -402,7 +481,7 @@
         }
       </section>
       }
-      <app-route-delivery-sync-route-control
+      <app-route-delivery-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
@@ -411,6 +490,7 @@
         [sourceReconnectRequired]="isReconnectRequired"
         [showTopDivider]="true">
       </app-route-delivery-sync-route-control>
+      </ng-template>
       } @else {
       <app-status-info type="info" title="Connect Account First">
         You need to connect your Suunto account before importing routes.
@@ -421,6 +501,7 @@
 
     @if (!showOnlyActiveProviderTool || activeProviderTool === 'uploads') {
     <section class="provider-tool-panel" [hidden]="activeProviderTool !== 'uploads'">
+      @if (!inPanel) {
       <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
         <div class="tool-subsection-header">
           <div class="tool-subsection-title">
@@ -445,6 +526,7 @@
         </app-status-info>
         }
       </section>
+      }
 
       <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
         <div class="tool-subsection-header">
@@ -480,13 +562,13 @@
         class="activity-sync-destination-selector"
         aria-label="Activity sync destination"
         [value]="activeActivitySyncDestination"
-        (change)="activeActivitySyncDestination = $event.value">
+        (change)="selectActivitySyncDestination($event.value)">
         <mat-button-toggle value="wahoo">To Wahoo</mat-button-toggle>
         <mat-button-toggle value="coros">To COROS</mat-button-toggle>
       </mat-button-toggle-group>
       }
       @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'wahoo') {
-      <app-activity-sync-route-control
+      <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
@@ -496,7 +578,7 @@
       </app-activity-sync-route-control>
       }
       @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'coros') {
-      <app-activity-sync-route-control
+      <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
@@ -511,4 +593,13 @@
   </ng-template>
   }
 </div>
+}
+
+@if (inPanel && showConnectionSummary) {
+  <div class="connection-details">
+    <ng-content />
+    @if (!connectionReadError && isServiceConnected) {
+      <ng-container *ngTemplateOutlet="disconnect" />
+    }
+  </div>
 }

@@ -1,7 +1,7 @@
 // Loaded only by the temporary, loopback-only Functions entrypoint in test-web-e2e.mjs.
 const assert = require('node:assert/strict');
 const { onCall } = require('firebase-functions/v2/https');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
 assert.equal(process.env.FUNCTIONS_EMULATOR, 'true');
 
@@ -10,6 +10,24 @@ assert.equal(process.env.GCLOUD_PROJECT, 'demo-qs-mobile');
 const options = { region: 'europe-west2' };
 
 exports.linkExistingStripeCustomer = onCall(options, () => ({ linked: false }));
+
+exports.getGarminHealthSyncAvailability = onCall(options, () => ({ available: true }));
+
+exports.getSuuntoHealthSyncAvailability = onCall(options, () => ({ available: true }));
+
+exports.getCOROSAPIBindingState = onCall(options, async ({ auth }) => {
+  const db = getFirestore();
+  const fixture = await db.doc('demoCorosChecks/' + auth.uid).get();
+  await db.doc('demoCorosCheckCalls/' + auth.uid).set({ calls: FieldValue.increment(1) }, { merge: true });
+
+  if (fixture.get('stale')) {
+    return { status: 'stale', bound: null, retryAt: Date.now() + 1000 };
+  }
+
+  return { status: 'bound', bound: true };
+});
+
+exports.listMcpConnections = onCall(options, () => ({ connections: [] }));
 
 const start = service => onCall(options, async ({ auth, data, rawRequest }) => {
   assert.equal(auth.token.stripeRole, 'pro');

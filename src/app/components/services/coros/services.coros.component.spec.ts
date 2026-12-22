@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
 import { ServicesCorosComponent } from './services.coros.component';
 import { ServiceSyncingStateComponent } from '../../shared/service-syncing-state/service-syncing-state.component';
 import { MatCardModule } from '@angular/material/card';
@@ -34,7 +35,7 @@ import { of, Subject } from 'rxjs';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '@shared/activity-sync-routes';
 import { ServiceConnectionStatusComponent } from '../service-connection-status/service-connection-status.component';
 import { buildSuuntoServiceConnectionViewModel } from '../../../helpers/suunto-service-connection.helper';
-import { Auth2ServiceTokenInterface, ServiceNames } from '@sports-alliance/sports-lib';
+import { Auth2ServiceTokenInterface, ServiceNames, User } from '@sports-alliance/sports-lib';
 import { AppUserInterface, AppUserServiceMetaInterface } from '../../../models/app-user.interface';
 import { ServiceOAuthCompletionResult } from '@shared/service-connection';
 
@@ -97,6 +98,7 @@ describe('ServicesCorosComponent', () => {
                 MatTabsModule,
             ],
             providers: [
+                ConnectionsDirectoryState,
                 { provide: AppFileService, useValue: {} },
                 { provide: Analytics, useValue: {} },
                 { provide: AppEventService, useValue: {} },
@@ -115,6 +117,7 @@ describe('ServicesCorosComponent', () => {
     beforeEach(() => {
         fixture = TestBed.createComponent(ServicesCorosComponent);
         component = fixture.componentInstance;
+        component.hasProAccess = true;
         fixture.detectChanges();
     });
 
@@ -196,6 +199,7 @@ describe('ServicesCorosComponent', () => {
     });
 
     it('renders the selected tool directly without tab chrome in focused mode', () => {
+        component.hasProAccess = false;
         component.user = { uid: 'user-1', settings: {} } as any;
         component.activeProviderTool = 'auto-sync';
         component.showOnlyActiveProviderTool = true;
@@ -251,6 +255,69 @@ describe('ServicesCorosComponent', () => {
         expect(component.corosBindingStateCheckError).toBe(false);
     });
 
+    it.each(['hasProAccess', 'allowBindingVerification'])('does not verify a retained COROS account while %s is false', async flag => {
+        mockUserService.getUserMetaForService.mockReturnValue(of({
+            connectionState: 'connected',
+            connectionAccounts: [{ providerUserId: 'coros-user' }],
+        }));
+        const statuses = vi.fn();
+        component.directoryStatusChange.subscribe(statuses);
+        fixture.componentRef.setInput('user', new User('user-1'));
+        fixture.componentRef.setInput('inPanel', true);
+        fixture.componentRef.setInput(flag, false);
+        fixture.detectChanges();
+        component.retryCOROSBindingStateCheck();
+        await Promise.resolve();
+        expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
+        expect(component.isCheckingCOROSBindingState).toBe(false);
+        expect(statuses).toHaveBeenLastCalledWith({ state: 'unavailable' });
+
+        fixture.componentRef.setInput(flag, true);
+        fixture.detectChanges();
+        await Promise.resolve();
+        expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+        expect(statuses).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'connected' }));
+    });
+
+    it.each(['hasProAccess', 'allowBindingVerification'])('invalidates an in-flight check when %s changes and verifies again on return', async flag => {
+        let finishFirst!: (result: any) => void;
+        let finishSecond!: (result: any) => void;
+        mockUserService.checkCurrentUserCOROSBindingState
+            .mockReturnValueOnce(new Promise(resolve => { finishFirst = resolve; }))
+            .mockReturnValueOnce(new Promise(resolve => { finishSecond = resolve; }));
+        mockUserService.getUserMetaForService.mockReturnValue(of({
+            connectionState: 'connected',
+            connectionAccounts: [{ providerUserId: 'coros-user' }],
+        }));
+        const statuses = vi.fn();
+        component.directoryStatusChange.subscribe(statuses);
+        fixture.componentRef.setInput('user', { uid: 'user-1', settings: {} });
+        fixture.componentRef.setInput('inPanel', true);
+        fixture.componentRef.setInput('hasProAccess', true);
+        fixture.detectChanges();
+        expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+        expect(component.isCheckingCOROSBindingState).toBe(true);
+
+        fixture.componentRef.setInput(flag, false);
+        fixture.detectChanges();
+        expect(component.isCheckingCOROSBindingState).toBe(false);
+        expect(statuses).toHaveBeenLastCalledWith({ state: 'unavailable' });
+        component.retryCOROSBindingStateCheck();
+        expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+        expect(fixture.nativeElement.querySelector('.coros-binding-check--error button')).toBeNull();
+
+        fixture.componentRef.setInput(flag, true);
+        fixture.detectChanges();
+        expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(2);
+        finishFirst({ status: 'unbound', bound: false });
+        await Promise.resolve();
+        expect(component.isCheckingCOROSBindingState).toBe(true);
+        expect(component.isReconnectRequired).toBe(false);
+        finishSecond({ status: 'bound', bound: true });
+        await Promise.resolve();
+        expect(statuses).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'connected' }));
+    });
+
     it('does not check binding state in the tools-only dialog or while reconnect is required', async () => {
         component.user = { uid: 'user-1', settings: {} } as any;
         component.serviceTokens = [{ accessToken: 'token', openId: 'coros-user' }] as any;
@@ -265,6 +332,15 @@ describe('ServicesCorosComponent', () => {
         (component as any).onServiceDataChanged();
         await Promise.resolve();
         expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
+    });
+
+    it('distinguishes a retained COROS account from an active connection', () => {
+        component.inPanel = true;
+        component.serviceTokens = [{ providerUserId: 'old-account' }];
+        Object.assign(component, { serviceMeta: { connectionState: 'reconnect_required' } });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Previous account');
+        expect(fixture.nativeElement.textContent).not.toContain('Active account');
     });
 
     it('checks again after the same COROS account reconnects', async () => {
@@ -297,7 +373,15 @@ describe('ServicesCorosComponent', () => {
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
     });
 
-    it.each(['existing connection', 'new connection'] as const)('pauses and resumes binding checks around OAuth for the %s', async connection => {
+    it.each(['existing connection', 'new connection', 'late first snapshot'] as const)('pauses and resumes binding checks around OAuth for the %s', async connection => {
+        const status = vi.fn();
+        component.inPanel = true;
+        component.directoryStatusChange.subscribe(status);
+        let finishCheck!: () => void;
+
+        mockUserService.checkCurrentUserCOROSBindingState.mockReturnValueOnce(
+            new Promise<void>(resolve => { finishCheck = resolve; }).then(() => ({ status: 'bound', bound: true })),
+        );
         const meta$ = new Subject<AppUserServiceMetaInterface | undefined>();
         mockUserService.getUserMetaForService.mockReturnValue(meta$);
         let completeOAuth!: (result: ServiceOAuthCompletionResult) => void;
@@ -321,17 +405,61 @@ describe('ServicesCorosComponent', () => {
         expect(component.isConnecting).toBe(true);
         expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
 
-        meta$.next({ connectionState: 'connected', providerUserId: 'coros-user', connectionStateGeneration: 'new-generation',
-            connectionAccounts: [{ providerUserId: 'coros-user' }] });
+        const account = { connectionState: 'connected' as const, providerUserId: 'coros-user', connectionStateGeneration: 'new-generation',
+            connectionAccounts: [{ providerUserId: 'coros-user' }] };
+
+        if (connection !== 'late first snapshot') meta$.next(account);
+
         expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
+        expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
         completeOAuth({ connected: true, outcome: 'connected' });
 
         await vi.waitFor(() => expect(component.isConnecting).toBe(false));
+
+        if (connection === 'late first snapshot') {
+            expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+            expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
+            meta$.next(account);
+        }
+
         await vi.waitFor(() => expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1));
         expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledWith('user-1', 'coros-user', 'new-generation');
+        fixture.detectChanges();
+        expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+        expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+        expect(fixture.nativeElement.querySelector('.service-connection-status__state').textContent).not.toContain('Connected');
+        finishCheck();
+        await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' }));
         expect(TestBed.inject(LoggerService).error).not.toHaveBeenCalled();
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
         expect(mockHapticsService.success).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the COROS receipt and recovery available while new imports and retries wait for verification', () => {
+        const directory = TestBed.inject(ConnectionsDirectoryState);
+        component.user = new User('owner');
+        component.hasProAccess = true;
+        component.inPanel = true;
+        component.showOnlyActiveProviderTool = true;
+        component.showConnectionSummary = false;
+        component.activeProviderTool = 'history';
+        component.serviceTokens = [{ providerUserId: 'coros-user' }];
+        const root = fixture.nativeElement;
+
+        for (const state of ['checking', 'unavailable', 'reconnect'] as const) {
+            directory.statuses.set({ coros: { state } });
+            fixture.detectChanges();
+            const receipt = root.querySelector('app-connection-history-status');
+            expect(receipt.retryDisabled).toBe(true);
+            expect(receipt.disabled).toBe(false);
+            expect(root.querySelector('app-history-import-form')).toBeNull();
+        }
+
+        directory.statuses.set({ coros: { state: 'connected' } });
+        fixture.detectChanges();
+        expect(root.querySelector('app-connection-history-status').retryDisabled).toBe(false);
+        expect(root.querySelector('app-history-import-form')).toBeTruthy();
+        expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
     });
 
     it('keeps a completed disconnect disconnected while its old account projection is still visible', async () => {
@@ -675,6 +803,131 @@ describe('ServicesCorosComponent', () => {
         }
     });
 
+    async function openDirectoryAccount() {
+        const metadata = new Subject<AppUserServiceMetaInterface>();
+        mockUserService.getUserMetaForService.mockReturnValue(metadata);
+        const status = vi.fn();
+        component.directoryStatusChange.subscribe(status);
+        component.inPanel = true;
+        component.user = new User('user-1');
+        await component.ngOnChanges();
+        const account = { connectionState: 'connected' as const, connectionAccounts: [{ providerUserId: 'coros-user' }] };
+        metadata.next(account);
+        await Promise.resolve();
+
+        return { status, metadata, account };
+    }
+
+    it('keeps the directory checking throughout the stale interval until COROS confirms the binding', async () => {
+        vi.useFakeTimers();
+
+        try {
+            mockUserService.checkCurrentUserCOROSBindingState
+                .mockResolvedValueOnce({ status: 'stale', bound: null, retryAt: Date.now() + 15_000 })
+                .mockResolvedValueOnce({ status: 'bound', bound: true });
+            const { status, metadata, account } = await openDirectoryAccount();
+            expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+
+            await vi.advanceTimersByTimeAsync(14_999);
+            metadata.next({ ...account, providerUserId: 'coros-user' });
+            fixture.detectChanges();
+            expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+            expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+            expect(fixture.nativeElement.querySelector('.service-connection-status__state').textContent).toContain('Checking');
+            expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(1);
+            expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(2);
+            expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps COROS unavailable after a second stale result until a manual retry succeeds', async () => {
+        vi.useFakeTimers();
+
+        try {
+            mockUserService.checkCurrentUserCOROSBindingState
+                .mockResolvedValueOnce({ status: 'stale', bound: null, retryAt: Date.now() + 15_000 })
+                .mockResolvedValueOnce({ status: 'stale', bound: null, retryAt: Date.now() + 30_000 })
+                .mockResolvedValueOnce({ status: 'bound', bound: true });
+            const { status, metadata, account } = await openDirectoryAccount();
+            await vi.advanceTimersByTimeAsync(15_000);
+            expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
+            metadata.next({ ...account, providerUserId: 'coros-user' });
+            fixture.detectChanges();
+            const retry = fixture.nativeElement.querySelector('.coros-binding-check--error button');
+            expect(retry.disabled).toBe(true);
+            expect(fixture.nativeElement.querySelector('.service-connection-status__state').textContent).toContain('unavailable');
+
+            await vi.advanceTimersByTimeAsync(15_000);
+            fixture.detectChanges();
+            expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(2);
+            expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
+            expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+            expect(retry.disabled).toBe(false);
+            retry.click();
+            expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+            await Promise.resolve();
+            expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps the first unbound result across old account snapshots until the generation changes', async () => {
+        mockUserService.checkCurrentUserCOROSBindingState.mockResolvedValueOnce({ status: 'unbound', bound: false });
+        const { status, metadata, account } = await openDirectoryAccount();
+        metadata.next({ ...account, providerUserId: 'coros-user' });
+        fixture.detectChanges();
+
+        expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+        expect(status).toHaveBeenLastCalledWith({ state: 'reconnect' });
+        expect(fixture.nativeElement.querySelector('.service-connection-status__state').textContent).toContain('Reconnect required');
+        expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+
+        metadata.next({ ...account, connectionStateGeneration: 'next' });
+        expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+        await Promise.resolve();
+        expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' });
+    });
+
+    it('does not publish a connected account between an unbound retry and the reconnect metadata', async () => {
+        vi.useFakeTimers();
+
+        try {
+            mockUserService.checkCurrentUserCOROSBindingState
+                .mockResolvedValueOnce({ status: 'stale', bound: null })
+                .mockResolvedValueOnce({ status: 'unbound', bound: false });
+            const { status, metadata, account } = await openDirectoryAccount();
+            await vi.advanceTimersByTimeAsync(15_000);
+            expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(2);
+            expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+
+            metadata.next({ ...account, connectionState: 'reconnect_required' });
+            expect(status).toHaveBeenLastCalledWith({ state: 'reconnect' });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps the directory unverified across metadata changes until a binding retry succeeds', async () => {
+        mockUserService.checkCurrentUserCOROSBindingState.mockRejectedValueOnce(new Error('temporarily unavailable'));
+        const { status, metadata, account } = await openDirectoryAccount();
+        expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
+
+        metadata.next({ ...account, providerUserId: 'coros-user' });
+        expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
+        expect(status).toHaveBeenLastCalledWith({ state: 'unavailable' });
+        expect(status).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'connected' }));
+
+        component.retryCOROSBindingStateCheck();
+        expect(status).toHaveBeenLastCalledWith({ state: 'checking' });
+        await Promise.resolve();
+        expect(status).toHaveBeenLastCalledWith({ state: 'connected', account: 'coros-user' });
+    });
+
     it('shows a retry action when the binding check is temporarily unavailable', async () => {
         mockUserService.checkCurrentUserCOROSBindingState
             .mockRejectedValueOnce(new Error('temporarily unavailable'))
@@ -998,6 +1251,40 @@ describe('ServicesCorosComponent', () => {
 
             const routeToggle = fixture.nativeElement.querySelector('mat-slide-toggle');
             expect(routeToggle).toBeTruthy();
+        });
+
+        it('allows only opt-out from COROS to Suunto until the account is verified', async () => {
+            const directory = TestBed.inject(ConnectionsDirectoryState);
+            const routeId = ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_SuuntoApp;
+            const route = { enabled: true };
+
+            component.user = Object.assign(new User('user-1'), {
+                settings: { serviceSyncSettings: { activitySyncRoutes: { [routeId]: route } } },
+            });
+            component.inPanel = true;
+            component.showOnlyActiveProviderTool = true;
+            component.activeProviderTool = 'auto-sync';
+            component.hasProAccess = true;
+            component.serviceTokens = [{ providerUserId: 'coros-user' }];
+            component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true });
+            directory.statuses.set({ coros: { state: 'checking' } });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('mat-slide-toggle button').disabled).toBe(false);
+            await component.onCorosToSuuntoRouteToggle(false);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenCalledWith(component.user, { [routeId]: false });
+
+            route.enabled = false;
+            directory.statuses.set({ coros: { state: 'unavailable' } });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('mat-slide-toggle')).toBeNull();
+            await component.onCorosToSuuntoRouteToggle(true);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenCalledOnce();
+
+            directory.statuses.set({ coros: { state: 'connected' } });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('mat-slide-toggle button').disabled).toBe(false);
+            await component.onCorosToSuuntoRouteToggle(true);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenLastCalledWith(component.user, { [routeId]: true });
         });
 
         it('should persist COROS->Suunto route toggle to settings', async () => {

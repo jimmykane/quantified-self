@@ -89,6 +89,21 @@ describe('ServicesWahooComponent', () => {
         expect(component.serviceMeta?.connectionState).toBe('connected');
     });
 
+  it('offers permission renewal for a healthy Wahoo account only on the regular Pro panel', () => {
+    Object.assign(component, { hasProAccess: true, serviceMeta: { connectionState: 'connected' } });
+    expect(component.shouldShowConnectAction).toBe(false);
+    component.inPanel = true;
+    fixture.detectChanges();
+    const action = fixture.nativeElement.querySelector('.connection-history-actions button');
+    expect(action?.textContent).toContain('Reconnect');
+    expect(fixture.nativeElement.textContent).toContain('workout');
+    component.hasProAccess = false;
+    expect(component.shouldShowConnectAction).toBe(false);
+    component.hasProAccess = true;
+    Object.assign(component, { serviceMeta: { connectionState: 'disconnect_pending' } });
+    expect(component.shouldShowConnectAction).toBe(false);
+  });
+
   it('uses safe connection metadata and hides preserved credentials during pending disconnect', () => {
     component.serviceMeta = { connectionState: 'connected' } as any;
     expect(component.isConnectedToService()).toBe(true);

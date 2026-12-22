@@ -1,4 +1,5 @@
-import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
+import { Component, inject, Input, OnChanges, OnDestroy, output } from '@angular/core';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { Subscription, combineLatest, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -25,7 +26,10 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
   @Input() sourceServiceName!: ServiceNames;
   @Input() destinationServiceName!: ServiceNames;
   @Input() sourceConnected = false;
+  @Input() sourceVerified = true;
   @Input() sourceReconnectRequired = false;
+  @Input() inPanel = false;
+  readonly reviewAccount = output<ServiceNames>();
   @Input() showTopDivider = false;
 
   public routeId: ActivitySyncRouteId | null = null;
@@ -34,6 +38,7 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
   public destinationDisconnectPending = false;
   public isSaving = false;
 
+  private readonly directory = inject(ConnectionsDirectoryState, { optional: true });
   private destinationConnectionSubscription: Subscription | null = null;
 
   constructor(
@@ -70,8 +75,24 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
       && this.user?.settings?.serviceSyncSettings?.activitySyncRoutes?.[this.routeId]?.enabled === true;
   }
 
+  get missingActivityExport(): boolean {
+    return this.inPanel && this.sourceServiceName === ServiceNames.GarminAPI
+      && this.directory?.statuses().garmin?.activityExportGranted === false;
+  }
+
+  get corosBlocker() {
+    if (!this.inPanel || this.destinationServiceName !== ServiceNames.COROSAPI) return null;
+
+    const state = this.directory?.statuses().coros?.state ?? 'checking';
+
+    return state === 'connected' ? null : state;
+  }
+
   get canUseRoute(): boolean {
-    return this.sourceConnected
+    return this.sourceVerified
+      && !this.missingActivityExport
+      && !this.corosBlocker
+      && this.sourceConnected
       && !this.sourceReconnectRequired
       && this.destinationConnected
       && !this.destinationReconnectRequired
@@ -84,6 +105,9 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
       this.snackBar.open('Activity sync is not available for this account.', undefined, { duration: 4000 });
       return;
     }
+
+    if (enabled && this.missingActivityExport) return;
+
     if (enabled && !this.canUseRoute) {
       this.snackBar.open(`Connect ${this.sourceName} and ${this.destinationName} before turning on automatic activity sync.`, undefined, { duration: 4500 });
       return;

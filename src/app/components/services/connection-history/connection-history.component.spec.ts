@@ -181,6 +181,32 @@ describe('recent history option', () => {
 describe('recent history status', () => {
   const status = { runId: 'opaque', rangePreset: '30_days' as const, startMs: 1, endMs: 2, updatedAtMs: 3, active: false, canRetry: true,
     steps: [{ id: 'activities', resources: ['activities'], status: 'failed', count: 1 }] };
+
+  it('blocks both retry entry points independently of account recovery until verification', async () => {
+    const fixture = TestBed.createComponent(ConnectionHistoryStatusComponent);
+    const review = vi.fn();
+    fixture.componentInstance.reconnect.subscribe(review);
+    fixture.componentRef.setInput('service', ServiceNames.COROSAPI);
+    fixture.componentRef.setInput('status', status);
+    fixture.componentRef.setInput('connectionState', 'reconnect_required');
+    fixture.componentRef.setInput('retryDisabled', true);
+    fixture.detectChanges();
+    const retry = fixture.nativeElement.querySelector('.history-actions button[mat-stroked-button]');
+    expect(retry.disabled).toBe(true);
+    retry.click();
+    await fixture.componentInstance.retry();
+    expect(users.retryConnectionHistoryImport).not.toHaveBeenCalled();
+    fixture.nativeElement.querySelector('.history-actions button[mat-button]').click();
+    expect(review).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('connectionState', 'connected');
+    fixture.componentRef.setInput('retryDisabled', false);
+    fixture.detectChanges();
+    expect(retry.disabled).toBe(false);
+    await fixture.componentInstance.retry();
+    expect(users.retryConnectionHistoryImport).toHaveBeenCalledOnce();
+  });
+
   it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.WahooAPI])('shows a %s manual selected range and retry controls without implying a connection-time preset', service => {
     const fixture = TestBed.createComponent(ConnectionHistoryStatusComponent);
     fixture.componentRef.setInput('service', service);
