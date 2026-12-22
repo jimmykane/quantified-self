@@ -128,10 +128,69 @@ test('an idle session can list a pending turn before the original execution comp
   assert.deepEqual(result.commands, ['node check-message.cjs']);
   assert.match(readFileSync(join(room.directory, 'resume.cjs'), 'utf8'), /\?\?/);
   const routes = calls.map(call => call.route);
-  assert.deepEqual(routes.slice(0, 8), ['POST /', 'GET /sess_test', 'GET /sess_test/turns', 'GET /sess_test/turns/turn_test',
-    'GET /sess_test', 'GET /sess_test/turns', 'GET /sess_test/turns/turn_test', 'GET /sess_test/items']);
+  assert.deepEqual(routes.slice(0, 9), ['POST /', 'GET /sess_test', 'GET /sess_test/turns', 'GET /sess_test/turns/turn_test',
+    'GET /sess_test', 'GET /sess_test/turns', 'GET /sess_test/turns/turn_test', 'GET /sess_test', 'GET /sess_test/items']);
   assert.equal(routes.filter(route => route === 'POST /').length, 1);
   assert.equal(routes.at(-1), 'DELETE /sess_test');
+});
+
+test('completed turns use refreshed session spend and fallback usage', async () => {
+  for (const useDetail of [false, true]) {
+    let responses;
+    const usage = { input_tokens: 200, input_tokens_details: { cached_tokens: 50 }, output_tokens: 40 };
+
+    const { calls, evaluate } = simulation(null, replies => {
+      responses = replies;
+      replies['GET /sess_test'].spend_control = { limit: 100, consumed: 0 };
+      replies['GET /sess_test'].usage = { input_tokens: 1, output_tokens: 0 };
+      delete replies['GET /sess_test/turns'].data[0].usage;
+      delete replies['GET /sess_test/turns/turn_test'].usage;
+
+      if (useDetail) replies['GET /sess_test/turns'].data[0].status = 'in_progress';
+    }, async () => {}, route => {
+      if (route === 'GET /sess_test/turns' + (useDetail ? '/turn_test' : '')) {
+        responses['GET /sess_test'] = { ...responses['GET /sess_test'], usage, spend_control: { limit: 100, consumed: 4 } };
+      }
+    });
+
+    const result = await evaluate('test');
+    assert.equal(result.metrics.recordedCents, 4);
+    assert.deepEqual(result.metrics.tokens, { input: 200, cached: 50, output: 40 });
+    const routes = calls.map(call => call.route);
+    assert.equal(routes.filter(route => route === 'POST /').length, 1);
+    assert.equal(routes[routes.indexOf('GET /sess_test/items') - 1], 'GET /sess_test');
+    assert.equal(routes.at(-1), 'DELETE /sess_test');
+  }
+});
+
+test('a failed or invalid final session refresh prevents grading and preserves cleanup', async t => {
+  const room = workspace(t);
+  const duration = 6 * 60_000;
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+
+  for (const change of ['http', 'timeout', { id: 'other' }, { status: 'failed' }, { status: 'in_progress' },
+    { agent: { model: 'other' } }, { spend_control: { limit: 200, consumed: 4 } }, { environment: { type: 'none' } }]) {
+    now = 0;
+    let responses;
+    let reads = 0;
+
+    const { calls, evaluate } = simulation(room, replies => {
+      responses = replies;
+      replies['GET /sess_test/turns'].data[0].status = 'in_progress';
+    }, async () => {}, route => {
+      if (route !== 'GET /sess_test' || ++reads !== 2) return;
+
+      if (change === 'http') responses[route] = Response.json({}, { status: 500 });
+      else if (change === 'timeout') now = duration;
+      else responses[route] = { ...responses[route], ...change };
+    });
+
+    await assert.rejects(evaluate('test', room), AgentsError);
+    assert.equal(calls.some(call => call.route.endsWith('/items') || call.route.includes('/artifacts')), false);
+    assert.equal(calls.filter(call => call.route === 'POST /').length, 1);
+    assert.equal(calls.at(-1).route, 'DELETE /sess_test');
+  }
 });
 
 test('a pending turn cannot be replaced, delegated or scored after failure', async () => {
@@ -217,14 +276,14 @@ test('polling limits requests and delays to the remaining time but allows comple
     waits.push(milliseconds);
     now += milliseconds;
   }, route => {
-    if (route === 'GET /sess_test') now = duration - 1000;
+    if (route === 'GET /sess_test' && now < duration - 1000) now = duration - 1000;
 
     if (route === 'GET /sess_test/turns/turn_test') now = duration - 1;
   });
 
   const result = await evaluate('test');
   assert.match(result.answer, /I ran node/);
-  assert.deepEqual(timeouts.slice(0, 5), [45_000, 45_000, 1_000, 1_000, 45_000]);
+  assert.deepEqual(timeouts.slice(0, 6), [45_000, 45_000, 1_000, 1_000, 1, 45_000]);
   assert.deepEqual(waits, [3000]);
   assert.equal(calls.at(-1).route, 'DELETE /sess_test');
 

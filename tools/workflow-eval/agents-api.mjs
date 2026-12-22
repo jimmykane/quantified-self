@@ -166,17 +166,21 @@ export function agentsClient(key, runId, { send = fetch, wait = delay } = {}) {
         }
       }
 
+      function validateSession(session) {
+        requireValue(session?.id === created.id && session.agent?.model === hostedModel
+          && session.spend_control?.limit === sessionCents && session.environment?.type === body.environment.type
+          && (!workspace || (session.environment.network?.access === 'disabled' && session.environment.container_size === 'small')),
+          'Agents API configuration mismatch');
+        requireValue(['in_progress', 'idle'].includes(session.status), 'Agents API session failed, blocked or over budget');
+      }
+
       let session = created;
       let turn;
       let turnId;
 
       for (;;) {
         remainingTime();
-        requireValue(session.id === created.id && session.agent?.model === hostedModel
-          && session.spend_control?.limit === sessionCents && session.environment?.type === body.environment.type
-          && (!workspace || (session.environment.network?.access === 'disabled' && session.environment.container_size === 'small')),
-          'Agents API configuration mismatch');
-        requireValue(['in_progress', 'idle'].includes(session.status), 'Agents API session failed, blocked or over budget');
+        validateSession(session);
 
         if (session.status === 'idle') {
           const turns = await list(poll, path + '/turns');
@@ -198,6 +202,10 @@ export function agentsClient(key, runId, { send = fetch, wait = delay } = {}) {
         session = await poll(path);
       }
 
+      // The completed turn can be newer than the idle snapshot used for polling.
+      session = await poll(path);
+      validateSession(session);
+      requireValue(session.status === 'idle', 'Agents API session did not remain idle');
       remainingTime();
       const items = (await list(request, path + '/items')).filter(item => item.turn_id === turnId);
       const messages = items.filter(item => item.type === 'message' && item.role === 'assistant' && item.status === 'completed');
