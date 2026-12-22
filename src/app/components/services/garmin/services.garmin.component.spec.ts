@@ -1412,7 +1412,7 @@ describe('ServicesGarminComponent', () => {
         it('should show route toggle when Garmin and Suunto are connected', async () => {
             component.hasProAccess = true;
             component.user = { uid: ACTIVITY_SYNC_ALLOWLISTED_UID, settings: {} } as any;
-            mockUserService.getUserMetaForService.mockReturnValueOnce(of({ connectionAccounts: [{ providerUserId: 'garmin-user', permissions: [] }] }));
+            mockUserService.getUserMetaForService.mockReturnValueOnce(of({ connectionAccounts: [{ providerUserId: 'garmin-user', permissions: ['ACTIVITY_EXPORT'] }] }));
             mockUserService.watchSuuntoServiceConnectionView.mockReturnValueOnce(of(buildSuuntoServiceConnectionViewModel({
                 hasToken: true,
                 serviceMeta: null,
@@ -1428,7 +1428,7 @@ describe('ServicesGarminComponent', () => {
         it('should persist Garmin->Suunto route toggle to settings', async () => {
             component.hasProAccess = true;
             component.user = { uid: ACTIVITY_SYNC_ALLOWLISTED_UID, settings: {} } as any;
-            component.serviceTokens = [{ accessToken: 'garmin-token', userID: 'garmin-user', permissions: [] }] as any;
+            component.serviceTokens = [{ providerUserId: 'garmin-user', permissions: ['ACTIVITY_EXPORT'] }];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
 
             await component.onGarminToSuuntoRouteToggle(true);
@@ -1440,6 +1440,41 @@ describe('ServicesGarminComponent', () => {
                 ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp,
                 true
             );
+        });
+
+        it.each([
+            { permissions: undefined, denied: false },
+            { permissions: ['ACTIVITY_EXPORT'], denied: false },
+            { permissions: [], denied: true },
+        ])('allows Garmin to Suunto opt-in unless Activity Export is known denied (%j)', async ({ permissions, denied }) => {
+            component.hasProAccess = true;
+            component.inPanel = true;
+            component.user = new User(ACTIVITY_SYNC_ALLOWLISTED_UID);
+            component.serviceTokens = [{ providerUserId: 'garmin-user', permissions }];
+            component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
+            fixture.detectChanges();
+            expect(!!fixture.nativeElement.querySelector('mat-slide-toggle')).toBe(!denied);
+            await component.onGarminToSuuntoRouteToggle(true);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenCalledTimes(denied ? 0 : 1);
+            expect(mockAnalyticsService.logActivitySyncRouteToggle).toHaveBeenCalledTimes(denied ? 0 : 1);
+        });
+
+        it('keeps the existing Garmin to Suunto opt-out available after permission loss', async () => {
+            component.hasProAccess = true;
+            component.inPanel = true;
+            component.user = new User(ACTIVITY_SYNC_ALLOWLISTED_UID);
+            component.user.settings = { serviceSyncSettings: { activitySyncRoutes: {
+                [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: { enabled: true },
+            } } };
+            component.serviceTokens = [{ providerUserId: 'garmin-user', permissions: [] }];
+            component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('mat-slide-toggle')).toBeTruthy();
+            expect(fixture.nativeElement.textContent).toContain('Activity Export');
+            await component.onGarminToSuuntoRouteToggle(false);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenCalledExactlyOnceWith(component.user, {
+                [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: false,
+            });
         });
 
         it('should require both connections when enabling Garmin->Suunto route', async () => {

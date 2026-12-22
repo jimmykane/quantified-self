@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { waitFor } from './angular-browser-test.mjs';
 
 // A scripted click can reverse the drawer before Chrome starts its opening transition.
 function waitForPanelOpen(awaitUi) {
@@ -15,15 +16,22 @@ async function closePanel(awaitUi, click) {
   await waitForPanelClose(awaitUi);
 }
 
-export async function checkStarterDirectory({ send, url, awaitUi, visibleText, click, evaluate }) {
+export async function checkStarterDirectory({ db, uid, send, url, awaitUi, visibleText, click, evaluate }) {
+  const calls = db.doc('demoCorosCheckCalls/' + uid);
+  await db.doc('users/' + uid + '/meta/COROS API').set({
+    connectionState: 'connected', connectionAccounts: [{ providerUserId: 'starter-retained-coros' }],
+  });
   await send('Page.navigate', { url: new URL('services', url).href });
+  await awaitUi(visibleText('app-connections-directory article[aria-label="COROS"] .account', 'Status unavailable'), 'retained COROS connection on Starter');
   await awaitUi(visibleText('app-connections-directory', '0 of 4 connected'), 'Starter directory');
+  assert.equal((await calls.get()).get('calls') ?? 0, 0, 'Starter does not verify a saved COROS connection');
   assert.equal(await evaluate('!!document.querySelector("app-mcp-connections, .connection-panel.mat-drawer-opened")'), false);
   await click('app-connections-directory a[aria-label="Explore Pro Garmin"]', 'review Garmin on Starter');
   await awaitUi(visibleText('.connection-panel .membership-offer', 'Keep using Starter'), 'Starter offer without checkout');
   await closePanel(awaitUi, click);
   await click('app-connections-directory a[aria-label="Manage MCP permissions"]', 'free MCP on Starter');
   await awaitUi(visibleText('app-mcp-connections', 'No MCP clients are connected'), 'Starter MCP access', 30000);
+  assert.equal((await calls.get()).get('calls') ?? 0, 0, 'Starter MCP does not verify COROS');
   console.log('Verified the Starter directory, provider offer and free MCP access.');
 }
 
@@ -415,6 +423,19 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await click(tools + 'button[data-tool="auto-sync"]', 'manage Garmin sending');
   await checkPanelPage('Automatic sending');
 
+  const garminSuuntoSetting = 'serviceSyncSettings.activitySyncRoutes.GarminAPI_to_SuuntoApp.enabled';
+  const garminSuuntoToggle = tools + '.provider-tool-panel:not([hidden]) mat-slide-toggle button';
+  await click(tools + 'mat-button-toggle[value="suunto"] button', 'review Garmin to Suunto');
+  await garminMeta.update({ connectionAccounts: [withoutActivity] });
+  await awaitUi(visibleText(tools + '.qs-warning-box', 'Allow Activity Export'), 'Garmin to Suunto permission guidance');
+  await click(garminSuuntoToggle + '[aria-checked="true"]', 'turn off Garmin to Suunto after permission loss');
+  await awaitUi('!document.querySelector("' + garminSuuntoToggle + '")', 'cannot re-enable while access is denied');
+  await waitFor(async () => (await settings.get()).get(garminSuuntoSetting) === false, 'persisted Garmin to Suunto opt-out');
+  await garminMeta.update({ connectionAccounts: [account] });
+  await click(garminSuuntoToggle + '[aria-checked="false"]', 'turn on Garmin to Suunto after restoring access');
+  await awaitUi(`!!document.querySelector(${JSON.stringify(garminSuuntoToggle + '[aria-checked="true"]')})`, 'automatic sending restored');
+  await waitFor(async () => (await settings.get()).get(garminSuuntoSetting) === true, 'persisted Garmin to Suunto opt-in');
+
   for (const destination of ['wahoo', 'coros']) {
     await click(tools + 'mat-button-toggle[value="' + destination + '"] button', 'review Garmin to ' + destination);
     await garminMeta.update({ connectionAccounts: [withoutActivity] });
@@ -456,6 +477,17 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
 
     await closeTool();
   }
+
+  await awaitUi(visibleText(row('COROS') + ' .account', 'Connected'), 'COROS verified on Connections');
+  const calls = db.doc('demoCorosCheckCalls/' + uid);
+  const beforeMcp = (await calls.get()).get('calls');
+  await send('Page.navigate', {url: new URL('services?serviceName=mcp', url).href});
+  await awaitUi(visibleText('app-mcp-connections', 'No MCP clients are connected'), 'direct MCP link', 30000);
+  await awaitUi(visibleText(row('COROS') + ' .account', 'Status unavailable'), 'COROS verification paused on direct MCP link');
+  assert.equal((await calls.get()).get('calls'), beforeMcp, 'direct MCP does not request COROS verification');
+  await closePanel(awaitUi, click);
+  await awaitUi(visibleText(row('COROS') + ' .account', 'Connected'), 'verification resumes on returning to Connections');
+  assert.equal((await calls.get()).get('calls'), beforeMcp + 1);
 
   await wahoo.set({ connectionState: null, connectionAccounts: [] });
   await coros.set({ connectionState: null, connectionAccounts: [] });

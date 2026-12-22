@@ -91,7 +91,11 @@
       <mat-spinner diameter="18"></mat-spinner>
       <span>Checking the COROS connection…</span>
     </div>
-    } @else if ((corosBindingStateCheckError || checkState === 'unavailable') && isConnectedToService() && !isReconnectRequired && !isDisconnectPending) {
+    } @else if (!hasProAccess && checkState === 'unavailable' && isConnectedToService()) {
+    <app-status-info type="info" title="COROS verification paused">
+      Verification of the saved COROS connection resumes with Pro.
+    </app-status-info>
+    } @else if (canVerifyCOROSBinding && (corosBindingStateCheckError || checkState === 'unavailable') && isConnectedToService() && !isReconnectRequired && !isDisconnectPending) {
     <div class="coros-binding-check coros-binding-check--error" role="status">
       <mat-icon>cloud_off</mat-icon>
       <span>Could not verify the COROS connection.</span>

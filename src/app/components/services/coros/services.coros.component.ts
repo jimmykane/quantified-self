@@ -51,6 +51,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   public corosBindingStateCheckError = false;
   public isCOROSBindingStateRetryDisabled = false;
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
+  @Input() allowBindingVerification = true;
 
   private suuntoConnectionSubscription: Subscription | null = null;
   private readonly directory = inject(ConnectionsDirectoryState, { optional: true });
@@ -92,6 +93,21 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   }
 
   override async ngOnChanges(changes?: SimpleChanges) {
+    // Switching between the directory and MCP must not restart OAuth or the account subscription.
+    if (changes?.allowBindingVerification && Object.keys(changes).length === 1) {
+      this.onServiceDataChanged();
+      this.emitDirectoryStatus();
+
+      return;
+    }
+
+    // Invalidate any pending result and retry timer as soon as access changes.
+    if (!this.canVerifyCOROSBinding) {
+      void this.checkCOROSBindingStateIfEligible();
+
+      if (!changes?.user) this.emitDirectoryStatus();
+    }
+
     const destination = this.initialActivitySyncDestination;
 
     if ((!this.inPanel || changes?.initialActivitySyncDestination) && destination) {
@@ -113,6 +129,10 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     this.suuntoConnectionSubscription = null;
   }
 
+  get canVerifyCOROSBinding(): boolean {
+    return this.hasProAccess && this.allowBindingVerification;
+  }
+
   // A metadata refresh for the same account does not verify its COROS binding.
   protected override get directoryCheckState(): 'checking' | 'unavailable' | 'reconnect' | null {
     if (this.inPanel && this.showConnectionSummary && (this.isConnecting || this.hasPendingAuthorization)) return 'checking';
@@ -125,7 +145,9 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     if (this.corosBindingStateCheckError || this.corosBindingStateAutomaticStaleRetryKey !== null) return 'unavailable';
 
     if (this.inPanel && this.showConnectionSummary && this.isConnectedToService()
-      && (!this.verifiedCOROSConnectionKey || this.verifiedCOROSConnectionKey !== this.getCOROSConnectionKey())) return 'checking';
+      && (!this.verifiedCOROSConnectionKey || this.verifiedCOROSConnectionKey !== this.getCOROSConnectionKey())) {
+      return this.canVerifyCOROSBinding ? 'checking' : 'unavailable';
+    }
 
     return null;
   }
@@ -282,6 +304,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     const connectionKey = this.getCOROSConnectionKey();
 
     const isEligible = this.showConnectionSummary
+      && this.canVerifyCOROSBinding
       && connectionKey !== null
       && this.hasStoredCOROSConnection
       && !this.hasPendingAuthorization

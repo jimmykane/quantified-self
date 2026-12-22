@@ -187,6 +187,7 @@
               <app-services-coros #corosAccount
                 [user]="user"
                 [hasProAccess]="hasProAccess"
+                [allowBindingVerification]="!panelOpen || activeSection !== 'mcp'"
                 [proOffer]="proOffer()"
                 [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('coros', $event)"

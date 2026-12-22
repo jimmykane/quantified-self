@@ -197,6 +197,10 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
     return this.hasTokenWithPermissions(['ACTIVITY_EXPORT']);
   }
 
+  get missingActivityExport(): boolean {
+    return this.hasPermissionsLoaded && !this.hasGarminActivityExportPermission;
+  }
+
   get permissionReviewNotice(): string | null {
     if (!this.permissionReview || this.isLoading || !this.isConnectedToService()) return null;
 
@@ -370,6 +374,8 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
       this.snackBar.open('Connect Garmin and Suunto before turning on automatic activity sync.', undefined, { duration: 4000 });
       return;
     }
+
+    if (enabled && this.missingActivityExport) return;
 
     this.isSavingSyncRoute = true;
     try {

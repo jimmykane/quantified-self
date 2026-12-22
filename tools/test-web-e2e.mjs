@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkStarterDirectory } from './test-web-connections.mjs';
+import { deleteApp, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { checkAnalyzeJourney, runAnalyzeJourneys } from './test-web-onboarding.mjs';
 import { waitFor, withBuiltAngularApp } from './angular-browser-test.mjs';
 import { buildDemoGpx, createDemoAccount, demoAddress, demoConfig, demoIdToken, demoProject,
@@ -138,7 +140,7 @@ export function removeExpectedLoginLog(errors) {
   if (expectedRejection !== -1) errors.splice(expectedRejection, 1);
 }
 
-async function runBrowser(directory, account, fixture, signal, onboarding) {
+async function runBrowser(directory, account, fixture, signal, onboarding, starterDb) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
   return withBuiltAngularApp(join(directory, 'web/browser'), origins, async ({ evaluate, send, url, version, errors }) => {
@@ -261,7 +263,7 @@ async function runBrowser(directory, account, fixture, signal, onboarding) {
       const beforeReload = await evaluate('performance.timeOrigin');
       await send('Page.reload', { ignoreCache: true });
       await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${savedTag})`, 'the saved tag after a full page reload');
-      await checkStarterDirectory({ send, url, awaitUi, visibleText, click, evaluate });
+      await checkStarterDirectory({ db: starterDb, uid: account.userId, send, url, awaitUi, visibleText, click, evaluate });
       assert.deepEqual(errors, [], 'Browser errors');
     } catch (error) {
       if (errors.length) console.error('Browser errors\n' + errors.map(({ source, message }) => source + ' ' + message).join('\n'));
@@ -279,7 +281,14 @@ async function insideEmulators(signal) {
   await writeFile(fixture, buildDemoGpx(), { mode: 0o600 });
   const started = Date.now();
   await runAnalyzeJourneys((user, scenario) => runBrowser(directory, user, fixture, signal, scenario));
-  await runBrowser(directory, account, fixture, signal);
+  const starterApp = initializeApp({ projectId: demoProject }, 'starter-connections-demo');
+
+  try {
+    await runBrowser(directory, account, fixture, signal, undefined, getFirestore(starterApp));
+  } finally {
+    await deleteApp(starterApp);
+  }
+
   logTime('Browser journey', started);
   console.log('Verified rejected sign-in, dashboard and Health HRV stability, GPX upload, Activity Details, and tag persistence.');
 }

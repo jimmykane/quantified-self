@@ -17,7 +17,7 @@ import { AppFileService } from '../../services/app.file.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppWindowService } from '../../services/app.window.service';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
-import { Component, CUSTOM_ELEMENTS_SCHEMA, getDebugNode, signal, type DebugElement } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, getDebugNode, Input, signal, type DebugElement } from '@angular/core';
 import { ServiceNames, User } from '@sports-alliance/sports-lib';
 import { MaterialModule } from '../../modules/material.module';
 import { By } from '@angular/platform-browser';
@@ -35,6 +35,7 @@ import { buildHistoryImportItems, type HistoryImportProgressItem } from '../../h
 
 @Component({ selector: 'app-services-coros', template: '', standalone: true })
 class CorosStatusStub {
+    @Input() allowBindingVerification = true;
     corosBindingStateCheckError = false;
 }
 
@@ -989,6 +990,26 @@ describe('ServicesComponent', () => {
         expect(fixture.nativeElement.querySelector('.service-detail[aria-label="coros" i]').hidden).toBe(false);
         expect(servicePanels[0].querySelector('.management-tools')).toBe(garminOverview);
         expect(servicePanels[2].querySelector('.management-tools')).toBe(corosOverview);
+    });
+
+    it('pauses verification on a direct MCP link and resumes on Connections with the same COROS owner', () => {
+        const params = new BehaviorSubject(convertToParamMap({ serviceName: 'mcp' }));
+        mockActivatedRoute.queryParamMap = params;
+        mockActivatedRoute.snapshot.data = { userData: { user: { uid: 'owner', stripeRole: 'pro' }, isPro: true } };
+        fixture.detectChanges();
+        const owner = fixture.debugElement.query(By.directive(CorosStatusStub)).componentInstance;
+        expect(component.panelOpen).toBe(true);
+        expect(owner.allowBindingVerification).toBe(false);
+
+        params.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(component.panelOpen).toBe(false);
+        expect(fixture.debugElement.query(By.directive(CorosStatusStub)).componentInstance).toBe(owner);
+        expect(owner.allowBindingVerification).toBe(true);
+
+        params.next(convertToParamMap({ serviceName: 'mcp' }));
+        fixture.detectChanges();
+        expect(owner.allowBindingVerification).toBe(false);
     });
 
     it('opens the default provider only when requested and keeps its owner across directory navigation', () => {

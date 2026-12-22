@@ -378,12 +378,14 @@
           Connect Garmin and Suunto before syncing activities.
         </app-status-info>
         } @else {
+        @if (!missingActivityExport || isGarminToSuuntoRouteEnabled) {
         <mat-slide-toggle [checked]="isGarminToSuuntoRouteEnabled" [disabled]="isSavingSyncRoute"
           (change)="onGarminToSuuntoRouteToggle($event.checked)">
           Automatically send new Garmin activities to Suunto
         </mat-slide-toggle>
+        }
 
-        @if (missingPermissions.includes('ACTIVITY_EXPORT')) {
+        @if (missingActivityExport) {
         <div class="qs-warning-box">
           <mat-icon>warning</mat-icon>
           <div class="qs-warning-content">
