@@ -273,17 +273,37 @@ the reporter change does not filter tests or alter their timeouts. `npm run test
 
 ## Agent Stop hook
 
-[Codex](../.codex/hooks.json) and [Claude Code](../.claude/settings.json) invoke the same
-[local verification script](../tools/agent-stop-check.mjs) when an agent tries to finish. Use the normal
-Node 22 setup and installed dependencies. For Codex, review and trust the project hook in `/hooks` before
-its first run. Claude Code uses the project settings when the checkout is trusted.
+[Codex](../.codex/hooks.json) and [Claude Code](../.claude/settings.json) register the session's
+checkout at `SessionStart` and invoke the same [local hook dispatcher](../tools/agent-stop-hook.mjs)
+when an agent tries to finish. Use the normal Node 22 setup and installed dependencies. For Codex,
+review and trust both project hooks in `/hooks` before their first run. Claude Code uses the project
+settings when the checkout is trusted.
 
-The script compares the worktree and index against the merge base with `origin/develop` and includes
-untracked, non-ignored files. This covers work committed on a feature branch before the agent finishes.
+Start a chat in its dedicated worktree when possible. The registered checkout includes its Git
+worktree identity and branch (or detached starting commit, allowing new descendant commits).
+When a task intentionally creates or switches to another checkout, register it before editing. Set
+`qs_task_worktree` to the absolute target worktree path and `qs_hook_session` to the ID supplied in
+the session-start message. Run this from a QS checkout containing the dispatcher:
+
+```bash
+node tools/agent-stop-hook.mjs --bind-worktree "$qs_task_worktree" --session-id "$qs_hook_session"
+```
+
+Codex can omit `--session-id` when `CODEX_SESSION_ID` is available. Register only the checkout owned
+by the current task. Bindings are local, repository-specific and session-specific in the private system
+temporary directory. An existing session without a registration must explicitly register its checkout.
+If the registered worktree is missing, replaced, or has changed branch without registration, Stop
+reports an unresolved ownership diagnostic once. It does not run another session's checks or claim
+verification passed. Worktrees from a different Git repository cannot be registered.
+
+The dispatcher runs the [local verification script](../tools/agent-stop-check.mjs) in the registered
+checkout and rechecks ownership on completion. The script compares the worktree and index against
+the merge base with `origin/develop` and includes untracked, non-ignored files. This covers work
+committed on a feature branch before the agent finishes.
 It prefers matching specs, then the closest applicable test directory. Shared source uses Vitest
 related-test discovery in both runtimes. Type checks, anti-slop, contract, Rules, emulator and tooling checks
 are selected by the affected paths. Runner or dependency changes can require a wider suite. Clean checkouts and changes with no mapped checks return immediately.
-An existing unverified branch diff can trigger checks even in a read-only turn. Successful results are cached for
+An existing unverified diff in the registered checkout can trigger checks even in a read-only turn. Successful results are cached for
 identical changed inputs in the same agent session under the worktree's ignored `tmp/` directory. If inputs
 change while checks are running, the next pass verifies the updated snapshot. An unavailable cache allows
 the checks to run and limits an unresolved failure to a bounded retry.
