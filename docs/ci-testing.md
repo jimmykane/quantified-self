@@ -28,6 +28,10 @@ The Android demo workflow builds the PR APK and checks Firebase emulator flows. 
 [signed APK smoke test](android-development.md#verify-the-signed-apk-before-distribution) runs on a physical
 phone before distributing a signed build.
 
+`npm run test:rules` stages the repository's Firestore and Storage rules in a temporary demo configuration and selects
+available loopback ports for both emulators, the hub, and logging. The runner supplies the selected Firestore and Storage
+ports to the full Rules suite, so running local emulators can stay available during verification.
+
 Keep suite jobs independent except for their shared scheduling plans when adding CI checks. Add any new mandatory job to the final gate and its executable
 failure tests. Do not put frontend or Rules tests back after the Functions suite, or raise per-runner worker limits
 to obtain parallelism. Node setup caches npm downloads using the applicable lockfiles; each runner still uses `npm ci`.

@@ -10,6 +10,7 @@ import { load } from 'js-yaml';
 import { androidArtifactDirectory, androidBuildDirectory } from './android/android-device.mjs';
 import { fixtureVersion } from './model-eval/cases.cjs';
 import { evaluationDigest, fixtureDigest } from './model-eval/report.cjs';
+import { stageRulesConfig, rulesTestArgs } from './test-rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflow = file => load(readFileSync(resolve(root, '.github/workflows', file), 'utf8'));
@@ -342,9 +343,14 @@ test('Firebase CI consumers install the shared pin instead of an unversioned CLI
   assert.equal(scripts.firebase, 'node tools/firebase-cli.mjs');
   assert.equal(scripts['firebase:tools'], 'node tools/firebase-cli.mjs --install');
   assert.equal(scripts['pretest:functions-emulators'], 'npm run firebase -- --version');
-  for (const name of ['firebase-hosting-beta', 'firebase-hosting-production', 'test:rules', 'test:training-delivery', 'test:disconnect']) {
+
+  for (const name of ['firebase-hosting-beta', 'firebase-hosting-production', 'test:training-delivery', 'test:disconnect']) {
     assert.match(scripts[name], /^npm run firebase -- /, name);
   }
+
+  assert.equal(scripts['test:rules'], 'node tools/test-rules.mjs');
+  assert.deepEqual(rulesTestArgs('demo-config.json'), ['run', 'firebase', '--', 'emulators:exec', '--project', 'demo-test',
+    '--config', 'demo-config.json', '--only', 'firestore,storage', 'npx vitest run --config vitest.rules.config.ts']);
   const functionsScripts = JSON.parse(readFileSync(resolve(root, 'functions/package.json'), 'utf8')).scripts;
   for (const name of ['deploy', 'logs']) {
     assert.match(functionsScripts[name], /node \.\.\/tools\/firebase-cli\.mjs /, name);
@@ -352,6 +358,27 @@ test('Firebase CI consumers install the shared pin instead of an unversioned CLI
   }
   for (const name of ['serve', 'shell']) assert.match(functionsScripts[name], /node \.\.\/tools\/local-functions\.mjs /);
   assert.ok(shared.jobs.unit_tests.steps.some(step => step.run === 'npm run test:local-secrets'));
+});
+
+test('rules verification stages the configured rules and uses isolated loopback emulator ports', t => {
+  const directory = mkdtempSync(resolve(tmpdir(), 'qs-rules-config-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const ports = { firestore: 38081, storage: 39199, hub: 34450, logging: 34550 };
+  const staged = JSON.parse(readFileSync(stageRulesConfig(directory, ports), 'utf8'));
+  const release = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8'));
+
+  assert.deepEqual(staged.firestore, release.firestore);
+  assert.equal(staged.storage.rules, release.storage.find(site => site.target === 'production').rules);
+
+  for (const file of [staged.firestore.rules, staged.firestore.indexes, staged.storage.rules]) {
+    assert.deepEqual(readFileSync(resolve(directory, file)), readFileSync(resolve(root, file)));
+  }
+
+  assert.deepEqual(staged.emulators, {
+    firestore: { host: '127.0.0.1', port: ports.firestore }, storage: { host: '127.0.0.1', port: ports.storage },
+    hub: { host: '127.0.0.1', port: ports.hub }, logging: { host: '127.0.0.1', port: ports.logging },
+    ui: { enabled: false }, singleProjectMode: false,
+  });
 });
 
 test('every check job uses the declared Functions Node runtime', () => {
