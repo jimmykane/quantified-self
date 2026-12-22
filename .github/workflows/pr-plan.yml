@@ -10,4 +10,4 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     steps:
-      - uses: jimmykane/engineering-workflows/scripts/check-pr-plan@fa56caedea3ed8d04e5d4bbd63d91761e4bf7b14 # v0.8.2
+      - uses: jimmykane/engineering-workflows/scripts/check-pr-plan@38e919db3f86ff0645a38f426c8c2cf0a2ee5035 # v0.8.3
