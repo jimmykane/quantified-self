@@ -87,6 +87,13 @@ async function list(request, path) {
   return page.data;
 }
 
+function completed(turn, sessionId, turnId) {
+  requireValue(turn?.id === turnId && turn.session_id === sessionId && turn.subagent_id === null
+    && turn.error == null && ['queued', 'in_progress', 'completed'].includes(turn.status), 'Incomplete Agents API turn');
+
+  return turn.status === 'completed';
+}
+
 async function collectFiles(request, path, session, turn, workspace) {
   const artifacts = await list(request, path + '/artifacts');
   const files = Object.keys(workspace.initial);
@@ -143,6 +150,7 @@ export function agentsClient(key, runId, { send = fetch, wait = delay } = {}) {
       const deadline = Date.now() + 6 * 60_000;
       let session = created;
       let turn;
+      let turnId;
 
       for (;;) {
         requireValue(session.id === created.id && session.agent?.model === hostedModel
@@ -154,11 +162,16 @@ export function agentsClient(key, runId, { send = fetch, wait = delay } = {}) {
         if (session.status === 'idle') {
           const turns = await list(request, path + '/turns');
           requireValue(turns.length <= 1, 'Unexpected extra agent turn');
-          [turn] = turns;
 
-          if (turn) {
-            requireValue(turn.session_id === created.id && turn.subagent_id === null && turn.status === 'completed', 'Incomplete Agents API turn');
-            break;
+          if (turns.length) {
+            [turn] = turns;
+            turnId ??= identifier(turn?.id);
+
+            if (completed(turn, created.id, turnId)) break;
+            // An idle session can still list a pending turn. Recheck that turn without starting another.
+            turn = await request(path + '/turns/' + turnId);
+
+            if (completed(turn, created.id, turnId)) break;
           }
         }
 
@@ -167,7 +180,7 @@ export function agentsClient(key, runId, { send = fetch, wait = delay } = {}) {
         session = await request(path);
       }
 
-      const items = (await list(request, path + '/items')).filter(item => item.turn_id === identifier(turn.id));
+      const items = (await list(request, path + '/items')).filter(item => item.turn_id === turnId);
       const messages = items.filter(item => item.type === 'message' && item.role === 'assistant' && item.status === 'completed');
       const final = messages.at(-1);
       const answer = final?.content.filter(part => part.type === 'output_text').map(part => part.text).join('\n');

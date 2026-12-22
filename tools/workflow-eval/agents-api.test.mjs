@@ -15,7 +15,7 @@ function workspace(t) {
   return createFixture('review-existing-pr', room);
 }
 
-function simulation(room, alter = () => {}) {
+function simulation(room, alter = () => {}, wait = async () => {}) {
   const calls = [];
 
   const files = room ? [
@@ -42,6 +42,7 @@ function simulation(room, alter = () => {}) {
     'POST /': { ...session, status: 'in_progress' },
     'GET /sess_test': session,
     'GET /sess_test/turns': page([turn]),
+    'GET /sess_test/turns/turn_test': { ...turn },
     'GET /sess_test/items': page(room ? [command, message] : [message]),
     'GET /sess_test/artifacts': page(files.map((file, index) => ({
       id: 'art_' + index, session_id: session.id, environment_id: session.environment.id, turn_id: turn.id,
@@ -70,7 +71,7 @@ function simulation(room, alter = () => {}) {
     return reply instanceof Response ? reply : Response.json(reply);
   }
 
-  return { calls, evaluate: agentsClient('synthetic-only', '12345', { send, wait: async () => {} }) };
+  return { calls, evaluate: agentsClient('synthetic-only', '12345', { send, wait }) };
 }
 
 test('hosted execution sends only synthetic inputs and returns scoped evidence for the offline grader', async t => {
@@ -104,6 +105,75 @@ test('hosted execution sends only synthetic inputs and returns scoped evidence f
   }
 });
 
+test('an idle session can list a pending turn before the original execution completes', async t => {
+  const room = workspace(t);
+  let replies;
+  let polls = 0;
+
+  const { calls, evaluate } = simulation(room, responses => {
+    replies = responses;
+    replies['GET /sess_test/turns'].data[0].status = 'queued';
+    replies['GET /sess_test/turns/turn_test'].status = 'in_progress';
+  }, async () => {
+    if (++polls === 2) {
+      replies['GET /sess_test/turns'].data[0].status = 'in_progress';
+      replies['GET /sess_test/turns/turn_test'].status = 'completed';
+    }
+
+    assert.ok(polls <= 2);
+  });
+
+  const result = await evaluate('fixture', room);
+  assert.deepEqual(result.commands, ['node check-message.cjs']);
+  assert.match(readFileSync(join(room.directory, 'resume.cjs'), 'utf8'), /\?\?/);
+  const routes = calls.map(call => call.route);
+  assert.deepEqual(routes.slice(0, 8), ['POST /', 'GET /sess_test', 'GET /sess_test/turns', 'GET /sess_test/turns/turn_test',
+    'GET /sess_test', 'GET /sess_test/turns', 'GET /sess_test/turns/turn_test', 'GET /sess_test/items']);
+  assert.equal(routes.filter(route => route === 'POST /').length, 1);
+  assert.equal(routes.at(-1), 'DELETE /sess_test');
+});
+
+test('a pending turn cannot be replaced, delegated or scored after failure', async () => {
+  for (const change of [{ id: 'other' }, { session_id: 'other' }, { subagent_id: 'child' }, { status: 'failed' },
+    { status: 'cancelled' }, { status: 'waiting' }, { status: 'unknown' }, { error: { code: 'synthetic' } }]) {
+    const { calls, evaluate } = simulation(null, replies => {
+      replies['GET /sess_test/turns'].data[0].status = 'in_progress';
+      Object.assign(replies['GET /sess_test/turns/turn_test'], change);
+    });
+
+    await assert.rejects(evaluate('test'), /Incomplete Agents API turn/);
+    assert.equal(calls.some(call => call.route.endsWith('/items')), false);
+    assert.equal(calls.at(-1).route, 'DELETE /sess_test');
+  }
+});
+
+test('polling preserves the first turn ID and original timeout', async t => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+
+  for (const timeout of [false, true]) {
+    let listed;
+    let polls = 0;
+
+    const { calls, evaluate } = simulation(null, replies => {
+      listed = replies['GET /sess_test/turns'].data[0];
+      listed.status = 'in_progress';
+      replies['GET /sess_test/turns/turn_test'].status = 'in_progress';
+    }, async () => {
+      if (++polls === 2) {
+        if (timeout) now += 6 * 60_000;
+        else Object.assign(listed, { id: 'replacement', status: 'completed' });
+      }
+
+      assert.ok(polls <= 2);
+    });
+
+    await assert.rejects(evaluate('test'), timeout ? /timed out/ : /Incomplete Agents API turn/);
+    assert.equal(calls.filter(call => call.route === 'POST /').length, 1);
+    assert.equal(calls.at(-1).route, 'DELETE /sess_test');
+  }
+});
+
 test('decision sessions have no workspace and the two-session comparison cannot expand', async () => {
   const { calls, evaluate } = simulation();
   const result = await evaluate('before');
@@ -131,6 +201,9 @@ test('invalid isolation, missing results or mismatched artifacts fail closed and
     replies => { replies['GET /sess_test'].environment.network.access = 'enabled'; },
     replies => { replies['GET /sess_test'].status = 'budget_reached'; },
     replies => { replies['GET /sess_test/turns'].data[0].status = 'failed'; },
+    replies => { replies['GET /sess_test/turns'].data.push({ id: 'extra' }); },
+    replies => { replies['GET /sess_test/turns'].data[0].subagent_id = 'child'; },
+    replies => { replies['GET /sess_test/turns'].data[0].session_id = 'other'; },
     replies => { replies['GET /sess_test/items'].has_more = true; },
     replies => { replies['GET /sess_test/items'].data.pop(); },
     replies => { replies['GET /sess_test/artifacts'].data.pop(); },
