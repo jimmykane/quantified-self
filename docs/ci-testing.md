@@ -297,7 +297,8 @@ reports an unresolved ownership diagnostic once. It does not run another session
 verification passed. Worktrees from a different Git repository cannot be registered.
 
 The dispatcher runs the [local verification script](../tools/agent-stop-check.mjs) in the registered
-checkout and rechecks ownership on completion. The script compares the worktree and index against
+checkout and rechecks ownership on completion. Legacy Stop commands in sessions opened before the
+configuration update also route through the dispatcher. The script compares the worktree and index against
 the merge base with `origin/develop` and includes untracked, non-ignored files. This covers work
 committed on a feature branch before the agent finishes.
 It prefers matching specs, then the closest applicable test directory. Shared source uses Vitest

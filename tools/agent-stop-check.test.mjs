@@ -244,7 +244,7 @@ function fixtureDispatcher(repository) {
   const fixtureEnv = { ...process.env, TMPDIR: join(repository, 'tmp'), TEMP: join(repository, 'tmp') };
   delete fixtureEnv.NODE_TEST_CONTEXT;
 
-  const invoke = (args, input, pass = false) => spawnSync(process.execPath, ['tools/agent-stop-hook.mjs', ...args], {
+  const invoke = (args, input, pass = false, script = 'tools/agent-stop-hook.mjs') => spawnSync(process.execPath, [script, ...args], {
     cwd: repository, encoding: 'utf8', input: JSON.stringify(input),
     env: { ...fixtureEnv, FIXTURE_PASS: pass ? 'yes' : '' },
   });
@@ -257,6 +257,9 @@ function fixtureDispatcher(repository) {
       hook_event_name: 'Stop', session_id: sessionId, cwd: repository, stop_hook_active: false,
     }, pass),
     bind: (target, sessionId = 'owned-session') => invoke(['--bind-worktree', target, '--session-id', sessionId], {}),
+    legacyStop: (sessionId = 'owned-session', pass = false) => invoke([], {
+      hook_event_name: 'Stop', session_id: sessionId, cwd: repository, stop_hook_active: false,
+    }, pass, 'tools/agent-stop-check.mjs'),
   };
 }
 
@@ -307,6 +310,11 @@ test('an explicitly registered linked worktree is checked instead of another ses
   assert.match(JSON.parse(verified.stdout).systemMessage, /verification passed/);
   assert.equal(readFileSync(join(repository, '.claude/settings.json'), 'utf8'), 'unrelated invalid JSON');
 
+  writeFileSync(join(owned, '.claude/settings.json'), '{"hooks":{}}');
+  const legacy = dispatcher.legacyStop('owned-session', true);
+  assert.equal(legacy.status, 0, JSON.stringify(legacy));
+  assert.match(JSON.parse(legacy.stdout).systemMessage, /verification passed/);
+
   assert.equal(dispatcher.start('parallel-session').status, 0);
   const other = dispatcher.stop('parallel-session', true);
   assert.equal(other.status, 2);
@@ -326,6 +334,7 @@ test('missing bindings and different repositories cannot select a verification c
   const absent = dispatcher.stop();
   assert.equal(JSON.parse(absent.stdout).continue, false);
   assert.match(JSON.parse(absent.stdout).stopReason, /No worktree has been registered/);
+  assert.deepEqual(JSON.parse(dispatcher.legacyStop().stdout), JSON.parse(absent.stdout));
 
   assert.equal(dispatcher.start().status, 0);
   const rejected = dispatcher.bind(other);

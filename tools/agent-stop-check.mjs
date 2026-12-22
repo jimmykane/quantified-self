@@ -277,8 +277,7 @@ function saveState(file, state) {
   }
 }
 
-function main() {
-  const input = JSON.parse(readFileSync(0, 'utf8'));
+function main(input) {
   const session = createHash('sha256').update(input.session_id ?? 'unknown-session').digest('hex');
   const directory = join(root, 'tmp', 'agent-stop-check');
   const stateFile = join(directory, `${session}.json`);
@@ -329,11 +328,32 @@ function main() {
   return { continue: false, stopReason: message, systemMessage: message };
 }
 
+function dispatchLegacyStop(input) {
+  const dispatcher = join(root, 'tools/agent-stop-hook.mjs');
+
+  const result = spawnSync(process.execPath, [dispatcher], {
+    cwd: root, input: JSON.stringify(input), encoding: 'utf8', timeout: 1_190_000, maxBuffer: 8 * 1024 * 1024,
+  });
+
+  if (result.error || result.status === null) {
+    const message = 'QS verification is unresolved: the registered worktree dispatcher could not complete.';
+
+    return { continue: false, stopReason: message, systemMessage: message };
+  }
+
+  process.stdout.write(result.stdout ?? '');
+  process.stderr.write(result.stderr ?? '');
+  process.exitCode = result.status;
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const result = main();
+    const input = JSON.parse(readFileSync(0, 'utf8'));
+    const legacy = input.hook_event_name === 'Stop' && process.argv[2] !== '--registered-worktree';
+    const result = legacy ? dispatchLegacyStop(input) : main(input);
 
-    if (!process.exitCode) console.log(JSON.stringify(result ?? {}));
+    if (result) console.log(JSON.stringify(result));
+    else if (!legacy && !process.exitCode) console.log('{}');
   } catch (error) {
     console.error(`QS verification could not run: ${error.message}`);
     process.exitCode = 2;

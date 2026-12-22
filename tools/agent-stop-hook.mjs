@@ -154,7 +154,7 @@ function stopSession(input, source, path) {
     throw new Error(`The registered worktree has no regular ${verifier}.`);
   }
 
-  const result = spawnSync(process.execPath, [script], {
+  const result = spawnSync(process.execPath, [script, '--registered-worktree'], {
     cwd: selected.root, input: JSON.stringify({ ...input, cwd: selected.root }), encoding: 'utf8',
     timeout: 1_180_000, maxBuffer: 8 * 1024 * 1024,
   });
