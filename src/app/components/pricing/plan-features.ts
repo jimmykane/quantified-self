@@ -71,6 +71,5 @@ function getAssistantLimitLabel(role: Exclude<StripeRole, 'basic'>): string {
         return 'Assistant not included';
     }
 
-    const period = role === 'free' ? 'calendar month' : 'billing period';
-    return `Assistant up to ${limit} requests per ${period}`;
+    return `Assistant up to ${limit} requests per calendar month`;
 }

@@ -40,7 +40,7 @@ import {
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { ASSISTANT_CREATE_PLAN_PROMPT } from '@shared/assistant.prompts';
 import { MaterialModule } from '../../modules/material.module';
-import { AssistantQuotaService } from '../../services/assistant-quota.service';
+import { AssistantQuotaService, isAssistantQuotaFromPriorWindow, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
 import { assistantMeasurementReviewDetails } from '../../helpers/assistant-measurement-review.helper';
@@ -337,6 +337,22 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     }
     return `${status.remainingCount} of ${status.limit} remaining`;
   });
+
+  constructor() {
+    watchAssistantQuotaRenewal(this.quota, () => { void this.refreshQuotaAfterRenewal(); });
+  }
+
+  private async refreshQuotaAfterRenewal(): Promise<void> {
+    const uid = this.viewOwnerUid;
+    const previous = this.quota();
+
+    if (!this.canApplyAccountResult(uid)) return;
+    const quota = await this.quotaService.loadQuotaStatus();
+
+    if (this.canApplyAccountResult(uid) && (this.quota() === previous || isAssistantQuotaFromPriorWindow(this.quota(), quota))) {
+      this.quota.set(quota);
+    }
+  }
 
   async ngOnInit(): Promise<void> {
     await this.loadConversation();
@@ -723,7 +739,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.conversation.set(response.conversation);
       this.pendingTrainingProposal.set(response.pendingTrainingProposal ?? null);
       this.pendingContentProposal.set(response.pendingContentProposal ?? null);
-      this.quota.set(response.quota);
+
+      if (!isAssistantQuotaFromPriorWindow(response.quota, this.quota())) this.quota.set(response.quota);
+
       if (response.pendingRequestId === request.requestId) {
         this.errorMessage.set(null);
         this.startPendingResponseRecovery(request.requestId);

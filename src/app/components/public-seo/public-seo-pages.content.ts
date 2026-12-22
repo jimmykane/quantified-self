@@ -906,7 +906,7 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
       },
       {
         question: 'Is the Assistant available on the free plan?',
-        answer: `Yes. Starter includes up to ${FREE_ASSISTANT_REQUEST_LIMIT} Assistant requests per calendar month. Pro includes up to ${ASSISTANT_REQUEST_LIMITS.pro} requests per billing period.`,
+        answer: `Yes. Starter includes up to ${FREE_ASSISTANT_REQUEST_LIMIT} Assistant requests per calendar month. Pro includes up to ${ASSISTANT_REQUEST_LIMITS.pro} requests per calendar month with monthly and yearly memberships.`,
       },
       {
         question: 'Can I still use ChatGPT through MCP?',

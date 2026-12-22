@@ -1111,7 +1111,7 @@ describe('Assistant callable', () => {
     const { dependencies, store } = createDependencies();
     vi.mocked(dependencies.reserveQuota).mockRejectedValue(new HttpsError(
       'resource-exhausted',
-      'Assistant limit reached for this billing period.',
+      'Assistant limit reached for this period.',
     ));
 
     await expect(runAssistantChat({
@@ -1386,7 +1386,7 @@ describe('Assistant callable', () => {
       });
     vi.mocked(dependencies.reserveQuota).mockRejectedValue(new HttpsError(
       'resource-exhausted',
-      'Assistant limit reached for this billing period.',
+      'Assistant limit reached for this period.',
     ));
     vi.mocked(dependencies.getQuotaStatus).mockResolvedValue(exhaustedQuota);
 
@@ -1427,7 +1427,7 @@ describe('Assistant callable', () => {
       });
     vi.mocked(dependencies.reserveQuota).mockRejectedValue(new HttpsError(
       'resource-exhausted',
-      'Assistant limit reached for this billing period.',
+      'Assistant limit reached for this period.',
     ));
     vi.mocked(dependencies.getQuotaStatus).mockResolvedValue(exhaustedQuota);
 

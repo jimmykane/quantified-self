@@ -1001,6 +1001,8 @@ new request. Quota is reserved before context and charged once before the model 
 are released on pre-model failure, including a failed quota finalization.
 Each new generation shares the Assistant chat allowance: rest suggestions, failed model attempts and the bounded
 correction consume one request total. Exact retries, editing and saving do not consume another request.
+After [monthly Pro activation](assistant.md#monthly-pro-allowance-activation), the shared Pro allowance is 200 requests
+per UTC calendar month for paid and complimentary memberships, including yearly subscriptions.
 The modal's fixed action footer displays the shared Assistant allowance as remaining requests out of the limit, using
 `AssistantQuotaService` and the existing `getAssistantQuotaStatus` callable. It reads on open and refreshes after every
 generation attempt, including failed attempts and exact retries; it never decrements an optimistic local counter.
@@ -6436,7 +6438,7 @@ The existing Help explanation of review, daily allowance and provider approval r
 one planned, supported-sport workout. It opens the existing options/review dialog; opening alone never invokes the model.
 Event-day guidance, recorded activity and authored rest coverage are unchanged. A ready suggestion uses the new strict
 first-party `daily-suggestion/regenerate` action on `generateDayWorkout`. It calls the ordinary manual generator with its
-request receipt, bounded lease and Assistant billing-period quota. The private daily store compares the previous result ID
+request receipt, bounded lease and Assistant quota. The private daily store compares the previous result ID
 and current saved preferences before replacing the result. Same-request retries reuse the completed manual response;
 concurrent/stale replacements, dismissals, account deletion and date/zone changes cannot overwrite newer intent.
 Failures preserve the previous daily result. The charged daily receipt is never reset. Refreshed result IDs survive the

@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { CallableRequest } from 'firebase-functions/v2/https';
+import type { ListUsersResponse } from './shared/types';
 import {
     getAdminRequest,
     listUsers,
@@ -10,6 +11,7 @@ import {
     mockCreateCustomToken,
     mockGetUser,
     mockCollection,
+    mockDoc,
     mockGetAll,
     mockGetTables,
     mockBigQueryQuery,
@@ -32,6 +34,7 @@ describe('listUsers Cloud Function', () => {
         // Default: Empty Firestore results
         const emptyGet = vi.fn().mockResolvedValue({ empty: true, docs: [] });
         const emptyDocGet = vi.fn().mockResolvedValue({ exists: false, data: () => ({}) });
+        mockDoc.mockReturnValue({ get: emptyDocGet });
 
         // Use mockImplementation instead of mockReturnValue to avoid "sticky" values
         mockCollection.mockImplementation(() => ({
@@ -496,311 +499,106 @@ describe('listUsers Cloud Function', () => {
             expect(user.connectedServices).toHaveLength(4);
         });
 
-        it('should include assistantRequestsUsed from the current subscription usage period', async () => {
-            const periodStartMs = Date.parse('2026-01-01T00:00:00.000Z');
-            const periodEndMs = Date.parse('2026-02-01T00:00:00.000Z');
-            const expectedUsageDocID = `period_${periodStartMs}_${periodEndMs}`;
+        describe('current Assistant usage', () => {
+            const currentMonthId = `period_${Date.parse('2026-03-01T00:00:00Z')}_${Date.parse('2026-04-01T00:00:00Z')}`;
+            const annualStart = Date.parse('2026-01-15T00:00:00Z');
+            const annualEnd = Date.parse('2027-01-15T00:00:00Z');
+            const annualId = `period_${annualStart}_${annualEnd}`;
+            const annualSubscription = { role: 'pro', status: 'active', current_period_start: annualStart, current_period_end: annualEnd };
 
-            mockListUsers.mockResolvedValue({
-                users: [
-                    {
-                        uid: 'u1',
-                        email: 'u1@test.com',
-                        displayName: 'U1',
-                        disabled: false,
-                        metadata: { creationTime: '2024-01-01', lastSignInTime: '2024-01-02' },
-                        customClaims: {},
-                        providerData: []
+            type DocumentFixture = { monthlyProStartsAt?: Date; complimentaryProUntil?: number; successfulRequestCount?: number };
+
+            type EntitlementFixture = { claims: { stripeRole?: 'pro' }; subscription?: typeof annualSubscription; complimentaryProUntil?: number };
+
+            const snapshot = (data?: DocumentFixture) => ({ exists: !!data, data: () => data });
+
+            beforeEach(() => {
+                vi.useFakeTimers({ toFake: ['Date'] });
+                vi.setSystemTime(new Date('2026-03-19T12:00:00Z'));
+            });
+
+            afterEach(() => { vi.useRealTimers(); mockDoc.mockReset(); });
+
+            function seedAllowance(options: EntitlementFixture & {
+                usage: Record<string, number>;
+                activated?: boolean;
+            }) {
+                mockListUsers.mockResolvedValue({ users: [{ uid: 'u1', metadata: {}, customClaims: options.claims, providerData: [] }], pageToken: undefined });
+                mockGetAll.mockResolvedValue([{ id: 'u1', data: () => ({ hasSubscribedOnce: true }) }]);
+
+                const readUsage = vi.fn(async (id: string) => snapshot(
+                    id in options.usage ? { successfulRequestCount: options.usage[id] } : undefined,
+                ));
+
+                const historicalQuery = vi.fn();
+                mockDoc.mockImplementation(path => {
+                    if (path === 'configuration/assistantQuota') {
+                        return { get: async () => snapshot(
+                            options.activated === false ? undefined : { monthlyProStartsAt: new Date('2026-03-10T00:00:00Z') },
+                        ) };
                     }
-                ],
-                pageToken: undefined
-            });
 
-            const createSnap = (dataOrEmpty: any) => ({
-                empty: !dataOrEmpty,
-                docs: dataOrEmpty ? [{ data: () => dataOrEmpty, createTime: 11111 }] : []
-            });
+                    return { get: async () => snapshot(options.complimentaryProUntil === undefined
+                        ? undefined : { complimentaryProUntil: options.complimentaryProUntil }) };
+                });
+                mockCollection.mockImplementation((path: string) => {
+                    const empty = { empty: true, docs: [] };
 
-            mockCollection.mockImplementation((path: string) => {
-                if (path === 'customers') {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockReturnValue({
-                                where: vi.fn().mockReturnThis(),
-                                orderBy: vi.fn().mockReturnThis(),
-                                limit: vi.fn().mockReturnValue({
-                                    get: vi.fn().mockResolvedValue(createSnap({
-                                        status: 'active',
-                                        current_period_start: periodStartMs,
-                                        current_period_end: periodEndMs,
-                                        cancel_at_period_end: false,
-                                        stripeLink: 'https://stripe.example/u1'
-                                    }))
-                                })
-                            })
-                        })
-                    };
-                }
-
-                if (path === 'users') {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockImplementation((collectionName: string) => {
-                                if (collectionName === 'assistantUsage') {
-                                    return {
-                                        doc: vi.fn().mockImplementation((docID: string) => ({
-                                            get: vi.fn().mockResolvedValue({
-                                                exists: docID === expectedUsageDocID,
-                                                data: () => ({ successfulRequestCount: 17 })
-                                            })
-                                        }))
-                                    };
-                                }
-
-                                return {
-                                    limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) })
-                                };
-                            })
-                        })
-                    };
-                }
-
-                if (['garminAPITokens', 'suuntoAppAccessTokens', 'COROSAPIAccessTokens', 'wahooAPIAccessTokens'].includes(path)) {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockReturnValue({
-                                limit: vi.fn().mockReturnValue({
-                                    get: vi.fn().mockResolvedValue({ empty: true, docs: [] })
-                                })
-                            })
-                        })
-                    };
-                }
-
-                return {
-                    doc: vi.fn().mockReturnValue({
-                        collection: vi.fn().mockReturnValue({
-                            limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) })
-                        })
-                    }),
-                    where: vi.fn().mockReturnThis(),
-                    orderBy: vi.fn().mockReturnThis(),
-                    limit: vi.fn().mockReturnThis(),
-                    get: vi.fn().mockResolvedValue({ empty: true })
-                };
-            });
-
-            const result: any = await (listUsers as any)(getAdminRequest({ page: 0, pageSize: 10 }));
-            expect(result.users[0].assistantRequestsUsed).toBe(17);
-        });
-
-        it('should not fall back to latest usage doc for active subscriptions when current period doc is missing', async () => {
-            const periodStartMs = Date.parse('2026-01-01T00:00:00.000Z');
-            const periodEndMs = Date.parse('2026-02-01T00:00:00.000Z');
-            const latestUsageGet = vi.fn().mockResolvedValue({
-                empty: false,
-                docs: [{ data: () => ({ successfulRequestCount: 29 }) }]
-            });
-
-            mockListUsers.mockResolvedValue({
-                users: [
-                    {
-                        uid: 'u1',
-                        email: 'u1@test.com',
-                        displayName: 'U1',
-                        disabled: false,
-                        metadata: { creationTime: '2024-01-01', lastSignInTime: '2024-01-02' },
-                        customClaims: {},
-                        providerData: []
+                    if (path === 'customers') {
+                        return { doc: vi.fn().mockReturnValue({ collection: vi.fn().mockReturnValue({
+                            where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+                            get: vi.fn().mockResolvedValue(options.subscription ? { empty: false, docs: [{ data: () => options.subscription }] } : empty),
+                        }) }) };
                     }
-                ],
-                pageToken: undefined
+
+                    return { doc: vi.fn().mockReturnValue({
+                        get: vi.fn().mockResolvedValue(snapshot()),
+                        collection: vi.fn().mockImplementation((collectionName: string) => collectionName === 'assistantUsage'
+                            ? { doc: vi.fn((id: string) => ({ get: () => readUsage(id) })), orderBy: historicalQuery }
+                            : { limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(empty) }) }),
+                    }) };
+                });
+
+                return { readUsage, historicalQuery };
+            }
+
+            async function getListedUsage(): Promise<number> {
+                // SAFETY: the admin test harness exposes the original callable handler in place of its HTTP wrapper.
+                const handler = listUsers as (request: ReturnType<typeof getAdminRequest>) => Promise<ListUsersResponse>;
+
+                const result = await handler(getAdminRequest({ page: 0, pageSize: 10 }));
+
+                return result.users[0].assistantRequestsUsed;
+            }
+
+            it.each<EntitlementFixture>([
+                { claims: { stripeRole: 'pro' }, subscription: annualSubscription },
+                { claims: {}, complimentaryProUntil: Date.parse('2026-04-15T00:00:00Z') },
+            ])('reads the current monthly Pro usage for an eligible account', async (entitlement) => {
+                const { readUsage } = seedAllowance({ ...entitlement, usage: { [`pro_month_${currentMonthId}`]: 17, [annualId]: 99 } });
+                expect(await getListedUsage()).toBe(17);
+                expect(readUsage).toHaveBeenCalledExactlyOnceWith(`pro_month_${currentMonthId}`);
             });
 
-            const createSnap = (dataOrEmpty: any) => ({
-                empty: !dataOrEmpty,
-                docs: dataOrEmpty ? [{ data: () => dataOrEmpty, createTime: 11111 }] : []
+            it('keeps reading the paid billing period before activation', async () => {
+                const { readUsage } = seedAllowance({ claims: { stripeRole: 'pro' }, subscription: annualSubscription, activated: false, usage: { [annualId]: 17 } });
+                expect(await getListedUsage()).toBe(17);
+                expect(readUsage).toHaveBeenCalledExactlyOnceWith(annualId);
             });
 
-            mockGetAll.mockResolvedValue([
-                { id: 'u1', data: () => ({ hasSubscribedOnce: true }) }
-            ]);
-
-            mockCollection.mockImplementation((path: string) => {
-                if (path === 'customers') {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockReturnValue({
-                                where: vi.fn().mockReturnThis(),
-                                orderBy: vi.fn().mockReturnThis(),
-                                limit: vi.fn().mockReturnValue({
-                                    get: vi.fn().mockResolvedValue(createSnap({
-                                        status: 'active',
-                                        current_period_start: periodStartMs,
-                                        current_period_end: periodEndMs,
-                                        cancel_at_period_end: false,
-                                        stripeLink: 'https://stripe.example/u1'
-                                    }))
-                                })
-                            })
-                        })
-                    };
-                }
-
-                if (path === 'users') {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockImplementation((collectionName: string) => {
-                                if (collectionName === 'assistantUsage') {
-                                    return {
-                                        doc: vi.fn().mockReturnValue({
-                                            get: vi.fn().mockResolvedValue({
-                                                exists: false,
-                                                data: () => undefined
-                                            })
-                                        }),
-                                        orderBy: vi.fn().mockReturnValue({
-                                            limit: vi.fn().mockReturnValue({
-                                                get: latestUsageGet
-                                            })
-                                        })
-                                    };
-                                }
-
-                                return {
-                                    limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) })
-                                };
-                            })
-                        })
-                    };
-                }
-
-                if (['garminAPITokens', 'suuntoAppAccessTokens', 'COROSAPIAccessTokens', 'wahooAPIAccessTokens'].includes(path)) {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockReturnValue({
-                                limit: vi.fn().mockReturnValue({
-                                    get: vi.fn().mockResolvedValue({ empty: true, docs: [] })
-                                })
-                            })
-                        })
-                    };
-                }
-
-                return {
-                    doc: vi.fn().mockReturnValue({
-                        collection: vi.fn().mockReturnValue({
-                            limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) })
-                        })
-                    }),
-                    where: vi.fn().mockReturnThis(),
-                    orderBy: vi.fn().mockReturnThis(),
-                    limit: vi.fn().mockReturnThis(),
-                    get: vi.fn().mockResolvedValue({ empty: true })
-                };
+            it('shows zero for an untouched monthly allowance instead of historical billing usage', async () => {
+                const { readUsage, historicalQuery } = seedAllowance({ claims: { stripeRole: 'pro' }, subscription: annualSubscription, usage: { [annualId]: 29 } });
+                expect(await getListedUsage()).toBe(0);
+                expect(readUsage).toHaveBeenCalledExactlyOnceWith(`pro_month_${currentMonthId}`);
+                expect(historicalQuery).not.toHaveBeenCalled();
             });
 
-            const result: any = await (listUsers as any)(getAdminRequest({ page: 0, pageSize: 10 }));
-            expect(result.users[0].assistantRequestsUsed).toBe(0);
-            expect(latestUsageGet).not.toHaveBeenCalled();
-        });
-
-        it('should fall back to latest usage doc when there is no active subscription and user has subscribed before', async () => {
-            const latestUsageGet = vi.fn().mockResolvedValue({
-                empty: false,
-                docs: [{ data: () => ({ successfulRequestCount: 29 }) }]
+            it('reads the current Starter allowance after Pro ends', async () => {
+                const { readUsage, historicalQuery } = seedAllowance({ claims: {}, usage: { [currentMonthId]: 3, [annualId]: 29 } });
+                expect(await getListedUsage()).toBe(3);
+                expect(readUsage).toHaveBeenCalledExactlyOnceWith(currentMonthId);
+                expect(historicalQuery).not.toHaveBeenCalled();
             });
-
-            mockListUsers.mockResolvedValue({
-                users: [
-                    {
-                        uid: 'u1',
-                        email: 'u1@test.com',
-                        displayName: 'U1',
-                        disabled: false,
-                        metadata: { creationTime: '2024-01-01', lastSignInTime: '2024-01-02' },
-                        customClaims: {},
-                        providerData: []
-                    }
-                ],
-                pageToken: undefined
-            });
-
-            mockGetAll.mockResolvedValue([
-                { id: 'u1', data: () => ({ hasSubscribedOnce: true }) }
-            ]);
-
-            mockCollection.mockImplementation((path: string) => {
-                if (path === 'customers') {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockReturnValue({
-                                where: vi.fn().mockReturnThis(),
-                                orderBy: vi.fn().mockReturnThis(),
-                                limit: vi.fn().mockReturnValue({
-                                    get: vi.fn().mockResolvedValue({ empty: true, docs: [] })
-                                })
-                            })
-                        })
-                    };
-                }
-
-                if (path === 'users') {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockImplementation((collectionName: string) => {
-                                if (collectionName === 'assistantUsage') {
-                                    return {
-                                        doc: vi.fn().mockReturnValue({
-                                            get: vi.fn().mockResolvedValue({
-                                                exists: false,
-                                                data: () => undefined
-                                            })
-                                        }),
-                                        orderBy: vi.fn().mockReturnValue({
-                                            limit: vi.fn().mockReturnValue({
-                                                get: latestUsageGet
-                                            })
-                                        })
-                                    };
-                                }
-
-                                return {
-                                    limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) })
-                                };
-                            })
-                        })
-                    };
-                }
-
-                if (['garminAPITokens', 'suuntoAppAccessTokens', 'COROSAPIAccessTokens', 'wahooAPIAccessTokens'].includes(path)) {
-                    return {
-                        doc: vi.fn().mockReturnValue({
-                            collection: vi.fn().mockReturnValue({
-                                limit: vi.fn().mockReturnValue({
-                                    get: vi.fn().mockResolvedValue({ empty: true, docs: [] })
-                                })
-                            })
-                        })
-                    };
-                }
-
-                return {
-                    doc: vi.fn().mockReturnValue({
-                        collection: vi.fn().mockReturnValue({
-                            limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) })
-                        })
-                    }),
-                    where: vi.fn().mockReturnThis(),
-                    orderBy: vi.fn().mockReturnThis(),
-                    limit: vi.fn().mockReturnThis(),
-                    get: vi.fn().mockResolvedValue({ empty: true })
-                };
-            });
-
-            const result: any = await (listUsers as any)(getAdminRequest({ page: 0, pageSize: 10 }));
-            expect(result.users[0].assistantRequestsUsed).toBe(29);
-            expect(latestUsageGet).toHaveBeenCalledTimes(1);
         });
     });
 

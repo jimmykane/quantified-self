@@ -2452,6 +2452,75 @@ describe('AssistantPageComponent', () => {
     expect(component.promptControl.value).toBe('How am I today?');
   });
 
+  it('refreshes an exhausted Pro allowance at the next UTC month without sending a message', async () => {
+    vi.useFakeTimers();
+
+    try {
+      vi.setSystemTime(new Date('2026-03-31T23:59:59Z'));
+
+      const exhausted = {
+        ...chatResponse.quota, role: 'pro' as const, limit: 200, successfulRequestCount: 200, remainingCount: 0,
+        blockedReason: 'limit_reached' as const, periodStart: '2026-03-01T00:00:00.000Z', periodEnd: '2026-04-01T00:00:00.000Z',
+      };
+
+      quotaService.loadQuotaStatus.mockResolvedValueOnce({
+        ...exhausted, successfulRequestCount: 0, remainingCount: 200, blockedReason: null,
+        periodStart: '2026-04-01T00:00:00.000Z', periodEnd: '2026-05-01T00:00:00.000Z',
+      });
+      component.quota.set(exhausted);
+      fixture.detectChanges();
+      expect(component.quotaBlocked()).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      expect(component.quotaText()).toBe('200 of 200 remaining');
+      expect(component.quotaBlocked()).toBe(false);
+      expect(assistantService.sendMessage).not.toHaveBeenCalled();
+      expect(hapticsService.selection).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('does not refresh an exhausted grace hold at its old month boundary', () => {
+    const calls = quotaService.loadQuotaStatus.mock.calls.length;
+    component.quota.set({ ...chatResponse.quota, role: 'pro', limit: 200, remainingCount: 0,
+      periodKind: 'grace_hold', resetMode: 'next_successful_payment', blockedReason: 'limit_reached' });
+    fixture.detectChanges();
+    window.dispatchEvent(new Event('focus'));
+    expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls);
+  });
+
+  it('keeps renewed quota when a message reserved in the previous month finishes', async () => {
+    vi.useFakeTimers();
+
+    try {
+      vi.setSystemTime(new Date('2026-03-31T23:59:59Z'));
+
+      const previous = {
+        ...chatResponse.quota, role: 'pro' as const, limit: 200, successfulRequestCount: 199, remainingCount: 1,
+        periodStart: '2026-03-01T00:00:00.000Z', periodEnd: '2026-04-01T00:00:00.000Z',
+      };
+
+      const renewed = {
+        ...previous, successfulRequestCount: 0, remainingCount: 200,
+        periodStart: '2026-04-01T00:00:00.000Z', periodEnd: '2026-05-01T00:00:00.000Z',
+      };
+
+      let finish: (response: AssistantChatResponse) => void;
+      assistantService.sendMessage.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      quotaService.loadQuotaStatus.mockResolvedValueOnce(renewed);
+      component.quota.set(previous);
+      component.promptControl.setValue('How am I today?');
+      fixture.detectChanges();
+
+      const sending = component.sendMessage();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(component.quota()).toEqual(renewed);
+      finish({ ...chatResponse, quota: { ...previous, successfulRequestCount: 200, remainingCount: 0, blockedReason: 'limit_reached' } });
+      await sending;
+      expect(component.quota()).toEqual(renewed);
+      expect(component.quotaBlocked()).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('keeps whitespace-only prompts invalid', async () => {
     await component.ngOnInit();
     component.promptControl.setValue('   \n  ');

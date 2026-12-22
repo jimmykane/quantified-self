@@ -33,7 +33,7 @@ import { CompactSelectComponent } from '../shared/compact-select/compact-select.
 import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { SummaryDisclosureComponent } from '../shared/summary-disclosure/summary-disclosure.component';
-import { AssistantQuotaService } from '../../services/assistant-quota.service';
+import { AssistantQuotaService, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { dailyWorkoutDeliveryPreferences, DAILY_WORKOUT_DELIVERY_SERVICES, type DailyWorkoutDeliveryPreferences } from '../../helpers/daily-workout-delivery.helper';
 import type { CreatedWorkoutDeliveryOutcomeV1, TrainingScheduleSaveResponseV1, TrainingScheduleSaveRequestV1 } from '@shared/training-workout-delivery-save';
@@ -323,6 +323,7 @@ export class DayWorkoutDialogComponent {
     });
     if (this.data.mode !== 'preferences') this.loadSchedule();
     void this.refreshQuota();
+    watchAssistantQuotaRenewal(this.quota, () => { void this.refreshQuota(); });
     this.destroyRef.onDestroy(() => { this.sequence++; this.scheduleSubscription?.unsubscribe(); this.syncSubscription?.unsubscribe(); });
   }
   private async refreshQuota(): Promise<void> {

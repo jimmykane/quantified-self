@@ -558,8 +558,7 @@ describe('PricingComponent', () => {
         const labels = component.planFeatures.get(role)!.map(feature => feature.label);
         expect(labels).toContain(role === 'pro' ? 'Unlimited activities' : `Up to ${USAGE_LIMITS[role]} activities`);
         expect(labels).toContain(role === 'pro' ? 'Unlimited saved routes' : `Up to ${ROUTE_USAGE_LIMITS[role]} saved routes`);
-        const period = role === 'free' ? 'calendar month' : 'billing period';
-        expect(labels).toContain(`Assistant up to ${ASSISTANT_REQUEST_LIMITS[role]} requests per ${period}`);
+        expect(labels).toContain(`Assistant up to ${ASSISTANT_REQUEST_LIMITS[role]} requests per calendar month`);
     });
 
     it('should include manual training planning in every membership tier', async () => {

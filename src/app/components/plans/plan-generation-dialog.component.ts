@@ -16,7 +16,7 @@ import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserService } from '../../services/app.user.service';
-import { AssistantQuotaService } from '../../services/assistant-quota.service';
+import { AssistantQuotaService, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import { TrainingGoalsService, type TrainingGoalsState } from '../../services/training-goals.service';
 import { buildPlanAssistantRequest, nextPlanMonday, PLAN_WEEKDAYS, type PlanAssistantRequest, type PlanGenerationOptions } from '@shared/training-plan-generation';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
@@ -33,6 +33,7 @@ export class PlanGenerationDialogComponent {
   private readonly session = this.auth.currentUser;
   private readonly users = inject(AppUserService);
   private readonly goals = inject(TrainingGoalsService);
+  private readonly quotaService = inject(AssistantQuotaService);
   private readonly destroyRef = inject(DestroyRef);
   readonly today = dayWorkoutLocalDate(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   readonly latestDate = dayWorkoutDateOffset(this.today, 365);
@@ -84,7 +85,13 @@ export class PlanGenerationDialogComponent {
         this.goalIds.set(this.goalOptions().slice(0, 1).map(goal => goal.id));
       }
     });
-    void inject(AssistantQuotaService).loadQuotaStatus().then(quota => {
+    this.refreshQuota();
+    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota());
+  }
+  private refreshQuota(): void {
+    this.quotaLoading.set(true);
+
+    void this.quotaService.loadQuotaStatus().then(quota => {
       if (this.isCurrent()) { this.quota.set(quota); this.quotaLoading.set(false); }
     });
   }

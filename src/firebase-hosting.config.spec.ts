@@ -412,7 +412,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-18');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-22');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -581,22 +581,22 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-18');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-22');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
     // The hero preview now names the charts: Training load and recovery (2026-11-10).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-22');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/health`)).toBe('2026-10-15');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/activity-calendar`)).toBe('2026-11-12');
     // Pricing now explicitly names plans and pricing in its title and heading.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/pricing`)).toBe('2026-12-06');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/pricing`)).toBe('2026-12-22');
     // Published 10.23.0 was created and updated on Nov 11; see docs/public-pricing-prerender.md.
     expect(sitemapLastmodForUrl(`${siteOrigin}/releases`)).toBe('2026-11-11');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/features/ai-insights`)).toBe('2026-12-06');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/features/ai-insights`)).toBe('2026-12-22');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/mcp-server`)).toBe('2026-11-26');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations`)).toBe('2026-09-02');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/garmin`)).toBe('2026-12-17');
@@ -681,7 +681,7 @@ describe('Firebase Hosting configuration', () => {
     // Settings help covers immediate theme saves and editing while the shared progress bar runs.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-18');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-22');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');
     // Retention copy identifies protected paid access without naming plans.
