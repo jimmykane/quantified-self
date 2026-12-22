@@ -987,7 +987,7 @@ describe('ServicesComponent', () => {
             '.provider-data-flow-matrix__route--route',
         ) as HTMLButtonElement;
 
-        expect(activityRoute.getAttribute('aria-label')).toBe('Manage activity delivery from Garmin to Suunto App');
+        expect(activityRoute.getAttribute('aria-label')).toBe('Manage activity delivery from Garmin to Suunto App, On');
         activityRoute.click();
         expect(component.managedService).toBe('garmin');
         expect(component.managedTool).toBe('auto-sync');

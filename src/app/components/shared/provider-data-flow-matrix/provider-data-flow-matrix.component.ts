@@ -23,6 +23,24 @@ export class ProviderDataFlowMatrixComponent {
   readonly showRouteState = input(true);
   readonly routeSelect = output<ProviderDataFlowMatrixRoute>();
 
+  routeStateLabel(route: ProviderDataFlowMatrixRoute): string {
+    if (route.state === 'active') return 'On';
+
+    if (route.state === 'checking') return 'Checking…';
+
+    if (route.state === 'attention') return `Needs ${route.missingPermission || 'connection'}`;
+
+    return 'Available';
+  }
+
+  routeAccessibleName(route: ProviderDataFlowMatrixRoute, source: string, destination: string, manage: boolean): string {
+    const kind = route.kind === 'activity' ? 'Activity' : 'Route';
+    const action = manage ? 'Manage ' + kind.toLowerCase() : kind;
+    const name = `${action} delivery from ${source} to ${destination}`;
+
+    return this.showRouteState() ? `${name}, ${this.routeStateLabel(route)}` : name;
+  }
+
   selectRoute(route: ProviderDataFlowMatrixRoute): void {
     if (!this.interactive()) {
       return;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { waitFor } from './angular-browser-test.mjs';
 
 // A scripted click can reverse the drawer before Chrome starts its opening transition.
@@ -496,13 +497,21 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     [activityToCoros]: true, [routeToCoros]: true,
     'appSettings.themePreference': 'Dark', 'appSettings.theme': 'Dark',
   });
-  await binding.set({ stale: false, delayVerification: true });
+  // Hold verification until the browser has observed it, even when another provider is late.
+  const savedWahoo = (await wahoo.get()).data();
+  assert.ok(savedWahoo);
+  const beforeHold = (await calls.get()).get('calls');
+  await wahoo.set({ connectionState: null, connectionAccounts: [] });
+  await binding.set({ stale: false, holdVerification: true });
   await checkWidth(390);
   await send('Page.reload', { ignoreCache: true });
   await awaitUi(visibleText(garmin + ' .account', 'Connected'), 'Garmin loaded during COROS verification');
   await awaitUi(visibleText(row('Suunto') + ' .account', 'Connected'), 'Suunto loaded during COROS verification');
-  await awaitUi(visibleText(row('Wahoo') + ' .account', 'Connected'), 'Wahoo loaded during COROS verification');
   await awaitUi(visibleText(row('COROS') + ' .account', 'Checking'), 'saved COROS connection awaiting verification');
+  await waitFor(async () => (await calls.get()).get('calls') === beforeHold + 1, 'held COROS verification started');
+  await delay(6500);
+  await wahoo.set(savedWahoo);
+  await awaitUi(visibleText(row('Wahoo') + ' .account', 'Connected'), 'delayed Wahoo readiness during COROS verification');
 
   const pendingPath = source => `Array.from(document.querySelectorAll(${JSON.stringify(row(source) + ' .paths button')}))
     .some(button => button.innerText.includes('COROS') && button.innerText.includes('Checking…') && !button.querySelector('.warning'))`;
@@ -511,6 +520,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(pendingPath('Suunto'), 'neutral Suunto to COROS route path');
   await awaitUi(visibleText('.service-data-flow', 'Checking sync connections…'), 'neutral sync summary while verification is pending');
   assert.equal(await evaluate(visibleText(directory, 'Needs connection')), false);
+  await binding.update({ holdVerification: false });
   await awaitUi(visibleText(directory, '4 of 4 connected'), 'all providers verified', 20000);
   assert.equal(await evaluate(pendingPath('Garmin')), false);
   assert.equal(await evaluate(pendingPath('Suunto')), false);

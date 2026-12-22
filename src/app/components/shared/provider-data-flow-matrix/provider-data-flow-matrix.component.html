@@ -48,7 +48,7 @@
                   [class.provider-data-flow-matrix__route--route]="route.kind === 'route'"
                   [class.provider-data-flow-matrix__route--active]="route.state === 'active'"
                   [class.provider-data-flow-matrix__route--attention]="route.state === 'attention'"
-                  [attr.aria-label]="'Manage ' + (route.kind === 'activity' ? 'activity' : 'route') + ' delivery from ' + row.sourceLabel + ' to ' + cell.destinationLabel"
+                  [attr.aria-label]="routeAccessibleName(route, row.sourceLabel, cell.destinationLabel, true)"
                   (click)="selectRoute(route)">
                   <ng-container [ngTemplateOutlet]="routeContent"
                     [ngTemplateOutletContext]="{ $implicit: route }"></ng-container>
@@ -57,7 +57,7 @@
                 <span class="provider-data-flow-matrix__route"
                   [class.provider-data-flow-matrix__route--activity]="route.kind === 'activity'"
                   [class.provider-data-flow-matrix__route--route]="route.kind === 'route'"
-                  [attr.aria-label]="(route.kind === 'activity' ? 'Activity' : 'Route') + ' delivery from ' + row.sourceLabel + ' to ' + cell.destinationLabel">
+                  [attr.aria-label]="routeAccessibleName(route, row.sourceLabel, cell.destinationLabel, false)">
                   <ng-container [ngTemplateOutlet]="routeContent"
                     [ngTemplateOutletContext]="{ $implicit: route }"></ng-container>
                 </span>
@@ -111,7 +111,7 @@
               [class.provider-data-flow-matrix__route--route]="route.kind === 'route'"
               [class.provider-data-flow-matrix__route--active]="route.state === 'active'"
               [class.provider-data-flow-matrix__route--attention]="route.state === 'attention'"
-              [attr.aria-label]="'Manage ' + (route.kind === 'activity' ? 'activity' : 'route') + ' delivery from ' + row.sourceLabel + ' to ' + cell.destinationLabel"
+              [attr.aria-label]="routeAccessibleName(route, row.sourceLabel, cell.destinationLabel, true)"
               (click)="selectRoute(route)">
               <ng-container [ngTemplateOutlet]="routeContent"
                 [ngTemplateOutletContext]="{ $implicit: route }"></ng-container>
@@ -120,7 +120,7 @@
             <span class="provider-data-flow-matrix__route"
               [class.provider-data-flow-matrix__route--activity]="route.kind === 'activity'"
               [class.provider-data-flow-matrix__route--route]="route.kind === 'route'"
-              [attr.aria-label]="(route.kind === 'activity' ? 'Activity' : 'Route') + ' delivery from ' + row.sourceLabel + ' to ' + cell.destinationLabel">
+              [attr.aria-label]="routeAccessibleName(route, row.sourceLabel, cell.destinationLabel, false)">
               <ng-container [ngTemplateOutlet]="routeContent"
                 [ngTemplateOutletContext]="{ $implicit: route }"></ng-container>
             </span>
@@ -142,15 +142,10 @@
       {{ route.kind === 'activity' ? 'Activity' : 'Route' }}
     </span>
     @if (showRouteState()) {
-      @if (route.state === 'active') {
-      <small>On</small>
-      } @else if (route.state === 'checking') {
-      <small>Checking…</small>
-      } @else if (route.state === 'attention') {
-      <small><mat-icon aria-hidden="true">sync_problem</mat-icon> Needs {{ route.missingPermission || 'connection' }}</small>
-      } @else {
-      <small>Available</small>
-      }
+      <small>
+        @if (route.state === 'attention') { <mat-icon aria-hidden="true">sync_problem</mat-icon> }
+        {{ routeStateLabel(route) }}
+      </small>
     }
   </span>
 </ng-template>
