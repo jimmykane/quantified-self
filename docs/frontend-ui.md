@@ -1537,12 +1537,13 @@ its live activity summaries after activation. Signed-in activity and route detai
 summary before hydrating the source file for the map and charts. Retry source failures inside the detail page. Public
 activity and comparison links use their existing resolver and error handling.
 
-On the web, the shell stores `qsReturningUser=1` in local storage after a confirmed profile and clears it
-only when Firebase Auth confirms sign-out. A profile or claims read failure reveals the page and preserves
+On the web, the shell stores `qsReturningUser=1` in local storage as soon as Firebase Auth confirms a session and
+clears it when Firebase Auth confirms sign-out. A profile or claims read failure offers recovery and preserves
 the hint for the next visit. This flag controls presentation only. On a direct visit to `/` without a query or fragment,
 `theme-init.js` can show the same branded screen outside the prerendered Angular root before first paint.
-The screen stays through the existing homepage redirect until navigation finishes. A missing profile, startup
-error or independent three-second timeout reveals the page. A late successful profile still redirects normally.
+The screen stays through the existing homepage redirect until navigation finishes. A confirmed sign-out reveals
+the page immediately. After three seconds, including when Angular has failed to start, the screen offers an explicit
+retry or the option to reveal the homepage while startup continues. A late successful profile still redirects normally.
 First visits and browsers without the flag keep the immediate public homepage. When the browser denies access
 to local storage, the app uses in-memory storage for that page and follows the system theme until a user
 preference is available. Startup must also tolerate a storage object that rejects individual reads or writes.

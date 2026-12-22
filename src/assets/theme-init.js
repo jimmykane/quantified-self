@@ -24,13 +24,30 @@ if (location.origin === 'https://localhost' && /Android/i.test(navigator.userAge
   const screen = document.createElement('div');
   screen.id = 'qs-home-startup';
   screen.className = 'qs-app-boot-screen qs-app-boot-screen--pending';
-  screen.setAttribute('role', 'status');
-  screen.setAttribute('aria-label', 'Loading Quantified Self');
   const brand = document.createElement('span');
   brand.className = 'qs-app-boot-brand';
+  brand.setAttribute('role', 'status');
+  brand.setAttribute('aria-label', 'Loading Quantified Self');
   brand.textContent = 'Quantified Self';
   screen.append(brand);
+
+  // These native controls must work even when Angular and Material never load.
+  const recovery = document.createElement('div');
+  recovery.className = 'qs-home-startup-recovery';
+  const message = document.createElement('p');
+  message.setAttribute('role', 'status');
+  message.textContent = 'Loading is taking longer than expected. You can show the homepage while loading continues.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Try again';
+  retry.addEventListener('click', () => location.reload());
+  const home = document.createElement('button');
+  home.type = 'button';
+  home.textContent = 'Show homepage';
+  home.addEventListener('click', () => screen.remove());
+  recovery.append(message, retry, home);
+  screen.append(recovery);
   document.body.append(screen);
-  // The public page must also become visible if Angular never starts.
-  setTimeout(() => screen.remove(), 3000);
+  // Keep the homepage covered when startup is merely slow. A failed bootstrap still offers recovery.
+  setTimeout(() => screen.classList.add('qs-home-startup--recovery'), 3000);
 }

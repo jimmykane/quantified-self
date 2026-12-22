@@ -532,12 +532,13 @@ describe('AppShellComponent', () => {
         expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
-    it('sets only a visual hint after a confirmed user and removes it on sign-out', () => {
+    it('sets only a visual hint as soon as Firebase confirms a session and removes it on sign-out', () => {
         const users = new Subject<{ uid: string } | null>();
         mockAppAuthService.user$ = users.asObservable();
         renderShellFixture();
-        mockAppAuthService.authState$.next({ uid: 'synthetic' });
         expect(localStorage.getItem('qsReturningUser')).toBeNull();
+        mockAppAuthService.authState$.next({ uid: 'synthetic' });
+        expect(localStorage.getItem('qsReturningUser')).toBe('1');
         users.next({ uid: 'synthetic' });
         expect(localStorage.getItem('qsReturningUser')).toBe('1');
         expect(document.getElementById('qs-home-startup')).toBeNull();
@@ -546,16 +547,22 @@ describe('AppShellComponent', () => {
         expect(localStorage.getItem('qsReturningUser')).toBeNull();
     });
 
-    it('reveals home on a failed profile read but keeps the hint until Firebase confirms sign-out', () => {
+    it('holds the cover on a transient null profile and shows recovery on a failed profile read', () => {
         const { users, screen } = startReturningVisit();
         mockAppAuthService.authState$.next({ uid: 'synthetic' });
         users.next(null);
-        expect(screen.isConnected).toBe(false);
+        expect(screen.isConnected).toBe(true);
+        expect(screen.classList.contains('qs-home-startup--recovery')).toBe(false);
+        vi.spyOn(TestBed.inject(AppUserService), 'profileReadState').mockReturnValue({ status: 'error', uid: 'synthetic', code: 'permission-denied' });
+        users.next(null);
+        expect(screen.isConnected).toBe(true);
+        expect(screen.classList.contains('qs-home-startup--recovery')).toBe(true);
         expect(localStorage.getItem('qsReturningUser')).toBe('1');
 
         // The profile stream deduplicates consecutive null results.
         mockAppAuthService.authState$.next(null);
         expect(localStorage.getItem('qsReturningUser')).toBeNull();
+        expect(screen.isConnected).toBe(false);
     });
 
     it('clears a stale hint and immediately reveals home when the session has expired', () => {
@@ -565,17 +572,20 @@ describe('AppShellComponent', () => {
         expect(screen.isConnected).toBe(false);
     });
 
-    it.each(['error', 'complete', 'navigation error', 'destroy'])('reveals home on %s', outcome => {
+    it.each(['error', 'complete', 'auth error', 'navigation error', 'destroy'])('handles the returning startup on %s', outcome => {
         const { users, screen } = startReturningVisit();
 
         switch (outcome) {
             case 'error': users.error(new Error('Unavailable')); break;
             case 'complete': users.complete(); break;
+            case 'auth error': mockAppAuthService.authState$.error(new Error('Unavailable')); break;
             case 'navigation error': mockRouter.events.next(new NavigationError(2, '/dashboard', new Error('Failed'))); break;
             case 'destroy': fixture.destroy(); break;
         }
 
-        expect(screen.isConnected).toBe(false);
+        expect(screen.isConnected).toBe(outcome !== 'destroy');
+
+        if (outcome !== 'destroy') expect(screen.classList.contains('qs-home-startup--recovery')).toBe(true);
         expect(component.startupStalled()).toBe(false);
     });
 
@@ -603,6 +613,7 @@ describe('AppShellComponent', () => {
         try {
             mockAppAuthService.user$ = of({ uid: 'synthetic' });
             renderShellFixture();
+            mockAppAuthService.authState$.next({ uid: 'synthetic' });
             expect(localStorage.getItem('qsReturningUser')).toBeNull();
         } finally { platform.mockRestore(); }
     });

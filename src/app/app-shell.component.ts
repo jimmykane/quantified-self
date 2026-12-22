@@ -20,7 +20,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenav, MatSidenavContainer } from '@angular/material/sidenav';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Observable, Subscription } from 'rxjs';
-import { filter, finalize, map } from 'rxjs/operators';
+import { filter, map } from 'rxjs/operators';
 import { NavigationError, Router } from '@angular/router';
 import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
@@ -359,8 +359,11 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.startupTimeout = setTimeout(() => this.showStartupRecovery('timeout'), APP_STARTUP_TIMEOUT_MS);
     }
 
-    // theme-init.js owns the independent three-second deadline, including failed bootstrap.
-    const dismissHomeStartup = () => this.documentRef.getElementById('qs-home-startup')?.remove();
+    // theme-init.js offers recovery independently of Angular, including failed bootstrap.
+    const homeStartup = this.documentRef.getElementById('qs-home-startup');
+    const dismissHomeStartup = () => homeStartup?.remove();
+    const showHomeStartupRecovery = () => homeStartup?.classList.add('qs-home-startup--recovery');
+    this.destroyRef.onDestroy(dismissHomeStartup);
     this.initialNavigationResolved = !!this.router.lastSuccessfulNavigation;
     this.router.events
       .pipe(
@@ -368,32 +371,30 @@ export class AppShellComponent implements OnInit, OnDestroy {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(event => {
-        dismissHomeStartup();
+        showHomeStartupRecovery();
 
         if (!this.showInitialLoader) return;
         markErrorForExplicitRecovery(event.error);
         this.showStartupRecovery('navigation-error');
       });
 
-    // A profile or claims error can emit null and mask a later sign-out in user$.
+    // The Firebase session can be confirmed before the profile or claims are available.
     if (!isAndroidWebView(this.documentRef.defaultView)) {
       this.authService.authState$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: session => {
-          if (session) return;
-          dismissHomeStartup();
-          this.rememberReturningUser(false);
+          this.rememberReturningUser(!!session);
+
+          if (!session) dismissHomeStartup();
         },
-        error: dismissHomeStartup,
+        error: showHomeStartupRecovery,
       });
     }
 
     this.authService.user$
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(dismissHomeStartup))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: async user => {
-          if (!user) dismissHomeStartup();
-
-          if (user && !this.authState) this.rememberReturningUser(true);
+          if (!user && this.userService.profileReadState().status === 'error') showHomeStartupRecovery();
 
           const adminLookupVersion = ++this.adminLookupVersion;
           if (user?.uid !== this.currentUser?.uid) {
@@ -426,8 +427,14 @@ export class AppShellComponent implements OnInit, OnDestroy {
           this.isAdminUser.set(isAdmin);
           this.whatsNewService.setAdminMode(isAdmin);
         },
-        error: () => this.showStartupRecovery('user-stream-error'),
-        complete: () => this.showStartupRecovery('user-stream-completed'),
+        error: () => {
+          showHomeStartupRecovery();
+          this.showStartupRecovery('user-stream-error');
+        },
+        complete: () => {
+          showHomeStartupRecovery();
+          this.showStartupRecovery('user-stream-completed');
+        },
       });
 
     this.shellNavigationEffectsService.navigationEnd$

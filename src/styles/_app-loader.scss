@@ -66,6 +66,43 @@
   visibility: hidden;
 }
 
+#qs-home-startup {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.qs-home-startup-recovery {
+  display: none;
+  justify-items: center;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+  font: var(--mat-sys-body-medium);
+
+  p {
+    margin: 0;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  button {
+    min-height: var(--qs-tap-min);
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: var(--radius-pill);
+    color: var(--mat-sys-on-surface);
+    background: transparent;
+    font: var(--mat-sys-label-large);
+    cursor: pointer;
+  }
+
+  button:first-of-type {
+    background: var(--mat-sys-surface-container-high);
+  }
+}
+
+.qs-home-startup--recovery .qs-home-startup-recovery {
+  display: grid;
+}
+
 .qs-android-startup-overlay.qs-device-startup {
   min-height: 0;
   overflow-y: auto;
@@ -123,6 +160,10 @@ body > .qs-app-boot-screen--pending ~ .qs-startup-metrics {
   display: grid;
   visibility: hidden;
   animation: qs-reveal-startup-detail 0s var(--qs-startup-metrics-delay) forwards;
+}
+
+body > .qs-home-startup--recovery ~ .qs-startup-metrics {
+  display: none;
 }
 
 .qs-startup-metric {

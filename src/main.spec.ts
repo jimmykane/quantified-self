@@ -36,11 +36,12 @@ vi.mock('./app/shared/adapters/firebase-hosting-redirect', () => ({ redirectFrom
 
 describe('homepage before Angular starts', () => {
   const script = readFileSync('src/assets/theme-init.js', 'utf8');
+  const reload = vi.fn();
 
   function start(path = '/', userAgent = 'Browser') {
     const page = document.implementation.createHTMLDocument();
     runInNewContext(script, {
-      document: page, location: new URL(path, 'https://localhost'), navigator: { userAgent },
+      document: page, location: Object.assign(new URL(path, 'https://localhost'), { reload }), navigator: { userAgent },
       window: { matchMedia: () => ({ matches: false }) }, Image, localStorage, setTimeout,
     });
 
@@ -49,6 +50,7 @@ describe('homepage before Angular starts', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    reload.mockClear();
     localStorage.setItem('qsReturningUser', '1');
   });
 
@@ -58,7 +60,7 @@ describe('homepage before Angular starts', () => {
     localStorage.clear();
   });
 
-  it('covers only the plain home document and releases it after three seconds without Angular', () => {
+  it('keeps the plain home document covered and shows recovery after three seconds without Angular', () => {
     localStorage.setItem('appTheme', 'Dark');
     const page = start();
     const screen = page.getElementById('qs-home-startup');
@@ -67,7 +69,17 @@ describe('homepage before Angular starts', () => {
     expect(screen?.textContent).toContain('Quantified Self');
     vi.advanceTimersByTime(2999);
     expect(screen?.isConnected).toBe(true);
+    expect(screen?.classList.contains('qs-home-startup--recovery')).toBe(false);
     vi.advanceTimersByTime(1);
+    expect(screen?.isConnected).toBe(true);
+    expect(screen?.classList.contains('qs-home-startup--recovery')).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(screen?.isConnected).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+    const buttons = Array.from(screen?.querySelectorAll('button') ?? []);
+    buttons.find(button => button.textContent === 'Try again')?.click();
+    expect(reload).toHaveBeenCalledExactlyOnceWith();
+    buttons.find(button => button.textContent === 'Show homepage')?.click();
     expect(screen?.isConnected).toBe(false);
   });
 
