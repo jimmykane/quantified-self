@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 const logger = console;
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { deauthorizeServiceForUser } from '../OAuth2';
 import * as readline from 'readline';
 import { GARMIN_API_TOKENS_COLLECTION_NAME, GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../garmin/constants';
@@ -29,6 +30,8 @@ const COLLECTION_GROUPS = [
     "suuntoAppAccessTokens",
     "COROSAPIAccessTokens",
     WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME,
+    GOOGLE_HEALTH_TOKENS,
+    GOOGLE_HEALTH_WORKOUT_QUEUE,
     GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME,
     "suuntoAppWorkoutQueue",
     "COROSAPIWorkoutQueue",
@@ -38,15 +41,22 @@ const COLLECTION_GROUPS = [
     "failed_jobs"
 ];
 
-const DEAUTH_CONFIG: Record<string, {
+type DeauthorizationConfig = Record<string, {
     service: ServiceNames;
     fn: (uid: string, service: ServiceNames) => Promise<unknown>;
-}> = {
+}>;
+
+const DEAUTH_CONFIG = {
     'suuntoAppAccessTokens': { service: ServiceNames.SuuntoApp, fn: deauthorizeServiceForUser },
     'COROSAPIAccessTokens': { service: ServiceNames.COROSAPI, fn: deauthorizeServiceForUser },
     [GARMIN_API_TOKENS_COLLECTION_NAME]: { service: ServiceNames.GarminAPI, fn: deauthorizeServiceForUser },
+    [GOOGLE_HEALTH_TOKENS]: { service: ServiceNames.GoogleHealthAPI, fn: deauthorizeServiceForUser },
     [WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME]: { service: ServiceNames.WahooAPI, fn: deauthorizeServiceForUser },
-};
+} satisfies DeauthorizationConfig;
+
+function canDeauthorize(name: string): name is keyof typeof DEAUTH_CONFIG {
+    return Object.prototype.hasOwnProperty.call(DEAUTH_CONFIG, name);
+}
 
 async function confirm(message: string): Promise<boolean> {
     const rl = readline.createInterface({
@@ -62,9 +72,8 @@ async function confirm(message: string): Promise<boolean> {
     });
 }
 
-async function deauthorize(collectionName: string, dryRun: boolean, verbose: boolean = false) {
+async function deauthorize(collectionName: keyof typeof DEAUTH_CONFIG, dryRun: boolean, verbose: boolean = false) {
     const config = DEAUTH_CONFIG[collectionName];
-    if (!config) return;
 
     logger.info(`\nScanning collection: ${collectionName} for deauthorization...`);
     const snapshot = await db.collection(collectionName).get();
@@ -169,7 +178,7 @@ async function cleanupFirestore() {
     if (shouldDeauth || (dryRun && deauthorizeFlag)) {
         logger.info('\n--- Phase 1: Deauthorization ---');
         for (const collection of targetCollections) {
-            if (DEAUTH_CONFIG[collection]) {
+            if (canDeauthorize(collection)) {
                 await deauthorize(collection, dryRun, verbose);
             }
         }

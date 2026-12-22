@@ -11,9 +11,10 @@ import {
 import { isRouteDeliverySyncRouteUIDAllowlisted } from '@shared/route-delivery-sync-rollout';
 import { getProviderDisplayName } from '@shared/provider-presentation';
 
-export type ProviderServiceSectionId = 'suunto' | 'garmin' | 'coros' | 'wahoo';
+export type ProviderServiceSectionId = 'suunto' | 'garmin' | 'coros' | 'wahoo' | 'googleHealth';
 export type ProviderDataFlowToolId = 'routes' | 'auto-sync' | 'activity-sync';
-export type ProviderDataFlowActivityDestination = Exclude<ProviderServiceSectionId, 'garmin'>;
+
+export type ProviderDataFlowActivityDestination = Exclude<ProviderServiceSectionId, 'garmin' | 'googleHealth'>;
 export type ProviderDataFlowRouteKind = 'activity' | 'route';
 export type ProviderDataFlowRouteState = 'available' | 'active' | 'attention';
 
@@ -27,6 +28,7 @@ export interface ProviderDataFlowMatrixRoute extends ProviderDataFlowToolLaunch 
   id: string;
   kind: ProviderDataFlowRouteKind;
   state: ProviderDataFlowRouteState;
+  missingPermission?: string;
   sourceSection: ProviderServiceSectionId;
 }
 
@@ -55,6 +57,8 @@ type RouteEnabledSetting = { enabled?: boolean } | undefined;
 export interface BuildProviderDataFlowSummaryOptions {
   uid: string;
   serviceConnectionState: Record<ProviderServiceSectionId, boolean>;
+  garminRouteDeliveryReady?: boolean;
+  garminActivityExportGranted?: boolean;
   activityRouteSettings?: Partial<Record<ActivitySyncRouteId, RouteEnabledSetting>>;
   routeDeliverySettings?: Partial<Record<RouteDeliverySyncRouteId, RouteEnabledSetting>>;
 }
@@ -64,6 +68,7 @@ export const PROVIDER_SECTION_BY_SERVICE: Record<ServiceNames, ProviderServiceSe
   [ServiceNames.SuuntoApp]: 'suunto',
   [ServiceNames.COROSAPI]: 'coros',
   [ServiceNames.WahooAPI]: 'wahoo',
+  [ServiceNames.GoogleHealthAPI]: 'googleHealth',
 };
 
 const PROVIDER_DATA_FLOW_SERVICES: readonly ServiceNames[] = [
@@ -78,6 +83,7 @@ const DISCONNECTED_PROVIDER_STATE: Record<ProviderServiceSectionId, boolean> = {
   suunto: false,
   coros: false,
   wahoo: false,
+  googleHealth: false,
 };
 
 export function createEmptyProviderDataFlowSummary(): ProviderDataFlowSummary {
@@ -125,14 +131,23 @@ export function buildProviderDataFlowSummary(
     const destinationSection = PROVIDER_SECTION_BY_SERVICE[destinationServiceName];
     const sourceConnected = options.serviceConnectionState[sourceSection];
     const destinationConnected = options.serviceConnectionState[destinationSection];
+    const connected = sourceConnected && destinationConnected;
+
+    let missingPermission: string | undefined;
+
+    if (enabled && connected) {
+      if (kind === 'activity' && sourceSection === 'garmin' && options.garminActivityExportGranted === false) {
+        missingPermission = 'Activity Export';
+      } else if (kind === 'route' && destinationSection === 'garmin' && !options.garminRouteDeliveryReady) {
+        missingPermission = 'Course Import';
+      }
+    }
+
     cell.routes.push({
       id: `${kind}-${id}`,
       kind,
-      state: !enabled
-        ? 'available'
-        : sourceConnected && destinationConnected
-          ? 'active'
-          : 'attention',
+      state: !enabled ? 'available' : connected && !missingPermission ? 'active' : 'attention',
+      missingPermission,
       sourceSection,
       tool: kind === 'route'
         ? 'routes'
@@ -140,7 +155,7 @@ export function buildProviderDataFlowSummary(
           ? 'activity-sync'
           : 'auto-sync',
       title: `${kind === 'activity' ? 'Send activities' : 'Send routes'} to ${getProviderDisplayName(destinationServiceName, 'destination')}`,
-      activitySyncDestination: kind === 'activity' && destinationSection !== 'garmin'
+      activitySyncDestination: kind === 'activity' && destinationSection !== 'garmin' && destinationSection !== 'googleHealth'
         ? destinationSection
         : undefined,
     });
@@ -173,7 +188,7 @@ export function buildProviderDataFlowSummary(
   }
 
   return {
-    connectedServiceCount: Object.values(options.serviceConnectionState).filter(Boolean).length,
+    connectedServiceCount: matrixRows.filter(row => row.sourceConnected).length,
     matrixRows,
   };
 }

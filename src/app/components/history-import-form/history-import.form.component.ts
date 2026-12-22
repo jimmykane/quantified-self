@@ -32,6 +32,7 @@ import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppSleepService } from '../../services/app.sleep.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { HistoryImportStateService, HistoryImportRequestState, historyImportCooldownAt } from '../../services/history-import-state.service';
+import { GOOGLE_HEALTH_HISTORY_DAYS } from '@shared/google-health';
 import { historyRangeOptions, type ConnectionHistoryStatusProjection, type ConnectionHistoryRangeOption, type HistoryImportRange } from '@shared/connection-history';
 import { activityHistoryRange } from '../../helpers/activity-history-range.helper';
 import { AppPushService } from '../../services/app.push.service';
@@ -79,7 +80,20 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   @Input() isLoadingParent = false;
   @Input() providerConnected = false;
   @Input() showTrackedHistoryStatus = true;
+  @Input() inPanel = false;
+  showSleep = false;
+
+  selectSleep(sleep: boolean): void {
+    if (this.showSleep === sleep) return;
+    this.showSleep = sleep;
+    this.hapticsService.selection();
+  }
+
+  onDisclosureChange(): void {
+    this.hapticsService.selection();
+  }
   @Output() importInitiated = new EventEmitter<void>();
+  @Output() reviewGarminPermissions = new EventEmitter<void>();
 
 
   public formGroup: UntypedFormGroup;
@@ -171,7 +185,8 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
     this.historyRangeOptions = historyRangeOptions(this.serviceName);
     this.historyRangeService = this.serviceName;
-    this.selectedHistoryRange = this.serviceName === ServiceNames.COROSAPI ? 'maximum' : '2_years';
+    this.selectedHistoryRange = this.serviceName === ServiceNames.GoogleHealthAPI ? '30_days'
+      : this.serviceName === ServiceNames.COROSAPI ? 'maximum' : '2_years';
     this.selectedHistoryDates = this.historyDatesKey();
     this.formGroup.disable();
 
@@ -191,6 +206,8 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   }
 
   private getDefaultHistoryStartDate() {
+    if (this.serviceName === ServiceNames.GoogleHealthAPI) return dayjs().startOf('day').subtract(GOOGLE_HEALTH_HISTORY_DAYS - 1, 'day');
+
     const requestedStart = this.serviceName === ServiceNames.COROSAPI
       ? dayjs().startOf('day').subtract(this.corosHistoryLimitMonths, 'month')
       : dayjs().startOf('day').subtract(this.historyImportDefaultRangeYears, 'year');
@@ -276,6 +293,11 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
       return { dateRangeInvalid: true };
     }
 
+    if (this.serviceName === ServiceNames.GoogleHealthAPI && start && end
+      && dayjs(end).startOf('day').diff(dayjs(start).startOf('day'), 'day') >= GOOGLE_HEALTH_HISTORY_DAYS) {
+      return { googleHistoryTooLong: true };
+    }
+
     // If it was only invalid due to dateRangeInvalid, clear it. 
     // Note: this is a simple check, in a complex form we'd be more careful about other errors.
     if (endControl?.hasError('dateRangeInvalid')) {
@@ -353,6 +375,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     switch (this.serviceName) {
       case ServiceNames.SuuntoApp:
       case ServiceNames.COROSAPI:
+      case ServiceNames.GoogleHealthAPI:
       case ServiceNames.WahooAPI:
         if (!this.userMetaForService.processedActivitiesFromLastHistoryImportCount) {
           this.isAllowedToDoHistoryImport = true;
@@ -470,6 +493,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   private syncActivityHistoryImportRunning(): void {
     this.clearActivityHistoryLeaseTimer();
     const providerName = this.serviceName === ServiceNames.GarminAPI ? 'Garmin'
+      : this.serviceName === ServiceNames.GoogleHealthAPI ? 'Google Health'
       : this.serviceName === ServiceNames.WahooAPI ? 'Wahoo'
         : this.serviceName === ServiceNames.SuuntoApp ? 'Suunto'
           : this.serviceName === ServiceNames.COROSAPI ? 'COROS' : null;
@@ -485,7 +509,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     const leaseExpiry = typeof expiresAt === 'number' && Number.isFinite(expiresAt) ? expiresAt : 0;
     const remainingMs = Math.max(leaseExpiry, retryAllowedAtMs) - Date.now();
     const usesBackgroundActivityHistory = this.serviceName === ServiceNames.SuuntoApp
-      || this.serviceName === ServiceNames.COROSAPI || this.serviceName === ServiceNames.WahooAPI
+      || this.serviceName === ServiceNames.GoogleHealthAPI || this.serviceName === ServiceNames.COROSAPI || this.serviceName === ServiceNames.WahooAPI
       || this.serviceName === ServiceNames.GarminAPI;
     this.isActivityHistoryImportRunning.set((usesBackgroundActivityHistory
       && (!!this.userMetaForService?.connectionHistoryImport?.active || !!this.backgroundActivityImport()?.active))
@@ -621,7 +645,8 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
         }
         return;
       }
-      if ((serviceName === ServiceNames.WahooAPI || serviceName === ServiceNames.GarminAPI
+
+      if ((serviceName === ServiceNames.GoogleHealthAPI || serviceName === ServiceNames.WahooAPI || serviceName === ServiceNames.GarminAPI
         || serviceName === ServiceNames.SuuntoApp || serviceName === ServiceNames.COROSAPI)
         && (e?.code === 'functions/already-exists' || e?.code === 'already-exists')) {
         this.importState.finish(key, operation, {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { XmlDOMParser } from './xml-parser';
 import { RouteImporterGPX } from '@sports-alliance/sports-lib';
-import { parseActivityFilePayload } from './activity-file-parser';
+import { parseActivityFilePayload, parseOriginalActivityFile } from './activity-file-parser';
 
 const start = '2026-01-01T10:00:00Z';
 const end = '2026-01-01T10:01:00Z';
@@ -29,6 +29,32 @@ describe('maintained XML parser with real Sports Lib importers', () => {
     expect(event.getActivities()).toHaveLength(1);
     expect(event.startDate.toISOString()).toBe(new Date(start).toISOString());
     expect(event.endDate.toISOString()).toBe(new Date(end).toISOString());
+  });
+
+  it('uses the saved exercise type only for private originals', async () => {
+    const bytes = Buffer.from(tcx.replace('Sport="Running"', 'Sport="Other"'));
+
+    const google = await parseOriginalActivityFile(bytes, {
+      path: 'users/u/private-workouts/e/sources/digest/original.tcx', googleHealthExerciseType: 'WALKING',
+    });
+
+    const ordinary = await parseOriginalActivityFile(bytes, {
+      path: 'users/u/events/e/original.tcx', googleHealthExerciseType: 'WALKING',
+    });
+
+    expect(google.getFirstActivity().type).toBe('Walking');
+    expect(ordinary.getFirstActivity().type).toBe('Other');
+  });
+
+  it('reopens private Google originals with the same coordinate pairing and leaves ordinary TCX unchanged', async () => {
+    const bytes = Buffer.from(tcx.replace('<DistanceMeters>0</DistanceMeters>',
+      '<Position><LatitudeDegrees>0</LatitudeDegrees></Position><DistanceMeters>0</DistanceMeters>'));
+
+    const google = await parseActivityFilePayload(bytes, 'users/u/private-workouts/e/sources/digest/original.tcx');
+    const ordinary = await parseActivityFilePayload(bytes, 'users/u/events/e/original.tcx');
+    expect(google.getFirstActivity().hasStreamData('Latitude')).toBe(false);
+    expect(google.getFirstActivity().getStreamData('Distance').filter(Number.isFinite)).toEqual([0, 100]);
+    expect(ordinary.getFirstActivity().getStreamData('Latitude').filter(Number.isFinite)).toEqual([0]);
   });
 
   it('preserves GPX routes through the injected parser', async () => {

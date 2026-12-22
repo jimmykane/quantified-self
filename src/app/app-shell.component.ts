@@ -20,7 +20,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenav, MatSidenavContainer } from '@angular/material/sidenav';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Observable, Subscription } from 'rxjs';
-import { filter, map } from 'rxjs/operators';
+import { filter, finalize, map } from 'rxjs/operators';
 import { NavigationError, Router } from '@angular/router';
 import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
@@ -108,10 +108,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly isDashboardRouteComputed = computed(() => this.currentUrlSignal().includes('/dashboard'));
   private readonly isLoginRouteComputed = computed(() => this.currentUrlSignal().includes('/login'));
   private readonly isAdminRouteComputed = computed(() => this.currentUrlSignal().includes('/admin'));
-  private readonly isHomeRouteComputed = computed(() => {
-    const currentUrl = this.currentUrlSignal();
-    return currentUrl === '/' || currentUrl.split('?')[0] === '/';
-  });
+  private readonly isHomeRouteComputed = computed(() => this.currentUrlSignal().split(/[?#]/, 1)[0] === '/');
   private destroyRef = inject(DestroyRef);
   private shellNavigationEffectsService = inject(ShellNavigationEffectsService);
   private readonly onboardingCompletedSignal = signal(true); // Default to true to avoid hiding chrome of non-authenticated users prematurely
@@ -362,21 +359,42 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.startupTimeout = setTimeout(() => this.showStartupRecovery('timeout'), APP_STARTUP_TIMEOUT_MS);
     }
 
+    // theme-init.js owns the independent three-second deadline, including failed bootstrap.
+    const dismissHomeStartup = () => this.documentRef.getElementById('qs-home-startup')?.remove();
     this.initialNavigationResolved = !!this.router.lastSuccessfulNavigation;
     this.router.events
       .pipe(
-        filter((event): event is NavigationError => event instanceof NavigationError && this.showInitialLoader),
+        filter((event): event is NavigationError => event instanceof NavigationError),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(event => {
+        dismissHomeStartup();
+
+        if (!this.showInitialLoader) return;
         markErrorForExplicitRecovery(event.error);
         this.showStartupRecovery('navigation-error');
       });
 
+    // A profile or claims error can emit null and mask a later sign-out in user$.
+    if (!isAndroidWebView(this.documentRef.defaultView)) {
+      this.authService.authState$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: session => {
+          if (session) return;
+          dismissHomeStartup();
+          this.rememberReturningUser(false);
+        },
+        error: dismissHomeStartup,
+      });
+    }
+
     this.authService.user$
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(dismissHomeStartup))
       .subscribe({
         next: async user => {
+          if (!user) dismissHomeStartup();
+
+          if (user && !this.authState) this.rememberReturningUser(true);
+
           const adminLookupVersion = ++this.adminLookupVersion;
           if (user?.uid !== this.currentUser?.uid) {
             this.isAdminUser.set(false);
@@ -415,6 +433,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
     this.shellNavigationEffectsService.navigationEnd$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        // The first NavigationEnd is still the homepage. Wait for the existing redirect to finish.
+        if (this.router.url !== '/') dismissHomeStartup();
         this.initialNavigationResolved = true;
         this.finishStartupIfReady();
         this.updateOnboardingState();
@@ -777,6 +797,17 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (this.startupReloadTimeout !== null) clearTimeout(this.startupReloadTimeout);
     this.startupTimeout = null;
     this.startupReloadTimeout = null;
+  }
+
+  private rememberReturningUser(signedIn: boolean): void {
+    const browser = this.documentRef.defaultView;
+
+    if (!browser || isAndroidWebView(browser)) return;
+
+    try {
+      if (signedIn) browser.localStorage.setItem('qsReturningUser', '1');
+      else browser.localStorage.removeItem('qsReturningUser');
+    } catch { /* Storage is optional for the startup screen. */ }
   }
 
   private shouldUsePublicStartupState(): boolean {

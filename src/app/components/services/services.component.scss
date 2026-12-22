@@ -419,3 +419,96 @@
         text-align: start;
     }
 }
+
+.connections {
+    background: transparent;
+}
+
+.connection-panel {
+    position: fixed;
+    top: var(--qs-layout-top-offset, 0px);
+    box-sizing: border-box;
+    width: min(100%, 38rem);
+    background: var(--mat-sidenav-container-background-color);
+    --mat-sidenav-container-shape: 0;
+}
+
+.management-body {
+    box-sizing: border-box;
+    height: calc(100% - 2 * var(--space-8));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-6) var(--space-6) calc(var(--space-6) + var(--qs-safe-bottom, 0px));
+    scroll-padding-bottom: calc(2 * var(--space-8));
+}
+
+.management-header,
+.management-title,
+.management-account {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.management-header {
+    box-sizing: border-box;
+    padding-inline: var(--space-2);
+    height: calc(var(--space-8) * 2);
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.management-title {
+    margin-bottom: var(--space-4);
+    h2 { margin: 0; font: var(--mat-sys-headline-small); font-weight: 600; }
+}
+
+.management-account {
+    flex-wrap: wrap;
+    padding: var(--space-3);
+    background: var(--mat-sys-surface-container-low);
+    border-radius: var(--radius-md);
+    overflow-wrap: anywhere;
+
+    span {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+        color: color-mix(in srgb, var(--qs-theme-success) 60%, var(--mat-sys-on-surface));
+        font: var(--mat-sys-label-large);
+    }
+
+    small {
+        color: var(--mat-sys-on-surface-variant);
+        font: var(--mat-sys-body-small);
+    }
+}
+
+.management-hint {
+    margin: 0 0 var(--space-4);
+    font: var(--mat-sys-body-medium);
+    color: var(--mat-sys-on-surface-variant);
+}
+
+.management-subtitle {
+    margin: var(--space-6) 0 var(--space-2);
+    font: var(--mat-sys-title-medium);
+}
+
+.management-tools {
+    display: block;
+    padding: 0;
+    margin-bottom: var(--space-4);
+    border-block: 1px solid var(--mat-sys-outline-variant);
+
+    button + button { border-top: 1px solid var(--mat-sys-outline-variant); }
+    mat-icon { color: var(--mat-sys-primary); }
+    [matListItemLine] { font: var(--mat-sys-body-small); }
+}
+
+@include bp.max-768 {
+    .connection-panel { width: 100%; }
+    .management-body { padding: var(--space-4) var(--space-4) calc(var(--space-4) + var(--qs-safe-bottom, 0px)); }
+    .management-title h2 { font: var(--mat-sys-title-large); font-weight: 600; }
+    .management-tools mat-icon { margin-inline: var(--space-2); }
+}

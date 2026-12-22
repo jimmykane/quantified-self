@@ -1,0 +1,124 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: block;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-5);
+}
+
+h1, h2, p { margin: 0; }
+h1 { font: var(--mat-sys-headline-medium); font-weight: 600; }
+h2 { font: var(--mat-sys-title-medium); font-weight: 600; margin: var(--space-6) 0 var(--space-3); }
+p { grid-column: 1 / -1; color: var(--mat-sys-on-surface-variant); }
+.count { font: var(--mat-sys-label-large); }
+.meter { display: flex; gap: var(--space-1); margin-top: var(--space-1); }
+.meter span { flex: 1; background: var(--mat-sys-surface-variant); height: var(--space-1); border-radius: var(--radius-pill); }
+.meter .filled { background: var(--qs-theme-success); }
+
+.directory, .issue {
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--services-surface-border);
+  border-radius: var(--radius-lg);
+  overflow: clip;
+}
+.issue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  span { flex: 1; }
+  button, a { color: inherit; }
+}
+.row {
+  display: grid;
+  position: relative;
+  grid-template-columns: 1fr 1fr 1.4fr 1.6fr 7rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  overflow-wrap: anywhere;
+  & + .row { border-top: 1px solid var(--services-surface-border); }
+  > * { min-width: 0; }
+  &.attention { background: color-mix(in srgb, var(--mat-sys-error-container) 20%, transparent); }
+  &:has(.manage:hover) { background: var(--mat-sys-surface-container-low); }
+}
+.labels, small, .hint {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+.labels {
+  font: var(--mat-sys-label-medium);
+  padding-block: var(--space-3);
+  background: var(--mat-sys-surface-container-low);
+}
+.account, .history, .paths { display: grid; justify-items: start; }
+.account span, .app strong, .manage, .hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.account span { font: var(--mat-sys-label-medium); }
+.connected { color: color-mix(in srgb, var(--qs-theme-success) 60%, var(--mat-sys-on-surface)); }
+.account mat-icon, .manage mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; }
+.manage {
+  grid-column: 5;
+  grid-row: 1;
+  min-height: 44px;
+  justify-self: end;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-primary);
+  text-decoration: none;
+  &::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::after { outline: 2px solid currentColor; outline-offset: -3px; }
+}
+.hint { grid-column: 3 / 5; font: var(--mat-sys-body-medium); }
+.app .hint { grid-column: 2 / 5; gap: var(--space-3); }
+.history button, .paths button {
+  position: relative;
+  z-index: 2;
+  padding-inline: var(--space-2);
+  min-height: 40px;
+  height: auto;
+  text-align: start;
+  font: var(--mat-sys-body-medium);
+}
+.history small { margin-inline-start: var(--space-2); }
+.paths button { color: var(--mat-sys-on-surface); }
+.paths mat-icon { color: var(--qs-theme-success); }
+.paths .route { color: var(--mat-sys-tertiary); }
+.paths .warning { color: var(--mat-sys-error); }
+.paths small { display: block; color: var(--mat-sys-error); }
+
+@include bp.max-768 {
+  h1 { font: var(--mat-sys-headline-small); font-weight: 600; }
+  .count { font: var(--mat-sys-label-medium); }
+  .row { grid-template-columns: auto 1fr auto; padding: var(--space-3); }
+  .labels { display: none; }
+  .account { justify-self: end; justify-items: end; text-align: end; }
+  .account small, .manage .compact { display: none; }
+  .manage { grid-column: 3; font: var(--mat-sys-label-medium); gap: 0; }
+  .hint, .app .hint, .history, .paths {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .hint, .app .hint { font: var(--mat-sys-body-small); }
+  .history { justify-content: space-between; }
+  .paths { column-gap: var(--space-2); border-top: 1px solid var(--services-surface-border); padding-top: var(--space-1); }
+  .history button, .paths button { padding-inline: var(--space-1); font: var(--mat-sys-body-small); min-height: 44px; }
+  .history small { margin-inline-start: var(--space-1); }
+  .issue { font: var(--mat-sys-body-small); padding-inline: var(--space-2); }
+}

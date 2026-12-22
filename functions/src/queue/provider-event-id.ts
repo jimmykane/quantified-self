@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
 import {
   EventWriteSkippedForDeletedUserError,
   generateEventID,
@@ -32,6 +33,8 @@ export interface ProviderImportEventIDRequest {
    */
   allowLegacySecondaryFieldPresenceMatch?: boolean;
   preferProviderIdentityEventID?: boolean;
+  /** Opaque owner/account/workout key for cleanup when private recording upload never completed. */
+  privateImportKey?: string;
   assertWriteAuthorizationInTransaction?: (
     db: admin.firestore.Firestore,
     transaction: admin.firestore.Transaction,
@@ -106,15 +109,19 @@ async function generateProviderIdentityEventID(
   ]);
 }
 
-async function generateReservationID(
-  request: ProviderImportEventIDRequest,
+export async function providerImportReservationRef(
+  db: admin.firestore.Firestore,
+  request: Pick<ProviderImportEventIDRequest, 'userID' | 'serviceName'>,
   primaryEventID: string,
-): Promise<string> {
-  return generateIDFromParts([
+) {
+  const reservationID = await generateIDFromParts([
     request.userID,
     request.serviceName,
     primaryEventID,
   ]);
+
+  return db.collection('users').doc(request.userID)
+    .collection(PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION).doc(reservationID);
 }
 
 function asReservationMap(value: unknown): Record<string, ProviderImportEventIDReservation> {
@@ -162,6 +169,7 @@ function reservationPayload(
   return {
     serviceName: request.serviceName,
     primaryEventID,
+    ...(request.privateImportKey && { privateImportKey: request.privateImportKey }),
     startDateMs: request.startDate.getTime(),
     updatedAtMs: Date.now(),
     providerIdentities: {
@@ -199,6 +207,16 @@ function logCollision(
 }
 
 export async function resolveProviderImportEventID(request: ProviderImportEventIDRequest): Promise<string> {
+  return (await resolveProviderImportTarget(request)).eventID;
+}
+
+interface ProviderImportTarget {
+  eventID: string;
+  matchedMetadata?: admin.firestore.DocumentData;
+}
+
+/** Reuse the reservation read only when both the selected event and provider identity match. */
+export async function resolveProviderImportTarget(request: ProviderImportEventIDRequest): Promise<ProviderImportTarget> {
   const db = admin.firestore();
   const primaryEventID = await generateEventID(request.userID, request.startDate);
   const providerIdentityEventID = await generateProviderIdentityEventID(request);
@@ -208,7 +226,8 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
       .map(identity =>
       generateProviderIdentityEventID(request, identity)),
   ))).filter(identityKey => identityKey !== providerIdentityEventID);
-  const reservationID = await generateReservationID(request, primaryEventID);
+
+  const reservationRef = await providerImportReservationRef(db, request, primaryEventID);
   const providerIdentityKey = providerIdentityEventID;
 
   const eventRef = db
@@ -217,13 +236,8 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
     .collection('events')
     .doc(primaryEventID);
   const metadataRef = eventRef.collection('metaData').doc(request.serviceName);
-  const reservationRef = db
-    .collection('users')
-    .doc(request.userID)
-    .collection(PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION)
-    .doc(reservationID);
 
-  const selectedEventID = await db.runTransaction(async (transaction) => {
+  const target = await db.runTransaction<ProviderImportTarget>(async (transaction) => {
     let deletionGuard;
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, request.userID);
@@ -247,19 +261,23 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
     ]);
     const providerIdentities = asReservationMap(reservationSnapshot.data()?.providerIdentities);
     const existingReservation = providerIdentities[providerIdentityKey];
+    const metadata = metadataSnapshot.exists ? metadataSnapshot.data() : undefined;
+    const matchedMetadata = metadataMatchesProviderIdentity(metadata, request) ? metadata : undefined;
+
     if (typeof existingReservation?.eventID === 'string' && existingReservation.eventID.length > 0) {
-      return existingReservation.eventID;
+      const eventID = existingReservation.eventID;
+
+      return eventID === primaryEventID ? { eventID, matchedMetadata } : { eventID };
     }
 
-    if (metadataSnapshot.exists
-      && !request.preferProviderIdentityEventID
-      && metadataMatchesProviderIdentity(metadataSnapshot.data(), request)) {
+    if (matchedMetadata && !request.preferProviderIdentityEventID) {
       transaction.set(
         reservationRef,
         reservationPayload(request, primaryEventID, providerIdentityKey, primaryEventID),
         { merge: true },
       );
-      return primaryEventID;
+
+      return { eventID: primaryEventID, matchedMetadata };
     }
 
     const exactLegacyReservation = legacyProviderIdentityKeys
@@ -273,7 +291,15 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
         reservationPayload(request, primaryEventID, providerIdentityKey, legacyReservation.eventID),
         { merge: true },
       );
-      return legacyReservation.eventID;
+
+      return { eventID: legacyReservation.eventID };
+    }
+
+    // Google lists all recording sources. A second ID at the same start can be another
+    // copy of the same workout. Keep the existing reservation even during concurrent imports.
+    if (request.serviceName === ServiceNames.GoogleHealthAPI
+      && (metadataSnapshot.exists || hasReservedProviderIdentity(providerIdentities))) {
+      throw new ActivityIdentityConflictError();
     }
 
     if (metadataSnapshot.exists) {
@@ -282,7 +308,8 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
         reservationPayload(request, primaryEventID, providerIdentityKey, providerIdentityEventID),
         { merge: true },
       );
-      return providerIdentityEventID;
+
+      return { eventID: providerIdentityEventID };
     }
 
     const eventID = request.preferProviderIdentityEventID || hasReservedProviderIdentity(providerIdentities)
@@ -293,12 +320,13 @@ export async function resolveProviderImportEventID(request: ProviderImportEventI
       reservationPayload(request, primaryEventID, providerIdentityKey, eventID),
       { merge: true },
     );
-    return eventID;
+
+    return { eventID };
   });
 
-  if (selectedEventID !== primaryEventID && !request.preferProviderIdentityEventID) {
-    logCollision(request, primaryEventID, selectedEventID);
+  if (target.eventID !== primaryEventID && !request.preferProviderIdentityEventID) {
+    logCollision(request, primaryEventID, target.eventID);
   }
 
-  return selectedEventID;
+  return target;
 }

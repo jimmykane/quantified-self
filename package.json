@@ -1,6 +1,6 @@
 {
   "name": "quantified-self",
-  "version": "10.26.0",
+  "version": "10.27.0",
   "license": "AGPL-3.0-only",
   "scripts": {
     "ng": "ng",
@@ -40,7 +40,7 @@
     "test:functions-emulators": "node tools/test-functions-emulators.mjs",
     "test:emulator-coverage": "node --test tools/functions-emulator-suites.test.mjs",
     "test:delivery-shards": "node --test tools/delivery-test-shards.test.mjs",
-    "test:agent-docs": "node --test tools/agent-docs.test.mjs",
+    "test:agent-docs": "node --test tools/agent-docs.test.mjs tools/agent-stop-check.test.mjs tools/workflow-eval/*.test.mjs",
     "test:workflows": "node --test tools/testing-workflow.test.mjs tools/developers.test.mjs tools/oxlint/check.test.mjs tools/hosting-ticket-tracking.test.mjs tools/angular-build.test.mjs tools/prepare-service-worker-javascript.test.mjs tools/frontend-deferred-load.test.mjs tools/angular-browser-test.test.mjs tools/test-web-e2e.test.mjs tools/android/android-app-check.test.mjs tools/android/android-firebase-config.test.mjs tools/android/android-update.test.mjs",
     "test:frontend-config": "node --test tools/frontend-test-config.test.mjs",
     "test:frontend-policy": "node tools/frontend-test-policy-cli.mjs",
@@ -101,7 +101,7 @@
     "@fontsource/inter": "^5.3.0",
     "@fontsource/material-symbols-rounded": "^5.3.2",
     "@sentry/angular": "^10.56.0",
-    "@sports-alliance/sports-lib": "23.13.0",
+    "@sports-alliance/sports-lib": "23.14.0",
     "@tiptap/core": "^3.31.3",
     "@tiptap/pm": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",

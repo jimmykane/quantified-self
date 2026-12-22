@@ -33,6 +33,7 @@ reads instead use OAuth and IAM authorization. See
 - **Pricing:** active `products` and their active `prices` subcollections,
   allowlisted public display fields and role/trial metadata. The snapshot keeps
   active, renderable Pro recurring offers. An empty Pro catalog fails generation.
+  Build-time trials are stripped from the catalog before it is written.
   Release verification requires the current monthly and yearly Pro offers in
   the hydration state and Offer JSON-LD.
   The ignored output is `tmp/public-pricing-snapshot.json`.
@@ -46,8 +47,9 @@ reads instead use OAuth and IAM authorization. See
 
 Snapshot generation performs no Firestore writes. Tokens, credential files,
 raw responses and unpublished release notes must never be committed or copied
-into browser assets. Only the validated public content enters rendered HTML
-and Angular TransferState. The snapshots themselves remain ignored build inputs.
+into browser assets. Only the validated public content enters rendered HTML,
+Angular TransferState and the two public JSON assets under
+`assets/public-snapshots/`. The source snapshots remain ignored build inputs.
 
 ## GitHub Actions and local authentication
 
@@ -113,19 +115,30 @@ catalog. It strips introductory trial offers from prerendered HTML and TransferS
 build-time offers must not outlive an admin trial-policy change. The browser first
 uses that matching neutral catalog for hydration, then reads the current public
 policy and live catalog once after rendering. Client navigation without transferred
-data reads current offers directly, without waiting for a render to resolve the route.
-The result is shared for that app session; checkout separately checks the displayed
-policy revision and asks stale clients to refresh and review the current terms.
-If a live read fails, paid offers become unavailable rather than falling back to an
-old trial. Existing app App Check protection is retained. There is no polling.
+data first reads the same-origin public snapshot, then attempts the protected live
+read. The snapshot is labelled as published pricing and includes no trial offer.
+If live pricing is denied or unavailable, the last published catalog remains on
+screen. A successful live response replaces the snapshot, including an empty
+catalog. The page's structured offers follow the rendered catalog after each
+refresh. If neither source is usable, Starter remains available and Pro shows its
+unavailable state. Checkout still requires the live catalog and validates the
+displayed policy revision; the published data is for browsing. Existing App Check
+protection is retained. A later pricing navigation retries a failed live refresh.
+There is no polling.
 See [admin trial policy](stripe-billing.md#admin-introductory-trial-policy).
 
 The release-note server provider reads its snapshot only when the release route
-requests it. It does not put release content into unrelated pages or mark posts
-as read. The browser seeds both the resolver and feed from TransferState, then
-continues the existing published Firestore subscription. Live updates can appear
-between deployments, and existing admin draft reads and unread behavior remain
-separate from the public snapshot.
+requests it. The browser seeds the resolver and feed from TransferState on direct
+entry or the public JSON asset on signed-out client navigation, then continues
+the protected published Firestore subscription. Only server-confirmed results
+replace the published snapshot. If that subscription fails, the feed retains
+its last available published result. If both sources fail, the route renders
+a temporary-unavailability status. A slow first result leaves the listener
+active so it can recover when connectivity returns. A later request retries a
+listener that ended with an error. Signed-in background subscribers
+continue to prefer live data. Admin draft reads never use the public fallback.
+Both the public page and the Updates dialog mark notes as read only after a
+server-confirmed result while the view is open.
 
 Public price amounts or release-note changes require a normal rebuild and an explicitly
 authorized Hosting deployment to update static HTML. No server runtime is added.
@@ -162,6 +175,6 @@ hydration, live refresh, required server files, routing, SEO and Hosting policy.
 
 `npm run build-production` generates real snapshots and checks service-worker
 assets plus public startup dependencies. The production verifier checks actual
-pricing cards and hydration data, every published release title and rendered
-Markdown body, exact release metadata, canonical URLs, JSON-LD and the public
-footer. Builds and verification do not deploy.
+pricing cards and hydration data, the two copied public snapshot assets and
+neutral trial policy, every published release title and rendered Markdown body,
+exact release metadata, canonical URLs, JSON-LD and the public footer. Builds and verification do not deploy.

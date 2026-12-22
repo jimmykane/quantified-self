@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, output, SimpleChanges } from '@angular/core';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { HttpClient } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -32,6 +32,8 @@ import {
   isReconnectRequiredServiceConnection,
 } from '@shared/service-connection';
 
+export type GarminPermissionReview = 'activities' | 'sleep' | 'routes';
+
 const GARMIN_ACTIVITY_HISTORY_REQUIRED_PERMISSIONS = ['HISTORICAL_DATA_EXPORT', 'ACTIVITY_EXPORT'] as const;
 
 @Component({
@@ -49,8 +51,10 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
 
   public readonly garminToSuuntoRouteID = ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp;
   public isSavingSyncRoute = false;
-  public activeActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' = 'suunto';
   @Input() initialActivitySyncDestination: 'suunto' | 'wahoo' | 'coros' | null = null;
+
+  @Input() permissionReview: GarminPermissionReview | null = null;
+  readonly reviewHistoryPermissions = output<'activities' | 'sleep'>();
 
   private suuntoConnectionSubscription: Subscription | null = null;
   public suuntoConnectionView: SuuntoServiceConnectionViewModel = buildSuuntoServiceConnectionViewModel({
@@ -193,6 +197,31 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
     return this.hasTokenWithPermissions(['ACTIVITY_EXPORT']);
   }
 
+  get missingActivityExport(): boolean {
+    return this.hasPermissionsLoaded && !this.hasGarminActivityExportPermission;
+  }
+
+  get permissionReviewNotice(): string | null {
+    if (!this.permissionReview || this.isLoading || !this.isConnectedToService()) return null;
+
+    if (!this.hasPermissionsLoaded) return 'Garmin hasn’t reported permissions for this connection yet. Check access in Garmin Connect.';
+
+    if (this.permissionReview === 'routes') {
+      return this.hasGarminCourseImportPermission ? null : 'Allow Course Import to send routes to Garmin.';
+    }
+
+    const sleep = this.permissionReview === 'sleep';
+    const required = sleep ? GARMIN_SLEEP_BACKFILL_REQUIRED_PERMISSIONS : GARMIN_ACTIVITY_HISTORY_REQUIRED_PERMISSIONS;
+    const missing = this.bestMissingPermissionsFor(required).map(id => this.getPermissionLabel(id));
+
+    if (!missing.length) return null;
+
+    const purpose = sleep ? 'import sleep history' : 'import past activities';
+    const account = this.garminTokens.length > 1 ? ' on the same Garmin account' : '';
+
+    return `Allow ${missing.join(' and ')}${account} to ${purpose}.`;
+  }
+
   get activityImportNotice(): string | null {
     if (!this.hasPermissionsLoaded) {
       return 'Garmin hasn’t reported your permissions yet. You can check them in Garmin Connect.';
@@ -223,12 +252,16 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
   openGarminConnectApp(): void {
     if (!this.user || this.isLoading || this.isConnecting || this.isDisconnecting || this.isDisconnectPending) return;
     this.hapticsService.selection();
-    this.deepLinkService.openGarminConnectApp();
+    this.deepLinkService.openGarminConnectApp(this.inPanel);
   }
 
-  override async ngOnChanges() {
-    if (this.initialActivitySyncDestination) {
-      this.activeActivitySyncDestination = this.initialActivitySyncDestination;
+  override async ngOnChanges(changes?: SimpleChanges) {
+    // Changing the review hint must not restart the account subscription or replay a callback.
+    if (changes?.permissionReview && Object.keys(changes).length === 1) return;
+    const destination = this.initialActivitySyncDestination;
+
+    if ((!this.inPanel || changes?.initialActivitySyncDestination) && destination) {
+      this.activeActivitySyncDestination = destination;
     }
     await super.ngOnChanges();
     if (this.connectionViewDestroyed) return;
@@ -341,6 +374,8 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
       this.snackBar.open('Connect Garmin and Suunto before turning on automatic activity sync.', undefined, { duration: 4000 });
       return;
     }
+
+    if (enabled && this.missingActivityExport) return;
 
     this.isSavingSyncRoute = true;
     try {

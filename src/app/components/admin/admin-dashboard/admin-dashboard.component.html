@@ -33,7 +33,7 @@
                 <div class="overview-subtitle">{{ maintenanceOverview().subtitle }}</div>
             </mat-card>
 
-            <mat-card class="overview-card" [class.status-warning]="healthSummary().draftChangelogs > 0">
+            <mat-card class="overview-card" [class.status-error]="changelogLoadStatus() === 'unavailable'" [class.status-warning]="healthSummary().draftChangelogs > 0">
                 <div class="overview-card-header">
                     <mat-icon>history_edu</mat-icon>
                     <span>Release Notes</span>
@@ -356,49 +356,55 @@
                 </button>
             </div>
 
-            <div class="mini-card-grid">
-                <mat-card class="mini-status-card">
-                    <div class="mini-card-header">
-                        <mat-icon>list_alt</mat-icon>
-                        <span>Total Entries</span>
-                    </div>
-                    <div class="mini-card-value">{{ changelogSummary().total | number }}</div>
-                    <div class="mini-card-subtitle">All release notes</div>
-                </mat-card>
+            @if (changelogLoadStatus() === 'unavailable') {
+                <p role="status">Changelog entries are temporarily unavailable.</p>
+            } @else if (changelogLoadStatus() === 'idle') {
+                <p role="status">Loading changelog entries...</p>
+            } @else {
+                <div class="mini-card-grid">
+                    <mat-card class="mini-status-card">
+                        <div class="mini-card-header">
+                            <mat-icon>list_alt</mat-icon>
+                            <span>Total Entries</span>
+                        </div>
+                        <div class="mini-card-value">{{ changelogSummary().total | number }}</div>
+                        <div class="mini-card-subtitle">All release notes</div>
+                    </mat-card>
 
-                <mat-card class="mini-status-card status-ok">
-                    <div class="mini-card-header">
-                        <mat-icon>campaign</mat-icon>
-                        <span>Published</span>
-                    </div>
-                    <div class="mini-card-value">{{ changelogSummary().published | number }}</div>
-                    <div class="mini-card-subtitle">Visible to users</div>
-                </mat-card>
+                    <mat-card class="mini-status-card status-ok">
+                        <div class="mini-card-header">
+                            <mat-icon>campaign</mat-icon>
+                            <span>Published</span>
+                        </div>
+                        <div class="mini-card-value">{{ changelogSummary().published | number }}</div>
+                        <div class="mini-card-subtitle">Visible to users</div>
+                    </mat-card>
 
-                <mat-card class="mini-status-card" [class.status-warning]="changelogSummary().drafts > 0">
-                    <div class="mini-card-header">
-                        <mat-icon>edit_note</mat-icon>
-                        <span>Drafts</span>
-                    </div>
-                    <div class="mini-card-value">{{ changelogSummary().drafts | number }}</div>
-                    <div class="mini-card-subtitle">Unpublished entries</div>
-                </mat-card>
+                    <mat-card class="mini-status-card" [class.status-warning]="changelogSummary().drafts > 0">
+                        <div class="mini-card-header">
+                            <mat-icon>edit_note</mat-icon>
+                            <span>Drafts</span>
+                        </div>
+                        <div class="mini-card-value">{{ changelogSummary().drafts | number }}</div>
+                        <div class="mini-card-subtitle">Unpublished entries</div>
+                    </mat-card>
 
-                <mat-card class="mini-status-card">
-                    <div class="mini-card-header">
-                        <mat-icon>update</mat-icon>
-                        <span>Latest</span>
-                    </div>
-                    <div class="mini-card-value latest-title">{{ changelogSummary().latestTitle || '-' }}</div>
-                    <div class="mini-card-subtitle">
-                        @if (changelogSummary().latestDate) {
-                        {{ changelogSummary().latestDate | date:'mediumDate' }}
-                        } @else {
-                        No published releases
-                        }
-                    </div>
-                </mat-card>
-            </div>
+                    <mat-card class="mini-status-card">
+                        <div class="mini-card-header">
+                            <mat-icon>update</mat-icon>
+                            <span>Latest</span>
+                        </div>
+                        <div class="mini-card-value latest-title">{{ changelogSummary().latestTitle || '-' }}</div>
+                        <div class="mini-card-subtitle">
+                            @if (changelogSummary().latestDate) {
+                            {{ changelogSummary().latestDate | date:'mediumDate' }}
+                            } @else {
+                            No published releases
+                            }
+                        </div>
+                    </mat-card>
+                </div>
+            }
         </div>
     </section>
 

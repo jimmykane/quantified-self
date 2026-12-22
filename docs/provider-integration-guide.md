@@ -1,5 +1,7 @@
 # Provider Integration Implementation Guide
 
+[Google Health account linking and private workout history](google-health-validation.md) use the shared web OAuth, disconnect, Connection History and workout task flows. Web OAuth, import and [exercise webhook](google-health-validation.md#exercise-notifications) flags are off by default. Keep the provider out of sync destinations, onboarding, automatic forwarding and public feature claims until each capability has been reviewed and verified.
+
 Health Sources distinguishes automatic retries from exhausted failures for Garmin, Suunto and COROS; Wahoo remains unsupported for Health. This is status bookkeeping on the existing retry lifecycle. See [Health sync state](unified-health-data.md#sync-state) for the flag, compatibility and transaction contract.
 
 This document is the durable implementation guide for adding or materially changing a connected provider such as Garmin, Suunto, COROS, or Wahoo. It describes the repository-wide contract rather than any one partner API.
@@ -104,6 +106,7 @@ The current providers are intentionally not identical:
 | Garmin   | Activity/sleep import, production Health import/backfill, route delivery, and activity delivery to Suunto/Wahoo/COROS | Garmin Health uses one canonical Ping/Pull ingress for Sleep plus ten Health summary families; callback URLs are short-lived credentials. Every eligible connected Pro user's history request adds a durable, paced all-family Health cursor while the independent rollback switch is enabled. Summary Resender is reserved for bounded recovery. Manual activity history uses the existing connection-history coordinator and reports request submission separately from delivery. Garmin Connect route delivery requires Course Import permission. |
 | Suunto   | Activity/sleep/route import, production 24/7 Health, plus activity and saved-route source/destination workflows | Health independently reconciles Activity, daily statistics, and Recovery for active connected accounts in windows of at most 28 days using signed webhook refetches, bounded polling, and history work. New route-inclusive connection history also imports the entire saved Suunto route library independently of the selected date range. Suunto receives GPX routes; activities can flow to Wahoo/COROS, while saved routes can flow to Garmin/Wahoo/COROS through shared queues. |
 | COROS    | Activity plus daily Health/Sleep import; asynchronous activity upload; activity delivery to/from supported providers; direct/saved GPX route delivery | Exactly one active COROS account is used. Daily Health reuses the Sleep poll/history queue, preserves aggregate Sleep through references, and stores bounded detailed HRV in Health. Activity upload is initialized then polled by 64-bit ID. Route push accepts bike/running GPX metadata and is available to eligible connected Pro users through one shared production-wide rollout gate. |
+| Google Health | Gated web OAuth and optional activity history | Up to 30 days per request. Private TCX recordings only. Exercise notifications reuse the workout queue when separately enabled. No outbound delivery. |
 | Wahoo    | Pro activity import, FIT activity delivery, direct/saved route delivery, and Training workout delivery | Wahoo imports only FIT-backed Wahoo-recorded workouts; manual activity history reuses the paged connection-history coordinator. Retained FITs can sync to Suunto/COROS. Connected Pro users can explicitly deliver QS-authored workouts as separate app-owned Plans and dated Workouts within a saved-zone seven-day horizon; exact returned Workout/Plan/token evidence can link the imported activity, while Wahoo-owned plans remain out of scope. |
 
 Treat this table as a high-level orientation, not a partner API specification. The public Help content and each `/integrations/<provider>` page define the user-facing supported scope.
@@ -1060,11 +1063,12 @@ frontend with separate deployment approval; accepted background runs need no mig
 
 ### Optional history completion notification
 
-Manual Suunto/COROS/Wahoo activity imports can attach an unchecked, per-import notification choice for the current
-production device. The account-wide History imports category defaults on; turning it off cancels unsent consent,
-and re-enabling it does not revive earlier imports. The existing callables atomically validate consent and bind the category revision; an isolated terminal observer delivers a
-single best-effort result, subject to a two-attempt rolling daily cap. Garmin request completion, automatic OAuth
-history, Sleep, Health and routes remain excluded. Provider queues and ingestion/dispatch/retry behavior are unchanged.
+Manual Suunto/COROS/Wahoo activity imports can request a result in the current browser. The existing callables
+validate this choice and bind the category revision. The same terminal observer also sends the result to
+[enabled Android devices](web-push-notifications.md#android-history-results), including for history selected while
+connecting. The default-on History imports category and two-import rolling daily cap apply across both transports.
+Disabling and re-enabling the category cannot revive an earlier import. Garmin and standalone Sleep, Health and
+route requests remain excluded. Provider queues and ingestion, dispatch and retry behavior are unchanged.
 The authoritative [Web Push runbook](web-push-notifications.md#manual-history-import-completion) covers privacy,
 anti-spam receipts, truthful partial results, monitoring definitions and backend-first release. New sender monitoring
 is covered in source; live activation/readback is deferred in [#1011](https://github.com/jimmykane/quantified-self/issues/1011).
@@ -1138,7 +1142,7 @@ and delivery completion is not tracked here. Older processed Garmin projections 
 All finished results, including failures/skips,
 stay prominent for 24 hours. Finished failures/skips say **Finished with issues**, with no active spinner;
 counts are not failure totals. Every finished result, including **Processed** and **History requested**, offers
-**Dismiss this result**. It acknowledges only that provider/run/result timestamp on this
+**Dismiss**. It acknowledges only that provider/run/result timestamp on this
 browser and clears it from the shared header/panel/Dashboard. Logout retains only validated dismissal receipt fields,
 so they survive signing out and back in while other browser data and Firestore persistence are cleared. Details and
 retry controls remain in Connections after notification dismissal or expiry.
@@ -2636,6 +2640,8 @@ Run commands from the appropriate checked-out worktree. Do not deploy, publish, 
 
 ## 12. Release and rollback checklist
 
+For Google Health, follow [the gated history rollout](google-health-validation.md#verification-and-release). Verify the shared task workers' credentials before release, confirm the queue and history heartbeats and preserve the disconnect path during rollback.
+
 This is the general checklist for new integrations. The live Training rollout in #655 is an explicit exception to
 disabled-by-default staging and code rollback requirements: Garmin, Wahoo and Suunto have approved enablement; COROS
 remains disabled. Do not reinstate gates or require a rollback implementation/rehearsal for that completed launch.
@@ -2649,6 +2655,8 @@ Normal Stop, disconnect, deletion safeguards and separate approval for future de
 6. Define rollback before launch. If an approved feature gate exists, it should stop new connections, webhooks, and history requests without deleting existing user data or blocking disconnect. Decide whether accepted queue work drains and document that behavior.
 
 ## 13. Pitfalls to avoid
+
+Google Health source platforms describe the import path. A missing position cannot establish an indoor sport. Keep the account key server-side during history admission and keep TCX bytes out of shared event storage, transit logs and debug exports.
 
 - **Treating OAuth as the integration.** OAuth only grants access; stable identity, safe storage, refresh, webhooks/history, worker behavior, cleanup, and product scope still need implementation.
 - **Processing partner requests inline.** Webhooks and callables can be retried or time out. Queue durable work and process asynchronously.

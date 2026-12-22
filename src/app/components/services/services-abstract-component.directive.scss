@@ -386,6 +386,10 @@ mat-icon {
     align-self: flex-start;
 }
 
+:host-context(.connection-panel) .activity-sync-destination-selector {
+    box-sizing: border-box;
+}
+
 .date-fields {
     display: flex;
     flex-wrap: wrap;

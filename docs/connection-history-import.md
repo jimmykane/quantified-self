@@ -9,6 +9,7 @@ Guided Analyze setup preselects one year for Garmin, Suunto and Wahoo and the th
 | Garmin | 30 days, 90 days, 1 year, 2 years, maximum | Latest rolling 5 years |
 | Suunto | 30 days, 90 days, 1 year, 2 years, maximum | All history the provider makes available |
 | COROS | 30 days, 60 days, maximum | Latest rolling 3 months |
+| Google Health (gated web pilot) | 30 days, unchecked by default | Manual imports allow up to 30 inclusive calendar days per request |
 | Wahoo | 30 days, 90 days, 1 year, 2 years, maximum | All eligible retained FIT-backed workouts |
 
 The app sends the selected preset explicitly, including `maximum` when the user leaves the default unchanged. The 30-day range contains the connection day and preceding 29 UTC calendar dates. Longer fixed-day ranges follow the same inclusive rule; calendar-year and provider-maximum choices preserve calendar boundaries. Every range ends at successful connection time with whole-second precision. The coordinator never continues earlier than the selected boundary, and there is no existing-user rollout. For new Suunto requests that explicitly include routes, the entire saved route library is imported independently of this date range. Outbound delivery settings remain separate.
@@ -21,7 +22,7 @@ Dashboard setup actions read durable service state on every visit. The empty-act
 
 The authenticated header lazily loads a compact icon action with an accessible status such as **Importing history**. Its Material panel (bottom
 sheet on phones) and the signed-in owner's Dashboard render the same `HistoryImportCardsComponent`. The root
-`HistoryImportProgressService` subscribes once per authenticated session to the four existing owner-readable
+`HistoryImportProgressService` subscribes once per authenticated session to the enabled providers’ owner-readable
 `users/{uid}/meta/{service}` documents. It consumes only `connectionHistoryImport`; Connections and older prompt
 readers retain their existing contracts. There are no private run/queue/token reads, new callable, polling loop or write.
 
@@ -85,7 +86,7 @@ requests say **History requested** without an activity spinner. Older processed 
 processing finished**, never that records have finished importing. All terminal context, including failed/skipped results,
 expires from these prominent surfaces exactly 24 hours after its projection update, using a local display timer that
 does not read or write data. Terminal failed/skipped outcomes say **Finished with issues**, without an active spinner.
-**Dismiss this result** is available for every finished result, including **Processed** and **History requested**.
+**Dismiss** is available for every finished result, including **Processed** and **History requested**.
 It clears that exact provider/run/result timestamp from the header, panel and Dashboard for the
 current account on this browser, including after signing out and back in. One local receipt per provider uses `APP_STORAGE`, with session fallback when storage
 is blocked; no server write or recovery action occurs. New runs and resumed work remain visible, and a new terminal
@@ -192,6 +193,18 @@ Only server code reads runs, receipts, cursors, and leases. Client metadata cont
 
 ## Shared operations
 
+### Google Health manual and connection-time history
+
+[Google Health](google-health-validation.md#private-workout-history) uses the activity step only.
+`addGoogleHealthAPIHistoryToQueue` accepts a background request from the signed-in Pro owner.
+The calendar date labels survive local time-zone changes. The private run retains the provider cursor.
+A finished step reports summaries skipped without samples. Its count covers queued items, including skips.
+A new manual run can request the same exercise again after the usual activity cooldown. Each page saves the
+cumulative scheduled count and original request time with the queue rows. Replaying a page keeps its revision.
+An exercise repeated on a later page does not count twice. For missing queue rows, discovery reads only the
+collection, run and page fields from the corresponding failed jobs (at most 25 per page). This preserves failures
+when a worker finishes before the coordinator checkpoints the page. Pausing imports also blocks manual retries.
+
 ### Manual activity imports: Garmin, Suunto, COROS and Wahoo
 
 Updated clients send `background: true` to the existing `addSuuntoAppHistoryToQueue`,
@@ -256,14 +269,16 @@ Acceptance is not processing completion. A long manual import can take multiple 
 sharing the coordinator is not a promise that every large range completes faster than the old bulk scan.
 The foreground request is now limited to durable admission instead of provider scanning.
 
-A separately disabled-by-default option on manual Suunto/COROS/Wahoo activity imports stores explicit device
+An optional checkbox on manual Suunto/COROS/Wahoo activity imports stores explicit browser
 consent privately in the admission transaction. The independent `sendHistoryImportNotification` terminal-write
-observer sends at most one best-effort whole-import alert (two attempts per rolling day per account), using existing
+observer sends one best-effort result per eligible device (two imports per rolling day per account), using existing
 committed child outcomes and truthful failure copy. It does not modify the coordinator, ingestion queues, progress
 projection or retry semantics. Garmin is excluded. See [notification policy, lifecycle and release](web-push-notifications.md#manual-history-import-completion)
 for exact generation binding, bounded send receipts, suppression, monitoring and separately approved activation.
-The account-wide History imports category defaults on; admission binds its current revision so disabling then
-re-enabling it cannot revive an earlier import alert. Device registration and the per-import checkbox remain separate.
+The account-wide History imports category defaults on. Browser admission binds its current revision.
+[Android delivery](web-push-notifications.md#android-history-results) also covers history selected during connection.
+It uses the existing Android registrations and checks their timestamps and the category against run creation.
+Disabling and re-enabling notifications cannot revive an earlier alert.
 
 Garmin reuses its existing activity adapter and backfill operation, submitting one bounded 30-day window per
 coordinator step. It retains permission checks, exact token/connection fences, provider-minimum clipping and `409`

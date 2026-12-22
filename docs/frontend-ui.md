@@ -608,7 +608,9 @@ This presentation change adds no provider calls, writes, MCP surface or queue-mo
 
 Connections feature cards keep one title, description and action. They do not repeat a promotional checkmark line or a generic cooldown duration. History import keeps actual last-requested and next-available dates together as quiet metadata, with activity and Sleep/Health timings separate. A request date is not a completed-delivery date. Existing pending/error states, provider limits, eligibility checks and exact expiry timers remain unchanged; presentation reuses already-loaded metadata without new provider reads or mutations. Monitoring and MCP contracts are unchanged.
 
-Connections uses one Material tab-navigation header for provider selection. Full-size labels and entitlement chips keep their natural width; Material pagination and keyboard focus reveal overflow instead of squeezing five controls onto a phone. The active query-linked provider remains selected. Non-Pro connection overviews may show one benefit preview before the existing tool summaries; Pro accounts keep their data-flow overview above the tabs. Trial copy uses a current active Pro price and confirmed absence of paid history, with Get Pro on unknown or failed billing reads. The exact price is a display selection on Membership, never authorization for checkout. Connected, loading, detailed and attention/recovery states retain their existing controls. Selection haptics belong to accepted tab/disclosure changes and membership/dashboard navigation, not hydration or unchanged selections.
+Regular `/services` opens a directory. The visible provider catalog determines the count, independently of the sync matrix. MCP appears under Connected apps and loads on selection. A `serviceName` link opens the same provider controls in a Material drawer. Keep each connection owner mounted while the list is visible so the directory uses the existing metadata reads and only one instance handles an authorization return. History and sync shortcuts reuse the provider tools and the matrix’s source and destination. Count each enabled path once, including when both endpoint rows show it. Preserve the separate guided Analyze branch and the Sync setup tabs described above.
+
+Trial copy uses a current active Pro price and confirmed absence of paid history, with Get Pro on unknown or failed billing reads. The exact price is a display selection on Membership, never authorization for checkout. Connected, loading, detailed and attention/recovery states retain their existing controls. Selection haptics belong to accepted tab/disclosure changes and membership/dashboard navigation, not hydration or unchanged selections.
 
 ## Dialog actions and haptic ownership
 
@@ -1534,6 +1536,16 @@ outgoing page stays visible and interactive. The bar is suppressed during the br
 its live activity summaries after activation. Signed-in activity and route detail pages show the available Firestore
 summary before hydrating the source file for the map and charts. Retry source failures inside the detail page. Public
 activity and comparison links use their existing resolver and error handling.
+
+On the web, the shell stores `qsReturningUser=1` in local storage after a confirmed profile and clears it
+only when Firebase Auth confirms sign-out. A profile or claims read failure reveals the page and preserves
+the hint for the next visit. This flag controls presentation only. On a direct visit to `/` without a query or fragment,
+`theme-init.js` can show the same branded screen outside the prerendered Angular root before first paint.
+The screen stays through the existing homepage redirect until navigation finishes. A missing profile, startup
+error or independent three-second timeout reveals the page. A late successful profile still redirects normally.
+First visits and browsers without the flag keep the immediate public homepage. When the browser denies access
+to local storage, the app uses in-memory storage for that page and follows the system theme until a user
+preference is available. Startup must also tolerate a storage object that rejects individual reads or writes.
 
 The Material drawer content is the workspace scroll owner. Capture its offset before navigation and restore it by
 browser history entry on Back and Forward. Activities, Dashboard and Routes restore their transient list controls

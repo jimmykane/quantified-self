@@ -155,6 +155,53 @@ describe('HistoryImportFormComponent', () => {
         fixture.detectChanges();
     });
 
+    it('only signals a change when switching history tabs and preserves confirmation', () => {
+        component.inPanel = true;
+        component.formGroup.get('accepted')!.setValue(true);
+        component.selectSleep(false);
+        expect(haptics.selection).not.toHaveBeenCalled();
+        component.selectSleep(true);
+        component.selectSleep(true);
+        expect(component.showSleep).toBe(true);
+        expect(haptics.selection).toHaveBeenCalledTimes(1);
+        component.selectSleep(false);
+        expect(component.formGroup.get('accepted')!.value).toBe(true);
+        expect(haptics.selection).toHaveBeenCalledTimes(2);
+    });
+
+    it('defaults Google Health to 30 days and rejects longer custom ranges', async () => {
+        const google = TestBed.createComponent(HistoryImportFormComponent);
+        const form = google.componentInstance;
+        form.serviceName = ServiceNames.GoogleHealthAPI;
+        google.detectChanges();
+        await google.whenStable();
+        google.detectChanges();
+        expect(google.nativeElement.querySelector('.confirmation-section .checkbox-label').textContent.trim())
+            .toBe('I understand this import continues in the background.');
+        expect(form.selectedHistoryRange).toBe('30_days');
+        expect(form.historyRangeOptions.map(option => option.value)).toEqual(['30_days']);
+        form.formGroup.enable();
+        form.formGroup.patchValue({ startDate: new Date(2026, 2, 1), endDate: new Date(2026, 2, 31) });
+        expect(form.formGroup.hasError('googleHistoryTooLong')).toBe(true);
+        form.formGroup.patchValue({ endDate: new Date(2026, 2, 30) });
+        expect(form.formGroup.hasError('googleHistoryTooLong')).toBe(false);
+    });
+
+    it('shows Google cooldown dates as the original calendar labels in every timezone', async () => {
+        await fixture.whenStable();
+        fixture.componentRef.setInput('serviceName', ServiceNames.GoogleHealthAPI);
+        fixture.componentRef.setInput('userMetaForService', {
+            didLastHistoryImport: Date.now(), processedActivitiesFromLastHistoryImportCount: 2,
+            lastHistoryImportStartDate: Date.UTC(2026, 2, 1),
+            lastHistoryImportEndDate: Date.UTC(2026, 2, 31) - 1,
+        });
+        fixture.detectChanges();
+        const timing = fixture.nativeElement.querySelector('.history-import-timing').textContent;
+        expect(timing).toContain('2 activities scheduled');
+        expect(timing).toContain(formatDate(Date.UTC(2026, 2, 1), 'mediumDate', 'en-US', 'UTC'));
+        expect(timing).toContain(formatDate(Date.UTC(2026, 2, 30), 'mediumDate', 'en-US', 'UTC'));
+    });
+
     it('renders provider presets, applies local dates, and clears confirmation after a range change', async () => {
         await fixture.whenStable();
         fixture.detectChanges();
@@ -1890,6 +1937,32 @@ describe('HistoryImportFormComponent', () => {
         );
     });
 
+    it.each([
+        { sleep: false, missing: 'ACTIVITY_EXPORT' },
+        { sleep: true, missing: 'HEALTH_EXPORT' },
+    ])('offers a non-submitting permission review in the Garmin panel for $missing', async ({ sleep, missing }) => {
+        await fixture.whenStable();
+        fixture.componentRef.setInput('serviceName', ServiceNames.GarminAPI);
+        fixture.componentRef.setInput('userMetaForService', {});
+        fixture.componentRef.setInput('providerConnected', true);
+        fixture.componentRef.setInput('missingPermissions', [missing]);
+        fixture.componentRef.setInput('inPanel', true);
+        fixture.detectChanges();
+        component.selectSleep(sleep);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const button = () => fixture.nativeElement.querySelector('.review-garmin-permissions');
+        expect(button()?.type).toBe('button');
+        const reviewed = vi.fn();
+        component.reviewGarminPermissions.subscribe(reviewed);
+        button().click();
+        expect(reviewed).toHaveBeenCalledOnce();
+        expect(sleep ? component.canSubmitSleepBackfill : component.formGroup.enabled).toBe(false);
+        fixture.componentRef.setInput('inPanel', false);
+        fixture.detectChanges();
+        expect(button()).toBeNull();
+    });
+
     it('should disable Garmin sleep backfill when health permissions are missing', async () => {
         await fixture.whenStable();
         component.serviceName = ServiceNames.GarminAPI;
@@ -2361,6 +2434,7 @@ describe('HistoryImportFormComponent', () => {
             const push = await prepare();
             const option = fixture.debugElement.query(By.css('.history-notification-option mat-checkbox'));
             expect(option.componentInstance.checked).toBe(false);
+            expect(fixture.nativeElement.textContent).toContain('This checkbox controls the browser alert');
             expect(fixture.nativeElement.textContent).toContain('Up to two import alerts in 24 hours');
             expect(push.enable).not.toHaveBeenCalled();
             haptics.selection.mockClear();

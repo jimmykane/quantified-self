@@ -1,3 +1,4 @@
+import { isPrivateWorkout } from '../../../shared/private-workout';
 import { TrainingLoadSourceWrite } from '../training-load/training-load-source-write';
 import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscentCorrection, type AscentCorrectedActivity } from '../../../shared/activity-ascent';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
@@ -680,6 +681,8 @@ export const mergeEvents = onCall({
       if (!eventData) {
         throw new HttpsError('internal', `Prepared source event ${eventID} is unavailable.`);
       }
+
+      if (isPrivateWorkout(eventData)) throw new HttpsError('failed-precondition', 'Google Health workouts cannot be merged.');
       sourceLoadResults.push(await loadSourceEvent(userID, eventID, eventData));
     }
 

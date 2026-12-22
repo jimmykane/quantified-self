@@ -3,7 +3,7 @@ import { validateTarget } from '../monitoring/target.mjs';
 export const OWNER = 'qs-connection-history-monitoring-v1';
 export const metricType = key => `logging.googleapis.com/user/qs_connection_history_${key}_v1`;
 export const SERVICES = ['processconnectionhistorytask', 'onconnectionhistoryimportwritten', 'recoverconnectionhistoryimports', 'retryconnectionhistoryimport'];
-const providers = ['garmin', 'suunto', 'coros', 'wahoo'];
+const providers = ['garmin', 'suunto', 'coros', 'wahoo', 'google_health'];
 const choices = values => `(${values.map(value => `"${value}"`).join(' OR ')})`;
 const group = ['metric.label.provider'];
 const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/connection-history-import.md#coordinator-monitoring-847';

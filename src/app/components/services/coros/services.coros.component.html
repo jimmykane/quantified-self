@@ -1,3 +1,19 @@
+<ng-template #disconnect>
+  <button mat-stroked-button type="button" class="connection-disconnect-button qs-mat-warn"
+    [disabled]="isLoading || isDisconnecting || (inPanel && isConnecting)" (click)="deauthorizeService($event)">
+    @if (isDisconnecting) {
+    <span class="connection-action-content">
+      <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
+      Disconnecting...
+    </span>
+    } @else {
+    <span class="connection-action-content">
+      <mat-icon>link_off</mat-icon> Disconnect
+    </span>
+    }
+  </button>
+</ng-template>
+
 @if (connectionReadError) {
 <app-status-info type="warning" title="Connection status unavailable" role="alert">
   We couldn't check your COROS connection. Retry before reconnecting your account.
@@ -10,21 +26,23 @@
   [class.service-container--advanced]="showAdvancedTools"
   [class.service-container--tools-only]="!showConnectionSummary">
   @if (showConnectionSummary) {
+  @let checkState = inPanel ? directoryCheckState : null;
+  @let needsAttention = isDisconnectPending || isReconnectRequired || checkState === 'unavailable';
   <app-service-connection-status
     serviceLabel="COROS"
     providerIcon="coros"
     [proOffer]="proOffer"
     [automaticImports]="hasProAccess"
     [description]="connectionDescription"
-    [connected]="isConnectedToService()"
-    [loading]="isLoading"
+    [connected]="isConnectedToService() && !checkState"
+    [loading]="isLoading || checkState === 'checking'"
     [compact]="!showAdvancedTools"
     [locked]="!canConnectServiceWithCurrentAccess && !isConnectedToService()"
     [proRequired]="!canConnectServiceWithCurrentAccess && !isConnectedToService()"
     [showDetails]="isConnectedToService() || isReconnectRequired || isDisconnectPending"
-    [statusLabelOverride]="isDisconnectManualReviewRequired ? 'Reconnect needed' : isDisconnectPending ? 'Disconnect pending' : isReconnectRequired ? 'Reconnect required' : null"
-    [statusIconOverride]="isDisconnectPending || isReconnectRequired ? 'sync_problem' : null"
-    [statusTone]="isDisconnectPending || isReconnectRequired ? 'attention' : 'default'">
+    [statusLabelOverride]="isDisconnectManualReviewRequired ? 'Reconnect needed' : isDisconnectPending ? 'Disconnect pending' : isReconnectRequired ? 'Reconnect required' : checkState === 'unavailable' ? 'Status unavailable' : null"
+    [statusIconOverride]="needsAttention ? 'sync_problem' : null"
+    [statusTone]="needsAttention ? 'attention' : 'default'">
     <div connection-body class="connection-details">
     @if (isDisconnectPending) {
     <div class="reconnect-required-banner" [attr.role]="isDisconnectManualReviewRequired ? 'alert' : 'status'">
@@ -52,34 +70,32 @@
         <mat-icon class="connected-account-icon">account_circle</mat-icon>
         <div class="connected-account-copy">
           <div class="connected-account-title">{{ getCorosOpenId(activeCorosServiceToken!) }}</div>
-          <div class="connected-account-line">Active account · Connected: {{ activeCorosServiceToken!.connectedAtMs || activeCorosServiceToken!.dateCreated | date:'short' }}</div>
+          @let connectedSince = activeCorosServiceToken!.connectedAtMs || activeCorosServiceToken!.dateCreated;
+          <div class="connected-account-line">
+            {{ inPanel && isReconnectRequired ? 'Previous account' : checkState ? 'Saved account' : 'Active account' }}
+            @if (!inPanel || (!checkState && connectedSince)) { · Connected: {{ connectedSince | date:'short' }} }
+          </div>
         </div>
       </div>
     </div>
     }
       </div>
 
-      <button mat-stroked-button class="connection-disconnect-button qs-mat-warn"
-        [disabled]="isLoading || isDisconnecting" (click)="deauthorizeService($event)">
-        @if (isDisconnecting) {
-        <span class="connection-action-content">
-          <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
-          Disconnecting...
-        </span>
-        } @else {
-        <span class="connection-action-content">
-          <mat-icon>link_off</mat-icon> Disconnect
-        </span>
-        }
-      </button>
+      @if (!inPanel) {
+        <ng-container *ngTemplateOutlet="disconnect" />
+      }
     </div>
     }
-    @if (isCheckingCOROSBindingState) {
+    @if (!inPanel && isCheckingCOROSBindingState) {
     <div class="coros-binding-check" role="status">
       <mat-spinner diameter="18"></mat-spinner>
       <span>Checking the COROS connection…</span>
     </div>
-    } @else if (corosBindingStateCheckError && isConnectedToService() && !isReconnectRequired && !isDisconnectPending) {
+    } @else if (!hasProAccess && checkState === 'unavailable' && isConnectedToService()) {
+    <app-status-info type="info" title="COROS verification paused">
+      Verification of the saved COROS connection resumes with Pro.
+    </app-status-info>
+    } @else if (canVerifyCOROSBinding && (corosBindingStateCheckError || checkState === 'unavailable') && isConnectedToService() && !isReconnectRequired && !isDisconnectPending) {
     <div class="coros-binding-check coros-binding-check--error" role="status">
       <mat-icon>cloud_off</mat-icon>
       <span>Could not verify the COROS connection.</span>
@@ -91,7 +107,7 @@
     </div>
 
     <div connection-actions class="tool-actions connection-history-actions">
-      @if (isConnectedToService() && hasActiveSyncRoutesUsingService) {
+      @if (!checkState && isConnectedToService() && hasActiveSyncRoutesUsingService) {
       <div class="active-sync-usage">
         <mat-icon aria-hidden="true">sync_alt</mat-icon>
         <span>{{ activeSyncRouteUsageLabel }}</span>
@@ -124,8 +140,9 @@
 
   @if (showAdvancedTools && activeProviderTool === 'history') {
   <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
-    [inline]="!showConnectionSummary" [connectionState]="serviceMeta?.connectionState ?? null"
+    [compact]="inPanel" [inline]="!showConnectionSummary && !inPanel" [connectionState]="serviceMeta?.connectionState ?? null"
     [disabled]="!hasProAccess || isConnecting || isDisconnecting"
+    [retryDisabled]="inPanel && (!sourceVerified || !isConnectedToService())"
     (reconnect)="reviewHistoryReconnect()"></app-connection-history-status>
   }
 
@@ -199,8 +216,13 @@
       <app-status-info type="info" title="Reconnect COROS Required">
         Reconnect COROS before importing history.
       </app-status-info>
+      } @else if (!sourceVerified) {
+      <app-status-info type="info" title="COROS verification required">
+        Verify the COROS connection before importing history.
+      </app-status-info>
+      <button mat-button type="button" (click)="reviewAccount.emit(serviceName)">Review COROS connection</button>
       } @else if (isConnectedToService()) {
-      <app-history-import-form [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [minDate]="minDate" [userMetaForService]="serviceMeta"
+      <app-history-import-form [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [minDate]="minDate" [userMetaForService]="serviceMeta"
         [providerConnected]="true" [isLoadingParent]="isLoading"
         (importInitiated)="onHistoryImportInitiated()"></app-history-import-form>
       } @else {
@@ -213,6 +235,7 @@
 
     @if (showCorosUploadActivityCard && (!showOnlyActiveProviderTool || activeProviderTool === 'uploads')) {
     <section class="provider-tool-panel" [hidden]="activeProviderTool !== 'uploads'">
+      @if (!inPanel || !isCOROSRouteUploadAvailableForUser) {
       <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
         <div class="tool-subsection-header">
           <div class="tool-subsection-title">
@@ -240,6 +263,7 @@
         </app-status-info>
         }
       </section>
+      }
       @if (isCOROSRouteUploadAvailableForUser) {
       <section class="tool-subsection" [class.locked-panel]="!hasProAccess">
         <div class="tool-subsection-header">
@@ -282,7 +306,7 @@
           class="activity-sync-destination-selector"
           aria-label="Activity sync destination"
           [value]="activeActivitySyncDestination"
-          (change)="activeActivitySyncDestination = $event.value">
+          (change)="selectActivitySyncDestination($event.value)">
           <mat-button-toggle value="suunto">To Suunto</mat-button-toggle>
           <mat-button-toggle value="wahoo">To Wahoo</mat-button-toggle>
         </mat-button-toggle-group>
@@ -312,10 +336,22 @@
           <mat-icon>lock</mat-icon>
           <span>Sending COROS activities to Suunto is a Pro feature.</span>
         </div>
+        } @else if (!sourceVerified) {
+        <app-status-info type="info" title="COROS verification required">
+          Verify the COROS connection before turning on automatic sending.
+        </app-status-info>
         } @else if (isReconnectRequired) {
         <app-status-info type="info" title="Reconnect COROS Required">
           Reconnect COROS before syncing activities.
         </app-status-info>
+        } @else if (inPanel && suuntoConnectionView.disconnectPending) {
+        <app-status-info type="info" title="Suunto disconnect pending">
+          Wait for the disconnect to finish before syncing activities.
+        </app-status-info>
+        } @else if (inPanel && isConnectedToService() && !isSuuntoConnected) {
+        <button mat-stroked-button type="button" (click)="reviewAccount.emit(serviceNames.SuuntoApp)">
+          {{ isSuuntoReconnectRequired ? 'Reconnect' : 'Connect' }} Suunto
+        </button>
         } @else if (isSuuntoReconnectRequired) {
         <app-status-info type="info" title="Reconnect Suunto Required">
           Reconnect Suunto before syncing COROS activities.
@@ -324,7 +360,9 @@
         <app-status-info type="info" title="Connect COROS + Suunto First">
           Connect COROS and Suunto before syncing activities.
         </app-status-info>
-        } @else {
+        }
+        @if (hasProAccess && ((inPanel && isCorosToSuuntoRouteEnabled)
+          || (sourceVerified && isConnectedToService() && isSuuntoConnected && !isSuuntoReconnectRequired))) {
         <mat-slide-toggle [checked]="isCorosToSuuntoRouteEnabled" [disabled]="isSavingSyncRoute"
           (change)="onCorosToSuuntoRouteToggle($event.checked)">
           Automatically send new COROS activities to Suunto
@@ -334,12 +372,13 @@
         }
 
         @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'wahoo') {
-      <app-activity-sync-route-control
+      <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
         [destinationServiceName]="serviceNames.WahooAPI"
         [sourceConnected]="isConnectedToService()"
+        [sourceVerified]="sourceVerified"
         [sourceReconnectRequired]="isReconnectRequired"
         [showTopDivider]="!showOnlyActiveProviderTool">
       </app-activity-sync-route-control>
@@ -349,4 +388,13 @@
   </ng-template>
   }
 </div>
+}
+
+@if (inPanel && showConnectionSummary) {
+  <div class="connection-details">
+    <ng-content />
+    @if (!connectionReadError && hasStoredCOROSConnection) {
+      <ng-container *ngTemplateOutlet="disconnect" />
+    }
+  </div>
 }

@@ -20,6 +20,25 @@ beforeEach(() => { vi.clearAllMocks(); users.user.set({ uid: 'owner' });
   providers: [{ provide: AppHapticsService, useValue: haptics }, { provide: AppUserService, useValue: users },
     { provide: RecordedHistoryStartService, useValue: history }] }); });
 describe('recent history option', () => {
+  it('states the fixed Google Health range before opt-in without opening a single-choice menu', () => {
+    const fixture = TestBed.createComponent(ConnectionHistoryOptionComponent);
+    fixture.componentRef.setInput('service', ServiceNames.GoogleHealthAPI);
+    fixture.componentRef.setInput('checked', false);
+    fixture.componentRef.setInput('range', '30_days');
+    const changed = vi.fn();
+    fixture.componentInstance.checkedChange.subscribe(changed);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('label')?.textContent).toContain('last 30 days');
+    expect(haptics.selection).not.toHaveBeenCalled();
+    root.querySelector('input')!.click();
+    fixture.componentRef.setInput('checked', true);
+    fixture.detectChanges();
+    expect(changed).toHaveBeenCalledExactlyOnceWith(true);
+    expect(haptics.selection).toHaveBeenCalledOnce();
+    expect(root.querySelector('.history-range-button')).toBeNull();
+  });
+
   async function rangeMenu(service = ServiceNames.GarminAPI) {
     TestBed.configureTestingModule({ imports: [NoopAnimationsModule] });
     const fixture = TestBed.createComponent(ConnectionHistoryOptionComponent);
@@ -162,6 +181,32 @@ describe('recent history option', () => {
 describe('recent history status', () => {
   const status = { runId: 'opaque', rangePreset: '30_days' as const, startMs: 1, endMs: 2, updatedAtMs: 3, active: false, canRetry: true,
     steps: [{ id: 'activities', resources: ['activities'], status: 'failed', count: 1 }] };
+
+  it('blocks both retry entry points independently of account recovery until verification', async () => {
+    const fixture = TestBed.createComponent(ConnectionHistoryStatusComponent);
+    const review = vi.fn();
+    fixture.componentInstance.reconnect.subscribe(review);
+    fixture.componentRef.setInput('service', ServiceNames.COROSAPI);
+    fixture.componentRef.setInput('status', status);
+    fixture.componentRef.setInput('connectionState', 'reconnect_required');
+    fixture.componentRef.setInput('retryDisabled', true);
+    fixture.detectChanges();
+    const retry = fixture.nativeElement.querySelector('.history-actions button[mat-stroked-button]');
+    expect(retry.disabled).toBe(true);
+    retry.click();
+    await fixture.componentInstance.retry();
+    expect(users.retryConnectionHistoryImport).not.toHaveBeenCalled();
+    fixture.nativeElement.querySelector('.history-actions button[mat-button]').click();
+    expect(review).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('connectionState', 'connected');
+    fixture.componentRef.setInput('retryDisabled', false);
+    fixture.detectChanges();
+    expect(retry.disabled).toBe(false);
+    await fixture.componentInstance.retry();
+    expect(users.retryConnectionHistoryImport).toHaveBeenCalledOnce();
+  });
+
   it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.WahooAPI])('shows a %s manual selected range and retry controls without implying a connection-time preset', service => {
     const fixture = TestBed.createComponent(ConnectionHistoryStatusComponent);
     fixture.componentRef.setInput('service', service);

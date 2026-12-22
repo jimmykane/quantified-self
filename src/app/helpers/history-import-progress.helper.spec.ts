@@ -54,6 +54,12 @@ describe('history import progress presentation', () => {
     expect(mixed.label).toBe('Importing history');
     expect(mixed.items.find(item => item.serviceName === ServiceNames.SuuntoApp)?.steps[0].countLabel).toBe('items or requests');
   });
+  it('uses the singular for one Google Health item without claiming delivery', () => {
+    const single = projection('failed', false);
+    single.steps[0].count = 1;
+    const result = view(single, ServiceNames.GoogleHealthAPI);
+    expect(result.items[0].steps[0]).toMatchObject({count: 1, countLabel: 'item or request'});
+  });
   it('labels older processed Garmin projections as finished request processing', () => {
     const result = view(projection('processed', false), ServiceNames.GarminAPI);
     expect(result.active).toBe(false);

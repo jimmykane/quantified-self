@@ -12,7 +12,7 @@ import { createFirebaseCustomToken } from './bootstrap';
 import { FieldValue } from 'firebase-admin/firestore';
 import * as crypto from 'crypto';
 import * as logger from 'firebase-functions/logger';
-import { EventInterface } from '@sports-alliance/sports-lib';
+import { type ActivityTypes, EventInterface } from '@sports-alliance/sports-lib';
 
 import * as base58 from 'bs58';
 import { EventWriter, FirestoreAdapter, StorageAdapter, LogAdapter, OriginalFile } from './shared/event-writer';
@@ -155,6 +155,8 @@ export class EventWriteSkippedForDeletedUserError extends Error {
 export interface SetEventWriteOptions {
   /** Source bytes used only after a provider activity identity conflict. */
   identityConflictSource?: ProviderWorkoutConflictSource;
+  /** Parser-normalized TCX sport used only for the incoming Google exact-copy check. */
+  googleExactCopySport?: ActivityTypes;
   /**
    * Keep original files outside user-readable Storage paths until every
    * deletion-guarded Firestore write has succeeded.
@@ -163,6 +165,8 @@ export interface SetEventWriteOptions {
    * Storage behavior.
    */
   stageOriginalFilesUntilEventWrite?: boolean;
+  /** Record the provider's stable identity atomically with the private parent. */
+  privateImportIdentity?: admin.firestore.DocumentReference;
   /** Provider/account ownership predicate evaluated in every event-write transaction. */
   assertWriteAuthorizationInTransaction?: (
     db: admin.firestore.Firestore,
@@ -231,6 +235,8 @@ export async function setEventDocumentIfUserActive(
     existingData: admin.firestore.DocumentData | null,
   ) => admin.firestore.DocumentData,
   assertAdditionalAuthorization?: SetEventWriteOptions['assertWriteAuthorizationInTransaction'],
+  privateSource?: EventServiceMetaData,
+  privateImportIdentity?: admin.firestore.DocumentReference,
 ): Promise<boolean> {
   const db = admin.firestore();
   return db.runTransaction(async (transaction) => {
@@ -257,6 +263,13 @@ export async function setEventDocumentIfUserActive(
     if (isEventDocument) {
       await createMissingEventTagCatalogEntriesInTransaction(db, transaction, userID,
         newlyAssignedEventTags(existingData, resolvedData));
+
+      // A retry requires verified provenance as soon as the private parent exists.
+      if (privateSource) {
+        transaction.set(docRef.collection('metaData').doc(privateSource.serviceName), privateSource.toJSON());
+
+        if (privateImportIdentity) transaction.set(privateImportIdentity, { eventID: docRef.id }, { merge: true });
+      }
     }
 
     if (options) {
@@ -271,7 +284,7 @@ export async function setEventDocumentIfUserActive(
 
 interface EventServiceMetaData {
   serviceName: string;
-  toJSON(): unknown;
+  toJSON(): object;
 }
 
 export async function setEvent(userID: string, eventID: string, event: EventInterface, metaData: EventServiceMetaData, originalFile?: OriginalFile, _bulkWriter?: admin.firestore.BulkWriter, usageCache?: Map<string, Promise<{ role: string, limit: number, currentCount: number }>>, pendingWrites?: Map<string, number>, writeOptions: SetEventWriteOptions = {}): Promise<SetEventResult> {
@@ -329,11 +342,15 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
     }
   }
 
+  // SAFETY: Each provider serializes its metadata as a field-keyed object, and import preparation verifies its provenance.
+  const providerMetadata = metaData.toJSON() as NonNullable<Parameters<typeof prepareImportedEventWrite>[3]>;
 
   const sourceWrite = new TrainingLoadSourceWrite(userID, event => prepareImportedEventWrite(userID, event, async (db, transaction) => {
     await assertHistoryWrite(transaction);
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
-  }, metaData.toJSON() as Record<string, unknown>, writeOptions.identityConflictSource));
+  }, providerMetadata, writeOptions.identityConflictSource,
+  ...(writeOptions.googleExactCopySport === undefined ? [] : [writeOptions.googleExactCopySport])));
+
   const assertSourceWrite: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']> = async (db, transaction) => {
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
     await sourceWrite.assertCurrent(db, transaction);
@@ -374,6 +391,8 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
         undefined,
         isEventDocument ? preserveImportedEventEdits : isActivityDocument ? preserveImportedActivityEdits : undefined,
         assertSourceWrite,
+        isEventDocument && originalFile?.privateWorkout ? metaData : undefined,
+        writeOptions.privateImportIdentity,
       );
       if (isEventDocument) created = wasCreated === true;
     },
@@ -448,24 +467,25 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
       assertSourceWrite,
     );
 
-    // Write Metadata (not handled by EventWriter)
-    const metaRef = admin.firestore()
-      .collection('users')
-      .doc(userID)
-      .collection('events')
-      .doc(<string>event.getID())
-      .collection('metaData')
-      .doc(metaData.serviceName);
+    if (!originalFile?.privateWorkout) {
+      const metaRef = admin.firestore()
+        .collection('users')
+        .doc(userID)
+        .collection('events')
+        .doc(eventID)
+        .collection('metaData')
+        .doc(metaData.serviceName);
 
-    await setEventDocumentIfUserActive(
-      userID,
-      `event_service_metadata:${metaData.serviceName}`,
-      metaRef,
-      metaData.toJSON(),
-      undefined,
-      undefined,
-      assertSourceWrite,
-    );
+      await setEventDocumentIfUserActive(
+        userID,
+        `event_service_metadata:${metaData.serviceName}`,
+        metaRef,
+        metaData.toJSON(),
+        undefined,
+        undefined,
+        assertSourceWrite,
+      );
+    }
 
     // Storage cannot join the Firestore transaction. Recheck immediately
     // before promotion, then only expose the user-readable copy after every

@@ -1,14 +1,14 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import webpush from 'web-push';
-import { androidActivityNotificationMessage } from './activity-policy';
+import { sendAndroid, type PushDependencies } from './notification-devices';
 import { SECRET_PARAMS } from '../secrets';
 import { automaticPushConfiguration } from './history-consent';
 import { parseVapidKeyPair } from './vapid';
 import { notificationConfigurationFailureDetails, notificationSweepErrorCode } from './sweep-diagnostics';
-import type { ActivityPushDependencies } from './activity-service';
 
 const TYPES = {
+  history: ['web_push_history_import_enabled', 'HistoryImportPush', 'qs-history-import'],
   activity: ['web_push_activity_sync_enabled', 'ActivitySyncPush', 'qs-activity-sync'],
   delivery: ['web_push_activity_delivery_enabled', 'ActivityDeliveryPush', 'qs-activity-delivery'],
   training: ['web_push_training_sync_enabled', 'TrainingSyncPush', 'qs-training-sync'],
@@ -19,9 +19,9 @@ const TYPES = {
 export type PushType = keyof typeof TYPES;
 
 /** One lazy configuration/key lookup per category and invocation, shared by direct and grouped sends. */
-export function pushDependencies(type: PushType, db = getFirestore()): ActivityPushDependencies {
+export function pushDependencies(type: PushType, db = getFirestore(), browserRequested = true): PushDependencies {
   const [flag, marker, topic] = TYPES[type];
-  let config: ReturnType<typeof automaticPushConfiguration> | undefined;
+  let config: ReturnType<PushDependencies['configuration']> | undefined;
   let pair: ReturnType<typeof parseVapidKeyPair> | undefined;
   const configuration = () => config ??= (async () => {
     const started = Date.now();
@@ -30,13 +30,16 @@ export function pushDependencies(type: PushType, db = getFirestore()): ActivityP
         ...notificationConfigurationFailureDetails(error, Date.now() - started) });
       throw error;
     });
-    if (setting.enabled) {
+
+    if (setting.enabled && browserRequested) {
       try {
         const candidate = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
         if (candidate.publicKey !== setting.publicKey) throw new Error('Notification key mismatch.');
         pair = candidate;
       } catch (error) {
-        if (type !== 'activity' || !setting.androidEnabled) throw error;
+        if (type !== 'activity') return { ...setting, browserKeyUnavailable: true };
+
+        if (!setting.androidEnabled) throw error;
         // Report the browser configuration failure once per sweep while FCM remains usable.
         logger.error(`[${marker}]`, { telemetryVersion: 1, phase: 'send', outcome: 'failed',
           reason: 'browser_signing_key_unavailable' });
@@ -55,13 +58,13 @@ export function pushDependencies(type: PushType, db = getFirestore()): ActivityP
           ? { headers: { 'X-WNS-Type': 'wns/raw', 'X-WNS-TTL': String(ttlSeconds) } } : {}),
       });
     },
-    ...(type === 'activity' ? {
-      sendAndroid: async (registration, installationId, entries) => {
-        if (!(await configuration()).androidEnabled) throw new Error('Android activity notifications unavailable.');
-        const { getMessaging } = await import('firebase-admin/messaging');
-        return getMessaging().send(androidActivityNotificationMessage(registration, installationId, entries));
-      },
-    } satisfies Pick<ActivityPushDependencies, 'sendAndroid'> : {}),
+    sendAndroid: async message => {
+      const current = await configuration();
+
+      if (!(current.androidEnabled ?? current.enabled)) throw new Error('Android notifications unavailable.');
+
+      return sendAndroid(message);
+    },
     outcome: outcome => logger[outcome === 'failed' ? 'error' : 'info'](`[${marker}]`, { telemetryVersion: 1, phase: 'send', outcome }),
   };
 }

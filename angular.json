@@ -22,6 +22,11 @@
             "assets": [
               "src/assets",
               {
+                "glob": "{public-pricing-snapshot,public-releases-snapshot}.json",
+                "input": "tmp",
+                "output": "assets/public-snapshots"
+              },
+              {
                 "glob": "assetlinks.json",
                 "input": "tools/android/beta-hosting",
                 "output": "/.well-known"

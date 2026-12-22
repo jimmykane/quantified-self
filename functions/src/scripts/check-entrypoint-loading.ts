@@ -12,7 +12,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 205;
+const EXPECTED_FULL_EXPORT_COUNT = 213;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 const ACCOUNT_CLEANUP_SECRETS = [
   'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
@@ -73,6 +73,8 @@ const CONNECTION_HISTORY_TASK_SECRETS = [
   'COROSAPI_CLIENT_SECRET',
   'GARMINAPI_CLIENT_ID',
   'GARMINAPI_CLIENT_SECRET',
+  'GOOGLE_HEALTH_CLIENT_ID',
+  'GOOGLE_HEALTH_CLIENT_SECRET',
   'SUUNTOAPP_CLIENT_ID',
   'SUUNTOAPP_CLIENT_SECRET',
   'SUUNTOAPP_SUBSCRIPTION_KEY',
@@ -124,18 +126,24 @@ const QUEUE_AND_CLEANUP_TARGETS = [
   'cleanupEventFile',
   'dispatchGarminPingBatchOnWrite',
 ];
-const GEN1_DISPATCHER_METADATA: Readonly<Record<string, {
+
+type DispatcherMetadata = Readonly<Record<string, {
   memoryMb: number;
   timeoutSeconds: number;
-}>> = {
+}>>;
+
+const GEN1_DISPATCHER_METADATA = {
   dispatchSleepSyncQueue: { memoryMb: 256, timeoutSeconds: 300 },
   dispatchActivitySyncQueue: { memoryMb: 256, timeoutSeconds: 300 },
   dispatchRouteDeliverySyncQueue: { memoryMb: 256, timeoutSeconds: 300 },
   parseGarminAPIActivityQueue: { memoryMb: 512, timeoutSeconds: 540 },
   parseSuuntoAppActivityQueue: { memoryMb: 1024, timeoutSeconds: 540 },
   parseCOROSAPIWorkoutQueue: { memoryMb: 256, timeoutSeconds: 300 },
+  parseGoogleHealthAPIWorkoutQueue: { memoryMb: 512, timeoutSeconds: 540 },
   parseWahooAPIWorkoutQueue: { memoryMb: 512, timeoutSeconds: 540 },
-};
+} satisfies DispatcherMetadata;
+
+const DispatcherMetadataByTarget = new Map<string, DispatcherMetadata[string]>(Object.entries(GEN1_DISPATCHER_METADATA));
 // Every runtime target is compared against a separate fresh discovery process,
 // including all trigger, resource, retry, scaling, IAM and secret metadata.
 const RUNTIME_CONTRACT_TARGETS = OPTIMIZED_FUNCTION_TARGETS;
@@ -168,7 +176,7 @@ const MCP_AUTHORIZATION_TARGETS = new Set([
   'decideMcpAuthorization', 'getMcpAuthorizationRequest', 'listMcpConnections', 'revokeMcpConnection',
 ]);
 
-const INGESTION_TARGET_METADATA: Readonly<Record<string, {
+type IngestionMetadata = Readonly<Record<string, {
   memoryMb: number;
   timeoutSeconds: number | null;
   trigger: 'http' | 'event' | 'task' | 'callable';
@@ -182,7 +190,9 @@ const INGESTION_TARGET_METADATA: Readonly<Record<string, {
   concurrency?: number;
   maxInstances?: number;
   cpu?: number;
-}>> = {
+}>>;
+
+const INGESTION_TARGET_METADATA = {
   processSportsLibReparseTask: { memoryMb: 1024, timeoutSeconds: 1800, trigger: 'task', cpu: 1, concurrency: 1 },
   processSportsLibReparseHeavyTask: { memoryMb: 8192, timeoutSeconds: 960, trigger: 'task', cpu: 4, concurrency: 1,
     maxInstances: 1, maxConcurrentDispatches: 1, maxDispatchesPerSecond: 1 },
@@ -199,7 +209,7 @@ const INGESTION_TARGET_METADATA: Readonly<Record<string, {
   processWorkoutTask: { maxAttempts: 20, memoryMb: 1024, timeoutSeconds: 540, trigger: 'task', secrets: [
     'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
     'SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET', 'SUUNTOAPP_SUBSCRIPTION_KEY',
-    'WAHOOAPI_ALLOWED_FILE_HOSTS',
+    'GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET', 'WAHOOAPI_ALLOWED_FILE_HOSTS',
   ] },
   processActivitySyncTask: { maxAttempts: 20,
     memoryMb: 1024, timeoutSeconds: 540, trigger: 'task',
@@ -233,6 +243,15 @@ const INGESTION_TARGET_METADATA: Readonly<Record<string, {
   cleanupActivitySendOnDelete: { memoryMb: 256, timeoutSeconds: 300, trigger: 'event', eventDocument: 'users/{uid}', eventType: 'google.cloud.firestore.document.v1.deleted' },
   uploadActivity: { memoryMb: 4096, timeoutSeconds: 3600, trigger: 'http', cpu: 2, concurrency: 1, maxInstances: 20 },
   mergeEvents: { memoryMb: 2048, timeoutSeconds: 3600, trigger: 'callable', cpu: 2, concurrency: 1, maxInstances: 20 },
+  googleHealthAPIWebhook: {
+    memoryMb: 256, timeoutSeconds: 30, trigger: 'http', concurrency: 8, maxInstances: 5,
+    secrets: ['GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION'],
+  },
+  fanOutGoogleHealthWebhookIngress: {
+    memoryMb: 512, timeoutSeconds: 540, trigger: 'event', concurrency: 1, maxInstances: 5,
+    eventDocument: 'googleHealthAPIAccessTokens/{userID}/googleHealthWebhookIngress/{ingressID}', eventRetry: true,
+    secrets: ['GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET'],
+  },
   fanOutSuuntoHealthWebhookIngress: {
     memoryMb: 512, timeoutSeconds: 120, trigger: 'event', concurrency: 1, maxInstances: 50,
     eventDocument: 'suuntoHealthWebhookIngress/{ingressID}',
@@ -242,7 +261,10 @@ const INGESTION_TARGET_METADATA: Readonly<Record<string, {
     eventDocument: 'sleepSyncQueue/{queueItemId}',
     eventType: 'google.cloud.firestore.document.v1.written', eventRetry: true,
   },
-};
+} satisfies IngestionMetadata;
+
+const IngestionMetadataByTarget = new Map<string, IngestionMetadata[string]>(Object.entries(INGESTION_TARGET_METADATA));
+
 const SCHEDULED_MAINTENANCE_TARGET_METADATA: Readonly<Record<string, {
   timeoutSeconds: number;
   memoryMb?: number;
@@ -267,7 +289,8 @@ const DERIVED_SOURCE_TRIGGER_TARGETS = new Set([
   'onDashboardDerivedMetricsActivityWrite', 'onDashboardDerivedMetricsEventWrite',
   'onDashboardDerivedMetricsSleepWrite', 'onDashboardDerivedMetricsHealthWrite', 'onTrainingLoadMetadataWrite',
 ]);
-const TRAINING_TARGET_METADATA: Readonly<Record<string, {
+
+interface TargetMetadata {
   memoryMb: number;
   timeoutSeconds: number | null;
   trigger: 'callable' | 'event' | 'schedule' | 'task';
@@ -279,13 +302,16 @@ const TRAINING_TARGET_METADATA: Readonly<Record<string, {
   concurrency?: number | null;
   maxInstances?: number | null;
   minInstances?: number | null;
-}>> = {
+}
+
+const TRAINING_TARGET_METADATA = new Map<string, TargetMetadata>(Object.entries({
   sendHistoryImportNotification: { memoryMb: 256, timeoutSeconds: 30, trigger: 'event', eventDocument: 'connectionHistoryImports/{runId}', secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 20, maxInstances: 2, minInstances: 0 },
   sendActivitySyncNotifications: { memoryMb: 256, timeoutSeconds: 120, trigger: 'schedule', schedule: '* * * * *', timeZone: 'UTC', retryCount: 0, secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 1, maxInstances: 1, minInstances: 0 },
   queueTrainingSyncNotification: { memoryMb: 256, timeoutSeconds: 60, trigger: 'event', eventDocument: 'users/{uid}/trainingDeliveryStatuses/{deliveryId}', secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 10, maxInstances: 2, minInstances: 0 },
   queueActivitySendNotification: { memoryMb: 256, timeoutSeconds: 60, trigger: 'event', eventDocument: 'users/{uid}/activitySends/{batchId}', secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 10, maxInstances: 2, minInstances: 0 },
   queueAutomaticDeliveryNotification: { memoryMb: 256, timeoutSeconds: 60, trigger: 'event', eventDocument: 'failed_jobs/{jobId}', concurrency: 10, maxInstances: 2, minInstances: 0 },
   sendTestPushNotification: { memoryMb: 256, timeoutSeconds: 15, trigger: 'callable', secrets: ['WEB_PUSH_VAPID_KEYPAIR'], concurrency: 20, maxInstances: 2, minInstances: 0 },
+  enrollAndroidNotificationDevice: { memoryMb: 256, timeoutSeconds: 15, trigger: 'callable', concurrency: 20, maxInstances: 2, minInstances: 0 },
   getTrainingGoalsProgress: { memoryMb: 256, timeoutSeconds: 30, trigger: 'callable', maxInstances: 100 },
   generateDayWorkout: { memoryMb: 2048, timeoutSeconds: 180, trigger: 'callable', secrets: ['GEMINI_API_KEY'], concurrency: 10, maxInstances: 10 },
   applyAssistantTrainingProposal: { memoryMb: 512, timeoutSeconds: null, trigger: 'callable', secrets: ['SUUNTOAPP_GUIDE_OWNER'] },
@@ -319,7 +345,7 @@ const TRAINING_TARGET_METADATA: Readonly<Record<string, {
   onDashboardDerivedMetricsHealthWrite: { memoryMb: 512, timeoutSeconds: null, trigger: 'event', eventDocument: 'users/{uid}/healthSourceRecords/{sourceRecordId}', concurrency: 5, maxInstances: 50 },
   processDerivedMetricsTask: { memoryMb: 2048, timeoutSeconds: 540, trigger: 'task', concurrency: 1 },
   processDerivedMetricsIngressTask: { memoryMb: 512, timeoutSeconds: 120, trigger: 'task' },
-};
+} satisfies Record<string, TargetMetadata>));
 
 interface ProbeResult {
   target: string | null;
@@ -622,13 +648,14 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
     ...Object.keys(INGESTION_TARGET_METADATA),
     ...Object.keys(SCHEDULED_MAINTENANCE_TARGET_METADATA),
     ...Object.keys(ADMIN_TARGET_METADATA),
-    ...Object.keys(TRAINING_TARGET_METADATA),
+    ...TRAINING_TARGET_METADATA.keys(),
   ]) {
     assert(OPTIMIZED_FUNCTION_TARGETS.includes(target), `${target} is missing its isolated loader.`);
   }
   for (const target of [
     canaryTarget,
     'generateDayWorkout', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
+    'getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI', 'addGoogleHealthAPIHistoryToQueue',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
     ...Object.keys(BILLING_SUPPORT_TARGET_METADATA),
@@ -679,6 +706,7 @@ function verifyIsolatedTargets(discovery: ProbeResult): void {
 async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<void> {
   for (const target of [
     'generateDayWorkout', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
+    'getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI', 'addGoogleHealthAPIHistoryToQueue',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
     'linkExistingStripeCustomer',
@@ -722,7 +750,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
     const endpoint = stack.endpoints[target];
     const billingSupport = BILLING_SUPPORT_TARGET_METADATA[target];
     const expectedPlatform = target === 'receiveSuunto247Data' || target === 'receiveGarminAPIHealthData'
-      || GEN1_DISPATCHER_METADATA[target] || REMAINING_GEN1_TARGETS.has(target)
+      || DispatcherMetadataByTarget.get(target) || REMAINING_GEN1_TARGETS.has(target)
       ? 'gcfv1' : billingSupport?.platform || 'gcfv2';
     assert(endpoint?.platform === expectedPlatform, `${target} runtime generation changed.`);
     assert(endpoint.entryPoint === target.replace(/-/g, '.'), `${target} entrypoint metadata changed.`);
@@ -861,8 +889,8 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         && endpoint.taskQueueTrigger === undefined
         && endpoint.scheduleTrigger === undefined,
       `${target} trigger kind changed.`);
-    } else if (INGESTION_TARGET_METADATA[target]) {
-      const expected = INGESTION_TARGET_METADATA[target];
+    } else if (IngestionMetadataByTarget.get(target)) {
+      const expected = IngestionMetadataByTarget.get(target)!;
       assert(endpoint.availableMemoryMb === expected.memoryMb, `${target} memory configuration changed.`);
       assert(JSON.stringify(endpoint.timeoutSeconds) === JSON.stringify(expected.timeoutSeconds),
         `${target} timeout configuration changed.`);
@@ -905,8 +933,8 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
           === JSON.stringify(expected.maxDispatchesPerSecond ?? null),
         `${target} task rate limits changed.`);
       }
-    } else if (GEN1_DISPATCHER_METADATA[target]) {
-      const expected = GEN1_DISPATCHER_METADATA[target];
+    } else if (DispatcherMetadataByTarget.get(target)) {
+      const expected = DispatcherMetadataByTarget.get(target)!;
       assert(endpoint.availableMemoryMb === expected.memoryMb, `${target} memory configuration changed.`);
       assert(endpoint.timeoutSeconds === expected.timeoutSeconds, `${target} timeout configuration changed.`);
       assert(endpoint.cpu === undefined
@@ -961,8 +989,8 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         && endpoint.scheduleTrigger.timeZone === 'UTC'
         && JSON.stringify(endpoint.scheduleTrigger.retryConfig) === '{}',
       `${target} schedule changed.`);
-    } else if (TRAINING_TARGET_METADATA[target]) {
-      const expected = TRAINING_TARGET_METADATA[target];
+    } else if (TRAINING_TARGET_METADATA.has(target)) {
+      const expected = TRAINING_TARGET_METADATA.get(target)!;
       assert(endpoint.availableMemoryMb === expected.memoryMb, `${target} memory configuration changed.`);
       // Firebase's manifest uses ResetValue objects for unspecified numeric
       // options; their serialized value is null, which is what deployment sees.
@@ -1096,6 +1124,15 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         'Android provider callback HTTP limits changed.');
       assert(JSON.stringify(endpoint.httpsTrigger) === '{}' && secretKeys.length === 0,
         'Android provider callback must remain a secret-free HTTPS endpoint.');
+    } else if (['getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI', 'addGoogleHealthAPIHistoryToQueue'].includes(target)) {
+      const disconnect = target === 'deauthorizeGoogleHealthAPI';
+      assert(!!endpoint.callableTrigger && endpoint.availableMemoryMb === 512 && endpoint.maxInstances === 10,
+        target + ' callable configuration changed.');
+      assert(disconnect ? endpoint.timeoutSeconds === 120 : isDefaultRuntimeValue(endpoint.timeoutSeconds),
+        target + ' timeout changed.');
+      const expectedSecrets = disconnect || target === 'addGoogleHealthAPIHistoryToQueue' ? [] : ['GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET'];
+
+      if (!arraysEqual(secretKeys, expectedSecrets)) throw new Error(target + ' secret bindings changed.');
     } else if (target === 'getSuuntoAPIAuthRequestTokenRedirectURI'
       || target === 'requestAndSetSuuntoAPIAccessToken') {
       assert(endpoint.availableMemoryMb === 512, `${target} is no longer configured at 512 MiB.`);

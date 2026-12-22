@@ -1,3 +1,4 @@
+import { checkDirectory } from './test-web-connections.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
@@ -59,6 +60,21 @@ async function uploadRecording(account, name, start) {
   return '/user/' + account.userId + '/event/' + result.eventId;
 }
 
+async function checkSyncSetup({ send, url, awaitUi, visibleText, click, evaluate }) {
+  await send('Page.navigate', { url: new URL('services?setup=sync', url).href });
+  await awaitUi(visibleText('app-services h1', 'Sync between services'), 'Sync setup title');
+  await awaitUi('document.querySelector(".service-data-flow mat-expansion-panel-header")?.getAttribute("aria-expanded") === "true"', 'expanded Sync setup');
+  await click('.provider-selector a[href*="Suunto"]', 'Suunto setup tab');
+  await awaitUi('location.search.includes("setup=sync") && location.search.includes("Suunto")', 'preserved sync context');
+  assert.equal(await evaluate('!!document.querySelector("app-connections-directory, .connection-panel, app-analyze-setup")'), false);
+  assert.equal(await evaluate('document.querySelector(".provider-selector a[href*=Suunto]")?.getAttribute("aria-selected")'), 'true');
+  await click('.service-detail:not([hidden]) button[aria-label="Choose dates & data for Suunto"]', 'sync setup history');
+  await awaitUi(visibleText('mat-dialog-container', 'Import history'), 'existing sync setup dialog');
+  assert.equal(await evaluate('!!document.querySelector(".connection-panel")'), false);
+  await click('button[aria-label="Close tools dialog"]', 'close sync setup history');
+  await awaitUi('!document.querySelector("mat-dialog-container")', 'back to sync setup');
+}
+
 export async function checkAnalyzeJourney({ account, auth, db, providerFirst, url, click, awaitUi, visibleText, evaluate, send, signal }) {
   const uid = account.userId;
   const name = providerFirst ? 'Garmin' : 'Suunto';
@@ -76,6 +92,8 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   const preferenceCount = 'document.querySelectorAll(' + JSON.stringify(preferences) + ').length';
 
   async function expectNoPreferences(step) {
+    assert.equal(await evaluate('!!document.querySelector("app-connections-directory, .connection-panel, .provider-selector")'), false,
+      name + ' showed regular connection controls during ' + step);
     assert.equal(await evaluate(preferenceCount), 0,
       name + ' showed Dashboard preferences during ' + step);
   }
@@ -258,5 +276,11 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   await waitFor(async () => (await settings.get()).get('appSettings.unitSetupCompleted') === true,
     'saved preference completion', 15000, signal);
   await awaitUi(preferenceCount + ' === 0', 'preferences removed after dismissal');
+
+  if (providerFirst) {
+    await checkSyncSetup({ send, url, awaitUi, visibleText, click, evaluate });
+    await checkDirectory({ db, uid, settings, send, url, awaitUi, visibleText, click, evaluate });
+  }
+
   console.log('Verified Analyze ' + (providerFirst ? 'provider first' : 'plan first') + ' through opening the newest GPX.');
 }

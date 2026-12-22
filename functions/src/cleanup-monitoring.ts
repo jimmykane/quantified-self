@@ -1,7 +1,8 @@
 import * as logger from 'firebase-functions/logger';
 
 export type CleanupFlow = 'account' | 'disconnect' | 'operational' | 'recovery';
-export type CleanupProvider = 'GarminAPI' | 'SuuntoApp' | 'COROSAPI' | 'WahooAPI' | 'all';
+
+export type CleanupProvider = 'GarminAPI' | 'SuuntoApp' | 'COROSAPI' | 'WahooAPI' | 'GoogleHealthAPI' | 'all';
 type CleanupOutcome = 'started' | 'acknowledged' | 'completed' | 'partial' | 'retry'
   | 'deferred' | 'superseded' | 'failed' | 'remote_unconfirmed' | 'manual_review';
 export type CleanupLane = 'operational' | 'subscription' | 'explicit' | 'health_projection'
@@ -13,6 +14,7 @@ export function cleanupProvider(service: unknown): CleanupProvider {
     case 'garminAPI': case 'Garmin API': return 'GarminAPI';
     case 'suuntoApp': case 'Suunto app': return 'SuuntoApp';
     case 'corosAPI': case 'COROS API': return 'COROSAPI';
+    case 'Google Health API': return 'GoogleHealthAPI';
     case 'wahooAPI': case 'Wahoo API': return 'WahooAPI';
     default: return 'all';
   }

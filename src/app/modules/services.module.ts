@@ -2,6 +2,7 @@ import { AnalyzeSetupComponent } from '../components/analyze-setup/analyze-setup
 import { FirstWorkoutComponent } from '../components/analyze-setup/first-workout.component';
 import { ConnectionHistoryOptionComponent, ConnectionHistoryStatusComponent } from '../components/services/connection-history/connection-history.component';
 import { NgModule } from '@angular/core';
+import { ConnectionsDirectoryComponent } from '../components/services/connections-directory/connections-directory.component';
 import { ServicesComponent } from '../components/services/services.component';
 import { ServicesRoutingModule } from '../services.routing.module';
 import { MaterialModule } from './material.module';
@@ -12,6 +13,7 @@ import { UploadRoutesToServiceComponent } from '../components/upload/upload-rout
 import { ServicesSuuntoComponent } from '../components/services/suunto/services.suunto.component';
 import { ServicesGarminComponent } from '../components/services/garmin/services.garmin.component';
 import { ServicesCorosComponent } from '../components/services/coros/services.coros.component';
+import { ServicesGoogleHealthComponent } from '../components/services/google-health/services.google-health.component';
 import { ServicesWahooComponent } from '../components/services/wahoo/services.wahoo.component';
 import { UploadActivitiesToServiceComponent } from '../components/upload/upload-activities-to-service/upload-activities-to-service.component';
 import { ServiceConnectionStatusComponent } from '../components/services/service-connection-status/service-connection-status.component';
@@ -25,6 +27,7 @@ import { GarminPermissionsComponent } from '../components/services/garmin/garmin
 @NgModule({
     imports: [
         CommonModule,
+        ConnectionsDirectoryComponent,
         AnalyzeSetupComponent,
         FirstWorkoutComponent,
         ConnectionHistoryOptionComponent,
@@ -43,6 +46,7 @@ import { GarminPermissionsComponent } from '../components/services/garmin/garmin
         ServicesGarminComponent,
         ServicesCorosComponent,
         ServicesWahooComponent,
+        ServicesGoogleHealthComponent,
         ServiceConnectionStatusComponent,
         ActivitySyncRouteControlComponent,
         HistoricalActivitySendComponent,

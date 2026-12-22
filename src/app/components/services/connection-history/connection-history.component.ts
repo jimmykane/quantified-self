@@ -67,7 +67,9 @@ export class ConnectionHistoryStatusComponent {
   readonly service = input<ServiceNames>(ServiceNames.GarminAPI);
   readonly status = input<ConnectionHistoryStatusProjection | null>(null);
   readonly disabled = input(false);
+  readonly retryDisabled = input(false);
   readonly inline = input(false);
+  readonly compact = input(false);
   readonly connectionState = input<ServiceConnectionState | null>();
   readonly progressItem = computed(() => buildHistoryImportItems([{serviceName: this.service(),
     projection: this.status(), connectionState: this.connectionState()}])[0] ?? null);
@@ -156,10 +158,12 @@ export class ConnectionHistoryStatusComponent {
   }
   async retry(): Promise<void> {
     const status = this.status();
-    if (this.destroyRef.destroyed || !status?.canRetry || this.disabled() || this.retrying()) return;
+
+    if (this.destroyRef.destroyed || !status?.canRetry || this.disabled() || this.retryDisabled() || this.retrying()) return;
     const view = { runId: status.runId, service: this.service() };
     const isCurrentView = () => !this.destroyRef.destroyed
-      && this.pendingRetry() === view && this.matchesCurrentRun(view);
+      && !this.disabled() && !this.retryDisabled() && this.pendingRetry() === view && this.matchesCurrentRun(view);
+
     this.haptics.selection(); this.pendingRetry.set(view); this.retryFailure.set(null);
     try {
       await this.users.retryConnectionHistoryImport(status.runId, isCurrentView);

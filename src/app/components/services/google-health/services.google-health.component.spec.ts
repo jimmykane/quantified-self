@@ -1,0 +1,395 @@
+import { BehaviorSubject, of, Subject } from 'rxjs';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpClient } from '@angular/common/http';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { ServiceNames } from '@sports-alliance/sports-lib';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { AppAuthService } from '../../../authentication/app.auth.service';
+import { AppAnalyticsService } from '../../../services/app.analytics.service';
+import { AppEventService } from '../../../services/app.event.service';
+import { AppFileService } from '../../../services/app.file.service';
+import { AppHapticsService } from '../../../services/app.haptics.service';
+import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
+import { AppUserService } from '../../../services/app.user.service';
+import { AppWindowService } from '../../../services/app.window.service';
+import { LoggerService } from '../../../services/logger.service';
+import { ServicesGoogleHealthComponent } from './services.google-health.component';
+
+describe('ServicesGoogleHealthComponent', () => {
+  let fixture: ComponentFixture<ServicesGoogleHealthComponent>;
+  let component: ServicesGoogleHealthComponent;
+  const exchange = vi.fn();
+  const navigate = vi.fn();
+  const metadata = vi.fn();
+  const name = ServiceNames.GoogleHealthAPI;
+
+  beforeEach(async () => {
+    exchange.mockReset().mockResolvedValue({ connected: true, outcome: 'connected' });
+    navigate.mockReset().mockResolvedValue(true);
+    metadata.mockReset().mockReturnValue(of(undefined));
+    await TestBed.configureTestingModule({
+      declarations: [ServicesGoogleHealthComponent, HapticTapDirective],
+      providers: [
+        { provide: HttpClient, useValue: {} },
+        { provide: AppFileService, useValue: {} },
+        { provide: AppEventService, useValue: {} },
+        { provide: AppAuthService, useValue: {} },
+        { provide: AppUserService, useValue: { requestAndSetCurrentUserGoogleHealthAPIAccessToken: exchange, getUserMetaForService: metadata } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({}) }, queryParamMap: of(convertToParamMap({})) },
+        },
+        { provide: AppWindowService, useValue: { windowRef: { location: { href: '' } } } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: AppHapticsService, useValue: { selection: vi.fn(), success: vi.fn(), error: vi.fn() } },
+        { provide: Router, useValue: { navigate } },
+        { provide: AppAnalyticsService, useValue: { logEvent: vi.fn() } },
+        { provide: LoggerService, useValue: { error: vi.fn() } },
+      ],
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ServicesGoogleHealthComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('completes the owner callback once and replaces the code in browser history', async () => {
+    TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
+      serviceName: name, connect: '1', state: 'state-1', code: 'code-1',
+    });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['services'], {
+      queryParams: { serviceName: name }, queryParamsHandling: '', replaceUrl: true,
+    }));
+    expect(exchange).toHaveBeenCalledExactlyOnceWith('state-1', 'code-1');
+    expect(component.isConnectedToService()).toBe(true);
+    expect(component.importRecentHistory).toBe(false);
+  });
+
+  it('stops showing imports when another session disconnects after the OAuth callback', async () => {
+    const updates = new BehaviorSubject<object>({});
+    metadata.mockReturnValue(updates);
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
+    const route = TestBed.inject(ActivatedRoute);
+    route.snapshot.queryParamMap = convertToParamMap({ serviceName: name, connect: '1', state: 's', code: 'c' });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    const badge = vi.fn();
+    component.connectionStateChanged.subscribe(badge);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+    route.snapshot.queryParamMap = convertToParamMap({ serviceName: name });
+    updates.next({ connectionState: 'connected', connectionStateGeneration: 'linked' });
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(card.automaticImports).toBe(true);
+
+    updates.next({ connectionStateGeneration: 'cleared' });
+    fixture.detectChanges();
+    expect(badge).toHaveBeenLastCalledWith(false);
+    expect(card.connected).toBe(false);
+    expect(card.automaticImports).toBe(false);
+    expect(fixture.nativeElement.querySelector('app-history-import-form')).toBeNull();
+    expect(exchange).toHaveBeenCalledOnce();
+  });
+
+  it('reveals reconnect controls locally when history is on the account panel', () => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState: 'connected', connectionStateGeneration: 'current' }));
+    fixture.componentRef.setInput('inPanel', true);
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('app-connection-history-status');
+    status.dispatchEvent(new Event('reconnect'));
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('button');
+    expect(buttons[buttons.length - 1].textContent).toContain('Disconnect');
+    expect(fixture.nativeElement.textContent).toContain('restore access for your history import');
+    expect(fixture.nativeElement.querySelector('.tool-actions button')?.textContent.trim()).toBe('Reconnect');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it('preserves the history choice for the current reconnect only', () => {
+    const reconnect = { connectionState: 'reconnect_required', connectionStateGeneration: 'original' };
+    const updates = new BehaviorSubject<object>(reconnect);
+    metadata.mockReturnValue(updates);
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    component.reviewHistoryReconnect();
+    component.setHistoryChoice(true, '30_days');
+    updates.next({ ...reconnect, connectionHistoryImport: { runId: 'updated' } });
+    fixture.detectChanges();
+    const option = () => fixture.nativeElement.querySelector('app-connection-history-option');
+    expect(option().checked).toBe(true);
+
+    updates.next({ connectionStateGeneration: 'cleared' });
+    fixture.detectChanges();
+    expect(option().checked).toBe(false);
+    expect(component.connectButtonLabel).toBe('Connect');
+  });
+
+  it.each(['connected', 'reconnect_required'])('honors a reconnect link for the initial %s connection only', connectionState => {
+    const updates = new Subject<{ connectionState: string; connectionStateGeneration: string }>();
+    metadata.mockReturnValue(updates);
+    const params = convertToParamMap({ serviceName: name, reconnect: '1' });
+    Object.assign(TestBed.inject(ActivatedRoute), { queryParamMap: of(params) });
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    updates.next({ connectionState, connectionStateGeneration: 'old' });
+    fixture.detectChanges();
+    const card = fixture.nativeElement;
+    expect(card.textContent).toContain('Reconnect');
+    expect(card.querySelector('app-history-import-form')).toBeNull();
+
+    updates.next({ connectionState: 'connected', connectionStateGeneration: 'new' });
+    fixture.detectChanges();
+    expect(card.querySelector('app-history-import-form')).toBeTruthy();
+    expect(card.querySelector('app-connection-history-option')).toBeNull();
+    expect(card.textContent).not.toContain('Reconnect');
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a stopped disconnect from scheduled retries without offering imports', () => {
+    const pending = { connectionState: 'disconnect_pending', disconnectManualReviewRequired: false };
+    const updates = new BehaviorSubject(pending);
+    metadata.mockReturnValue(updates);
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(card.description).toContain('retrying');
+
+    updates.next({ ...pending, disconnectManualReviewRequired: true });
+    fixture.detectChanges();
+    expect(card.description).toContain('retries have stopped');
+    expect(card.description).toContain('Contact support');
+    expect(card.description).not.toContain('retrying');
+    expect(card.automaticImports).toBe(false);
+    expect(fixture.nativeElement.querySelector('button, app-history-import-form, app-connection-history-option')).toBeNull();
+  });
+
+  it.each(['connected', 'disconnected'])('offers bounded imports only in the enabled %s state', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const connected = connectionState === 'connected';
+    const rendered = (selector: string) => !!fixture.nativeElement.querySelector(selector);
+    expect(component.importHistoryRange).toBe('30_days');
+    expect(component.importRecentHistory).toBe(false);
+    expect(rendered('app-connection-history-option')).toBe(!connected);
+    expect(rendered('app-connection-history-status')).toBe(connected);
+    expect(rendered('app-history-import-form')).toBe(connected);
+  });
+
+  it('shows only the current history details in the dialog and leaves OAuth to the main card', () => {
+    const history = { runId: 'demo' };
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState: 'connected', connectionHistoryImport: history }));
+    TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
+      serviceName: name, connect: '1', state: 'test', code: 'test',
+    });
+    fixture.componentRef.setInput('showConnectionSummary', false);
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement;
+    const status = dialog.querySelector('app-connection-history-status');
+    expect(status.inline).toBe(true);
+    expect(status.status).toEqual(history);
+    expect(dialog.querySelector('app-service-connection-status, app-history-import-form, button')).toBeNull();
+    expect(exchange).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each(['connected', 'disconnect_pending'])('explains unavailable history for a stale %s link', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('showConnectionSummary', false);
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No Google Health import history is available');
+    expect(fixture.nativeElement.querySelector('app-history-import-form, button')).toBeNull();
+  });
+
+  it('locks manual imports and history selection while disconnecting', () => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    metadata.mockReturnValue(of({ connectionState: 'connected' }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    component.isDisconnecting = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-history-import-form').isLoadingParent).toBe(true);
+    component.reconnectRequested = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-connection-history-option').disabled).toBe(true);
+  });
+
+  it('offers Pro without suggesting a first connection is paused or starting OAuth', () => {
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', false);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.description).not.toContain('paused');
+    expect(status.textContent).toContain('View Pro plans');
+    expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
+    status.querySelector('button').click();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/subscriptions']);
+    expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it('lets the shared connect action handle Pro feedback once and leaves history off by default', async () => {
+    const start = vi.fn().mockResolvedValue({ redirect_uri: 'https://example.test/authorize' });
+    Object.assign(TestBed.inject(AppUserService), { getCurrentUserServiceTokenAndRedirectURI: start });
+    Object.assign(component, { enabled: true, importsEnabled: true });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('button').click();
+    await fixture.whenStable();
+    expect(start).toHaveBeenCalledExactlyOnceWith(name, false, '30_days', expect.any(Function));
+    expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a declined consent without sending a code', async () => {
+    await expect(component.requestAndSetToken(convertToParamMap({ error: 'access_denied', state: 's' }))).rejects.toThrow();
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it.each(['disconnected', 'connected', 'reconnect_required'])('explains history without promising live sync when %s', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: false });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.compact).toBeFalsy();
+    expect(status.description).toContain('activity and location');
+    expect(status.description).toContain('private');
+    expect(status.description).toContain('only a summary');
+    expect(status.automaticImports).toBe(false);
+    expect(status.textContent).toContain('Automatic imports are off');
+    expect(status.textContent).toContain('leaves your QS copy intact');
+  });
+
+  it('keeps the deletion notice for an existing live connection when new connections stop', () => {
+    Object.assign(component, { enabled: false, importsEnabled: false, liveEnabled: true });
+    metadata.mockReturnValue(of({ connectionState: 'connected' }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.automaticImports).toBe(true);
+    expect(status.textContent).toContain('can remove the matching QS copy and your edits');
+    expect(status.querySelector('button').textContent.trim()).toBe('Disconnect');
+    expect(status.querySelector('app-connection-history-option')).toBeNull();
+  });
+
+  it.each(['disconnected', 'connected', 'reconnect_required'])('explains automatic imports and edits at risk when %s', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.automaticImports).toBe(connectionState === 'connected');
+
+    if (connectionState !== 'connected') expect(status.textContent).toContain('automatically');
+
+    expect(status.textContent).toContain('can remove the matching QS copy and your edits if Google Health is its only source');
+    expect(status.textContent).toContain('Recordings from other providers stay in QS');
+    expect(status.textContent).toContain('Check QS afterward and delete any remaining Google Health copy there if needed');
+    expect(status.textContent).not.toContain('Automatic imports are off');
+  });
+
+  it.each(['disconnect_pending', 'connected'])('does not advertise active imports when access is paused for %s', connectionState => {
+    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', connectionState === 'disconnect_pending');
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.automaticImports).toBe(false);
+    expect(status.description).toContain('paused');
+    expect(status.textContent).not.toContain('your edits');
+  });
+
+  it.each([
+    ['disconnected', false],
+    ['connected', true],
+  ] as const)('shows a cancellation message and preserves the %s connection', async (connectionState, connected) => {
+    metadata.mockReturnValue(of({ connectionState }));
+    TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
+      serviceName: name, connect: '1', state: 'synthetic-state', error: 'access_denied',
+    });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['services'], {
+      queryParams: { serviceName: name }, queryParamsHandling: '', replaceUrl: true,
+    }));
+    expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledExactlyOnceWith(
+      'Authorization for Google Health was cancelled. You can try again.', undefined, { duration: 10000 },
+    );
+    expect(exchange).not.toHaveBeenCalled();
+    expect(TestBed.inject(LoggerService).error).not.toHaveBeenCalled();
+    expect(TestBed.inject(AppAnalyticsService).logEvent).not.toHaveBeenCalled();
+    expect(TestBed.inject(AppHapticsService).error).toHaveBeenCalledOnce();
+    expect(TestBed.inject(AppHapticsService).success).not.toHaveBeenCalled();
+    expect(component.isConnectedToService()).toBe(connected);
+    expect(component.isConnecting).toBe(false);
+  });
+
+  it('preserves error handling for another OAuth callback failure', async () => {
+    TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
+      serviceName: name, state: 'synthetic-state', error: 'server_error',
+    });
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['services'], {
+      queryParams: { serviceName: name }, queryParamsHandling: '', replaceUrl: true,
+    }));
+    expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledExactlyOnceWith(
+      'Could not connect due to Google Health authorization was not completed.', undefined, { duration: 10000 },
+    );
+    expect(exchange).not.toHaveBeenCalled();
+    expect(TestBed.inject(LoggerService).error).toHaveBeenCalledOnce();
+    expect(TestBed.inject(AppHapticsService).error).toHaveBeenCalledOnce();
+    expect(component.isConnectedToService()).toBe(false);
+    expect(component.isConnecting).toBe(false);
+  });
+
+  it.each([
+    ['connected', true, 'Disconnect'],
+    ['reconnect_required', false, 'Disconnect'],
+    ['disconnect_pending', false, ''],
+    ['disconnected', false, ''],
+  ] as const)('exposes only safe actions during rollback for %s', (connectionState, connected, actions) => {
+    metadata.mockReturnValue(of({ connectionState }));
+    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.detectChanges();
+    expect(component.isConnectedToService()).toBe(connected);
+    expect(fixture.nativeElement.textContent.trim()).toBe(actions);
+    expect(fixture.nativeElement.querySelector('app-service-history')).toBeNull();
+  });
+});

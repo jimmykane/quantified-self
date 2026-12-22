@@ -119,6 +119,10 @@
     "environment": "angular",
     "reason": "Compiles both history component templates with TestBed and verifies signal input bindings, rendered controls, haptics, and DestroyRef teardown during pending retries."
   },
+  "src/app/components/services/google-health/services.google-health.component.spec.ts": {
+    "environment": "angular",
+    "reason": "Compiles the Google Health component template with TestBed, binds the user input and runs change detection to exercise callback initialization and verify the actions rendered for each connection state."
+  },
   "src/app/components/shared/compact-select/compact-select.component.spec.ts": {
     "environment": "angular",
     "reason": "Compiles the shared Material choice menu with TestBed and real overlays to verify selected states, nullable values, disabled races, Escape/focus return and haptic ownership."
@@ -302,6 +306,10 @@
   "src/app/services/recorded-history-start.service.spec.ts": {
     "environment": "angular",
     "reason": "Uses TestBed injection and the current-user signal to verify bounded owner-only Firestore SDK reads, cancellation and same-UID account replacement fences."
+  },
+  "src/app/services/storage/app.storage.token.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses TestBed to resolve the APP_STORAGE provider with the browser PLATFORM_ID and verify that repeated injections share the in-memory fallback when the localStorage getter throws."
   },
   "src/app/services/timeline-note-comparison-navigation.service.spec.ts": {
     "environment": "angular",

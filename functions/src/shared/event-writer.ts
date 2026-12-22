@@ -1,3 +1,4 @@
+import { isPrivateWorkout, privateWorkoutPrefix } from '../../../shared/private-workout';
 import { AppEventInterface, FirestoreActivityJSON, FirestoreEventJSON, OriginalFileMetaData } from '../../../shared/app-event.interface';
 import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePayload } from '../../../shared/firestore-write-sanitizer';
 import { preserveEventTagsOnRewrite } from '../../../shared/event-tags';
@@ -45,6 +46,9 @@ export interface StorageAdapter {
 }
 
 export interface OriginalFile {
+    /** Server-only choice, never copied from upload filenames or client metadata. */
+    privateWorkout?: true;
+    googleHealthExerciseType?: string;
     data: unknown;
     extension: string;
     startDate: Date;
@@ -175,6 +179,9 @@ export class EventWriter {
         }
 
         try {
+            const privateWorkout = isPrivateWorkout(event) || (Array.isArray(originalFiles)
+                ? originalFiles.some(file => file.privateWorkout) : originalFiles?.privateWorkout === true);
+
             const persistTrainingLoad = await this.adapter.prepareTrainingLoad?.(event);
             const startActivities = Date.now();
             const activities = event.getActivities();
@@ -192,6 +199,9 @@ export class EventWriter {
                     eventID: event.getID() as string,
                     ...(event.startDate ? { eventStartDate: event.startDate } : {}),
                 };
+
+                if (privateWorkout) activityJSON.privateWorkout = true;
+
                 delete activityJSON.sourceIdentity; // Accept only the validated server-owned instance snapshot below.
                 const sourceActivityKey = `${(activity as any)?.sourceActivityKey || ''}`.trim();
                 const sourceIdentity = readActivitySourceIdentity((activity as any)?.sourceIdentity, activity.getID());
@@ -221,8 +231,14 @@ export class EventWriter {
                 event,
             ) as FirestoreEventJSON;
 
+            if (privateWorkout) {
+                eventJSON.privateWorkout = true;
+                eventJSON.privacy = 'private';
+            }
+
             // Normalize input to array or single
-            let filesToUpload: { data: unknown, extension: string, startDate: Date, originalFilename?: string }[] = [];
+            let filesToUpload: OriginalFile[] = [];
+
             if (originalFiles) {
                 if (Array.isArray(originalFiles)) {
                     filesToUpload = originalFiles;
@@ -246,7 +262,11 @@ export class EventWriter {
                     // Yes, keeps URLs cleaner.
 
                     let filePath: string;
-                    if (filesToUpload.length === 1) {
+
+                    if (privateWorkout) {
+                        if (filesToUpload.length !== 1 || file.extension !== 'tcx') throw new Error('Invalid private workout source.');
+                        filePath = privateWorkoutPrefix(userID, event.getID()!) + 'original.tcx';
+                    } else if (filesToUpload.length === 1) {
                         filePath = `users/${userID}/events/${event.getID()}/original.${file.extension}`;
                     } else {
                         filePath = `users/${userID}/events/${event.getID()}/original_${i}.${file.extension}`;
@@ -258,13 +278,17 @@ export class EventWriter {
                     this.logger.info(`File ${i + 1} uploaded in ${Date.now() - subStart}ms`);
                     const generation = normalizeStorageGeneration(uploadResult?.generation);
 
-                    uploadedFilesMetadata.push({
+                    const reference: OriginalFileMetaData = {
                         path: uploadResult?.path || filePath,
                         bucket: this.storageAdapter.getBucketName?.() || this.bucketName,
-                        ...(generation ? { generation } : {}),
                         startDate: file.startDate,
-                        originalFilename: file.originalFilename // Save if present
-                    });
+                        originalFilename: file.originalFilename,
+                    };
+
+                    if (generation) reference.generation = generation;
+
+                    if (privateWorkout && file.googleHealthExerciseType) reference.googleHealthExerciseType = file.googleHealthExerciseType;
+                    uploadedFilesMetadata.push(reference);
                 }
                 this.logger.info(`All uploads complete in ${Date.now() - startUpload}ms. Adding metadata to eventJSON`);
 
@@ -295,7 +319,12 @@ export class EventWriter {
             }
 
             const eventPath = ['users', userID, 'events', <string>event.getID()];
-            writes.push(() => this.writeDocWithContext(eventPath, eventJSON));
+            const writeParent = () => this.writeDocWithContext(eventPath, eventJSON);
+
+            // The private parent and its provider link authorize later cleanup. A rejected parent must
+            // never leave private activity rows that cannot be matched to a recording.
+            if (privateWorkout) await writeParent();
+            else writes.push(writeParent);
 
             this.logger.info(`Starting write batch for ${writes.length} writes...`);
             const startWrites = Date.now();

@@ -20,6 +20,8 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { User } from '@sports-alliance/sports-lib';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -114,7 +116,7 @@ describe('ServicesGarminComponent', () => {
         await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['services'], {
             queryParams: {serviceName: component.serviceName}, queryParamsHandling: ''}));
         expect(notice).toHaveBeenCalledWith(expect.stringContaining(kind === 'denied'
-            ? 'authorization was not completed' : 'callback is missing state or code'), undefined, {duration: 10000});
+            ? 'was cancelled. You can try again.' : 'callback is missing state or code'), undefined, {duration: 10000});
         expect(TestBed.inject(AppUserService).requestAndSetCurrentUserGarminAPIAccessToken).not.toHaveBeenCalled();
         expect(component.forceConnected).toBe(false); expect(component.isConnecting).toBe(false);
     });
@@ -132,6 +134,18 @@ describe('ServicesGarminComponent', () => {
         await component.ngOnChanges();
         expect(exchange).not.toHaveBeenCalled(); expect(component.isConnecting).toBe(false);
         expect(component.serviceMeta?.connectionState).toBe('connected');
+    });
+
+    it('lets the panel own reconnect navigation and avoids a second haptic or authorization', () => {
+        component.inPanel = true;
+        component.showConnectionSummary = false;
+        const review = vi.fn();
+        component.reviewReconnect.subscribe(review);
+        component.reviewHistoryReconnect();
+        expect(review).toHaveBeenCalledWith(component.serviceName);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        expect(haptics.selection).not.toHaveBeenCalled();
+        expect(mockUserService.requestAndSetCurrentUserGarminAPIAccessToken).not.toHaveBeenCalled();
     });
 
     it('returns reconnect review from the tools dialog to provider controls without starting OAuth', () => {
@@ -211,6 +225,7 @@ describe('ServicesGarminComponent', () => {
                 MatFormFieldModule,
                 MatSlideToggleModule,
                 MatButtonModule,
+                MatButtonToggleModule,
                 MatDividerModule,
                 MatProgressBarModule,
                 MatTabsModule,
@@ -366,6 +381,45 @@ describe('ServicesGarminComponent', () => {
             expect(haptics.selection).not.toHaveBeenCalled();
             expect(mockUserService.getCurrentUserServiceTokenAndRedirectURI).not.toHaveBeenCalled();
             expect(mockUserService.deauthorizeService).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['activities', ['HISTORICAL_DATA_EXPORT'], 'Activity Sync'],
+            ['sleep', ['HISTORICAL_DATA_EXPORT'], 'Health Export'],
+            ['routes', ['ACTIVITY_EXPORT'], 'Course Import'],
+            ['sleep', ['HEALTH_EXPORT'], 'History Importer'],
+            ['activities', undefined, 'hasn’t reported'],
+        ] as const)('prioritizes the current %s blocker and puts Disconnect last (%j)', (review, permissions, label) => {
+            component.inPanel = true;
+            component.showAdvancedTools = false;
+            component.permissionReview = review;
+            component.serviceTokens = [{ providerUserId: 'first', permissions: permissions && [...permissions] }];
+            fixture.detectChanges();
+            const details = fixture.nativeElement.querySelector('.connection-details');
+            expect(details.querySelector('[role="status"]').textContent).toContain(label);
+            expect(details.querySelector('button').textContent).toContain('Manage in Garmin');
+            const buttons = fixture.nativeElement.querySelectorAll('button');
+            expect(buttons[buttons.length - 1].textContent).toContain('Disconnect');
+            expect(fixture.nativeElement.querySelectorAll('.connection-disconnect-button')).toHaveLength(1);
+            expect(haptics.selection).not.toHaveBeenCalled();
+            expect(mockUserService.deauthorizeService).not.toHaveBeenCalled();
+        });
+
+        it('updates the review when one account grants both permissions and preserves the guided layout', () => {
+            component.inPanel = true;
+            component.permissionReview = 'sleep';
+            component.serviceTokens = [{ providerUserId: 'first', permissions: ['HEALTH_EXPORT'] },
+                { providerUserId: 'second', permissions: ['HISTORICAL_DATA_EXPORT'] }];
+            fixture.detectChanges();
+            const details = fixture.nativeElement.querySelector('.connection-details');
+            expect(details.textContent).toContain('Allow History Importer');
+            component.serviceTokens = [{ providerUserId: 'first', permissions: ['HEALTH_EXPORT', 'HISTORICAL_DATA_EXPORT'] }];
+            fixture.detectChanges();
+            expect(details.textContent).not.toContain('Allow History Importer');
+            component.inPanel = false;
+            fixture.detectChanges();
+            expect(details.querySelector('.connection-account-row button').textContent).toContain('Disconnect');
+            expect(details.lastElementChild.textContent).toContain('Connected Apps');
         });
 
         it('opens Garmin permission management with one haptic and no local grant write', () => {
@@ -689,6 +743,37 @@ describe('ServicesGarminComponent', () => {
         expect(panels[0].hidden).toBe(true);
         expect(getComputedStyle(panels[0]).display).toBe('none');
         expect(panels[2].hidden).toBe(false);
+    });
+
+    it('signals each accepted destination change once and stays silent on refresh or reselection', async () => {
+        component.inPanel = true;
+        component.activeProviderTool = 'auto-sync';
+        component.showOnlyActiveProviderTool = true;
+        component.hasProAccess = true;
+        component.user = new User('owner');
+        component.initialActivitySyncDestination = 'suunto';
+        fixture.detectChanges();
+        const buttons = fixture.nativeElement.querySelectorAll('.activity-sync-destination-selector button');
+        expect(buttons).toHaveLength(3);
+        expect(haptics.selection).not.toHaveBeenCalled();
+
+        buttons[1].click();
+        fixture.detectChanges();
+        expect(component.activeActivitySyncDestination).toBe('wahoo');
+        expect(haptics.selection).toHaveBeenCalledOnce();
+        buttons[1].click();
+        fixture.detectChanges();
+        expect(haptics.selection).toHaveBeenCalledOnce();
+
+        buttons[1].dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight', keyCode: 39 }));
+        fixture.detectChanges();
+        expect(component.activeActivitySyncDestination).toBe('coros');
+        expect(haptics.selection).toHaveBeenCalledTimes(2);
+
+        await component.ngOnChanges();
+        fixture.detectChanges();
+        expect(component.activeActivitySyncDestination).toBe('coros');
+        expect(haptics.selection).toHaveBeenCalledTimes(2);
     });
 
     it('shows the direct Garmin route uploader when Course Import is granted', () => {
@@ -1327,7 +1412,7 @@ describe('ServicesGarminComponent', () => {
         it('should show route toggle when Garmin and Suunto are connected', async () => {
             component.hasProAccess = true;
             component.user = { uid: ACTIVITY_SYNC_ALLOWLISTED_UID, settings: {} } as any;
-            mockUserService.getUserMetaForService.mockReturnValueOnce(of({ connectionAccounts: [{ providerUserId: 'garmin-user', permissions: [] }] }));
+            mockUserService.getUserMetaForService.mockReturnValueOnce(of({ connectionAccounts: [{ providerUserId: 'garmin-user', permissions: ['ACTIVITY_EXPORT'] }] }));
             mockUserService.watchSuuntoServiceConnectionView.mockReturnValueOnce(of(buildSuuntoServiceConnectionViewModel({
                 hasToken: true,
                 serviceMeta: null,
@@ -1343,7 +1428,7 @@ describe('ServicesGarminComponent', () => {
         it('should persist Garmin->Suunto route toggle to settings', async () => {
             component.hasProAccess = true;
             component.user = { uid: ACTIVITY_SYNC_ALLOWLISTED_UID, settings: {} } as any;
-            component.serviceTokens = [{ accessToken: 'garmin-token', userID: 'garmin-user', permissions: [] }] as any;
+            component.serviceTokens = [{ providerUserId: 'garmin-user', permissions: ['ACTIVITY_EXPORT'] }];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
 
             await component.onGarminToSuuntoRouteToggle(true);
@@ -1355,6 +1440,41 @@ describe('ServicesGarminComponent', () => {
                 ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp,
                 true
             );
+        });
+
+        it.each([
+            { permissions: undefined, denied: false },
+            { permissions: ['ACTIVITY_EXPORT'], denied: false },
+            { permissions: [], denied: true },
+        ])('allows Garmin to Suunto opt-in unless Activity Export is known denied (%j)', async ({ permissions, denied }) => {
+            component.hasProAccess = true;
+            component.inPanel = true;
+            component.user = new User(ACTIVITY_SYNC_ALLOWLISTED_UID);
+            component.serviceTokens = [{ providerUserId: 'garmin-user', permissions }];
+            component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
+            fixture.detectChanges();
+            expect(!!fixture.nativeElement.querySelector('mat-slide-toggle')).toBe(!denied);
+            await component.onGarminToSuuntoRouteToggle(true);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenCalledTimes(denied ? 0 : 1);
+            expect(mockAnalyticsService.logActivitySyncRouteToggle).toHaveBeenCalledTimes(denied ? 0 : 1);
+        });
+
+        it('keeps the existing Garmin to Suunto opt-out available after permission loss', async () => {
+            component.hasProAccess = true;
+            component.inPanel = true;
+            component.user = new User(ACTIVITY_SYNC_ALLOWLISTED_UID);
+            component.user.settings = { serviceSyncSettings: { activitySyncRoutes: {
+                [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: { enabled: true },
+            } } };
+            component.serviceTokens = [{ providerUserId: 'garmin-user', permissions: [] }];
+            component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('mat-slide-toggle')).toBeTruthy();
+            expect(fixture.nativeElement.textContent).toContain('Activity Export');
+            await component.onGarminToSuuntoRouteToggle(false);
+            expect(mockUserService.updateActivitySyncRouteSettings).toHaveBeenCalledExactlyOnceWith(component.user, {
+                [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: false,
+            });
         });
 
         it('should require both connections when enabling Garmin->Suunto route', async () => {

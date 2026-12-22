@@ -13,7 +13,7 @@ import { lexer, Parser, walkTokens } from 'marked';
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const canonical = '.agent/skills';
 const discovery = '.agents/skills';
-const overviewDocs = ['README.md', 'docs/agent-workflows.md', 'docs/training-workspace.md'];
+const overviewDocs = ['README.md', 'docs/agent-workflows.md', 'docs/workflow-evals.md', 'docs/training-workspace.md'];
 
 function inCheckout(checkout, target) {
   const path = relative(checkout, target);
@@ -178,6 +178,7 @@ function fixtureCheckout(t) {
   write('AGENTS.md', '# Repository instructions\n');
   write('README.md', '# Project\n');
   write('docs/agent-workflows.md', '# Workflows\n');
+  write('docs/workflow-evals.md', '# Workflow evaluations\n');
   write('docs/training-workspace.md', '# Training\n\n## Maintenance entry points\n\n## Details\n');
   git('add', '--', '.gitignore', 'AGENTS.md', ...overviewDocs);
   return { checkout, write, stage: (...paths) => git('add', '--', ...paths) };

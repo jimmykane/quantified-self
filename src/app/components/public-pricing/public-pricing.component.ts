@@ -5,14 +5,15 @@ import { MatCardModule } from '@angular/material/card';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { buildPlanFeatures, type PlanFeature } from '../pricing/plan-features';
-import { Observable, catchError, defer, map, of, shareReplay, timeout } from 'rxjs';
+import { Observable, catchError, defer, map, of, shareReplay, tap, timeout } from 'rxjs';
 import { isProSubscriptionOffer } from '@shared/subscription-offer';
 import type { StripePrice, StripeProduct } from '../../services/app.payment.service';
 import { LoggerService } from '../../services/logger.service';
 import { PublicPricingCatalogService } from '../../services/public-pricing-catalog.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { SeoService } from '../../services/seo.service';
 import { PUBLIC_PRICING_FAQS, PUBLIC_PRICING_SHARED_FEATURES } from './public-pricing.content';
 import { membershipReturnUrl } from '../../helpers/membership-selection.helper';
 
@@ -88,8 +89,11 @@ export class PublicPricingComponent {
     private readonly pricingCatalogService = inject(PublicPricingCatalogService);
     private readonly logger = inject(LoggerService);
     private readonly router = inject(Router);
+    private readonly route = inject(ActivatedRoute);
+    private readonly seo = inject(SeoService);
     private readonly haptics = inject(AppHapticsService);
 
+    readonly usingPublishedPrices = this.pricingCatalogService.usingPublishedPrices;
     readonly sharedFeatures = PUBLIC_PRICING_SHARED_FEATURES;
     readonly faqs = PUBLIC_PRICING_FAQS;
     readonly openFaq = signal<number | null>(null);
@@ -103,6 +107,7 @@ export class PublicPricingComponent {
             this.logger.error('[PublicPricingComponent] Paid plans are unavailable.', error);
             return of(buildPublicPricingCatalog([]));
         }),
+        tap(catalog => this.seo.updateRouteJsonLd(this.route, buildPublicPricingCatalogJsonLd(catalog))),
         shareReplay({ bufferSize: 1, refCount: true }),
     );
 
@@ -146,8 +151,10 @@ export function buildPublicPricingCatalog(products: StripeProduct[]): PublicPric
 
 /** Uses the exact plans and prices rendered on /pricing for its public structured data. */
 export function buildPublicPricingJsonLd(products: StripeProduct[]): Record<string, unknown> {
-    const catalog = buildPublicPricingCatalog(products);
+    return buildPublicPricingCatalogJsonLd(buildPublicPricingCatalog(products));
+}
 
+function buildPublicPricingCatalogJsonLd(catalog: PublicPricingCatalog) {
     return {
         '@context': 'https://schema.org',
         '@type': 'WebPage',

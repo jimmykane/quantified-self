@@ -1,21 +1,52 @@
-<ng-template #garminPermissionUpdateGuidance>
-  <p><strong>Change permissions in Garmin Connect</strong></p>
+<ng-template #disconnectGarmin>
+  <button mat-stroked-button type="button" class="connection-disconnect-button qs-mat-warn"
+    [disabled]="isLoading || isDisconnecting || isConnecting" (click)="deauthorizeService($event)">
+    @if (isDisconnecting) {
+    <span class="connection-action-content">
+      <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
+      Disconnecting...
+    </span>
+    } @else {
+    <span class="connection-action-content">
+      <mat-icon>link_off</mat-icon> Disconnect
+    </span>
+    }
+  </button>
+</ng-template>
+
+<ng-template #manageGarmin>
   <button mat-button type="button" (click)="openGarminConnectApp()"
     [disabled]="!user || isLoading || isConnecting || isDisconnecting || isDisconnectPending">
     <mat-icon>open_in_new</mat-icon> Manage in Garmin
   </button>
-  <p><strong>Navigate to:</strong></p>
+</ng-template>
+
+<ng-template #garminPermissionUpdateGuidance>
+  @if (!inPanel || !isConnectedToService()) {
+    <p><strong>Change permissions in Garmin Connect</strong></p>
+    <ng-container *ngTemplateOutlet="manageGarmin" />
+  }
+  <p><strong>{{ inPanel ? 'Find Connected Apps in Garmin Connect' : 'Navigate to:' }}</strong></p>
   <ul class="permissions-list">
     <li><strong>Web:</strong> Account Information, then Connected Apps</li>
     <li><strong>App:</strong> More, Settings, then Connected Apps</li>
   </ul>
-  <p class="permission-description">Select Quantified Self under Connected Apps to manage the permissions Garmin offers. Changes appear here after Garmin reports them. You do not need to disconnect in Quantified Self first.</p>
+  <p class="permission-description">
+    @if (!inPanel || !isConnectedToService()) {
+      Select Quantified Self under Connected Apps to manage the permissions Garmin offers.
+    }
+    Changes appear here after Garmin reports them. You do not need to disconnect in Quantified Self first.
+  </p>
 </ng-template>
 
 <ng-template #unknownGarminPermissions>
   <app-status-info type="info" title="Permission details unavailable">
     Garmin has not reported permissions for this saved connection. This does not mean access was denied.
-    {{ showConnectionSummary ? 'Check access using Manage in Garmin below.' : 'Close this tool and use Manage in Garmin on the connection overview to check access.' }}
+    @if (inPanel) {
+      <button mat-button type="button" (click)="reviewAccount.emit(serviceName)">Review Garmin permissions</button>
+    } @else {
+      {{ showConnectionSummary ? 'Check access using Manage in Garmin below.' : 'Close this tool and use Manage in Garmin on the connection overview to check access.' }}
+    }
     If permission details remain unavailable, contact support.
   </app-status-info>
 </ng-template>
@@ -64,6 +95,13 @@
     </div>
     }
     @if (isConnectedToService()) {
+    @if (inPanel) {
+      @if (permissionReviewNotice; as notice) {
+        <p role="status"><strong>{{ notice }}</strong></p>
+      }
+      <ng-container *ngTemplateOutlet="manageGarmin" />
+      <p class="permission-description">In Garmin Connect, select Quantified Self under Connected Apps.</p>
+    }
     <div class="connection-account-row">
       <div class="connection-account-info">
     @if (isLoading || !garminUserID) {
@@ -74,7 +112,9 @@
         <mat-icon class="connected-account-icon">account_circle</mat-icon>
         <div class="connected-account-copy">
           <div class="connected-account-title">{{ garminUserID }}</div>
-          <div class="connected-account-line">Connected: {{ connectedAt | date:'short' }}</div>
+          @if (!inPanel || connectedAt) {
+            <div class="connected-account-line">Connected: {{ connectedAt | date:'short' }}</div>
+          }
         </div>
       </div>
       @if (isRouteSendAccountDifferentFromConnectedAccount) {
@@ -102,24 +142,14 @@
     }
       </div>
 
-      <button mat-stroked-button class="connection-disconnect-button qs-mat-warn"
-        [disabled]="isLoading || isDisconnecting || isConnecting" (click)="deauthorizeService($event)">
-        @if (isDisconnecting) {
-        <span class="connection-action-content">
-          <mat-spinner diameter="20" class="qs-spinner-warn"></mat-spinner>
-          Disconnecting...
-        </span>
-        } @else {
-        <span class="connection-action-content">
-          <mat-icon>link_off</mat-icon> Disconnect
-        </span>
-        }
-      </button>
+      @if (!inPanel) {
+        <ng-container *ngTemplateOutlet="disconnectGarmin" />
+      }
     </div>
 
     }
     <app-garmin-permissions [accounts]="user ? serviceTokens : undefined" [loading]="isLoading"></app-garmin-permissions>
-    <ng-container [ngTemplateOutlet]="garminPermissionUpdateGuidance"></ng-container>
+    <ng-container *ngTemplateOutlet="garminPermissionUpdateGuidance" />
     </div>
 
     <div connection-actions class="tool-actions connection-history-actions">
@@ -151,12 +181,11 @@
 
     </div>
   </app-service-connection-status>
-
   }
 
   @if (showAdvancedTools && activeProviderTool === 'history') {
   <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
-    [inline]="!showConnectionSummary" [connectionState]="serviceMeta?.connectionState ?? null"
+    [compact]="inPanel" [inline]="!showConnectionSummary && !inPanel" [connectionState]="serviceMeta?.connectionState ?? null"
     [disabled]="!hasProAccess || isConnecting || isDisconnecting"
     (reconnect)="reviewHistoryReconnect()"></app-connection-history-status>
   }
@@ -233,8 +262,9 @@
       } @else if (!hasPermissionsLoaded) {
       <ng-container [ngTemplateOutlet]="unknownGarminPermissions"></ng-container>
       } @else {
-      <app-history-import-form [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
+      <app-history-import-form #historyForm [inPanel]="inPanel" [showTrackedHistoryStatus]="showConnectionSummary" [serviceName]="serviceName" [userMetaForService]="serviceMeta"
         [missingPermissions]="missingPermissions" [isLoadingParent]="isHistoryImportLoading"
+        (reviewGarminPermissions)="reviewHistoryPermissions.emit(historyForm.showSleep ? 'sleep' : 'activities')"
         [providerConnected]="true"
         (importInitiated)="onHistoryImportInitiated()"></app-history-import-form>
       }
@@ -276,6 +306,9 @@
         } @else if (!hasGarminCourseImportPermission) {
         <app-status-info type="info" title="Allow Course Import">
           Allow Course Import in Garmin Connect before sending routes.
+          @if (inPanel) {
+            <button mat-button type="button" (click)="reviewAccount.emit(serviceName)">Review Garmin permissions</button>
+          }
         </app-status-info>
         } @else {
         <app-upload-route-to-service [user]="user" [hasProAccess]="hasProAccess" [serviceName]="serviceName"></app-upload-route-to-service>
@@ -294,13 +327,13 @@
       [hidden]="activeProviderTool !== 'auto-sync'">
         @if (showOnlyActiveProviderTool) {
         <mat-button-toggle-group
-          class="activity-sync-destination-selector"
+          class="activity-sync-destination-selector" [hideSingleSelectionIndicator]="inPanel"
           aria-label="Activity sync destination"
           [value]="activeActivitySyncDestination"
-          (change)="activeActivitySyncDestination = $event.value">
-          <mat-button-toggle value="suunto">To Suunto</mat-button-toggle>
-          <mat-button-toggle value="wahoo">To Wahoo</mat-button-toggle>
-          <mat-button-toggle value="coros">To COROS</mat-button-toggle>
+          (change)="selectActivitySyncDestination($event.value)">
+          <mat-button-toggle value="suunto">{{ inPanel ? 'Suunto' : 'To Suunto' }}</mat-button-toggle>
+          <mat-button-toggle value="wahoo">{{ inPanel ? 'Wahoo' : 'To Wahoo' }}</mat-button-toggle>
+          <mat-button-toggle value="coros">{{ inPanel ? 'COROS' : 'To COROS' }}</mat-button-toggle>
         </mat-button-toggle-group>
         }
 
@@ -328,6 +361,14 @@
           <mat-icon>lock</mat-icon>
           <span>Sending Garmin activities to Suunto is a Pro feature.</span>
         </button>
+        } @else if (inPanel && suuntoConnectionView.disconnectPending) {
+        <app-status-info type="info" title="Suunto disconnect pending">
+          Wait for the disconnect to finish before syncing activities.
+        </app-status-info>
+        } @else if (inPanel && isConnectedToService() && !isSuuntoConnected) {
+        <button mat-stroked-button type="button" (click)="reviewAccount.emit(serviceNames.SuuntoApp)">
+          {{ isSuuntoReconnectRequired ? 'Reconnect' : 'Connect' }} Suunto
+        </button>
         } @else if (isSuuntoReconnectRequired) {
         <app-status-info type="info" title="Reconnect Suunto Required">
           Reconnect Suunto before syncing Garmin activities.
@@ -337,12 +378,14 @@
           Connect Garmin and Suunto before syncing activities.
         </app-status-info>
         } @else {
+        @if (!missingActivityExport || isGarminToSuuntoRouteEnabled) {
         <mat-slide-toggle [checked]="isGarminToSuuntoRouteEnabled" [disabled]="isSavingSyncRoute"
           (change)="onGarminToSuuntoRouteToggle($event.checked)">
           Automatically send new Garmin activities to Suunto
         </mat-slide-toggle>
+        }
 
-        @if (missingPermissions.includes('ACTIVITY_EXPORT')) {
+        @if (missingActivityExport) {
         <div class="qs-warning-box">
           <mat-icon>warning</mat-icon>
           <div class="qs-warning-content">
@@ -356,7 +399,7 @@
         }
 
         @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'wahoo') {
-      <app-activity-sync-route-control
+      <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
@@ -367,7 +410,7 @@
       </app-activity-sync-route-control>
         }
         @if (!showOnlyActiveProviderTool || activeActivitySyncDestination === 'coros') {
-      <app-activity-sync-route-control
+      <app-activity-sync-route-control [inPanel]="inPanel" (reviewAccount)="reviewAccount.emit($event)"
         [user]="user"
         [hasProAccess]="hasProAccess"
         [sourceServiceName]="serviceName"
@@ -382,4 +425,13 @@
   </ng-template>
   }
 </div>
+}
+
+@if (inPanel && showConnectionSummary) {
+  <div class="connection-details">
+    <ng-content />
+    @if (!connectionReadError && isConnectedToService()) {
+      <ng-container *ngTemplateOutlet="disconnectGarmin" />
+    }
+  </div>
 }

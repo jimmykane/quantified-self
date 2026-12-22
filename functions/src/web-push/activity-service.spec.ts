@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@sports-alliance/sports-lib');
-import type { Firestore } from 'firebase-admin/firestore';
+
+import { Firestore } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getServiceWorkoutQueueName } from '../shared/queue-names';
-import { ACTIVITY_PUSH, activityNotificationPayload, androidActivityNotificationMessage, liveActivitySource, type ActivityPushCandidate } from './activity-policy';
+import { androidDeviceListFixture } from '../test-support/android-device-list';
+import { ACTIVITY_PUSH, activityNotificationPayload, liveActivitySource, type ActivityPushCandidate } from './activity-policy';
 import { admitActivityNotification, sendActivityNotification, type ActivityPushDependencies } from './activity-service';
 
 const now = Date.UTC(2026, 10, 3, 12), publicKey = 'B' + 'A'.repeat(86), origin = 'https://quantified-self.io';
@@ -19,10 +21,16 @@ function harness() {
   }]]);
   let lock = Promise.resolve(); let commits = 0;
   const hooks: { afterCommit(count: number): void; beforeRead(path: string): void } = { afterCommit: () => {}, beforeRead: () => {} };
-  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
+  const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
   const collection = (path: string) => ({ path, doc: (uid: string) => ({ path: `${path}/${uid}` }),
-    where: (field: string, _op: string, value: string | string[] | boolean) => ({ limit: (limit: number) => ({ query: path, field, value, limit }) }) });
-  const db = { doc: (path: string) => ({ path }), collection,
+    where: (field: string, _op: string, value: string | string[] | boolean) => {
+      const query = { query: path, field, value };
+
+      return { ...query, limit: (max: number) => ({ ...query, max }) };
+    },
+  });
+
+  const db = Object.assign(new Firestore({ projectId: 'demo-notifications' }), { doc: (path: string) => ({ path }), collection,
     runTransaction: (fn: (tx: any) => Promise<unknown>) => {
       const operation = lock.then(async () => {
         const writes: (() => void)[] = [];
@@ -31,12 +39,17 @@ function harness() {
             if (writes.length) throw new Error('Read after write');
             hooks.beforeRead(ref.path ?? ref.query);
             if (ref.query) return { docs: [...rows.keys()].filter(path => path.startsWith(ref.query + '/') && (Array.isArray(ref.value) ? ref.value.includes(rows.get(path)[ref.field]) : rows.get(path)[ref.field] === ref.value))
-              .slice(0, ref.limit).map(snapshot) };
+              .slice(0, ref.max).map(snapshot) };
             return snapshot(ref.path);
           },
-          getAll: async (ref: any, options: any) => {
-            expect(options).toEqual({ fieldMask: ['startDate', 'endDate'] });
-            if (writes.length) throw new Error('Read after write'); return [snapshot(ref.path)];
+          getAll: async (ref: any, ...rest: any[]) => {
+            if (writes.length) throw new Error('Read after write');
+
+            if (ref.path.startsWith('users/owner/androidPushRegistrations/')) return [ref, ...rest].map(item => snapshot(item.path));
+
+            expect(rest).toEqual([{ fieldMask: ['startDate', 'endDate'] }]);
+
+            return [snapshot(ref.path)];
           },
           set: ({ path }: any, value: unknown) => writes.push(() => rows.set(path, structuredClone(value))),
           delete: ({ path }: any) => writes.push(() => rows.delete(path)),
@@ -44,9 +57,9 @@ function harness() {
         const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
       }); lock = operation.then(() => undefined, () => undefined); return operation;
     },
-  } as unknown as Firestore;
+  });
   const deps: ActivityPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
-    send: vi.fn(async () => ({})), sendAndroid: vi.fn(async () => ({})), outcome: vi.fn() };
+    send: vi.fn(async () => ({})), sendAndroid: vi.fn(async () => 'synthetic-id'), outcome: vi.fn() };
   const seed = (eventID = 'event', service = ServiceNames.SuuntoApp): ActivityPushCandidate => {
     const candidate = { eventID, service, queueId: eventID, queueCreatedAt: clock, queueRevision: null,
       startMs: clock - 3600000, endMs: clock - 60000, connectedAtMs: now - ACTIVITY_PUSH.recentMs };
@@ -88,8 +101,7 @@ describe('new activity notifications', () => {
     await Promise.all([h.send(), h.send()]);
     expect(h.deps.send).toHaveBeenCalledOnce();
     expect(h.deps.sendAndroid).toHaveBeenCalledOnce();
-    const [registration, installationId, entries] = vi.mocked(h.deps.sendAndroid!).mock.calls[0];
-    const message = androidActivityNotificationMessage(registration, installationId, entries);
+    const [message] = vi.mocked(h.deps.sendAndroid!).mock.calls[0];
     expect(message).toMatchObject({
       token: androidToken,
       data: { kind: 'qs-android-activity-sync', installationId: androidId, eventId: h.candidate.eventID },
@@ -122,7 +134,7 @@ describe('new activity notifications', () => {
     h.rows.set(androidPath, { ...registration, activitySync: true });
     await h.admit(); await h.admit(h.seed('two')); h.advance(); await h.send();
     expect(h.deps.send).not.toHaveBeenCalled();
-    const message = androidActivityNotificationMessage(...vi.mocked(h.deps.sendAndroid!).mock.calls[0]);
+    const [message] = vi.mocked(h.deps.sendAndroid!).mock.calls[0];
     expect(message.data).toEqual({ kind: 'qs-android-activity-sync', installationId: androidId });
     expect(message.notification?.body).toContain('2 new activities have synced.');
   });
@@ -181,6 +193,27 @@ describe('new activity notifications', () => {
     const h = harness(); await Promise.all([h.admit(), h.admit(), h.admit()]);
     expect(h.state().pending.entries).toHaveLength(1); h.advance(); await h.send(); h.advance(ACTIVITY_PUSH.cooldownMs);
     await h.admit(h.seed()); h.advance(); await h.send(); expect(h.deps.send).toHaveBeenCalledOnce();
+  });
+
+  it.each(['off', 'seen', 'cooldown', 'deleted'] as const)('does not read notification devices for a %s admission', async reason => {
+    const h = harness();
+    const read = vi.fn();
+    h.hooks.beforeRead = read;
+
+    if (reason === 'off') h.preference(false, 1);
+
+    if (reason === 'seen') h.rows.set('users/owner/pushState/activitySync', {
+      attempts: [], seen: [{ id: h.candidate.eventID, expiresAt: now + 1000 }],
+    });
+
+    if (reason === 'cooldown') h.rows.set('users/owner/pushState/activitySync', { attempts: [now], seen: [] });
+
+    if (reason === 'deleted') h.rows.set('userDeletionTombstones/owner', {});
+
+    await h.admit();
+
+    expect(read).not.toHaveBeenCalledWith('users/owner/pushState/androidDevices');
+    expect(read).not.toHaveBeenCalledWith('users/owner/pushSubscriptions');
   });
   it.each(['unknown source', 'manual history', 'OAuth history', 'old backlog', 'future workout', 'future queue', 'invalid time',
     'before connection', 'missing connection time', 'reconnect backlog', 'manual provider upload', 'provider edit',
@@ -351,7 +384,8 @@ describe('new activity notifications', () => {
         throw new Error('private-canary database failure');
       }
     };
-    await expect(h.send()).rejects.toThrow('Activity notification device processing failed.');
+
+    await expect(h.send()).rejects.toThrow('Notification device processing failed.');
     expect(completed).toEqual(new Set(devices.filter(device => device !== failedDevice)));
     expect(new Set(vi.mocked(h.deps.send).mock.calls.map(([target]) => target.endpoint.split('/').at(-1))))
       .toEqual(new Set(devices.filter(device => phase === 'cleanup' || device !== failedDevice)));

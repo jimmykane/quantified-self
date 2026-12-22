@@ -61,6 +61,18 @@ export interface COROSAPIWorkoutQueueItemInterface extends QueueItemInterface {
   componentKey?: string,
 }
 
+export interface GoogleHealthWorkoutQueueItem extends QueueItemInterface {
+  firebaseUserID: string;
+  googleHealthAccountKey: string;
+  workoutID: string;
+  liveConnection?: { credentialGeneration: string; connectionGeneration: string };
+  liveChangeAt?: number;
+  queueRevision: string;
+  hasGps?: boolean;
+  exerciseType?: string;
+  sourcePlatform?: string;
+}
+
 export interface WahooAPIWorkoutQueueItemInterface extends QueueItemInterface {
   wahooUserID: string;
   workoutID: string;

@@ -114,11 +114,27 @@ interface ExistingComparisonRepairResult {
   needsRewrite: boolean;
 }
 
+type ComparisonConflictReason = 'account_deletion_in_progress' | 'account_setup_incomplete'
+  | 'duplicate_file_content' | 'comparison_file_mismatch' | 'existing_non_benchmark_event'
+  | 'account_unavailable_during_persistence';
+
 class HttpStatusError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(public readonly status: number, message: string, public readonly conflictReason?: ComparisonConflictReason) {
     super(message);
     this.name = 'HttpStatusError';
   }
+}
+
+function logComparisonConflict(reason: ComparisonConflictReason | 'unknown_conflict'): void {
+  try {
+    const diagnostics = { statusCode: 409, reason };
+
+    if (reason === 'existing_non_benchmark_event') {
+      logger.error('[createToolComparisonEvent] Deterministic comparison ID points to a non-benchmark event.', diagnostics);
+    } else {
+      logger.warn('[createToolComparisonEvent] Comparison rejected', diagnostics);
+    }
+  } catch { /* Diagnostic logging must not change the HTTP response. */ }
 }
 
 function sha256Hex(parts: ReadonlyArray<string | Buffer>): string {
@@ -410,14 +426,13 @@ async function assertComparisonWriteAllowedForUser(userID: string): Promise<void
     return;
   }
 
-  logger.warn('[createToolComparisonEvent] Skipping comparison write because user is missing or deletion is in progress', {
-    userID,
-    userExists: deletionGuard.userExists,
-    deletionInProgress: deletionGuard.deletionInProgress,
-  });
-  throw new HttpStatusError(409, deletionGuard.deletionInProgress
-    ? 'Account deletion is in progress. Please sign in again.'
-    : 'Complete your account setup before creating a comparison.');
+  throw new HttpStatusError(
+    409,
+    deletionGuard.deletionInProgress
+      ? 'Account deletion is in progress. Please sign in again.'
+      : 'Complete your account setup before creating a comparison.',
+    deletionGuard.deletionInProgress ? 'account_deletion_in_progress' : 'account_setup_incomplete',
+  );
 }
 
 async function resolveUploadLimitForUser(userID: string): Promise<number | null> {
@@ -723,7 +738,7 @@ function prepareComparisonFilesForParsing(
     const duplicateFilename = seenHashByFilename.get(contentHash);
     if (duplicateFilename) {
       const currentName = file.originalFilename || `file ${preparedFiles.length + 1}`;
-      throw new HttpStatusError(409, `${DUPLICATE_FILE_CONTENT_MESSAGE} Conflicting files: ${duplicateFilename} and ${currentName}.`);
+      throw new HttpStatusError(409, `${DUPLICATE_FILE_CONTENT_MESSAGE} Conflicting files: ${duplicateFilename} and ${currentName}.`, 'duplicate_file_content');
     }
     seenHashByFilename.set(contentHash, file.originalFilename || `file ${preparedFiles.length + 1}`);
 
@@ -1072,7 +1087,7 @@ export const createToolComparisonEvent = onRequest({
 
       const resolvedEventID = generateComparisonEventID(userID, preparedFiles);
       if (resolvedEventID !== mergedEventID) {
-        throw new HttpStatusError(409, 'Uploaded files do not match the existing comparison.');
+        throw new HttpStatusError(409, 'Uploaded files do not match the existing comparison.', 'comparison_file_mismatch');
       }
 
       return preparedFiles;
@@ -1107,11 +1122,7 @@ export const createToolComparisonEvent = onRequest({
 
     if (existingComparisonEvent.exists) {
       if (!existingComparisonEvent.isBenchmarkComparison) {
-        logger.error('[createToolComparisonEvent] Deterministic comparison ID points to a non-benchmark event.', {
-          userID,
-          eventID: mergedEventID,
-        });
-        throw new HttpStatusError(409, 'A different event already exists for this comparison.');
+        throw new HttpStatusError(409, 'A different event already exists for this comparison.', 'existing_non_benchmark_event');
       }
 
       await assertComparisonWriteAllowedForUser(userID);
@@ -1182,14 +1193,16 @@ export const createToolComparisonEvent = onRequest({
     });
   } catch (error) {
     if (error instanceof HttpStatusError) {
+      if (error.status === 409) {
+        logComparisonConflict(error.conflictReason ?? 'unknown_conflict');
+      }
+
       response.status(error.status).json({ error: error.message });
       return;
     }
 
     if (isEventWriteSkippedForDeletedUserError(error)) {
-      logger.warn('[createToolComparisonEvent] Comparison write skipped because account deletion started during persistence', {
-        error: serializeError(error),
-      });
+      logComparisonConflict('account_unavailable_during_persistence');
       response.status(409).json({ error: 'Account deletion is in progress. Please sign in again.' });
       return;
     }

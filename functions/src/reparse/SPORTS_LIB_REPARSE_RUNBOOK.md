@@ -1,8 +1,18 @@
 # Sports-Lib Reparse Runbook
 
+## Private Google Health TCX recordings
+
+Both packages use Sports Lib 23.14.0. Keep the reparse target unchanged. This pilot requires no historical reparse.
+Pass the complete private file reference to the shared parser. It uses `googleHealthExerciseType` for the
+[same sport decision as the initial import](../../../docs/google-health-validation.md#sport-classification).
+On a requested reprocess of a single older private TCX without the code, QS reads only `exerciseType` from the
+event's Google Health metadata. A valid code is saved on both references in the guarded event write. If absent,
+the file keeps its TCX classification. No new export is needed. The stored bytes must stay unchanged.
+Verify that owner-only file references, private markers and edits survive reconstruction. Ordinary TCX files keep their existing defaults.
+
 ## Sports Lib 23.13.0 and TCX imports
 
-The app and Functions pin Sports Lib 23.13.0. Both resolve `fit-file-parser` to 7.0.0, which includes fixes
+The 23.13.0 rollout pinned the app and Functions to Sports Lib 23.13.0. Both resolve `fit-file-parser` to 7.0.0, which includes fixes
 for null-terminated FIT strings and monitoring timestamps since 6.2.8. Functions pins 7.0.0 directly so its
 FIT readers and encoder share one installation with Sports Lib. This alignment leaves the reparse target at 23.13.0.
 

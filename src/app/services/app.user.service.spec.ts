@@ -3486,6 +3486,29 @@ describe('AppUserService', () => {
         });
 
         describe('getCurrentUserServiceTokenAndRedirectURI', () => {
+            it('uses the same web callback and only requests Google history with explicit opt-in', async () => {
+                const redirectUri = 'http://localhost/services?serviceName=Google%20Health%20API&connect=1';
+                const guard = { canExecute: expect.any(Function) };
+
+                await service.getCurrentUserServiceTokenAndRedirectURI(ServiceNames.GoogleHealthAPI);
+                expect(mockFunctionsService.call).toHaveBeenCalledWith('getGoogleHealthAPIAuthRequestTokenRedirectURI', { redirectUri }, guard);
+                await service.getCurrentUserServiceTokenAndRedirectURI(ServiceNames.GoogleHealthAPI, true, '30_days');
+                expect(mockFunctionsService.call).toHaveBeenCalledWith('getGoogleHealthAPIAuthRequestTokenRedirectURI', {
+                    redirectUri, importRecentHistory: true, importHistoryRange: '30_days',
+                }, guard);
+                await service.importServiceHistoryForCurrentUser(ServiceNames.GoogleHealthAPI, new Date(2026, 2, 1), new Date(2026, 2, 30));
+                expect(mockFunctionsService.call).toHaveBeenCalledWith('addGoogleHealthAPIHistoryToQueue', {
+                    startDate: '2026-03-01', endDate: '2026-03-30', background: true,
+                }, guard);
+                await service.requestAndSetCurrentUserGoogleHealthAPIAccessToken('state', 'code');
+                expect(mockFunctionsService.call).toHaveBeenCalledWith('requestAndSetGoogleHealthAPIAccessToken', {
+                    redirectUri, state: 'state', code: 'code',
+                }, guard);
+                await service.deauthorizeService(ServiceNames.GoogleHealthAPI);
+                expect(mockFunctionsService.call).toHaveBeenCalledWith('deauthorizeGoogleHealthAPI', undefined, guard);
+                await expect(service.finishAndroidProviderReturn(ServiceNames.GoogleHealthAPI, 'handoff')).rejects.toThrow('Android');
+            });
+
             it('should call cloud function for COROS', async () => {
                 const serviceName = 'COROS API' as any;
 

@@ -1,4 +1,5 @@
-import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { ConnectionsDirectoryState } from '../connections-directory/connections-directory-state';
+import { Component, inject, Input, OnChanges, OnDestroy, output } from '@angular/core';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { combineLatest, of, Subscription } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -23,6 +24,8 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
   standalone: false,
 })
 export class RouteDeliverySyncRouteControlComponent implements OnChanges, OnDestroy {
+  readonly reviewAccount = output<ServiceNames>();
+  @Input() inPanel = false;
   @Input() user: AppUserInterface | null | undefined;
   @Input() hasProAccess = false;
   @Input() sourceServiceName!: ServiceNames;
@@ -39,6 +42,7 @@ export class RouteDeliverySyncRouteControlComponent implements OnChanges, OnDest
   public isBackfilling = false;
   public backfillSummary: RouteDeliverySyncBackfillSummary | null = null;
 
+  private readonly directory = inject(ConnectionsDirectoryState, { optional: true });
   private destinationConnectionSubscription: Subscription | null = null;
 
   constructor(
@@ -75,8 +79,17 @@ export class RouteDeliverySyncRouteControlComponent implements OnChanges, OnDest
       && this.user?.settings?.serviceSyncSettings?.routeDeliverySyncRoutes?.[this.routeId]?.enabled === true;
   }
 
+  get corosBlocker() {
+    if (!this.inPanel || this.destinationServiceName !== ServiceNames.COROSAPI) return null;
+
+    const state = this.directory?.statuses().coros?.state ?? 'checking';
+
+    return state === 'connected' ? null : state;
+  }
+
   get canUseRoute(): boolean {
-    return this.sourceConnected
+    return !this.corosBlocker
+      && this.sourceConnected
       && !this.sourceReconnectRequired
       && this.destinationConnected
       && !this.destinationReconnectRequired

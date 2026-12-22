@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { isAndroidWebView } from '../helpers/android-webview.helper';
 import { AppWindowService } from './app.window.service';
 import { LoggerService } from './logger.service';
 
@@ -11,14 +12,22 @@ export class AppDeepLinkService {
 
     /**
      * Attempts to open the Garmin Connect app.
-     * On Android: Uses Intent URL for better reliability and fallback to Play Store/Web.
+     * Android browsers can interpret Chrome intent URLs. The packaged settings panel uses an HTTPS app link.
      * On iOS: Uses gcm-ciq:// scheme with web fallback.
      * On Desktop: Opens the Garmin Connect web URL.
      */
-    public openGarminConnectApp(): void {
+    public openGarminConnectApp(fromSettingsPanel = false): void {
         const webUrl = 'https://connect.garmin.com/app/settings/accountInformation';
         const iosScheme = 'gcm-ciq://';
         const androidPackage = 'com.garmin.android.apps.connectmobile';
+
+        // Capacitor forwards external URLs to ACTION_VIEW. It does not interpret Chrome's
+        // intent:// fallback, so use the same Garmin settings URL with the system resolver.
+        if (fromSettingsPanel && isAndroidWebView(this.windowService.windowRef)) {
+            this.windowService.windowRef.location.href = webUrl;
+
+            return;
+        }
 
         // Detect platforms
         const userAgent = this.windowService.windowRef.navigator.userAgent.toLowerCase();

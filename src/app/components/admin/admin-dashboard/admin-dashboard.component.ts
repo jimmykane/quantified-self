@@ -93,6 +93,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     readonly refreshingUsers = computed(() => this.userAnalytics.loadingAll() || this.userAnalytics.refreshingAll());
     readonly queueRows = computed(() => buildAdminDashboardQueueRows(this.queueStats()));
     readonly maintenanceCards = computed(() => buildAdminDashboardMaintenanceCards(this.maintenanceStatus()));
+    readonly changelogLoadStatus = this.whatsNewService.loadStatus;
     readonly changelogSummary = computed(() => buildAdminDashboardChangelogSummary(this.whatsNewService.changelogs()));
     readonly healthSummary = computed(() => buildAdminDashboardHealthSummary(
         this.queueRows(),
@@ -149,6 +150,14 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         };
     });
     readonly changelogOverview = computed<AdminDashboardOverview>(() => {
+        if (this.changelogLoadStatus() === 'idle') {
+            return { value: 'Loading', subtitle: 'Checking release notes' };
+        }
+
+        if (this.changelogLoadStatus() === 'unavailable') {
+            return { value: 'Unavailable', subtitle: 'Release notes could not load' };
+        }
+
         const summary = this.changelogSummary();
         return {
             value: summary.drafts === 0 ? 'No drafts' : `${summary.drafts} draft${summary.drafts === 1 ? '' : 's'}`,

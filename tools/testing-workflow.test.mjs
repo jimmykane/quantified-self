@@ -21,12 +21,12 @@ test('paid model evaluation is manual and only exposes the evaluation key to the
   assert.deepEqual(Object.keys(modelEvaluation.on), ['workflow_dispatch']);
   const suite = modelEvaluation.on.workflow_dispatch.inputs.suite;
   assert.equal(suite.default, 'smoke');
-  assert.deepEqual(suite.options, ['smoke', 'full']);
+  assert.deepEqual(suite.options, ['smoke', 'full', 'agents-decision', 'agents-execution']);
   assert.deepEqual(modelEvaluation.permissions, { contents: 'read' });
   assert.equal(modelEvaluation.concurrency['cancel-in-progress'], false);
 
   const job = modelEvaluation.jobs.compare;
-  assert.equal(job.if, "github.ref == 'refs/heads/main'");
+  assert.equal(job.if, "github.ref == 'refs/heads/main' && (inputs.suite == 'smoke' || inputs.suite == 'full')");
   assert.deepEqual(job.environment, { name: 'model-evaluation', deployment: false });
   assert.equal(job.steps[0].with['persist-credentials'], false);
   const secretSteps = job.steps.filter(step => JSON.stringify(step).includes('secrets.'));
@@ -66,11 +66,12 @@ test('manual model evaluation rejects commits outside main and develop before bu
 
   const githubEnv = resolve(checkout, 'actions.env');
 
-  const run = candidate => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', prepare], {
+  const run = (candidate, prNumber = '') => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', prepare], {
     cwd: checkout, encoding: 'utf8',
-    env: { PATH: process.env.PATH, BASELINE_SHA: main, CANDIDATE_SHA: candidate, RUNNER_TEMP: checkout, GITHUB_ENV: githubEnv },
+    env: { PATH: process.env.PATH, PR_NUMBER: prNumber, BASELINE_SHA: main, CANDIDATE_SHA: candidate, RUNNER_TEMP: checkout, GITHUB_ENV: githubEnv },
   });
 
+  assert.match(run(develop, '1182').stderr, /PR numbers require/);
   assert.match(run('HEAD').stderr, /full lowercase commit SHAs/);
   assert.match(run(unmerged).stderr, /main or develop history/);
   const allowed = run(develop);
@@ -570,6 +571,7 @@ test('independent jobs retain every validation and Rules check without weakening
     'test:activity-delivery-monitoring', 'test:route-monitoring', 'plugin:tools', 'plugin:validate', 'lint', 'lint:anti-slop'];
   const runs = shared.jobs.unit_tests.steps.flatMap(step => step.run?.split('\n').map(line => line.trim()) ?? []);
   for (const command of validationCommands) assert.ok(runs.includes(`npm run ${command}`), command);
+  assert.doesNotMatch(JSON.stringify(shared), /workflow-evaluation\.yml|WORKFLOW_EVAL_CODEX_API_KEY/);
   assert.ok(runs.includes('npm --prefix tools/quantified-self-plugin test'));
   assert.ok(runs.includes('git diff --exit-code'));
   const credentials = shared.jobs.unit_tests.steps.find(step => step.uses?.startsWith('gitleaks/gitleaks-action@'));
@@ -585,6 +587,17 @@ test('independent jobs retain every validation and Rules check without weakening
     const owners = requiredJobs.filter(id => shared.jobs[id].steps.some(step => step.run === command));
     assert.equal(owners.length, 1, `${command} must run exactly once`);
   }
+});
+
+test('required Testing runs offline guidance coverage without a live evaluation or receipt', () => {
+  const steps = shared.jobs.unit_tests.steps;
+  const coverage = steps.filter(step => step.run?.includes('tools/workflow-eval/'));
+  assert.equal(coverage.length, 1);
+  assert.equal(coverage[0].run, 'node tools/workflow-eval/gate.mjs ci');
+  assert.deepEqual(coverage[0].env, { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' });
+  assert.equal(shared.jobs.unit_tests.environment, undefined);
+  assert.ok(steps.findIndex(step => step.uses === 'actions/setup-node@v4') < steps.indexOf(coverage[0]));
+  assert.ok(steps.indexOf(coverage[0]) < steps.findIndex(step => step.run === 'npm ci'));
 });
 
 // The job expressions use only equality, boolean operators and literals;

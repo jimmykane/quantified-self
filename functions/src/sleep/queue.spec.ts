@@ -2306,6 +2306,48 @@ describe('sleep queue', () => {
         }));
     });
 
+    it.each(['TokenRefreshInProgressError', 'TokenRefreshSupersededError'])('logs Garmin %s as INFO and keeps the normal retry', async name => {
+        hoisted.tokenRootGet.mockResolvedValue({ docs: [{ id: 'garmin-token-1',
+            data: () => ({ serviceName: ServiceNames.GarminAPI, userID: 'garmin-user-1' }),
+            ref: { parent: { parent: { id: 'test-user-uid' } } },
+        }], empty: false });
+        hoisted.processGarminHealthQueueItem.mockImplementationOnce(async (_item, _token, _user, _guards, _onGuards, onStage: (stage: string) => void) => {
+            onStage('token_refresh');
+            throw Object.assign(new Error('private-refresh-token'), { name });
+        });
+        const update = vi.fn().mockResolvedValue(undefined);
+        const id = 'garmin-refresh-contention';
+
+        const row = {
+            id, dateCreated: 1_700_000_000_000, dispatchedToCloudTask: 1_700_000_000_500,
+            processed: false, provider: 'GarminAPI' as const, userID: 'test-user-uid', providerUserId: 'garmin-user-1',
+            retryCount: 0, type: 'garmin_ping' as const, garminSummaryType: 'dailies' as const,
+            callbackURL: 'https://apis.garmin.com/wellness-api/rest/dailies?uploadStartTimeInSeconds=1777424400&uploadEndTimeInSeconds=1777424460&token=private-callback-token',
+        };
+
+        // SAFETY: the stub implements the queue collection identity, live snapshot read and update used by the guarded retry.
+        const ref = { parent: { id: 'sleepSyncQueue' }, get: async () => ({ exists: true, data: () => ({ ...row }) }), update } as admin.firestore.DocumentReference;
+
+        const result = await processSleepSyncQueueItem({ ...row, ref });
+
+        expect(result).toBe(QueueResult.RetryIncremented);
+        expect(hoisted.loggerInfo).toHaveBeenCalledWith(
+            `[SleepSync] Queue item ${id} encountered token refresh contention`, {
+                queueItemId: id, provider: 'GarminAPI', errorName: name, errorCode: 'garmin_health_processing_failed',
+                failureStage: 'token_refresh', failureCategory: 'expected_contention', processingElapsedMs: expect.any(Number),
+            },
+        );
+        expect(hoisted.loggerError).not.toHaveBeenCalledWith(`[SleepSync] Queue item ${id} failed`, expect.anything());
+        expect(JSON.stringify(hoisted.loggerInfo.mock.calls)).not.toContain('private-refresh-token');
+        expect(hoisted.loggerInfo).toHaveBeenCalledWith('[HealthSleep]', expect.objectContaining({
+            provider: 'GarminAPI', event: 'retry_transition', outcome: 'expected_contention',
+        }));
+        expect(hoisted.loggerInfo).not.toHaveBeenCalledWith('[HealthSleep]', expect.objectContaining({ event: 'retry_transition', outcome: 'retry' }));
+        expect(update).toHaveBeenCalledWith(expect.objectContaining({ retryCount: 1, dispatchedToCloudTask: null,
+            errors: [expect.objectContaining({ error: 'Garmin Health callback request failed.' })] }));
+        expect(update).not.toHaveBeenCalledWith(expect.objectContaining({ processed: true }));
+    });
+
     it.each(['callback_request', 'health_write', 'sync_state_write'] as const)(
         'logs the original Garmin %s failure separately from a failure-state write error and still retries', async stage => {
             hoisted.tokenRootGet.mockResolvedValue({ docs: [{ id: 'garmin-token-1',

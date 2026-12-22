@@ -1,3 +1,4 @@
+import { googleHealthLiveEnabled } from './google-health/constants';
 import { withHistoryQueueExecution, type HistoryExecution } from './connection-history/execution';
 import { notifyNewActivityAfterPersistence } from './web-push/activity-admission';
 import * as functions from 'firebase-functions/v1';
@@ -19,6 +20,7 @@ import {
   COROSAPIWorkoutQueueItemInterface,
   GarminAPIActivityQueueItemInterface,
   SuuntoAppWorkoutQueueItemInterface,
+  GoogleHealthWorkoutQueueItem,
   WahooAPIWorkoutQueueItemInterface,
 } from './queue/queue-item.interface';
 import { generateIDFromParts, setEvent, UsageLimitExceededError, enqueueWorkoutTask, UserNotFoundError, getCloudTaskQueueDepth, EventWriteSkippedForDeletedUserError } from './utils';
@@ -106,7 +108,8 @@ import { isSuuntoImportDisconnected } from './suunto/disconnected-import';
 type ProviderWorkoutQueueItem = SuuntoAppWorkoutQueueItemInterface
   | GarminAPIActivityQueueItemInterface
   | COROSAPIWorkoutQueueItemInterface
-  | WahooAPIWorkoutQueueItemInterface;
+  | WahooAPIWorkoutQueueItemInterface
+  | GoogleHealthWorkoutQueueItem;
 
 export {
   ProviderQueueUserDeletedOrDeletingError,
@@ -323,7 +326,7 @@ export async function dispatchQueueItemTasks(serviceName: ServiceNames) {
 }
 
 interface HistoryWorkoutBatch {
-  execution: HistoryExecution;
+  execution: Pick<HistoryExecution, 'userID' | 'providerUserId' | 'serviceName' | 'beforeRequest'> & { runId?: string };
   queueItemIds: readonly string[];
 }
 
@@ -331,10 +334,21 @@ const CONNECTION_HISTORY_DISPATCH_SPREAD_SECONDS = 60;
 
 /** Dispatch only this coordinator's bounded batch, without changing bulk import/recovery schedules. */
 export async function dispatchConnectionHistoryWorkoutBatch(execution: HistoryExecution, queueItemIds: readonly string[]): Promise<void> {
-  if (![ServiceNames.SuuntoApp, ServiceNames.COROSAPI].includes(execution.serviceName) || queueItemIds.length > 100) {
+  if (![ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.GoogleHealthAPI].includes(execution.serviceName) || queueItemIds.length > 100) {
     throw new Error('Unsupported connection-history activity batch.');
   }
   if (!queueItemIds.length) return;
+  await execution.beforeRequest();
+  await dispatchQueueItemTasksInternal(execution.serviceName, { execution, queueItemIds });
+}
+
+export async function dispatchGoogleLiveBatch(execution: HistoryWorkoutBatch['execution'], queueItemIds: readonly string[]) {
+  if (!googleHealthLiveEnabled() || !queueItemIds.length) return;
+
+  if (execution.serviceName !== ServiceNames.GoogleHealthAPI || execution.runId || queueItemIds.length > 25) {
+    throw new Error('Unsupported live exercise batch.');
+  }
+
   await execution.beforeRequest();
   await dispatchQueueItemTasksInternal(execution.serviceName, { execution, queueItemIds });
 }
@@ -375,6 +389,8 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
   const promises = querySnapshot.docs.map(async (doc, index): Promise<boolean> => {
     const delay = Math.floor(index * delayPerItem);
     const data = doc.data() as QueueItemInterface;
+
+    if (serviceName === ServiceNames.GoogleHealthAPI && !data.connectionHistoryRunId && !googleHealthLiveEnabled()) return false;
 
     if (!data.dateCreated) {
       logger.error(`Queue item ${doc.id} missing dateCreated, skipping dispatch.`);
@@ -469,9 +485,12 @@ async function readHistoryWorkoutBatch(serviceName: ServiceNames, batch: History
   const now = Date.now();
   const docs = snapshots.filter(snapshot => {
     const data = snapshot.data();
-    return data?.connectionHistoryRunId === batch.execution.runId
+
+    return !!data && data.connectionHistoryRunId === batch.execution.runId
+      && (!!batch.execution.runId || !!data.liveConnection)
       && data.firebaseUserID === batch.execution.userID
-      && data[serviceName === ServiceNames.SuuntoApp ? 'userName' : 'openId'] === batch.execution.providerUserId
+      && data[serviceName === ServiceNames.GoogleHealthAPI ? 'googleHealthAccountKey'
+        : serviceName === ServiceNames.SuuntoApp ? 'userName' : 'openId'] === batch.execution.providerUserId
       && data.processed === false && data.dispatchedToCloudTask === null && data.retryCount === 0
       && !data.resultStatus && !(Number(data.processingLeaseExpiresAt) > now);
   }).slice(0, limit);
@@ -506,6 +525,14 @@ export const parseSuuntoAppActivityQueue = functions.region('europe-west2').runW
   maxInstances: 1,
 }).pubsub.schedule(QUEUE_SCHEDULE).onRun(async () => {
   await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
+});
+
+export const parseGoogleHealthAPIWorkoutQueue = functions.region('europe-west2').runWith({
+  timeoutSeconds: TIMEOUT_HIGH,
+  memory: MEMORY_MEDIUM,
+  maxInstances: 1,
+}).pubsub.schedule(QUEUE_SCHEDULE).onRun(async () => {
+  await dispatchQueueItemTasks(ServiceNames.GoogleHealthAPI);
 });
 
 export const parseWahooAPIWorkoutQueue = functions.region('europe-west2').runWith({
@@ -883,6 +910,15 @@ async function parseHistoryGuardedWorkoutQueueItem(
       taskRecoveryGeneration,
     );
   }
+
+  if (serviceName === ServiceNames.GoogleHealthAPI) {
+    const { processGoogleHealthWorkout } = await import('./google-health/processor');
+
+    if (!('googleHealthAccountKey' in queueItem)) return QueueResult.Failed;
+
+    return processGoogleHealthWorkout(queueItem, taskRecoveryGeneration);
+  }
+
   if (serviceName === ServiceNames.WahooAPI) {
     return processWahooWorkoutQueueItem(queueItem as WahooAPIWorkoutQueueItemInterface);
   }

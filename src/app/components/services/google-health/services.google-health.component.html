@@ -1,0 +1,100 @@
+@let busy = isLoading || isConnecting || isDisconnecting;
+@let connected = isConnectedToService();
+@if (connectionReadError) {
+  <app-status-info type="warning" title="Connection status unavailable" role="alert">
+    We couldn't check your Google Health connection.
+    <button mat-button type="button" [disabled]="busy"
+      (click)="retryConnectionRead()">Retry</button>
+  </app-status-info>
+} @else if (!showConnectionSummary) {
+  @if (isLoading) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading Google Health import history" />
+  } @else if (importsEnabled && hasProAccess && (connected || isReconnectRequired) && serviceMeta?.connectionHistoryImport) {
+    <app-connection-history-status [service]="serviceName" [inline]="true"
+      [status]="serviceMeta.connectionHistoryImport" [connectionState]="serviceMeta.connectionState"
+      (reconnect)="reviewHistoryReconnect()" />
+  } @else {
+    <p role="status">No Google Health import history is available.</p>
+  }
+} @else {
+  <div class="service-container">
+    @let showConnect = enabled && !isDisconnectPending && (!connected || reconnectRequested);
+    @let showImports = hasProAccess && !isDisconnectPending && (importsEnabled || (connected && liveEnabled));
+    <ng-template #disconnect>
+      @if (connected || isReconnectRequired) {
+        <button type="button" mat-button
+          [disabled]="!user || busy" (click)="deauthorizeService($event)">
+          {{ isDisconnecting ? 'Disconnecting…' : 'Disconnect' }}
+        </button>
+      }
+    </ng-template>
+    <app-service-connection-status
+      serviceLabel="Google Health"
+      [description]="connectionDescription"
+      [connected]="connected"
+      [automaticImports]="connected && showImports && liveEnabled"
+      [loading]="isLoading"
+      [showDetails]="showConnect || showImports"
+      [locked]="!canConnectServiceWithCurrentAccess && !connected"
+      [proRequired]="!canConnectServiceWithCurrentAccess && !connected"
+      [statusLabelOverride]="isDisconnectPending ? 'Disconnect pending' : isReconnectRequired ? 'Reconnect required' : null"
+      [statusIconOverride]="isDisconnectPending || isReconnectRequired ? 'sync_problem' : null"
+      [statusTone]="isDisconnectPending || isReconnectRequired ? 'attention' : 'default'">
+      <div connection-actions>
+        @if (!inPanel) {
+          <ng-container *ngTemplateOutlet="disconnect" />
+        }
+      </div>
+      <div connection-body class="connection-details">
+        @if (inPanel && showConnect && reconnectRequested && importsEnabled && hasProAccess) {
+          <p role="status">Reconnect Google Health to restore access for your history import.</p>
+        }
+        @if (showImports) {
+          @if (liveEnabled) {
+            <div>
+              @if (!connected) {
+                <strong>New workouts import automatically after you {{ isReconnectRequired ? 'reconnect' : 'connect' }}.</strong>
+              }
+              Deleting a workout in Google Health can remove the matching QS copy and your edits if Google Health is its only source.
+              Recordings from other providers stay in QS.
+              Check QS afterward and delete any remaining Google Health copy there if needed.
+            </div>
+          } @else {
+            <div>
+              <strong>Automatic imports are off.</strong>
+              {{ isReconnectRequired ? 'Reconnect to import workouts on request.' : 'Import workouts on request.' }}
+              Deleting a workout in Google Health leaves your QS copy intact.
+            </div>
+          }
+        }
+        @if (showConnect) {
+          @if (showImports) {
+            <app-connection-history-option [service]="serviceName" [checked]="importRecentHistory" [range]="importHistoryRange"
+              [disabled]="!user || busy"
+              (checkedChange)="setHistoryChoice($event, importHistoryRange)"
+              (rangeChange)="setHistoryChoice(importRecentHistory, $event)" />
+          }
+          <div class="tool-actions">
+            <button type="button" mat-flat-button class="qs-mat-primary" appHapticTap
+              [appHapticTapDisabled]="canConnectServiceWithCurrentAccess" [disabled]="!user || busy" (click)="connectWithService($event)">
+              {{ connectButtonLabel }}
+            </button>
+          </div>
+        }
+      </div>
+    </app-service-connection-status>
+    @if (importsEnabled && (connected || isReconnectRequired)) {
+      <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
+        [connectionState]="serviceMeta?.connectionState ?? null" [disabled]="!hasProAccess || busy"
+        (reconnect)="reviewHistoryReconnect()" />
+      @if (connected && hasProAccess && !reconnectRequested) {
+        <app-history-import-form [showTrackedHistoryStatus]="false" [serviceName]="serviceName"
+          [userMetaForService]="serviceMeta" [providerConnected]="true" [isLoadingParent]="busy"
+          (importInitiated)="onHistoryImportInitiated($event)" />
+      }
+    }
+    @if (inPanel) {
+      <ng-container *ngTemplateOutlet="disconnect" />
+    }
+  </div>
+}

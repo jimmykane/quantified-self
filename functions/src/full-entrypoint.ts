@@ -7,6 +7,13 @@ import {
 import { retrySportsLibReparseHeavyJob as retrySportsLibReparseHeavyJobFunction } from './admin';
 import { processSportsLibReparseHeavyTask as processSportsLibReparseHeavyTaskFunction } from './tasks/sports-lib-reparse-worker';
 
+export {
+  getGoogleHealthAPIAuthRequestTokenRedirectURI,
+  requestAndSetGoogleHealthAPIAccessToken,
+  addGoogleHealthAPIHistoryToQueue,
+  deauthorizeGoogleHealthAPI,
+} from './google-health/auth/wrapper';
+
 // Coros Auth
 export {
   getCOROSAPIAuthRequestTokenRedirectURI,
@@ -54,7 +61,10 @@ export {
   parseCOROSAPIWorkoutQueue,
 } from './queue';
 
-export { parseWahooAPIWorkoutQueue } from './queue';
+export { parseGoogleHealthAPIWorkoutQueue, parseWahooAPIWorkoutQueue } from './queue';
+
+export { googleHealthAPIWebhook, fanOutGoogleHealthWebhookIngress } from './google-health/webhook';
+
 export { wahooAPIWebhook } from './wahoo/webhook';
 export { addWahooAPIHistoryToQueue } from './wahoo/history-to-queue';
 
@@ -278,6 +288,8 @@ export {
 } from './stripe/billing/handlers';
 
 export { sendTestPushNotification } from './web-push';
+
+export { enrollAndroidNotificationDevice } from './web-push/android-enrollment';
 export { sendHistoryImportNotification } from './web-push/history';
 export { sendActivitySyncNotifications } from './web-push/activity';
 

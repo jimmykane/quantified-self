@@ -54,10 +54,16 @@
   }
 }
 
+#qs-home-startup,
 .qs-android-startup-overlay {
   position: fixed;
   inset: 0;
   z-index: 1200;
+}
+
+// Keep links out of the tab order while the prerendered homepage is covered.
+#qs-home-startup ~ app-root {
+  visibility: hidden;
 }
 
 .qs-android-startup-overlay.qs-device-startup {
@@ -113,7 +119,7 @@
 }
 
 app-root:has(.qs-app-boot-screen--pending) + .qs-startup-metrics,
-body > .qs-android-startup-overlay.qs-app-boot-screen--pending ~ .qs-startup-metrics {
+body > .qs-app-boot-screen--pending ~ .qs-startup-metrics {
   display: grid;
   visibility: hidden;
   animation: qs-reveal-startup-detail 0s var(--qs-startup-metrics-delay) forwards;

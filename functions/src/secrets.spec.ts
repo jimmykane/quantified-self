@@ -13,9 +13,10 @@ const COROS = ['COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET'];
 const GARMIN = ['GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET'];
 const SUUNTO = ['SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET'];
 const SUUNTO_API = [...SUUNTO, 'SUUNTOAPP_SUBSCRIPTION_KEY'];
+const GOOGLE_HEALTH = ['GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET'];
 const WAHOO = ['WAHOOAPI_CLIENT_ID', 'WAHOOAPI_CLIENT_SECRET'];
 
-const EXPECTED_BINDINGS: Record<string, string[]> = {
+const EXPECTED_BINDINGS = {
   sendTestPushNotification: ['WEB_PUSH_VAPID_KEYPAIR'],
   sendHistoryImportNotification: ['WEB_PUSH_VAPID_KEYPAIR'],
   queueTrainingSyncNotification: ['WEB_PUSH_VAPID_KEYPAIR'],
@@ -55,6 +56,8 @@ const EXPECTED_BINDINGS: Record<string, string[]> = {
   getGarminAPIAuthRequestTokenRedirectURI: GARMIN,
   getSuuntoAPIAuthRequestTokenRedirectURI: SUUNTO,
   getUpcomingRenewalAmount: ['STRIPE_SECRET_KEY'],
+  getGoogleHealthAPIAuthRequestTokenRedirectURI: ['GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET'],
+  requestAndSetGoogleHealthAPIAccessToken: ['GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET'],
   getWahooAPIAuthRequestTokenRedirectURI: WAHOO,
   getWahooAPIWorkoutFileUploadStatus: WAHOO,
   importActivityToCOROSAPI: COROS,
@@ -80,8 +83,8 @@ const EXPECTED_BINDINGS: Record<string, string[]> = {
   processSleepSyncTask: [...COROS, ...GARMIN, ...SUUNTO_API, 'WEB_PUSH_VAPID_KEYPAIR'],
   processTrainingDeliveryTask: [...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO, 'SUUNTOAPP_GUIDE_OWNER'],
   processGarminHealthBackfillTask: GARMIN,
-  processConnectionHistoryTask: [...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO],
-  processWorkoutTask: [...COROS, ...GARMIN, ...SUUNTO_API, 'WAHOOAPI_ALLOWED_FILE_HOSTS'],
+  processConnectionHistoryTask: [...GOOGLE_HEALTH, ...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO],
+  processWorkoutTask: [...GOOGLE_HEALTH, ...COROS, ...GARMIN, ...SUUNTO_API, 'WAHOOAPI_ALLOWED_FILE_HOSTS'],
   previewAdminSubscriptionGift: ['STRIPE_ADMIN_BILLING_KEY'],
   mutateTrainingSchedule: ['SUUNTOAPP_GUIDE_OWNER'],
   previewTrainingProviderDelivery: ['SUUNTOAPP_GUIDE_OWNER'],
@@ -99,6 +102,8 @@ const EXPECTED_BINDINGS: Record<string, string[]> = {
   retryPendingServiceDisconnects: [...COROS, ...GARMIN, ...SUUNTO, ...WAHOO],
   sendRoutesToService: [...COROS, ...SUUNTO_API, ...GARMIN, ...WAHOO],
   sendMarketingTest: ['MARKETING_UNSUBSCRIBE_SIGNING_KEY'],
+  googleHealthAPIWebhook: ['GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION'],
+  fanOutGoogleHealthWebhookIngress: GOOGLE_HEALTH,
   wahooAPIWebhook: ['WAHOOAPI_WEBHOOK_TOKEN'],
 };
 
@@ -111,6 +116,9 @@ describe('Function Secret Manager policy', () => {
       'GARMINAPI_CLIENT_SECRET',
       'GARMINAPI_WEBHOOK_SECRET',
       'GEMINI_API_KEY',
+      'GOOGLE_HEALTH_CLIENT_ID',
+      'GOOGLE_HEALTH_CLIENT_SECRET',
+      'GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION',
       'MAIL_OUTBOX_SMTP',
       'MAPBOX_ACCESS_TOKEN',
       'MARKETING_UNSUBSCRIBE_SIGNING_KEY',

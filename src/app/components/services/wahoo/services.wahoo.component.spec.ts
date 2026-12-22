@@ -69,7 +69,7 @@ describe('ServicesWahooComponent', () => {
         await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['services'], {
             queryParams: {serviceName: component.serviceName}, queryParamsHandling: ''}));
         expect(notice).toHaveBeenCalledWith(expect.stringContaining(kind === 'denied'
-            ? 'authorization was not completed' : 'callback is missing state or code'), undefined, {duration: 10000});
+            ? 'was cancelled. You can try again.' : 'callback is missing state or code'), undefined, {duration: 10000});
         expect(TestBed.inject(AppUserService).requestAndSetCurrentUserWahooAPIAccessToken).not.toHaveBeenCalled();
         expect(component.forceConnected).toBe(false); expect(component.isConnecting).toBe(false);
     });
@@ -88,6 +88,21 @@ describe('ServicesWahooComponent', () => {
         expect(exchange).not.toHaveBeenCalled(); expect(component.isConnecting).toBe(false);
         expect(component.serviceMeta?.connectionState).toBe('connected');
     });
+
+  it('offers permission renewal for a healthy Wahoo account only on the regular Pro panel', () => {
+    Object.assign(component, { hasProAccess: true, serviceMeta: { connectionState: 'connected' } });
+    expect(component.shouldShowConnectAction).toBe(false);
+    component.inPanel = true;
+    fixture.detectChanges();
+    const action = fixture.nativeElement.querySelector('.connection-history-actions button');
+    expect(action?.textContent).toContain('Reconnect');
+    expect(fixture.nativeElement.textContent).toContain('workout');
+    component.hasProAccess = false;
+    expect(component.shouldShowConnectAction).toBe(false);
+    component.hasProAccess = true;
+    Object.assign(component, { serviceMeta: { connectionState: 'disconnect_pending' } });
+    expect(component.shouldShowConnectAction).toBe(false);
+  });
 
   it('uses safe connection metadata and hides preserved credentials during pending disconnect', () => {
     component.serviceMeta = { connectionState: 'connected' } as any;

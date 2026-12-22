@@ -16,12 +16,21 @@
     </div>
   </div>
 
+  @let blocked = corosBlocker;
   @if (!hasProAccess) {
   <div class="pro-required-inline"><mat-icon>lock</mat-icon><span>Route sending is a Pro feature.</span></div>
-  } @else if (destinationDisconnectPending) {
+  } @else if (destinationDisconnectPending || blocked === 'pending') {
   <app-status-info type="info" title="{{ destinationName }} disconnect pending">
     Wait for the disconnect to finish before sending routes.
   </app-status-info>
+  } @else if (blocked === 'checking') {
+  <app-status-info type="info" title="Checking COROS connection">Waiting for COROS to confirm the connection.</app-status-info>
+  } @else if (blocked === 'unavailable' || blocked === 'review') {
+  <button mat-stroked-button type="button" (click)="reviewAccount.emit(destinationServiceName)">Review COROS connection</button>
+  } @else if (inPanel && (blocked || !destinationConnected || destinationReconnectRequired)) {
+  <button mat-stroked-button type="button" (click)="reviewAccount.emit(destinationServiceName)">
+    {{ blocked === 'reconnect' || destinationReconnectRequired ? 'Reconnect' : 'Connect' }} {{ destinationName }}
+  </button>
   } @else if (sourceReconnectRequired || destinationReconnectRequired) {
   <app-status-info type="info" title="Reconnect required">
     Reconnect {{ sourceReconnectRequired ? sourceName : destinationName }} before sending routes.
@@ -30,11 +39,16 @@
   <app-status-info type="info" title="Connect {{ sourceName }} + {{ destinationName }} first">
     Connect both services before sending routes.
   </app-status-info>
-  } @else if (routeId) {
+  }
+
+  @if (hasProAccess && routeId && (canUseRoute || (blocked && routeEnabled))) {
   <mat-slide-toggle class="activity-sync-route-control__toggle" [checked]="routeEnabled"
     [disabled]="isSaving || isBackfilling" (change)="onRouteToggle($event.checked)">
     Automatically send new and updated {{ sourceName }} routes to {{ destinationName }}
   </mat-slide-toggle>
+  }
+
+  @if (hasProAccess && routeId && canUseRoute) {
 
   <p class="activity-sync-route-control__description">
     Imported routes remain saved in Quantified Self. Each source revision is delivered once, and provider duplicates are treated as successful delivery.
