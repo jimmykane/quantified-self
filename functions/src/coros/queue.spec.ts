@@ -463,6 +463,36 @@ describe('coros/queue', () => {
       expect(response.status).toHaveBeenCalledWith(200);
     });
 
+    it('acknowledges the maximum supported webhook batch after all queue admissions', async () => {
+      const response = createResponse();
+
+      const workouts = Array.from({ length: 1_000 }, (_, index) => regularWorkout({
+        labelId: `${418173315956375500n + BigInt(index)}`,
+      }));
+
+      let admitted = 0;
+      mockAddToQueueForCOROS.mockImplementation(async () => {
+        admitted += 1;
+
+        return { id: 'queue-id' };
+      });
+      response.status.mockImplementation(() => {
+        expect(admitted).toBe(workouts.length);
+
+        return response;
+      });
+
+      // SAFETY: These fixtures implement the request rawBody/get/method and response status/send interfaces used by the handler.
+      await insertCOROSAPIWorkoutDataToQueue(createRequest({
+        rawBody: Buffer.from(JSON.stringify({ sportDataList: workouts })),
+      }) as never, response as never);
+
+      expect(mockAddToQueueForCOROS).toHaveBeenCalledTimes(workouts.length);
+      expect(new Set(mockAddToQueueForCOROS.mock.calls.map(([item]) => item.id)).size).toBe(workouts.length);
+      expect(response.status).toHaveBeenCalledWith(200);
+      expect(response.send).toHaveBeenCalledWith({ message: 'ok', result: '0000' });
+    });
+
     it('logs safe metadata and counts recoverable missing FIT URLs', async () => {
       const response = createResponse();
       const requestBody = {

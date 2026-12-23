@@ -1,5 +1,7 @@
 # Provider Integration Implementation Guide
 
+Use the [permanent provider webhook Hosting runbook](provider-webhook-hosting.md) for registered callback paths, independent Hosting deployment, provider verification and region cutovers.
+
 [Google Health account linking and private workout history](google-health-validation.md) use the shared web OAuth, disconnect, Connection History and workout task flows. Web OAuth, import and [exercise webhook](google-health-validation.md#exercise-notifications) flags are off by default. Keep the provider out of sync destinations, onboarding, automatic forwarding and public feature claims until each capability has been reviewed and verified.
 
 Health Sources distinguishes automatic retries from exhausted failures for Garmin, Suunto and COROS; Wahoo remains unsupported for Health. This is status bookkeeping on the existing retry lifecycle. See [Health sync state](unified-health-data.md#sync-state) for the flag, compatibility and transaction contract.

@@ -1,0 +1,94 @@
+{
+  "hosting": {
+    "target": "webhooks",
+    "public": "webhooks",
+    "ignore": [
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          },
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/garmin/activities",
+        "function": {
+          "functionId": "insertGarminAPIActivityFileToQueue",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/garmin/health",
+        "function": {
+          "functionId": "receiveGarminAPIHealthData",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/garmin/deregistration",
+        "function": {
+          "functionId": "receiveGarminAPIDeregistration",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/garmin/permissions",
+        "function": {
+          "functionId": "receiveGarminAPIUserPermissions",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/suunto/workouts",
+        "function": {
+          "functionId": "insertSuuntoAppActivityToQueue",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/suunto/routes",
+        "function": {
+          "functionId": "insertSuuntoAppRouteToQueue",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/suunto/health",
+        "function": {
+          "functionId": "receiveSuunto247Data",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/coros/workouts",
+        "function": {
+          "functionId": "insertCOROSAPIWorkoutDataToQueue",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/wahoo/activities",
+        "function": {
+          "functionId": "wahooAPIWebhook",
+          "region": "europe-west2"
+        }
+      }
+    ]
+  }
+}
