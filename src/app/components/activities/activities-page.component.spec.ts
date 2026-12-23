@@ -58,6 +58,7 @@ class EventTableStub {
   @Input() events: EventInterface[];
   @Input() showActions: boolean;
   @Input() presentation: string;
+  @Input() pageLayout = false;
   @Input() isLoading: boolean;
   @Input() showTagFilter: boolean;
   @Input() restoreListOnBack = false;
@@ -414,6 +415,7 @@ describe('ActivitiesPageComponent', () => {
       { fieldPath: 'startDate', opStr: '<', value: new Date(2026, 10, 8).getTime() },
     ], 'startDate', false, 0);
     expect(c.fixture.debugElement.query(By.directive(EventTableStub)).componentInstance.presentation).toBe('dashboard');
+    expect(c.fixture.debugElement.query(By.directive(EventTableStub)).componentInstance.pageLayout).toBe(true);
     expect(c.fixture.nativeElement.querySelector('[aria-label="Previous period"]')).toBeTruthy();
     expect(c.fixture.nativeElement.querySelector('app-table-date-filter')).toBeTruthy();
     expect(c.fixture.nativeElement.querySelector('app-compact-select[label=View]')).toBeNull();
@@ -690,7 +692,10 @@ describe('ActivitiesPageComponent', () => {
     expect(hydrate).not.toHaveBeenCalled();
     hydrate.mockRestore();
     expect(c.fixture.nativeElement.querySelector('th.mat-column-Average-Grade-Adjusted-Pace').textContent).toContain('GAP');
+    const wrapper: HTMLElement = c.fixture.nativeElement.querySelector('.table-wrapper');
+    wrapper.scrollIntoView = vi.fn();
     table.paginator.nextPage(); await render(c);
+    expect(wrapper.scrollIntoView).toHaveBeenCalledOnce();
     expect(table.sportTotals.find(row => row.sport === 'Running')?.count).toBe(26);
     expect(visibleTotalRows()).toHaveLength(3);
     table.search('Run 0'); await render(c);
@@ -1447,7 +1452,10 @@ describe('ActivitiesPageComponent', () => {
     expect(c.fixture.nativeElement.querySelectorAll('mat-paginator')).toHaveLength(1);
     expect(table.data.paginator).toBe(table.paginator); expect(table.data.sort).toBe(table.sort);
     expect(c.fixture.nativeElement.querySelector('mat-paginator').textContent).toContain('1 – 10 of 12');
+    const wrapper: HTMLElement = c.fixture.nativeElement.querySelector('.table-wrapper');
+    wrapper.scrollIntoView = vi.fn();
     table.paginator.nextPage(); await render(c);
+    expect(wrapper.scrollIntoView).toHaveBeenCalledOnce();
     expect(c.fixture.nativeElement.querySelector('mat-paginator').textContent).toContain('11 – 12 of 12');
     table.search('Workout 2'); await render(c);
     expect(table.data.filteredData).toHaveLength(1);

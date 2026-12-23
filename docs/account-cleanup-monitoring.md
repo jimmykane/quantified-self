@@ -75,6 +75,12 @@ not prove that it does. This is an operator-review signal, not remote deletion
 success or an instruction to retry indefinitely. Existing local cleanup/retry
 policy remains authoritative.
 
+When a rejected token refresh permits local disconnect cleanup, the shared cleanup
+revalidates the original connection lifecycle, document identity and credential before
+using the post-refresh-lease document version. A replaced credential, active refresh
+lease or subsequent write still prevents stale deletion. The revocation alert remains
+applicable even when the guarded local cleanup completes.
+
 The shared partner-revocation handler records failures before subsequent local
 deletion or metadata persistence. It covers all four providers' explicit disconnect,
 subscription enforcement, account deletion and any requested terminal-auth revocation.
