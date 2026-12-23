@@ -1081,6 +1081,113 @@ describe('service-auth-lifecycle terminal auth handling', () => {
     );
   });
 
+  it.each([
+    ...[ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI]
+      .flatMap(service => [
+        { service, reason: SERVICE_AUTH_CLEANUP_REASONS.UserDisconnect, scenario: 'released lease' },
+        { service, reason: SERVICE_AUTH_CLEANUP_REASONS.SubscriptionEnforcement, scenario: 'released lease' },
+      ]),
+    ...['changed credential', 'recreated document', 'reconnected root', 'active refresh lease', 'later write', 'retryable failure']
+      .map(scenario => ({ service: ServiceNames.WahooAPI, reason: SERVICE_AUTH_CLEANUP_REASONS.SubscriptionEnforcement, scenario })),
+  ])('handles failed refresh cleanup for $service, $reason, $scenario', async ({ service, reason, scenario }) => {
+    const tokenData = {
+      serviceName: service,
+      accessToken: 'expired-access',
+      refreshToken: 'stored-refresh',
+      expiresAt: 1,
+      dateCreated: 1,
+      dateRefreshed: 2,
+      tokenCredentialGeneration: 'credential-a',
+    };
+
+    const createTime = makeTimestamp(1, 0);
+
+    const originalSnapshot = {
+      id: tokenRef.id,
+      ref: tokenRef,
+      exists: true,
+      createTime,
+      updateTime: makeTimestamp(2, 0),
+      data: () => tokenData,
+    };
+
+    const currentTokenData: typeof tokenData & {
+      tokenRefreshLeaseOwner?: string;
+      tokenRefreshLeaseExpiresAt?: number;
+    } = { ...tokenData };
+
+    if (scenario === 'changed credential') currentTokenData.tokenCredentialGeneration = 'credential-b';
+
+    if (scenario === 'active refresh lease') {
+      currentTokenData.tokenRefreshLeaseOwner = 'another-refresh';
+      currentTokenData.tokenRefreshLeaseExpiresAt = Date.now() + 60_000;
+    }
+
+    const currentSnapshot = {
+      ...originalSnapshot,
+      createTime: scenario === 'recreated document' ? makeTimestamp(3, 0) : createTime,
+      updateTime: makeTimestamp(4, 0),
+      data: () => currentTokenData,
+    };
+
+    tokenCollectionRef.get.mockResolvedValue({ empty: false, size: 1, docs: [originalSnapshot] });
+    tokenRootRef.get.mockResolvedValue({ exists: true, data: () => ({ activeOAuthCredentialGeneration: 'credential-a' }) });
+    tokenDocumentGet.mockResolvedValue(currentSnapshot);
+
+    if (scenario === 'released lease') mockClearServiceConnectionState.mockResolvedValueOnce(true);
+
+    type TestTransaction = { get: (target: typeof tokenRootRef | typeof tokenRef) => Promise<object> };
+
+    mockDeleteLocalServiceToken.mockImplementationOnce(async (
+      _userID: string,
+      _serviceName: ServiceNames,
+      _tokenID: string,
+      options: { shouldDeleteInTransaction?: (transaction: TestTransaction) => Promise<boolean> },
+    ) => {
+      const shouldDelete = await options.shouldDeleteInTransaction?.({
+        get: vi.fn(async (target: typeof tokenRootRef | typeof tokenRef) => target === tokenRootRef
+          ? tokenRootRef.get()
+          : scenario === 'later write' ? { ...currentSnapshot, updateTime: makeTimestamp(5, 0) } : currentSnapshot),
+      });
+
+      return {
+        tokenRootDeleted: false,
+        tokenRootPreservedForOAuthFlow: false,
+        remainingTokenCount: shouldDelete ? 0 : 1,
+        skippedByCondition: shouldDelete !== true,
+      };
+    });
+
+    const outcome = await cleanupServiceConnectionForUser('firebase-user-123', service, reason, {
+      tokenResolver: async () => {
+        if (scenario === 'reconnected root') {
+          tokenRootRef.get.mockResolvedValue({ exists: true, data: () => ({ activeOAuthCredentialGeneration: 'credential-b' }) });
+        }
+
+        throw Object.assign(new Error('Provider refresh rejected'), {
+          statusCode: scenario === 'retryable failure' ? 503 : 400,
+        });
+      },
+    });
+
+    expect(mockAdapterDeauthorize).not.toHaveBeenCalled();
+
+    if (scenario === 'released lease') {
+      expect(outcome).toMatchObject({ deletedTokenCount: 1, connectionStateUpdate: 'cleared' });
+      expect(outcome.skippedByCondition).not.toBe(true);
+      expect(mockDeleteLocalServiceToken).toHaveBeenCalledOnce();
+    } else if (scenario === 'retryable failure') {
+      expect(outcome.preservedTokenCount).toBe(1);
+      expect(outcome.retryableDisconnectFailures).toEqual([expect.objectContaining({ statusCode: 503 })]);
+      expect(mockDeleteLocalServiceToken).not.toHaveBeenCalled();
+    } else {
+      expect(outcome).toMatchObject({ deletedTokenCount: 0, skippedByCondition: true, connectionStateUpdate: 'unchanged' });
+      expect(mockClearServiceConnectionState).not.toHaveBeenCalled();
+
+      if (scenario !== 'later write') expect(mockDeleteLocalServiceToken).not.toHaveBeenCalled();
+    }
+  });
+
   it('preserves pending-disconnect tokens during explicit user disconnect cleanup', async () => {
     tokenCollectionRef.get.mockResolvedValueOnce({
       empty: false,
