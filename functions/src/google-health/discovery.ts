@@ -78,7 +78,7 @@ async function admitBatch(healthUserId: string, windows: ChangedWindow[], remove
 
 type Exercise = Awaited<ReturnType<GoogleHealthClient['listExercises']>>['points'][number];
 
-async function readWindow(execution: GoogleExecution, window: ChangedWindow, method: 'reconcileExercises' | 'listExercises') {
+async function readQueryWindow(execution: GoogleExecution, window: ChangedWindow, method: 'reconcileExercises' | 'listExercises') {
   const found = new Map<string, Exercise>();
   const cursors = new Set<string>();
   let cursor: string | undefined;
@@ -96,6 +96,18 @@ async function readWindow(execution: GoogleExecution, window: ChangedWindow, met
   }
 
   throw new GoogleHealthError('too_large');
+}
+
+async function readWindow(execution: GoogleExecution, window: ChangedWindow, method: 'reconcileExercises' | 'listExercises') {
+  const found = await readQueryWindow(execution, window, method);
+
+  if (window.tailEnd) {
+    const tail = await readQueryWindow(execution, { start: window.end, end: window.tailEnd }, method);
+
+    for (const [id, point] of tail) found.set(id, point);
+  }
+
+  return found;
 }
 
 async function queuePage(
