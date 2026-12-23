@@ -209,6 +209,15 @@ describe('service-auth-lifecycle refresh failure policy', () => {
     expect(failure.statusCode).toBe(400);
     expect(isTerminalRefreshFailureForService(ServiceNames.SuuntoApp, failure)).toBe(false);
   });
+
+  it('only treats a confirmed invalid Google grant as terminal, even when client authentication returns 401', () => {
+    expect(isTerminalRefreshFailureForService(ServiceNames.GoogleHealthAPI, extractRefreshFailureDetails({
+      statusCode: 400, data: { error: 'invalid_grant' },
+    }))).toBe(true);
+    expect(isTerminalRefreshFailureForService(ServiceNames.GoogleHealthAPI, extractRefreshFailureDetails({
+      statusCode: 401, data: { error: 'invalid_client' },
+    }))).toBe(false);
+  });
 });
 
 describe('service-auth-lifecycle terminal auth handling', () => {

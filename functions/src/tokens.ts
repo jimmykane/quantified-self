@@ -584,7 +584,9 @@ export async function getTokenData(
             } else {
               logger.info(`Retrying ${serviceName} token ${refreshDoc.id} with a newer stored snapshot after terminal auth failure.`);
             }
-            return retryWithLatestTokenSnapshot(resolution.latestSnapshot, serviceName, doc.id, options);
+
+            // Observe rejection before the asynchronous refresh-lease release in finally.
+            return await retryWithLatestTokenSnapshot(resolution.latestSnapshot, serviceName, doc.id, options);
           }
           throw resolution.error;
         }
@@ -714,7 +716,8 @@ export async function getTokenData(
       }
       throw new TokenRefreshSupersededError(serviceName, doc.id);
     }
-    return retryWithLatestTokenSnapshot(
+
+    return await retryWithLatestTokenSnapshot(
       persistResult.snapshot as DocumentSnapshot | null,
       serviceName,
       doc.id,

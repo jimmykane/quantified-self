@@ -150,6 +150,25 @@ distinguishes exercise changes from revoking a grant or deleting an account.
   trigger and explain deletion in the connection disclosure. Check `delete_unresolved`, exhausted jobs and
   cleanup failures separately. A webhook acknowledgement only confirms admission or an intentional skip.
 
+#### Revoking Google Health access
+
+In the development pilot, Google rejected an automatic `user-revoked-access` subscriber with HTTP 400
+`INVALID_DATA_TYPE`. The [notification contract](https://developers.google.com/health/notifications) lists the
+system event vocabulary, but it does not offer a working Health subscription for grant revocation. Keep only the
+exercise subscriber configured. Google's [Health setup guide](https://developers.google.com/health/setup#cross-account_protection_risc_api)
+describes Cross-Account Protection (RISC) for future push-based revocation detection. RISC requires a separate
+signed event transport and identity consent; review that separately before enabling it.
+
+Until then, QS detects revoked access when the next authorized workout discovery, export or history request
+refreshes the credential. A confirmed `invalid_grant` removes that credential using the existing terminal-auth
+lifecycle and shows Reconnect. A client-authentication error or temporary provider failure stays retryable.
+Stored workouts and private import links remain available. A concurrent reauthorization supersedes the failed
+credential safely, and old work is fenced by its original connection and credential generations.
+
+This handling reuses existing authentication diagnostics and import monitoring. It introduces no polling,
+additional subscriber configuration, quota-consuming Health requests or new monitoring resources. A remote
+revocation may remain displayed as connected until the next provider request; exercise deletion handling is separate.
+
 #### Rollout and rollback
 
 Before activation, separately approve the secret, runtime configuration, TTL, Functions, subscriber, policy review and
