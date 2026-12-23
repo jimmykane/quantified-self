@@ -3,6 +3,9 @@ import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { randomUUID } from 'crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
 import { ACTIVITY_SYNC_ROUTES } from '../../shared/activity-sync-routes';
 import { ROUTE_DELIVERY_SYNC_ROUTES } from '../../shared/route-delivery-sync-routes';
 import * as logger from 'firebase-functions/logger';
@@ -17,8 +20,11 @@ vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), erro
 
 import * as providerRequests from './request-helper';
 import * as connectionMeta from './service-connection-meta';
+import * as refreshCoordinator from './token-refresh-coordinator';
 import { getTokenData } from './tokens';
-import { deauthorizeServiceForUser, getServiceOAuth2CodeRedirectAndSaveStateToUser, retryInterruptedExplicitDisconnects } from './OAuth2';
+import { deauthorizeServiceForSubscriptionEnforcement, deauthorizeServiceForUser, getServiceOAuth2CodeRedirectAndSaveStateToUser, retryInterruptedExplicitDisconnects } from './OAuth2';
+import { SuuntoAuthAdapter } from './suunto/auth/adapter';
+import { WahooAuthAdapter } from './wahoo/auth/adapter';
 import { getServiceTokenRootDocumentRef } from './service-token-store';
 import { buildSuuntoHealthWebhookAccountBinding, getSuuntoHealthWebhookAccountBindingRef } from './suunto/health-webhook-binding';
 import { clearServiceDisconnectPending } from './service-disconnect-pending';
@@ -107,6 +113,92 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
       expect((await providerRoot.get()).exists).toBe(false);
     },
   );
+
+  it.each([
+    { provider: ServiceNames.SuuntoApp, lane: 'explicit' },
+    { provider: ServiceNames.WahooAPI, lane: 'subscription' },
+  ])('completes $provider $lane disconnect after a real rejected refresh', async ({ provider, lane }) => {
+    const providerRoot = getServiceTokenRootDocumentRef(uid, provider);
+    const providerToken = providerRoot.collection('tokens').doc(providerID);
+    const providerMeta = db.doc(`users/${uid}/meta/${provider}`);
+    const expiredAt = Date.now() - 60_000;
+
+    await providerRoot.set({ activeOAuthCredentialGeneration: 'original-credential' });
+    await providerToken.set({
+      serviceName: provider,
+      [provider === ServiceNames.SuuntoApp ? 'userName' : 'wahooUserID']: providerID,
+      accessToken: 'test-access', refreshToken: 'test-refresh',
+      tokenCredentialGeneration: 'original-credential', expiresAt: expiredAt,
+      dateCreated: expiredAt - 60_000, dateRefreshed: expiredAt - 60_000,
+    });
+    await providerMeta.set({ connectionState: 'connected', connectionStateGeneration: 'connected-generation' });
+
+    const originalSnapshot = await providerToken.get();
+    let claimedSnapshot: admin.firestore.DocumentSnapshot | undefined;
+    let releasedSnapshot: admin.firestore.DocumentSnapshot | undefined;
+    const requests: string[] = [];
+
+    const server = createServer(async (request, response) => {
+      requests.push(`${request.method} ${request.url}`);
+      request.resume();
+
+      try {
+        claimedSnapshot = await providerToken.get();
+        response.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'invalid_grant' }));
+      } catch {
+        response.writeHead(500).end();
+      }
+    });
+
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+
+    try {
+      // SAFETY: the server has emitted listening after starting on a TCP port.
+      const address = server.address() as AddressInfo;
+      const { AuthorizationCode } = await vi.importActual<typeof import('simple-oauth2')>('simple-oauth2');
+
+      const client = new AuthorizationCode({
+        client: { id: 'test-client', secret: 'test-secret' },
+        auth: { tokenHost: `http://127.0.0.1:${address.port}`, tokenPath: '/oauth/token' },
+      });
+
+      if (provider === ServiceNames.SuuntoApp) vi.spyOn(SuuntoAuthAdapter.prototype, 'getOAuth2Client').mockReturnValue(client);
+      else vi.spyOn(WahooAuthAdapter.prototype, 'getOAuth2Client').mockReturnValue(client);
+
+      // Observe the actual release without substituting a Firestore snapshot or
+      // changing the refresh coordinator's behavior.
+      const releaseRefreshClaim = refreshCoordinator.releaseTokenRefreshClaim;
+
+      const release = vi.spyOn(refreshCoordinator, 'releaseTokenRefreshClaim').mockImplementation(async (...args) => {
+        await releaseRefreshClaim(...args);
+        releasedSnapshot = await providerToken.get();
+      });
+
+      const outcome = lane === 'explicit'
+        ? await deauthorizeServiceForUser(uid, provider)
+        : await deauthorizeServiceForSubscriptionEnforcement(uid, provider);
+
+      expect(requests).toEqual(['POST /oauth/token']);
+      expect(claimedSnapshot?.get('tokenRefreshLeaseOwner')).toEqual(expect.any(String));
+      expect(claimedSnapshot?.get('tokenRefreshLeaseExpiresAt')).toBeGreaterThan(Date.now());
+      expect(claimedSnapshot?.get('tokenRefreshLeaseCredentialGeneration')).toBe('original-credential');
+      expect(release).toHaveBeenCalledOnce();
+      expect(releasedSnapshot?.exists).toBe(true);
+      expect(releasedSnapshot?.get('tokenRefreshLeaseOwner')).toBeUndefined();
+      expect(releasedSnapshot?.get('tokenRefreshLeaseExpiresAt')).toBeUndefined();
+      expect(releasedSnapshot?.get('tokenRefreshLeaseCredentialGeneration')).toBeUndefined();
+      expect(releasedSnapshot?.updateTime?.isEqual(originalSnapshot.updateTime!)).toBe(false);
+      expect(releasedSnapshot?.updateTime?.isEqual(claimedSnapshot!.updateTime!)).toBe(false);
+      expect(outcome).toMatchObject({ deletedTokenCount: 1, connectionStateUpdate: 'cleared' });
+      expect(outcome.skippedByCondition).not.toBe(true);
+      expect((await providerToken.get()).exists).toBe(false);
+      expect((await providerRoot.get()).exists).toBe(false);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
+  });
 
   it('recovers termination after provider revocation, before deleting credentials', async () => {
     failCredentialDelete();

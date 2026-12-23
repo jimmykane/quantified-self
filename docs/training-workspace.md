@@ -7155,6 +7155,15 @@ Missing, failed, or stale kinds have a 30-second request cooldown. Healthy scope
 probe with a five-minute cooldown. The callable compares coordinator/snapshot state, the calendar day, mutation versions,
 and the latest event update before deciding whether to queue work.
 
+When a healthy generation is queued or processing, its coordinator completion timestamp can be absent. An overlapping
+Dashboard, Training or preparation request checks each unscheduled kind using its existing snapshot build timestamp
+for the missed-event check when the coordinator has no completion timestamp. A valid current Form snapshot can remain
+available while calendar-sensitive metrics refresh. A missing or invalid build timestamp, newer event write, stale
+calendar day, incompatible schema, outdated mutation version or invalid payload still requests repair. Idle, failed
+and stuck coordinator recovery retain their existing checks. This uses the existing snapshot reads and queue;
+MCP preparation retains its readiness and response contract, and existing derived-metric commit and backlog monitoring
+continues to cover the worker.
+
 Readiness payload validity is also checked in the callable with the same environment-neutral runtime validator used by
 the frontend. A `ready` document that predates a required history field or otherwise fails that contract is therefore
 treated as stale by both layers. Snapshot-specific freshness failures enqueue only the affected kinds even when the
