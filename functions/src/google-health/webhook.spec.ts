@@ -133,6 +133,31 @@ describe('Google Health webhook', () => {
     expect(accept).toHaveBeenCalledExactlyOnceWith('owner1', { windows: [{ start: early, end: middle }], removed: [] });
   });
 
+  it('covers valid fractional intervals at the 30-day limit without exceeding the query cap', async () => {
+    enable();
+
+    const boundary = '2026-03-31T10:00:00';
+
+    const cases = [
+      { owner: 'exact', intervals: [interval(early + '.123456789', boundary + '.123456789')] },
+      { owner: 'under', intervals: [interval(early + '.123456789', boundary + '.123456788')] },
+      { owner: 'whole', intervals: [interval(early, boundary)] },
+      { owner: 'over', intervals: [interval(early + '.123456789', boundary + '.123456790')] },
+    ];
+
+    const batch = cases.map(test => ({ data: { ...data, healthUserId: test.owner, intervals: test.intervals } }));
+    const keys = signer(7283);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ key: [keys.key] })));
+    expect(await post(batch, auth, keys.signature(Buffer.from(JSON.stringify(batch))))).toBe(204);
+
+    const first = { start: early, end: boundary };
+    const second = { start: boundary, end: '2026-03-31T10:00:01' };
+    expect(accept).toHaveBeenCalledTimes(3);
+    expect(accept).toHaveBeenCalledWith('exact', { windows: [first, second], removed: [] });
+    expect(accept).toHaveBeenCalledWith('under', { windows: [first, second], removed: [] });
+    expect(accept).toHaveBeenCalledWith('whole', { windows: [first], removed: [] });
+  });
+
   it('isolates owners, merges overlapping civil intervals, and acknowledges only after durable admission', async () => {
     enable();
 
