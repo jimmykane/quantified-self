@@ -37,6 +37,8 @@ import { admitGoogleChanges, discoverGoogleChanges } from './discovery';
 import { importGoogleHealthPage } from './history';
 import { googleImportIdentity } from './live';
 import { processGoogleHealthWorkout } from './processor';
+import { receiveGoogleWebhook } from './webhook-request';
+import * as webhookSignature from './webhook-signature';
 
 const mock = {
   get db() { return admin.firestore(); },
@@ -192,6 +194,50 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     await item.ref.delete();
     await discoverGoogleChanges(await notify());
     expect((await mock.db.collection(GOOGLE_HEALTH_WORKOUT_QUEUE).get()).empty).toBe(true);
+  }, 30000);
+
+  it('imports a workout from a fractional notification and deduplicates replay through the shared queue', async () => {
+    vi.spyOn(importFlags, 'GOOGLE_HEALTH_WEBHOOK_ENABLED', 'get').mockReturnValue(true);
+    vi.spyOn(webhookSignature, 'verifyGoogleSignature').mockResolvedValue(true);
+
+    const points = [{ id: '013', dataSource: { platform: 'HEALTH_KIT' }, exercise: { exerciseType: 'RUNNING',
+      interval: { startTime: '2026-03-01T10:00:00.123Z', endTime: '2026-03-01T10:01:00.456Z' } } }];
+
+    const reconcile = vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points, nextPageToken: '' });
+    mock.list.mockResolvedValue({ points, nextPageToken: '' });
+    const subscription = 'auto-123-qs-WEBHOOK_DATA_TYPE_EXERCISE';
+
+    const rawBody = Buffer.from(JSON.stringify([{ data: { version: '1', clientProvidedSubscriptionName: subscription,
+      healthUserId: 'health-user', dataType: 'exercise', operation: 'UPSERT', intervals: [{
+        civilIso8601TimeInterval: { startTime: '2026-03-01T10:00:00.123', endTime: '2026-03-01T10:01:00.456' },
+      }] } }]));
+
+    const notifyFractional = () => receiveGoogleWebhook({ method: 'POST', rawBody, authorization: 'test-only', signature: 'test-only' },
+      () => ({ authorization: 'test-only', subscription }), admitGoogleChanges);
+
+    expect(await notifyFractional()).toBe(204);
+    const expectedWindow = { start: window.start, end: '2026-03-01T10:01:01' };
+    const first = (await ingress().get()).docs[0];
+    expect(first.get('window')).toEqual(expectedWindow);
+    await discoverGoogleChanges(first.ref);
+    expect(reconcile).toHaveBeenCalledWith('health-user', expectedWindow.start, expectedWindow.end, undefined);
+    expect(mock.list).toHaveBeenCalledWith('health-user', expectedWindow.start, expectedWindow.end, undefined);
+    const item = await liveRow();
+    expect(item.workoutID).toBe('013');
+
+    expect(await notifyFractional()).toBe(204);
+    const replay = (await ingress().get()).docs[0];
+    await discoverGoogleChanges(replay.ref);
+    expect((await liveRow()).queueRevision).toBe(item.queueRevision);
+    expect((await mock.db.collection(GOOGLE_HEALTH_WORKOUT_QUEUE).get()).size).toBe(1);
+    expect(mock.dispatch).toHaveBeenCalledTimes(1);
+
+    mock.export.mockResolvedValue(tcx(track));
+    expect(await work(item)).toBe(QueueResult.Processed);
+    const events = await mock.db.collection('users/owner/events').get();
+    expect(events.size).toBe(1);
+    expect((await events.docs[0].ref.collection('metaData').doc(service).get()).get('serviceWorkoutID')).toBe('013');
+    expect((await mock.db.collection(CONNECTION_HISTORY_COLLECTION).get()).empty).toBe(true);
   }, 30000);
 
   it('does not requeue an open live job or let a stale worker write a newer revision', async () => {

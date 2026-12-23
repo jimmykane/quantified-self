@@ -8,7 +8,8 @@ const civil = z.iso.datetime({ local: true, precision: 0 }).refine(value => valu
 export const changeWindow = z.object({ start: civil, end: civil }).refine(({ start, end }) =>
   start < end && Date.parse(end + 'Z') - Date.parse(start + 'Z') <= 30 * 86400000);
 
-const interval = z.object({ civilIso8601TimeInterval: z.object({ startTime: z.string(), endTime: z.string() }) });
+const notificationTime = z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?$/);
+const interval = z.object({ civilIso8601TimeInterval: z.object({ startTime: notificationTime, endTime: notificationTime }) });
 
 const notification = z.object({
   version: z.literal('1'), clientProvidedSubscriptionName: z.string(),
@@ -24,6 +25,24 @@ const change = z.object({ data: z.discriminatedUnion('operation', [
 export type ChangedWindow = z.infer<typeof changeWindow>;
 
 export interface Changes { windows: ChangedWindow[]; removed: string[] }
+
+function normalizeWindow(startTime: string, endTime: string): ChangedWindow | undefined {
+  const [start, startFraction = ''] = startTime.split('.');
+  const [end, endFraction = ''] = endTime.split('.');
+
+  // Compare before rounding so a reversed or empty subsecond interval cannot become valid.
+  if (start > end || (start === end && startFraction.padEnd(9, '0') >= endFraction.padEnd(9, '0'))) return undefined;
+
+  // Google's live notifications can contain fractional seconds. The existing query and ingress
+  // contracts use [start, end) at whole-second precision, so enclose the original interval.
+  const upperBoundary = /[1-9]/.test(endFraction)
+    ? new Date(Date.parse(end + 'Z') + 1000).toISOString().slice(0, 19)
+    : end;
+
+  const window = changeWindow.safeParse({ start, end: upperBoundary });
+
+  return window.success ? window.data : undefined;
+}
 
 function coalesce(windows: ChangedWindow[]) {
   const merged: ChangedWindow[] = [];
@@ -67,9 +86,9 @@ function changesByAccount(batch: unknown[], subscription: string) {
 
         if (!value.success) continue;
         const { startTime, endTime } = value.data.civilIso8601TimeInterval;
-        const window = changeWindow.safeParse({ start: startTime, end: endTime });
+        const window = normalizeWindow(startTime, endTime);
 
-        if (window.success) changes.windows.push(window.data);
+        if (window) changes.windows.push(window);
       }
     }
 

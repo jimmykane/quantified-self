@@ -79,7 +79,9 @@ connection-time imports. Neither linking an account nor deploying code registers
    over the original request bytes with Node crypto. Cache Google's enabled P-256 keys for one hour and refresh on an
    unknown key ID. Accept batches of 1–99 notifications up to 1 MiB. Ignore unrelated subscriptions, data types,
    malformed entries, ambiguous owners and inactive grants. Check intervals independently so one malformed interval
-   cannot hide valid windows or an identified deletion. Coalesce overlapping civil windows per account.
+   cannot hide valid windows or an identified deletion. Live exercise notifications can include fractional civil seconds.
+   Validate their order before rounding. Round the start down and the exclusive end up to whole seconds, preserving an
+   already exact end. This keeps the existing query format and 30-day window limit. Coalesce overlapping civil windows per account.
    Resolve the unique OAuth token by its hashed Health identity and verify its canonical path, active generations,
    Pro access and deletion state. Return 204 after durable admission or intentional skips. Key or persistence failures
    return 503 so Google can retry the batch. No exercise API call runs in the receiver.
