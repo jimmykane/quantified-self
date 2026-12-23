@@ -139,7 +139,8 @@ describe('Google Health webhook', () => {
     const boundary = '2026-03-31T10:00:00';
 
     const cases = [
-      { owner: 'exact', intervals: [interval(early + '.123456789', boundary + '.123456789')] },
+      { owner: 'exact', intervals: [interval(early + '.123456789', boundary + '.123456789'),
+        interval(boundary, '2026-03-31T10:00:01')] },
       { owner: 'under', intervals: [interval(early + '.123456789', boundary + '.123456788')] },
       { owner: 'whole', intervals: [interval(early, boundary)] },
       { owner: 'over', intervals: [interval(early + '.123456789', boundary + '.123456790')] },
@@ -151,10 +152,10 @@ describe('Google Health webhook', () => {
     expect(await post(batch, auth, keys.signature(Buffer.from(JSON.stringify(batch))))).toBe(204);
 
     const first = { start: early, end: boundary };
-    const second = { start: boundary, end: '2026-03-31T10:00:01' };
+    const split = { ...first, tailEnd: '2026-03-31T10:00:01' };
     expect(accept).toHaveBeenCalledTimes(3);
-    expect(accept).toHaveBeenCalledWith('exact', { windows: [first, second], removed: [] });
-    expect(accept).toHaveBeenCalledWith('under', { windows: [first, second], removed: [] });
+    expect(accept).toHaveBeenCalledWith('exact', { windows: [split], removed: [] });
+    expect(accept).toHaveBeenCalledWith('under', { windows: [split], removed: [] });
     expect(accept).toHaveBeenCalledWith('whole', { windows: [first], removed: [] });
   });
 

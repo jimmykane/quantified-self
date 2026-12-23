@@ -82,7 +82,8 @@ connection-time imports. Neither linking an account nor deploying code registers
    cannot hide valid windows or an identified deletion. Live exercise notifications can include fractional civil seconds.
    Validate their order and the 30-day duration limit before rounding. Round the start down and the exclusive end up to
    whole seconds, preserving an already exact end. If the enclosing interval exceeds 30 days, split it into adjacent
-   query windows of at most 30 days. Coalesce overlapping civil windows per account within the same query limit.
+   query windows of at most 30 days. Keep both windows in one ingress job and combine their results before checking
+   completeness. Coalesce overlapping civil windows per account within the same query limit.
    Resolve the unique OAuth token by its hashed Health identity and verify its canonical path, active generations,
    Pro access and deletion state. Return 204 after durable admission or intentional skips. Key or persistence failures
    return 503 so Google can retry the batch. No exercise API call runs in the receiver.
@@ -90,7 +91,7 @@ connection-time imports. Neither linking an account nor deploying code registers
    document. A retryable Firestore trigger reloads it and rechecks authorization. The worker queries both exercise
    views for that local start-time range, including the start and excluding the end. Use the same calendar labels across
    DST transitions. Reconcile can collapse sources, so list supplies the full set of eligible recording IDs, sport and
-   source. Each view is bounded to ten pages of 25. Cursor cycles and overflow fail before admitting a partial page set.
+   source. Each view is bounded to ten pages of 25 per query window. Cursor cycles and overflow fail before admitting a partial page set.
    Empty or inconsistent lists get two retries, then only confirmed list results can proceed. Other transient discovery
    errors get up to six attempts. Successful and stale windows are removed. Failed windows expire under the seven-day
    ingress TTL. Never infer a delete from a missing result.

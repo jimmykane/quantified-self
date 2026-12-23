@@ -24,6 +24,7 @@ import { historyExecution, withHistoryQueueExecution } from '../connection-histo
 import { PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION, resolveProviderImportEventID } from '../queue/provider-event-id';
 import type { GoogleHealthWorkoutQueueItem, WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
 import { QueueResult } from '../queue-utils';
+import * as importMonitoring from '../queue/import-monitoring';
 import { reparseEventFromOriginalFiles } from '../reparse/sports-lib-reparse.service';
 import { EventWriter } from '../shared/event-writer';
 import { cleanupEventFile } from '../events/cleanup';
@@ -238,6 +239,80 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect(events.size).toBe(1);
     expect((await events.docs[0].ref.collection('metaData').doc(service).get()).get('serviceWorkoutID')).toBe('013');
     expect((await mock.db.collection(CONNECTION_HISTORY_COLLECTION).get()).empty).toBe(true);
+  }, 30000);
+
+  it('imports a workout from a split fractional interval without an incomplete signal for its empty tail', async () => {
+    vi.spyOn(importFlags, 'GOOGLE_HEALTH_WEBHOOK_ENABLED', 'get').mockReturnValue(true);
+    vi.spyOn(webhookSignature, 'verifyGoogleSignature').mockResolvedValue(true);
+    const failure = vi.spyOn(importMonitoring, 'recordGoogleDiscoveryFailure');
+    const boundary = '2026-03-31T10:00:00';
+    const tailEnd = '2026-03-31T10:00:01';
+
+    const points = [{ id: '013', exercise: { exerciseType: 'RUNNING',
+      interval: { startTime: '2026-03-01T10:00:00.123Z', endTime: '2026-03-01T10:01:00Z' } } }];
+
+    const response = (_owner: string, from: string) => Promise.resolve({ points: from === window.start ? points : [], nextPageToken: '' });
+    const reconcile = vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockImplementation(response);
+    mock.list.mockImplementation(response);
+    const subscription = 'auto-123-qs-WEBHOOK_DATA_TYPE_EXERCISE';
+
+    const rawBody = Buffer.from(JSON.stringify([{ data: { version: '1', clientProvidedSubscriptionName: subscription,
+      healthUserId: 'health-user', dataType: 'exercise', operation: 'UPSERT', intervals: [{
+        civilIso8601TimeInterval: { startTime: window.start + '.123', endTime: boundary + '.123' },
+      }] } }]));
+
+    expect(await receiveGoogleWebhook({ method: 'POST', rawBody, authorization: 'test-only', signature: 'test-only' },
+      () => ({ authorization: 'test-only', subscription }), admitGoogleChanges)).toBe(204);
+    const jobs = await ingress().get();
+
+    for (const job of jobs.docs) await discoverGoogleChanges(job.ref);
+
+    expect(jobs.size).toBe(1);
+    expect((await ingress().get()).empty).toBe(true);
+    expect(failure).not.toHaveBeenCalled();
+
+    for (const method of [reconcile, mock.list]) {
+      expect(method).toHaveBeenCalledTimes(2);
+      expect(method).toHaveBeenCalledWith('health-user', window.start, boundary, undefined);
+      expect(method).toHaveBeenCalledWith('health-user', boundary, tailEnd, undefined);
+    }
+
+    mock.export.mockResolvedValue(tcx(track));
+    expect(await work(await liveRow())).toBe(QueueResult.Processed);
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect(mock.dispatch).toHaveBeenCalledTimes(1);
+  }, 30000);
+
+  it.each([false, true])('retries a genuinely incomplete split interval (populated first window: %s)', async populated => {
+    vi.spyOn(importFlags, 'GOOGLE_HEALTH_WEBHOOK_ENABLED', 'get').mockReturnValue(true);
+    const failure = vi.spyOn(importMonitoring, 'recordGoogleDiscoveryFailure');
+    const boundary = '2026-03-31T10:00:00';
+    const tailEnd = '2026-03-31T10:00:01';
+    const first = { id: '013', exercise: { interval: { startTime: start, endTime: '2026-03-01T10:01:00Z' } } };
+    const tail = { id: '014', exercise: { interval: { startTime: boundary + '.123Z', endTime: '2026-03-31T10:01:00Z' } } };
+
+    const reconcile = (_owner: string, from: string) => Promise.resolve({
+      points: from === window.start ? [first] : [tail], nextPageToken: '',
+    });
+
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockImplementation(populated ? reconcile
+      : async () => ({ points: [], nextPageToken: '' }));
+    mock.list.mockImplementation(async (_owner: string, from: string) => ({
+      points: populated && from === window.start ? [first] : [], nextPageToken: '',
+    }));
+    await admitGoogleChanges('health-user', { windows: [{ start: window.start, end: boundary, tailEnd }], removed: [] });
+    const job = (await ingress().get()).docs[0].ref;
+    await expect(discoverGoogleChanges(job)).rejects.toThrow('Retry');
+    expect((await job.get()).get('attempts')).toBe(1);
+    expect(mock.dispatch).not.toHaveBeenCalled();
+    expect(failure).not.toHaveBeenCalled();
+
+    mock.list.mockImplementation(reconcile);
+    await discoverGoogleChanges(job);
+    expect((await job.get()).exists).toBe(false);
+    const rows = await mock.db.collection(GOOGLE_HEALTH_WORKOUT_QUEUE).get();
+    expect(rows.docs.map(row => row.get('workoutID')).sort()).toEqual(['013', '014']);
+    expect(failure).not.toHaveBeenCalled();
   }, 30000);
 
   it('does not requeue an open live job or let a stale worker write a newer revision', async () => {
