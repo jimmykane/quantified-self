@@ -1,5 +1,6 @@
 import { createParsingOptions } from '../../../shared/parsing-options';
-import { ActivityTypes, ActivityTypesHelper, EventImporterTCX, type EventInterface } from '@sports-alliance/sports-lib';
+import { ActivityTypes, ActivityTypesHelper, DataDistance, DataEnergy, DataHeartRateAvg, DataHeartRateMax,
+  EventImporterTCX, type ActivityInterface, type EventInterface } from '@sports-alliance/sports-lib';
 import { z } from 'zod';
 import { prepareGoogleHealthTcx } from '../../../shared/tcx-import';
 import { XmlDOMParser } from '../shared/xml-parser';
@@ -7,14 +8,30 @@ import { GoogleHealthError } from './client';
 
 const channels = ['Altitude', 'Heart Rate', 'Cadence', 'Power', 'Speed', 'Distance'] as const;
 const sourceTime = z.iso.datetime({ offset: true });
+const summaryScalars = [DataDistance.type, DataEnergy.type, DataHeartRateAvg.type, DataHeartRateMax.type];
+const summaryScalar = z.number().nonnegative();
 
 export class InvalidGoogleRecording extends Error {
   constructor() { super('Invalid Google Health recording.'); }
 }
 
-function hasUnambiguousLapTimes(lap: Element): boolean {
+function hasTimedLapSummary(lap: Element): boolean {
+  let source = lap;
+
+  // Sports Lib removes unowned laps before reading any descendant timing or summary fields.
+  if (lap.getElementsByTagNameNS('*', 'Lap').length) {
+    // SAFETY: cloning the existing Element preserves its node type.
+    source = lap.cloneNode(true) as Element;
+
+    for (const nested of Array.from(source.getElementsByTagNameNS('*', 'Lap'))) nested.parentNode?.removeChild(nested);
+  }
+
+  const timer = Number(source.getElementsByTagName('TotalTimeSeconds').item(0)?.textContent ?? 0);
+
+  if (!Number.isFinite(timer) || timer < 0) throw new InvalidGoogleRecording();
+
   // Match the timestamps Sports Lib uses to determine each lap's explicit start and track bounds.
-  const sourceTimes = [lap.getAttribute('StartTime'), ...Array.from(lap.getElementsByTagName('Track')).flatMap(track =>
+  const sourceTimes = [source.getAttribute('StartTime'), ...Array.from(source.getElementsByTagName('Track')).flatMap(track =>
     Array.from(track.getElementsByTagName('Trackpoint'), point => point.getElementsByTagName('Time').item(0)?.textContent))];
 
   let hasTime = false;
@@ -22,25 +39,48 @@ function hasUnambiguousLapTimes(lap: Element): boolean {
   for (const time of sourceTimes) {
     if (!time) continue;
 
-    if (!sourceTime.safeParse(time).success || !Number.isFinite(Date.parse(time))) return false;
+    // Report supplied malformed timestamps consistently even if the native parser happened to accept them.
+    if (!sourceTime.safeParse(time).success || !Number.isFinite(Date.parse(time))) throw new InvalidGoogleRecording();
     hasTime = true;
   }
 
   return hasTime;
 }
 
+function assertValidSummaryScalars(activity: ActivityInterface): void {
+  // Inspect retained lap stats as well as the activity totals. Aggregation can omit an invalid lap scalar.
+  for (const segment of [activity, ...activity.getLaps()]) {
+    for (const type of summaryScalars) {
+      const stat = segment.getStat(type);
+
+      if (!stat) continue;
+
+      if (!summaryScalar.safeParse(stat.getValue()).success) throw new InvalidGoogleRecording();
+    }
+  }
+}
+
 function hasTimedSummary(document: Document, event: EventInterface): boolean {
   // Match Sports Lib's direct, same-namespace source laps. Every lap needs a source timestamp;
   // otherwise its bounds may be inferred from the epoch or a timezone-dependent date.
-  const laps = Array.from(document.getElementsByTagNameNS('*', 'Activity')).flatMap(activity =>
+  const root = document.getElementsByTagName('TrainingCenterDatabase').item(0);
+
+  const laps = Array.from(root?.getElementsByTagName('Activity') ?? []).flatMap(activity =>
     Array.from(activity.getElementsByTagNameNS('*', 'Lap')).filter(lap =>
       lap.parentNode === activity && (activity.namespaceURI || '') === (lap.namespaceURI || '')));
 
-  if (!laps.length || !laps.every(hasUnambiguousLapTimes)) return false;
+  let allTimed = laps.length > 0;
+
+  for (const lap of laps) {
+    if (!hasTimedLapSummary(lap)) allTimed = false;
+  }
+
+  if (!allTimed) return false;
 
   const activities = event.getActivities();
 
   return activities.length > 0 && activities.every(activity => {
+    assertValidSummaryScalars(activity);
     const start = +activity.startDate;
     const end = +activity.endDate;
     const duration = activity.getDuration()?.getValue() ?? NaN;

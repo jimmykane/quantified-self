@@ -124,16 +124,18 @@ describe('Google Health media', () => {
 
   it.each([
     ['missing lap time', (bytes: string) => bytes.replace(` StartTime="${start}"`, '')],
-    ['invalid calendar date', (bytes: string) => bytes.replaceAll(start, '2026-02-31T10:00:00Z')],
-    ['ambiguous local lap time', (bytes: string) => bytes.replaceAll(start, '2026-03-01T10:00:00')],
     ['zero duration', (bytes: string) => bytes.replace('<TotalTimeSeconds>60', '<TotalTimeSeconds>0')],
   ] as const)('does not save a summary with %s', async (_label, modify) => {
     const result = await parseGoogleRecording(Buffer.from(modify(tcx().toString())));
     expect(result).toBeNull();
   });
 
-  it('rejects a malformed summary with negative duration', async () => {
-    const bytes = Buffer.from(tcx().toString().replace('<TotalTimeSeconds>60', '<TotalTimeSeconds>-60'));
+  it.each([
+    ['negative duration', (bytes: string) => bytes.replace('<TotalTimeSeconds>60', '<TotalTimeSeconds>-60')],
+    ['invalid calendar date', (bytes: string) => bytes.replaceAll(start, '2026-02-31T10:00:00Z')],
+    ['ambiguous local lap time', (bytes: string) => bytes.replaceAll(start, '2026-03-01T10:00:00')],
+  ] as const)('rejects a malformed summary with %s', async (_label, modify) => {
+    const bytes = Buffer.from(modify(tcx().toString()));
     await expect(parseGoogleRecording(bytes)).rejects.toBeInstanceOf(InvalidGoogleRecording);
   });
 
@@ -146,7 +148,7 @@ describe('Google Health media', () => {
   ])('does not save a multi-lap summary with %s', async (_label, time, points) => {
     const second = `<Lap${time}><TotalTimeSeconds>60</TotalTimeSeconds><DistanceMeters>25</DistanceMeters>${points}</Lap>`;
     const bytes = Buffer.from(tcx().toString().replace('</Activity>', `${second}</Activity>`));
-    expect(await parseGoogleRecording(bytes)).toBeNull();
+    await expect(parseGoogleRecording(bytes)).rejects.toBeInstanceOf(InvalidGoogleRecording);
   });
 
   it.each([
@@ -163,6 +165,62 @@ describe('Google Health media', () => {
     expect(activity?.endDate).toEqual(new Date('2026-03-01T10:02:00Z'));
     expect(activity?.getDuration()?.getValue()).toBe(120);
     expect(activity?.getDistance()?.getValue()).toBe(125);
+  });
+
+  it.each(['', ' xmlns="urn:test"'])('ignores a nested unowned lap with ambiguous timing (%s)', async namespace => {
+    const extension = `<Extensions><Lap${namespace} StartTime="2026-03-01T10:02:00">
+      <Track><Trackpoint><Time>2026-03-01T10:02:00</Time></Trackpoint></Track></Lap></Extensions>`;
+
+    const recording = await parseGoogleRecording(tcx(extension));
+    expect(recording).toMatchObject({ samples: {} });
+    const activity = recording?.event.getFirstActivity();
+    expect(activity?.startDate).toEqual(new Date(start));
+    expect(activity?.endDate).toEqual(new Date('2026-03-01T10:01:00Z'));
+    expect(activity?.getLaps()).toHaveLength(1);
+    expect(activity?.getDuration()?.getValue()).toBe(60);
+  });
+
+  it('does not use a timestamp from an unowned lap to accept a summary without a source start', async () => {
+    const extension = `<Extensions><Lap xmlns="urn:test" StartTime="2026-03-01T10:02:00Z">
+      <Track><Trackpoint><Time>2026-03-01T10:02:00Z</Time></Trackpoint></Track></Lap></Extensions>`;
+
+    const bytes = Buffer.from(tcx(extension).toString().replace(` StartTime="${start}"`, ''));
+    expect(await parseGoogleRecording(bytes)).toBeNull();
+  });
+
+  it('does not save a positive-duration summary when another source lap has a negative timer', async () => {
+    const second = '<Lap StartTime="2026-03-01T10:02:00Z"><TotalTimeSeconds>-1</TotalTimeSeconds><DistanceMeters>25</DistanceMeters></Lap>';
+    const bytes = Buffer.from(tcx().toString().replace('</Activity>', `${second}</Activity>`));
+    await expect(parseGoogleRecording(bytes)).rejects.toBeInstanceOf(InvalidGoogleRecording);
+  });
+
+  it('preserves a timed summary with a trailing zero-duration lap', async () => {
+    const second = '<Lap StartTime="2026-03-01T10:01:00Z"><TotalTimeSeconds>0</TotalTimeSeconds><DistanceMeters>0</DistanceMeters></Lap>';
+    const bytes = Buffer.from(tcx().toString().replace('</Activity>', `${second}</Activity>`));
+    const recording = await parseGoogleRecording(bytes);
+    expect(recording).toMatchObject({ samples: {} });
+    expect(recording?.event.getFirstActivity().getDuration()?.getValue()).toBe(60);
+  });
+
+  it.each([
+    ['negative distance', (bytes: string) => bytes.replace('<DistanceMeters>100', '<DistanceMeters>-10')],
+    ['negative calories', (bytes: string) => bytes.replace('<Calories>7', '<Calories>-10')],
+    ['nonfinite calories', (bytes: string) => bytes.replace('<Calories>7', '<Calories>Infinity')],
+    ['negative average heart rate', (bytes: string) => bytes.replace('</Lap>', '<AverageHeartRateBpm><Value>-10</Value></AverageHeartRateBpm></Lap>')],
+    ['negative maximum heart rate', (bytes: string) => bytes.replace('</Lap>', '<MaximumHeartRateBpm><Value>-10</Value></MaximumHeartRateBpm></Lap>')],
+  ] as const)('rejects a timed summary containing %s', async (_label, modify) => {
+    const bytes = Buffer.from(modify(tcx().toString()));
+    await expect(parseGoogleRecording(bytes)).rejects.toBeInstanceOf(InvalidGoogleRecording);
+  });
+
+  it('accepts a timed summary that legitimately contains zero distance and calories', async () => {
+    const bytes = Buffer.from(tcx().toString().replace('<DistanceMeters>100', '<DistanceMeters>0')
+      .replace('<Calories>7', '<Calories>0'));
+
+    const recording = await parseGoogleRecording(bytes);
+    expect(recording).toMatchObject({ samples: {} });
+    expect(recording?.event.getFirstActivity().getDistance()?.getValue()).toBe(0);
+    expect(recording?.event.getFirstActivity().getDuration()?.getValue()).toBe(60);
   });
   it('recovers detail from partialData and never retries a permission failure as a partial export', async () => {
     const download = vi.fn().mockResolvedValueOnce(tcx()).mockResolvedValueOnce(tcx(track));

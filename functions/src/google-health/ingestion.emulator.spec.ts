@@ -1222,11 +1222,28 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
   }, 30000);
 
-  it('acknowledges a dated lapless export without writing a recording', async () => {
+  it.each([
+    { name: 'dated lapless export', bytes: laplessTcx() },
+    { name: 'summary with only unowned timing', bytes: Buffer.from(tcx(`<Extensions><Lap xmlns="urn:test" StartTime="${start}">
+      <Track><Trackpoint><Time>${start}</Time></Trackpoint></Track></Lap></Extensions>`).toString().replace(` StartTime="${start}"`, '')) },
+  ])('acknowledges a $name without writing a recording', async ({ bytes }) => {
     const item = await discover();
-    mock.export.mockResolvedValue(laplessTcx());
+    mock.export.mockResolvedValue(bytes);
     expect(await work(item)).toBe(QueueResult.Processed);
     expect((await item.ref.get()).data()?.skippedReason).toBe('google_summary_only');
+    expect((await mock.db.collection('users/owner/events').get()).empty).toBe(true);
+    expect(mock.save).not.toHaveBeenCalled();
+  }, 15000);
+
+  it.each([
+    { name: 'malformed later lap', bytes: Buffer.from(tcx().toString().replace('</Activity>',
+      '<Lap StartTime="2026-03-01T10:02:00Z"><TotalTimeSeconds>-1</TotalTimeSeconds><DistanceMeters>25</DistanceMeters></Lap></Activity>')) },
+    { name: 'negative summary distance', bytes: Buffer.from(tcx().toString().replace('<DistanceMeters>100', '<DistanceMeters>-10')) },
+  ])('dead-letters a $name without saving any part of the summary', async ({ bytes }) => {
+    const item = await discover();
+    mock.export.mockResolvedValue(bytes);
+    expect(await work(item)).toBe(QueueResult.MovedToDLQ);
+    expect((await mock.db.doc('failed_jobs/' + item.id).get()).get('context')).toBe('INVALID_GOOGLE_HEALTH_RECORDING');
     expect((await mock.db.collection('users/owner/events').get()).empty).toBe(true);
     expect(mock.save).not.toHaveBeenCalled();
   }, 15000);

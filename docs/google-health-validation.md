@@ -33,6 +33,9 @@ An existing connection does not start a history import by itself. Automatic impo
    media is unavailable or has no additional samples. A permission error never triggers a less restricted request.
 4. A valid timed TCX summary can be imported without sampled position, altitude, heart rate, cadence, power, speed or
    distance. Every source lap needs unambiguous timing, including any timed trackpoints used to derive its bounds.
+   Ignore unowned nested laps as Sports Lib does. Malformed supplied timestamps and negative or nonfinite lap timer
+   values fail the import, as do negative or nonfinite distance, energy and average or maximum heart-rate summaries
+   retained by the parser. Insufficient timing remains eligible for a later export or an intentional skip.
    Preserve the supplied totals and empty sample counts. GPS requires both coordinates on the same timed
    TCX position. Ignore incomplete pairs before rounding timestamps to seconds so staggered coordinates cannot produce
    a false position or distance. A dated activity without usable samples or a timed lap summary is skipped and reported.
