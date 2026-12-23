@@ -32,7 +32,8 @@ An existing connection does not start a history import by itself. Automatic impo
    or contains no usable samples. Prefer a sampled export. A valid standard summary remains a fallback when partial
    media is unavailable or has no additional samples. A permission error never triggers a less restricted request.
 4. A valid timed TCX summary can be imported without sampled position, altitude, heart rate, cadence, power, speed or
-   distance. Preserve the supplied totals and empty sample counts. GPS requires both coordinates on the same timed
+   distance. Every source lap needs unambiguous timing, including any timed trackpoints used to derive its bounds.
+   Preserve the supplied totals and empty sample counts. GPS requires both coordinates on the same timed
    TCX position. Ignore incomplete pairs before rounding timestamps to seconds so staggered coordinates cannot produce
    a false position or distance. A dated activity without usable samples or a timed lap summary is skipped and reported.
    Malformed or mixed lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish

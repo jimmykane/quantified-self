@@ -12,22 +12,31 @@ export class InvalidGoogleRecording extends Error {
   constructor() { super('Invalid Google Health recording.'); }
 }
 
-function hasTimedSummary(document: Document, event: EventInterface): boolean {
-  // Sports Lib may recover a lap start from a timed point, or fall back to the epoch when neither exists.
-  // Only accept summary bounds backed by the source, without inventing timestamps or sensor readings.
-  const sourceTimes = [
-    ...Array.from(document.getElementsByTagNameNS('*', 'Lap'), lap => lap.getAttribute('StartTime')),
-    ...Array.from(document.getElementsByTagNameNS('*', 'Trackpoint'), point =>
-      point.getElementsByTagNameNS('*', 'Time').item(0)?.textContent),
-  ];
+function hasUnambiguousLapTimes(lap: Element): boolean {
+  // Match the timestamps Sports Lib uses to determine each lap's explicit start and track bounds.
+  const sourceTimes = [lap.getAttribute('StartTime'), ...Array.from(lap.getElementsByTagName('Track')).flatMap(track =>
+    Array.from(track.getElementsByTagName('Trackpoint'), point => point.getElementsByTagName('Time').item(0)?.textContent))];
 
-  const starts = new Set<number>();
+  let hasTime = false;
 
   for (const time of sourceTimes) {
-    const parsed = sourceTime.safeParse(time);
+    if (!time) continue;
 
-    if (parsed.success) starts.add(Date.parse(parsed.data));
+    if (!sourceTime.safeParse(time).success || !Number.isFinite(Date.parse(time))) return false;
+    hasTime = true;
   }
+
+  return hasTime;
+}
+
+function hasTimedSummary(document: Document, event: EventInterface): boolean {
+  // Match Sports Lib's direct, same-namespace source laps. Every lap needs a source timestamp;
+  // otherwise its bounds may be inferred from the epoch or a timezone-dependent date.
+  const laps = Array.from(document.getElementsByTagNameNS('*', 'Activity')).flatMap(activity =>
+    Array.from(activity.getElementsByTagNameNS('*', 'Lap')).filter(lap =>
+      lap.parentNode === activity && (activity.namespaceURI || '') === (lap.namespaceURI || '')));
+
+  if (!laps.length || !laps.every(hasUnambiguousLapTimes)) return false;
 
   const activities = event.getActivities();
 
@@ -36,7 +45,7 @@ function hasTimedSummary(document: Document, event: EventInterface): boolean {
     const end = +activity.endDate;
     const duration = activity.getDuration()?.getValue() ?? NaN;
 
-    return Number.isFinite(start) && starts.has(start) && Number.isFinite(end) && end > start
+    return Number.isFinite(start) && Number.isFinite(end) && end > start
       && Number.isFinite(duration) && duration > 0;
   });
 }

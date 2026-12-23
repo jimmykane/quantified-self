@@ -136,6 +136,34 @@ describe('Google Health media', () => {
     const bytes = Buffer.from(tcx().toString().replace('<TotalTimeSeconds>60', '<TotalTimeSeconds>-60'));
     await expect(parseGoogleRecording(bytes)).rejects.toBeInstanceOf(InvalidGoogleRecording);
   });
+
+  it.each([
+    ['ambiguous second lap start', ' StartTime="2026-03-01T10:01:00"', ''],
+    ['ambiguous second lap end point', ' StartTime="2026-03-01T10:01:00Z"',
+      '<Track><Trackpoint><Time>2026-03-01T10:02:30</Time></Trackpoint></Track>'],
+    ['ambiguous second lap fallback start', '',
+      '<Track><Trackpoint><Time>2026-03-01T10:01:00</Time></Trackpoint></Track>'],
+  ])('does not save a multi-lap summary with %s', async (_label, time, points) => {
+    const second = `<Lap${time}><TotalTimeSeconds>60</TotalTimeSeconds><DistanceMeters>25</DistanceMeters>${points}</Lap>`;
+    const bytes = Buffer.from(tcx().toString().replace('</Activity>', `${second}</Activity>`));
+    expect(await parseGoogleRecording(bytes)).toBeNull();
+  });
+
+  it.each([
+    ['explicit offset', ' StartTime="2026-03-01T11:01:00+01:00"', ''],
+    ['timed point fallback', '', '<Track><Trackpoint><Time>2026-03-01T10:01:00Z</Time></Trackpoint></Track>'],
+  ])('accepts a multi-lap summary with a valid second lap %s', async (_label, time, points) => {
+    const second = `<Lap${time}><TotalTimeSeconds>60</TotalTimeSeconds><DistanceMeters>25</DistanceMeters>${points}</Lap>`;
+    const bytes = Buffer.from(tcx().toString().replace('</Activity>', `${second}</Activity>`));
+    const result = await parseGoogleRecording(bytes);
+    const activity = result?.event.getFirstActivity();
+    expect(result).toMatchObject({ samples: {} });
+    expect(activity?.getLaps()).toHaveLength(2);
+    expect(activity?.startDate).toEqual(new Date(start));
+    expect(activity?.endDate).toEqual(new Date('2026-03-01T10:02:00Z'));
+    expect(activity?.getDuration()?.getValue()).toBe(120);
+    expect(activity?.getDistance()?.getValue()).toBe(125);
+  });
   it('recovers detail from partialData and never retries a permission failure as a partial export', async () => {
     const download = vi.fn().mockResolvedValueOnce(tcx()).mockResolvedValueOnce(tcx(track));
     expect(await downloadGoogleRecording(true, download)).not.toBeNull();
