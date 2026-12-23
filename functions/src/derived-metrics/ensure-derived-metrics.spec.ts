@@ -37,6 +37,7 @@ type SnapshotShape = {
     schemaVersion: number | null;
     builtFromEventMutationVersion: number | null;
     asOfDayMs: number | null;
+    updatedAtMs: number | null;
     payloadValid: boolean;
 };
 
@@ -51,6 +52,7 @@ function buildMetricSnapshots(
             schemaVersion: override.schemaVersion ?? DERIVED_METRIC_SCHEMA_VERSION,
             builtFromEventMutationVersion: override.builtFromEventMutationVersion ?? 10,
             asOfDayMs: override.asOfDayMs ?? Date.UTC(2026, 3, 15),
+            updatedAtMs: override.updatedAtMs === undefined ? Date.UTC(2026, 3, 15, 10) : override.updatedAtMs,
             payloadValid: override.payloadValid ?? true,
         };
         return result;
@@ -124,6 +126,59 @@ describe('decideDerivedMetricsFreshness', () => {
             input, generation: 5,
             scheduledMetricKinds: [DERIVED_METRIC_KINDS.FormNow, DERIVED_METRIC_KINDS.FormPlus7d],
         })).toEqual([]);
+    });
+
+    it.each(['queued', 'processing'] as const)('keeps current Form while a generation is %s with no completion timestamp', (coordinatorStatus) => {
+        const scheduledMetricKinds = [DERIVED_METRIC_KINDS.PowerCurve, DERIVED_METRIC_KINDS.FormNow, DERIVED_METRIC_KINDS.RampRate];
+
+        const input = {
+            ...baseInput,
+            coordinatorStatus,
+            coordinatorCompletedAtMs: null,
+            coordinatorRequestedAtMs: nowMs - 2_000,
+            coordinatorStartedAtMs: coordinatorStatus === 'processing' ? nowMs - 1_000 : null,
+            coordinatorUpdatedAtMs: nowMs - 1_000,
+            metricKinds: [...scheduledMetricKinds, DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.TrainingSummary],
+            metricSnapshotsByKind: buildMetricSnapshots({
+                [DERIVED_METRIC_KINDS.FormNow]: { asOfDayMs: Date.UTC(2026, 3, 14) },
+                [DERIVED_METRIC_KINDS.TrainingSummary]: { asOfDayMs: Date.UTC(2026, 3, 14) },
+            }),
+        };
+
+        expect(resolveDerivedMetricKindsToQueue({ input, generation: 5, scheduledMetricKinds }))
+            .toEqual([DERIVED_METRIC_KINDS.TrainingSummary]);
+    });
+
+    it.each([
+        ['missing build timestamp', { updatedAtMs: null }],
+        ['invalid build timestamp', { updatedAtMs: -1 }],
+        ['non-integer build timestamp', { updatedAtMs: 1.5 }],
+        ['future build timestamp', { updatedAtMs: nowMs + 1 }],
+        ['missed event update', { updatedAtMs: Date.UTC(2026, 3, 15, 8) }],
+        ['older event mutation version', { builtFromEventMutationVersion: 9 }],
+        ['invalid payload', { payloadValid: false }],
+        ['outdated schema', { schemaVersion: DERIVED_METRIC_SCHEMA_VERSION - 1 }],
+        ['failed snapshot', { status: 'failed' }],
+    ] as const)('still queues an unscheduled Form with %s during processing', (_reason, override) => {
+        const input = {
+            ...baseInput,
+            coordinatorStatus: 'processing' as const,
+            coordinatorCompletedAtMs: null,
+            coordinatorStartedAtMs: nowMs - 1_000,
+            coordinatorUpdatedAtMs: nowMs - 1_000,
+            metricKinds: [DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.FormNow],
+            metricSnapshotsByKind: buildMetricSnapshots({ [DERIVED_METRIC_KINDS.Form]: override }),
+        };
+
+        expect(resolveDerivedMetricKindsToQueue({ input, generation: 5, scheduledMetricKinds: [DERIVED_METRIC_KINDS.FormNow] }))
+            .toEqual([DERIVED_METRIC_KINDS.Form]);
+    });
+
+    it('still requires the coordinator completion timestamp when idle', () => {
+        const input = { ...baseInput, coordinatorCompletedAtMs: null };
+
+        expect(resolveDerivedMetricKindsToQueue({ input, generation: 5, scheduledMetricKinds: [] }))
+            .toEqual([DERIVED_METRIC_KINDS.FormNow]);
     });
 
     it('queues only calendar-sensitive stale kinds when asOfDay is behind today', () => {
@@ -276,6 +331,7 @@ describe('decideDerivedMetricsFreshness', () => {
             schemaVersion: null,
             builtFromEventMutationVersion: null,
             asOfDayMs: null,
+            updatedAtMs: null,
             payloadValid: false,
         };
         const decision = decideDerivedMetricsFreshness({
