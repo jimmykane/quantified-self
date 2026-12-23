@@ -1174,6 +1174,21 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect(metadata.get('samples')).toEqual({ 'Heart Rate': 2 });
   }, 15000);
 
+  it('saves a sampled partial export when the standard timed summary is malformed', async () => {
+    const item = await discover();
+    const invalid = Buffer.from(tcx().toString().replace('<DistanceMeters>100', '<DistanceMeters>-10'));
+    const partial = tcx(track);
+
+    mock.export.mockResolvedValueOnce(invalid).mockResolvedValueOnce(partial);
+    await item.ref.update({ hasGps: true });
+    expect(await work(item)).toBe(QueueResult.Processed);
+    expect(mock.export.mock.calls).toEqual([['013', false], ['013', true]]);
+    expect(mock.save).toHaveBeenCalledExactlyOnceWith(partial, expect.anything());
+    const [saved] = (await mock.db.collection('users/owner/events').get()).docs;
+    expect((await saved.ref.collection('metaData').doc(service).get()).get('samples')).toEqual({ 'Heart Rate': 2 });
+    expect((await item.ref.get()).get('resultStatus')).toBe('success');
+  }, 15000);
+
   it('saves a summary-only history workout and preserves it through reparse, detailed upgrade and downgrade', async () => {
     const item = await discover();
 

@@ -123,6 +123,57 @@ describe('Google Health media', () => {
   });
 
   it.each([
+    { name: 'offset-free start', standard: Buffer.from(tcx().toString().replaceAll(start, '2026-03-01T10:00:00')) },
+    { name: 'offset-free later lap', standard: Buffer.from(tcx().toString().replace('</Activity>',
+      '<Lap StartTime="2026-03-01T10:01:00"><TotalTimeSeconds>60</TotalTimeSeconds><DistanceMeters>25</DistanceMeters></Lap></Activity>')) },
+    { name: 'negative distance', standard: Buffer.from(tcx().toString().replace('<DistanceMeters>100', '<DistanceMeters>-10')) },
+  ])('tries partial media when the standard summary contains $name', async ({ standard }) => {
+    const partial = tcx(track);
+    const download = vi.fn().mockResolvedValueOnce(standard).mockResolvedValueOnce(partial);
+    expect(await downloadGoogleRecording(true, download)).toMatchObject({ bytes: partial, samples: { 'Heart Rate': 2 } });
+    expect(download.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('surfaces a malformed standard summary when partial media has no sufficient recording', async () => {
+    const invalid = Buffer.from(tcx().toString().replaceAll(start, '2026-03-01T10:00:00'));
+    const lapless = Buffer.from(tcx().toString().replace(/<Lap[\s\S]+?<\/Lap>/, '<Notes>Strength</Notes>'));
+    const download = vi.fn().mockResolvedValueOnce(invalid).mockResolvedValueOnce(lapless);
+    await expect(downloadGoogleRecording(true, download)).rejects.toBeInstanceOf(InvalidGoogleRecording);
+    expect(download.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('selects a valid summary from either variant when only the other summary is malformed', async () => {
+    const invalid = Buffer.from(tcx().toString().replace('<DistanceMeters>100', '<DistanceMeters>-10'));
+    const summary = tcx();
+
+    for (const [standard, partial] of [[invalid, summary], [summary, invalid]]) {
+      const download = vi.fn().mockResolvedValueOnce(standard).mockResolvedValueOnce(partial);
+      expect(await downloadGoogleRecording(true, download)).toMatchObject({ bytes: summary, samples: {} });
+      expect(download.mock.calls).toEqual([[false], [true]]);
+    }
+  });
+
+  it('does not mask permission or transient unavailable errors when a rejected summary has no replacement', async () => {
+    const invalid = Buffer.from(tcx().toString().replace('<DistanceMeters>100', '<DistanceMeters>-10'));
+
+    for (const code of ['forbidden', 'unavailable'] as const) {
+      const download = vi.fn().mockResolvedValueOnce(invalid).mockRejectedValueOnce(new GoogleHealthError(code));
+      await expect(downloadGoogleRecording(true, download)).rejects.toMatchObject({ code });
+      expect(download.mock.calls).toEqual([[false], [true]]);
+    }
+  });
+
+  it('continues to reject malformed XML or mixed lapless standard exports without requesting partial media', async () => {
+    const mixed = Buffer.from(tcx(track).toString().replace('</Activities>', '<Activity Sport="Biking"/></Activities>'));
+
+    for (const bytes of [Buffer.from('<broken>'), mixed]) {
+      const download = vi.fn().mockResolvedValueOnce(bytes).mockResolvedValueOnce(tcx(track));
+      await expect(downloadGoogleRecording(true, download)).rejects.toBeInstanceOf(InvalidGoogleRecording);
+      expect(download).toHaveBeenCalledExactlyOnceWith(false);
+    }
+  });
+
+  it.each([
     ['missing lap time', (bytes: string) => bytes.replace(` StartTime="${start}"`, '')],
     ['zero duration', (bytes: string) => bytes.replace('<TotalTimeSeconds>60', '<TotalTimeSeconds>0')],
   ] as const)('does not save a summary with %s', async (_label, modify) => {

@@ -30,7 +30,9 @@ An existing connection does not start a history import by itself. Automatic impo
 3. The worker claims a revision and refreshes through the shared token coordinator. It requests partial TCX for known
    non-GPS exercises. Otherwise it requests standard media and tries partial media if the standard export is unavailable
    or contains no usable samples. Prefer a sampled export. A valid standard summary remains a fallback when partial
-   media is unavailable or has no additional samples. A permission error never triggers a less restricted request.
+   media is unavailable or has no additional samples. A rejected timed summary can fall back to another independently
+   valid export of the same exercise. Without a usable replacement, its validation error is retained; transient
+   unavailability still uses the ordinary retry path. A permission error never triggers a less restricted request.
 4. A valid timed TCX summary can be imported without sampled position, altitude, heart rate, cadence, power, speed or
    distance. Every source lap needs unambiguous timing, including any timed trackpoints used to derive its bounds.
    Ignore unowned nested laps as Sports Lib does. Malformed supplied timestamps and negative or nonfinite lap timer
