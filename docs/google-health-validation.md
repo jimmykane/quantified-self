@@ -29,19 +29,28 @@ An existing connection does not start a history import by itself. Automatic impo
    and the scheduled recovery scan use `googleHealthAPIWorkoutQueue` and the existing `processWorkoutTask` queue.
 3. The worker claims a revision and refreshes through the shared token coordinator. It requests partial TCX for known
    non-GPS exercises. Otherwise it requests standard media and tries partial media if the standard export is unavailable
-   or contains no usable samples. A permission error never triggers a less restricted request.
-4. The retained recording must have at least one usable position, altitude, heart rate, cadence, power, speed or distance
-   sample. GPS requires both coordinates on the same timed TCX position. Ignore incomplete pairs before
-   rounding timestamps to seconds so staggered coordinates cannot produce a false position or distance.
-   A summary or a single dated activity without laps or samples is skipped and reported. Malformed or mixed
-   lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish the recording device.
+   or contains no usable samples. Prefer a sampled export. A valid standard summary remains a fallback when partial
+   media is unavailable or has no additional samples. A rejected timed summary can fall back to another independently
+   valid export of the same exercise. Without a usable replacement, its validation error is retained; transient
+   unavailability still uses the ordinary retry path. A permission error never triggers a less restricted request.
+4. A valid timed TCX summary can be imported without sampled position, altitude, heart rate, cadence, power, speed or
+   distance. Every source lap needs unambiguous timing, including any timed trackpoints used to derive its bounds.
+   Ignore unowned nested laps as Sports Lib does. Malformed supplied timestamps and negative or nonfinite lap timer
+   values fail the import, as do negative or nonfinite distance, energy and average or maximum heart-rate summaries
+   retained by the parser. Insufficient timing remains eligible for a later export or an intentional skip.
+   Preserve the supplied totals and empty sample counts. GPS requires both coordinates on the same timed
+   TCX position. Ignore incomplete pairs before rounding timestamps to seconds so staggered coordinates cannot produce
+   a false position or distance. A dated activity without usable samples or a timed lap summary is skipped and reported.
+   Malformed or mixed lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish
+   the recording device.
 5. The ordinary event writer stages the retained bytes, sanitizes the documents and promotes the original under
    `users/{uid}/private-workouts/{eventID}/sources/{digest}/original.tcx`. Owner hydration bypasses the persistent byte cache.
    The private event and its Google identity commit together before the activity writes start. A rejected
    parent cannot leave unmatched private activities. A retry can finish an interrupted upload.
    Sharing, merging and MCP chart or sample access to the original are blocked. Existing event edits survive a verified
-   reimport. A replacement with fewer samples in a retained channel is rejected. Exact, proven cross-provider copies are
-   skipped. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
+   reimport. A later Google export can add samples to the same summary workout. A replacement with fewer samples in
+   a retained channel is rejected. Exact, proven cross-provider copies are skipped. A detailed FIT arriving after a
+   retained Google summary requires identity review. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
    Google. Distinct exercise IDs at different start times can still produce separate workouts.
 
 ### Sport classification
@@ -102,7 +111,7 @@ connection-time imports. Neither linking an account nor deploying code registers
    discovery retries while other workouts proceed. A later update can refetch a completed activity. Replayed
    deliveries may cost extra reads, queue updates and exports. They do not consume history progress or cooldown.
    Live summary-only recordings use the first two ordinary retries to allow time for samples to arrive,
-   then skip. There is no automatic forwarding.
+   then save a valid timed summary or skip an export with insufficient timing. There is no automatic forwarding.
 5. The private event write also stores the event ID under `googleExerciseImports/{workoutKey}` on the same token root.
    For a verified cross-provider duplicate, store the link to the retained event and leave its data untouched.
    This adds one small Firestore write per saved Google event or verified duplicate, including history. It lets
@@ -140,6 +149,25 @@ distinguishes exercise changes from revoking a grant or deleting an account.
   authorizes deleting a recording. Before rollout, check for pre-link imports, verify the existing cleanup
   trigger and explain deletion in the connection disclosure. Check `delete_unresolved`, exhausted jobs and
   cleanup failures separately. A webhook acknowledgement only confirms admission or an intentional skip.
+
+#### Revoking Google Health access
+
+In the development pilot, Google rejected an automatic `user-revoked-access` subscriber with HTTP 400
+`INVALID_DATA_TYPE`. The [notification contract](https://developers.google.com/health/notifications) lists the
+system event vocabulary, but it does not offer a working Health subscription for grant revocation. Keep only the
+exercise subscriber configured. Google's [Health setup guide](https://developers.google.com/health/setup#cross-account_protection_risc_api)
+describes Cross-Account Protection (RISC) for future push-based revocation detection. RISC requires a separate
+signed event transport and identity consent; review that separately before enabling it.
+
+Until then, QS detects revoked access when the next authorized workout discovery, export or history request
+refreshes the credential. A confirmed `invalid_grant` removes that credential using the existing terminal-auth
+lifecycle and shows Reconnect. A client-authentication error or temporary provider failure stays retryable.
+Stored workouts and private import links remain available. A concurrent reauthorization supersedes the failed
+credential safely, and old work is fenced by its original connection and credential generations.
+
+This handling reuses existing authentication diagnostics and import monitoring. It introduces no polling,
+additional subscriber configuration, quota-consuming Health requests or new monitoring resources. A remote
+revocation may remain displayed as connected until the next provider request; exercise deletion handling is separate.
 
 #### Rollout and rollback
 
