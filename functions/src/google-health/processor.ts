@@ -129,7 +129,9 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
       partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)), listedType);
 
     // A notification can beat Google's sample upload. Use the existing scheduled retry path.
-    if (!recording && item.liveConnection && item.retryCount < 2) throw new GoogleHealthError('unavailable');
+    if ((!recording || !Object.keys(recording.samples).length) && item.liveConnection && item.retryCount < 2) {
+      throw new GoogleHealthError('unavailable');
+    }
 
     if (!recording) return markQueueItemSkipped(item, undefined, 'google_summary_only');
 

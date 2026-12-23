@@ -18,7 +18,7 @@ describe('history continuation', () => {
     expect(step.childPaths).toEqual(['workout']);
     await advanceHistoryRun(job, deps, now + 60_000);
     expect(step.status).toBe('processed');
-    expect(step.message).toMatch(/Skipped 1 summary-only workout/);
+    expect(step.message).toBe('Skipped 1 workout without usable samples or a timed summary.');
   });
   it('resumes an opaque page privately and clears the cursor on completion', async () => {
     const job = run();
