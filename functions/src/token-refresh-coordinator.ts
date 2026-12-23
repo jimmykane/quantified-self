@@ -166,7 +166,7 @@ export function areTokenCredentialSnapshotsEqual(
     && left.credentialGeneration === right.credentialGeneration;
 }
 
-function isRefreshLeaseActive(data: Record<string, unknown> | undefined, nowMs: number): boolean {
+export function isRefreshLeaseActive(data: admin.firestore.DocumentData | undefined, nowMs: number): boolean {
   return typeof data?.tokenRefreshLeaseOwner === 'string'
     && data.tokenRefreshLeaseOwner.length > 0
     && normalizedNumber(data?.tokenRefreshLeaseExpiresAt) > nowMs;
