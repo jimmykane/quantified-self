@@ -4,7 +4,8 @@ import { resolve } from 'path';
 import environments from './tools/frontend-test-environments.json';
 import FrontendSequencer from './tools/frontend-test-sequencer.mjs';
 
-const ordinaryExcludes = ['functions/**', 'node_modules/**', 'src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts'];
+const ordinaryExcludes = ['functions/**', 'node_modules/**', '.worktrees/**', 'src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts'];
+
 const projectDefaults = {
     resolve: {
         alias: {
