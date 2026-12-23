@@ -548,6 +548,7 @@ mat-icon {
 
   .table-wrapper {
     max-height: none;
+    scroll-margin-block-start: calc(var(--qs-layout-top-offset, 64px) + var(--space-2));
   }
 
   table.mat-mdc-table {

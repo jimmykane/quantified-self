@@ -2315,12 +2315,14 @@ not a runtime performance claim.
 
 ## Activities page table layout
 
-The dedicated Activities route applies the `page-table` host class to the shared `app-event-table`. This removes the
-embedded panel and vertical height limit, aligns its toolbar with the workspace, and fills the available page width.
+The dedicated Activities route opts into `pageLayout` on the shared `app-event-table`, which applies the `page-table`
+host class. This removes the embedded panel and vertical height limit, aligns its toolbar with the workspace, and fills
+the available page width.
 The shell owns vertical scrolling, and the table wrapper retains native horizontal overflow for wide column selections.
-The column header scrolls with the activity rows in this layout. Dashboard, Calendar and other callers retain the
-bounded embedded table with its sticky header. Filtering, sorting, totals, row actions, pagination and saved preferences
-use the same component and code paths in both layouts.
+The column header scrolls with the activity rows in this layout. An accepted paginator change brings the heading back
+into view and focuses the table region. Programmatic resets and restored list state keep their existing scroll/focus
+behavior. Dashboard, Calendar and other callers retain the bounded embedded table with its sticky header. Filtering,
+sorting, totals, row actions, pagination and saved preferences use the same component and code paths in both layouts.
 
 ## Empty activity tables
 

@@ -140,6 +140,64 @@ export function removeExpectedLoginLog(errors) {
   if (expectedRejection !== -1) errors.splice(expectedRejection, 1);
 }
 
+async function checkActivityPagePagination({ db, uid, send, url, awaitUi }) {
+  const pageSize = 50;
+  const start = Date.now() - 3_600_000;
+  const batch = db.batch();
+  batch.set(db.doc('users/' + uid + '/config/settings'), {
+    dashboardSettings: { tableSettings: { eventsPerPage: pageSize, active: 'Start Date', direction: 'desc' } },
+  }, { merge: true });
+
+  for (let index = 0; index < pageSize * 2; index++) {
+    const startDate = start - index * 3_600_000;
+    batch.set(db.doc('users/' + uid + '/events/pagination-' + index), {
+      name: 'Pagination example ' + index, startDate, endDate: startDate + 1_800_000,
+      srcFileType: 'fit', privacy: 'private', description: null, isMerge: false,
+      stats: { 'Activity Types': ['Running'], Duration: 1800, Distance: 5000 },
+    });
+  }
+
+  await batch.commit();
+
+  for (const width of [1440, 390]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: width < 600, deviceScaleFactor: 1 });
+    await send('Page.navigate', { url: new URL('activities', url).href });
+    await awaitUi(`(() => {
+      const input = document.querySelector('app-activities-page input[aria-label="Search activities"]');
+      if (!input || input.disabled) return false;
+      input.value = 'Pagination example';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`, 'filter the two full pages of example activities');
+    await awaitUi(`(() => {
+      const rows = document.querySelectorAll('app-activities-page tr[data-history-row]');
+      const range = document.querySelector('app-activities-page .mat-mdc-paginator-range-label');
+      return rows.length === ${pageSize} && rows[0].dataset.historyRow.endsWith('/pagination-0')
+        && range?.textContent.trim() === '1 – ${pageSize} of ${pageSize * 2}';
+    })()`, 'the first full Activities page');
+    await awaitUi(`(() => {
+      const next = document.querySelector('app-activities-page mat-paginator button[aria-label="Next"]');
+      if (!next || next.disabled) return false;
+      next.scrollIntoView({ block: 'center', behavior: 'instant' });
+      next.focus({ preventScroll: true });
+      const firstRow = document.querySelector('app-activities-page tr[data-history-row]');
+      if (firstRow.getBoundingClientRect().bottom >= 0 || document.activeElement !== next) return false;
+      next.click();
+      return true;
+    })()`, 'activate the focused paginator below the first page');
+    await awaitUi(`(() => {
+      const rows = document.querySelectorAll('app-activities-page tr[data-history-row]');
+      const wrapper = document.querySelector('app-activities-page .table-wrapper');
+      if (rows.length !== ${pageSize} || !rows[0].dataset.historyRow.endsWith('/pagination-${pageSize}')) return false;
+      const first = rows[0].getBoundingClientRect();
+      const header = document.querySelector('app-shell-header .custom-header')?.getBoundingClientRect().bottom ?? 0;
+      return first.top >= Math.max(0, header) && first.bottom <= innerHeight && document.activeElement === wrapper;
+    })()`, 'the visible, keyboard-focused start of the second full Activities page');
+  }
+
+  await send('Emulation.clearDeviceMetricsOverride');
+}
+
 async function runBrowser(directory, account, fixture, signal, onboarding, starterDb) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
@@ -264,6 +322,7 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       await send('Page.reload', { ignoreCache: true });
       await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${savedTag})`, 'the saved tag after a full page reload');
       await checkStarterDirectory({ db: starterDb, uid: account.userId, send, url, awaitUi, visibleText, click, evaluate });
+      await checkActivityPagePagination({ db: starterDb, uid: account.userId, send, url, awaitUi });
       assert.deepEqual(errors, [], 'Browser errors');
     } catch (error) {
       if (errors.length) console.error('Browser errors\n' + errors.map(({ source, message }) => source + ' ' + message).join('\n'));

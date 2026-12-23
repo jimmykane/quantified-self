@@ -659,6 +659,41 @@ describe('EventTableComponent', () => {
         expect(mockHapticsService.selection).toHaveBeenCalledTimes(2);
     });
 
+    it('returns to the page table after accepted pagination without scrolling or moving focus on silent resets', async () => {
+        const wrapper: HTMLElement = fixture.nativeElement.querySelector('.table-wrapper');
+        wrapper.scrollIntoView = vi.fn();
+        const focus = vi.spyOn(wrapper, 'focus');
+        const pageSize = component.tablePageSize;
+
+        await component.pageChanges({ pageIndex: 1, previousPageIndex: 0, pageSize, length: 100 });
+        expect(wrapper.scrollIntoView).not.toHaveBeenCalled();
+        expect(focus).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.classList.contains('page-table')).toBe(false);
+
+        fixture.componentRef.setInput('pageLayout', true);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.classList.contains('page-table')).toBe(true);
+        await component.pageChanges({ pageIndex: 2, previousPageIndex: 1, pageSize, length: 100 });
+        expect(wrapper.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start', inline: 'nearest', behavior: 'instant' });
+        expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+        expect(mockHapticsService.selection).toHaveBeenCalledTimes(2);
+
+        await component.pageChanges({ pageIndex: 2, previousPageIndex: 2, pageSize, length: 100 });
+
+        component.paginator.firstPage = () => { void component.pageChanges({ pageIndex: 0, previousPageIndex: 2, pageSize, length: 100 }); };
+
+        component.ngOnChanges({ filterContext: new SimpleChange('endurance', 'recovery', false) });
+        expect(wrapper.scrollIntoView).toHaveBeenCalledOnce();
+        expect(focus).toHaveBeenCalledOnce();
+        expect(mockHapticsService.selection).toHaveBeenCalledTimes(2);
+
+        await component.pageChanges({ pageIndex: 0, previousPageIndex: 0, pageSize: 25, length: 100 });
+        expect(wrapper.scrollIntoView).toHaveBeenCalledTimes(2);
+        expect(focus).toHaveBeenCalledTimes(2);
+        expect(mockHapticsService.selection).toHaveBeenCalledTimes(3);
+        expect(component.tablePageSize).toBe(25);
+    });
+
     it.each(['tag-library'] as const)('gives %s page feedback after a silent filtered-page clamp', async presentation => {
         const pageSize = presentation === 'tag-library' ? 5 : 25;
         component.presentation = presentation;
