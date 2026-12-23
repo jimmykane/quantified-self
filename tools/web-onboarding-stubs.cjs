@@ -17,11 +17,30 @@ exports.getSuuntoHealthSyncAvailability = onCall(options, () => ({ available: tr
 
 exports.getCOROSAPIBindingState = onCall(options, async ({ auth }) => {
   const db = getFirestore();
-  const fixture = await db.doc('demoCorosChecks/' + auth.uid).get();
+  const fixtureRef = db.doc('demoCorosChecks/' + auth.uid);
+  const fixture = await fixtureRef.get();
   await db.doc('demoCorosCheckCalls/' + auth.uid).set({ calls: FieldValue.increment(1) }, { merge: true });
 
   if (fixture.get('stale')) {
     return { status: 'stale', bound: null, retryAt: Date.now() + 1000 };
+  }
+
+  if (fixture.get('holdVerification')) {
+    await new Promise((resolve, reject) => {
+      const finish = error => {
+        clearTimeout(timeout);
+        unsubscribe();
+
+        if (error) reject(error);
+        else resolve();
+      };
+
+      const timeout = setTimeout(() => finish(new Error('Demo COROS verification was never released')), 30000);
+
+      const unsubscribe = fixtureRef.onSnapshot(snapshot => {
+        if (snapshot.get('holdVerification') !== true) finish();
+      }, finish);
+    });
   }
 
   return { status: 'bound', bound: true };

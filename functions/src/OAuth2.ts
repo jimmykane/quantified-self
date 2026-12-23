@@ -763,6 +763,7 @@ async function deauthorizeUnpersistedOAuthToken(
   // Revoking an uncommitted Google grant can invalidate an existing connection for the same
   // account and client. Drop the rejected grant in memory and leave explicit revocation to its owner.
   if (serviceName === ServiceNames.GoogleHealthAPI) return;
+
   if (!response?.token?.access_token) {
     return;
   }

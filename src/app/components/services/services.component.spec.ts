@@ -799,6 +799,9 @@ describe('ServicesComponent', () => {
     it('shows a single-service import state before the matrix becomes useful', () => {
         component.processUser({ uid: 'test-user-uid' } as User, true);
         component.setServiceConnectionState('garmin', true);
+        component.updateDirectoryStatus('suunto', { state: 'disconnected' });
+        component.updateDirectoryStatus('coros', { state: 'disconnected' });
+        component.updateDirectoryStatus('wahoo', { state: 'disconnected' });
         fixture.detectChanges();
 
         const dataFlow = fixture.nativeElement.querySelector('.service-data-flow');
@@ -806,6 +809,58 @@ describe('ServicesComponent', () => {
         expect(dataFlow.textContent).toContain('Activities are importing into Quantified Self');
         expect(dataFlow.textContent).toContain('Connect another compatible service');
         expect(dataFlow.querySelector('.provider-data-flow-matrix__table')).toBeNull();
+    });
+
+    it('keeps configured paths neutral until both provider connections are checked', () => {
+        component.processUser(Object.assign(new User('owner'), {
+            settings: { serviceSyncSettings: {
+                activitySyncRoutes: {
+                    [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: { enabled: true },
+                    [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI]: { enabled: true },
+                },
+                routeDeliverySyncRoutes: {
+                    [ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI]: { enabled: true },
+                },
+            } },
+        }), true);
+        fixture.detectChanges();
+        const directory = fixture.nativeElement.querySelector('app-connections-directory');
+        const flow = fixture.nativeElement.querySelector('.service-data-flow');
+        expect(flow.textContent).toContain('Checking connections');
+        expect(flow.textContent).not.toContain('No services connected');
+
+        component.updateDirectoryStatus('garmin', { state: 'connected', activityExportGranted: true });
+        component.updateDirectoryStatus('suunto', { state: 'connected' });
+        component.updateDirectoryStatus('wahoo', { state: 'connected' });
+        component.updateDirectoryStatus('coros', { state: 'checking' });
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('Checking sync connections…');
+        expect(directory.textContent).toContain('Checking…');
+        expect(directory.textContent).not.toContain('Needs connection');
+        expect(directory.querySelectorAll('.paths .warning')).toHaveLength(0);
+        const matrix = flow.querySelector('.provider-data-flow-matrix__table');
+        expect(matrix.textContent).toContain('Checking…');
+        expect(matrix.querySelectorAll('.provider-data-flow-matrix__route--attention')).toHaveLength(0);
+
+        component.updateDirectoryStatus('coros', { state: 'connected' });
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('3 active sync paths');
+        expect(directory.querySelectorAll('.paths small')).toHaveLength(0);
+        expect(matrix.querySelectorAll('.provider-data-flow-matrix__route--active')).toHaveLength(3);
+
+        component.updateDirectoryStatus('coros', { state: 'reconnect' });
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('2 paths need a connection');
+        expect(directory.textContent).toContain('Needs connection');
+        expect(matrix.querySelectorAll('.provider-data-flow-matrix__route--attention')).toHaveLength(2);
+
+        // A confirmed missing connection still wins when a different provider is checking.
+        component.updateDirectoryStatus('coros', { state: 'checking' });
+        component.updateDirectoryStatus('suunto', { state: 'reconnect' });
+        fixture.detectChanges();
+        expect(component.flowCaption).toBe('2 paths need a connection');
+        expect(matrix.querySelectorAll('.provider-data-flow-matrix__route--attention')).toHaveLength(2);
+        expect(matrix.textContent).toContain('Checking…');
     });
 
     it('shows connected imports and flags an enabled delivery when a provider needs connection', () => {
@@ -821,6 +876,7 @@ describe('ServicesComponent', () => {
         } as User, true);
         component.setServiceConnectionState('garmin', true);
         component.setServiceConnectionState('wahoo', true);
+        component.updateDirectoryStatus('suunto', { state: 'disconnected' });
         fixture.detectChanges();
 
         const dataFlow = fixture.nativeElement.querySelector('.service-data-flow');
@@ -849,6 +905,11 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
 
         const suunto = fixture.debugElement.query(By.css('app-services-suunto'));
+        expect(component.flowCaption).toBe('Checking sync connections…');
+        expect(fixture.nativeElement.querySelector('.provider-data-flow-matrix__route--attention')).toBeNull();
+
+        suunto.triggerEventHandler('garminRouteDeliveryReadyChange', false);
+        fixture.detectChanges();
         const blocked = fixture.nativeElement.querySelector('.provider-data-flow-matrix__route--attention');
         expect(blocked.textContent).toContain('Needs Course Import');
         expect(component.flowCaption).toContain('Course Import');
@@ -926,7 +987,7 @@ describe('ServicesComponent', () => {
             '.provider-data-flow-matrix__route--route',
         ) as HTMLButtonElement;
 
-        expect(activityRoute.getAttribute('aria-label')).toBe('Manage activity delivery from Garmin to Suunto App');
+        expect(activityRoute.getAttribute('aria-label')).toBe('Manage activity delivery from Garmin to Suunto App, On');
         activityRoute.click();
         expect(component.managedService).toBe('garmin');
         expect(component.managedTool).toBe('auto-sync');
@@ -1192,6 +1253,7 @@ describe('ServicesComponent', () => {
         component.updateDirectoryStatus('suunto', {state:'connected'});
         component.updateDirectoryStatus('wahoo', {state:'disconnected'});
         component.updateDirectoryStatus('coros', {state:'disconnected'});
+        component.setGarminRouteDeliveryReady(false);
         fixture.detectChanges();
         const directory = fixture.nativeElement.querySelector('app-connections-directory');
         expect(directory.textContent).toContain('2 of 4 connected');

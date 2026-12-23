@@ -12,11 +12,14 @@ import { isRouteDeliverySyncRouteUIDAllowlisted } from '@shared/route-delivery-s
 import { getProviderDisplayName } from '@shared/provider-presentation';
 
 export type ProviderServiceSectionId = 'suunto' | 'garmin' | 'coros' | 'wahoo' | 'googleHealth';
+
 export type ProviderDataFlowToolId = 'routes' | 'auto-sync' | 'activity-sync';
 
 export type ProviderDataFlowActivityDestination = Exclude<ProviderServiceSectionId, 'garmin' | 'googleHealth'>;
+
 export type ProviderDataFlowRouteKind = 'activity' | 'route';
-export type ProviderDataFlowRouteState = 'available' | 'active' | 'attention';
+
+export type ProviderDataFlowRouteState = 'available' | 'active' | 'checking' | 'attention';
 
 export interface ProviderDataFlowToolLaunch {
   tool: ProviderDataFlowToolId;
@@ -49,6 +52,7 @@ export interface ProviderDataFlowMatrixRow {
 
 export interface ProviderDataFlowSummary {
   connectedServiceCount: number;
+  checkingServiceCount: number;
   matrixRows: readonly ProviderDataFlowMatrixRow[];
 }
 
@@ -57,6 +61,7 @@ type RouteEnabledSetting = { enabled?: boolean } | undefined;
 export interface BuildProviderDataFlowSummaryOptions {
   uid: string;
   serviceConnectionState: Record<ProviderServiceSectionId, boolean>;
+  checkingServices?: ReadonlySet<ProviderServiceSectionId>;
   garminRouteDeliveryReady?: boolean;
   garminActivityExportGranted?: boolean;
   activityRouteSettings?: Partial<Record<ActivitySyncRouteId, RouteEnabledSetting>>;
@@ -89,6 +94,7 @@ const DISCONNECTED_PROVIDER_STATE: Record<ProviderServiceSectionId, boolean> = {
 export function createEmptyProviderDataFlowSummary(): ProviderDataFlowSummary {
   return {
     connectedServiceCount: 0,
+    checkingServiceCount: 0,
     matrixRows: [],
   };
 }
@@ -132,21 +138,35 @@ export function buildProviderDataFlowSummary(
     const sourceConnected = options.serviceConnectionState[sourceSection];
     const destinationConnected = options.serviceConnectionState[destinationSection];
     const connected = sourceConnected && destinationConnected;
+    const sourceChecking = options.checkingServices?.has(sourceSection);
+    const destinationChecking = options.checkingServices?.has(destinationSection);
+    const needsConnection = (!sourceConnected && !sourceChecking) || (!destinationConnected && !destinationChecking);
+
+    const checkingPermission = connected && kind === 'route' && destinationSection === 'garmin'
+      && options.garminRouteDeliveryReady === undefined;
 
     let missingPermission: string | undefined;
 
     if (enabled && connected) {
       if (kind === 'activity' && sourceSection === 'garmin' && options.garminActivityExportGranted === false) {
         missingPermission = 'Activity Export';
-      } else if (kind === 'route' && destinationSection === 'garmin' && !options.garminRouteDeliveryReady) {
+      } else if (kind === 'route' && destinationSection === 'garmin' && options.garminRouteDeliveryReady === false) {
         missingPermission = 'Course Import';
       }
+    }
+
+    const checking = sourceChecking || destinationChecking || checkingPermission;
+    let state: ProviderDataFlowRouteState = 'available';
+
+    if (enabled) {
+      if (needsConnection || missingPermission) state = 'attention';
+      else state = checking ? 'checking' : 'active';
     }
 
     cell.routes.push({
       id: `${kind}-${id}`,
       kind,
-      state: !enabled ? 'available' : connected && !missingPermission ? 'active' : 'attention',
+      state,
       missingPermission,
       sourceSection,
       tool: kind === 'route'
@@ -189,6 +209,7 @@ export function buildProviderDataFlowSummary(
 
   return {
     connectedServiceCount: matrixRows.filter(row => row.sourceConnected).length,
+    checkingServiceCount: matrixRows.filter(row => options.checkingServices?.has(PROVIDER_SECTION_BY_SERVICE[row.sourceServiceName])).length,
     matrixRows,
   };
 }

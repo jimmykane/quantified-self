@@ -65,6 +65,7 @@ export async function stageAndroidProviderCallback(state: string, code: string):
   if (!collection) return null;
   const db = admin.firestore();
   const candidates = await db.collection(collection).where('state', '==', state).limit(2).get();
+
   if (candidates.docs.length !== 1) return null;
   const match = candidates.docs[0];
   return db.runTransaction(async transaction => {

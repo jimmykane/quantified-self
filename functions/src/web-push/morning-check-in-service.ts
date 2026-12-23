@@ -10,6 +10,7 @@ import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-
 import { liveSleepQueue, morningCheckInPayload, morningCheckInWindow, MORNING_CHECK_IN, SLEEP_SERVICE_NAMES, type MorningCheckInCandidate } from './morning-check-in-policy';
 
 export type MorningCheckInDependencies = PushDependencies;
+
 interface Batch {
   id: string; candidate: MorningCheckInCandidate; connectionGeneration: string; categoryRevision: number;
   timeZone: string; localDate: string; dueAt: number; targets: PushTarget[];
@@ -91,6 +92,7 @@ export async function admitMorningCheckIn(uid: string, candidate: MorningCheckIn
       || liveQueue.morningCheckInOrigin !== 'live' || liveQueue.provider !== candidate.provider
       || liveQueue.providerUserId !== candidate.providerUserId || liveQueue.userID !== undefined && liveQueue.userID !== uid
       || liveQueue.dateCreated !== queue.dateCreated || (liveQueue.queueRevision ?? null) !== (queue.queueRevision ?? null)) return;
+
     if (!targets.length) return;
 
     // Direct check-ins have no scheduled retry. Check browser-only delivery before reserving the day.
@@ -122,6 +124,7 @@ export async function sendMorningCheckIn(uid: string, deps: MorningCheckInDepend
     if (!state || !batch || batch.dueAt > now || (admittedId !== undefined && batch.id !== admittedId)) return null;
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data(), MORNING_CHECK_IN_CATEGORY);
     checkBrowserKey(config, batch.targets);
+
     const valid = config.enabled && currentWindow(batch, preference, now)
       && await currentSleep(db, tx, uid, batch.candidate, now, batch.connectionGeneration);
     delete state.pending; delete state.dueAt;

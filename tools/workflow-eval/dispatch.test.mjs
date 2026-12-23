@@ -17,7 +17,7 @@ test('the PR plan check uses the verified evaluator release and only reads the e
   assert.deepEqual(plan.on.pull_request.types, ['opened', 'edited', 'reopened', 'synchronize', 'labeled', 'unlabeled', 'ready_for_review']);
   assert.deepEqual(plan.permissions, {});
   assert.deepEqual(plan.jobs.plan.steps, [{ uses: 'jimmykane/engineering-workflows/scripts/check-pr-plan@' + engineRevision }]);
-  assert.match(workflow.jobs.evaluate.steps.find(step => step.name?.startsWith('Prepare the offline grader')).run, /--branch v0\.7\.0 /);
+  assert.match(workflow.jobs.evaluate.steps.find(step => step.name?.startsWith('Prepare the offline grader')).run, /--branch v0\.8\.3 /);
   const template = readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8');
   assert.match(template, /## Implementation plan[\s\S]*### Approach[\s\S]*### Acceptance checks[\s\S]*### Deviations/);
 });

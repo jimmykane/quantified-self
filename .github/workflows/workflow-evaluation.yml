@@ -97,7 +97,7 @@ jobs:
           set -euo pipefail
           root="$(mktemp -d "$RUNNER_TEMP/workflow-eval.XXXXXX")"
           printf 'EVAL_ROOT=%s\n' "$root" >> "$GITHUB_ENV"
-          git clone --quiet --depth 1 --branch v0.7.0 https://github.com/jimmykane/engineering-workflows.git "$root/engine"
+          git clone --quiet --depth 1 --branch v0.8.3 https://github.com/jimmykane/engineering-workflows.git "$root/engine"
           if [[ "$SUITE" == agents-execution ]]; then docker pull node:22-bookworm-slim; fi
 
       - name: Compare one case with two fresh Agents API sessions

@@ -54,6 +54,48 @@ describe('ProviderDataFlowMatrixComponent', () => {
     expect(scrollRegion.getAttribute('aria-label')).toContain('scroll horizontally');
   });
 
+  it('announces checking and confirmed warnings on the route controls in both layouts', () => {
+    const summary = buildProviderDataFlowSummary({
+      uid: 'test-user',
+      serviceConnectionState: {
+        garmin: true, suunto: true, coros: false, wahoo: false, googleHealth: false,
+      },
+      checkingServices: new Set(['coros']),
+      activityRouteSettings: {
+        GarminAPI_to_COROSAPI: { enabled: true },
+        GarminAPI_to_WahooAPI: { enabled: true },
+      },
+    });
+
+    fixture.componentRef.setInput('rows', summary.matrixRows);
+    fixture.detectChanges();
+    const presentation = fixture.componentInstance.presentationRows();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presentationRows()).toBe(presentation);
+
+    for (const selector of ['.provider-data-flow-matrix__table', '.provider-data-flow-matrix__mobile']) {
+      const layout = fixture.nativeElement.querySelector(selector);
+      const checking = layout.querySelector('button[aria-label^="Manage activity delivery from Garmin to COROS"]');
+      const warning = layout.querySelector('button[aria-label^="Manage activity delivery from Garmin to Wahoo"]');
+      expect(checking?.getAttribute('aria-label')).toContain('Checking…');
+      expect(checking.textContent).toContain('Checking…');
+      expect(warning?.getAttribute('aria-label')).toContain('Needs connection');
+      expect(warning.textContent).toContain('Needs connection');
+    }
+
+    fixture.componentRef.setInput('showRouteState', false);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presentationRows()).not.toBe(presentation);
+    const hiddenState = fixture.nativeElement.querySelector('button[aria-label^="Manage activity delivery from Garmin to COROS"]');
+    expect(hiddenState.getAttribute('aria-label')).not.toContain('Checking');
+
+    fixture.componentRef.setInput('interactive', false);
+    fixture.detectChanges();
+    const passiveState = fixture.nativeElement.querySelector('span[aria-label="Activity delivery from Garmin to COROS"]');
+    expect(passiveState).toBeTruthy();
+    expect(passiveState.querySelector('small')).toBeNull();
+  });
+
   it('emits the selected live route and preserves active connection state', () => {
     const summary = buildProviderDataFlowSummary({
       uid: 'test-user',

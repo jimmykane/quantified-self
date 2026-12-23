@@ -77,6 +77,7 @@ function setup() {
       return { data: { status: 'enabled' } };
     }),
   };
+
   const router = { navigated: true, events: new Subject(), navigateByUrl: vi.fn().mockResolvedValue(true) };
   const uuid = vi.fn().mockReturnValueOnce(installationId).mockReturnValueOnce(generation).mockReturnValue(rotated);
   const activitySync = signal(false);

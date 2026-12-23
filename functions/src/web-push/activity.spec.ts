@@ -20,6 +20,7 @@ function activityMessage(installationId: string, token: string) {
 
   return androidMessage('activity_sync', installationId, token, { payload, eventId }, 600);
 }
+
 const mocks = vi.hoisted(() => ({ get: vi.fn(), log: vi.fn(), warn: vi.fn(), fcm: vi.fn().mockResolvedValue('synthetic-message'), limit: vi.fn(), select: vi.fn() }));
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({ collectionGroup: () => ({ where: () => ({ orderBy: () => ({
   limit: (limit: number) => { mocks.limit(limit); return { select: (...fields: string[]) => { mocks.select(fields); return { get: mocks.get }; } }; },

@@ -18,7 +18,7 @@ Codex discovers the repository entries in `.agents/skills/`. In Hermes, run `her
 
 ## Feature delivery
 
-Install the shared `engineering-feature-delivery` skill in your Codex, Claude Code, or Antigravity profile using the [Engineering Workflows personal setup](https://github.com/jimmykane/engineering-workflows#install-and-update). Use [v0.7.0](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.7.0) and open a fresh client session after installing. Quantified Self uses the personal install because its repository is public.
+Install the shared `engineering-feature-delivery` skill in your Codex, Claude Code, or Antigravity profile using the [Engineering Workflows personal setup](https://github.com/jimmykane/engineering-workflows#install-and-update). Use [v0.8.3](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.8.3) and open a fresh client session after installing. Quantified Self uses the personal install because its repository is public.
 
 Start with the ticket or an [Engineering Workflows task brief](https://github.com/jimmykane/engineering-workflows/blob/main/templates/task-brief.md). Include the goal, current behavior and sanitized evidence, constraints, and acceptance checks. Use the shared skill with the scoped Quantified Self instructions and apply these repo rules in every case.
 
