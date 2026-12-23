@@ -4,11 +4,18 @@ import { googleHealthLiveEnabled } from './constants';
 import { verifyGoogleSignature } from './webhook-signature';
 
 const civil = z.iso.datetime({ local: true, precision: 0 }).refine(value => value.length === 19);
+const maxWindowDurationMs = 30 * 86400000;
 
-export const changeWindow = z.object({ start: civil, end: civil }).refine(({ start, end }) =>
-  start < end && Date.parse(end + 'Z') - Date.parse(start + 'Z') <= 30 * 86400000);
+export const changeWindow = z.object({ start: civil, end: civil, tailEnd: civil.optional() }).refine(({ start, end, tailEnd }) => {
+  const endMs = Date.parse(end + 'Z');
+  const durationMs = endMs - Date.parse(start + 'Z');
 
-const interval = z.object({ civilIso8601TimeInterval: z.object({ startTime: z.string(), endTime: z.string() }) });
+  return durationMs > 0 && durationMs <= maxWindowDurationMs &&
+    (tailEnd === undefined || (durationMs === maxWindowDurationMs && Date.parse(tailEnd + 'Z') === endMs + 1000));
+});
+
+const notificationTime = z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?$/);
+const interval = z.object({ civilIso8601TimeInterval: z.object({ startTime: notificationTime, endTime: notificationTime }) });
 
 const notification = z.object({
   version: z.literal('1'), clientProvidedSubscriptionName: z.string(),
@@ -25,17 +32,49 @@ export type ChangedWindow = z.infer<typeof changeWindow>;
 
 export interface Changes { windows: ChangedWindow[]; removed: string[] }
 
+function normalizeWindow(startTime: string, endTime: string): ChangedWindow | undefined {
+  const [start, startFraction = ''] = startTime.split('.');
+  const [end, endFraction = ''] = endTime.split('.');
+  const startMs = Date.parse(start + 'Z');
+  const endMs = Date.parse(end + 'Z');
+  const durationMs = endMs - startMs;
+  const startNanos = Number(startFraction.padEnd(9, '0'));
+  const endNanos = Number(endFraction.padEnd(9, '0'));
+
+  // Validate the original duration at nanosecond precision before enclosing it in whole seconds.
+  if (durationMs < 0 || (durationMs === 0 && endNanos <= startNanos) ||
+    durationMs > maxWindowDurationMs || (durationMs === maxWindowDurationMs && endNanos > startNanos)) return undefined;
+
+  // Google's live notifications can contain fractional seconds. The existing query and ingress
+  // contracts use [start, end) at whole-second precision, so enclose the original interval.
+  const upperMs = endMs + (endNanos > 0 ? 1000 : 0);
+  const upperBoundary = new Date(upperMs).toISOString().slice(0, 19);
+  let window: ChangedWindow = { start, end: upperBoundary };
+
+  // Keep the overflow second with its original interval so discovery checks completeness across both queries.
+  if (upperMs - startMs > maxWindowDurationMs) {
+    const boundary = new Date(startMs + maxWindowDurationMs).toISOString().slice(0, 19);
+    window = { start, end: boundary, tailEnd: upperBoundary };
+  }
+
+  const parsed = changeWindow.safeParse(window);
+
+  return parsed.success ? parsed.data : undefined;
+}
+
 function coalesce(windows: ChangedWindow[]) {
   const merged: ChangedWindow[] = [];
 
   for (const next of windows.sort((a, b) => a.start.localeCompare(b.start))) {
     const last = merged[merged.length - 1];
+    const lastEnd = last?.tailEnd ?? last?.end;
+    const nextEnd = next.tailEnd ?? next.end;
 
-    if (last && last.end >= next.start) {
-      if (last.end >= next.end) continue;
+    if (last && lastEnd && lastEnd >= next.start) {
+      if (lastEnd >= nextEnd) continue;
 
-      if (changeWindow.safeParse({ start: last.start, end: next.end }).success) {
-        last.end = next.end;
+      if (changeWindow.safeParse({ start: last.start, end: nextEnd }).success) {
+        last.end = nextEnd;
         continue;
       }
     }
@@ -67,9 +106,9 @@ function changesByAccount(batch: unknown[], subscription: string) {
 
         if (!value.success) continue;
         const { startTime, endTime } = value.data.civilIso8601TimeInterval;
-        const window = changeWindow.safeParse({ start: startTime, end: endTime });
+        const window = normalizeWindow(startTime, endTime);
 
-        if (window.success) changes.windows.push(window.data);
+        if (window) changes.windows.push(window);
       }
     }
 

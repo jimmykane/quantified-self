@@ -91,6 +91,74 @@ describe('Google Health webhook', () => {
     expect(accept).not.toHaveBeenCalled();
   });
 
+  it('admits signed notifications with fractional civil times using enclosing whole-second windows', async () => {
+    enable();
+
+    const cases = [
+      { owner: 'millis', intervals: [interval(early + '.123', middle + '.456')], start: early, end: '2026-03-01T10:10:01' },
+      { owner: 'whole', intervals: [interval(early + '.000', middle + '.000000000')], start: early, end: middle },
+      { owner: 'nanos', intervals: [interval(early + '.000000001', early + '.000000002')], start: early, end: '2026-03-01T10:00:01' },
+      { owner: 'midnight', intervals: [interval('2026-03-01T23:59:59.999999999', '2026-03-02T00:00:00.000000001')],
+        start: '2026-03-01T23:59:59', end: '2026-03-02T00:00:01' },
+      { owner: 'overlap', intervals: [interval(early + '.125', middle + '.1'), interval(middle + '.2', late + '.5')],
+        start: early, end: '2026-03-01T10:15:01' },
+      { owner: 'mixed', intervals: [interval(early, middle + '.9')], start: early, end: '2026-03-01T10:10:01' },
+    ];
+
+    const batch = cases.map(test => ({ data: { ...data, healthUserId: test.owner, intervals: test.intervals } }));
+    const keys = signer(7281);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ key: [keys.key] })));
+    expect(await post(batch, auth, keys.signature(Buffer.from(JSON.stringify(batch))))).toBe(204);
+    expect(accept).toHaveBeenCalledTimes(cases.length);
+
+    for (const test of cases) {
+      expect(accept).toHaveBeenCalledWith(test.owner, { windows: [{ start: test.start, end: test.end }], removed: [] });
+    }
+  });
+
+  it('rejects reversed, equal, offset-bearing, malformed and over-limit fractional intervals independently', async () => {
+    enable();
+
+    const invalid = [interval(early + '.9', early + '.1'), interval(early + '.1', early + '.100'),
+      interval(early + '.1Z', middle + '.2Z'), interval(early + '.1+01:00', middle + '.2+01:00'),
+      interval('2026-02-31T10:00:00.1', middle), interval(early + '.1234567890', middle),
+      interval(early + '.1', '2026-04-04T10:00:00.1')];
+
+    const batch = [{ data: { ...data, healthUserId: 'invalid-owner', intervals: invalid } },
+      { data: { ...data, intervals: [...invalid, interval(early + '.1', middle)] } }];
+
+    const keys = signer(7282);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ key: [keys.key] })));
+    expect(await post(batch, auth, keys.signature(Buffer.from(JSON.stringify(batch))))).toBe(204);
+    expect(accept).toHaveBeenCalledExactlyOnceWith('owner1', { windows: [{ start: early, end: middle }], removed: [] });
+  });
+
+  it('covers valid fractional intervals at the 30-day limit without exceeding the query cap', async () => {
+    enable();
+
+    const boundary = '2026-03-31T10:00:00';
+
+    const cases = [
+      { owner: 'exact', intervals: [interval(early + '.123456789', boundary + '.123456789'),
+        interval(boundary, '2026-03-31T10:00:01')] },
+      { owner: 'under', intervals: [interval(early + '.123456789', boundary + '.123456788')] },
+      { owner: 'whole', intervals: [interval(early, boundary)] },
+      { owner: 'over', intervals: [interval(early + '.123456789', boundary + '.123456790')] },
+    ];
+
+    const batch = cases.map(test => ({ data: { ...data, healthUserId: test.owner, intervals: test.intervals } }));
+    const keys = signer(7283);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ key: [keys.key] })));
+    expect(await post(batch, auth, keys.signature(Buffer.from(JSON.stringify(batch))))).toBe(204);
+
+    const first = { start: early, end: boundary };
+    const split = { ...first, tailEnd: '2026-03-31T10:00:01' };
+    expect(accept).toHaveBeenCalledTimes(3);
+    expect(accept).toHaveBeenCalledWith('exact', { windows: [split], removed: [] });
+    expect(accept).toHaveBeenCalledWith('under', { windows: [split], removed: [] });
+    expect(accept).toHaveBeenCalledWith('whole', { windows: [first], removed: [] });
+  });
+
   it('isolates owners, merges overlapping civil intervals, and acknowledges only after durable admission', async () => {
     enable();
 
