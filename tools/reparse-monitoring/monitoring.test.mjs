@@ -54,7 +54,7 @@ function matches(filter, entry) {
   const result = expression(); assert.equal(at, tokens.length); return result;
 }
 const entry = (event, fields = {}, service = SERVICES[0]) => ({
-  resource: { type: 'cloud_run_revision', labels: { project_id: project, location: 'europe-west2', service_name: service } },
+  resource: { type: 'cloud_run_revision', labels: { project_id: project, location: 'europe-west3', service_name: service } },
   jsonPayload: { message: '[Reparse]', telemetryVersion: 1, tier: 'normal', event, ...fields },
 });
 const selected = (key, log) => matches(metric(key).filter, log);
@@ -62,7 +62,7 @@ const type = filter => /metric\.type="([^"]+)"/.exec(filter)?.[1];
 const scanners = ['schedulesportslibreparsescan', 'schedulesportslibroutereparsescan'];
 const nativeResponse = (service = scanners[0], code = 504, revision = 'first') => ({
   resource: { type: 'cloud_run_revision', labels: {
-    project_id: project, location: 'europe-west2', service_name: service, revision_name: revision,
+    project_id: project, location: 'europe-west3', service_name: service, revision_name: revision,
   } },
   metric: { type: 'run.googleapis.com/request_count', labels: { response_code: `${code}`, response_code_class: `${Math.floor(code / 100)}xx` } },
 });
@@ -73,13 +73,13 @@ function assertDashboardMetric(filter, config) {
   if (metricType === 'run.googleapis.com/request_count') {
     assert.match(filter, /resource\.type="cloud_run_revision"/);
     assert.ok(filter.includes(`resource.labels.project_id="${project}"`));
-    assert.match(filter, /resource\.labels\.location="europe-west2"/);
+    assert.match(filter, /resource\.labels\.location="europe-west3"/);
     assert.match(filter, /resource\.labels\.service_name=one_of\("schedulesportslibreparsescan","schedulesportslibroutereparsescan"\)/);
     assert.match(filter, /metric\.labels\.response_code_class="5xx"/);
     return true;
   }
   if (nativeMetricTypes.has(metricType)) {
-    assert.match(filter, /resource\.labels\.location="europe-west2"/);
+    assert.match(filter, /resource\.labels\.location="europe-west3"/);
     assert.match(filter, /resource\.labels\.queue_id="processSportsLib(?:Reparse(?:Heavy)?|RouteReparse)Task"/);
     return true;
   }
@@ -110,7 +110,8 @@ test('filter fixtures retain Logging OR-before-AND precedence and explicit membe
   assert.equal(matches('jsonPayload.tier=one_of("normal","route") AND jsonPayload.event="queue_sample"', sample), true);
 });
 test('dashboard validation rejects lookalike metric hosts and identifiers outside metric.type', () => {
-  const scope = 'resource.labels.location="europe-west2" resource.labels.queue_id="processSportsLibReparseTask"';
+  const scope = 'resource.labels.location="europe-west3" resource.labels.queue_id="processSportsLibReparseTask"';
+
   for (const metricType of [
     'evil.cloudtasks.googleapis.com/queue/depth',
     'cloudtasks.googleapis.com.evil.test/queue/depth',
@@ -123,13 +124,13 @@ test('dashboard validation rejects lookalike metric hosts and identifiers outsid
   ]) assert.throws(() => assertDashboardMetric(`metric.type="${metricType}" ${scope}`, bundle()));
   assert.throws(() => assertDashboardMetric(`note="cloudtasks.googleapis.com/queue/depth" ${scope}`, bundle()));
   assert.throws(() => assertDashboardMetric('metric.type="cloudtasks.googleapis.com/queue/depth" resource.labels.location="us-central1" resource.labels.queue_id="processSportsLibReparseTask"', bundle()));
-  assert.throws(() => assertDashboardMetric('metric.type="cloudtasks.googleapis.com/queue/depth" resource.labels.location="europe-west2" resource.labels.queue_id="unrelatedTask"', bundle()));
+  assert.throws(() => assertDashboardMetric('metric.type="cloudtasks.googleapis.com/queue/depth" resource.labels.location="europe-west3" resource.labels.queue_id="unrelatedTask"', bundle()));
   const native = bundle().policies.find(p => p.userLabels.policy_id === 'scanner').conditions[1].conditionThreshold.filter;
   for (const [original, changed] of [
     ['run.googleapis.com/request_count', 'evil.run.googleapis.com/request_count'],
     ['resource.type="cloud_run_revision"', 'resource.type="global"'],
     [`project_id="${project}"`, 'project_id="foreign-project"'],
-    ['europe-west2', 'us-central1'],
+    ['europe-west3', 'us-central1'],
     [scanners[0], `${scanners[0]}-unrelated`],
     ['response_code_class="5xx"', 'response_code_class="2xx"'],
   ]) assert.throws(() => assertDashboardMetric(native.replace(original, changed), bundle()));

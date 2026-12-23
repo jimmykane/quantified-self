@@ -114,7 +114,7 @@ export function buildTrainingMonitoring(project, channel) {
 
   function chart(title, key, { unit = '1', distribution = false, sampleMean = false, native = false, groups = [], extra = '' } = {}) {
     return { title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: {
-      timeSeriesFilter: { filter: native ? `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id="processTrainingDeliveryTask"` : filter(key, extra),
+      timeSeriesFilter: { filter: native ? `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.queue_id="processTrainingDeliveryTask"` : filter(key, extra),
         aggregation: sampleMean ? { alignmentPeriod: '300s', perSeriesAligner: 'ALIGN_SUM',
           crossSeriesReducer: 'REDUCE_MEAN', groupByFields: groups }
           : distribution ? { alignmentPeriod: '300s', perSeriesAligner: 'ALIGN_PERCENTILE_95',

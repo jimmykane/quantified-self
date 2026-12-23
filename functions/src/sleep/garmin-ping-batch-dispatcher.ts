@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
@@ -167,7 +168,7 @@ export async function dispatchGarminPingBatchQueueRevision(
 
 export const dispatchGarminPingBatchOnWrite = onDocumentWritten({
     document: 'sleepSyncQueue/{queueItemId}',
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
     memory: '512MiB',
     maxInstances: 100,
     concurrency: 10,

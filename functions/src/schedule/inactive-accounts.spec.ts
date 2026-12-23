@@ -9,7 +9,7 @@ const handler = processInactiveAccounts as unknown as (() => Promise<void>) & { 
 describe('daily inactivity owner', () => {
     beforeEach(() => vi.clearAllMocks());
     it('pins daily execution, bounded concurrency and no automatic destructive retry', () => {
-        expect(handler.options).toMatchObject({ schedule: 'every 24 hours', region: 'europe-west2', memory: '512MiB',
+        expect(handler.options).toMatchObject({ schedule: 'every 24 hours', region: 'europe-west3', memory: '512MiB',
             timeoutSeconds: 540, concurrency: 1, maxInstances: 1, retryCount: 0 });
         expect((handler.options.secrets as { name: string }[]).map(secret => secret.name)).toEqual(['STRIPE_BILLING_KEY']);
     });

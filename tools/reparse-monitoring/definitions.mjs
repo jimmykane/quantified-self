@@ -10,7 +10,7 @@ const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/
 
 export function buildReparseMonitoring(project, channel) {
   validateTarget(project, channel);
-  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const base = `${runtime} resource.labels.service_name=${choices(SERVICES)} jsonPayload.message="[Reparse]" jsonPayload.telemetryVersion=1 jsonPayload.tier=${choices(TIERS)}`;
   const worker = `resource.labels.service_name=${choices(SERVICES.slice(0, 3))}`;
   const scanner = `resource.labels.service_name=${choices(SERVICES.slice(3))}`;
@@ -78,7 +78,8 @@ export function buildReparseMonitoring(project, channel) {
     timeSeriesFilter: { filter: query, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } });
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Normal, serialized heavy and route reparses are separate. Existing ten-minute scanners observe only the scheduled tick in the first ten minutes of each hour, allowing offset interval jobs: at most ten oldest jobs per root collection plus one cap sentinel, with five-second deadlines. Empty queues need one query; progress is queried only for tiers with eligible outstanding work. No new scheduler, processing writes, progress collection, provider calls or reparses. Samples are lower bounds; ACK != rewrite. Disabled discovery does not cancel already queued tasks. [Runbook](${runbook})` } },
     ...['processSportsLibReparseTask', 'processSportsLibReparseHeavyTask', 'processSportsLibRouteReparseTask'].flatMap(queue => {
-      const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id="${queue}"`;
+      const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.queue_id="${queue}"`;
+
       return [chart(`${queue}: native depth (diagnostic only)`, native('depth'), { alignmentPeriod: '300s', perSeriesAligner: 'ALIGN_MAX', crossSeriesReducer: 'REDUCE_MAX', groupByFields: [] }),
         chart(`${queue}: native HTTP attempts (not rewrites)`, native('task_attempt_count'), sum('900s', ['metric.label.response_code'])),
         chart(`${queue}: native dispatch delay p95`, native('task_attempt_delays'), { alignmentPeriod: '900s', perSeriesAligner: 'ALIGN_PERCENTILE_95', crossSeriesReducer: 'REDUCE_MAX', groupByFields: [] }, 'ms')];

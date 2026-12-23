@@ -1,5 +1,7 @@
 # Provider Integration Implementation Guide
 
+For provider callback changes during the Frankfurt migration, see the [backend region migration runbook](backend-region-migration.md#provider-callbacks).
+
 [Google Health account linking and private workout history](google-health-validation.md) use the shared web OAuth, disconnect, Connection History and workout task flows. Web OAuth, import and [exercise webhook](google-health-validation.md#exercise-notifications) flags are off by default. Keep the provider out of sync destinations, onboarding, automatic forwarding and public feature claims until each capability has been reviewed and verified.
 
 Health Sources distinguishes automatic retries from exhausted failures for Garmin, Suunto and COROS; Wahoo remains unsupported for Health. This is status bookkeeping on the existing retry lifecycle. See [Health sync state](unified-health-data.md#sync-state) for the flag, compatibility and transaction contract.
@@ -2394,7 +2396,7 @@ provider availability, consent, TTL, Help or fitness queue behavior changes. See
 
 The four recorded-activity source dispatchers (`parseGarminAPIActivityQueue`, `parseSuuntoAppActivityQueue`,
 `parseCOROSAPIWorkoutQueue`, `parseWahooAPIWorkoutQueue`) use direct `queue` owner-module loading instead of the full
-entrypoint. They retain Gen 1, `europe-west2`, maximum one instance, their existing memory/timeouts, no secrets and
+entrypoint. They retain Gen 1, `europe-west3`, maximum one instance, their existing memory/timeouts, no secrets and
 the same 30-minute schedule. Dispatch, recovery, lifecycle guards and #829 telemetry are unchanged; monitoring
 continues using `cloud_function` for dispatchers and `cloud_run_revision` for the Gen 2 worker. See the
 [entrypoint contracts and local benchmark](functions-entrypoint-loading.md#recorded-activity-import-dispatcher-isolation).

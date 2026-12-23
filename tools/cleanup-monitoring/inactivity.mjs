@@ -1,6 +1,6 @@
 // Part of the existing cleanup monitoring owner; no separate apply/provisioner.
 export function buildInactivityMonitoring(project, channel, owner) {
-  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const scheduler = 'resource.labels.service_name="processinactiveaccounts"';
   const workers = `(${scheduler} OR resource.labels.service_name="continueinactiveaccounts")`;
   const base = `${runtime} jsonPayload.message="[AccountInactivity]" jsonPayload.telemetryVersion=1`;
@@ -24,7 +24,8 @@ export function buildInactivityMonitoring(project, channel, owner) {
   const sum = { alignmentPeriod: '86400s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: [] };
   // Log-based metrics support only 25 hours of alert history. A successful
   // scheduler response follows the worker's summary, including when off.
-  const successfulRequests = `{__name__="run.googleapis.com/request_count",monitored_resource="cloud_run_revision",project_id="${project}",location="europe-west2",service_name="processinactiveaccounts",response_code_class="2xx"}`;
+  const successfulRequests = `{__name__="run.googleapis.com/request_count",monitored_resource="cloud_run_revision",project_id="${project}",location="europe-west3",service_name="processinactiveaccounts",response_code_class="2xx"}`;
+
   const threshold = key => ({ displayName: key, conditionThreshold: { filter: filter(key), aggregations: [sum],
     comparison: 'COMPARISON_GT', thresholdValue: 0, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } });
   const native = (displayName, service) => ({ displayName, conditionThreshold: {

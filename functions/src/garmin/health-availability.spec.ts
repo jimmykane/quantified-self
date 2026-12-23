@@ -17,9 +17,7 @@ vi.mock('firebase-functions/v2/https', () => ({
     return handler;
   },
 }));
-vi.mock('../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: { getGarminHealthSyncAvailability: { region: 'europe-west2' } },
-}));
+
 vi.mock('../utils', () => ({
   ALLOWED_CORS_ORIGINS: true,
   enforceAppCheck: hoisted.enforceAppCheck,
@@ -40,7 +38,7 @@ describe('getGarminHealthSyncAvailability', () => {
 
   it('uses 512 MiB for the availability read', () => {
     expect(hoisted.callableOptions).toContainEqual(expect.objectContaining({
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '512MiB',
     }));
   });

@@ -23,13 +23,6 @@ vi.mock('../shared/queue-config', () => ({
     CLOUD_TASK_RETRY_CONFIG: {},
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: {
-        ensureDerivedMetrics: {
-            region: 'europe-west2',
-        },
-    },
-}));
 
 const hoisted = vi.hoisted(() => ({
     getDefaultDerivedMetricKindsForDashboard: vi.fn(),
@@ -68,7 +61,7 @@ describe('processDerivedMetricsIngressTask', () => {
         expect(taskDispatchRegistration.options).toContainEqual(expect.objectContaining({
             memory: '512MiB',
             timeoutSeconds: 120,
-            region: 'europe-west2',
+            region: 'europe-west3',
         }));
     });
 

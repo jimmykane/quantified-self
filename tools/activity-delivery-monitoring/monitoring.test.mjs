@@ -28,7 +28,7 @@ test('fixed dimensions, committed semantics and exact native queue scope', () =>
     assert.match(filter, /resource.labels.project_id="demo-delivery-monitor"/);
     if (native.has(type(filter))) {
       assert.match(filter, /resource.type="cloud_tasks_queue"/); assert.match(filter, /resource.labels.queue_id="processActivitySyncTask"/);
-      assert.match(filter, /resource.labels.location="europe-west2"/);
+      assert.match(filter, /resource.labels.location="europe-west3"/);
     }
   }
   const failures = config.metrics.find(metric => metric.name.endsWith('worker_failures_v1'));

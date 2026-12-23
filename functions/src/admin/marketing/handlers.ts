@@ -7,7 +7,7 @@ import * as admin from 'firebase-admin';
 import { observeEmailOutbox } from '../../email/monitoring-probe';
 import { recordEmailOperation, recordEmailSample, recordEmailTransition } from '../../email/monitoring';
 import { onAdminCall } from '../../shared/auth';
-import { FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
+import { FUNCTIONS_REGION, FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
 import { SECRET_PARAMS } from '../../secrets';
 import {
   cloneCampaign, deleteCampaign, dispatchCampaigns, getCampaign, listCampaigns, optOut, prepareCampaign,
@@ -15,7 +15,7 @@ import {
   setDailyCap, verifyUnsubscribeToken,
 } from './service';
 
-const region = 'europe-west2';
+const region = FUNCTIONS_REGION;
 const callable = (name: keyof typeof FUNCTIONS_MANIFEST) => ({ region: FUNCTIONS_MANIFEST[name].region, memory: '512MiB' as const });
 const secret = SECRET_PARAMS.MARKETING_UNSUBSCRIBE_SIGNING_KEY;
 function signingKey(): string {

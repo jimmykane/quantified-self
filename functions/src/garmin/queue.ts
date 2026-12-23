@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as functions from 'firebase-functions/v1';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
@@ -230,7 +231,7 @@ async function skipDisconnectedGarminQueueItem(
 }
 
 
-export const insertGarminAPIActivityFileToQueue = functions.region('europe-west2').runWith({
+export const insertGarminAPIActivityFileToQueue = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: 60,
   memory: '512MB',
   secrets: FUNCTION_SECRET_BINDINGS.insertGarminAPIActivityFileToQueue,

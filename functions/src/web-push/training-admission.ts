@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
@@ -9,7 +10,7 @@ import { pushDependencies } from './runtime';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 
 export const queueTrainingSyncNotification = onDocumentWritten({
-  document: 'users/{uid}/trainingDeliveryStatuses/{deliveryId}', region: 'europe-west2', memory: '256MiB',
+  document: 'users/{uid}/trainingDeliveryStatuses/{deliveryId}', region: FUNCTIONS_REGION, memory: '256MiB',
   timeoutSeconds: 60, minInstances: 0, maxInstances: 2, concurrency: 10, retry: true,
   secrets: FUNCTION_SECRET_BINDINGS.queueTrainingSyncNotification,
 }, async event => {

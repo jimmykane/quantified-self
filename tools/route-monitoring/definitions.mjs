@@ -8,8 +8,8 @@ const flows = [...groups, 'metric.label.source', 'metric.label.mode'];
 const destinations = ['garmin', 'wahoo', 'coros'];
 const lanes = [['import', 'qs'], ...destinations.map(destination => ['delivery', destination])];
 const choices = values => `(${values.map(value => `"${value}"`).join(' OR ')})`;
-const gen1 = 'resource.type="cloud_function" resource.labels.region="europe-west2"';
-const gen2 = 'resource.type="cloud_run_revision" resource.labels.location="europe-west2"';
+const gen1 = 'resource.type="cloud_function" resource.labels.region="europe-west3"';
+const gen2 = 'resource.type="cloud_run_revision" resource.labels.location="europe-west3"';
 const both = `((${gen1}) OR (${gen2}))`;
 
 export function buildRouteMonitoring(project, channel) {
@@ -54,7 +54,8 @@ export function buildRouteMonitoring(project, channel) {
 
   const sum = (period, fields = groups) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: fields });
   const filter = (key, resource = 'cloud_run_revision', extra = '') => `metric.type="${metricType(key)}" resource.type="${resource}" resource.labels.project_id="${project}" ${extra}`.trim();
-  const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id=one_of("processRouteSyncTask", "processRouteDeliverySyncTask")`;
+  const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.queue_id=one_of("processRouteSyncTask", "processRouteDeliverySyncTask")`;
+
   function threshold(key, resource, count, period, fields = groups) {
     return { displayName: `${key} ${resource}`, conditionThreshold: { filter: filter(key, resource), aggregations: [sum(period, fields)], comparison: 'COMPARISON_GT',
       thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } };

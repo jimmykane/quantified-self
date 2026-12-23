@@ -297,11 +297,6 @@ vi.mock('../reparse/sports-lib-reparse.service', () => ({
   sportsLibVersionToCode: (...args: unknown[]) => hoisted.mockSportsLibVersionToCode(...args),
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: {
-    mergeEvents: { name: 'mergeEvents', region: 'europe-west2' },
-  },
-}));
 
 import { mergeEvents } from './merge-events';
 import { EventWriter } from '../shared/event-writer';

@@ -33,13 +33,6 @@ vi.mock('firebase-functions/logger', () => ({
     error: vi.fn(),
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: {
-        ensureDerivedMetrics: {
-            region: 'europe-west2',
-        },
-    },
-}));
 
 import {
     onTrainingLoadMetadataWrite,
@@ -169,7 +162,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
     it.each(deletionTriggers)('keeps the %s trigger at 512 MiB with retries and the existing instance ceiling', (_source, handler) => {
         const registered = hoisted.onDocumentWritten.mock.calls.find(call => call[1] === handler);
         expect(registered?.[0]).toMatchObject({
-            region: 'europe-west2', memory: '512MiB', concurrency: 5, maxInstances: 50, retry: true,
+            region: 'europe-west3', memory: '512MiB', concurrency: 5, maxInstances: 50, retry: true,
         });
     });
 

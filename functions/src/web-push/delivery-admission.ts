@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { pushDependencies } from './runtime';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
@@ -7,7 +8,7 @@ import { automaticPushConfiguration } from './history-consent';
 import { admitDeliveryNotification, sendManualDeliveryNotification } from './delivery-service';
 import { completedSend, automaticDeliveryFailure, type DeliveryCandidate } from './delivery-policy';
 
-const options = { region: 'europe-west2', memory: '256MiB' as const, timeoutSeconds: 60,
+const options = { region: FUNCTIONS_REGION, memory: '256MiB' as const, timeoutSeconds: 60,
   minInstances: 0, maxInstances: 2, concurrency: 10, retry: true };
 async function admit(uid: string, candidate: DeliveryCandidate): Promise<void> {
   try { await admitDeliveryNotification(uid, candidate, { db: getFirestore(), now: Date.now,

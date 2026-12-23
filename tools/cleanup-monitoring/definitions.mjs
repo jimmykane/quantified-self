@@ -14,7 +14,7 @@ export function buildCleanupMonitoring(project, channel) {
   // existing Gen 2 scheduler. No generic severity/raw-error matching.
   // Logging evaluates OR before AND (including implicit AND). Parenthesize
   // complete branches or the Gen 1 restriction also applies to Gen 2 logs.
-  const resources = '((resource.type="cloud_function" resource.labels.region="europe-west2") OR (resource.type="cloud_run_revision" (resource.labels.location="europe-west2" OR (resource.labels.location="europe-west3" resource.labels.service_name="onsubscriptionupdated"))))';
+  const resources = '((resource.type="cloud_function" resource.labels.region="europe-west3") OR (resource.type="cloud_run_revision" resource.labels.location="europe-west3"))';
   const base = `resource.labels.project_id="${project}" ${resources} jsonPayload.message="[CleanupHealth]" jsonPayload.telemetryVersion=1 jsonPayload.provider=${choices(PROVIDERS)} jsonPayload.flow=("account" OR "disconnect" OR "operational" OR "recovery") jsonPayload.lane=${choices(LANES)}`;
   const metrics = [];
   function metric(key, selection, description, labels = ['flow', 'provider', 'lane'], field) {
@@ -58,7 +58,9 @@ export function buildCleanupMonitoring(project, channel) {
       documentation: { mimeType: 'text/markdown', subject: `[QS Cleanup] ${title}`, content:
         `${explanation}\n\n[Runbook](${runbook})\n\nAccount Auth handler ACK is not proof of complete extension/remote cleanup. Remote unconfirmed includes revoked access: inspect privately, never force indefinite provider retries or claim remote deletion. Preserve tombstones, recursive deletion, source/account/lease/revision fences and existing schedules. No automatic remediation. Never delete accounts, disconnect providers, replay cleanup, purge state or change cloud resources without exact separate approval. No identities, credentials or raw errors in incident notes. Initial thresholds require volume-based tuning.` } });
   }
-  const accountNative = `metric.type="cloudfunctions.googleapis.com/function/execution_count" resource.type="cloud_function" resource.labels.project_id="${project}" resource.labels.region="europe-west2" resource.labels.function_name="cleanupUserAccounts"`;
+
+  const accountNative = `metric.type="cloudfunctions.googleapis.com/function/execution_count" resource.type="cloud_function" resource.labels.project_id="${project}" resource.labels.region="europe-west3" resource.labels.function_name="cleanupUserAccounts"`;
+
   const nativeAccountFailure = { displayName: 'Account handler native errors (includes abrupt termination)', conditionThreshold: {
     filter: `${accountNative} metric.labels.status!="ok"`, aggregations: [sum('3600s', [])],
     comparison: 'COMPARISON_GT', thresholdValue: 2, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE',

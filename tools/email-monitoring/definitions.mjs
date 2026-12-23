@@ -9,7 +9,7 @@ const sources = ['transactional', 'marketing'];
 
 export function buildEmailMonitoring(project, channel) {
   validateTarget(project, channel);
-  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const base = `${runtime} resource.labels.service_name=${choices(SERVICES)} jsonPayload.message="[EmailDelivery]" jsonPayload.telemetryVersion=1`;
   const state = 'resource.labels.service_name="trackmarketingdelivery" jsonPayload.event="state_observed"';
   const sample = `resource.labels.service_name="dispatchmarketingcampaigns" jsonPayload.source=${choices(sources)}`;
@@ -34,7 +34,7 @@ export function buildEmailMonitoring(project, channel) {
   metric('overdue_samples', `${sample} jsonPayload.event="outbox_sample" jsonPayload.dueSample>0 jsonPayload.ageLowerBoundMs>=900000`, 'Positive submitted-mail observations at least 15 minutes overdue. Future processing leases are excluded.', ['source']);
   metric('probe_failures', `${sample} (jsonPayload.event="outbox_sample_unavailable" OR (jsonPayload.event="outbox_sample" (jsonPayload.unknownSample>0 OR (jsonPayload.truncated=true NOT jsonPayload.dueSample:*))))`, 'Unavailable, unknown or capped observations that cannot establish a healthy zero.', ['source']);
   metric('sample_truncated', `${sample} jsonPayload.event="outbox_sample" jsonPayload.truncated=true`, 'Probe reached its bounded prefix; positive counts remain lower bounds.', ['source']);
-  const sender = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.service_name="processmailoutbox"`;
+  const sender = `${runtime} resource.labels.service_name="processmailoutbox"`;
   metrics.push({ name: 'qs_email_runtime_errors_v1', description: `[${OWNER}] Native ERROR logs from the Gen 2 mail worker, dispatcher and delivery tracker. Observations, not unique failed messages. No error text/recipient extraction.`,
     // Expected callable Auth/validation/approval failures are not runtime outages.
     filter: `severity>=ERROR ((${sender}) OR (${runtime} resource.labels.service_name=${choices(['dispatchmarketingcampaigns', 'trackmarketingdelivery'])}))`,

@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { cleanupSendSourceRow } from './source-cleanup';
 import * as admin from 'firebase-admin';
 import { cleanupSendUploadReservations } from './upload-cleanup';
@@ -124,7 +125,8 @@ export async function admitSendRows(uid: string, id: string): Promise<void> {
     if (snapshot.exists && snapshot.data()?.state === 'confirmed') tx.update(op, { admissionProgressAt: Date.now() });
   });
 }
-export const admitActivitySend = onDocumentWritten({ document: 'users/{uid}/activitySendOperations/{batchId}', region: 'europe-west2', memory: '512MiB', timeoutSeconds: 300, retry: true }, async event => {
+
+export const admitActivitySend = onDocumentWritten({ document: 'users/{uid}/activitySendOperations/{batchId}', region: FUNCTIONS_REGION, memory: '512MiB', timeoutSeconds: 300, retry: true }, async event => {
   if (!event.data?.after.exists) return;
   if (!sendOperationNeedsAdmission(event.data.before.data(), event.data.after.data()!)) return;
   await admitSendRows(event.params.uid, event.params.batchId);
@@ -185,7 +187,8 @@ export async function projectFailedSendDelivery(queueId: string, expected: Recor
     if (privateParent.data()?.finished !== finished) tx.update(operation, { finished, updatedAt: Date.now() });
   });
 }
-export const projectActivitySendDelivery = onDocumentWritten({ document: 'activitySyncQueue/{queueId}', region: 'europe-west2', memory: '256MiB', timeoutSeconds: 60, retry: true }, async event => {
+
+export const projectActivitySendDelivery = onDocumentWritten({ document: 'activitySyncQueue/{queueId}', region: FUNCTIONS_REGION, memory: '256MiB', timeoutSeconds: 60, retry: true }, async event => {
   if (!event.data?.after.exists) {
     const before = event.data?.before.exists ? event.data.before.data() : undefined;
     if (before) await projectFailedSendDelivery(event.params.queueId, before);
@@ -257,7 +260,8 @@ export async function cleanupExpiredSends(now = Date.now()): Promise<void> {
   recordActivitySendCleanup(failed ? 'failed' : 'completed');
   if (failed) throw new Error('Temporary activity send cleanup must be retried.');
 }
-export const cleanupActivitySends = onSchedule({ schedule: 'every 60 minutes', region: 'europe-west2', memory: '256MiB', timeoutSeconds: 300 }, () => cleanupExpiredSends());
+
+export const cleanupActivitySends = onSchedule({ schedule: 'every 60 minutes', region: FUNCTIONS_REGION, memory: '256MiB', timeoutSeconds: 300 }, () => cleanupExpiredSends());
 
 export async function cleanupDeletedSendAccount(uid: string, now = Date.now()): Promise<void> {
   const results = await Promise.allSettled([
@@ -266,7 +270,8 @@ export async function cleanupDeletedSendAccount(uid: string, now = Date.now()): 
   ]);
   if (results.some(result => result.status === 'rejected')) throw new Error('Deleted account activity source cleanup must be retried.');
 }
-export const cleanupActivitySendOnDelete = onDocumentDeleted({ document: 'users/{uid}', region: 'europe-west2', memory: '256MiB', timeoutSeconds: 300, retry: true }, async event => {
+
+export const cleanupActivitySendOnDelete = onDocumentDeleted({ document: 'users/{uid}', region: FUNCTIONS_REGION, memory: '256MiB', timeoutSeconds: 300, retry: true }, async event => {
   if (!event.data) return;
   // Account cleanup owns this exact feature prefix, including late/orphan staging writes.
   await cleanupDeletedSendAccount(event.params.uid);

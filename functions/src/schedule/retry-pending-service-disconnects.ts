@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
@@ -618,7 +619,7 @@ async function retryPendingDisconnectQueueReleases(): Promise<number> {
 }
 
 export const retryPendingServiceDisconnects = onSchedule({
-  region: 'europe-west2',
+  region: FUNCTIONS_REGION,
   secrets: FUNCTION_SECRET_BINDINGS.retryPendingServiceDisconnects,
   schedule: 'every 30 minutes',
   timeoutSeconds: 300,

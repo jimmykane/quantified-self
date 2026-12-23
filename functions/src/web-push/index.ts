@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { getMessaging } from 'firebase-admin/messaging';
 import { ANDROID_PUSH_TEST_CHANNEL, ANDROID_PUSH_TEST_KIND } from '../../../shared/android-push';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
@@ -13,7 +14,7 @@ import { sendPushTest } from './service';
 export { parseVapidKeyPair } from './vapid';
 
 export const sendTestPushNotification = onCall({
-  region: 'europe-west2', cors: ALLOWED_CORS_ORIGINS, memory: '256MiB', timeoutSeconds: 15,
+  region: FUNCTIONS_REGION, cors: ALLOWED_CORS_ORIGINS, memory: '256MiB', timeoutSeconds: 15,
   minInstances: 0, maxInstances: 2, concurrency: 20,
   secrets: FUNCTION_SECRET_BINDINGS.sendTestPushNotification,
 }, async request => {

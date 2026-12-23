@@ -3,7 +3,7 @@ import { appendTrainingPushMonitoring } from './training-definitions.mjs';
 export const OWNER = 'qs-web-push-monitoring-v1';
 export function buildWebPushMonitoring(project, channel) {
   validateTarget(project, channel);
-  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.service_name="sendtestpushnotification"`;
+  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.service_name="sendtestpushnotification"`;
   const name = 'qs_web_push_outcomes_v1';
   const filter = `metric.type="logging.googleapis.com/user/${name}" ${runtime}`;
   const aggregate = { alignmentPeriod: '900s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: [] };
@@ -94,7 +94,7 @@ export function buildWebPushMonitoring(project, channel) {
     title, xyChart: { dataSets: (index === 0 ? [chartFilter, legacyActivityFilter] : [chartFilter]).map(filter => ({ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: {
       filter, aggregation: { ...aggregate, groupByFields: groups } }, unitOverride: '1' } })), yAxis: { label: 'Count', scale: 'LINEAR' } },
   } });
-  const deliveryBase = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const deliveryBase = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const deliveryName = 'qs_activity_delivery_push_outcomes_v1';
   const deliveryFilter = `metric.type="logging.googleapis.com/user/${deliveryName}" ${deliveryBase}`;
   bundle.metrics.push({ name: deliveryName, description: `[${OWNER}] Activity delivery notification admission and send attempts. Acceptance is not device display.`,
@@ -116,7 +116,7 @@ export function buildWebPushMonitoring(project, channel) {
       yAxis: { label: 'Count', scale: 'LINEAR' } } } });
   appendTrainingPushMonitoring(bundle, project, channel, OWNER, runbook);
   const sleepName = 'qs_sleep_sync_push_outcomes_v1';
-  const sleepBase = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const sleepBase = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const sleepFilter = `metric.type="logging.googleapis.com/user/${sleepName}" ${sleepBase}`;
   bundle.metrics.push({ name: sleepName, description: `[${OWNER}] Morning check-in admission and send outcomes. Acceptance is not device display.`,
     filter: `${sleepBase} jsonPayload.message:"[MorningCheckInPush]" jsonPayload.telemetryVersion=1 jsonPayload.phase=("admission" OR "send" OR "sweep") jsonPayload.outcome=("accepted" OR "expired" OR "failed" OR "cancelled")`,

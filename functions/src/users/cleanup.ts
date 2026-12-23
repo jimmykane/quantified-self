@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { CONNECTION_HISTORY_COLLECTION } from '../connection-history/model';
 import { cleanupSendUploadReservations, SEND_UPLOAD_CLEANUP_COLLECTION } from '../activity-send/upload-cleanup';
 import * as functions from 'firebase-functions/v1';
@@ -1263,6 +1264,6 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
 
 // Keep the existing Gen 1 Auth owner while replacing the extension's configured cleanup scope.
 export const cleanupUserAccounts = functions
-    .region('europe-west2')
+    .region(FUNCTIONS_REGION)
     .runWith(ACCOUNT_DELETION_CLEANUP_RUNTIME_OPTIONS)
     .auth.user().onDelete((user, context) => observeAccountCleanup(context.timestamp, () => cleanupDeletedUser(user)));

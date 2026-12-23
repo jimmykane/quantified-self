@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import * as crypto from 'crypto';
 import * as logger from 'firebase-functions/logger';
@@ -596,7 +597,7 @@ export async function processSuuntoHealthWebhookIngressDocument(
 
 export const fanOutSuuntoHealthWebhookIngress = onDocumentCreated({
   document: `${SUUNTO_HEALTH_WEBHOOK_INGRESS_COLLECTION_NAME}/{ingressID}`,
-  region: 'europe-west2',
+  region: FUNCTIONS_REGION,
   timeoutSeconds: 120,
   memory: '512MiB',
   maxInstances: 50,

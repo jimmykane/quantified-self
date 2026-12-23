@@ -163,12 +163,12 @@ describe('rejected synced-route original cleanup', () => {
     expect(hoisted.getUpdateTriggerOptions()).toEqual(expect.objectContaining({
       document: 'routeOriginalFileCleanup/{cleanupID}',
       retry: true,
-      region: 'europe-west2',
+      region: 'europe-west3',
     }));
     expect(hoisted.getScheduleOptions()).toEqual(expect.objectContaining({
       schedule: 'every 30 minutes',
       maxInstances: 1,
-      region: 'europe-west2',
+      region: 'europe-west3',
     }));
   });
 

@@ -173,14 +173,14 @@ describe('admin dashboard history', () => {
 
     it('uses 512 MiB for the bounded dashboard-history read', () => {
         expect(mocks.adminCallOptions).toContainEqual(expect.objectContaining({
-            region: 'europe-west2',
+            region: 'europe-west3',
             memory: '512MiB',
         }));
     });
 
     it('pins the daily UTC schedule and bounded retry policy', () => {
         expect(mocks.scheduleOptions).toMatchObject({
-            region: 'europe-west2',
+            region: 'europe-west3',
             schedule: '10 0 * * *',
             timeZone: 'UTC',
             retryCount: 3,

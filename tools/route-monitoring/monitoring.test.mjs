@@ -56,7 +56,7 @@ function matches(filter, entry) {
   const result = expression(); assert.equal(at, tokens.length); return result;
 }
 function entry(event, fields = {}, resource = 'cloud_run_revision') {
-  return { resource: { type: resource, labels: { project_id: project, location: 'europe-west2', region: 'europe-west2',
+  return { resource: { type: resource, labels: { project_id: project, location: 'europe-west3', region: 'europe-west3',
     service_name: 'processroutedeliverysynctask', function_name: 'dispatchRouteDeliverySyncQueue' } },
   jsonPayload: { message: '[RouteQueue]', telemetryVersion: 1, lane: 'delivery', source: 'suunto', destination: 'wahoo', mode: 'automatic', event, ...fields } };
 }
@@ -95,7 +95,7 @@ test('fixed versioned metrics, correct resource generations, chart references an
     } else {
       assert.match(type(query.filter), /^cloudtasks.googleapis.com\/queue\/(depth|task_attempt_count|task_attempt_delays)$/);
       assert.match(query.filter, /resource.type="cloud_tasks_queue"/);
-      assert.match(query.filter, /location="europe-west2"/);
+      assert.match(query.filter, /location="europe-west3"/);
       assert.match(query.filter, /queue_id=one_of\("processRouteSyncTask", "processRouteDeliverySyncTask"\)/);
     }
   }

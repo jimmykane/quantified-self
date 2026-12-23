@@ -8,7 +8,7 @@ import { GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME } from './garmin/constants';
 /!**
  * Function to reset the retry count of a queue's items for a specific date range
  *!/
-// export const resetRetryCountForGarminAPIActivityQueueQueue = functions.region('europe-west2').runWith({timeoutSeconds: 180}).pubsub.schedule('every 15 minutes').onRun(async (context) => {
+// export const resetRetryCountForGarminAPIActivityQueueQueue = functions.region('europe-west3').runWith({timeoutSeconds: 180}).pubsub.schedule('every 15 minutes').onRun(async (context) => {
 //   // return
 //   const startDate = new Date('07-30-2020');
 //   const endDate = new Date();

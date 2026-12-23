@@ -12,7 +12,7 @@ import { verifySuuntoWebhookSignature } from './webhook-signature';
 import { isProviderQueueSkippedWithoutRetryError } from '../queue/provider-queue-errors';
 import { buildRouteSyncQueueItemId, enqueueRouteSyncQueueItem } from '../routes/route-sync-queue';
 import { UserDeletionGuardReadError } from '../shared/user-deletion-guard';
-import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
+import { FUNCTIONS_REGION, FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import { SuuntoRouteImportStateEntry } from '../../../shared/suunto-route-import-state';
 import { ALLOWED_CORS_ORIGINS, enforceAppCheck, hasProAccess, PRO_REQUIRED_MESSAGE } from '../utils';
 import {
@@ -125,7 +125,7 @@ async function updateSuuntoRouteImportMeta(
   }, { merge: true });
 }
 
-export const insertSuuntoAppRouteToQueue = functions.region('europe-west2').runWith({
+export const insertSuuntoAppRouteToQueue = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: 60,
   memory: '256MB',
   secrets: FUNCTION_SECRET_BINDINGS.insertSuuntoAppRouteToQueue,

@@ -244,7 +244,7 @@ describe('AppToolsComparisonService', () => {
     expect(authMock.currentUser.getIdToken).toHaveBeenCalledWith(true);
     expect(appCheckReadinessMock.getToken).toHaveBeenCalledWith();
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:5001/quantified-self-io/europe-west2/createToolComparisonEvent',
+      'http://localhost:5001/quantified-self-io/europe-west3/createToolComparisonEvent',
       expect.objectContaining({
         method: 'POST',
       }),
@@ -494,7 +494,7 @@ describe('AppToolsComparisonService', () => {
     await service.createComparison([makeFile('one.fit', [1]), makeFile('two.gpx', [2])]);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://europe-west2-quantified-self-io.cloudfunctions.net/createToolComparisonEvent',
+      'https://europe-west3-quantified-self-io.cloudfunctions.net/createToolComparisonEvent',
       expect.any(Object),
     );
   });

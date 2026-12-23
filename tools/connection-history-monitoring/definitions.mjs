@@ -10,7 +10,7 @@ const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/
 
 export function buildConnectionHistoryMonitoring(project, channel) {
   validateTarget(project, channel);
-  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const base = `${runtime} resource.labels.service_name=${choices(SERVICES)} jsonPayload.message="[ConnectionHistory]" jsonPayload.telemetryVersion=1 jsonPayload.provider=${choices([...providers, 'unknown'])}`;
   const worker = 'resource.labels.service_name="processconnectionhistorytask"';
   const probe = `resource.labels.service_name="recoverconnectionhistoryimports" jsonPayload.provider=${choices(providers)}`;
@@ -65,7 +65,7 @@ export function buildConnectionHistoryMonitoring(project, channel) {
     filter: filter('queue_samples', `metric.labels.provider="${provider}"`), aggregations: [sum('900s')], duration: '3600s', trigger: { count: 1 },
   } })), 'No operational sample for one hour. All four provider groups emit when idle. Absence needs an initial metric series after activation; verify each group, not just logs. No-new-imports is not an outage.');
 
-  const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id="processConnectionHistoryTask"`;
+  const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.queue_id="processConnectionHistoryTask"`;
   const run = key => `metric.type="run.googleapis.com/${key}" ${runtime} resource.labels.service_name=one_of(${SERVICES.map(s => `"${s}"`).join(', ')})`;
   const chart = (title, queryFilter, aggregation, unit = '1') => ({ title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: queryFilter, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } });
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Connection-history coordinator only. Submission != worker ACK != committed ingestion. Native queue/runtime metrics include expected waits and are diagnostic. Read-only observations every 15 minutes inspect at most 20 due runs; saturation/unknown data is not healthy zero. [Runbook](${runbook})` } },

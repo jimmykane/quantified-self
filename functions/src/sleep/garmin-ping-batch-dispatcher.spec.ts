@@ -193,7 +193,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
     it('registers a retryable queue-write trigger outside the webhook handler', () => {
         expect(registeredTriggerOptions).toEqual(expect.objectContaining({
             document: 'sleepSyncQueue/{queueItemId}',
-            region: 'europe-west2',
+            region: 'europe-west3',
             memory: '512MiB',
             maxInstances: 100,
             concurrency: 10,

@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { FieldValue } from 'firebase-admin/firestore';
 import { reconcileStoppedSend } from './lifecycle';
 import * as admin from 'firebase-admin';
@@ -307,7 +308,7 @@ const COMMAND_REJECTION_REASONS = new Map([
   ['Create a new send draft.', 'draft_closed'],
 ]);
 
-export const activitySendCommand = onCall({ region: 'europe-west2', cors: ALLOWED_CORS_ORIGINS, memory: '512MiB', timeoutSeconds: 120, maxInstances: 10 }, async request => {
+export const activitySendCommand = onCall({ region: FUNCTIONS_REGION, cors: ALLOWED_CORS_ORIGINS, memory: '512MiB', timeoutSeconds: 120, maxInstances: 10 }, async request => {
   let stage: 'app_check' | 'authentication' | 'command' = 'app_check';
   try {
     enforceAppCheck(request);

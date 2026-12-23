@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import * as crypto from 'crypto';
 import * as logger from 'firebase-functions/logger';
@@ -69,7 +70,7 @@ export async function resolveActiveWahooOwner(wahooUserID: string): Promise<stri
   return (await hasProAccess(firebaseUserID)) ? firebaseUserID : null;
 }
 
-export const wahooAPIWebhook = functions.region('europe-west2').runWith({
+export const wahooAPIWebhook = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: 60,
   memory: '256MB',
   secrets: FUNCTION_SECRET_BINDINGS.wahooAPIWebhook,

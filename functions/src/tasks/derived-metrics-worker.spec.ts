@@ -22,13 +22,6 @@ vi.mock('../shared/queue-config', () => ({
     CLOUD_TASK_RETRY_CONFIG: {},
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: {
-        ensureDerivedMetrics: {
-            region: 'europe-west2',
-        },
-    },
-}));
 
 const hoisted = vi.hoisted(() => ({
     abandonDerivedMetricsProcessingAfterWriteBlock: vi.fn(),

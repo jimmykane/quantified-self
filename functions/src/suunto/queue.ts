@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as functions from 'firebase-functions/v1';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
@@ -112,7 +113,7 @@ async function enqueueSuuntoWorkout(userName: string, workoutID: string, res: fu
   }
 }
 
-export const insertSuuntoAppActivityToQueue = functions.region('europe-west2').runWith({
+export const insertSuuntoAppActivityToQueue = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: 60,
   memory: '256MB',
   secrets: FUNCTION_SECRET_BINDINGS.insertSuuntoAppActivityToQueue,

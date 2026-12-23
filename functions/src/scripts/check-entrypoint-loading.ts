@@ -734,10 +734,18 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
   );
   assert(!('projectEventTagCatalog' in stack.endpoints), 'Retired event tag trigger is still exported.');
 
+  for (const [name, endpoint] of Object.entries(stack.endpoints)) {
+    const expectedRegion = BILLING_SUPPORT_TARGET_METADATA[name]?.region ?? 'europe-west3';
+
+    if (expectedRegion !== 'europe-west3' || !arraysEqual(endpoint.region || [], [expectedRegion])) {
+      throw new Error(`${name} must deploy exclusively to Frankfurt.`);
+    }
+  }
+
   const accountCleanup = stack.endpoints.cleanupUserAccounts;
   assert(accountCleanup?.platform === 'gcfv1' && accountCleanup.entryPoint === 'cleanupUserAccounts',
     'Account cleanup must retain its existing Gen 1 Auth owner.');
-  assert(arraysEqual(accountCleanup.region || [], ['europe-west2'])
+  assert(arraysEqual(accountCleanup.region || [], ['europe-west3'])
     && accountCleanup.availableMemoryMb === 1024 && accountCleanup.timeoutSeconds === 540,
   'Account cleanup region, memory or timeout changed.');
   assert(accountCleanup.eventTrigger?.eventType === 'providers/firebase.auth/eventTypes/user.delete'
@@ -754,11 +762,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
       ? 'gcfv1' : billingSupport?.platform || 'gcfv2';
     assert(endpoint?.platform === expectedPlatform, `${target} runtime generation changed.`);
     assert(endpoint.entryPoint === target.replace(/-/g, '.'), `${target} entrypoint metadata changed.`);
-    const west3 = BILLING_TARGETS.includes(target) || ['sendRegistrationWelcomeEmail', 'processMailOutbox'].includes(target);
-    assert(
-      arraysEqual(endpoint.region || [], [billingSupport?.region || (west3 ? 'europe-west3' : 'europe-west2')]),
-      `${target} region metadata changed.`,
-    );
+
     const secretKeys = (endpoint.secretEnvironmentVariables || [])
       .map(secret => secret.key || '')
       .sort();

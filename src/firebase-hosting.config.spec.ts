@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { Generator, type Config as ServiceWorkerConfig } from '@angular/service-worker/config';
 import { describe, expect, it } from 'vitest';
+import { FUNCTIONS_MANIFEST, FUNCTIONS_REGION } from '../shared/functions-manifest';
 import {
   CLIENT_RENDERED_APP_ROUTES,
   PRERENDERED_PUBLIC_ROUTES,
@@ -104,7 +105,7 @@ const expectedMcpFunctionRewriteSources = [
 ];
 const unsubscribeFunctionRewrite = {
   source: '/email/unsubscribe',
-  function: { functionId: 'marketingUnsubscribe', region: 'europe-west2' },
+  function: { functionId: 'marketingUnsubscribe', region: 'europe-west3' },
 };
 const siteOrigin = 'https://quantified-self.io';
 const betaNoIndexHeader = {
@@ -207,6 +208,19 @@ function findHtmlFiles(directory: string): string[] {
 
 // Help places Hide beside chart tabs or the single-chart title, with a Show row only while collapsed (2026-11-11).
 describe('Firebase Hosting configuration', () => {
+  it('uses Frankfurt for every configured callable and Hosting function rewrite', () => {
+    expect(FUNCTIONS_REGION).toBe('europe-west3');
+    expect(Object.values(FUNCTIONS_MANIFEST).every(entry => entry.region === FUNCTIONS_REGION)).toBe(true);
+
+    for (const hosting of firebaseConfig.hosting) {
+      for (const rewrite of hosting.rewrites ?? []) {
+        if (rewrite.function) {
+          expect(rewrite.function.region).toBe(FUNCTIONS_REGION);
+        }
+      }
+    }
+  });
+
   it('associates the hosted Android beta and distribution signers with beta App Links', () => {
     const association = JSON.parse(readFileSync(resolve(__dirname, '../tools/android/beta-hosting/assetlinks.json'), 'utf8'));
     expect(association).toEqual([
@@ -427,14 +441,14 @@ describe('Firebase Hosting configuration', () => {
       const expectedFunctionRewrites = [
         ...expectedMcpFunctionRewriteSources.map(source => ({
           source,
-          function: { functionId: 'mcpApi', region: 'europe-west2' },
+          function: { functionId: 'mcpApi', region: 'europe-west3' },
         })),
         unsubscribeFunctionRewrite,
       ];
       if (target.target === 'beta') {
         expectedFunctionRewrites.unshift({
           source: '/android/provider-callback',
-          function: { functionId: 'stageAndroidProviderReturn', region: 'europe-west2' },
+          function: { functionId: 'stageAndroidProviderReturn', region: 'europe-west3' },
         });
       }
 

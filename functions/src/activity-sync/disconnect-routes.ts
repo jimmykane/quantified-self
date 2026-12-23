@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
@@ -16,7 +17,7 @@ import {
   supersedePendingHealthLifecycleProjectionForTokenRootDelete,
 } from '../service-connection-meta';
 
-const REGION = 'europe-west2';
+const REGION = FUNCTIONS_REGION;
 
 export { disableActivitySyncRoutesForDisconnectedService } from './route-cleanup';
 

@@ -13,9 +13,7 @@ vi.mock('firebase-functions/v2/https', () => ({
     onCall: (_options: unknown, handler: unknown) => handler,
 }));
 vi.mock('firebase-functions/logger', () => ({ error: hoisted.loggerError }));
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: { restoreTrainingScheduleRevision: { region: 'europe-west2' } },
-}));
+
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
 vi.mock('./restore', async () => {
     const actual = await vi.importActual<typeof import('./restore')>('./restore');

@@ -35,7 +35,8 @@ function matches(filter, entry) {
   function expression() { let result = conjunction(); while (tokens[at] === 'OR') { at++; const right = conjunction(); result = result || right; } return result; }
   const result = expression(); assert.equal(at, tokens.length); return result;
 }
-const entry = (event, fields = {}, service = 'trackmarketingdelivery') => ({ resource: { type: 'cloud_run_revision', labels: { project_id: project, location: 'europe-west2', service_name: service } },
+
+const entry = (event, fields = {}, service = 'trackmarketingdelivery') => ({ resource: { type: 'cloud_run_revision', labels: { project_id: project, location: 'europe-west3', service_name: service } },
   jsonPayload: { message: '[EmailDelivery]', telemetryVersion: 1, source: 'transactional', event, ...fields } });
 const selected = (key, log) => matches(metric(key).filter, log);
 

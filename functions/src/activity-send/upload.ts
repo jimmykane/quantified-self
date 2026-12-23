@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { createHash } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
@@ -163,7 +164,7 @@ export async function stageSendFile(uid: string, batchId: string, rowId: string,
   return { batchId, rowId };
 }
 
-export const uploadActivitySendFile = onRequest({ region: 'europe-west2', cors: ALLOWED_CORS_ORIGINS, memory: '512MiB', timeoutSeconds: 120, concurrency: 1, maxInstances: 10 }, async (request, response) => {
+export const uploadActivitySendFile = onRequest({ region: FUNCTIONS_REGION, cors: ALLOWED_CORS_ORIGINS, memory: '512MiB', timeoutSeconds: 120, concurrency: 1, maxInstances: 10 }, async (request, response) => {
   response.set('Cache-Control', 'no-store');
   const diagnostic: UploadDiagnostic = { stage: 'request_validation' };
   try {

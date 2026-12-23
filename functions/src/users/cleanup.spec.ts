@@ -553,7 +553,7 @@ describe('cleanupUserAccounts', () => {
         expect(ACCOUNT_DELETION_CLEANUP_RUNTIME_OPTIONS.memory).toBe('1GB');
         expect(ACCOUNT_DELETION_CLEANUP_RUNTIME_OPTIONS.secrets.map(secret => secret.name)).toEqual(expectedSecretNames);
         expect(cleanupUserAccountsHandler.__endpoint).toMatchObject({
-            platform: 'gcfv1', region: ['europe-west2'], availableMemoryMb: 1024,
+            platform: 'gcfv1', region: ['europe-west3'], availableMemoryMb: 1024,
             timeoutSeconds: 540,
             eventTrigger: { eventType: 'providers/firebase.auth/eventTypes/user.delete', retry: true },
         });

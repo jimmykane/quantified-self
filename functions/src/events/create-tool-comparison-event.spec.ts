@@ -207,11 +207,6 @@ vi.mock('../reparse/sports-lib-reparse.service', () => ({
   sportsLibVersionToCode: (...args: unknown[]) => hoisted.mockSportsLibVersionToCode(...args),
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: {
-    createToolComparisonEvent: { name: 'createToolComparisonEvent', region: 'europe-west2' },
-  },
-}));
 
 vi.mock('../shared/activity-processing-config', async () => {
   const actual = await vi.importActual<typeof import('../shared/activity-processing-config')>(
@@ -448,7 +443,7 @@ describe('createToolComparisonEvent', () => {
 
   it('registers with activity processing runtime limits', () => {
     expect(hoisted.capturedOnRequestOptions.value).toEqual(expect.objectContaining({
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '4GiB',
       cpu: 2,
       concurrency: 1,

@@ -78,7 +78,7 @@ const gifts = require('./lib/functions/src/admin/handlers/subscription-gifts.han
 exports.previewAdminSubscriptionGift = gifts.previewAdminSubscriptionGift;
 exports.grantAdminSubscriptionGift = gifts.grantAdminSubscriptionGift;
 // Local-only billing and recursive user/customer slice of native Auth cleanup.
-exports.localBillingAuthDeleted = require('firebase-functions/v1').region('europe-west2').auth.user().onDelete(async user => {
+exports.localBillingAuthDeleted = require('firebase-functions/v1').region('europe-west3').auth.user().onDelete(async user => {
   const db=admin.firestore(); await db.doc('userDeletionTombstones/'+user.uid).set({});
   await require('./lib/functions/src/stripe/billing/service').requestBillingDeletion(db,user.uid);
   await db.recursiveDelete(db.doc('users/'+user.uid));
