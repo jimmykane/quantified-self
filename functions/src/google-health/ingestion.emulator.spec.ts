@@ -60,10 +60,12 @@ function tcx(data = '') {
     </Lap></Activity></Activities></TrainingCenterDatabase>`);
 }
 
+const laplessTcx = () => Buffer.from(tcx().toString().replace(/<Lap[\s\S]+?<\/Lap>/, '<Notes>Strength</Notes>'));
+
 const cyclingEnd = '2026-03-01T11:00:00Z';
 
-function cyclingTcx(distance: number) {
-  return Buffer.from(tcx(track.replace('2026-03-01T10:01:00Z', cyclingEnd)).toString()
+function cyclingTcx(distance: number, withSamples = true) {
+  return Buffer.from(tcx(withSamples ? track.replace('2026-03-01T10:01:00Z', cyclingEnd) : '').toString()
     .replace('Sport="Running"', 'Sport="Biking"')
     .replace('<TotalTimeSeconds>60', '<TotalTimeSeconds>3600')
     .replace('<DistanceMeters>100', `<DistanceMeters>${distance}`));
@@ -691,16 +693,21 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect(mock.dispatch).toHaveBeenCalledTimes(1);
   });
 
-  it('retries late samples twice and skips a persistent summary without affecting history', async () => {
+  it('retries late samples twice and saves a persistent timed summary without affecting history', async () => {
     vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
     await discoverGoogleChanges(await notify());
     mock.export.mockResolvedValue(tcx());
     expect(await work(await liveRow())).toBe(QueueResult.RetryIncremented);
     expect(await work(await liveRow())).toBe(QueueResult.RetryIncremented);
+    expect(mock.save).not.toHaveBeenCalled();
     expect(await work(await liveRow())).toBe(QueueResult.Processed);
     const item = await liveRow();
-    expect((await item.ref.get()).get('skippedReason')).toBe('google_summary_only');
-    expect(mock.save).not.toHaveBeenCalled();
+    expect((await item.ref.get()).data()).toMatchObject({ processed: true, resultStatus: 'success' });
+    const [saved] = (await mock.db.collection('users/owner/events').get()).docs;
+    expect(saved.data()).toMatchObject({ privacy: 'private', privateWorkout: true });
+    expect((await saved.ref.collection('metaData').doc(service).get()).get('samples')).toEqual({});
+    expect(mock.save).toHaveBeenCalledExactlyOnceWith(tcx(), expect.anything());
+    expect((await mock.db.collection(CONNECTION_HISTORY_COLLECTION).get()).empty).toBe(true);
   }, 30000);
 
   it('stops the live worker on rollback or a credential replacement during export', async () => {
@@ -742,7 +749,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect(rows.size).toBe(2);
 
     expect(mock.dispatch).toHaveBeenCalledTimes(2);
-    mock.export.mockResolvedValue(tcx());
+    mock.export.mockResolvedValue(laplessTcx());
 
     for (const [serviceName, queueItemId, , , options] of mock.dispatch.mock.calls) {
       const data = { serviceName, queueItemId, queueRevision: options.queueRevision, dispatchRecoveryGeneration: 0 };
@@ -876,6 +883,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
 
   it.each([
     { scenario: 'exact copy', hasFit: true, distance: 100 },
+    { scenario: 'summary-only copy', hasFit: true, distance: 100 },
     { scenario: 'Google deletion of an exact copy', hasFit: true, distance: 100 },
     { scenario: 'different distance', hasFit: true, distance: 101 },
     { scenario: 'new recording', hasFit: false, distance: 100 },
@@ -904,7 +912,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
 
     const before = await Promise.all([eventRef.get(), activities.get(), provenanceRef.get(), trainingLoadRef.get()]);
 
-    const bytes = cyclingTcx(distance);
+    const bytes = cyclingTcx(distance, scenario !== 'summary-only copy');
     listGravelWorkout();
     mock.export.mockResolvedValue(bytes);
 
@@ -965,10 +973,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     }
   }, 30000);
 
-  it.each(['exact copy', 'different distance', 'mismatched retained bytes', 'missing retained file', 'ambiguous retained source'] as const)(
+  it.each(['exact copy', 'different distance', 'mismatched retained bytes', 'missing retained file', 'ambiguous retained source', 'summary-only retained'] as const)(
     'preserves the retained Google workout and edits for a linked Wahoo FIT with %s', async scenario => {
       listGravelWorkout();
-      const original = cyclingTcx(100);
+      const original = cyclingTcx(100, scenario !== 'summary-only retained');
       mock.export.mockResolvedValue(original);
       expect(await work(await discover())).toBe(QueueResult.Processed);
 
@@ -1166,9 +1174,57 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect(metadata.get('samples')).toEqual({ 'Heart Rate': 2 });
   }, 15000);
 
-  it('acknowledges summary-only exports without writing a recording', async () => {
+  it('saves a summary-only history workout and preserves it through reparse, detailed upgrade and downgrade', async () => {
     const item = await discover();
-    mock.export.mockResolvedValue(tcx());
+
+    const bytes = tcx(`<Track><Trackpoint><Time>${start}</Time></Trackpoint>
+      <Trackpoint><Time>2026-03-01T10:01:00Z</Time></Trackpoint></Track>`);
+
+    mock.export.mockResolvedValue(bytes);
+    expect(await work(item)).toBe(QueueResult.Processed);
+    expect((await item.ref.get()).data()).toMatchObject({ processed: true, resultStatus: 'success' });
+    const [saved] = (await mock.db.collection('users/owner/events').get()).docs;
+    const [activity] = (await mock.db.collection('users/owner/activities').get()).docs;
+    const metadata = saved.ref.collection('metaData').doc(service);
+    expect(saved.data()).toMatchObject({ privateWorkout: true, privacy: 'private', originalFile: { googleHealthExerciseType: 'RUNNING' } });
+    expect(activity.data()).toMatchObject({ privateWorkout: true, type: 'Running', stats: { Duration: 60, Distance: 100 } });
+    expect(activity.data()).not.toHaveProperty('streams');
+    expect(saved.data()).not.toHaveProperty('activities');
+    expect((await metadata.get()).get('samples')).toEqual({});
+    expect(mock.save).toHaveBeenCalledExactlyOnceWith(bytes, expect.anything());
+    await saved.ref.update({ name: 'Owner edit' });
+    mock.download.mockResolvedValue([bytes]);
+    expect(await reparseEventFromOriginalFiles('owner', saved.id, { mode: 'reimport' })).toMatchObject({
+      status: 'completed', staleActivitiesDeleted: 0, parsedActivitiesCount: 1,
+    });
+    expect((await activity.ref.get()).exists).toBe(true);
+    expect((await saved.ref.get()).get('name')).toBe('Owner edit');
+
+    // The usual live notification upgrades a completed history import with the same provider identity.
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
+    await discoverGoogleChanges(await notify());
+    mock.export.mockResolvedValue(tcx(track));
+    expect(await work(await liveRow())).toBe(QueueResult.Processed);
+    expect((await metadata.get()).get('samples')).toEqual({ 'Heart Rate': 2 });
+    const upgraded = (await saved.ref.get()).data();
+    expect(upgraded).toMatchObject({ name: 'Owner edit', privateWorkout: true, privacy: 'private' });
+    expect(upgraded?.originalFile.path).not.toBe(saved.get('originalFile.path'));
+    expect((await mock.db.collection('users/owner/activities').get()).docs.map(doc => doc.id)).toEqual([activity.id]);
+
+    // A poorer export may not overwrite the retained detailed recording after retries.
+    await discoverGoogleChanges(await notify());
+    mock.export.mockResolvedValue(bytes);
+    expect(await work(await liveRow())).toBe(QueueResult.RetryIncremented);
+    expect(await work(await liveRow())).toBe(QueueResult.RetryIncremented);
+    expect(await work(await liveRow())).toBe(QueueResult.MovedToDLQ);
+    expect((await saved.ref.get()).get('originalFile.path')).toBe(upgraded?.originalFile.path);
+    expect((await metadata.get()).get('samples')).toEqual({ 'Heart Rate': 2 });
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+  }, 30000);
+
+  it('acknowledges a dated lapless export without writing a recording', async () => {
+    const item = await discover();
+    mock.export.mockResolvedValue(laplessTcx());
     expect(await work(item)).toBe(QueueResult.Processed);
     expect((await item.ref.get()).data()?.skippedReason).toBe('google_summary_only');
     expect((await mock.db.collection('users/owner/events').get()).empty).toBe(true);

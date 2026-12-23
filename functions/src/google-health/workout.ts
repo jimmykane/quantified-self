@@ -1,16 +1,47 @@
 import { createParsingOptions } from '../../../shared/parsing-options';
-import { ActivityTypes, ActivityTypesHelper, EventImporterTCX } from '@sports-alliance/sports-lib';
+import { ActivityTypes, ActivityTypesHelper, EventImporterTCX, type EventInterface } from '@sports-alliance/sports-lib';
+import { z } from 'zod';
 import { prepareGoogleHealthTcx } from '../../../shared/tcx-import';
 import { XmlDOMParser } from '../shared/xml-parser';
 import { GoogleHealthError } from './client';
 
 const channels = ['Altitude', 'Heart Rate', 'Cadence', 'Power', 'Speed', 'Distance'] as const;
+const sourceTime = z.iso.datetime({ offset: true });
 
 export class InvalidGoogleRecording extends Error {
   constructor() { super('Invalid Google Health recording.'); }
 }
 
-/** Count usable retained samples. A lap summary or elapsed time alone is not a recording. */
+function hasTimedSummary(document: Document, event: EventInterface): boolean {
+  // Sports Lib may recover a lap start from a timed point, or fall back to the epoch when neither exists.
+  // Only accept summary bounds backed by the source, without inventing timestamps or sensor readings.
+  const sourceTimes = [
+    ...Array.from(document.getElementsByTagNameNS('*', 'Lap'), lap => lap.getAttribute('StartTime')),
+    ...Array.from(document.getElementsByTagNameNS('*', 'Trackpoint'), point =>
+      point.getElementsByTagNameNS('*', 'Time').item(0)?.textContent),
+  ];
+
+  const starts = new Set<number>();
+
+  for (const time of sourceTimes) {
+    const parsed = sourceTime.safeParse(time);
+
+    if (parsed.success) starts.add(Date.parse(parsed.data));
+  }
+
+  const activities = event.getActivities();
+
+  return activities.length > 0 && activities.every(activity => {
+    const start = +activity.startDate;
+    const end = +activity.endDate;
+    const duration = activity.getDuration()?.getValue() ?? NaN;
+
+    return Number.isFinite(start) && starts.has(start) && Number.isFinite(end) && end > start
+      && Number.isFinite(duration) && duration > 0;
+  });
+}
+
+/** Count usable retained samples and accept valid timed summaries with an empty sample map. */
 export async function parseGoogleRecording(bytes: Buffer, exerciseType?: string) {
   let document: Document;
   let originalTcxSport: ActivityTypes | undefined;
@@ -72,20 +103,32 @@ export async function parseGoogleRecording(bytes: Buffer, exerciseType?: string)
     }
   }
 
-  return Object.keys(samples).length ? { bytes, event, samples, originalTcxSport } : null;
+  if (!Object.keys(samples).length && !hasTimedSummary(document, event)) return null;
+
+  return { bytes, event, samples, originalTcxSport };
 }
 
 export async function downloadGoogleRecording(hasGps: boolean | undefined, download: (partial: boolean) => Promise<Buffer>, exerciseType?: string) {
+  let standard: Awaited<ReturnType<typeof parseGoogleRecording>> = null;
   // For known non-GPS workouts ask Google to include samples without positions on the first request.
   if (hasGps !== false) {
     try {
-      const recording = await parseGoogleRecording(await download(false), exerciseType);
+      standard = await parseGoogleRecording(await download(false), exerciseType);
 
-      if (recording) return recording;
+      if (standard && Object.keys(standard.samples).length) return standard;
     } catch (error) {
       if (!(error instanceof GoogleHealthError) || error.code !== 'unavailable') throw error;
     }
   }
 
-  return parseGoogleRecording(await download(true), exerciseType);
+  try {
+    const partial = await parseGoogleRecording(await download(true), exerciseType);
+
+    if (partial && Object.keys(partial.samples).length) return partial;
+
+    return standard ?? partial;
+  } catch (error) {
+    if (standard && error instanceof GoogleHealthError && error.code === 'unavailable') return standard;
+    throw error;
+  }
 }

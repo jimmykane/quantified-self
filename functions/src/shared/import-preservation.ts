@@ -61,7 +61,8 @@ async function isRetainedGoogleCopy(prefix: string, original: ReturnType<typeof 
   try {
     const recording = await parseGoogleRecording(bytes, original.googleHealthExerciseType);
 
-    if (!recording || !recording.originalTcxSport || recording.originalTcxSport === ActivityTypes.unknown
+    // A summary alone cannot establish that a later detailed FIT is already retained.
+    if (!recording || !Object.keys(recording.samples).length || !recording.originalTcxSport || recording.originalTcxSport === ActivityTypes.unknown
       || recording.originalTcxSport !== incoming.type
       || recording.event.getActivities().length !== 1) return false;
 

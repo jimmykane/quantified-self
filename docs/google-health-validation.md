@@ -29,19 +29,22 @@ An existing connection does not start a history import by itself. Automatic impo
    and the scheduled recovery scan use `googleHealthAPIWorkoutQueue` and the existing `processWorkoutTask` queue.
 3. The worker claims a revision and refreshes through the shared token coordinator. It requests partial TCX for known
    non-GPS exercises. Otherwise it requests standard media and tries partial media if the standard export is unavailable
-   or contains no usable samples. A permission error never triggers a less restricted request.
-4. The retained recording must have at least one usable position, altitude, heart rate, cadence, power, speed or distance
-   sample. GPS requires both coordinates on the same timed TCX position. Ignore incomplete pairs before
-   rounding timestamps to seconds so staggered coordinates cannot produce a false position or distance.
-   A summary or a single dated activity without laps or samples is skipped and reported. Malformed or mixed
-   lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish the recording device.
+   or contains no usable samples. Prefer a sampled export. A valid standard summary remains a fallback when partial
+   media is unavailable or has no additional samples. A permission error never triggers a less restricted request.
+4. A valid timed TCX summary can be imported without sampled position, altitude, heart rate, cadence, power, speed or
+   distance. Preserve the supplied totals and empty sample counts. GPS requires both coordinates on the same timed
+   TCX position. Ignore incomplete pairs before rounding timestamps to seconds so staggered coordinates cannot produce
+   a false position or distance. A dated activity without usable samples or a timed lap summary is skipped and reported.
+   Malformed or mixed lapless files fail as a unit. A sanitized platform identifies an import path. It cannot establish
+   the recording device.
 5. The ordinary event writer stages the retained bytes, sanitizes the documents and promotes the original under
    `users/{uid}/private-workouts/{eventID}/sources/{digest}/original.tcx`. Owner hydration bypasses the persistent byte cache.
    The private event and its Google identity commit together before the activity writes start. A rejected
    parent cannot leave unmatched private activities. A retry can finish an interrupted upload.
    Sharing, merging and MCP chart or sample access to the original are blocked. Existing event edits survive a verified
-   reimport. A replacement with fewer samples in a retained channel is rejected. Exact, proven cross-provider copies are
-   skipped. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
+   reimport. A later Google export can add samples to the same summary workout. A replacement with fewer samples in
+   a retained channel is rejected. Exact, proven cross-provider copies are skipped. A detailed FIT arriving after a
+   retained Google summary requires identity review. A second Google ID in the same QS start-time bucket stops for review, even when both were listed by
    Google. Distinct exercise IDs at different start times can still produce separate workouts.
 
 ### Sport classification
@@ -102,7 +105,7 @@ connection-time imports. Neither linking an account nor deploying code registers
    discovery retries while other workouts proceed. A later update can refetch a completed activity. Replayed
    deliveries may cost extra reads, queue updates and exports. They do not consume history progress or cooldown.
    Live summary-only recordings use the first two ordinary retries to allow time for samples to arrive,
-   then skip. There is no automatic forwarding.
+   then save a valid timed summary or skip an export with insufficient timing. There is no automatic forwarding.
 5. The private event write also stores the event ID under `googleExerciseImports/{workoutKey}` on the same token root.
    For a verified cross-provider duplicate, store the link to the retained event and leave its data untouched.
    This adds one small Firestore write per saved Google event or verified duplicate, including history. It lets

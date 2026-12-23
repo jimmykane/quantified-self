@@ -36,7 +36,7 @@ describe('Google Health media', () => {
     const partial = tcx(track);
     const download = vi.fn().mockResolvedValueOnce(standard).mockResolvedValueOnce(partial);
 
-    expect(await parseGoogleRecording(standard)).toBeNull();
+    expect(await parseGoogleRecording(standard)).toMatchObject({ samples: {} });
     const recording = await downloadGoogleRecording(true, download);
     expect(download.mock.calls).toEqual([[false], [true]]);
     expect(recording?.bytes).toBe(partial);
@@ -62,11 +62,13 @@ describe('Google Health media', () => {
     expect(download).toHaveBeenCalledExactlyOnceWith(false);
   });
 
-  it('skips the workout if neither variant contains a usable position or another sensor sample', async () => {
-    const download = vi.fn().mockResolvedValueOnce(tcx(`<Track>${position(start, latitude)}</Track>`))
+  it('retains the standard summary when neither variant contains usable sensor samples', async () => {
+    const standard = tcx(`<Track>${position(start, latitude)}</Track>`);
+
+    const download = vi.fn().mockResolvedValueOnce(standard)
       .mockResolvedValueOnce(tcx(`<Track>${position(start, longitude)}</Track>`));
 
-    expect(await downloadGoogleRecording(undefined, download)).toBeNull();
+    expect(await downloadGoogleRecording(undefined, download)).toMatchObject({ bytes: standard, samples: {} });
     expect(download.mock.calls).toEqual([[false], [true]]);
   });
 
@@ -77,10 +79,62 @@ describe('Google Health media', () => {
     expect(result?.event.getActivities()[0].type).toBe('Running');
     expect(result?.samples['Heart Rate']).toBeGreaterThan(0);
   });
-  it('skips summary-only exports even when there are laps and totals', async () => {
-    const download = vi.fn().mockResolvedValue(tcx());
-    expect(await downloadGoogleRecording(undefined, download)).toBeNull();
+  it.each(['', `<Track><Trackpoint><Time>${start}</Time></Trackpoint>
+    <Trackpoint><Time>2026-03-01T10:01:00Z</Time></Trackpoint></Track>`])('retains timed lap summaries with no samples', async data => {
+    const bytes = tcx(data);
+    const download = vi.fn().mockResolvedValue(bytes);
+    const recording = await downloadGoogleRecording(undefined, download);
+    expect(recording).toMatchObject({ bytes, samples: {} });
     expect(download.mock.calls).toEqual([[false], [true]]);
+    const activity = recording!.event.getFirstActivity();
+    expect(activity.getDuration()?.getValue()).toBe(60);
+    expect(activity.getDistance()?.getValue()).toBe(100);
+    expect(activity.getStat('Energy')?.getValue()).toBe(7);
+    expect(activity.getAllStreams()).toHaveLength(0);
+  });
+
+  it('accepts a known non-GPS summary with zero distance and keeps its verified sport', async () => {
+    const bytes = Buffer.from(tcx().toString().replace('Sport="Running"', 'Sport="Other"')
+      .replace('<DistanceMeters>100', '<DistanceMeters>0'));
+
+    const download = vi.fn().mockResolvedValue(bytes);
+    const recording = await downloadGoogleRecording(false, download, 'WALKING');
+    expect(recording).toMatchObject({ bytes, samples: {} });
+    expect(recording?.event.getFirstActivity().type).toBe('Walking');
+    expect(recording?.event.getFirstActivity().getDuration()?.getValue()).toBe(60);
+    expect(recording?.event.getFirstActivity().getDistance()?.getValue()).toBe(0);
+    expect(download).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('uses the partial summary when the standard export only has a dated activity', async () => {
+    const lapless = Buffer.from(tcx().toString().replace(/<Lap[\s\S]+?<\/Lap>/, '<Notes>Strength</Notes>'));
+    const summary = tcx();
+    const download = vi.fn().mockResolvedValueOnce(lapless).mockResolvedValueOnce(summary);
+    expect(await downloadGoogleRecording(true, download)).toMatchObject({ bytes: summary, samples: {} });
+    expect(download.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('keeps a valid standard summary if partial data is unavailable, but propagates permission failures', async () => {
+    const summary = tcx();
+    const download = vi.fn().mockResolvedValueOnce(summary).mockRejectedValueOnce(new GoogleHealthError('unavailable'));
+    expect(await downloadGoogleRecording(true, download)).toMatchObject({ bytes: summary, samples: {} });
+    const denied = vi.fn().mockResolvedValueOnce(summary).mockRejectedValueOnce(new GoogleHealthError('forbidden'));
+    await expect(downloadGoogleRecording(true, denied)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it.each([
+    ['missing lap time', (bytes: string) => bytes.replace(` StartTime="${start}"`, '')],
+    ['invalid calendar date', (bytes: string) => bytes.replaceAll(start, '2026-02-31T10:00:00Z')],
+    ['ambiguous local lap time', (bytes: string) => bytes.replaceAll(start, '2026-03-01T10:00:00')],
+    ['zero duration', (bytes: string) => bytes.replace('<TotalTimeSeconds>60', '<TotalTimeSeconds>0')],
+  ] as const)('does not save a summary with %s', async (_label, modify) => {
+    const result = await parseGoogleRecording(Buffer.from(modify(tcx().toString())));
+    expect(result).toBeNull();
+  });
+
+  it('rejects a malformed summary with negative duration', async () => {
+    const bytes = Buffer.from(tcx().toString().replace('<TotalTimeSeconds>60', '<TotalTimeSeconds>-60'));
+    await expect(parseGoogleRecording(bytes)).rejects.toBeInstanceOf(InvalidGoogleRecording);
   });
   it('recovers detail from partialData and never retries a permission failure as a partial export', async () => {
     const download = vi.fn().mockResolvedValueOnce(tcx()).mockResolvedValueOnce(tcx(track));
