@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as logger from 'firebase-functions/logger';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { DERIVED_METRIC_KINDS } from '../../../shared/derived-metrics';
+import { DERIVED_FORM_PAYLOAD_VERSION, DERIVED_METRIC_KINDS, DERIVED_METRIC_SCHEMA_VERSION } from '../../../shared/derived-metrics';
+import { isMcpTrainingMetricPayloadReadable } from '../mcp/data.service';
 
 const mocks = vi.hoisted(() => ({
     firestore: vi.fn(),
@@ -34,6 +35,7 @@ describe('ensureDerivedMetrics rejection diagnostics', () => {
         vi.stubEnv('FUNCTIONS_EMULATOR', 'false');
         mocks.get.mockReset().mockResolvedValue({ data: () => ({}), docs: [] });
         mocks.markDirty.mockReset().mockResolvedValue(response);
+        vi.mocked(isMcpTrainingMetricPayloadReadable).mockReset().mockReturnValue(false);
         const ref: Record<string, unknown> = { get: mocks.get };
         for (const method of ['doc', 'collection', 'orderBy', 'limit', 'select']) {
             ref[method] = vi.fn(() => ref);
@@ -76,6 +78,55 @@ describe('ensureDerivedMetrics rejection diagnostics', () => {
         expect(mocks.markDirty).toHaveBeenCalledExactlyOnceWith('synthetic-private-owner', [DERIVED_METRIC_KINDS.FormNow], { background: true });
         expect(logger.warn).not.toHaveBeenCalled();
         expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])('uses a persisted Form build timestamp for overlapping requests (valid timestamp: %s)', async (validTimestamp) => {
+        const nowMs = Date.now();
+        const builtAtMs = nowMs - 60_000;
+        const previousDayMs = Math.floor(builtAtMs / 86_400_000) * 86_400_000 - 86_400_000;
+        const metricsPath = 'users/synthetic-private-owner/derivedMetrics';
+
+        const currentSnapshot = {
+            status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
+            builtFromEventMutationVersion: 10, updatedAtMs: builtAtMs,
+        };
+
+        const docsByPath = new Map(Object.entries({
+            [`${metricsPath}/coordinator`]: {
+                status: 'processing', generation: 1, eventMutationVersion: 10, completedAtMs: null,
+                startedAtMs: nowMs - 1_000, updatedAtMs: nowMs - 1_000,
+                dirtyMetricKinds: [], processingMetricKinds: [DERIVED_METRIC_KINDS.FormNow],
+            },
+            [`${metricsPath}/form`]: {
+                ...currentSnapshot, updatedAtMs: validTimestamp ? builtAtMs : String(builtAtMs), sourceEventCount: 1,
+                payload: {
+                    payloadVersion: DERIVED_FORM_PAYLOAD_VERSION, dayBoundary: 'UTC', excludesMergedEvents: true,
+                    rangeStartDayMs: previousDayMs, rangeEndDayMs: previousDayMs,
+                    dailyLoads: [{ dayMs: previousDayMs, load: 42, activityCount: 1 }],
+                },
+            },
+            [`${metricsPath}/form_now`]: { ...currentSnapshot, status: 'building' },
+        }));
+
+        const eventsQuery = {
+            orderBy: vi.fn(() => eventsQuery), limit: vi.fn(() => eventsQuery), select: vi.fn(() => eventsQuery),
+            get: vi.fn().mockResolvedValue({ docs: [{ updateTime: { toMillis: () => builtAtMs - 1_000 } }] }),
+        };
+
+        mocks.firestore.mockReturnValue({
+            doc: vi.fn((path: string) => ({ get: vi.fn().mockResolvedValue({ data: () => docsByPath.get(path) }) })),
+            collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => eventsQuery) })) })),
+        });
+        vi.mocked(isMcpTrainingMetricPayloadReadable).mockReturnValue(true);
+        const metricKinds = [DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.FormNow];
+        const result = await invoke({ ...request(), data: { metricKinds } });
+
+        if (validTimestamp) {
+            expect(result).toEqual({ accepted: true, queued: false, generation: 1, metricKinds });
+            expect(mocks.markDirty).not.toHaveBeenCalled();
+        } else {
+            expect(mocks.markDirty).toHaveBeenCalledExactlyOnceWith('synthetic-private-owner', [DERIVED_METRIC_KINDS.Form], { background: true });
+        }
     });
 
     it('preserves the local emulator App Check bypass', async () => {
