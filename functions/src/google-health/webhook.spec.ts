@@ -7,6 +7,7 @@ import { verifyGoogleSignature } from './webhook-signature';
 vi.unmock('../request-helper');
 
 const subscription = 'auto-123-qs-WEBHOOK_DATA_TYPE_EXERCISE';
+const revocationSubscription = 'auto-123-qs-revocation-WEBHOOK_DATA_TYPE_USER_REVOKED_ACCESS';
 const auth = 'test-only';
 const enabled: { GOOGLE_HEALTH_IMPORT_ENABLED: boolean; GOOGLE_HEALTH_WEBHOOK_ENABLED: boolean } = rollout;
 
@@ -50,7 +51,7 @@ describe('Google Health webhook', () => {
 
   const post = (body: { type: string } | unknown[], authorization = auth, signature = '') => receiveGoogleWebhook({
     method: 'POST', rawBody: Buffer.from(JSON.stringify(body)), authorization, signature,
-  }, () => ({ authorization: auth, subscription }), accept);
+  }, () => ({ authorization: auth, subscription, revocationSubscription }), accept);
 
   it('does no work while disabled and requires the exact authorization for both challenges', async () => {
     const challenge = { type: 'verification' };
@@ -181,5 +182,24 @@ describe('Google Health webhook', () => {
     expect(await signed(Array(100).fill({ data }))).toBe(400);
     expect(await signed([])).toBe(400);
     expect(await signed(Array(99).fill({ data }))).toBe(204);
+  });
+
+  it('accepts only signed system revocations on the configured subscription without requiring exercise fields', async () => {
+    enable();
+
+    const revoke = { version: '1', healthUserId: 'owner1', dataType: 'user-revoked-access', clientProvidedSubscriptionName: revocationSubscription };
+
+    const batch = [{ data: revoke }, { data: revoke }, { data },
+      { data: { ...revoke, healthUserId: 'owner2', clientProvidedSubscriptionName: subscription } },
+      { data: { ...revoke, healthUserId: 'owner3', dataType: 'user-deleted' } },
+      { data: { ...revoke, healthUserId: 'owner4', version: '2' } }];
+
+    const keys = signer(7284);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ key: [keys.key] })));
+    const signature = keys.signature(Buffer.from(JSON.stringify(batch)));
+
+    expect(await post(batch, 'wrong', signature)).toBe(401);
+    expect(await post(batch, auth, signature)).toBe(204);
+    expect(accept).toHaveBeenCalledExactlyOnceWith('owner1', { revoked: true, windows: [{ start: early, end: middle }], removed: [] });
   });
 });

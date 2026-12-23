@@ -2,6 +2,8 @@
 
 [Google Health account linking and private workout history](google-health-validation.md) use the shared web OAuth, disconnect, Connection History and workout task flows. Web OAuth, import and [exercise webhook](google-health-validation.md#exercise-notifications) flags are off by default. Keep the provider out of sync destinations, onboarding, automatic forwarding and public feature claims until each capability has been reviewed and verified.
 
+Google Health [provider-side revocation](google-health-validation.md#revoking-google-health-access) reuses the authenticated ingress, shared generation-fenced OAuth refresh and terminal-auth lifecycle. Current grants survive delayed notifications; a confirmed invalid grant removes its credential and requires reconnect without deleting retained workouts. Revocation checks are independent of Pro access. The existing `google_health` discovery-exhaustion alert covers failed checks, and shared opaque token-refresh logs provide lifecycle diagnostics. There is no new monitoring resource. System-event delivery remains a development pilot acceptance check.
+
 Health Sources distinguishes automatic retries from exhausted failures for Garmin, Suunto and COROS; Wahoo remains unsupported for Health. This is status bookkeeping on the existing retry lifecycle. See [Health sync state](unified-health-data.md#sync-state) for the flag, compatibility and transaction contract.
 
 This document is the durable implementation guide for adding or materially changing a connected provider such as Garmin, Suunto, COROS, or Wahoo. It describes the repository-wide contract rather than any one partner API.

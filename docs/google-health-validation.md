@@ -83,6 +83,9 @@ connection-time imports. Neither linking an account nor deploying code registers
    There is no per-user subscription step. Limit the OAuth audience
    before enabling it. Set the complete Authorization header secret only on `googleHealthAPIWebhook` and set
    `GOOGLE_HEALTH_WEBHOOK_SUBSCRIPTION` to the exact `auto-<project-number>-<subscriber-id>-WEBHOOK_DATA_TYPE_EXERCISE` name.
+   For provider-side revocations, a separate automatic `user-revoked-access` subscriber can use the same receiver
+   and Authorization secret. Set `GOOGLE_HEALTH_WEBHOOK_REVOCATION_SUBSCRIPTION` to its exact
+   `auto-<project-number>-<subscriber-id>-WEBHOOK_DATA_TYPE_USER_REVOKED_ACCESS` name after approval.
    The receiver answers the authenticated verification POST with 200 and the unauthenticated one with 401.
 2. For [notifications](https://developers.google.com/health/notifications), check the header and verify the signature
    over the original request bytes with Node crypto. Cache Google's enabled P-256 keys for one hour and refresh on an
@@ -149,6 +152,28 @@ distinguishes exercise changes from revoking a grant or deleting an account.
   authorizes deleting a recording. Before rollout, check for pre-link imports, verify the existing cleanup
   trigger and explain deletion in the connection disclosure. Check `delete_unresolved`, exhausted jobs and
   cleanup failures separately. A webhook acknowledgement only confirms admission or an intentional skip.
+
+#### Revoking Google Health access
+
+Google lists `user-revoked-access` as a system notification type. The exercise `DELETE` contract does not cover
+grant revocation. The public notification reference does not show a concrete system-event payload, so confirm
+subscriber acceptance and actual delivery in the development pilot before relying on it in production.
+
+- An authenticated, signed, version-1 revocation notification from the configured revocation subscription queues
+  a credential check on the existing private ingress collection. It uses the same unambiguous owner lookup and
+  connection/credential generations as exercise, without requiring Pro access or reading workout data.
+- The worker uses the shared OAuth refresh coordinator to confirm the current grant. A delayed or replayed
+  notification may refer to a superseded grant. Refresh success preserves the connection. A confirmed
+  `invalid_grant` uses the existing terminal-auth lifecycle to remove that credential and show Reconnect in QS.
+  A client-authentication error or temporary provider failure stays retryable; it cannot invalidate a user's grant.
+- Existing recordings, private TCX files and import links are retained. The deleted credential and changed
+  connection state prevent old work from refreshing credentials, downloading files or saving activities. Reconnect
+  establishes a new generation. An account deletion event has a distinct contract and is not handled by this path.
+- Admission and processing reuse the existing ingress TTL, bounded discovery retries, refresh leases and monitoring.
+  A system notification requires at most one OAuth refresh per processing attempt; duplicate deliveries can cause
+  additional checks while the same grant is active. No Health data request or new queue is needed. A confirmed
+  disconnect is an expected lifecycle outcome. Failed verification is covered by the existing discovery-exhausted
+  alert and shared opaque token-refresh diagnostics. Direct history/import refresh continues to provide a fallback if delivery is missed.
 
 #### Rollout and rollback
 
