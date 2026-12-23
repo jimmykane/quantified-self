@@ -11,6 +11,14 @@ const demoProject = 'demo-webhook-hosting';
 const origin = 'http://127.0.0.1:15600';
 const { hosting } = JSON.parse(readFileSync(join(root, 'firebase.webhooks.json'), 'utf8'));
 const routes = hosting.rewrites;
+const demoGarminCredential = 'a'.repeat(64);
+
+const garminFunctions = new Set([
+  'insertGarminAPIActivityFileToQueue',
+  'receiveGarminAPIHealthData',
+  'deauthorizeGarminAPIUsers',
+  'receiveGarminAPIUserPermissions',
+]);
 
 async function verifyForwarding() {
   assert.equal(process.env.GCLOUD_PROJECT, demoProject);
@@ -26,9 +34,10 @@ async function verifyForwarding() {
   };
 
   for (const { source, function: { functionId } } of routes) {
-    const response = await fetch(`${origin}${source}?marker=demo`, { method: 'POST', headers, body, redirect: 'manual' });
-    assert.equal(response.status, 202, source);
-    assert.equal(response.headers.get('cache-control'), 'no-store', source);
+    const path = garminFunctions.has(functionId) ? `/${functionId}/${demoGarminCredential}/API` : source;
+    const response = await fetch(`${origin}${path}?marker=demo`, { method: 'POST', headers, body, redirect: 'manual' });
+    assert.equal(response.status, 202, functionId);
+    assert.equal(response.headers.get('cache-control'), 'no-store', functionId);
     assert.deepEqual(await response.json(), {
       functionId,
       method: 'POST',
@@ -38,7 +47,14 @@ async function verifyForwarding() {
       client: headers.Client,
       secret: headers.Secret,
       signature: headers['X-HMAC-SHA256-Signature'],
-    }, source);
+    }, functionId);
+
+    if (garminFunctions.has(functionId)) {
+      const wrongCredentialPath = `/${functionId}/${'b'.repeat(64)}/API`;
+      const rejected = await fetch(`${origin}${wrongCredentialPath}`, { method: 'POST', headers, body, redirect: 'manual' });
+      assert.equal(rejected.status, 403, functionId);
+      assert.equal(await rejected.text(), 'Forbidden');
+    }
   }
 
   const coros = await fetch(`${origin}/coros/workouts?marker=health`, { redirect: 'manual' });
@@ -54,12 +70,12 @@ async function verifyForwarding() {
     assert.equal((await response.json()).functionId, 'insertCOROSAPIWorkoutDataToQueue');
   }
 
-  for (const path of ['/', '/mcp', '/google-health/activities', '/garmin/activities/extra']) {
+  for (const path of ['/', '/mcp', '/google-health/activities', '/garmin/activities', ...[...garminFunctions].map(name => `/${name}`)]) {
     const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
     assert.equal(response.status, 404, path);
   }
 
-  console.log(`Verified ${routes.length} rewrites, raw request bytes, authentication headers, query parameters, GET/POST responses and 404s through demo Hosting.`);
+  console.log(`Verified ${routes.length} rewrites, real Garmin callback authentication, raw request bytes, headers, query parameters, GET/POST responses and 404s through demo Hosting.`);
 }
 
 function runDemo() {
@@ -90,11 +106,16 @@ function runDemo() {
       name: demoProject, private: true, engines: { node: '22' }, main: 'index.cjs',
       dependencies: { 'firebase-functions': functionsVersion, 'firebase-admin': adminVersion },
     }));
-    // These functions register only the configured routes and echo synthetic values. They have no provider or data access.
+    // These functions use the real Garmin guard and echo only synthetic values after it accepts the request.
+    // They never access provider APIs or application data.
     writeFileSync(join(fixtureFunctions, 'index.cjs'), `
 const functions = require('firebase-functions/v1');
+process.env.GARMINAPI_WEBHOOK_SECRET = ${JSON.stringify(demoGarminCredential)};
+const { authenticateGarminWebhook } = require(${JSON.stringify(join(root, 'functions/lib/functions/src/garmin/webhook-auth.js'))});
+const garminFunctions = new Set(${JSON.stringify([...garminFunctions])});
 for (const { function: { functionId, region } } of ${JSON.stringify(routes)}) {
   exports[functionId] = functions.region(region).https.onRequest((req, res) => {
+    if (garminFunctions.has(functionId) && !authenticateGarminWebhook(req, res, functionId)) return;
     const status = ['401', '503'].includes(req.query.status) ? Number(req.query.status) : 202;
     res.status(status).json({ functionId, method: req.method, marker: req.query.marker,
       body: req.rawBody?.toString('base64'), authorization: req.get('Authorization'),
@@ -112,6 +133,16 @@ for (const { function: { functionId, region } } of ${JSON.stringify(routes)}) {
       GCLOUD_PROJECT: demoProject,
       GOOGLE_CLOUD_PROJECT: demoProject,
     };
+
+    const build = spawnSync('npm', ['--prefix', 'functions', 'run', 'build'], { cwd: root, env, stdio: 'inherit' });
+
+    if (build.error) throw build.error;
+
+    if (build.status !== 0) {
+      process.exitCode = build.status ?? 1;
+
+      return;
+    }
 
     const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
 

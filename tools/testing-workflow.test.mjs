@@ -755,11 +755,14 @@ test('provider webhooks have a dedicated manual Hosting target and exact current
   const appConfig = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8'));
   const targets = JSON.parse(readFileSync(resolve(root, '.firebaserc'), 'utf8')).targets['quantified-self-io'].hosting;
 
+  const protectedGarminFunctions = [
+    'insertGarminAPIActivityFileToQueue',
+    'receiveGarminAPIHealthData',
+    'deauthorizeGarminAPIUsers',
+    'receiveGarminAPIUserPermissions',
+  ];
+
   const routes = {
-    '/garmin/activities': 'insertGarminAPIActivityFileToQueue',
-    '/garmin/health': 'receiveGarminAPIHealthData',
-    '/garmin/deregistration': 'receiveGarminAPIDeregistration',
-    '/garmin/permissions': 'receiveGarminAPIUserPermissions',
     '/suunto/workouts': 'insertSuuntoAppActivityToQueue',
     '/suunto/routes': 'insertSuuntoAppRouteToQueue',
     '/suunto/health': 'receiveSuunto247Data',
@@ -775,10 +778,16 @@ test('provider webhooks have a dedicated manual Hosting target and exact current
   assert.ok(![...targets.production, ...targets.beta, ...targets.developers].includes(targets.webhooks[0]));
   assert.deepEqual(readdirSync(resolve(root, config.hosting.public)), ['404.html']);
   assert.equal(config.hosting.redirects, undefined);
-  assert.deepEqual(config.hosting.rewrites, Object.entries(routes).map(([source, functionId]) => ({
-    source,
-    function: { functionId, region: 'europe-west2' },
-  })));
+  assert.deepEqual(config.hosting.rewrites, [
+    ...protectedGarminFunctions.map(functionId => ({
+      regex: `^/${functionId}/[a-f0-9]{64}/API$`,
+      function: { functionId, region: 'europe-west2' },
+    })),
+    ...Object.entries(routes).map(([source, functionId]) => ({
+      source,
+      function: { functionId, region: 'europe-west2' },
+    })),
+  ]);
   assert.deepEqual(config.hosting.headers, [{
     source: '**',
     headers: [
