@@ -174,9 +174,6 @@ The offline bundle adds `qs_import_webhook_failures_v1`, a dashboard chart and a
 the workout queue. The Gen 2 receiver reports `intake_unavailable` for a 503. Discovery reports
 `incomplete_window` after two consistency retries, `discovery_exhausted` after terminal failure or
 `delete_unresolved` when the current event cannot safely be attributed to the deleted Google exercise.
-Provider-side revocation checks also use `discovery_exhausted` if grant verification reaches its retry limit.
-Confirmed revocation and superseded grants are expected lifecycle outcomes. Inspect the existing opaque
-Google Health token-refresh and reconnect-required diagnostics before replaying a failed check.
 During the first ten minutes, retrying an active workout lease does not count as a discovery failure.
 Investigate ambiguous matches without deleting by timestamp. Check `cleanupEventFile` separately for failures
 after a verified event deletion. Successful admission does not prove that the private original was removed. Use the fixed

@@ -83,9 +83,6 @@ connection-time imports. Neither linking an account nor deploying code registers
    There is no per-user subscription step. Limit the OAuth audience
    before enabling it. Set the complete Authorization header secret only on `googleHealthAPIWebhook` and set
    `GOOGLE_HEALTH_WEBHOOK_SUBSCRIPTION` to the exact `auto-<project-number>-<subscriber-id>-WEBHOOK_DATA_TYPE_EXERCISE` name.
-   For provider-side revocations, a separate automatic `user-revoked-access` subscriber can use the same receiver
-   and Authorization secret. Set `GOOGLE_HEALTH_WEBHOOK_REVOCATION_SUBSCRIPTION` to its exact
-   `auto-<project-number>-<subscriber-id>-WEBHOOK_DATA_TYPE_USER_REVOKED_ACCESS` name after approval.
    The receiver answers the authenticated verification POST with 200 and the unauthenticated one with 401.
 2. For [notifications](https://developers.google.com/health/notifications), check the header and verify the signature
    over the original request bytes with Node crypto. Cache Google's enabled P-256 keys for one hour and refresh on an
@@ -155,25 +152,22 @@ distinguishes exercise changes from revoking a grant or deleting an account.
 
 #### Revoking Google Health access
 
-Google lists `user-revoked-access` as a system notification type. The exercise `DELETE` contract does not cover
-grant revocation. The public notification reference does not show a concrete system-event payload, so confirm
-subscriber acceptance and actual delivery in the development pilot before relying on it in production.
+In the development pilot, Google rejected an automatic `user-revoked-access` subscriber with HTTP 400
+`INVALID_DATA_TYPE`. The [notification contract](https://developers.google.com/health/notifications) lists the
+system event vocabulary, but it does not offer a working Health subscription for grant revocation. Keep only the
+exercise subscriber configured. Google's [Health setup guide](https://developers.google.com/health/setup#cross-account_protection_risc_api)
+describes Cross-Account Protection (RISC) for future push-based revocation detection. RISC requires a separate
+signed event transport and identity consent; review that separately before enabling it.
 
-- An authenticated, signed, version-1 revocation notification from the configured revocation subscription queues
-  a credential check on the existing private ingress collection. It uses the same unambiguous owner lookup and
-  connection/credential generations as exercise, without requiring Pro access or reading workout data.
-- The worker uses the shared OAuth refresh coordinator to confirm the current grant. A delayed or replayed
-  notification may refer to a superseded grant. Refresh success preserves the connection. A confirmed
-  `invalid_grant` uses the existing terminal-auth lifecycle to remove that credential and show Reconnect in QS.
-  A client-authentication error or temporary provider failure stays retryable; it cannot invalidate a user's grant.
-- Existing recordings, private TCX files and import links are retained. The deleted credential and changed
-  connection state prevent old work from refreshing credentials, downloading files or saving activities. Reconnect
-  establishes a new generation. An account deletion event has a distinct contract and is not handled by this path.
-- Admission and processing reuse the existing ingress TTL, bounded discovery retries, refresh leases and monitoring.
-  A system notification requires at most one OAuth refresh per processing attempt; duplicate deliveries can cause
-  additional checks while the same grant is active. No Health data request or new queue is needed. A confirmed
-  disconnect is an expected lifecycle outcome. Failed verification is covered by the existing discovery-exhausted
-  alert and shared opaque token-refresh diagnostics. Direct history/import refresh continues to provide a fallback if delivery is missed.
+Until then, QS detects revoked access when the next authorized workout discovery, export or history request
+refreshes the credential. A confirmed `invalid_grant` removes that credential using the existing terminal-auth
+lifecycle and shows Reconnect. A client-authentication error or temporary provider failure stays retryable.
+Stored workouts and private import links remain available. A concurrent reauthorization supersedes the failed
+credential safely, and old work is fenced by its original connection and credential generations.
+
+This handling reuses existing authentication diagnostics and import monitoring. It introduces no polling,
+additional subscriber configuration, quota-consuming Health requests or new monitoring resources. A remote
+revocation may remain displayed as connected until the next provider request; exercise deletion handling is separate.
 
 #### Rollout and rollback
 

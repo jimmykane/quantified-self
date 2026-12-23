@@ -173,17 +173,6 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     return { ...row.data(), ref: row.ref } as GoogleHealthWorkoutQueueItem;
   }
 
-  async function notifyRevocation() {
-    vi.spyOn(importFlags, 'GOOGLE_HEALTH_WEBHOOK_ENABLED', 'get').mockReturnValue(true);
-    await admitGoogleChanges('health-user', { revoked: true, windows: [], removed: [] });
-    const jobs = await ingress().get();
-    expect(jobs.size).toBe(1);
-    expect(jobs.docs[0].get('revoked')).toBe(true);
-    expect(JSON.stringify(jobs.docs[0].data())).not.toContain('health-user');
-
-    return jobs.docs[0].ref;
-  }
-
   async function mockRealRefresh() {
     const token = mock.db.doc(`${GOOGLE_HEALTH_TOKENS}/owner/tokens/${key}`);
     await token.set({ accessToken: 'test-access', refreshToken: 'test-refresh', tokenType: 'Bearer',
@@ -206,18 +195,28 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     return { token, refresh, deauthorize, createToken };
   }
 
-  it('uses the real terminal-auth cleanup on Google revocation and preserves saved workouts', async () => {
+  it('detects an invalid Google grant during exercise discovery and preserves an imported workout', async () => {
     const reconcile = vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });
     await discoverGoogleChanges(await notify());
     const item = await liveRow();
-    const event = mock.db.doc('users/owner/events/retained');
-    await event.set({ name: 'retained workout' });
+    mock.export.mockResolvedValue(tcx(track));
+    expect(await work(item)).toBe(QueueResult.Processed);
+    const event = (await mock.db.collection('users/owner/events').get()).docs[0];
+    const activities = await mock.db.collection('users/owner/activities').get();
+    await event.ref.update({ name: 'retained workout' });
     const identity = googleImportIdentity('owner', item.ref.id);
-    await identity.set({ eventID: event.id });
+    expect((await identity.get()).get('eventID')).toBe(event.id);
+    await discoverGoogleChanges(await notify());
+    const pending = await liveRow();
+    expect(pending.queueRevision).not.toBe(item.queueRevision);
+    expect(pending.processed).toBe(false);
     reconcile.mockClear();
+    mock.list.mockClear();
+    mock.export.mockClear();
+    reconcile.mockRejectedValueOnce(new GoogleHealthError('expired'));
     const { token, refresh, deauthorize } = await mockRealRefresh();
     refresh.mockRejectedValue(Object.assign(new Error('invalid_grant'), { statusCode: 400 }));
-    const job = await notifyRevocation();
+    const job = await notify();
     expect(refresh).not.toHaveBeenCalled();
     await discoverGoogleChanges(job);
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -225,25 +224,30 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect((await mock.db.doc(`${GOOGLE_HEALTH_TOKENS}/owner`).get()).get('activeOAuthCredentialGeneration')).toBeUndefined();
     expect((await identity.get()).get('eventID')).toBe(event.id);
     expect((await mock.db.doc('users/owner/meta/' + service).get()).get('connectionState')).toBe('reconnect_required');
-    expect((await event.get()).get('name')).toBe('retained workout');
+    expect((await event.ref.get()).data()).toMatchObject({ name: 'retained workout', privateWorkout: true, privacy: 'private' });
+    expect((await mock.db.collection('users/owner/activities').get()).docs.map(doc => doc.id)).toEqual(activities.docs.map(doc => doc.id));
     expect(mock.deleteOriginal).not.toHaveBeenCalled();
     expect(deauthorize).not.toHaveBeenCalled();
-    expect(reconcile).not.toHaveBeenCalled();
-    await work(item);
-    expect((await item.ref.get()).get('skippedReason')).toBe('google_live_superseded');
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(mock.list).not.toHaveBeenCalled();
+    await work(pending);
+    expect((await pending.ref.get()).get('skippedReason')).toBe('google_live_superseded');
     expect(mock.export).not.toHaveBeenCalled();
     expect((await ingress().get()).empty).toBe(true);
-    await admitGoogleChanges('health-user', { revoked: true, windows: [], removed: [] });
+    await admitGoogleChanges('health-user', { windows: [window], removed: [] });
     expect((await ingress().get()).empty).toBe(true);
   }, 30000);
 
-  it('verifies a revocation without Pro access and preserves a valid grant through a client authentication failure', async () => {
-    vi.spyOn(admin.auth(), 'getUser').mockImplementation(vi.fn().mockResolvedValue({ customClaims: {} }));
+  it('retries exercise discovery through a client authentication failure without invalidating the user grant', async () => {
+    vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises')
+      .mockRejectedValueOnce(new GoogleHealthError('expired'))
+      .mockRejectedValueOnce(new GoogleHealthError('expired'))
+      .mockResolvedValue({ points: [], nextPageToken: '' });
     const { token, refresh, createToken, deauthorize } = await mockRealRefresh();
     refresh.mockRejectedValueOnce(Object.assign(new Error('invalid_client'), { statusCode: 401 }))
       .mockResolvedValueOnce(createToken({ access_token: 'fresh-access', refresh_token: 'fresh-refresh',
         expires_in: 3600, scope: ACTIVITY_SCOPE + ' ' + LOCATION_SCOPE }));
-    const job = await notifyRevocation();
+    const job = await notify();
     expect(refresh).not.toHaveBeenCalled();
     await expect(discoverGoogleChanges(job)).rejects.toThrow('Retry');
     expect((await job.get()).get('attempts')).toBe(1);
@@ -254,44 +258,39 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect((await job.get()).exists).toBe(false);
     expect((await token.get()).get('accessToken')).toBe('fresh-access');
     expect((await mock.db.doc('users/owner/meta/' + service).get()).get('connectionState')).toBe('connected');
-    expect(mock.list).not.toHaveBeenCalled();
+    expect(mock.list).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves a replacement grant even if the earlier refresh returns invalid_grant after reconnect', async () => {
-    const { token, refresh, deauthorize } = await mockRealRefresh();
-    const job = await notifyRevocation();
-    refresh.mockImplementationOnce(async () => {
-      const batch = mock.db.batch();
-      batch.update(token, { accessToken: 'replacement-access', refreshToken: 'replacement-refresh', tokenCredentialGeneration: 'replacement' });
-      batch.update(mock.db.doc(`${GOOGLE_HEALTH_TOKENS}/owner`), { activeOAuthCredentialGeneration: 'replacement' });
-      batch.update(mock.db.doc('users/owner/meta/' + service), { connectionStateGeneration: 'replacement' });
-      await batch.commit();
-      throw Object.assign(new Error('invalid_grant'), { statusCode: 400 });
-    });
-    await discoverGoogleChanges(job);
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(deauthorize).not.toHaveBeenCalled();
-    expect((await token.get()).get('accessToken')).toBe('replacement-access');
-    expect((await mock.db.doc('users/owner/meta/' + service).get()).get('connectionStateGeneration')).toBe('replacement');
-    expect((await job.get()).exists).toBe(false);
-  }, 30000);
+  it.each(['exercise discovery', 'generation-fenced refresh'] as const)(
+    'preserves a replacement grant during %s if an earlier refresh returns invalid_grant after reconnect', async path => {
+      const { token, refresh, deauthorize } = await mockRealRefresh();
+      refresh.mockImplementationOnce(async () => {
+        const batch = mock.db.batch();
+        batch.update(token, { accessToken: 'replacement-access', refreshToken: 'replacement-refresh', tokenCredentialGeneration: 'replacement' });
+        batch.update(mock.db.doc(`${GOOGLE_HEALTH_TOKENS}/owner`), { activeOAuthCredentialGeneration: 'replacement' });
+        batch.update(mock.db.doc('users/owner/meta/' + service), { connectionStateGeneration: 'replacement' });
+        await batch.commit();
+        throw Object.assign(new Error('invalid_grant'), { statusCode: 400 });
+      });
 
-  it('drops a queued revocation after reconnection and retries a transient verification failure', async () => {
-    const job = await notifyRevocation();
-    vi.mocked(tokens.getTokenData).mockRejectedValueOnce(new Error('temporary provider outage'));
-    await expect(discoverGoogleChanges(job)).rejects.toThrow('Retry');
-    expect((await job.get()).get('attempts')).toBe(1);
-    const token = mock.db.doc(`${GOOGLE_HEALTH_TOKENS}/owner/tokens/${key}`);
-    const batch = mock.db.batch();
-    batch.update(token, { tokenCredentialGeneration: 'replacement' });
-    batch.update(mock.db.doc(`${GOOGLE_HEALTH_TOKENS}/owner`), { activeOAuthCredentialGeneration: 'replacement' });
-    batch.update(mock.db.doc('users/owner/meta/' + service), { connectionStateGeneration: 'replacement' });
-    await batch.commit();
-    await discoverGoogleChanges(job);
-    expect(tokens.getTokenData).toHaveBeenCalledTimes(1);
-    expect((await token.get()).get('tokenCredentialGeneration')).toBe('replacement');
-    expect((await job.get()).exists).toBe(false);
-  });
+      if (path === 'exercise discovery') {
+        vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockRejectedValueOnce(new GoogleHealthError('expired'));
+        const job = await notify();
+        await discoverGoogleChanges(job);
+        expect((await job.get()).exists).toBe(false);
+        expect(mock.list).not.toHaveBeenCalled();
+      } else {
+        const credential = await token.get();
+        await expect(tokens.getTokenData(credential, service, true, {
+          opaqueTelemetry: true, allowSupersededSnapshotRetry: false, expectedActiveOAuthCredentialGeneration: 'current',
+        })).rejects.toMatchObject({ name: 'TokenRefreshSupersededError' });
+      }
+
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(deauthorize).not.toHaveBeenCalled();
+      expect((await token.get()).get('accessToken')).toBe('replacement-access');
+      expect((await mock.db.doc('users/owner/meta/' + service).get()).get('connectionStateGeneration')).toBe('replacement');
+    }, 30000);
 
   it('uses the ordinary revisioned worker and private writer without starting a history run', async () => {
     const reconcile = vi.spyOn(GoogleHealthClient.prototype, 'reconcileExercises').mockResolvedValue({ points: [], nextPageToken: '' });

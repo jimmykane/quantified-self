@@ -4,7 +4,6 @@ import { recordGoogleDiscoveryFailure } from '../queue/import-monitoring';
 import { HistoryLifecycleChangedError } from '../connection-history/execution';
 import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
 import { getExpireAtTimestamp, TTL_CONFIG } from '../shared/ttl-config';
-import { getTokenData } from '../tokens';
 import { GoogleHealthAuthAdapter, googleHealthAccountKey } from './auth/adapter';
 import { GoogleHealthError, type GoogleHealthClient } from './client';
 import { GOOGLE_HEALTH_INGRESS, GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE, googleHealthLiveEnabled } from './constants';
@@ -16,17 +15,11 @@ import { changeWindow, type Changes, type ChangedWindow } from './webhook-reques
 
 const key = z.string().regex(/^[a-f0-9]{64}$/);
 const base = z.object({ account: key, generation: liveGeneration, attempts: z.int().nonnegative() });
-const pending = z.union([base.extend({ revoked: z.literal(true) }), base.extend({ removedKey: key }), base.extend({ window: changeWindow })]);
+const pending = z.union([base.extend({ removedKey: key }), base.extend({ window: changeWindow })]);
 
 /** Reuse the indexed OAuth lookup. A collection-group hit alone is never authority to access a grant. */
 export async function admitGoogleChanges(healthUserId: string, changes: Changes) {
   if (!googleHealthLiveEnabled()) return;
-
-  // Revocation is independent of the workout entitlement and must survive a Pro downgrade.
-  if (changes.revoked) await admitBatch(healthUserId, [], [], true);
-
-  if (!changes.windows.length && !changes.removed.length) return;
-
   // A single signed message may carry several disjoint intervals per exercise.
   // At most 300 windows plus 99 deletion markers and 99 cleanup jobs in the first transaction.
 
@@ -35,7 +28,7 @@ export async function admitGoogleChanges(healthUserId: string, changes: Changes)
   }
 }
 
-async function admitBatch(healthUserId: string, windows: ChangedWindow[], removed: string[], revoked = false) {
+async function admitBatch(healthUserId: string, windows: ChangedWindow[], removed: string[]) {
   const account = googleHealthAccountKey(healthUserId);
   const adapter = new GoogleHealthAuthAdapter();
   const db = admin.firestore();
@@ -55,17 +48,6 @@ async function admitBatch(healthUserId: string, windows: ChangedWindow[], remove
       });
 
       if (!generation.success) return;
-
-      if (revoked) {
-        await googleConnectionGuard(root.id, account, generation.data).inTransaction(tx);
-        tx.create(root.collection(GOOGLE_HEALTH_INGRESS).doc(), {
-          account, generation: generation.data, revoked: true, attempts: 0,
-          expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
-        });
-
-        return;
-      }
-
       await googleLiveExecution(root.id, account, generation.data).inTransaction(tx);
 
       const enqueue = (payload: { removedKey: string } | { window: ChangedWindow }) => {
@@ -228,25 +210,6 @@ async function recordDiscoveryError(
   if (result === 'retry') throw new Error('Retry Google Health exercise discovery.');
 }
 
-/** A system notification can arrive after a reconnect. Only a terminal failure
- * of the generation-fenced refresh may invalidate its current credential. */
-async function confirmGoogleRevocation(guard: ReturnType<typeof googleConnectionGuard>, generation: LiveGeneration) {
-  const db = admin.firestore();
-
-  const token = await db.runTransaction(async tx => {
-    await guard.inTransaction(tx);
-
-    return tx.get(db.doc(guard.tokenPath));
-  });
-
-  await getTokenData(token, guard.serviceName, true, {
-    opaqueTelemetry: true,
-    allowSupersededSnapshotRetry: false,
-    expectedActiveOAuthCredentialGeneration: generation.credentialGeneration,
-    beforeRefreshRequest: () => db.runTransaction(guard.inTransaction),
-  });
-}
-
 /** Redelivery re-reads server state. No grant, raw notification, cursor or TCX is stored on the trigger. */
 export async function discoverGoogleChanges(ref: admin.firestore.DocumentReference) {
   if (!googleHealthLiveEnabled()) return;
@@ -259,19 +222,11 @@ export async function discoverGoogleChanges(ref: admin.firestore.DocumentReferen
   const job = pending.parse(snapshot.data());
   const { account, generation, attempts } = job;
   const execution = googleLiveExecution(root.id, account, generation);
-  // Lifecycle notifications survive a Pro downgrade. Ownership and generations still apply.
-  const guard = 'removedKey' in job || 'revoked' in job ? googleConnectionGuard(root.id, account, generation) : execution;
+  // A previously accepted deletion survives a Pro downgrade. Every connection and ownership check still applies.
+  const guard = 'removedKey' in job ? googleConnectionGuard(root.id, account, generation) : execution;
   const changeAt = snapshot.createTime.toMillis();
 
   try {
-    if ('revoked' in job) {
-      await confirmGoogleRevocation(guard, generation);
-      // A successful refresh proves a current grant still exists. Keep it connected.
-      await ref.delete();
-
-      return;
-    }
-
     if ('removedKey' in job) {
       await removeGoogleExercise(guard, generation, job.removedKey, snapshot.createTime);
       // Removal jobs share the server-only ingress leaf collection.

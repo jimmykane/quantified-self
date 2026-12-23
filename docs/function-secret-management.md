@@ -25,7 +25,7 @@ required; deploying this additional binding/endpoint still requires separate dep
 | Suunto | `SUUNTOAPP_CLIENT_ID`, `SUUNTOAPP_CLIENT_SECRET`, `SUUNTOAPP_SUBSCRIPTION_KEY`, `SUUNTOAPP_NOTIFICATION_SECRET` |
 | Suunto Training Guide application name | `SUUNTOAPP_GUIDE_OWNER` |
 | Google Health OAuth | `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET` (web OAuth, `processConnectionHistoryTask`, `processWorkoutTask` and `fanOutGoogleHealthWebhookIngress`, separate from the local validator) |
-| Google Health webhook | `GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION` binds only to `googleHealthAPIWebhook`. Use the complete Authorization header value. Configure the exact automatic exercise subscription as `GOOGLE_HEALTH_WEBHOOK_SUBSCRIPTION` and the optional automatic revocation subscription as `GOOGLE_HEALTH_WEBHOOK_REVOCATION_SUBSCRIPTION`. Leave the rollout disabled until verified. |
+| Google Health webhook | `GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION` binds only to `googleHealthAPIWebhook`. Use the complete Authorization header value. Configure the exact automatic exercise subscription name separately as `GOOGLE_HEALTH_WEBHOOK_SUBSCRIPTION`. Leave the rollout disabled until verified. |
 | Wahoo | `WAHOOAPI_CLIENT_ID`, `WAHOOAPI_CLIENT_SECRET`, `WAHOOAPI_WEBHOOK_TOKEN`, `WAHOOAPI_ALLOWED_FILE_HOSTS` |
 | Stripe | `STRIPE_SECRET_KEY`, `STRIPE_ADMIN_BILLING_KEY`, `STRIPE_BILLING_KEY`, `STRIPE_BILLING_WEBHOOK_SECRET` |
 | Built-in Assistant | `GEMINI_API_KEY` |

@@ -22,8 +22,6 @@ const notification = z.object({
   healthUserId: z.string().regex(/^[\w-]{1,63}$/), dataType: z.literal('exercise'),
 });
 
-const revocation = z.object({ data: notification.extend({ dataType: z.literal('user-revoked-access') }) });
-
 // A delete only needs its record ID. Upserts use time windows, never an unverified ID.
 const change = z.object({ data: z.discriminatedUnion('operation', [
   notification.extend({ operation: z.literal('DELETE'), recordId: z.string().regex(/^\d{1,32}$/) }),
@@ -32,7 +30,7 @@ const change = z.object({ data: z.discriminatedUnion('operation', [
 
 export type ChangedWindow = z.infer<typeof changeWindow>;
 
-export interface Changes { windows: ChangedWindow[]; removed: string[]; revoked?: true }
+export interface Changes { windows: ChangedWindow[]; removed: string[] }
 
 function normalizeWindow(startTime: string, endTime: string): ChangedWindow | undefined {
   const [start, startFraction = ''] = startTime.split('.');
@@ -87,19 +85,10 @@ function coalesce(windows: ChangedWindow[]) {
   return merged;
 }
 
-function changesByAccount(batch: unknown[], subscription: string, revocationSubscription?: string) {
+function changesByAccount(batch: unknown[], subscription: string) {
   const owners = new Map<string, Changes>();
 
   for (const entry of batch) {
-    const systemEvent = revocation.safeParse(entry);
-
-    if (systemEvent.success && systemEvent.data.data.clientProvidedSubscriptionName === revocationSubscription) {
-      const { healthUserId } = systemEvent.data.data;
-      const changes = owners.get(healthUserId) ?? { windows: [], removed: [] };
-      owners.set(healthUserId, { ...changes, revoked: true });
-      continue;
-    }
-
     const parsed = change.safeParse(entry);
 
     if (!parsed.success) continue;
@@ -132,18 +121,16 @@ function changesByAccount(batch: unknown[], subscription: string, revocationSubs
 interface Delivery { method: string; rawBody: Buffer; authorization: string; signature: string }
 
 export async function receiveGoogleWebhook(
-  request: Delivery, config: () => { authorization: string; subscription: string; revocationSubscription?: string },
+  request: Delivery, config: () => { authorization: string; subscription: string },
   admit: (owner: string, changes: Changes) => Promise<void>,
 ) {
   if (!googleHealthLiveEnabled()) return 404;
 
   if (request.method !== 'POST') return 405;
-  const { authorization, subscription, revocationSubscription } = config();
+  const { authorization, subscription } = config();
   const actual = Buffer.from(request.authorization);
 
   if (!authorization || !/^auto-\d+-[\w-]+-WEBHOOK_DATA_TYPE_EXERCISE$/.test(subscription)) return 503;
-
-  if (revocationSubscription && !/^auto-\d+-[\w-]+-WEBHOOK_DATA_TYPE_USER_REVOKED_ACCESS$/.test(revocationSubscription)) return 503;
 
   if (actual.length !== Buffer.byteLength(authorization) || !timingSafeEqual(actual, Buffer.from(authorization))) return 401;
 
@@ -159,7 +146,7 @@ export async function receiveGoogleWebhook(
     if (!await verifyGoogleSignature(request.rawBody, request.signature)) return 401;
 
     if (!Array.isArray(body) || !body.length || body.length > 99) return 400;
-    const owners = changesByAccount(body, subscription, revocationSubscription);
+    const owners = changesByAccount(body, subscription);
 
     for (let i = 0; i < owners.length; i += 8) {
       const results = await Promise.allSettled(owners.slice(i, i + 8).map(([owner, changes]) =>

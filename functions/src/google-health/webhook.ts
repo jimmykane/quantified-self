@@ -21,7 +21,6 @@ export const googleHealthAPIWebhook = onRequest({
   }, () => ({
     authorization: SECRET_PARAMS.GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION.value(),
     subscription: process.env.GOOGLE_HEALTH_WEBHOOK_SUBSCRIPTION ?? '',
-    revocationSubscription: process.env.GOOGLE_HEALTH_WEBHOOK_REVOCATION_SUBSCRIPTION,
   }), async (owner, changes) => {
     const { admitGoogleChanges } = await import('./discovery');
     await admitGoogleChanges(owner, changes);
