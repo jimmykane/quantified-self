@@ -22,7 +22,7 @@ function memberName(node) {
 export function isExplicitOrdinarySpec(file) {
   return typeof file === 'string' && /^[a-zA-Z0-9._/-]+\.spec\.ts$/.test(file)
     && !file.split('/').some(part => !part || part === '.' || part === '..' || part === 'node_modules')
-    && !/^(?:functions|node_modules)\//.test(file)
+    && !/^(?:functions|node_modules|\.worktrees)\//.test(file)
     && !['src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts'].includes(file);
 }
 
