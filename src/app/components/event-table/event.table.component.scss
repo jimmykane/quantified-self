@@ -527,6 +527,38 @@ mat-icon {
   width: 100%;
 }
 
+// The dedicated Activities workspace owns vertical scrolling. Embedded tables keep
+// the existing bounded wrapper and glass surface by default.
+:host(.page-table) {
+  display: block;
+  min-width: 0;
+
+  .table-container {
+    --qs-glass-panel-bg: transparent;
+    --qs-glass-panel-radius: 0;
+    --qs-card-shadow: none;
+    border: 0;
+    overflow: visible;
+  }
+
+  .table-toolbar {
+    background: transparent;
+    padding: 0 0 var(--space-3);
+  }
+
+  .table-wrapper {
+    max-height: none;
+  }
+
+  table.mat-mdc-table {
+    min-width: 100%;
+  }
+
+  .event-table-header {
+    background: transparent;
+  }
+}
+
 .event-activity-cell {
   min-width: 140px;
   width: 180px;

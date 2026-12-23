@@ -2313,6 +2313,15 @@ The additional controls and shared date resolution measure 14.81 MB of total pro
 therefore share a 14.82 MB `allScript` error cap. Initial and warning budgets remain unchanged; this is bundle accounting,
 not a runtime performance claim.
 
+## Activities page table layout
+
+The dedicated Activities route applies the `page-table` host class to the shared `app-event-table`. This removes the
+embedded panel and vertical height limit, aligns its toolbar with the workspace, and fills the available page width.
+The shell owns vertical scrolling, and the table wrapper retains native horizontal overflow for wide column selections.
+The column header scrolls with the activity rows in this layout. Dashboard, Calendar and other callers retain the
+bounded embedded table with its sticky header. Filtering, sorting, totals, row actions, pagination and saved preferences
+use the same component and code paths in both layouts.
+
 ## Empty activity tables
 
 The Dashboard table's projected date/sport toolbar uses a content-sized flex basis at the same small-screen breakpoint
@@ -2320,7 +2329,7 @@ where the table stacks its filters. Its desktop width hint must not reserve vert
 The shared table defaults to Start Date descending using numeric timestamps, including across month/year boundaries
 and live arrivals; an explicitly saved sort remains respected.
 
-The shared event table keeps its existing surface, filter controls, icon headings, data rows and saved table preferences.
+The shared event table retains its filter controls, icon headings, data rows and saved table preferences in both layouts.
 A completed query with no displayed activities renders a compact, surface-free notice below the table's scroll owner;
 it does not use the loading shade's error card. Empty date ranges suggest a wider range; sport, text and tag no-matches
 suggest changing dates or clearing a filter. All dates without filters uses a neutral message with no wider-range hint.

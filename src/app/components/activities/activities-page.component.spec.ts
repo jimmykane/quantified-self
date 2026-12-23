@@ -414,6 +414,7 @@ describe('ActivitiesPageComponent', () => {
       { fieldPath: 'startDate', opStr: '<', value: new Date(2026, 10, 8).getTime() },
     ], 'startDate', false, 0);
     expect(c.fixture.debugElement.query(By.directive(EventTableStub)).componentInstance.presentation).toBe('dashboard');
+    expect(c.fixture.debugElement.query(By.directive(EventTableStub)).nativeElement.classList.contains('page-table')).toBe(true);
     expect(c.fixture.nativeElement.querySelector('[aria-label="Previous period"]')).toBeTruthy();
     expect(c.fixture.nativeElement.querySelector('app-table-date-filter')).toBeTruthy();
     expect(c.fixture.nativeElement.querySelector('app-compact-select[label=View]')).toBeNull();

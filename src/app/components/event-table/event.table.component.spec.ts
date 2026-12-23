@@ -820,6 +820,17 @@ describe('EventTableComponent', () => {
         expect(styles).toMatch(/\.table-container\s*{[\s\S]*-webkit-backdrop-filter:\s*none;/);
     });
 
+    it('keeps the embedded scroll limit and opts into natural page height only on the page-table host', () => {
+        const styles = readFileSync(
+            join(process.cwd(), 'src/app/components/event-table/event.table.component.scss'),
+            'utf8'
+        );
+
+        expect(styles).toMatch(/\.table-wrapper\s*{\s*overflow: auto;\s*max-height: min\(60vh, 720px\);/);
+        expect(styles).toMatch(/:host\(\.page-table\)\s*{[\s\S]*\.table-wrapper\s*{\s*max-height: none;/);
+        expect(styles).toMatch(/:host\(\.page-table\)\s*{[\s\S]*table\.mat-mdc-table\s*{\s*min-width: 100%;/);
+    });
+
     it('renders a compact notice only after a successful empty read and restores pagination when rows return', async () => {
         const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
         fixture.componentRef.setInput('events', []); fixture.componentRef.setInput('isLoading', false);
