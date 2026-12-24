@@ -88,6 +88,13 @@
           "functionId": "wahooAPIWebhook",
           "region": "europe-west2"
         }
+      },
+      {
+        "source": "/google-health/exercise",
+        "function": {
+          "functionId": "googleHealthAPIWebhook",
+          "region": "europe-west2"
+        }
       }
     ]
   }

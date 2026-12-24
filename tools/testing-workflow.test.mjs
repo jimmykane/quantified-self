@@ -768,6 +768,7 @@ test('provider webhooks have a dedicated manual Hosting target and exact current
     '/suunto/health': 'receiveSuunto247Data',
     '/coros/workouts': 'insertCOROSAPIWorkoutDataToQueue',
     '/wahoo/activities': 'wahooAPIWebhook',
+    '/google-health/exercise': 'googleHealthAPIWebhook',
   };
 
   assert.deepEqual(Object.keys(config), ['hosting']);
