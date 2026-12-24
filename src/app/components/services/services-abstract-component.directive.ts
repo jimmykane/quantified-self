@@ -97,7 +97,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   public isConnected = false;
 
   private readonly documentRef = inject(DOCUMENT);
-  private oauthRedirectPending = false;
+  private oauthRedirectState: 'pending' | 'hidden' | null = null;
   private connectionViewRevision = 0;
   private connectionViewUserId: string | undefined;
   protected connectionViewDestroyed = false;
@@ -140,7 +140,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.forceConnected = false;
       this.isConnected = false;
       this.isConnecting = false;
-      this.oauthRedirectPending = false;
+      this.oauthRedirectState = null;
       this.isDisconnecting = false;
       this.onServiceDataChanged();
       this.emitConnectionState();
@@ -394,14 +394,20 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   @HostListener('document:visibilitychange')
   onConnectionVisibilityChange(): void {
-    if (this.documentRef.visibilityState === 'visible') this.resumeAfterOAuthRedirect();
+    if (!this.oauthRedirectState) return;
+
+    if (this.documentRef.visibilityState === 'hidden') {
+      this.oauthRedirectState = 'hidden';
+    } else if (this.documentRef.visibilityState === 'visible' && this.oauthRedirectState === 'hidden') {
+      this.resumeAfterOAuthRedirect();
+    }
   }
 
   private resumeAfterOAuthRedirect(): void {
-    if (!this.oauthRedirectPending || this.connectionViewDestroyed) return;
+    if (!this.oauthRedirectState || this.connectionViewDestroyed) return;
 
     // A cached page or foregrounded browser tab can return without an OAuth callback.
-    this.oauthRedirectPending = false;
+    this.oauthRedirectState = null;
     this.isConnecting = false;
     const guided = this.guidedSetup;
 
@@ -441,7 +447,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       }
 
       const redirectUri = this.buildRedirectURIFromServiceToken(tokenAndURI);
-      this.oauthRedirectPending = true;
+      this.oauthRedirectState = 'pending';
       this.windowService.windowRef.location.href = redirectUri;
     } catch (e: any) {
       if (!isCurrentView()) return;
@@ -451,7 +457,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         this.analyticsService.logAnalyzeSetup(this.user.uid, 'onboarding_connect_failed');
       }
 
-      this.oauthRedirectPending = false;
+      this.oauthRedirectState = null;
       this.isConnecting = false;
       this.logger.error(e);
       const status = e?.status;
