@@ -13,6 +13,7 @@ export interface HistoryImportSource {
   serviceName: ServiceNames; projection?: unknown; unavailable?: boolean;
   /** The metadata reader supplies null after the server clears a connection. */
   connectionState?: ServiceConnectionState | null;
+  reconnectUnavailableMessage?: string | null;
 }
 export interface HistoryImportProgressStep {
   id: string; label: string; description: string; icon: string; status: ConnectionHistoryStatus;
@@ -106,7 +107,9 @@ function item(source: HistoryImportSource): HistoryImportProgressItem | null {
   if (value.active && source.connectionState === SERVICE_CONNECTION_STATES.ReconnectRequired) {
     return {serviceName, name: getProviderDisplayName(serviceName), runId: value.runId, kind: 'attention',
       label: 'Reconnect required', rangeLabel: range, steps: [],
-      explanation: 'This connection needs authorization. Open Connections to review and reconnect the provider before importing more history.'};
+      explanation: source.reconnectUnavailableMessage
+        ? `This connection needs authorization. ${source.reconnectUnavailableMessage}`
+        : 'This connection needs authorization. Open Connections to review and reconnect the provider before importing more history.'};
   }
   return {serviceName, name: getProviderDisplayName(serviceName), runId: value.runId, kind,
     label: (requestOnly ? requestLabels : labels)[kind], requestOnly,

@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { isAndroidBeta } from '../../../../environments/android-beta-profile';
+import { googleHealthConnectionUnavailableMessage } from '../../../helpers/google-health-connection.helper';
 import {
   SERVICE_CONNECTION_STATES,
   isDisconnectPendingServiceConnection,
@@ -48,12 +49,12 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
     return 'QS reads activity and location data in the background. Recordings stay private. QS can import valid timed workout summaries.';
   }
 
-  get isPilotUser(): boolean {
-    return this.user?.uid === 'xcsAolLDDTWTgtRN9eYF3lW2YKL2';
+  get connectionUnavailableMessage(): string | null {
+    return googleHealthConnectionUnavailableMessage(this.user?.uid, this.webAuthorizationAvailable);
   }
 
   get canShowConnectionAction(): boolean {
-    return this.isPilotUser && this.webAuthorizationAvailable;
+    return this.connectionUnavailableMessage === null;
   }
 
   get connectButtonLabel(): string {

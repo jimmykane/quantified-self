@@ -12,7 +12,8 @@
   } @else if (hasProAccess && (connected || isReconnectRequired) && serviceMeta?.connectionHistoryImport) {
     <app-connection-history-status [service]="serviceName" [inline]="true"
       [status]="serviceMeta.connectionHistoryImport" [connectionState]="serviceMeta.connectionState"
-      [showReconnectAction]="canShowConnectionAction" (reconnect)="reviewHistoryReconnect()" />
+      [showReconnectAction]="canShowConnectionAction" [reconnectUnavailableMessage]="connectionUnavailableMessage"
+      (reconnect)="reviewHistoryReconnect()" />
   } @else {
     <p role="status">No Google Health import history is available.</p>
   }
@@ -55,10 +56,8 @@
             @if (!connected) {
               @if (showConnect) {
                 <strong>New workouts import automatically after you {{ isReconnectRequired ? 'reconnect' : 'connect' }}.</strong>
-              } @else if (isPilotUser) {
-                <strong>Manage Google Health authorization in the QS web app.</strong>
               } @else {
-                <strong>Google Health linking and reconnection are currently limited to the pilot.</strong>
+                <strong>{{ connectionUnavailableMessage }}</strong>
               }
             }
             Deleting a workout in Google Health can remove the matching QS copy and your edits if Google Health is its only source.
@@ -85,7 +84,8 @@
     @if (connected || isReconnectRequired) {
       <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
         [connectionState]="serviceMeta?.connectionState ?? null" [disabled]="!hasProAccess || busy"
-        [showReconnectAction]="canShowConnectionAction" (reconnect)="reviewHistoryReconnect()" />
+        [showReconnectAction]="canShowConnectionAction" [reconnectUnavailableMessage]="connectionUnavailableMessage"
+        (reconnect)="reviewHistoryReconnect()" />
       @if (connected && hasProAccess && !showConnect) {
         <app-history-import-form [showTrackedHistoryStatus]="false" [serviceName]="serviceName"
           [userMetaForService]="serviceMeta" [providerConnected]="true" [isLoadingParent]="busy"

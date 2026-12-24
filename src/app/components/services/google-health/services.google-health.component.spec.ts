@@ -352,6 +352,32 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(exchange).not.toHaveBeenCalled();
   });
 
+  describe.each([
+    { label: 'non-pilot web', uid: 'other-owner', web: true, message: 'limited to the pilot', canReconnect: false },
+    { label: 'Android pilot', uid: pilotUid, web: false, message: 'Manage Google Health authorization in the QS web app.', canReconnect: false },
+    { label: 'web pilot', uid: pilotUid, web: true, message: 'Open Connections to review and reconnect', canReconnect: true },
+  ])('active history requiring authorization ($label)', ({ uid, web, message, canReconnect }) => {
+    it.each([true, false])('renders the available reconnect guidance (account summary: %s)', showConnectionSummary => {
+      const history: ConnectionHistoryStatusProjection = { ...reconnectHistory, active: true, canRetry: false,
+        steps: [{ id: 'activities', resources: ['activities'], status: 'retrying', count: 1 }] };
+
+      Object.assign(component, { webAuthorizationAvailable: web });
+      metadata.mockReturnValue(of({ connectionState: 'reconnect_required', connectionHistoryImport: history }));
+      fixture.componentRef.setInput('user', { uid, settings: {} });
+      fixture.componentRef.setInput('hasProAccess', true);
+      fixture.componentRef.setInput('showConnectionSummary', showConnectionSummary);
+      fixture.detectChanges();
+      const root: HTMLElement = fixture.nativeElement;
+      expect(root.querySelector('.status-explanation')?.textContent).toContain(message);
+      expect(!!root.querySelector('.history-actions button[mat-button]')).toBe(canReconnect);
+      expect(!!root.querySelector('.tool-actions button')).toBe(canReconnect && showConnectionSummary);
+
+      if (!canReconnect) expect(root.querySelector('.status-explanation')?.textContent).not.toContain('Open Connections');
+
+      if (showConnectionSummary) expect(root.textContent).toContain('Disconnect');
+    });
+  });
+
   it('keeps history and disconnect actions available for an existing non-pilot connection', () => {
     metadata.mockReturnValue(of({ connectionState: 'connected' }));
     fixture.componentRef.setInput('user', { uid: 'other-owner', settings: {} });

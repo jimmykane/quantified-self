@@ -61,6 +61,20 @@ describe('HistoryImportProgressService', () => {
     stream('a').next({connectionState: 'connected', connectionHistoryImport: {...status(), steps: [{id: 'activities', resources: ['activities'], status: 'requesting', count: 12}]}});
     expect(dashboard().items[0].steps[0].count).toBe(12);
   });
+  it.each([
+    { label: 'non-pilot', uid: 'other-owner', message: 'limited to the pilot' },
+    { label: 'pilot', uid: 'xcsAolLDDTWTgtRN9eYF3lW2YKL2', message: 'Open Connections to review and reconnect' },
+  ])('provides owner-specific Google Health reconnect guidance for the $label', ({ uid, message }) => {
+    const service = TestBed.inject(HistoryImportProgressService);
+    connect(uid);
+    stream(uid, ServiceNames.GoogleHealthAPI).next({connectionState: 'reconnect_required', connectionHistoryImport: status()});
+    const item = service.view().items[0];
+    expect(item.serviceName).toBe(ServiceNames.GoogleHealthAPI);
+    expect(item.explanation).toContain(message);
+    expect(service.latestImports()[0].explanation).toBe(item.explanation);
+    expect(getMeta).toHaveBeenCalledTimes(5);
+  });
+
   it('shares the active data blocker without extra reads and excludes routes and terminal Garmin requests', () => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a');
     stream('a').next({ connectionState: 'connected', connectionHistoryImport: status() });

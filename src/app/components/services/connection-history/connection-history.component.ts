@@ -69,11 +69,13 @@ export class ConnectionHistoryStatusComponent {
   readonly disabled = input(false);
   readonly retryDisabled = input(false);
   readonly showReconnectAction = input(true);
+  readonly reconnectUnavailableMessage = input<string | null>(null);
   readonly inline = input(false);
   readonly compact = input(false);
   readonly connectionState = input<ServiceConnectionState | null>();
   readonly progressItem = computed(() => buildHistoryImportItems([{serviceName: this.service(),
-    projection: this.status(), connectionState: this.connectionState()}])[0] ?? null);
+    projection: this.status(), connectionState: this.connectionState(),
+    reconnectUnavailableMessage: this.reconnectUnavailableMessage()}])[0] ?? null);
   readonly reconnect = output<void>();
   private readonly pendingRetry = signal<HistoryRetryView | null>(null);
   private readonly retryFailure = signal<(HistoryRetryView & { message: string }) | null>(null);
