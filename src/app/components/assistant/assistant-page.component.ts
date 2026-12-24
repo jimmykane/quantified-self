@@ -215,7 +215,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private destroyed = false;
 
   readonly maxMessageChars = ASSISTANT_MAX_MESSAGE_CHARS;
-  readonly composerPlaceholder = 'Ask about your training or create a plan…';
+  readonly composerPlaceholder = 'How can I help today?';
   readonly promptControl = new FormControl('', {
     nonNullable: true,
     validators: [

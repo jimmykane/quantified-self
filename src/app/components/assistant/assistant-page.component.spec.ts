@@ -281,7 +281,6 @@ describe('AssistantPageComponent', () => {
     expect(text).toContain('build a training plan around your goals');
     expect(text).toContain('You review every change before it is saved.');
     expect(text).toContain('To save a plan, enable Training plans and Plan and workout changes in Examples & data access.');
-    expect(component.composerPlaceholder).toContain('create a plan');
     expect(fixture.nativeElement.querySelector('.assistant-empty-state')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('mat-chip')).toBeNull();
     expect(fixture.nativeElement.querySelector('.assistant-heading-icon')).toBeNull();
@@ -314,7 +313,7 @@ describe('AssistantPageComponent', () => {
     expect(composerFooter.children).toHaveLength(2);
     expect(composerFooter.textContent).not.toContain('AI can make mistakes');
     const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
-    expect(textarea.placeholder).toBe('Ask about your training or create a plan…');
+    expect(textarea.placeholder).toBe('How can I help today?');
     expect(textarea.getAttribute('aria-label')).toBe('Ask about your data or create a training plan');
     const autosize = fixture.debugElement.query(By.directive(CdkTextareaAutosize))
       .injector.get(CdkTextareaAutosize);
@@ -887,6 +886,9 @@ describe('AssistantPageComponent', () => {
     expect(spinner.getAttribute('aria-hidden')).toBe('true');
     expect(sendButton.querySelector('mat-icon')).toBeNull();
     expect(composer.classList.contains('composer-sending')).toBe(false);
+    expect(styles).toMatch(/\.composer\s*{[^}]*align-items:\s*center;/s);
+    expect(styles).toMatch(/\.composer-input\s*{[^}]*padding:\s*0;/s);
+    expect(styles).toMatch(/\.composer-input\s*{[^}]*overflow-y:\s*auto;/s);
     expect(styles).toMatch(/\.composer-submit\s*{[^}]*display:\s*grid;/s);
     expect(styles).toMatch(/\.composer-submit\s*{[^}]*place-items:\s*center;/s);
     expect(styles).toMatch(/\.composer-submit\s*{[^}]*width:\s*40px;/s);
