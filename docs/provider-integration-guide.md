@@ -1,5 +1,7 @@
 # Provider Integration Implementation Guide
 
+Use the [permanent provider webhook Hosting runbook](provider-webhook-hosting.md) for registered callback paths, independent Hosting deployment, provider verification and region cutovers.
+
 [Google Health account linking and private workout history](google-health-validation.md) use the shared web OAuth, disconnect, Connection History and workout task flows. The Google Health Connect button is restricted to the maintainer’s pilot account. The [exercise webhook](google-health-validation.md#exercise-notifications) uses the normal provider lifecycle. Keep the provider out of sync destinations, onboarding, automatic forwarding and public feature claims until each capability has been reviewed and verified.
 
 Google Health [grant revocation](google-health-validation.md#revoking-google-health-access) is detected through the shared OAuth refresh lifecycle on the next provider request. A confirmed invalid grant removes its credential and requires reconnect while preserving stored workouts and private import links. Google rejected a development Health revocation subscriber; a separate RISC integration would be needed for push notification of grants. Existing auth diagnostics and activity import monitoring cover the same request and worker paths.
