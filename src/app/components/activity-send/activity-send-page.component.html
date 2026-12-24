@@ -62,7 +62,7 @@
             </mat-select><mat-hint>All sources when empty. Choose Uploaded to QS for files you imported, even if recorded on a Garmin device.</mat-hint></mat-form-field>
           }
           <button mat-stroked-button (click)="previewSaved()" [disabled]="actionPending()">{{ sends.selection().length ? 'Preview selected activities' : 'Preview saved activities' }}</button>
-          <p>Retained FIT originals are eligible. Merged activities, unsupported originals, and previous deliveries are excluded. For your first transfer, choose a recent day and remove any extra activities from the preview before confirming.</p>
+          <p>Start with one recent day. Only eligible FIT originals qualify. Merged, unsupported and already delivered activities are excluded.</p>
         </section>
       }
     }
@@ -89,8 +89,13 @@
         }
         @if (batch.state === 'draft') { <p>Previewing does not send activities. Sending starts only after you confirm Send.</p> }
         @if (sendingClosed()) {
-          <p role="status">{{ batch.stopped ? 'This batch was stopped.' : 'The sending window expired.' }} Start a new send to review any unsent recordings. Accepted uploads can still be checked.</p>
+          <p role="status">{{ batch.stopped ? 'This batch was stopped.' : 'The sending window expired.' }}
+            @if (hasRetrySendRows()) { Check the destination before starting a new send with an eligible original or fresh FIT export. }
+            @else { Start a new send to review any unsent recordings. }
+            Accepted uploads can still be checked.
+          </p>
         } @else if (batch.expiresAt) { <p>{{ batch.state === 'draft' ? 'Review and send before' : 'Sending and retries available until' }} {{ batch.expiresAt | date:'medium' }}.</p> }
+        @if (hasRetrySendRows() && canRetry()) { <p>Check the destination before retrying. If it fails again, start a new send with a fresh FIT export.</p> }
         @if (sends.loadingRows()) { <div role="status"><mat-progress-bar mode="indeterminate"></mat-progress-bar><p>Loading activities…</p></div> }
         @for (row of sends.rows(); track row.id) {
           <article class="send-row">
@@ -102,8 +107,6 @@
               @if (batch.state === 'draft') { <button mat-button [attr.aria-label]="'Remove ' + row.name + ' from this draft'" (click)="rowAction(row, 'remove')" [disabled]="actionPending()">Remove</button> }
               @if (row.recovery === 'check_status') { <button mat-button [attr.aria-label]="'Check status for ' + row.name" (click)="rowAction(row, 'check')" [disabled]="actionPending()">Check status</button> }
               @if (row.recovery === 'retry_send' && canRetry()) { <button mat-button [attr.aria-label]="'Retry sending ' + row.name" (click)="rowAction(row, 'retry')" [disabled]="actionPending()">Retry sending</button> }
-              @if (row.recovery === 'retry_send' && canRetry()) { <p>Check the destination before retrying. If processing fails again, export a fresh original FIT from the recording service and start a new send.</p> }
-              @if (row.recovery === 'retry_send' && sendingClosed()) { <p>This sending window has closed. Check the destination, then start a new send with an eligible saved original or a fresh FIT export.</p> }
               @if ((row.recovery === 'reconnect' || row.recovery === 'upgrade') && canRetry()) { <button mat-button [attr.aria-label]="'Resume sending ' + row.name" (click)="rowAction(row, 'retry')" [disabled]="actionPending()">Resume sending</button> }
               @if (row.recovery === 'reconnect') { <a mat-button routerLink="/services" appHapticTap>Review connection</a> }
               @if (row.recovery === 'review_provider') { <p>Check {{ batch.provider === 'coros' ? 'COROS' : batch.provider === 'suunto' ? 'Suunto' : 'Wahoo' }} before sending another copy.</p> }

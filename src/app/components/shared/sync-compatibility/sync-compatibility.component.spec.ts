@@ -18,9 +18,10 @@ describe('sync compatibility before checkout', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
     component.chooseSource(ServiceNames.SuuntoApp); component.chooseDestination(ServiceNames.GarminAPI); fixture.detectChanges();
     expect(component.activities()).toBe(false); expect(component.routes()).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('QS cannot send completed activities into Garmin Connect');
+    expect(fixture.nativeElement.textContent).toContain('Garmin Connect cannot receive completed activities from QS');
+    expect(fixture.nativeElement.textContent).toContain('Completed activities: Unsupported.');
     expect(fixture.nativeElement.textContent).toContain('Course Import permission');
-    expect(fixture.nativeElement.textContent).toContain('This does not copy training plans between providers');
+    expect(fixture.nativeElement.textContent).toContain('Provider training plans cannot be copied.');
     const calls = haptics.selection.mock.calls.length;
     component.chooseDestination(ServiceNames.GarminAPI); component.chooseDestination(ServiceNames.SuuntoApp);
     expect(haptics.selection).toHaveBeenCalledTimes(calls);
@@ -36,7 +37,7 @@ describe('sync compatibility before checkout', () => {
     const copy = fixture.nativeElement.textContent as string;
     expect(copy).toContain('Send compatible QS workouts to your COROS training calendar.');
     expect(copy).toContain('Sync your watch in the COROS app.');
-    expect(copy).toContain('This does not copy training plans between providers.');
+    expect(copy).toContain('Provider training plans cannot be copied.');
     expect(copy).not.toContain('Planned workout delivery to COROS is currently unavailable.');
   });
 });

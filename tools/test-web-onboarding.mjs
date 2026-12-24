@@ -77,8 +77,8 @@ export async function checkSyncJourney({ account, auth, db, syncWidth, url, clic
   await awaitUi(visibleText('#membership-status-title', 'Welcome to Pro'), 'confirmed membership');
   await click('app-payment-success mat-card-actions button.qs-mat-primary', 'continue to sync Connections');
   await awaitUi(visibleText('app-services h1', 'Sync between services'), 'sync context after checkout');
-  await awaitUi(visibleText('.first-transfer', 'Connect an activity source'), 'first transfer connection guidance');
-  assert.equal(await evaluate('document.querySelectorAll(".first-transfer-actions a").length'), 0);
+  await awaitUi(visibleText('.service-data-flow__empty', 'Connect your source and destination'), 'first transfer connection guidance');
+  assert.equal(await evaluate('!!document.querySelector(".first-transfer")'), false);
   // Substitute the two provider connection results in the local demo. The full Analyze
   // journeys independently exercise provider authorization, decline and reconnect.
   await db.doc('users/' + uid + '/meta/Garmin API').set({ connectionState: 'connected', connectionAccounts: [
@@ -154,7 +154,7 @@ async function checkSyncSetup({ db, uid, send, url, awaitUi, visibleText, click,
     await click('.first-transfer-actions a', 'open the first saved transfer');
     await awaitUi('location.pathname === "/send-activities/suunto" && new URLSearchParams(location.search).get("from") === "Garmin API"', 'selected destination and source');
     await awaitUi(visibleText('.saved-selection mat-select', 'Garmin API'), 'prefilled Garmin source');
-    await awaitUi(visibleText('.saved-selection', 'remove any extra activities'), 'one-recording preview guidance');
+    await awaitUi(visibleText('.saved-selection', 'Start with one recent day.'), 'small first-transfer preview guidance');
     assert.equal(await evaluate('!!document.querySelector("button[aria-label^=\\"Retry sending\\"]")'), false);
   }
 }
@@ -205,7 +205,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
     if (!option || !option.getClientRects().length) return false;
     option.click(); return true;
   })()`, 'Suunto source');
-  await awaitUi(visibleText('app-sync-compatibility', 'This direction is not supported'), 'Suunto to Garmin completed activities blocked');
+  await awaitUi(visibleText('app-sync-compatibility', 'Completed activities: Unsupported.'), 'Suunto to Garmin completed activities blocked');
   await awaitUi(visibleText('app-sync-compatibility', 'Course Import permission'), 'Garmin route exception');
   await awaitUi('!document.querySelector(".cdk-overlay-pane .mat-mdc-menu-panel")', 'compatibility menu closed');
   assert.equal(await evaluate('document.querySelector("app-onboarding .field-guide").scrollWidth <= document.querySelector("app-onboarding .field-guide").clientWidth + 1'), true);
@@ -360,7 +360,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   const paths = JSON.stringify([newest, older]);
   const inOrder = `JSON.stringify([...document.querySelectorAll(${JSON.stringify(rows)})].map(a => a.pathname)) === ${JSON.stringify(paths)}`;
   await awaitUi(inOrder, 'recordings in workout order after a late import');
-  await awaitUi(visibleText('app-first-workout a[href*="focus=readiness"]', 'Explore my training and recovery'), 'recurring analysis after the first real activity');
+  await awaitUi(visibleText('app-first-workout a[href*="focus=readiness"]', 'Training & recovery'), 'recurring analysis after the first real activity');
   assert.equal(await evaluate('document.querySelector("app-first-workout").scrollWidth <= document.querySelector("app-first-workout").clientWidth + 1'), true);
   await captureEvidence(send, evaluate, 'app-first-workout', 'first-workout-' + width);
   const beforeReload = await evaluate('performance.timeOrigin');

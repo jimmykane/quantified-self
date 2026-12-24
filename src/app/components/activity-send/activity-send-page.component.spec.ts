@@ -215,16 +215,27 @@ describe('activity sending workspace', () => {
     const fixture = render(); sends.batch.set({ ...batchValue, state: 'complete' }); sends.rows.set([{ ...row, status: 'needs_action', recovery: 'review_provider' }]); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('before sending another copy');
     expect(fixture.nativeElement.textContent).not.toContain('Retry sending');
-    expect(fixture.nativeElement.textContent).not.toContain('export a fresh original FIT');
+    expect(fixture.nativeElement.textContent).not.toContain('fresh FIT export');
   });
   it('explains recovery of a confirmed failure after the sending window closes', () => {
     const fixture = render();
     sends.batch.set({ ...batchValue, state: 'complete', expiresAt: 1 });
     sends.rows.set([{ ...row, status: 'needs_action', recovery: 'retry_send' }]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('This sending window has closed');
-    expect(fixture.nativeElement.textContent).toContain('start a new send with an eligible saved original');
+    expect(fixture.nativeElement.textContent).toContain('The sending window expired.');
+    expect(fixture.nativeElement.textContent).toContain('Check the destination before starting a new send with an eligible original or fresh FIT export.');
     expect(fixture.nativeElement.textContent).not.toContain('Retry sending');
+  });
+  it('shows retry guidance once while retaining each activity retry action', () => {
+    const fixture = render();
+    sends.batch.set({ ...batchValue, state: 'complete' });
+    sends.rows.set([
+      { ...row, status: 'needs_action', recovery: 'retry_send' },
+      { ...row, id: 'another-row', status: 'needs_action', recovery: 'retry_send' },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent.match(/Check the destination before retrying/g)).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('button[aria-label^="Retry sending"]')).toHaveLength(2);
   });
   it.each([true, false])('offers Stop for completed confirmed failures with Pro access %s', async pro => {
     users.hasProAccessSignal.set(pro);
