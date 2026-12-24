@@ -91,12 +91,28 @@ test('root guidance requires all decision and applicable execution cases; scoped
   const root = repository(t);
   root.write('AGENTS.md', '# Project rules\nNew verification requirement.\n');
   const shared = planGate(root.path, root.base, root.commit());
-  assert.equal(shared.required.decision.length, 8);
+  assert.equal(shared.required.decision.length, 9);
   assert.equal(shared.required.execution.length, 4);
   const scoped = changedSkill(t).plan;
   assert.deepEqual(scoped.clients, ['codex']);
   assert.deepEqual(scoped.required, { decision: ['review-existing-pr'], execution: ['review-existing-pr'] });
   assert.deepEqual(scoped.uncovered, []);
+});
+
+test('bundled activity and Training guidance selects the retired workout reflection case', t => {
+  const repo = repository(t);
+
+  for (const [name, heading] of [
+    ['analyze-quantified-self-activity', 'Permissions and Privacy'],
+    ['analyze-quantified-self-training', 'Recorded-metric workflow'],
+    ['analyze-quantified-self', 'Cross-Domain Workflow'],
+  ]) {
+    repo.write('plugins/quantified-self/skills/' + name + '/SKILL.md', '## ' + heading + '\nUse the live catalog.\n');
+  }
+
+  const plan = planGate(repo.path, repo.base, repo.commit());
+  assert.deepEqual(plan.uncovered, []);
+  assert.deepEqual(plan.required, { decision: ['retired-workout-reflection'], execution: [] });
 });
 
 test('documentation changes require evidence when they change a case packet', t => {
@@ -112,7 +128,7 @@ test('documentation changes require evidence when they change a case packet', t 
   repo.write(doc, content.replace('Verify the feature.', 'Verify the feature and record any gaps.'));
   const prose = planGate(repo.path, repo.base, repo.commit());
   assert.deepEqual(prose.changes.map(change => change.path), [doc]);
-  assert.equal(prose.required.decision.length, 8);
+  assert.equal(prose.required.decision.length, 9);
   assert.equal(prose.required.execution.length, 4);
   assert.deepEqual(prose.uncovered, []);
   assert.throws(() => checkGate(repo.path, prose), /evidence/i);
