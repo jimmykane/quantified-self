@@ -215,6 +215,46 @@ describe('activity sending workspace', () => {
     const fixture = render(); sends.batch.set({ ...batchValue, state: 'complete' }); sends.rows.set([{ ...row, status: 'needs_action', recovery: 'review_provider' }]); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('before sending another copy');
     expect(fixture.nativeElement.textContent).not.toContain('Retry sending');
+    expect(fixture.nativeElement.textContent).not.toContain('fresh FIT export');
+  });
+  it('explains recovery of a confirmed failure after the sending window closes', () => {
+    const fixture = render();
+    sends.batch.set({ ...batchValue, state: 'complete', expiresAt: 1 });
+    sends.rows.set([{ ...row, status: 'needs_action', recovery: 'retry_send' }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('The sending window expired.');
+    expect(fixture.nativeElement.textContent).toContain('Check the destination before starting a new send with an eligible original or fresh FIT export.');
+    expect(fixture.nativeElement.textContent).not.toContain('Retry sending');
+  });
+  it('requires a destination check for an expired send before loading a later retryable row', () => {
+    const fixture = render();
+    const root: HTMLElement = fixture.nativeElement;
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({ ...row, id: `delivered-${index}`, status: 'delivered', recovery: 'none' }));
+    const retryable = { ...row, id: 'later-failure', status: 'needs_action', recovery: 'retry_send' };
+    const precaution = 'Check the destination before starting a new send with an eligible original or fresh FIT export.';
+    sends.batch.set({ ...batchValue, state: 'complete', total: 51, finished: 51, expiresAt: 1 });
+    sends.rows.set(firstPage);
+    sends.loadMoreRows.mockImplementation(() => sends.rows.set([...firstPage, retryable]));
+    fixture.detectChanges();
+    expect(root.textContent).toContain(precaution);
+    const more = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Show more activities'))!;
+    more.click(); fixture.detectChanges();
+    expect(sends.loadMoreRows).toHaveBeenCalledOnce();
+    expect(root.querySelectorAll('.send-row')).toHaveLength(51);
+    expect(root.textContent).toContain(precaution);
+    expect(root.querySelector('button[aria-label^="Retry sending"]')).toBeNull();
+    expect(sends.command).not.toHaveBeenCalled();
+  });
+  it('shows retry guidance once while retaining each activity retry action', () => {
+    const fixture = render();
+    sends.batch.set({ ...batchValue, state: 'complete' });
+    sends.rows.set([
+      { ...row, status: 'needs_action', recovery: 'retry_send' },
+      { ...row, id: 'another-row', status: 'needs_action', recovery: 'retry_send' },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent.match(/Check the destination before retrying/g)).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('button[aria-label^="Retry sending"]')).toHaveLength(2);
   });
   it.each([true, false])('offers Stop for completed confirmed failures with Pro access %s', async pro => {
     users.hasProAccessSignal.set(pro);
@@ -530,6 +570,67 @@ describe('activity sending workspace', () => {
     queryParams.next(convertToParamMap({ batch: 'reviewed-draft', source: 'saved' }));
     expect(fixture.componentInstance.selectionChanged()).toBe(false);
     expect(sends.command).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
+  });
+  it('prefills a supported saved source for a first transfer without creating or confirming a send', () => {
+    const queryParams = new BehaviorSubject(convertToParamMap({ source: 'saved', from: 'Garmin API' }));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: of(convertToParamMap({ provider: 'suunto' })), queryParamMap: queryParams } });
+    const fixture = render();
+    const component = fixture.componentInstance;
+    expect(component.savedSources).toEqual(['Garmin API']);
+    expect(haptics.selection).not.toHaveBeenCalled();
+    component.changeSavedSources(['manualUpload']);
+    queryParams.next(convertToParamMap({ source: 'saved', from: 'Garmin API', unrelated: '1' }));
+    expect(component.savedSources).toEqual(['manualUpload']);
+    queryParams.next(convertToParamMap({ source: 'saved', from: 'Suunto app' }));
+    expect(component.savedSources).toEqual(['Suunto app']);
+    queryParams.next(convertToParamMap({ source: 'saved', batch: 'existing', from: 'Wahoo API' }));
+    expect(component.savedSources).toEqual([]);
+    expect(sends.command).not.toHaveBeenCalled();
+  });
+  it('omits the first-transfer source from a generic saved preview after switching through local files', async () => {
+    const queryParams = new BehaviorSubject(convertToParamMap({ source: 'saved', from: 'Garmin API' }));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: of(convertToParamMap({ provider: 'suunto' })), queryParamMap: queryParams } });
+    const fixture = render();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(async (_commands, extras) => {
+      queryParams.next(convertToParamMap(extras!.queryParams!));
+
+      return true;
+    });
+    expect(component.savedSources).toEqual(['Garmin API']);
+    await component.chooseSource('files');
+    await component.chooseSource('saved');
+    component.startDate = '2026-12-01';
+    component.endDate = '2026-12-01';
+    await component.previewSaved();
+    expect(sends.command).toHaveBeenCalledTimes(2);
+    expect(sends.command).toHaveBeenNthCalledWith(2, expect.objectContaining({ action: 'prepare', batchId: 'batch-1' }), 'owner');
+    expect(sends.command.mock.calls[1][0]).not.toHaveProperty('sources');
+    expect(component.savedSources).toEqual([]);
+  });
+  it('keeps the first-transfer source while opening its draft and clears it when starting a new generic send', async () => {
+    const queryParams = new BehaviorSubject(convertToParamMap({ source: 'saved', from: 'Garmin API' }));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: of(convertToParamMap({ provider: 'suunto' })), queryParamMap: queryParams } });
+    const fixture = render();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(async (_commands, extras) => {
+      queryParams.next(convertToParamMap(extras!.queryParams!));
+      sends.batch.set(extras?.queryParams?.['batch'] ? { ...batchValue, source: 'saved', total: 0, reviewed: false } : null);
+
+      return true;
+    });
+    component.startDate = '2026-12-01';
+    component.endDate = '2026-12-01';
+    await component.previewSaved();
+    expect(sends.command).toHaveBeenNthCalledWith(2, expect.objectContaining({ action: 'prepare', sources: ['Garmin API'] }), 'owner');
+    queryParams.next(convertToParamMap({ source: 'saved', batch: 'batch-1', unrelated: '1' }));
+    expect(component.savedSources).toEqual(['Garmin API']);
+    await component.newDraft();
+    expect(component.savedSources).toEqual([]);
+    await component.previewSaved();
+    expect(sends.command).toHaveBeenCalledTimes(4);
+    expect(sends.command).toHaveBeenNthCalledWith(4, expect.objectContaining({ action: 'prepare' }), 'owner');
+    expect(sends.command.mock.calls[3][0]).not.toHaveProperty('sources');
   });
   it('does not create a replacement draft while a requested batch is loading or unavailable', async () => {
     const fixture = render(); sends.requestedBatchId.set('existing-batch'); sends.loadingBatch.set(true); fixture.detectChanges();

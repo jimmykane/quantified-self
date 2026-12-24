@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { checkStarterDirectory } from './test-web-connections.mjs';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { checkAnalyzeJourney, runAnalyzeJourneys } from './test-web-onboarding.mjs';
+import { checkAnalyzeJourney, checkSyncJourney, runOnboardingJourneys } from './test-web-onboarding.mjs';
 import { waitFor, withBuiltAngularApp } from './angular-browser-test.mjs';
 import { buildDemoGpx, createDemoAccount, demoAddress, demoConfig, demoIdToken, demoProject,
   demoUrl, demoUserDocument, fetchDemoJson } from './android/demo-fixtures.mjs';
@@ -37,7 +37,8 @@ export function assertDemoSession(environment, emulators) {
 
 export function webDemoEnvironment(environment, directory) {
   const allowed = ['PATH', 'JAVA_HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot', 'ComSpec',
-    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN'];
+    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN', 'QS_WEB_E2E_EVIDENCE_DIRECTORY'];
+
   return {
     ...Object.fromEntries(allowed.filter(key => environment[key] !== undefined).map(key => [key, environment[key]])),
     // Use fresh CLI configuration and an unusable ADC path to isolate local logins as well as environment credentials.
@@ -236,8 +237,9 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
 
       if (onboarding) {
         await signIn(account.password);
-        await checkAnalyzeJourney({ account, ...onboarding, url, click, awaitUi, visibleText, evaluate, send, signal });
-        assert.deepEqual(errors, [], 'Analyze browser errors');
+        const verifyJourney = onboarding.syncWidth ? checkSyncJourney : checkAnalyzeJourney;
+        await verifyJourney({ account, ...onboarding, url, click, awaitUi, visibleText, evaluate, send, signal });
+        assert.deepEqual(errors, [], 'Onboarding browser errors');
 
         return;
       }
@@ -339,7 +341,7 @@ async function insideEmulators(signal) {
   const account = await createDemoAccount();
   await writeFile(fixture, buildDemoGpx(), { mode: 0o600 });
   const started = Date.now();
-  await runAnalyzeJourneys((user, scenario) => runBrowser(directory, user, fixture, signal, scenario));
+  await runOnboardingJourneys((user, scenario) => runBrowser(directory, user, fixture, signal, scenario));
   const starterApp = initializeApp({ projectId: demoProject }, 'starter-connections-demo');
 
   try {
