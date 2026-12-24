@@ -59,6 +59,30 @@
             <p>Connect your source and destination services below, then choose a supported activity sync path.</p>
           </header>
 
+          @if (hasProAccess) {
+            <section class="service-overview-card first-transfer" aria-labelledby="first-transfer-title">
+              <div class="service-overview-card__icon" aria-hidden="true"><mat-icon>send</mat-icon></div>
+              <div class="service-overview-card__copy">
+                <h2 id="first-transfer-title">Make your first transfer</h2>
+                @if (firstTransferOptions.length) {
+                  <p>Choose a connected path. Preview a recent day and confirm one eligible FIT recording before sending a larger history.</p>
+                  <div class="first-transfer-actions">
+                    @for (option of firstTransferOptions; track option.id) {
+                      <a mat-stroked-button [routerLink]="['/send-activities', option.destination]"
+                        [queryParams]="{ source: 'saved', from: option.source }" (click)="hapticsService.selection()">
+                        {{ option.label }} <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+                      </a>
+                    }
+                  </div>
+                  <p>Wait for Delivered, then check the recording in your destination app. You can enable automatic sending in Set up activity sync.</p>
+                } @else {
+                  <p>Connect an activity source and a compatible destination using the tabs below. Suunto, COROS and Wahoo receive recorded activities. Garmin Connect accepts compatible routes and planned workouts.</p>
+                }
+                <p>Need a recording? Import history from your source or upload an original FIT file before previewing a send.</p>
+              </div>
+            </section>
+          }
+
           <ng-container *ngTemplateOutlet="providerDataFlow" />
 
           <nav mat-tab-nav-bar class="provider-selector" [tabPanel]="providerPanel" [mat-stretch-tabs]="false" aria-label="Connection categories">

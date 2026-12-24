@@ -33,6 +33,7 @@ import {
   PROVIDER_SECTION_BY_SERVICE,
   buildProviderDataFlowSummary,
   createEmptyProviderDataFlowSummary,
+  firstTransferOptions,
   type ProviderDataFlowActivityDestination,
   type ProviderDataFlowMatrixRoute,
   type ProviderDataFlowToolId,
@@ -360,6 +361,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   };
   public automaticSyncSummaryBySection = createEmptyAutomaticSyncSummaryBySection();
   public dataFlowSummary = createEmptyProviderDataFlowSummary();
+  public firstTransferOptions: ReturnType<typeof firstTransferOptions> = [];
   public isDataFlowExpanded = false;
   public isSyncSetup = false;
   public panelOpen = false;
@@ -1006,6 +1008,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.refreshProOffer();
       this.automaticSyncSummaryBySection = createEmptyAutomaticSyncSummaryBySection();
       this.dataFlowSummary = createEmptyProviderDataFlowSummary();
+      this.firstTransferOptions = [];
       this.isLoading = false;
       this.snackBar.open('You must login if you want to use the service features', 'OK', {
         duration: undefined,
@@ -1085,6 +1088,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       activityRouteSettings: this.user?.settings?.serviceSyncSettings?.activitySyncRoutes,
       routeDeliverySettings: this.user?.settings?.serviceSyncSettings?.routeDeliverySyncRoutes,
     });
+    this.firstTransferOptions = firstTransferOptions(this.dataFlowSummary.matrixRows);
     const paths = this.dataFlowSummary.matrixRows.flatMap(row => row.cells.flatMap(cell => cell.routes));
     const active = paths.filter(path => path.state === 'active').length;
     const needsConnection = paths.filter(path => path.state === 'attention' && !path.missingPermission).length;

@@ -62,7 +62,7 @@
             </mat-select><mat-hint>All sources when empty. Choose Uploaded to QS for files you imported, even if recorded on a Garmin device.</mat-hint></mat-form-field>
           }
           <button mat-stroked-button (click)="previewSaved()" [disabled]="actionPending()">{{ sends.selection().length ? 'Preview selected activities' : 'Preview saved activities' }}</button>
-          <p>Retained FIT originals are eligible. Merged activities, unsupported originals, and previous deliveries are excluded.</p>
+          <p>Retained FIT originals are eligible. Merged activities, unsupported originals, and previous deliveries are excluded. For your first transfer, choose a recent day and remove any extra activities from the preview before confirming.</p>
         </section>
       }
     }
@@ -102,6 +102,8 @@
               @if (batch.state === 'draft') { <button mat-button [attr.aria-label]="'Remove ' + row.name + ' from this draft'" (click)="rowAction(row, 'remove')" [disabled]="actionPending()">Remove</button> }
               @if (row.recovery === 'check_status') { <button mat-button [attr.aria-label]="'Check status for ' + row.name" (click)="rowAction(row, 'check')" [disabled]="actionPending()">Check status</button> }
               @if (row.recovery === 'retry_send' && canRetry()) { <button mat-button [attr.aria-label]="'Retry sending ' + row.name" (click)="rowAction(row, 'retry')" [disabled]="actionPending()">Retry sending</button> }
+              @if (row.recovery === 'retry_send' && canRetry()) { <p>Check the destination before retrying. If processing fails again, export a fresh original FIT from the recording service and start a new send.</p> }
+              @if (row.recovery === 'retry_send' && sendingClosed()) { <p>This sending window has closed. Check the destination, then start a new send with an eligible saved original or a fresh FIT export.</p> }
               @if ((row.recovery === 'reconnect' || row.recovery === 'upgrade') && canRetry()) { <button mat-button [attr.aria-label]="'Resume sending ' + row.name" (click)="rowAction(row, 'retry')" [disabled]="actionPending()">Resume sending</button> }
               @if (row.recovery === 'reconnect') { <a mat-button routerLink="/services" appHapticTap>Review connection</a> }
               @if (row.recovery === 'review_provider') { <p>Check {{ batch.provider === 'coros' ? 'COROS' : batch.provider === 'suunto' ? 'Suunto' : 'Wahoo' }} before sending another copy.</p> }

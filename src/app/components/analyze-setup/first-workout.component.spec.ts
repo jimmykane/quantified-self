@@ -71,6 +71,7 @@ describe('first recorded activity', () => {
     expect(rows[0].textContent.toLowerCase()).toContain('2026');
     expect(rows[0].textContent.toLowerCase()).toContain('km');
     expect(rows[1].textContent.toLowerCase()).not.toContain('km');
+    expect(root.querySelector('a[href="/dashboard?focus=readiness"]')?.textContent).toContain('Explore my training and recovery');
     expect(logAnalyzeSetup).toHaveBeenCalledExactlyOnceWith('owner', 'first_workout_available');
     fixture.componentRef.setInput('user', { uid: 'other' });
     fixture.detectChanges();

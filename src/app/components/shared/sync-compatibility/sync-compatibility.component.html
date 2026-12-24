@@ -1,4 +1,7 @@
 <section class="compatibility" aria-label="Check what you can sync">
+  @if (emphasizeActivityLimit() || visible()) {
+    <p><strong>Garmin Connect cannot receive completed activities from QS.</strong> You can import Garmin activities and send them to supported destinations. Garmin can receive compatible routes and planned workouts.</p>
+  }
   @if (!expanded()) {
     <button mat-button (click)="toggle()" [attr.aria-expanded]="visible()" aria-controls="sync-compatibility-details">{{ visible() ? 'Hide sync compatibility' : 'Check what you can sync' }}</button>
   }
@@ -11,7 +14,7 @@
       <app-compact-select label="To" [value]="destination()" [options]="destinations()" (selectionChange)="chooseDestination($event)" />
     </div>
     <div aria-live="polite">
-      <p><strong>Completed activities:</strong> {{ activities() ? 'New activities can sync automatically.' : 'This direction is not supported.' }}
+      <p><strong>Completed activities:</strong> {{ activities() ? 'New activities can sync automatically. You can also send saved eligible FIT recordings.' : 'This direction is not supported.' }}
         @if (destination() === garmin) { QS cannot send completed activities into Garmin Connect. }
       </p>
       <p><strong>Saved routes:</strong> {{ routes() ? 'Automatic route sync from Suunto to ' + destinationLabel() + '.' : 'No automatic transfer in this direction. Upload route files to QS to send them.' }}

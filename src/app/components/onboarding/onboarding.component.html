@@ -53,12 +53,12 @@
                             <mat-radio-group class="starting-points" aria-label="Your starting point" [value]="visibleStartChoice()" (change)="chooseStart($event.value)">
                                 <mat-radio-button value="analyze">
                                     <span class="choice-title">Analyze my training</span>
-                                    <span class="choice-description">Explore your workouts, performance trends and recovery.</span>
+                                    <span class="choice-description">Open your first workout, then follow your personal training trends and recovery in Dashboard Today.</span>
                                     <span class="choice-detail">Free uploads · Pro connections</span>
                                 </mat-radio-button>
                                 <mat-radio-button value="sync">
                                     <span class="choice-title">Sync between services</span>
-                                    <span class="choice-description">Move activities between supported services automatically.</span>
+                                    <span class="choice-description">Send a recorded activity to Suunto, COROS or Wahoo, then enable automatic sync.</span>
                                     <span class="choice-detail">Pro feature</span>
                                 </mat-radio-button>
                                 <mat-radio-button value="compare">
@@ -67,6 +67,9 @@
                                     <span class="choice-detail">Free with Starter</span>
                                 </mat-radio-button>
                             </mat-radio-group>
+                            @if (startChoice() === 'sync') {
+                                <app-sync-compatibility [emphasizeActivityLimit]="true" />
+                            }
                             <div class="onboarding-actions">
                                 <button mat-button type="button" (click)="showIntro()">Take a quick tour</button>
                                 <button mat-button type="button" (click)="lookAround()">Let me look around</button>

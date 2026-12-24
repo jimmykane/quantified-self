@@ -215,6 +215,16 @@ describe('activity sending workspace', () => {
     const fixture = render(); sends.batch.set({ ...batchValue, state: 'complete' }); sends.rows.set([{ ...row, status: 'needs_action', recovery: 'review_provider' }]); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('before sending another copy');
     expect(fixture.nativeElement.textContent).not.toContain('Retry sending');
+    expect(fixture.nativeElement.textContent).not.toContain('export a fresh original FIT');
+  });
+  it('explains recovery of a confirmed failure after the sending window closes', () => {
+    const fixture = render();
+    sends.batch.set({ ...batchValue, state: 'complete', expiresAt: 1 });
+    sends.rows.set([{ ...row, status: 'needs_action', recovery: 'retry_send' }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('This sending window has closed');
+    expect(fixture.nativeElement.textContent).toContain('start a new send with an eligible saved original');
+    expect(fixture.nativeElement.textContent).not.toContain('Retry sending');
   });
   it.each([true, false])('offers Stop for completed confirmed failures with Pro access %s', async pro => {
     users.hasProAccessSignal.set(pro);
@@ -530,6 +540,22 @@ describe('activity sending workspace', () => {
     queryParams.next(convertToParamMap({ batch: 'reviewed-draft', source: 'saved' }));
     expect(fixture.componentInstance.selectionChanged()).toBe(false);
     expect(sends.command).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
+  });
+  it('prefills a supported saved source for a first transfer without creating or confirming a send', () => {
+    const queryParams = new BehaviorSubject(convertToParamMap({ source: 'saved', from: 'Garmin API' }));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: of(convertToParamMap({ provider: 'suunto' })), queryParamMap: queryParams } });
+    const fixture = render();
+    const component = fixture.componentInstance;
+    expect(component.savedSources).toEqual(['Garmin API']);
+    expect(haptics.selection).not.toHaveBeenCalled();
+    component.changeSavedSources(['manualUpload']);
+    queryParams.next(convertToParamMap({ source: 'saved', from: 'Garmin API', unrelated: '1' }));
+    expect(component.savedSources).toEqual(['manualUpload']);
+    queryParams.next(convertToParamMap({ source: 'saved', from: 'Suunto app' }));
+    expect(component.savedSources).toEqual(['Suunto app']);
+    queryParams.next(convertToParamMap({ source: 'saved', batch: 'existing', from: 'Wahoo API' }));
+    expect(component.savedSources).toEqual(['Suunto app']);
+    expect(sends.command).not.toHaveBeenCalled();
   });
   it('does not create a replacement draft while a requested batch is loading or unavailable', async () => {
     const fixture = render(); sends.requestedBatchId.set('existing-batch'); sends.loadingBatch.set(true); fixture.detectChanges();

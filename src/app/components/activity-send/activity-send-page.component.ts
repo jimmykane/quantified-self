@@ -69,6 +69,7 @@ export class ActivitySendPageComponent {
   private activeSource: 'files' | 'saved' = 'files';
   private activeBatch: string | null = null;
   private routeBatchId: string | null = null;
+  private routeFrom: string | null = null;
   private readonly sendingClock = afterNextRender(() => {
     const handle = globalThis.setInterval(() => this.nowMs.set(Date.now()), 60_000);
     this.destroyRef.onDestroy(() => globalThis.clearInterval(handle));
@@ -108,12 +109,20 @@ export class ActivitySendPageComponent {
       const source = params.get('source') === 'saved' ? 'saved' : 'files';
       const requested = params.get('batch');
       const id = requested && /^[A-Za-z0-9_-]{1,128}$/.test(requested) ? requested : null;
-      const contextChanged = source !== this.source() || id !== this.routeBatchId;
+      const requestedFrom = params.get('from');
+      const from = source === 'saved' && !id && requestedFrom && this.sourceOptions.includes(requestedFrom) ? requestedFrom : null;
+      const firstTransferChanged = !id && from !== this.routeFrom;
+
+      if (firstTransferChanged && from) this.savedSources = [from];
+      this.routeFrom = from;
+      const contextChanged = source !== this.source() || id !== this.routeBatchId || firstTransferChanged;
+
       if (contextChanged) {
         this.selectionChanged.set(false);
         // The draft-opening navigation is the only context change owned by this action.
         // Fence user navigation even before create returns an active batch.
-        if (this.busy() && (source !== this.activeSource || id !== this.activeBatch)) this.activeOwner = null;
+
+        if (this.busy() && (source !== this.activeSource || id !== this.activeBatch || firstTransferChanged)) this.activeOwner = null;
       }
       this.routeBatchId = id; this.source.set(source);
       if (id) this.sends.watchBatch(id);
