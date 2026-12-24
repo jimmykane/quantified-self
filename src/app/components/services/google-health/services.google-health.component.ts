@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { isAndroidBeta } from '../../../../environments/android-beta-profile';
 import {
   SERVICE_CONNECTION_STATES,
   isDisconnectPendingServiceConnection,
@@ -15,6 +16,7 @@ import { ServicesAbstractComponentDirective } from '../services-abstract-compone
 })
 export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDirective {
   public serviceName = ServiceNames.GoogleHealthAPI;
+  public readonly webAuthorizationAvailable = !isAndroidBeta;
   private connectionGeneration: string | null = null;
 
   protected override onServiceDataChanged(): void {
@@ -43,11 +45,15 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
         : 'A Pro plan is required to import workouts from Google Health.';
     }
 
-    return 'QS reads activity and location data in the background. Recordings stay private. QS skips workouts with only a summary.';
+    return 'QS reads activity and location data in the background. Recordings stay private. QS can import valid timed workout summaries.';
   }
 
   get isPilotUser(): boolean {
     return this.user?.uid === 'xcsAolLDDTWTgtRN9eYF3lW2YKL2';
+  }
+
+  get canShowConnectionAction(): boolean {
+    return this.isPilotUser && this.webAuthorizationAvailable;
   }
 
   get connectButtonLabel(): string {
@@ -77,6 +83,8 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
   }
 
   async requestAndSetToken(params = this.route.snapshot.queryParamMap) {
+    if (!this.webAuthorizationAvailable) throw new Error('Google Health connections require a web browser.');
+
     const { state, code } = this.getOAuthCallbackParameters(params);
 
     return this.userService.requestAndSetCurrentUserGoogleHealthAPIAccessToken(state, code);

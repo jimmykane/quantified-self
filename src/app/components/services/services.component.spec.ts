@@ -1218,7 +1218,9 @@ describe('ServicesComponent', () => {
         await fixture.whenStable();
         expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {tool: null, panel: 'history'}, replaceUrl: true}));
         routes.next(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, panel: 'history'}));
+        component.updateDirectoryStatus('googleHealth', {state:'disconnected'});
         fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.management-hint')).toBeNull();
         const views = fixture.nativeElement.querySelectorAll('.connection-panel app-services-google-health');
         expect(views).toHaveLength(2);
         expect(views[0].hidden).toBe(true);
@@ -1235,20 +1237,35 @@ describe('ServicesComponent', () => {
         expect(views[1].isConnected).toBe(false);
     });
 
-    it('keeps Google Health account recovery available without opening history when the platform does not offer Google Health', async () => {
-        Object.assign(component, { googleHealthEnabled: false });
+    it('opens Google Health history links and account settings when the platform only supports web authorization', async () => {
+        Object.assign(component, { googleHealthEnabled: false,
+            serviceSectionOptions: component.serviceSectionOptions.filter(section => section.id !== 'googleHealth') });
         mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'pro'}, isPro: true}};
-        const params = convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, tool: 'history'});
-        mockActivatedRoute.queryParamMap = of(params);
+        const serviceName = ServiceNames.GoogleHealthAPI;
+        const routes = new BehaviorSubject(convertToParamMap({serviceName, tool: 'history'}));
+        mockActivatedRoute.queryParamMap = routes;
         component.user = new User('owner');
         fixture.detectChanges();
         component.updateDirectoryStatus('googleHealth', { state: 'connected' });
         component.updateDirectoryStatus('garmin', { state: 'connected' });
         fixture.detectChanges();
         await fixture.whenStable();
+        expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {tool: null, panel: 'history'}, replaceUrl: true}));
+        expect(component.activeSection).toBe('googleHealth');
         expect(component.panelOpen).toBe(true);
-        expect(fixture.nativeElement.querySelector('.connection-panel app-services-google-health')).toBeTruthy();
-        expect(mockRouter.navigate).not.toHaveBeenCalled();
+
+        routes.next(convertToParamMap({serviceName, panel: 'history'}));
+        fixture.detectChanges();
+        const views = fixture.nativeElement.querySelectorAll('.connection-panel app-services-google-health');
+        expect(views).toHaveLength(2);
+        expect(views[1].showConnectionSummary).toBe(false);
+        expect(views[1].activeProviderTool).toBe('history');
+        expect(views[0].hidden).toBe(true);
+
+        routes.next(convertToParamMap({serviceName}));
+        fixture.detectChanges();
+        expect(component.activeSection).toBe('googleHealth');
+        expect(views[0].hidden).toBe(false);
         expect(mockDialog.open).not.toHaveBeenCalled();
         expect(component.dataFlowSummary.connectedServiceCount).toBe(1);
     });
