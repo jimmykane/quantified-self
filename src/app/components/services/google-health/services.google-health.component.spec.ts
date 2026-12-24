@@ -2,6 +2,9 @@ import { BehaviorSubject, of, Subject } from 'rxjs';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import type { ConnectionHistoryStatusProjection } from '@shared/connection-history';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -15,6 +18,8 @@ import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
 import { AppUserService } from '../../../services/app.user.service';
 import { AppWindowService } from '../../../services/app.window.service';
 import { LoggerService } from '../../../services/logger.service';
+import { RecordedHistoryStartService } from '../../../services/recorded-history-start.service';
+import { ConnectionHistoryStatusComponent } from '../connection-history/connection-history.component';
 import { ServicesGoogleHealthComponent } from './services.google-health.component';
 
 describe('ServicesGoogleHealthComponent', () => {
@@ -24,6 +29,12 @@ describe('ServicesGoogleHealthComponent', () => {
   const navigate = vi.fn();
   const metadata = vi.fn();
   const name = ServiceNames.GoogleHealthAPI;
+  const pilotUid = 'xcsAolLDDTWTgtRN9eYF3lW2YKL2';
+
+  const reconnectHistory: ConnectionHistoryStatusProjection = {
+    runId: 'demo', rangePreset: '30_days', startMs: 1, endMs: 2, updatedAtMs: 3, active: false, canRetry: true,
+    steps: [{ id: 'activities', resources: ['activities'], status: 'failed', count: 1, message: 'Reconnect Google Health.' }],
+  };
 
   beforeEach(async () => {
     exchange.mockReset().mockResolvedValue({ connected: true, outcome: 'connected' });
@@ -31,12 +42,14 @@ describe('ServicesGoogleHealthComponent', () => {
     metadata.mockReset().mockReturnValue(of(undefined));
     await TestBed.configureTestingModule({
       declarations: [ServicesGoogleHealthComponent, HapticTapDirective],
+      imports: [ConnectionHistoryStatusComponent, NoopAnimationsModule],
       providers: [
         { provide: HttpClient, useValue: {} },
         { provide: AppFileService, useValue: {} },
         { provide: AppEventService, useValue: {} },
         { provide: AppAuthService, useValue: {} },
-        { provide: AppUserService, useValue: { requestAndSetCurrentUserGoogleHealthAPIAccessToken: exchange, getUserMetaForService: metadata } },
+        { provide: AppUserService, useValue: { user: () => null, requestAndSetCurrentUserGoogleHealthAPIAccessToken: exchange, getUserMetaForService: metadata } },
+        { provide: RecordedHistoryStartService, useValue: {} },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap({}) }, queryParamMap: of(convertToParamMap({})) },
@@ -73,7 +86,6 @@ describe('ServicesGoogleHealthComponent', () => {
   it('stops showing imports when another session disconnects after the OAuth callback', async () => {
     const updates = new BehaviorSubject<object>({});
     metadata.mockReturnValue(updates);
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     const route = TestBed.inject(ActivatedRoute);
     route.snapshot.queryParamMap = convertToParamMap({ serviceName: name, connect: '1', state: 's', code: 'c' });
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
@@ -97,20 +109,48 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(exchange).toHaveBeenCalledOnce();
   });
 
-  it('reveals reconnect controls locally when history is on the account panel', () => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
-    metadata.mockReturnValue(of({ connectionState: 'connected', connectionStateGeneration: 'current' }));
+  it.each([
+    ['connected', true], ['connected', false], ['reconnect_required', true], ['reconnect_required', false],
+  ] as const)('offers %s history reconnect only to the pilot (account summary: %s)', (connectionState, showConnectionSummary) => {
+    metadata.mockReturnValue(of({ connectionState, connectionStateGeneration: 'current',
+      connectionHistoryImport: reconnectHistory }));
+    const routes = new BehaviorSubject(convertToParamMap({}));
+    Object.assign(TestBed.inject(ActivatedRoute), { queryParamMap: routes });
+    const review = vi.fn();
+    component.reviewReconnect.subscribe(review);
     fixture.componentRef.setInput('inPanel', true);
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('showConnectionSummary', showConnectionSummary);
+    fixture.componentRef.setInput('user', { uid: 'other-owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
-    const status = fixture.nativeElement.querySelector('app-connection-history-status');
-    status.dispatchEvent(new Event('reconnect'));
+
+    const root: HTMLElement = fixture.nativeElement;
+    const historyReconnect = () => root.querySelector<HTMLButtonElement>('.history-actions button[mat-button]');
+    expect(root.querySelector('app-connection-history-status')?.textContent).toContain('History import');
+    expect(root.querySelector('.history-actions button[mat-stroked-button]')?.textContent).toContain('Retry failed imports');
+    expect(historyReconnect()).toBeNull();
+    expect(root.querySelector('.tool-actions button')).toBeNull();
+
+    if (showConnectionSummary) expect(root.textContent).toContain('Disconnect');
+
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.detectChanges();
-    const buttons = fixture.nativeElement.querySelectorAll('button');
-    expect(buttons[buttons.length - 1].textContent).toContain('Disconnect');
-    expect(fixture.nativeElement.textContent).toContain('restore access for your history import');
-    expect(fixture.nativeElement.querySelector('.tool-actions button')?.textContent.trim()).toBe('Reconnect');
+    expect(historyReconnect()?.textContent?.trim()).toBe('Review reconnect options');
+    historyReconnect()!.click();
+    fixture.detectChanges();
+
+    if (!showConnectionSummary) {
+      expect(review).toHaveBeenCalledExactlyOnceWith(name);
+      fixture.componentRef.setInput('showConnectionSummary', true);
+      routes.next(convertToParamMap({ serviceName: name, reconnect: '1' }));
+      fixture.detectChanges();
+    } else {
+      expect(review).not.toHaveBeenCalled();
+    }
+
+    expect(root.textContent).toContain('Disconnect');
+    expect(root.textContent).toContain('restore access for your history import');
+    expect(root.querySelector('.tool-actions button')?.textContent?.trim()).toBe('Reconnect');
     expect(navigate).not.toHaveBeenCalled();
     expect(exchange).not.toHaveBeenCalled();
   });
@@ -119,13 +159,12 @@ describe('ServicesGoogleHealthComponent', () => {
     const reconnect = { connectionState: 'reconnect_required', connectionStateGeneration: 'original' };
     const updates = new BehaviorSubject<object>(reconnect);
     metadata.mockReturnValue(updates);
-    Object.assign(component, { enabled: true, importsEnabled: true });
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
     component.reviewHistoryReconnect();
     component.setHistoryChoice(true, '30_days');
-    updates.next({ ...reconnect, connectionHistoryImport: { runId: 'updated' } });
+    updates.next({ ...reconnect, connectionHistoryImport: { ...reconnectHistory, runId: 'updated' } });
     fixture.detectChanges();
     const option = () => fixture.nativeElement.querySelector('app-connection-history-option');
     expect(option().checked).toBe(true);
@@ -141,8 +180,7 @@ describe('ServicesGoogleHealthComponent', () => {
     metadata.mockReturnValue(updates);
     const params = convertToParamMap({ serviceName: name, reconnect: '1' });
     Object.assign(TestBed.inject(ActivatedRoute), { queryParamMap: of(params) });
-    Object.assign(component, { enabled: true, importsEnabled: true });
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
     updates.next({ connectionState, connectionStateGeneration: 'old' });
@@ -163,7 +201,6 @@ describe('ServicesGoogleHealthComponent', () => {
     const pending = { connectionState: 'disconnect_pending', disconnectManualReviewRequired: false };
     const updates = new BehaviorSubject(pending);
     metadata.mockReturnValue(updates);
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
@@ -179,10 +216,9 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(fixture.nativeElement.querySelector('button, app-history-import-form, app-connection-history-option')).toBeNull();
   });
 
-  it.each(['connected', 'disconnected'])('offers bounded imports only in the enabled %s state', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
+  it.each(['connected', 'disconnected'])('offers bounded imports in the %s state', connectionState => {
     metadata.mockReturnValue(of({ connectionState }));
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
     const connected = connectionState === 'connected';
@@ -195,8 +231,9 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it('shows only the current history details in the dialog and leaves OAuth to the main card', () => {
-    const history = { runId: 'demo' };
-    Object.assign(component, { enabled: true, importsEnabled: true });
+    const history: ConnectionHistoryStatusProjection = { ...reconnectHistory, canRetry: false,
+      steps: [{ id: 'activities', resources: ['activities'], status: 'processed', count: 1 }] };
+
     metadata.mockReturnValue(of({ connectionState: 'connected', connectionHistoryImport: history }));
     TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
       serviceName: name, connect: '1', state: 'test', code: 'test',
@@ -207,16 +244,15 @@ describe('ServicesGoogleHealthComponent', () => {
     fixture.detectChanges();
 
     const dialog = fixture.nativeElement;
-    const status = dialog.querySelector('app-connection-history-status');
-    expect(status.inline).toBe(true);
-    expect(status.status).toEqual(history);
+    const status: ConnectionHistoryStatusComponent = fixture.debugElement.query(By.directive(ConnectionHistoryStatusComponent)).componentInstance;
+    expect(status.inline()).toBe(true);
+    expect(status.status()).toEqual(history);
     expect(dialog.querySelector('app-service-connection-status, app-history-import-form, button')).toBeNull();
     expect(exchange).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 
   it.each(['connected', 'disconnect_pending'])('explains unavailable history for a stale %s link', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
     metadata.mockReturnValue(of({ connectionState }));
     fixture.componentRef.setInput('showConnectionSummary', false);
     fixture.componentRef.setInput('hasProAccess', true);
@@ -227,9 +263,8 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it('locks manual imports and history selection while disconnecting', () => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
     metadata.mockReturnValue(of({ connectionState: 'connected' }));
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
     component.isDisconnecting = true;
@@ -241,8 +276,7 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it('offers Pro without suggesting a first connection is paused or starting OAuth', () => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', false);
     fixture.detectChanges();
     const status = fixture.nativeElement.querySelector('app-service-connection-status');
@@ -258,8 +292,7 @@ describe('ServicesGoogleHealthComponent', () => {
   it('lets the shared connect action handle Pro feedback once and leaves history off by default', async () => {
     const start = vi.fn().mockResolvedValue({ redirect_uri: 'https://example.test/authorize' });
     Object.assign(TestBed.inject(AppUserService), { getCurrentUserServiceTokenAndRedirectURI: start });
-    Object.assign(component, { enabled: true, importsEnabled: true });
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
     fixture.nativeElement.querySelector('button').click();
@@ -268,30 +301,103 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
   });
 
+  it.each(['disconnected', 'reconnect_required'])('offers %s connection instructions and action only to the pilot user', connectionState => {
+    const requiresReconnect = connectionState === 'reconnect_required';
+    const history = requiresReconnect ? reconnectHistory : undefined;
+    metadata.mockReturnValue(of({ connectionState, connectionHistoryImport: history }));
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const instruction = `New workouts import automatically after you ${requiresReconnect ? 'reconnect' : 'connect'}.`;
+    expect(root.querySelector('.tool-actions button')?.textContent?.trim()).toBe(requiresReconnect ? 'Reconnect' : 'Connect');
+    expect(root.textContent).toContain(instruction);
+    expect(root.textContent).not.toContain('limited to the pilot');
+
+    fixture.componentRef.setInput('user', { uid: 'other-owner', settings: {} });
+    fixture.detectChanges();
+    expect(root.querySelector('.tool-actions button')).toBeNull();
+    expect(root.querySelector('app-connection-history-option')).toBeNull();
+    expect(root.textContent).not.toContain(instruction);
+    expect(root.textContent).toContain('Google Health linking and reconnection are currently limited to the pilot.');
+
+    if (requiresReconnect) {
+      expect(root.textContent).toContain('Disconnect');
+      expect(root.querySelector('app-connection-history-status')?.textContent).toContain('History import');
+      expect(root.querySelector('.history-actions button[mat-stroked-button]')?.textContent).toContain('Retry failed imports');
+      expect(root.querySelector('.history-actions button[mat-button]')).toBeNull();
+    }
+
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  it.each(['connected', 'reconnect_required'])('keeps Google Health %s history accessible on Android with authorization on web', async connectionState => {
+    Object.assign(component, { webAuthorizationAvailable: false });
+    metadata.mockReturnValue(of({ connectionState, connectionHistoryImport: reconnectHistory }));
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('app-connection-history-status')?.textContent).toContain('History import');
+    expect(root.querySelector('.history-actions button[mat-stroked-button]')?.textContent).toContain('Retry failed imports');
+    expect(root.querySelector('.history-actions button[mat-button]')).toBeNull();
+    expect(root.querySelector('.tool-actions button')).toBeNull();
+    expect(root.textContent).toContain('Disconnect');
+    expect(!!root.querySelector('app-history-import-form')).toBe(connectionState === 'connected');
+
+    if (connectionState === 'reconnect_required') expect(root.textContent).toContain('Manage Google Health authorization in the QS web app.');
+
+    await expect(component.requestAndSetToken(convertToParamMap({ code: 'code', state: 'state' }))).rejects.toThrow('require a web browser');
+    expect(exchange).not.toHaveBeenCalled();
+  });
+
+  describe.each([
+    { label: 'non-pilot web', uid: 'other-owner', web: true, message: 'limited to the pilot', canReconnect: false },
+    { label: 'Android pilot', uid: pilotUid, web: false, message: 'Manage Google Health authorization in the QS web app.', canReconnect: false },
+    { label: 'web pilot', uid: pilotUid, web: true, message: 'Open Connections to review and reconnect', canReconnect: true },
+  ])('active history requiring authorization ($label)', ({ uid, web, message, canReconnect }) => {
+    it.each([true, false])('renders the available reconnect guidance (account summary: %s)', showConnectionSummary => {
+      const history: ConnectionHistoryStatusProjection = { ...reconnectHistory, active: true, canRetry: false,
+        steps: [{ id: 'activities', resources: ['activities'], status: 'retrying', count: 1 }] };
+
+      Object.assign(component, { webAuthorizationAvailable: web });
+      metadata.mockReturnValue(of({ connectionState: 'reconnect_required', connectionHistoryImport: history }));
+      fixture.componentRef.setInput('user', { uid, settings: {} });
+      fixture.componentRef.setInput('hasProAccess', true);
+      fixture.componentRef.setInput('showConnectionSummary', showConnectionSummary);
+      fixture.detectChanges();
+      const root: HTMLElement = fixture.nativeElement;
+      expect(root.querySelector('.status-explanation')?.textContent).toContain(message);
+      expect(!!root.querySelector('.history-actions button[mat-button]')).toBe(canReconnect);
+      expect(!!root.querySelector('.tool-actions button')).toBe(canReconnect && showConnectionSummary);
+
+      if (!canReconnect) expect(root.querySelector('.status-explanation')?.textContent).not.toContain('Open Connections');
+
+      if (showConnectionSummary) expect(root.textContent).toContain('Disconnect');
+    });
+  });
+
+  it('keeps history and disconnect actions available for an existing non-pilot connection', () => {
+    metadata.mockReturnValue(of({ connectionState: 'connected' }));
+    fixture.componentRef.setInput('user', { uid: 'other-owner', settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tool-actions button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-history-import-form')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('button').textContent.trim()).toBe('Disconnect');
+    component.reconnectRequested = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-history-import-form')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.tool-actions button')).toBeNull();
+  });
+
   it('rejects a declined consent without sending a code', async () => {
     await expect(component.requestAndSetToken(convertToParamMap({ error: 'access_denied', state: 's' }))).rejects.toThrow();
     expect(exchange).not.toHaveBeenCalled();
   });
 
-  it.each(['disconnected', 'connected', 'reconnect_required'])('explains history without promising live sync when %s', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: false });
-    metadata.mockReturnValue(of({ connectionState }));
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
-    fixture.componentRef.setInput('hasProAccess', true);
-    fixture.detectChanges();
-
-    const status = fixture.nativeElement.querySelector('app-service-connection-status');
-    expect(status.compact).toBeFalsy();
-    expect(status.description).toContain('activity and location');
-    expect(status.description).toContain('private');
-    expect(status.description).toContain('only a summary');
-    expect(status.automaticImports).toBe(false);
-    expect(status.textContent).toContain('Automatic imports are off');
-    expect(status.textContent).toContain('leaves your QS copy intact');
-  });
-
-  it('keeps the deletion notice for an existing live connection when new connections stop', () => {
-    Object.assign(component, { enabled: false, importsEnabled: false, liveEnabled: true });
+  it('keeps the deletion notice for an existing non-pilot connection', () => {
     metadata.mockReturnValue(of({ connectionState: 'connected' }));
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
@@ -304,13 +410,14 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it.each(['disconnected', 'connected', 'reconnect_required'])('explains automatic imports and edits at risk when %s', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     metadata.mockReturnValue(of({ connectionState }));
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
 
     const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.getAttribute('providerIcon')).toBe('google-health');
+    expect(status.description).toContain('valid timed workout summaries');
     expect(status.automaticImports).toBe(connectionState === 'connected');
 
     if (connectionState !== 'connected') expect(status.textContent).toContain('automatically');
@@ -322,7 +429,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it.each(['disconnect_pending', 'connected'])('does not advertise active imports when access is paused for %s', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     metadata.mockReturnValue(of({ connectionState }));
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', connectionState === 'disconnect_pending');

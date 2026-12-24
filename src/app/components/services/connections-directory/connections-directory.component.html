@@ -16,7 +16,7 @@
       <div class="history">
         <button mat-button type="button" (click)="history.emit(row.section)">Review import</button>
         @if (row.state === 'reconnect' || row.state === 'unavailable') {
-          <a mat-button [href]="row.option.href" (click)="selectSection.emit({event: $event, section: row.section})">{{ row.state === 'reconnect' ? 'Reconnect' : 'Review connection' }}</a>
+          <a mat-button [href]="row.option.href" (click)="selectSection.emit({event: $event, section: row.section})">{{ row.state === 'reconnect' && row.section !== 'googleHealth' ? 'Reconnect' : 'Review connection' }}</a>
         }
       </div>
     } @else {
@@ -35,7 +35,7 @@
     @for (row of rows(); track row.section) {
       <article class="row" [class.attention]="row.attention" [attr.aria-label]="row.option.label">
         <app-service-source-icon [sourceServiceName]="row.option.serviceName" [showTooltip]="false"
-          [showIcon]="row.section !== 'googleHealth'" [showText]="row.section === 'googleHealth'"
+          [showText]="row.section === 'googleHealth'"
           [iconWidth]="92" [iconHeight]="28" />
         <div class="account">
           <span [class.connected]="row.connected">

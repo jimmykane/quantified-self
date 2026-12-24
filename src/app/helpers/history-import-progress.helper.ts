@@ -1,11 +1,10 @@
-import { GOOGLE_HEALTH_IMPORT_ENABLED } from '@shared/google-health';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { historyRangeLabel, historyRangeOptions, type ConnectionHistoryStatus, type HistoryResource } from '@shared/connection-history';
 import { getProviderDisplayName } from '@shared/provider-presentation';
 import { SERVICE_CONNECTION_STATES, type ServiceConnectionState } from '@shared/service-connection';
 
 export const HISTORY_IMPORT_PROVIDERS = [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI,
-  ...(GOOGLE_HEALTH_IMPORT_ENABLED ? [ServiceNames.GoogleHealthAPI] : [])] as const;
+  ServiceNames.GoogleHealthAPI] as const;
 
 export const HISTORY_IMPORT_RECENT_MS = 24 * 60 * 60 * 1000;
 export const HISTORY_IMPORT_RESULT_DISMISSAL_PREFIX = 'history-import.dismissed-result.v1.';
@@ -14,6 +13,7 @@ export interface HistoryImportSource {
   serviceName: ServiceNames; projection?: unknown; unavailable?: boolean;
   /** The metadata reader supplies null after the server clears a connection. */
   connectionState?: ServiceConnectionState | null;
+  reconnectUnavailableMessage?: string | null;
 }
 export interface HistoryImportProgressStep {
   id: string; label: string; description: string; icon: string; status: ConnectionHistoryStatus;
@@ -107,7 +107,9 @@ function item(source: HistoryImportSource): HistoryImportProgressItem | null {
   if (value.active && source.connectionState === SERVICE_CONNECTION_STATES.ReconnectRequired) {
     return {serviceName, name: getProviderDisplayName(serviceName), runId: value.runId, kind: 'attention',
       label: 'Reconnect required', rangeLabel: range, steps: [],
-      explanation: 'This connection needs authorization. Open Connections to review and reconnect the provider before importing more history.'};
+      explanation: source.reconnectUnavailableMessage
+        ? `This connection needs authorization. ${source.reconnectUnavailableMessage}`
+        : 'This connection needs authorization. Open Connections to review and reconnect the provider before importing more history.'};
   }
   return {serviceName, name: getProviderDisplayName(serviceName), runId: value.runId, kind,
     label: (requestOnly ? requestLabels : labels)[kind], requestOnly,

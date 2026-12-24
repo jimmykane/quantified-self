@@ -4,22 +4,24 @@
 
 ## QS web connection
 
-The Connections page uses the shared OAuth lifecycle and the Google Health adapter. The local validator below is independent. It cannot grant access to QS. Web linking is disabled by default through `GOOGLE_HEALTH_OAUTH_ENABLED` in `shared/google-health.ts`. This gate covers the web tab and both connection callables. Existing users can still open the direct service link and disconnect after a rollback.
+The Connections page uses the shared OAuth lifecycle and the Google Health adapter. The local validator below is independent. It cannot grant access to QS. The Connect and Reconnect buttons are visible only to the maintainer’s pilot account. The connection callables use the usual provider entitlement and authorization checks. Existing connections retain their history and disconnect actions.
+
+The shared `google-health` icon registry entry embeds the unmodified `Icon_Square_Compressed.png` from the [official Google Health branding assets](https://developers.google.com/health/promote#marketing_assets) in an SVG container. It uses the approved transparent color mark in both themes alongside the existing provider labels.
 
 - Use a separate Google web client with the exact callback `<origin>/services?serviceName=Google%20Health%20API&connect=1`. The start and completion callables check the request origin, signed-in owner, App Check, and existing provider entitlement policy. Localhost with a port is accepted only in the Functions emulator. Register each approved origin separately. Never reuse the validator callback or put a secret in the web build.
 - The server requests offline read access to activity and location. Both permissions, a refresh token and a valid Health identity are required. The account ID comes from Google Health. QS sign-in and the Google Health account can use different email addresses. No email scope is requested.
 - State, PKCE verifier and redirect are bound to one flow. The shared lifecycle consumes state before exchange. A transaction checks both the owner's current credential and the Health account across owners. A reconnect can replace credentials for the same account. Switching accounts requires disconnecting first.
 - Only server code can read `googleHealthAPIAccessTokens/{uid}/tokens/{accountKey}`. Treat the key, identity and credential as private. The UI reads the owner's connection status. Failed attempts discard unsaved credentials locally. They do not revoke a potentially shared Google grant and may leave consent at Google. Users can review access in their Google Account.
-- Explicit disconnect, account removal and subscription cleanup use server-side revocation. A failed disconnect goes through the shared retry and manual review lifecycle. Cleanup monitoring uses the bounded `GoogleHealthAPI` label. The workout import gate is independent. No webhook, route, training delivery, Health dashboard or Android flow is enabled.
+- Explicit disconnect, account removal and subscription cleanup use server-side revocation. A failed disconnect goes through the shared retry and manual review lifecycle. Cleanup monitoring uses the bounded `GoogleHealthAPI` label. Exercise webhooks are supported. Route and training delivery, the Health dashboard and Android linking are outside this integration. Existing linked accounts can open their history and account management details from Android. Authorization and reauthorization use the web app.
 
 ## Private workout history
 
 The pilot uses the existing QS web grant and the activity step in [Connection History](connection-history-import.md).
-The OAuth and import flags in `shared/google-health.ts` default to false. With both enabled, a Pro user can opt in to 30 days
+A Pro user can opt in to 30 days
 when connecting or reconnecting, or choose up to 30 inclusive calendar days per request in Connections.
 The app sends manual dates as calendar labels. The initial window ends on the UTC connection date.
 An exercise belongs to the day it started at its recorded offset. QS ignores unfinished sessions and future end times.
-An existing connection does not start a history import by itself. Automatic imports have a separate, disabled gate.
+An existing connection does not start a history import by itself. Automatic imports require an active exercise subscriber.
 
 1. The server verifies App Check, authentication, entitlement, connection generation and the current private credential.
    No account identifier, provider cursor or workout list goes into the status projection. The manual callable accepts only
@@ -71,9 +73,8 @@ families and 54 codes that leave the TCX sport alone.
 
 ### Exercise notifications
 
-`GOOGLE_HEALTH_WEBHOOK_ENABLED` defaults to false. The HTTPS receiver, discovery worker, dispatch and live
-recording worker also require `GOOGLE_HEALTH_IMPORT_ENABLED`. Leaving live imports off preserves manual and
-connection-time imports. Neither linking an account nor deploying code registers a subscriber.
+The HTTPS receiver, discovery worker, dispatch and live recording worker use the existing connection lifecycle.
+Neither linking an account nor deploying code registers a subscriber.
 
 1. For a future approved pilot, use one [automatic exercise subscriber](https://developers.google.com/health/webhooks).
    For subscriber management, use a separate service account with short-lived credentials on the Health project.
@@ -125,13 +126,13 @@ QS treats an authenticated exercise `DELETE` with a numeric record ID as a reque
 This is the QS product decision for this integration. The [notification contract](https://developers.google.com/health/notifications)
 distinguishes exercise changes from revoking a grant or deleting an account.
 
-- Admission requires both rollout flags, a unique current connection and Pro access. Record a deletion marker
+- Admission requires a unique current connection and Pro access. Record a deletion marker
   for that connection on the hashed workout key. Both live and history workers check it before claiming a job
   and before writing. A repeat delivery does not schedule another removal. An interval alone cannot identify
   a workout. Never infer a deletion from a missing result, a similar start time or a missing GPS trace.
 - Each new marker also queues a private removal on the existing ingress trigger. It uses no Google API quota.
   An accepted removal can finish if Pro lapses. The transaction still verifies the owner, active grant, both
-  generations, rollout flags and account deletion guard. Waiting for an existing import lease during the first
+  generations and account deletion guard. Waiting for an existing import lease during the first
   ten minutes does not spend the six failure attempts. The worker checks that the event predates the notification.
   A single private TCX under the owner's event prefix, matching Google account and exercise
   metadata and no other provider are required. A conflicting reservation, multiple originals or a recreated
@@ -174,8 +175,8 @@ revocation may remain displayed as connected until the next provider request; ex
 Before activation, separately approve the secret, runtime configuration, TTL, Functions, subscriber, policy review and
 [monitoring](activity-import-monitoring.md). Verify both challenges, real delivery latency, quota and export fidelity
 with the approved test user. Confirm no change to manually imported edits or sharing controls. For rollback, stop the
-subscriber first. A disabled receiver returns 404, which discards deliveries. A trigger received while disabled does
-not resume on a flag change. Check gaps using a bounded manual import. No background polling runs.
+subscriber first. Already admitted jobs follow ordinary lifecycle and retry checks. Check gaps using a bounded
+manual import. No background polling runs.
 
 ### Verification and release
 
@@ -183,21 +184,19 @@ not resume on a flag change. Check gaps using a bounded manual import. No backgr
   The fixture check exercises the worker's admission decision as well as both parser configurations. The demo Firestore
   suite uses synthetic media and stubbed Storage, Auth and provider I/O. Run the Firestore and Storage rules tests too.
 - Before enabling imports, provision the queue indexes and TTL, rules, the history callable, scheduled recovery,
-  both shared task workers and the corresponding web build. Both workers now require the Google OAuth secrets,
-  even while imports are off. Coordinate their deployment with existing provider traffic and verify the two monitoring
+  both shared task workers and the corresponding web build. Both workers require the Google OAuth secrets. Coordinate their deployment with existing provider traffic and verify the two monitoring
   dashboards and the `google_health` heartbeat. These are separate release actions.
 - Before any live pilot, verify real export fidelity, quota and consent with an approved test account. Review policy,
   retention, derived summaries, Assistant, MCP, downloads and cross-provider use before expanding access. Existing owner
   analytics still consume saved event and activity summaries. The private source guard does not isolate all derived data.
-- To pause, disable import admission and worker execution with `GOOGLE_HEALTH_IMPORT_ENABLED` in the server and web builds.
-  Recheck queued work, interrupted writes and credentials before resuming. Disabling a build flag does not delete retained data.
-  Account cleanup and per-event deletion cover the private originals.
+- To pause new live notifications, stop the exercise subscriber through the approved cloud workflow. Recheck queued work,
+  interrupted writes and credentials before resuming. Account cleanup and per-event deletion cover the private originals.
 
 ### Before enabling connections
 
-Both packages use Sports Lib 23.14.0. Configure the approved web client and [Functions secrets](function-secret-management.md). Prepare the Firestore rules, account lookup and pending disconnect indexes, cleanup monitoring, Functions and web builds together. Wait for indexes to be ready before enabling the gate. Keep the OAuth audience restricted to approved testers until launch review. These steps require separate deployment approval.
+Both packages use Sports Lib 23.14.0. Configure the approved web client and [Functions secrets](function-secret-management.md). Prepare the Firestore rules, account lookup and pending disconnect indexes, cleanup monitoring, Functions and web builds together. Wait for indexes to be ready before releasing the integration. Keep the OAuth audience restricted to approved testers until launch review. These steps require separate deployment approval.
 
-Verify with synthetic credentials and the demo emulator first. For an approved live web test, check denial, missing permissions, expired or reused state, successful linking, reconnect and disconnect. Confirm that no workout was written. Roll back by disabling the gate on the server and web while preserving disconnect and cleanup. The direct link is `/services?serviceName=Google%20Health%20API`.
+Verify with synthetic credentials and the demo emulator first. For an approved live web test, check denial, missing permissions, expired or reused state, successful linking, reconnect and disconnect. Confirm that no workout was written. Keep the OAuth audience restricted during the pilot and preserve disconnect and cleanup during any rollback. The direct link is `/services?serviceName=Google%20Health%20API`.
 
 ## Offline verification
 

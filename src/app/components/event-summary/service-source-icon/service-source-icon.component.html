@@ -2,7 +2,8 @@
 <mat-icon
   [svgIcon]="serviceLogo"
   class="service-logo"
-  [style.width.px]="iconWidth"
+  [class.service-logo--google-health]="serviceLogo === 'google-health'"
+  [style.width.px]="serviceLogo === 'google-health' ? iconHeight : iconWidth"
   [style.height.px]="iconHeight"
   [matTooltip]="serviceTooltip"
   [matTooltipDisabled]="!serviceTooltip">

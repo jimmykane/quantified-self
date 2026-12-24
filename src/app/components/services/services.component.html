@@ -123,13 +123,13 @@
               <div #panelBody class="management-body">
                 <div class="management-title">
                   <h2>{{ panelPage ? panelLabels[panelPage.tool].title : serviceLabelBySection[activeSection] + ' settings' }}</h2>
-                  @if (activeSection !== 'mcp' && (activeSection !== 'googleHealth' || panelPage)) {
+                  @if (activeSection !== 'mcp') {
                     <app-service-source-icon [sourceServiceName]="serviceNameByProviderSection[activeSection]"
-                      [showIcon]="activeSection !== 'googleHealth'" [showText]="activeSection === 'googleHealth'"
+                      [showText]="activeSection === 'googleHealth' && !!panelPage"
                       [iconWidth]="80" [iconHeight]="28" [showTooltip]="false" />
                   }
                 </div>
-                @if (panelPage && panelPage.tool !== 'account' && activeSection !== 'mcp' && directoryStatuses()[activeSection]?.state === 'disconnected') {
+                @if (panelPage && panelPage.tool !== 'account' && activeSection !== 'mcp' && activeSection !== 'googleHealth' && directoryStatuses()[activeSection]?.state === 'disconnected') {
                   <p class="management-hint">Connect {{ serviceLabelBySection[activeSection] }} to use this tool.</p>
                 }
                 @if (reviewingFailedImport && activeSection !== 'googleHealth') {
@@ -222,7 +222,7 @@
                 [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('googleHealth', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('googleHealth', $event)" />
-              @let retainedHistory = hasProAccess && googleHealthEnabled && reviewedTool?.section === 'googleHealth'
+              @let retainedHistory = hasProAccess && reviewedTool?.section === 'googleHealth'
                 && reviewedTool?.page?.tool === 'history';
               @if (showHistory || retainedHistory) {
                 <div [hidden]="!showHistory">

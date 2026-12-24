@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { GOOGLE_HEALTH_HISTORY_DAYS, GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
+import { GOOGLE_HEALTH_HISTORY_DAYS } from '../../../shared/google-health';
 import { HistoryLifecycleChangedError, type HistoryExecution } from '../connection-history/execution';
 import type { ConnectionHistoryRun, HistoryStep } from '../connection-history/model';
 import { replacesSupersededHistoryWork } from '../connection-history/queue-replacement';
@@ -104,7 +104,6 @@ export async function importGoogleHealthPage(run: ConnectionHistoryRun, step: Hi
 
   if (entries.length) {
     const admitted = await db.runTransaction(async tx => {
-      if (!GOOGLE_HEALTH_IMPORT_ENABLED) throw new HistoryLifecycleChangedError();
       await execution.inTransaction(tx);
       const snapshots = await tx.getAll(...entries.map(entry => entry.ref));
       // A worker can finish before the coordinator checkpoints the page. A failed
