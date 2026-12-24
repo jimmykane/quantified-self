@@ -68,6 +68,7 @@ export class ConnectionHistoryStatusComponent {
   readonly status = input<ConnectionHistoryStatusProjection | null>(null);
   readonly disabled = input(false);
   readonly retryDisabled = input(false);
+  readonly showReconnectAction = input(true);
   readonly inline = input(false);
   readonly compact = input(false);
   readonly connectionState = input<ServiceConnectionState | null>();
@@ -152,7 +153,7 @@ export class ConnectionHistoryStatusComponent {
       firstDate: starts[index].status === 'fulfilled' ? starts[index].value : null, unavailable: starts[index].status === 'rejected' })));
     this.sleepCutoff.set(cutoff.value); this.cutoffUnavailable.set(cutoff.failed); this.checkingHistory.set(false);
   }
-  reviewReconnect(): void { if (!this.disabled()) { this.haptics.selection(); this.reconnect.emit(); } }
+  reviewReconnect(): void { if (this.showReconnectAction() && !this.disabled()) { this.haptics.selection(); this.reconnect.emit(); } }
   private matchesCurrentRun(view: HistoryRetryView | null): boolean {
     return !!view && view.runId === this.progressItem()?.runId && view.service === this.service();
   }

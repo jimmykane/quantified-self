@@ -46,6 +46,10 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
     return 'QS reads activity and location data in the background. Recordings stay private. QS skips workouts with only a summary.';
   }
 
+  get isPilotUser(): boolean {
+    return this.user?.uid === 'xcsAolLDDTWTgtRN9eYF3lW2YKL2';
+  }
+
   get connectButtonLabel(): string {
     if (this.isConnecting) return 'Connecting…';
 

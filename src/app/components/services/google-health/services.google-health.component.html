@@ -12,13 +12,13 @@
   } @else if (hasProAccess && (connected || isReconnectRequired) && serviceMeta?.connectionHistoryImport) {
     <app-connection-history-status [service]="serviceName" [inline]="true"
       [status]="serviceMeta.connectionHistoryImport" [connectionState]="serviceMeta.connectionState"
-      (reconnect)="reviewHistoryReconnect()" />
+      [showReconnectAction]="isPilotUser" (reconnect)="reviewHistoryReconnect()" />
   } @else {
     <p role="status">No Google Health import history is available.</p>
   }
 } @else {
   <div class="service-container">
-    @let showConnect = user?.uid === 'xcsAolLDDTWTgtRN9eYF3lW2YKL2' && !isDisconnectPending && (!connected || reconnectRequested);
+    @let showConnect = isPilotUser && !isDisconnectPending && (!connected || reconnectRequested);
     @let showImports = hasProAccess && !isDisconnectPending;
     <ng-template #disconnect>
       @if (connected || isReconnectRequired) {
@@ -78,8 +78,8 @@
     @if (connected || isReconnectRequired) {
       <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
         [connectionState]="serviceMeta?.connectionState ?? null" [disabled]="!hasProAccess || busy"
-        (reconnect)="reviewHistoryReconnect()" />
-      @if (connected && hasProAccess && !reconnectRequested) {
+        [showReconnectAction]="isPilotUser" (reconnect)="reviewHistoryReconnect()" />
+      @if (connected && hasProAccess && !showConnect) {
         <app-history-import-form [showTrackedHistoryStatus]="false" [serviceName]="serviceName"
           [userMetaForService]="serviceMeta" [providerConnected]="true" [isLoadingParent]="busy"
           (importInitiated)="onHistoryImportInitiated($event)" />
