@@ -60,11 +60,6 @@ const catalogGroups = [
   },
   {
     category: 'Activities',
-    scopes: ['activity-details:read', 'workout-reflections:read'],
-    entries: [['get_workout_reflection', 'Read the athlete’s private reflection on a recorded workout.']],
-  },
-  {
-    category: 'Activities',
     scopes: ['activity-details:read', 'events:write'],
     entries: [['get_event_title', 'Read the current title of the parent event before an edit.']],
   },

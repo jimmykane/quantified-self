@@ -85,7 +85,8 @@ describe('Assistant MCP session', () => {
   it.each([true, false])('shares one content review slot between threshold and local proposals (threshold first: %s)', async thresholdFirst => {
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', {
       createServer: () => createTestServer(),
-    }, 'coordinate_free', false, false, false, false, 'threshold-chat', true, false, false, false, undefined, true);
+    }, 'coordinate_free', false, false, false, false, 'threshold-chat', true, false, false, undefined, true);
+
     const threshold = () => session.callTool('preview_training_threshold_change', {});
     const local = () => session.callTool('prepare_activity_tag_change', { activityRef: 'activity', expectedTags: [], tags: ['Easy'] });
     try {
@@ -98,7 +99,8 @@ describe('Assistant MCP session', () => {
   it('releases the content slot when a remote threshold preview fails', async () => {
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', {
       createServer: () => createTestServer({ errorTool: 'preview_training_threshold_change' }),
-    }, 'coordinate_free', false, false, false, false, 'threshold-chat', true, false, false, false, undefined, true);
+    }, 'coordinate_free', false, false, false, false, 'threshold-chat', true, false, false, undefined, true);
+
     try {
       await expect(session.callTool('preview_training_threshold_change', {})).rejects.toThrow();
       await expect(session.callTool('prepare_activity_tag_change', { activityRef: 'activity', expectedTags: [], tags: ['Easy'] }))
@@ -109,7 +111,8 @@ describe('Assistant MCP session', () => {
     let captured: AuthenticatedMcpRequest | undefined;
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', {
       createServer: auth => { captured = auth; return createTestServer(); },
-    }, 'coordinate_free', false, false, false, false, 'threshold-chat', false, false, false, false, undefined, true);
+    }, 'coordinate_free', false, false, false, false, 'threshold-chat', false, false, false, undefined, true);
+
     try {
       expect(session.tools.map(tool => tool.name)).toContain('get_training_thresholds');
       expect(session.tools.map(tool => tool.name)).toContain('preview_training_threshold_change');
@@ -143,21 +146,10 @@ describe('Assistant MCP session', () => {
     } finally { callTool.mockRestore(); await session.close(); }
   });
 
-  it('offers only reads and local reflection preparation after independent consent, never direct model writes', async () => {
-    const session = await createAssistantMcpSession('owner', 'https://quantified-self.io',
-      undefined, 'coordinate_free', false, false, false, false, 'reflection-chat', false, false, false, true);
-    try {
-      const names = session.tools.map(tool => tool.name);
-      expect(names).toEqual(expect.arrayContaining(['get_workout_reflection', 'prepare_workout_reflection_save', 'prepare_workout_reflection_delete']));
-      expect(names).not.toContain('save_workout_reflection'); expect(names).not.toContain('delete_workout_reflection');
-      await expect(session.callTool('save_workout_reflection' as never, {})).rejects.toThrow('not available');
-      await expect(session.callTool('delete_workout_reflection' as never, {})).rejects.toThrow('not available');
-    } finally { await session.close(); }
-  });
-
   it('projects every enabled MCP input into a Gemini-compatible typed schema without weakening MCP validation', async () => {
     const session = await createAssistantMcpSession('schema-owner', 'https://quantified-self.io',
-      undefined, 'precise_activity', true, true, true, true, 'schema-conversation', true, true, true, true);
+      undefined, 'precise_activity', true, true, true, true, 'schema-conversation', true, true, true);
+
     try {
       const visit = (value: unknown, path: string): void => {
         expect(value, path).toMatchObject({ type: expect.any(String) });
@@ -404,7 +396,7 @@ describe('Assistant MCP session', () => {
   it.each([
     { mode: 'base' }, { mode: 'precise', precise: true }, { mode: 'tags', tags: true },
     { mode: 'notes', notes: true }, { mode: 'note changes', notes: true, noteChanges: true },
-    { mode: 'manual', manual: true }, { mode: 'reflections', reflections: true },
+    { mode: 'manual', manual: true },
     { mode: 'Training read', plans: true }, { mode: 'Training edits', plans: true, edits: true },
     { mode: 'Training delivery', plans: true, delivery: true },
     { mode: 'all Training', plans: true, edits: true, delivery: true },
@@ -413,13 +405,14 @@ describe('Assistant MCP session', () => {
     { mode: 'Training delivery with thresholds', plans: true, delivery: true, thresholds: true },
     { mode: 'all Training with thresholds', plans: true, edits: true, delivery: true, thresholds: true },
   ] satisfies Array<{ mode: string; precise?: boolean; tags?: boolean; notes?: boolean; noteChanges?: boolean;
-    manual?: boolean; reflections?: boolean; plans?: boolean; edits?: boolean; delivery?: boolean; thresholds?: boolean }>)(
+    manual?: boolean; plans?: boolean; edits?: boolean; delivery?: boolean; thresholds?: boolean }>)(
     'does not recommend hidden public tools in $mode instructions or descriptions', async (mode) => {
       const enabled = (key: string) => (mode as Record<string, unknown>)[key] === true;
       const session = await createAssistantMcpSession('synthetic-owner', 'https://quantified-self.io', undefined,
         enabled('precise') ? 'precise_activity' : 'coordinate_free', enabled('notes'), enabled('plans'),
         enabled('edits'), enabled('delivery'), 'synthetic-conversation', enabled('tags'), enabled('noteChanges'),
-        enabled('manual'), enabled('reflections'), undefined, enabled('thresholds'));
+        enabled('manual'), undefined, enabled('thresholds'));
+
       try {
         const names = new Set<string>(session.tools.map(tool => tool.name));
         const guidance = [session.instructions, ...session.tools.map(tool => tool.description)].join(' ');
@@ -566,7 +559,7 @@ describe('Assistant MCP session', () => {
     );
 
     try {
-      expect(session.tools.map(tool => tool.name)).toEqual(ASSISTANT_MCP_TOOL_NAMES.filter(name => name !== 'get_workout_reflection' && name !== 'query_timeline_notes'
+      expect(session.tools.map(tool => tool.name)).toEqual(ASSISTANT_MCP_TOOL_NAMES.filter(name => name !== 'query_timeline_notes'
         && name !== 'get_training_thresholds' && name !== 'preview_training_threshold_change'
         && name !== 'query_activities_with_tags'
         && name !== 'query_editable_timeline_notes'
