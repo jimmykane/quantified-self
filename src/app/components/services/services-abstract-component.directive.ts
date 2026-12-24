@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import type { ProviderDataFlowActivityDestination } from '../shared/provider-data-flow-matrix/provider-data-flow-matrix.helper';
 import type { DirectoryStatus } from './connections-directory/connections-directory.component';
 import { AnalyzeSetupService, analyzeHistoryRange } from '../../services/analyze-setup.service';
@@ -8,6 +9,7 @@ import {
   Input,
   Output,
   EventEmitter,
+  HostListener,
   OnChanges,
   OnDestroy, OnInit,
 } from '@angular/core';
@@ -94,6 +96,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   public forceConnected = false;
   public isConnected = false;
 
+  private readonly documentRef = inject(DOCUMENT);
+  private oauthRedirectPending = false;
   private connectionViewRevision = 0;
   private connectionViewUserId: string | undefined;
   protected connectionViewDestroyed = false;
@@ -136,6 +140,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.forceConnected = false;
       this.isConnected = false;
       this.isConnecting = false;
+      this.oauthRedirectPending = false;
       this.isDisconnecting = false;
       this.onServiceDataChanged();
       this.emitConnectionState();
@@ -382,6 +387,30 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     this.activeProviderTool = tool;
   }
 
+  @HostListener('window:pageshow', ['$event'])
+  onConnectionPageShow(event: PageTransitionEvent): void {
+    if (event.persisted) this.resumeAfterOAuthRedirect();
+  }
+
+  @HostListener('document:visibilitychange')
+  onConnectionVisibilityChange(): void {
+    if (this.documentRef.visibilityState === 'visible') this.resumeAfterOAuthRedirect();
+  }
+
+  private resumeAfterOAuthRedirect(): void {
+    if (!this.oauthRedirectPending || this.connectionViewDestroyed) return;
+
+    // A cached page or foregrounded browser tab can return without an OAuth callback.
+    this.oauthRedirectPending = false;
+    this.isConnecting = false;
+    const guided = this.guidedSetup;
+
+    if (guided?.stage === 'authorizing') void this.setup.update(guided.uid, { stage: 'connections' });
+
+    this.onServiceDataChanged();
+    this.emitDirectoryStatus();
+  }
+
   async connectWithService(_event) {
     if (this.connectionViewDestroyed || this.isConnecting || this.isDisconnecting || this.isLoading) {
       return;
@@ -410,8 +439,10 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
         if (!isCurrentView()) return;
       }
-      // Get the redirect url for the unsigned token created with the post
-      this.windowService.windowRef.location.href = this.buildRedirectURIFromServiceToken(tokenAndURI);
+
+      const redirectUri = this.buildRedirectURIFromServiceToken(tokenAndURI);
+      this.oauthRedirectPending = true;
+      this.windowService.windowRef.location.href = redirectUri;
     } catch (e: any) {
       if (!isCurrentView()) return;
 
@@ -420,6 +451,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         this.analyticsService.logAnalyzeSetup(this.user.uid, 'onboarding_connect_failed');
       }
 
+      this.oauthRedirectPending = false;
       this.isConnecting = false;
       this.logger.error(e);
       const status = e?.status;

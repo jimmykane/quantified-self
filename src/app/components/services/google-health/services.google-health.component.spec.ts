@@ -301,6 +301,70 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
   });
 
+  it.each(['pageshow', 'visibilitychange'] as const)('allows another connection after an OAuth redirect returns on %s', async eventType => {
+    const start = vi.fn().mockResolvedValue({ redirect_uri: 'https://example.test/authorize' });
+    Object.assign(TestBed.inject(AppUserService), { getCurrentUserServiceTokenAndRedirectURI: start });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    await component.connectWithService(new Event('click'));
+    fixture.detectChanges();
+    expect(component.isConnecting).toBe(true);
+    expect(fixture.nativeElement.querySelector('.tool-actions button').disabled).toBe(true);
+    expect(TestBed.inject(AppWindowService).windowRef.location.href).toBe('https://example.test/authorize');
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+    expect(component.isConnecting).toBe(true);
+
+    if (eventType === 'pageshow') {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    } else {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+
+      try {
+        document.dispatchEvent(new Event('visibilitychange'));
+      } finally {
+        visibility.mockRestore();
+      }
+    }
+
+    fixture.detectChanges();
+    expect(component.isConnecting).toBe(false);
+    expect(fixture.nativeElement.querySelector('.tool-actions button').disabled).toBe(false);
+    expect(exchange).not.toHaveBeenCalled();
+    expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
+    expect(TestBed.inject(AppHapticsService).error).not.toHaveBeenCalled();
+    await component.connectWithService(new Event('click'));
+    expect(start).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not unlock an authorization request that has not redirected yet', async () => {
+    let resolveStart!: (value: { redirect_uri: string }) => void;
+    const start = vi.fn().mockReturnValue(new Promise(resolve => { resolveStart = resolve; }));
+    Object.assign(TestBed.inject(AppUserService), { getCurrentUserServiceTokenAndRedirectURI: start });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    const pending = component.connectWithService(new Event('click'));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      visibility.mockRestore();
+    }
+
+    expect(component.isConnecting).toBe(true);
+    await component.connectWithService(new Event('click'));
+    expect(start).toHaveBeenCalledOnce();
+    resolveStart({ redirect_uri: 'https://example.test/authorize' });
+    await pending;
+    expect(component.isConnecting).toBe(true);
+  });
+
   it.each(['disconnected', 'reconnect_required'])('offers %s connection instructions and action only to the pilot user', connectionState => {
     const requiresReconnect = connectionState === 'reconnect_required';
     const history = requiresReconnect ? reconnectHistory : undefined;
