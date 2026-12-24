@@ -18,7 +18,7 @@
   }
 } @else {
   <div class="service-container">
-    @let showConnect = enabled && !isDisconnectPending && (!connected || reconnectRequested);
+    @let showConnect = enabled && user?.uid === 'xcsAolLDDTWTgtRN9eYF3lW2YKL2' && !isDisconnectPending && (!connected || reconnectRequested);
     @let showImports = hasProAccess && !isDisconnectPending && (importsEnabled || (connected && liveEnabled));
     <ng-template #disconnect>
       @if (connected || isReconnectRequired) {
