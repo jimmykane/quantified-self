@@ -301,6 +301,86 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
   });
 
+  it.each(['pageshow', 'visibilitychange'] as const)('allows another connection after an OAuth redirect returns on %s', async eventType => {
+    const start = vi.fn().mockResolvedValue({ redirect_uri: 'https://example.test/authorize' });
+    Object.assign(TestBed.inject(AppUserService), { getCurrentUserServiceTokenAndRedirectURI: start });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    await component.connectWithService(new Event('click'));
+    fixture.detectChanges();
+    expect(component.isConnecting).toBe(true);
+    expect(fixture.nativeElement.querySelector('.tool-actions button').disabled).toBe(true);
+    expect(TestBed.inject(AppWindowService).windowRef.location.href).toBe('https://example.test/authorize');
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+    expect(component.isConnecting).toBe(true);
+
+    if (eventType === 'pageshow') {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    } else {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+      try {
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(component.isConnecting).toBe(true);
+        visibility.mockReturnValue('visible');
+        document.dispatchEvent(new Event('visibilitychange'));
+      } finally {
+        visibility.mockRestore();
+      }
+    }
+
+    fixture.detectChanges();
+    expect(component.isConnecting).toBe(false);
+    expect(fixture.nativeElement.querySelector('.tool-actions button').disabled).toBe(false);
+    expect(exchange).not.toHaveBeenCalled();
+    expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
+    expect(TestBed.inject(AppHapticsService).error).not.toHaveBeenCalled();
+    await component.connectWithService(new Event('click'));
+    expect(start).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps Connect locked when a backgrounded authorization request redirects before the tab is visible again', async () => {
+    let resolveStart!: (value: { redirect_uri: string }) => void;
+    const start = vi.fn().mockReturnValue(new Promise(resolve => { resolveStart = resolve; }));
+    Object.assign(TestBed.inject(AppUserService), { getCurrentUserServiceTokenAndRedirectURI: start });
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.detectChanges();
+
+    const pending = component.connectWithService(new Event('click'));
+    // Leave before the initial request completes, then return before navigation commits.
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      expect(component.isConnecting).toBe(true);
+      resolveStart({ redirect_uri: 'https://example.test/authorize' });
+      await pending;
+      expect(TestBed.inject(AppWindowService).windowRef.location.href).toBe('https://example.test/authorize');
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+      expect(component.isConnecting).toBe(true);
+      expect(fixture.nativeElement.querySelector('.tool-actions button').disabled).toBe(true);
+      await component.connectWithService(new Event('click'));
+      expect(start).toHaveBeenCalledOnce();
+
+      // A genuine hidden/visible transition after the redirect unlocks the existing view.
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(component.isConnecting).toBe(false);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
   it.each(['disconnected', 'reconnect_required'])('offers %s connection instructions and action only to the pilot user', connectionState => {
     const requiresReconnect = connectionState === 'reconnect_required';
     const history = requiresReconnect ? reconnectHistory : undefined;
