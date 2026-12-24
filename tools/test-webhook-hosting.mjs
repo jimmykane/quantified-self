@@ -31,6 +31,7 @@ async function verifyForwarding() {
     Client: 'demo-client',
     Secret: 'demo-secret',
     'X-HMAC-SHA256-Signature': 'demo-signature',
+    'GOOGLE-HEALTH-API-SIGNATURE': 'demo-google-signature',
   };
 
   for (const { source, function: { functionId } } of routes) {
@@ -47,6 +48,7 @@ async function verifyForwarding() {
       client: headers.Client,
       secret: headers.Secret,
       signature: headers['X-HMAC-SHA256-Signature'],
+      googleHealthSignature: headers['GOOGLE-HEALTH-API-SIGNATURE'],
     }, functionId);
 
     if (garminFunctions.has(functionId)) {
@@ -119,7 +121,8 @@ for (const { function: { functionId, region } } of ${JSON.stringify(routes)}) {
     const status = ['401', '503'].includes(req.query.status) ? Number(req.query.status) : 202;
     res.status(status).json({ functionId, method: req.method, marker: req.query.marker,
       body: req.rawBody?.toString('base64'), authorization: req.get('Authorization'),
-      client: req.get('Client'), secret: req.get('Secret'), signature: req.get('X-HMAC-SHA256-Signature') });
+      client: req.get('Client'), secret: req.get('Secret'), signature: req.get('X-HMAC-SHA256-Signature'),
+      googleHealthSignature: req.get('GOOGLE-HEALTH-API-SIGNATURE') });
   });
 }
 `);
