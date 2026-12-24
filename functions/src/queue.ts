@@ -43,7 +43,7 @@ import { authorizeProviderConflictToken, createProviderConflictReview, type Prov
 import type { ProviderWorkoutConflictSource } from './shared/provider-summary-conflict';
 import { getCOROSQueueRevisionIdentity } from './coros/queue-revision';
 import { getActiveRevisionProcessingLease } from './queue/revision-processing-lease';
-import { ProviderImportDuplicateError } from './shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from './shared/provider-import-duplicate';
 import { createParsingOptions } from '../../shared/parsing-options';
 import { inspectFitPayload, normalizeDownloadedFitPayload } from './shared/fit-payload';
 import { enqueueActivitySyncAfterEventPersistence } from './activity-sync/enqueue-after-event-persistence';
@@ -1449,6 +1449,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
           const hasStableComponentIdentity = typeof corosWorkoutQueueItem.componentKey === 'string'
             && corosWorkoutQueueItem.componentKey.length > 0;
           const deterministicID = await resolveProviderImportEventID({
+            coordinateCrossProviderCopies: true,
             userID: parentID,
             startDate: event.startDate,
             serviceName: ServiceNames.COROSAPI,
@@ -1525,6 +1526,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
           const suuntoWorkoutQueueItem = queueItem as SuuntoAppWorkoutQueueItemInterface;
           const suuntoMetaData = new SuuntoAppEventMetaData(suuntoWorkoutQueueItem.workoutID, suuntoWorkoutQueueItem.userName, new Date());
           const deterministicID = await resolveProviderImportEventID({
+            coordinateCrossProviderCopies: true,
             userID: parentID,
             startDate: event.startDate,
             serviceName: ServiceNames.SuuntoApp,
@@ -1577,6 +1579,13 @@ async function parseHistoryGuardedWorkoutQueueItem(
         processedAdditionalData = completionData;
         break;
       }
+
+      if (e instanceof ProviderImportInProgressError) {
+        lastError = e;
+        sawRetryableFailure = true;
+        continue;
+      }
+
       if (isActivityIdentityConflict(e)) {
         sourceIdentityConflict = e;
         const coros = serviceName === ServiceNames.COROSAPI;

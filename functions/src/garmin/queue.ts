@@ -35,7 +35,7 @@ import { resolveProviderImportEventID } from '../queue/provider-event-id';
 import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
 import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
 import { authorizeProviderConflictToken, createProviderConflictReview } from '../queue/provider-conflict-capture';
-import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import { skipVerifiedProviderFITCopy } from '../shared/provider-fit-copy';
 import {
   deferWorkoutQueueItemForTokenRefreshContention,
@@ -509,6 +509,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       queueItem.startTimeInSeconds || 0, // 0 is ok here I suppose
       new Date());
     const eventID = await resolveProviderImportEventID({
+      coordinateCrossProviderCopies: true,
       userID: firebaseUserID,
       startDate: event.startDate,
       serviceName: ServiceNames.GarminAPI,
@@ -572,6 +573,11 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
         resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: e.eventID,
       });
     }
+
+    if (e instanceof ProviderImportInProgressError) {
+      return increaseRetryCountForQueueItem(queueItem, e, 1, bulkWriter, 'PROVIDER_IMPORT_IN_PROGRESS');
+    }
+
     if (isActivityIdentityConflict(e)) {
       const review = createProviderConflictReview(e, conflictSource, attemptedQueueItem, firebaseUserID,
         authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI, attemptedQueueItem.userID, 'userID', tokenQuerySnapshots.docs[0]));

@@ -1,7 +1,9 @@
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { z } from 'zod';
 import { ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
+import { ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import {
   EventWriteSkippedForDeletedUserError,
   generateEventID,
@@ -33,6 +35,8 @@ export interface ProviderImportEventIDRequest {
    */
   allowLegacySecondaryFieldPresenceMatch?: boolean;
   preferProviderIdentityEventID?: boolean;
+  /** Serialize new imports at a shared start-time bucket across provider reservations. */
+  coordinateCrossProviderCopies?: boolean;
   /** Opaque owner/account/workout key for cleanup when private recording upload never completed. */
   privateImportKey?: string;
   assertWriteAuthorizationInTransaction?: (
@@ -206,6 +210,45 @@ function logCollision(
   });
 }
 
+const COPY_RESERVATION_WINDOW_MS = 15 * 60 * 1000;
+
+const recordingServices = [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI,
+  ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI];
+
+/** Read competing reservations in the same transaction that admits this provider's reservation. */
+async function waitForCrossProviderReservation(
+  db: admin.firestore.Firestore, tx: admin.firestore.Transaction, request: ProviderImportEventIDRequest,
+  primaryEventID: string,
+): Promise<void> {
+  const refs = await Promise.all(recordingServices.flatMap(serviceName => serviceName === request.serviceName ? []
+    : [providerImportReservationRef(db, { userID: request.userID, serviceName }, primaryEventID)]));
+
+  const reservations = await tx.getAll(...refs);
+  const cutoff = Date.now() - COPY_RESERVATION_WINDOW_MS;
+  const targets = new Set<string>();
+
+  for (const reservation of reservations) {
+    if (!reservation.exists || !(Number(reservation.get('updatedAtMs')) > cutoff)) continue;
+
+    for (const identity of Object.values(asReservationMap(reservation.get('providerIdentities')))) {
+      const eventID = z.string().regex(/^[a-f0-9]{64}$/).safeParse(identity.eventID).data;
+
+      if (eventID) targets.add(eventID);
+    }
+  }
+
+  if (targets.size > 4) throw new ActivityIdentityConflictError();
+
+  for (const target of targets) {
+    const event = db.doc(`users/${request.userID}/events/${target}`);
+    const [parent, load] = await tx.getAll(event, event.collection('metaData').doc('trainingLoad'));
+
+    if (!parent.exists || load.get('sourceWritePending') === true || parent.get('benchmarkSourceWritePending') === true) {
+      throw new ProviderImportInProgressError();
+    }
+  }
+}
+
 export async function resolveProviderImportEventID(request: ProviderImportEventIDRequest): Promise<string> {
   return (await resolveProviderImportTarget(request)).eventID;
 }
@@ -263,6 +306,19 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     const existingReservation = providerIdentities[providerIdentityKey];
     const metadata = metadataSnapshot.exists ? metadataSnapshot.data() : undefined;
     const matchedMetadata = metadataMatchesProviderIdentity(metadata, request) ? metadata : undefined;
+    const reservedID = z.string().min(1).safeParse(existingReservation?.eventID).data;
+
+    if (request.coordinateCrossProviderCopies) {
+      // A retry for an already-saved event keeps its existing identity. Unfinished reservations
+      // re-enter coordination so a stale failed attempt cannot race a fresh import.
+      const existing = reservedID || (request.preferProviderIdentityEventID ? providerIdentityEventID : undefined);
+
+      if (!existing || !(await transaction.get(db.doc(`users/${request.userID}/events/${existing}`))).exists) {
+        await waitForCrossProviderReservation(db, transaction, request, primaryEventID);
+
+        if (reservedID) transaction.set(reservationRef, { updatedAtMs: Date.now() }, { merge: true });
+      }
+    }
 
     if (typeof existingReservation?.eventID === 'string' && existingReservation.eventID.length > 0) {
       const eventID = existingReservation.eventID;

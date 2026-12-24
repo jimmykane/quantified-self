@@ -745,6 +745,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 { identityConflictSource: { bytes: expect.any(ArrayBuffer), format: 'fit' } },
             );
             expect(mockResolveProviderImportEventID).toHaveBeenCalledWith({
+                coordinateCrossProviderCopies: true,
                 userID: firebaseUserID,
                 startDate: expect.any(Date),
                 serviceName: ServiceNames.GarminAPI,

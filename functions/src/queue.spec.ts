@@ -3256,6 +3256,7 @@ describe('queue', () => {
                 [],
             );
             expect(vi.mocked(resolveProviderImportEventID)).toHaveBeenCalledWith({
+                coordinateCrossProviderCopies: true,
                 userID: 'mock-user-id',
                 startDate: new Date('2026-01-14T10:00:00.000Z'),
                 serviceName: ServiceNames.SuuntoApp,
@@ -3934,6 +3935,7 @@ describe('queue', () => {
                 [],
             );
             expect(vi.mocked(resolveProviderImportEventID)).toHaveBeenCalledWith({
+                coordinateCrossProviderCopies: true,
                 userID: 'mock-user-id',
                 startDate: new Date('2026-01-14T10:00:00.000Z'),
                 serviceName: ServiceNames.COROSAPI,

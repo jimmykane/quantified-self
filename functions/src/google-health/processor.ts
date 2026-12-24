@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import { GoogleHealthAPIEventMetaData, ServiceNames } from '@sports-alliance/sports-lib';
+import { z } from 'zod';
 import { currentHistoryExecution, withLiveWriteGuard } from '../connection-history/context';
 import { HistoryLifecycleChangedError } from '../connection-history/execution';
-import { resolveProviderImportTarget } from '../queue/provider-event-id';
+import { providerImportReservationRef, resolveProviderImportTarget } from '../queue/provider-event-id';
 import type { GoogleHealthWorkoutQueueItem } from '../queue/queue-item.interface';
 import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
 import { deferWorkoutQueueItemForTokenRefreshContention } from '../queue/token-refresh-contention';
 import { increaseRetryCountForQueueItem, markQueueItemSkipped, moveToDeadLetterQueue, QueueResult, updateToProcessed } from '../queue-utils';
 import { ActivityIdentityConflictError, isActivityIdentityConflict } from '../shared/activity-identity-conflict';
-import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import { TerminalServiceAuthError, TokenRefreshInProgressError } from '../tokens';
 import { generateEventID, setEvent, UsageLimitExceededError } from '../utils';
 import { GoogleHealthError } from './client';
@@ -93,11 +94,12 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
 
     if (getActiveRevisionProcessingLease(current)) return 'busy';
 
-    if (execution.runId) await readIdentity(tx);
+    const linked = await readIdentity(tx);
     tx.update(ref, { processingOwner: owner, processingRevision: queueRevision, processingLeaseExpiresAt: Date.now() + GOOGLE_WORKOUT_LEASE_MS });
 
     // Discovery may have corrected the listing since the task read its snapshot.
-    return { exerciseType: current?.exerciseType, hasGps: current?.hasGps, sourcePlatform: current?.sourcePlatform };
+    return { exerciseType: current?.exerciseType, hasGps: current?.hasGps, sourcePlatform: current?.sourcePlatform,
+      linkedEventID: z.string().regex(/^[a-f0-9]{64}$/).safeParse(linked.get('eventID')).data };
   });
 
   if (claim === 'stale') return QueueResult.Processed;
@@ -106,7 +108,9 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
   item.processingOwner = owner;
   item.processingRevision = queueRevision;
 
-  let target: string;
+  let target = '';
+  let primaryEventID: string;
+  let expectedStartMs: number;
 
   const assertWriteAuthorizationInTransaction = async (_db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
     await execution.inTransaction(tx);
@@ -119,6 +123,13 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     const retained = (await readIdentity(tx)).get('eventID');
 
     if (retained && retained !== target) throw new ActivityIdentityConflictError();
+    // A verified alias can only be reused while the retained event still exists at the recorded start.
+
+    if (target !== primaryEventID) {
+      const existing = await tx.get(_db.doc(`users/${userID}/events/${target}`));
+
+      if (!existing.exists || existing.get('startDate') !== expectedStartMs || existing.get('privateWorkout') === true) throw new ActivityIdentityConflictError();
+    }
   };
 
   try {
@@ -135,16 +146,23 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     if (!recording) return markQueueItemSkipped(item, undefined, 'google_summary_only');
 
     // Reject a moved native ID inside the reservation transaction, before it takes a second start-time slot.
-    target = await generateEventID(userID, recording.event.startDate);
+    expectedStartMs = +recording.event.startDate;
+    primaryEventID = await generateEventID(userID, recording.event.startDate);
+    target = claim.linkedEventID ?? primaryEventID;
+    let matchedMetadata: admin.firestore.DocumentData | undefined;
 
-    const { eventID, matchedMetadata } = await resolveProviderImportTarget({
-      userID, startDate: recording.event.startDate, serviceName, providerEventID: workoutID, providerEventIDField: 'serviceWorkoutID',
-      providerEventSecondaryID: googleHealthAccountKey, providerEventSecondaryIDField: 'serviceUserID',
-      privateImportKey: ref.id,
-      assertWriteAuthorizationInTransaction,
-    });
+    if (target === primaryEventID) {
+      const resolved = await resolveProviderImportTarget({
+        coordinateCrossProviderCopies: true,
+        userID, startDate: recording.event.startDate, serviceName, providerEventID: workoutID, providerEventIDField: 'serviceWorkoutID',
+        providerEventSecondaryID: googleHealthAccountKey, providerEventSecondaryIDField: 'serviceUserID',
+        privateImportKey: ref.id,
+        assertWriteAuthorizationInTransaction,
+      });
 
-    target = eventID;
+      target = resolved.eventID;
+      matchedMetadata = resolved.matchedMetadata;
+    }
     // A repeat listing may omit the code. Only then replay the same bytes with the
     // verified previous code so derived metrics and the saved sport stay in sync.
     const exerciseType = listedType ?? googleExerciseTypeSchema.safeParse(matchedMetadata?.exerciseType).data;
@@ -160,7 +178,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     if (claim.sourcePlatform) details.sourcePlatform = claim.sourcePlatform;
 
     const metadata = { serviceName, toJSON: () => ({ ...source.toJSON(), samples, ...details }) };
-    await setEvent(userID, eventID, event, metadata,
+    await setEvent(userID, target, event, metadata,
       { data: bytes, extension: 'tcx', startDate: event.startDate, privateWorkout: true, googleHealthExerciseType: exerciseType },
       undefined, undefined, undefined, { stageOriginalFilesUntilEventWrite: true, assertWriteAuthorizationInTransaction,
         privateImportIdentity: identity, googleExactCopySport: originalTcxSport });
@@ -178,12 +196,33 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
 
     if (error instanceof ProviderImportDuplicateError) {
       // The queue expires. Remember the retained event so a later notification respects owner deletion.
-      await admin.firestore().runTransaction(async tx => {
-        await assertWriteAuthorizationInTransaction(admin.firestore(), tx);
-        tx.set(identity, { eventID: error.eventID }, { merge: true });
+      const previousTarget = target;
+      target = error.eventID;
+      const db = admin.firestore();
+      await db.runTransaction(async tx => {
+        await assertWriteAuthorizationInTransaction(db, tx);
+
+        if (previousTarget !== target) {
+          const reservationRef = await providerImportReservationRef(db, { userID, serviceName }, primaryEventID);
+          const reservation = await tx.get(reservationRef);
+          const entries = Object.entries(reservation.get('providerIdentities') ?? {});
+
+          if (reservation.get('privateImportKey') !== ref.id || entries.length !== 1) throw new ActivityIdentityConflictError();
+          const [key, rawEntry] = entries[0];
+          const entry = z.object({ eventID: z.string() }).passthrough().safeParse(rawEntry);
+
+          if (!entry.success || entry.data.eventID !== previousTarget) throw new ActivityIdentityConflictError();
+          tx.set(reservationRef, { providerIdentities: { [key]: { ...entry.data, eventID: target } } }, { merge: true });
+        }
+
+        tx.set(identity, { eventID: target }, { merge: true });
       });
 
       return markQueueItemSkipped(item, undefined, 'cross_provider_duplicate', { duplicateEventID: error.eventID });
+    }
+
+    if (error instanceof ProviderImportInProgressError) {
+      return increaseRetryCountForQueueItem(item, error, 1, undefined, 'PROVIDER_IMPORT_IN_PROGRESS');
     }
 
     const fail = (context: string) => moveToDeadLetterQueue(item, new Error(context), undefined, context);

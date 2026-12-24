@@ -1230,9 +1230,19 @@ without another outbound send. No provider association is added to the retained 
 Training contract is introduced. Existing Help remains accurate: this changes internal copy recognition, not a user
 workflow or import capability. Existing failed jobs require separately approved targeted replay after deployment.
 
+Each recorded provider continues to use its existing event ID and account-scoped workout reservation. Before admitting
+a new reservation, the shared resolver reads the other recorded providers' reservations for the same 100 ms start bucket.
+A recent unfinished reservation delays competing imports through the ordinary retry path. Source preparation also searches
+the owner's existing event start-time index within that bucket, even when a provider-specific ID differs. Only a single
+proven matching recording is acknowledged as a duplicate. Missing or ambiguous evidence for matching candidates requires
+review or retry. For a single completed FIT source, exact start/end, sport, positive duration and distance must match.
+Explicit zero distance is accepted for matching Strength Training recordings. The same checks cover Google's incoming TCX.
+A later detailed FIT that conflicts with a private Google summary stays available for identity review. The existing private-original
+verification and deletion rules apply. This lookup uses existing indexes, event IDs and committed `skipped` monitoring outcomes.
+
 An otherwise conflicting outdoor-running recording from another provider can use the same duplicate-skip outcome.
-This fallback checks only the already selected event; it does not change the 100 ms time buckets, provider collision
-reservations, Wahoo IDs or manual-upload content IDs, and does not search for or create another event. Normal matched
+The outdoor-running fallback checks the selected event and retains the 100 ms time buckets, provider collision
+reservations, Wahoo IDs and manual-upload content IDs. Normal matched
 writes and same-provider revisions retain their existing behavior. Require one completed saved activity with a valid
 server-owned source identity, one FIT original inside that owner's event prefix, no incoming-provider provenance, and
 exactly one valid other-provider provenance record. Garmin provenance on either side must identify FIT. Both sports

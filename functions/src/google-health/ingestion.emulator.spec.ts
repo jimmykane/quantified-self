@@ -152,6 +152,28 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
   }
 
   const work = (item: GoogleHealthWorkoutQueueItem) => withHistoryQueueExecution(item, () => processGoogleHealthWorkout(item));
+
+  async function queueWahooWorkout(bytes: Buffer) {
+    vi.spyOn(wahooFiles, 'downloadWahooFITFile').mockResolvedValue(bytes);
+    const ref = mock.db.collection(WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME).doc('wahoo-queue');
+
+    const data: Omit<WahooAPIWorkoutQueueItemInterface, 'ref'> = {
+      id: ref.id, firebaseUserID: 'owner', wahooUserID: 'wahoo-account', workoutID: 'wahoo-workout',
+      workoutSummaryID: 'wahoo-summary', summaryUpdatedAt: cyclingEnd, FITFileURI: 'https://example.invalid/synthetic.fit',
+      starts: start, dateCreated: Date.now(), processed: false, retryCount: 0, dispatchedToCloudTask: null,
+    };
+
+    await mock.db.doc(`users/owner/meta/${ServiceNames.WahooAPI}`).set({
+      providerUserId: data.wahooUserID, connectionState: 'connected', connectionStateGeneration: 'active',
+    });
+    await mock.db.doc(`${WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME}/owner/tokens/${data.wahooUserID}`).set({
+      wahooUserID: data.wahooUserID, serviceName: ServiceNames.WahooAPI,
+    });
+    await ref.set(data);
+
+    return { ...data, ref };
+  }
+
   const window = { start: '2026-03-01T10:00:00', end: '2026-03-01T10:01:00' };
   const ingress = () => mock.db.collection(GOOGLE_HEALTH_TOKENS + '/owner/' + GOOGLE_HEALTH_INGRESS);
 
@@ -1127,35 +1149,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       const fit = syntheticProviderFit({ startMs: +startDate, sport: 2, sampled: true,
         distanceMeters: scenario === 'different distance' ? 101 : 100 });
 
-      vi.spyOn(wahooFiles, 'downloadWahooFITFile').mockResolvedValue(fit);
-
-      const ref = mock.db.collection(WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME).doc('wahoo-queue');
-
-      const data: Omit<WahooAPIWorkoutQueueItemInterface, 'ref'> = {
-        id: ref.id, firebaseUserID: 'owner', wahooUserID: 'wahoo-account', workoutID: 'wahoo-workout',
-        workoutSummaryID: 'wahoo-summary', summaryUpdatedAt: cyclingEnd, FITFileURI: 'https://example.invalid/synthetic.fit',
-        starts: start, dateCreated: Date.now(), processed: false, retryCount: 0, dispatchedToCloudTask: null,
-      };
-
-      await mock.db.doc(`users/owner/meta/${ServiceNames.WahooAPI}`).set({
-        providerUserId: data.wahooUserID, connectionState: 'connected', connectionStateGeneration: 'active',
-      });
-      await mock.db.doc(`${WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME}/owner/tokens/${data.wahooUserID}`).set({
-        wahooUserID: data.wahooUserID, serviceName: ServiceNames.WahooAPI,
-      });
-      // Reuse a pre-existing canonical link when the Wahoo worker resolves this legacy reservation.
-      expect(await resolveProviderImportEventID({ userID: 'owner', startDate, serviceName: ServiceNames.WahooAPI,
-        providerEventID: data.workoutID, providerEventIDField: 'serviceWorkoutID',
-        providerEventSecondaryID: data.wahooUserID, providerEventSecondaryIDField: 'serviceUserID',
-      })).toBe(saved.id);
-      await ref.set(data);
+      const item = await queueWahooWorkout(fit);
+      const { ref } = item;
 
       if (scenario === 'exact copy') {
-        expect(await processWahooWorkoutQueueItem({ ...data, ref })).toBe(QueueResult.Processed);
+        expect(await processWahooWorkoutQueueItem(item)).toBe(QueueResult.Processed);
         expect((await ref.get()).data()).toMatchObject({ processed: true, resultStatus: 'skipped',
           skippedReason: 'cross_provider_duplicate', duplicateEventID: saved.id });
       } else {
-        expect(await processWahooWorkoutQueueItem({ ...data, ref })).toBe(QueueResult.MovedToDLQ);
+        expect(await processWahooWorkoutQueueItem(item)).toBe(QueueResult.MovedToDLQ);
         expect((await mock.db.doc('failed_jobs/' + ref.id).get()).get('context')).toBe('ACTIVITY_IDENTITY_CONFLICT');
       }
 
@@ -1174,6 +1176,116 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       if (scenario === 'ambiguous retained source') expect(mock.streamOriginal).not.toHaveBeenCalled();
       else expect(mock.streamOriginal).toHaveBeenCalledExactlyOnceWith(originalPath, expect.anything());
     }, 30000);
+
+  it('links a zero-distance Google strength copy to the real Wahoo event ID and unlinks it on Google deletion', async () => {
+    const fit = syntheticProviderFit({ startMs: +new Date(start), sport: 10, subSport: 20, sampled: true });
+    const wahoo = await queueWahooWorkout(fit);
+    expect(await processWahooWorkoutQueueItem(wahoo)).toBe(QueueResult.Processed);
+    const events = mock.db.collection('users/owner/events');
+    const [saved] = (await events.get()).docs;
+    const primaryID = await generateEventID('owner', new Date(start));
+    expect(saved.id).not.toBe(primaryID);
+    const [activity] = (await mock.db.collection('users/owner/activities').get()).docs;
+    expect(activity.get('type')).toBe('Strength Training');
+    await saved.ref.update({ name: 'Owner strength title' });
+    const before = await saved.ref.get();
+    mock.list.mockResolvedValue({ points: [{ id: '013', dataSource: { platform: 'HEALTH_KIT' },
+      exercise: { exerciseType: 'STRENGTH_TRAINING', interval: { startTime: start, endTime: cyclingEnd } } }] });
+    mock.export.mockResolvedValue(Buffer.from(cyclingTcx(0, false).toString().replace('Sport="Biking"', 'Sport="Other"')));
+    const item = await discover();
+    expect(await work(item)).toBe(QueueResult.Processed);
+    expect((await item.ref.get()).data()).toMatchObject({ resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: saved.id });
+    expect((await googleImportIdentity('owner', item.ref.id).get()).get('eventID')).toBe(saved.id);
+    expect((await events.get()).size).toBe(1);
+    expect((await saved.ref.get()).isEqual(before)).toBe(true);
+    expect(mock.copy).toHaveBeenCalledTimes(1);
+
+    // Replayed history uses the already committed link, even when the canonical ID is not a bucket ID.
+    await item.ref.update({ processed: false, resultStatus: FieldValue.delete() });
+    // SAFETY: the same history item was previously admitted and committed by the real worker.
+    const replay = (await item.ref.get()).data() as GoogleHealthWorkoutQueueItem;
+    expect(await work({ ...replay, ref: item.ref })).toBe(QueueResult.Processed);
+    expect((await item.ref.get()).data()).toMatchObject({ resultStatus: 'skipped', duplicateEventID: saved.id });
+    await admitGoogleChanges('health-user', { windows: [], removed: ['013'] });
+
+    for (const job of (await ingress().get()).docs) await discoverGoogleChanges(job.ref);
+    expect((await googleImportIdentity('owner', item.ref.id).get()).data()).toEqual({ removedGeneration: 'active' });
+    expect((await mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`)
+      .where('privateImportKey', '==', item.ref.id).get()).empty).toBe(true);
+    expect((await saved.ref.get()).isEqual(before)).toBe(true);
+    expect((await events.get()).size).toBe(1);
+    expect(mock.deleteOriginal).not.toHaveBeenCalled();
+  }, 30000);
+
+  it.each([
+    [ServiceNames.GarminAPI, ServiceNames.SuuntoApp], [ServiceNames.SuuntoApp, ServiceNames.COROSAPI],
+    [ServiceNames.COROSAPI, ServiceNames.WahooAPI], [ServiceNames.WahooAPI, ServiceNames.GarminAPI],
+  ] as const)('checks exact copies across existing %s and incoming %s IDs', async (first, second) => {
+    const startDate = new Date(start);
+    const original = syntheticProviderFit({ startMs: +startDate, sport: 2, sampled: true, distanceMeters: 100 });
+    // These are pre-existing, independent event IDs from an earlier provider import.
+    const retainedID = await generateEventID('owner', new Date(+startDate + 1000));
+    const incomingID = await generateEventID('owner', startDate);
+
+    const meta = (serviceName: ServiceNames) => ({ serviceName, toJSON: () => ({ serviceName, serviceUserID: 'account',
+      serviceUserName: 'user', serviceOpenId: 'account', serviceWorkoutID: 'workout', serviceActivityFileID: 'file',
+      serviceActivityFileType: 'FIT' }) });
+
+    const parse = () => EventImporterFIT.getFromArrayBuffer(Uint8Array.from(original).buffer);
+    const file = { data: original, extension: 'fit', startDate };
+    await setEvent('owner', retainedID, await parse(), meta(first), file, undefined, undefined, undefined,
+      { stageOriginalFilesUntilEventWrite: true });
+    const existing = mock.db.doc(`users/owner/events/${retainedID}`);
+    await existing.update({ name: 'Owner title' });
+    const before = await existing.get();
+    await expect(setEvent('owner', incomingID, await parse(), meta(second), file, undefined, undefined, undefined,
+      { identityConflictSource: { bytes: original, format: 'fit' } }))
+      .rejects.toMatchObject({ name: 'ProviderImportDuplicateError', eventID: retainedID });
+    expect((await existing.get()).isEqual(before)).toBe(true);
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect(mock.copy).toHaveBeenCalledTimes(1);
+  }, 30000);
+
+  it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI])(
+    'serializes a new %s reservation against Wahoo at the same bucket', async other => {
+      const reserve = (serviceName: ServiceNames) => resolveProviderImportEventID({ userID: 'owner', startDate: new Date(start),
+        serviceName, providerEventID: 'workout', providerEventIDField: 'serviceWorkoutID',
+        preferProviderIdentityEventID: serviceName === ServiceNames.WahooAPI, coordinateCrossProviderCopies: true });
+
+      const outcomes = await Promise.allSettled([reserve(other), reserve(ServiceNames.WahooAPI)]);
+      expect(outcomes.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+      const rejected = outcomes.find(result => result.status === 'rejected');
+      expect(rejected).toMatchObject({ reason: { message: 'Another provider is still importing this workout.' } });
+      const reservations = await mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`).get();
+      expect(reservations.size).toBe(1);
+    }, 30000);
+
+  it('only persists one event when Wahoo and Google workers import concurrently', async () => {
+    listGravelWorkout();
+    const original = cyclingTcx(100);
+    mock.export.mockResolvedValue(original);
+    mock.streamOriginal.mockImplementation(() => Readable.from([original]));
+    const google = await discover();
+    const wahoo = await queueWahooWorkout(syntheticProviderFit({ startMs: +new Date(start), sport: 2, sampled: true, distanceMeters: 100 }));
+    await Promise.all([work(google), processWahooWorkoutQueueItem(wahoo)]);
+    // The losing reservation may be retried after the winning writer has completed.
+    // SAFETY: these are the two exact queue documents created by the admission helpers above.
+    const currentGoogle = (await google.ref.get()).data() as GoogleHealthWorkoutQueueItem;
+
+    if (!currentGoogle.processed) expect(await work({ ...currentGoogle, ref: google.ref })).toBe(QueueResult.Processed);
+    // SAFETY: read back the exact Wahoo fixture queue document.
+    const currentWahoo = (await wahoo.ref.get()).data() as WahooAPIWorkoutQueueItemInterface;
+
+    if (!currentWahoo.processed) expect(await processWahooWorkoutQueueItem({ ...currentWahoo, ref: wahoo.ref })).toBe(QueueResult.Processed);
+    const results = await mock.db.getAll(google.ref, wahoo.ref);
+    const [retained] = (await mock.db.collection('users/owner/events').get()).docs;
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect((await mock.db.collection('users/owner/activities').get()).size).toBe(1);
+    expect(results.every(row => row.get('processed') === true)).toBe(true);
+    expect(results.filter(row => row.get('skippedReason') === 'cross_provider_duplicate')).toHaveLength(1);
+    expect(results.find(row => row.get('skippedReason') === 'cross_provider_duplicate')?.get('duplicateEventID')).toBe(retained.id);
+    expect(mock.copy).toHaveBeenCalledTimes(1);
+  }, 30000);
 
   it('leaves failed work available for a later retry', async () => {
     const item = await discover();

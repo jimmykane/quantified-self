@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
 import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
 import { createProviderConflictReview } from '../queue/provider-conflict-capture';
-import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import * as admin from 'firebase-admin';
 import { notifyNewActivityAfterPersistence } from '../web-push/activity-admission';
 import * as logger from 'firebase-functions/logger';
@@ -166,6 +166,7 @@ export async function processWahooWorkoutQueueItem(
     // be attributed to an account that was replaced during parsing.
     await assertWahooActiveAccountGuardCurrent(userID, accountGuard);
     const eventID = await resolveProviderImportEventID({
+      coordinateCrossProviderCopies: true,
       userID,
       startDate: event.startDate,
       serviceName: ServiceNames.WahooAPI,
@@ -262,6 +263,11 @@ export async function processWahooWorkoutQueueItem(
         resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: error.eventID,
       });
     }
+
+    if (error instanceof ProviderImportInProgressError) {
+      return failWahooWorkoutQueueRevision(queueItem, processingOwner, error);
+    }
+
     if (isActivityIdentityConflict(error)) {
       const guard = conflictAccountGuard;
       const review = guard && createProviderConflictReview(error, conflictSource, queueItem, userID, async transaction => {
