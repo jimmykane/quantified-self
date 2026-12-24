@@ -43,21 +43,38 @@ describe('HistoryImportProgressService', () => {
       {provide: AppUserService, useValue: {user$: profiles$, getUserMetaForService: getMeta}}]});
   });
   afterEach(() => { TestBed.resetTestingModule(); vi.useRealTimers(); });
-  it('waits for a verified matching profile and creates only four shared owner reads', () => {
+  it('waits for a verified matching profile and creates only five shared owner reads', () => {
     const service = TestBed.inject(HistoryImportProgressService);
     auth.currentUser = session('a'); sessions$.next(auth.currentUser);
     expect(getMeta).not.toHaveBeenCalled();
     profiles$.next(new User('a'));
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
+    expect(getMeta.mock.calls.map(([, provider]) => provider)).toEqual([
+      ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI,
+    ]);
     stream('a').next({connectionState: 'connected', connectionHistoryImport: status()});
     const header = service.view, dashboard = service.view;
     expect(header().items).toBe(dashboard().items);
     expect(header().items[0].steps[0].count).toBe(7);
     profiles$.next(new User('a'));
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
     stream('a').next({connectionState: 'connected', connectionHistoryImport: {...status(), steps: [{id: 'activities', resources: ['activities'], status: 'requesting', count: 12}]}});
     expect(dashboard().items[0].steps[0].count).toBe(12);
   });
+  it.each([
+    { label: 'non-pilot', uid: 'other-owner', message: 'limited to the pilot' },
+    { label: 'pilot', uid: 'xcsAolLDDTWTgtRN9eYF3lW2YKL2', message: 'Open Connections to review and reconnect' },
+  ])('provides owner-specific Google Health reconnect guidance for the $label', ({ uid, message }) => {
+    const service = TestBed.inject(HistoryImportProgressService);
+    connect(uid);
+    stream(uid, ServiceNames.GoogleHealthAPI).next({connectionState: 'reconnect_required', connectionHistoryImport: status()});
+    const item = service.view().items[0];
+    expect(item.serviceName).toBe(ServiceNames.GoogleHealthAPI);
+    expect(item.explanation).toContain(message);
+    expect(service.latestImports()[0].explanation).toBe(item.explanation);
+    expect(getMeta).toHaveBeenCalledTimes(5);
+  });
+
   it('shares the active data blocker without extra reads and excludes routes and terminal Garmin requests', () => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a');
     stream('a').next({ connectionState: 'connected', connectionHistoryImport: status() });
@@ -65,7 +82,7 @@ describe('HistoryImportProgressService', () => {
     stream('a').next({ connectionState: 'connected', connectionHistoryImport: { ...status(), steps: [{ id: 'routes', resources: ['routes'], status: 'requesting' }] } });
     expect(service.dataImportActive()).toBe(false);
     stream('a', ServiceNames.GarminAPI).next({ connectionState: 'connected', connectionHistoryImport: { ...status(false), steps: [{ id: 'activities', resources: ['activities'], status: 'requested' }] } });
-    expect(service.dataImportActive()).toBe(false); expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(service.dataImportActive()).toBe(false); expect(getMeta).toHaveBeenCalledTimes(5);
     sessions$.next(null); auth.currentUser = null; expect(service.dataImportActive()).toBe(false);
   });
   it.each([null, 'disconnect_pending', 'reconnect_required'])('does not block on retained import metadata from unavailable connection %s', connectionState => {
@@ -84,7 +101,7 @@ describe('HistoryImportProgressService', () => {
     stream('a').next({connectionState: 'connected', connectionHistoryImport: status()});
     service.refresh();
     expect(service.view().items).toEqual([]);
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
   });
   it('never exposes another owner and discards old reads across A/B/A', () => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a');
@@ -97,7 +114,7 @@ describe('HistoryImportProgressService', () => {
     expect(service.view().items).toEqual([]);
     connect('a');
     expect(service.owner()).not.toBe(first);
-    expect(getMeta).toHaveBeenCalledTimes(12);
+    expect(getMeta).toHaveBeenCalledTimes(15);
   });
   it('shows unavailable and retries read errors without changing the owner identity', () => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a'); const owner = service.owner();
@@ -107,7 +124,7 @@ describe('HistoryImportProgressService', () => {
     service.refresh();
     expect(service.owner()).toBe(owner);
     expect(service.view().items[0].kind).toBe('active');
-    expect(getMeta).toHaveBeenCalledTimes(8);
+    expect(getMeta).toHaveBeenCalledTimes(10);
   });
   it.each(['processed', 'failed', 'skipped'])('expires %s terminal context without polling or further metadata reads', terminalStatus => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a');
@@ -117,7 +134,7 @@ describe('HistoryImportProgressService', () => {
     vi.advanceTimersByTime(HISTORY_IMPORT_RECENT_MS); TestBed.flushEffects();
     expect(service.view().items).toEqual([]);
     expect(service.latestImports()).toMatchObject([{runId: 'run', kind: terminalStatus === 'processed' ? 'processed' : 'attention', updatedAtMs: now}]);
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
   });
   it('keeps latest Connections status after dismissing a notification and drops it on disconnect or sign-out', () => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a');
@@ -126,14 +143,14 @@ describe('HistoryImportProgressService', () => {
     expect(service.dismissResult(result, service.owner())).toBe(true);
     expect(service.view().items).toEqual([]);
     expect(service.latestImports()).toMatchObject([{runId: 'run', kind: 'attention', updatedAtMs: now}]);
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
     stream('a').next({connectionState: 'disconnect_pending', connectionHistoryImport: failedStatus()});
     expect(service.latestImports()).toEqual([]);
     stream('a').next({connectionState: 'connected', connectionHistoryImport: failedStatus()});
     expect(service.latestImports()).toHaveLength(1);
     auth.currentUser = null; sessions$.next(null);
     expect(service.latestImports()).toEqual([]);
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
   });
   it('unsubscribes and cancels timers on destruction', () => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a');
@@ -141,7 +158,7 @@ describe('HistoryImportProgressService', () => {
     TestBed.resetTestingModule();
     expect(stream('a').observed).toBe(false);
     service.refresh();
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
     expect(vi.getTimerCount()).toBe(0);
   });
   it('does not subscribe to account or metadata reads during server rendering', () => {
@@ -176,7 +193,7 @@ describe('HistoryImportProgressService', () => {
     // Disconnect completion clears connectionState but retains the old projection.
     stream('a').next({connectionHistoryImport: projection});
     expect(service.view().items).toEqual([]);
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
   });
   it('keeps the last status visible while refreshed metadata is pending and ignores repeat refreshes', () => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a');
@@ -191,7 +208,7 @@ describe('HistoryImportProgressService', () => {
     expect(service.view().items[0]?.steps[0].count).toBe(7);
     expect(service.refreshing()).toBe(true);
     service.refresh();
-    expect(getMeta).toHaveBeenCalledTimes(8);
+    expect(getMeta).toHaveBeenCalledTimes(10);
     pending.get(ServiceNames.SuuntoApp)!.next({connectionState: 'disconnect_pending', connectionHistoryImport: status()});
     expect(service.view().items).toEqual([]);
     expect(service.refreshing()).toBe(true);
@@ -216,7 +233,7 @@ describe('HistoryImportProgressService', () => {
     expect(service.setDashboardHidden(true, owner)).toBe(false);
     expect(service.dashboardHidden()).toBe(true);
     expect(service.view().active).toBe(true);
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({providers: [{provide: Auth, useValue: auth}, {provide: APP_STORAGE, useValue: storage},
       {provide: AppUserService, useValue: {user$: profiles$, getUserMetaForService: getMeta}}]});
@@ -257,7 +274,7 @@ describe('HistoryImportProgressService', () => {
     expect(service.dismissResult(service.view().items[0], service.owner())).toBe(true);
     expect(service.view().items).toEqual([]);
     expect(service.dashboardHidden()).toBe(false);
-    expect(getMeta).toHaveBeenCalledTimes(4);
+    expect(getMeta).toHaveBeenCalledTimes(5);
     expect(stream('a').value).toEqual(metadata);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({providers: [{provide: Auth, useValue: auth}, {provide: APP_STORAGE, useValue: storage},

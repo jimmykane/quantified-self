@@ -1,4 +1,3 @@
-import { googleHealthLiveEnabled } from './google-health/constants';
 import { withHistoryQueueExecution, type HistoryExecution } from './connection-history/execution';
 import { notifyNewActivityAfterPersistence } from './web-push/activity-admission';
 import * as functions from 'firebase-functions/v1';
@@ -343,7 +342,7 @@ export async function dispatchConnectionHistoryWorkoutBatch(execution: HistoryEx
 }
 
 export async function dispatchGoogleLiveBatch(execution: HistoryWorkoutBatch['execution'], queueItemIds: readonly string[]) {
-  if (!googleHealthLiveEnabled() || !queueItemIds.length) return;
+  if (!queueItemIds.length) return;
 
   if (execution.serviceName !== ServiceNames.GoogleHealthAPI || execution.runId || queueItemIds.length > 25) {
     throw new Error('Unsupported live exercise batch.');
@@ -389,8 +388,6 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
   const promises = querySnapshot.docs.map(async (doc, index): Promise<boolean> => {
     const delay = Math.floor(index * delayPerItem);
     const data = doc.data() as QueueItemInterface;
-
-    if (serviceName === ServiceNames.GoogleHealthAPI && !data.connectionHistoryRunId && !googleHealthLiveEnabled()) return false;
 
     if (!data.dateCreated) {
       logger.error(`Queue item ${doc.id} missing dateCreated, skipping dispatch.`);

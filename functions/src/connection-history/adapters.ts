@@ -1,5 +1,4 @@
 import * as admin from 'firebase-admin';
-import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
 import { config } from '../config';
 import { getServiceWorkoutQueueName } from '../shared/queue-names';
 import { SLEEP_SYNC_QUEUE_COLLECTION_NAME } from '../sleep/constants';
@@ -102,7 +101,6 @@ async function executeActivityHistory(run: ConnectionHistoryRun, step: HistorySt
   }
 
   if (run.serviceName === ServiceNames.GoogleHealthAPI) {
-    if (!GOOGLE_HEALTH_IMPORT_ENABLED) throw new HistorySkippedError('Google Health imports are paused.');
     const { importGoogleHealthPage } = await import('../google-health/history');
 
     return importGoogleHealthPage(run, step, execution);

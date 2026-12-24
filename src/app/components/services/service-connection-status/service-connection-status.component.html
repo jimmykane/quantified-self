@@ -38,6 +38,7 @@
       <mat-icon
         class="service-connection-status__provider-icon"
         [svgIcon]="providerIcon"
+        [style.width.px]="providerIcon === 'google-health' ? 24 : null"
         aria-hidden="true">
       </mat-icon>
       }

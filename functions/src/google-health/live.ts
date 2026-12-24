@@ -3,7 +3,7 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { z } from 'zod';
 import { assertProviderConnectionCurrent, HistoryLifecycleChangedError } from '../connection-history/execution';
 import { googleHealthAccountKey } from './auth/adapter';
-import { GOOGLE_HEALTH_TOKENS, googleHealthLiveEnabled } from './constants';
+import { GOOGLE_HEALTH_TOKENS } from './constants';
 import type { GoogleExecution } from './request';
 
 export const liveGeneration = z.object({ credentialGeneration: z.string().min(1), connectionGeneration: z.string().min(1) });
@@ -35,8 +35,6 @@ export function googleConnectionGuard(userID: string, providerUserId: string, ge
   const tokenPath = rootPath + '/tokens/' + providerUserId;
 
   const inTransaction = async (tx: admin.firestore.Transaction) => {
-    if (!googleHealthLiveEnabled()) throw new HistoryLifecycleChangedError();
-
     const token = await assertProviderConnectionCurrent({
       userID, serviceName, rootPath, tokenPath, ...generation,
     }, generation.credentialGeneration, tx);

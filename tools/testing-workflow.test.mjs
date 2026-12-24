@@ -777,6 +777,63 @@ test('developer portal deploys only its static site from a tested main commit', 
   assert.ok(![...targets.production, ...targets.beta].includes(targets.developers[0]));
 });
 
+test('provider webhooks have a dedicated manual Hosting target and exact current-region rewrites', () => {
+  const config = JSON.parse(readFileSync(resolve(root, 'firebase.webhooks.json'), 'utf8'));
+  const appConfig = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8'));
+  const targets = JSON.parse(readFileSync(resolve(root, '.firebaserc'), 'utf8')).targets['quantified-self-io'].hosting;
+
+  const protectedGarminFunctions = [
+    'insertGarminAPIActivityFileToQueue',
+    'receiveGarminAPIHealthData',
+    'deauthorizeGarminAPIUsers',
+    'receiveGarminAPIUserPermissions',
+  ];
+
+  const routes = {
+    '/suunto/workouts': 'insertSuuntoAppActivityToQueue',
+    '/suunto/routes': 'insertSuuntoAppRouteToQueue',
+    '/suunto/health': 'receiveSuunto247Data',
+    '/coros/workouts': 'insertCOROSAPIWorkoutDataToQueue',
+    '/wahoo/activities': 'wahooAPIWebhook',
+    '/google-health/exercise': 'googleHealthAPIWebhook',
+  };
+
+  assert.deepEqual(Object.keys(config), ['hosting']);
+  assert.equal(config.hosting.target, 'webhooks');
+  assert.equal(config.hosting.public, 'webhooks');
+  assert.deepEqual(targets.webhooks, ['quantified-self-io-webhooks']);
+  assert.equal(appConfig.hosting.some(site => site.target === 'webhooks'), false);
+  assert.ok(![...targets.production, ...targets.beta, ...targets.developers].includes(targets.webhooks[0]));
+  assert.deepEqual(readdirSync(resolve(root, config.hosting.public)), ['404.html']);
+  assert.equal(config.hosting.redirects, undefined);
+  assert.deepEqual(config.hosting.rewrites, [
+    ...protectedGarminFunctions.map(functionId => ({
+      regex: `^/${functionId}/[a-f0-9]{64}/API$`,
+      function: { functionId, region: 'europe-west2' },
+    })),
+    ...Object.entries(routes).map(([source, functionId]) => ({
+      source,
+      function: { functionId, region: 'europe-west2' },
+    })),
+  ]);
+  assert.deepEqual(config.hosting.headers, [{
+    source: '**',
+    headers: [
+      { key: 'Cache-Control', value: 'no-store' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+    ],
+  }]);
+
+  for (const file of readdirSync(resolve(root, '.github/workflows')).filter(file => /\.ya?ml$/.test(file))) {
+    const source = readFileSync(resolve(root, '.github/workflows', file), 'utf8');
+
+    if (source.includes('hosting:webhooks')) {
+      assert.deepEqual(Object.keys(workflow(file).on), ['workflow_dispatch'], `${file} must deploy the webhook site manually`);
+    }
+  }
+});
+
 test('GitHub releases have no automatic workflow trigger', () => {
   for (const file of readdirSync(resolve(root, '.github/workflows')).filter(file => /\.ya?ml$/.test(file))) {
     const triggers = workflow(file).on;

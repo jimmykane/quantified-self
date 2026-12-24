@@ -9,17 +9,18 @@
 } @else if (!showConnectionSummary) {
   @if (isLoading) {
     <mat-progress-bar mode="indeterminate" aria-label="Loading Google Health import history" />
-  } @else if (importsEnabled && hasProAccess && (connected || isReconnectRequired) && serviceMeta?.connectionHistoryImport) {
+  } @else if (hasProAccess && (connected || isReconnectRequired) && serviceMeta?.connectionHistoryImport) {
     <app-connection-history-status [service]="serviceName" [inline]="true"
       [status]="serviceMeta.connectionHistoryImport" [connectionState]="serviceMeta.connectionState"
+      [showReconnectAction]="canShowConnectionAction" [reconnectUnavailableMessage]="connectionUnavailableMessage"
       (reconnect)="reviewHistoryReconnect()" />
   } @else {
     <p role="status">No Google Health import history is available.</p>
   }
 } @else {
   <div class="service-container">
-    @let showConnect = enabled && !isDisconnectPending && (!connected || reconnectRequested);
-    @let showImports = hasProAccess && !isDisconnectPending && (importsEnabled || (connected && liveEnabled));
+    @let showConnect = canShowConnectionAction && !isDisconnectPending && (!connected || reconnectRequested);
+    @let showImports = hasProAccess && !isDisconnectPending;
     <ng-template #disconnect>
       @if (connected || isReconnectRequired) {
         <button type="button" mat-button
@@ -30,9 +31,10 @@
     </ng-template>
     <app-service-connection-status
       serviceLabel="Google Health"
+      providerIcon="google-health"
       [description]="connectionDescription"
       [connected]="connected"
-      [automaticImports]="connected && showImports && liveEnabled"
+      [automaticImports]="connected && showImports"
       [loading]="isLoading"
       [showDetails]="showConnect || showImports"
       [locked]="!canConnectServiceWithCurrentAccess && !connected"
@@ -46,26 +48,22 @@
         }
       </div>
       <div connection-body class="connection-details">
-        @if (inPanel && showConnect && reconnectRequested && importsEnabled && hasProAccess) {
+        @if (inPanel && showConnect && reconnectRequested && hasProAccess) {
           <p role="status">Reconnect Google Health to restore access for your history import.</p>
         }
         @if (showImports) {
-          @if (liveEnabled) {
-            <div>
-              @if (!connected) {
+          <div>
+            @if (!connected) {
+              @if (showConnect) {
                 <strong>New workouts import automatically after you {{ isReconnectRequired ? 'reconnect' : 'connect' }}.</strong>
+              } @else {
+                <strong>{{ connectionUnavailableMessage }}</strong>
               }
-              Deleting a workout in Google Health can remove the matching QS copy and your edits if Google Health is its only source.
-              Recordings from other providers stay in QS.
-              Check QS afterward and delete any remaining Google Health copy there if needed.
-            </div>
-          } @else {
-            <div>
-              <strong>Automatic imports are off.</strong>
-              {{ isReconnectRequired ? 'Reconnect to import workouts on request.' : 'Import workouts on request.' }}
-              Deleting a workout in Google Health leaves your QS copy intact.
-            </div>
-          }
+            }
+            Deleting a workout in Google Health can remove the matching QS copy and your edits if Google Health is its only source.
+            Recordings from other providers stay in QS.
+            Check QS afterward and delete any remaining Google Health copy there if needed.
+          </div>
         }
         @if (showConnect) {
           @if (showImports) {
@@ -83,11 +81,12 @@
         }
       </div>
     </app-service-connection-status>
-    @if (importsEnabled && (connected || isReconnectRequired)) {
+    @if (connected || isReconnectRequired) {
       <app-connection-history-status [service]="serviceName" [status]="serviceMeta?.connectionHistoryImport || null"
         [connectionState]="serviceMeta?.connectionState ?? null" [disabled]="!hasProAccess || busy"
+        [showReconnectAction]="canShowConnectionAction" [reconnectUnavailableMessage]="connectionUnavailableMessage"
         (reconnect)="reviewHistoryReconnect()" />
-      @if (connected && hasProAccess && !reconnectRequested) {
+      @if (connected && hasProAccess && !showConnect) {
         <app-history-import-form [showTrackedHistoryStatus]="false" [serviceName]="serviceName"
           [userMetaForService]="serviceMeta" [providerConnected]="true" [isLoadingParent]="busy"
           (importInitiated)="onHistoryImportInitiated($event)" />

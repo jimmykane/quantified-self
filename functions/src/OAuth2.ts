@@ -1,4 +1,3 @@
-import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../shared/google-health';
 import { GoogleHealthGrantError } from './google-health/auth/adapter';
 import { isConnectionHistoryAdmissionEnabled } from './connection-history/admission';
 import { androidProviderCallbackUri, androidProviderStatePrefix, parseAndroidProviderState } from '../../shared/android-provider-return';
@@ -1010,8 +1009,7 @@ async function completeServiceOAuth(
       );
     }
 
-    const shouldImportConnectionHistory = (serviceName !== ServiceNames.GoogleHealthAPI || GOOGLE_HEALTH_IMPORT_ENABLED)
-      && claimedOAuthFlowContext.data[OAUTH_HISTORY_FIELD] === true
+    const shouldImportConnectionHistory = claimedOAuthFlowContext.data[OAUTH_HISTORY_FIELD] === true
       && isConnectionHistoryAdmissionEnabled();
     const connectionHistoryRunId = crypto.randomUUID();
     const historyContext: HistoryConnectionContext = {
