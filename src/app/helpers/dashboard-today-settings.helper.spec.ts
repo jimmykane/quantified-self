@@ -2,11 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { defaultDashboardTodaySettings, normalizeDashboardTodaySettings, dashboardTodayDependencies, dashboardTodaySignalVisible } from './dashboard-today-settings.helper';
 
 describe('Today configuration', () => {
-  it('keeps legacy summaries and metrics with Recovery off while new-account defaults contain only the two large summaries and Load', () => {
+  it('keeps legacy summaries and metrics with Recovery off while new-account defaults include Load and Sleep', () => {
     expect(normalizeDashboardTodaySettings(undefined)).toEqual({ version: 1, trainingState: true, readiness: true,
       recovery: false, suggestion: true, recordedActivities: false, metrics: ['load', 'sleep', 'hrv', 'overnight-hr'] });
     expect(defaultDashboardTodaySettings()).toEqual({ version: 1, trainingState: true, readiness: true,
-      recovery: false, suggestion: false, recordedActivities: false, metrics: ['load'] });
+      recovery: false, suggestion: false, recordedActivities: false, metrics: ['load', 'sleep'] });
+    expect(normalizeDashboardTodaySettings({ version: 1, metrics: ['load'] }).metrics).toEqual(['load']);
   });
   it.each([
     null, [], false, {},
