@@ -1514,7 +1514,7 @@ describe('help.content', () => {
       'training-plans',
       'health',
       'training-analysis',
-      'post-workout-reflections',
+      'event-details',
       'ai-insights',
       'plans-and-billing',
       'uploads-and-imports',
@@ -1545,20 +1545,11 @@ describe('help.content', () => {
     });
   });
 
-  it('makes reflection help discoverable and explains its independent privacy and deletion boundaries', () => {
-    const section = HELP_SECTIONS.find(value => value.id === 'post-workout-reflections')!;
-    expect(searchHelpSections(HELP_SECTIONS, 'post-workout reflection').map(value => value.id)).toContain(section.id);
-    for (const phrase of ['**Cancel** writes nothing', 'private even when the recording is public',
-      '**Edit details** in the summary actions', '**Save changes** once', '**Keep reflection** cancels that deletion',
-      'one **RPE** input for the **whole recording**', 'There is no separate reflection rating',
-      'event details and the note cannot be partially saved',
-      'on for fresh and New chats', 'cannot erase text a client already received or quoted']) {
-      expect(section.content).toContain(phrase);
-    }
-    expect(HELP_SECTIONS.find(value => value.id === 'ai-insights')!.content)
-      .toContain('Manual Health measurements and Private workout reflections on; other optional access off');
-    expect(section.content).not.toContain('Private reflection effort');
-    expect(HELP_SECTIONS.map(value => value.content).join('\n')).not.toContain('reflection effort/text');
+  it('documents the event details editor and whole-recording RPE', () => {
+    const section = HELP_SECTIONS.find(value => value.id === 'event-details')!;
+    expect(section.content).toContain('**Edit details**');
+    expect(section.content).toContain('RPE applies to the whole recording');
+    expect(section.content).toContain('**Save changes**');
   });
 
   it('documents the source-separated Health workspace and its bounded metric explorer', () => {

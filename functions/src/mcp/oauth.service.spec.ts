@@ -602,6 +602,12 @@ describe('MCP OAuth service', () => {
     });
   });
 
+  it('drops retired reflection permissions while preserving valid grants', () => {
+    expect(normalizeOAuthScopes('activity-details:read workout-reflections:read workout-reflections:write metrics:read'))
+      .toEqual(['activity-details:read', 'metrics:read']);
+    expect(() => normalizeOAuthScopes('workout-reflections:read')).toThrow(expect.objectContaining({ code: 'invalid_scope' }));
+  });
+
   it('enforces the complete parent and location scope dependency matrix', () => {
     const states = [false, true];
     for (const activityDetails of states) {

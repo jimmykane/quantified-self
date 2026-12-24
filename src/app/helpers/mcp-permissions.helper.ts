@@ -1,8 +1,6 @@
 export type McpScope =
   | 'training-thresholds:read'
   | 'training-thresholds:write'
-  | 'workout-reflections:read'
-  | 'workout-reflections:write'
   | 'private-plan-templates:read'
   | 'training-plans:read'
   | 'training-plans:write'
@@ -23,8 +21,6 @@ export type McpScope =
 
 export const MCP_SCOPE_PARENTS: Partial<Record<McpScope, McpScope>> = {
   'training-thresholds:write': 'training-thresholds:read',
-  'workout-reflections:read': 'activity-details:read',
-  'workout-reflections:write': 'workout-reflections:read',
   'private-plan-templates:read': 'training-plans:read',
   'training-plans:write': 'training-plans:read',
   'training-delivery:write': 'training-plans:read',
@@ -46,14 +42,6 @@ export const MCP_SCOPE_CONTENT: Record<McpScope, {
   'training-thresholds:write': {
     title: 'Change Training thresholds',
     description: 'Preview and apply explicit FTP, threshold/resting/maximum HR, HR formula, CSS or running threshold pace changes for future workouts using your client’s approval controls. Requires Training thresholds read access. Changes create dated revisions and preserve existing workouts, TSS controls, recorded scores and Health measurements. Existing connections must reauthorize; token refresh cannot add permission.',
-  },
-  'workout-reflections:read': {
-    title: 'Private workout reflections',
-    description: 'Read your full private reflection text for an explicitly selected activity or recording. Text may contain sensitive health, personal or location information. Requires Individual activity details. Existing clients must reauthorize; revocation cannot erase copies already received. Imported RPE, planned targets and completion stay separate.',
-  },
-  'workout-reflections:write': {
-    title: 'Change workout reflections',
-    description: 'Save or permanently delete private reflection text using current revisions and your client’s native approval controls. Deletion clears the content permanently and retains only a content-free revision receipt. Requires Private workout reflections access. This never completes or adapts a planned workout or changes provider data.',
   },
   'private-plan-templates:read': { title: 'Read my private plan templates', description: 'Read your reusable whole plans, their workout instructions and phase descriptions. Approve Training plans access as well.' },
   'training-plans:read': {

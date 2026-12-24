@@ -320,6 +320,46 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       });
       assert.deepEqual(event.fields?.tags?.arrayValue?.values, [{ stringValue: tag }], 'The activity tag must be stored in Firestore.');
 
+      const detailsSheet = 'app-event-details-summary-bottom-sheet';
+      const description = 'Synthetic event description';
+
+      for (const width of [1440, 390]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: width < 600, deviceScaleFactor: 1 });
+        await click('button[aria-label="Edit details"]', 'the event details editor');
+        await awaitUi(`(() => {
+          const sheet = document.querySelector(${JSON.stringify(detailsSheet)});
+          return sheet?.querySelectorAll('mat-select').length === 2
+            && sheet.querySelectorAll('textarea').length === 1
+            && !sheet.innerText.includes('Private reflection')
+            && sheet.innerText.includes('Feeling') && sheet.innerText.includes('RPE');
+        })()`, 'the simplified event details form at ' + width + 'px');
+        await awaitUi(`(() => {
+          const field = document.querySelector(${JSON.stringify(detailsSheet + ' textarea')});
+          if (!field || field.disabled) return false;
+          field.value = ${JSON.stringify(description)};
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+          return true;
+        })()`, 'edit the remaining event description');
+        const action = width === 1440 ? 'Cancel' : 'Save changes';
+        await awaitUi(`(() => {
+          const button = [...document.querySelectorAll(${JSON.stringify(detailsSheet + ' button')})]
+            .find(item => item.innerText.includes(${JSON.stringify(action)}));
+          if (!button || button.disabled) return false;
+          button.click();
+          return true;
+        })()`, action + ' the event details');
+        await awaitUi(`!document.querySelector(${JSON.stringify(detailsSheet)})`, 'the event details sheet closes');
+
+        const edited = await fetchDemoJson('firestore', demoUserDocument(account.userId) + '/events/' + detailPath.slice(pathPrefix.length), {
+          headers: { Authorization: 'Bearer ' + token },
+        });
+
+        if (width === 1440) assert.notEqual(edited.fields?.description?.stringValue, description, 'Cancel must discard the draft.');
+        else assert.equal(edited.fields?.description?.stringValue, description, 'The mobile edit must persist.');
+      }
+
+      await send('Emulation.clearDeviceMetricsOverride');
+
       const beforeReload = await evaluate('performance.timeOrigin');
       await send('Page.reload', { ignoreCache: true });
       await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${savedTag})`, 'the saved tag after a full page reload');

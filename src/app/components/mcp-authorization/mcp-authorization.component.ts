@@ -114,7 +114,8 @@ export class McpAuthorizationComponent implements OnInit {
           : [...new Set([...scopes, scope])];
       }
       const removed = new Set<McpScope>([scope]);
-      // Dependencies can form a chain (reflection write → reflection read → activity read).
+      // Dependencies can form a chain (Training write → Training read).
+
       for (let changed = true; changed;) {
         changed = false;
         for (const current of scopes) {
