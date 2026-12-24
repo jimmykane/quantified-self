@@ -565,8 +565,53 @@ describe('activity sending workspace', () => {
     queryParams.next(convertToParamMap({ source: 'saved', from: 'Suunto app' }));
     expect(component.savedSources).toEqual(['Suunto app']);
     queryParams.next(convertToParamMap({ source: 'saved', batch: 'existing', from: 'Wahoo API' }));
-    expect(component.savedSources).toEqual(['Suunto app']);
+    expect(component.savedSources).toEqual([]);
     expect(sends.command).not.toHaveBeenCalled();
+  });
+  it('omits the first-transfer source from a generic saved preview after switching through local files', async () => {
+    const queryParams = new BehaviorSubject(convertToParamMap({ source: 'saved', from: 'Garmin API' }));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: of(convertToParamMap({ provider: 'suunto' })), queryParamMap: queryParams } });
+    const fixture = render();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(async (_commands, extras) => {
+      queryParams.next(convertToParamMap(extras!.queryParams!));
+
+      return true;
+    });
+    expect(component.savedSources).toEqual(['Garmin API']);
+    await component.chooseSource('files');
+    await component.chooseSource('saved');
+    component.startDate = '2026-12-01';
+    component.endDate = '2026-12-01';
+    await component.previewSaved();
+    expect(sends.command).toHaveBeenCalledTimes(2);
+    expect(sends.command).toHaveBeenNthCalledWith(2, expect.objectContaining({ action: 'prepare', batchId: 'batch-1' }), 'owner');
+    expect(sends.command.mock.calls[1][0]).not.toHaveProperty('sources');
+    expect(component.savedSources).toEqual([]);
+  });
+  it('keeps the first-transfer source while opening its draft and clears it when starting a new generic send', async () => {
+    const queryParams = new BehaviorSubject(convertToParamMap({ source: 'saved', from: 'Garmin API' }));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: of(convertToParamMap({ provider: 'suunto' })), queryParamMap: queryParams } });
+    const fixture = render();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(async (_commands, extras) => {
+      queryParams.next(convertToParamMap(extras!.queryParams!));
+      sends.batch.set(extras?.queryParams?.['batch'] ? { ...batchValue, source: 'saved', total: 0, reviewed: false } : null);
+
+      return true;
+    });
+    component.startDate = '2026-12-01';
+    component.endDate = '2026-12-01';
+    await component.previewSaved();
+    expect(sends.command).toHaveBeenNthCalledWith(2, expect.objectContaining({ action: 'prepare', sources: ['Garmin API'] }), 'owner');
+    queryParams.next(convertToParamMap({ source: 'saved', batch: 'batch-1', unrelated: '1' }));
+    expect(component.savedSources).toEqual(['Garmin API']);
+    await component.newDraft();
+    expect(component.savedSources).toEqual([]);
+    await component.previewSaved();
+    expect(sends.command).toHaveBeenCalledTimes(4);
+    expect(sends.command).toHaveBeenNthCalledWith(4, expect.objectContaining({ action: 'prepare' }), 'owner');
+    expect(sends.command.mock.calls[3][0]).not.toHaveProperty('sources');
   });
   it('does not create a replacement draft while a requested batch is loading or unavailable', async () => {
     const fixture = render(); sends.requestedBatchId.set('existing-batch'); sends.loadingBatch.set(true); fixture.detectChanges();

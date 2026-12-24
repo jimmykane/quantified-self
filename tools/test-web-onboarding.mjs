@@ -91,7 +91,13 @@ export async function checkSyncJourney({ account, auth, db, syncWidth, url, clic
   await awaitUi(visibleText('.saved-selection mat-select', 'Garmin API'), 'preview source');
   assert.equal(await evaluate('!!document.querySelector(".batch-actions")'), false, 'no batch created on navigation');
   await captureEvidence(send, evaluate, '.saved-selection', 'first-transfer-preview-' + syncWidth);
-  console.log('Verified Sync onboarding through contextual checkout and manual first-transfer preview at ' + syncWidth + 'px.');
+  await click('mat-button-toggle[value="files"] button', 'switch to Local files');
+  await awaitUi('new URLSearchParams(location.search).get("source") === "files" && !new URLSearchParams(location.search).has("from") && !!document.querySelector(".dropzone")', 'leave the prefilled route');
+  await click('mat-button-toggle[value="saved"] button', 'return to Saved activities');
+  await awaitUi('new URLSearchParams(location.search).get("source") === "saved" && !new URLSearchParams(location.search).has("from") && document.querySelector(".saved-selection mat-select")?.textContent.trim() === ""', 'generic preview includes all sources');
+  assert.equal(await evaluate('!!document.querySelector(".batch-actions")'), false, 'switching sources never creates a batch');
+  await captureEvidence(send, evaluate, '.saved-selection', 'first-transfer-generic-' + syncWidth);
+  console.log('Verified Sync onboarding, first-transfer source and generic source reset at ' + syncWidth + 'px.');
 }
 
 async function uploadRecording(account, name, start) {

@@ -111,10 +111,16 @@ export class ActivitySendPageComponent {
       const requested = params.get('batch');
       const id = requested && /^[A-Za-z0-9_-]{1,128}$/.test(requested) ? requested : null;
       const requestedFrom = params.get('from');
-      const from = source === 'saved' && !id && requestedFrom && this.sourceOptions.includes(requestedFrom) ? requestedFrom : null;
-      const firstTransferChanged = !id && from !== this.routeFrom;
+      const prefilledFrom = source === 'saved' && !id && requestedFrom && this.sourceOptions.includes(requestedFrom) ? requestedFrom : null;
 
-      if (firstTransferChanged && from) this.savedSources = [from];
+      // The first-transfer source belongs to its setup and the draft opened by that setup.
+      const retainingDraft = !!id && source === this.source()
+        && (id === this.routeBatchId || this.busy() && id === this.activeBatch && source === this.activeSource);
+
+      const from = retainingDraft ? this.routeFrom : prefilledFrom;
+      const firstTransferChanged = from !== this.routeFrom;
+
+      if (firstTransferChanged) this.savedSources = from ? [from] : [];
       this.routeFrom = from;
       const contextChanged = source !== this.source() || id !== this.routeBatchId || firstTransferChanged;
 
