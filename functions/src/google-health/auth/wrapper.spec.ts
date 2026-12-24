@@ -4,14 +4,14 @@ vi.unmock('@sports-alliance/sports-lib');
 
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import * as rollout from '../../../../shared/google-health';
+import { googleHealthRedirectUri } from '../../../../shared/google-health';
 import * as oauth from '../../OAuth2';
 import * as access from '../../service-oauth-access';
 import { GoogleHealthGrantError } from './adapter';
 import { addGoogleHealthAPIHistoryToQueue, deauthorizeGoogleHealthAPI, getGoogleHealthAPIAuthRequestTokenRedirectURI, requestAndSetGoogleHealthAPIAccessToken } from './wrapper';
 
 const origin = 'https://beta.quantified-self.io';
-const redirectUri = rollout.googleHealthRedirectUri(origin);
+const redirectUri = googleHealthRedirectUri(origin);
 const service = ServiceNames.GoogleHealthAPI;
 const state = 'a'.repeat(40);
 
@@ -24,9 +24,7 @@ function request(data = {}, from = origin) {
   } as CallableRequest;
 }
 
-function enable() {
-  vi.spyOn(rollout, 'GOOGLE_HEALTH_OAUTH_ENABLED', 'get').mockReturnValue(true);
-
+function allowAccess() {
   return vi.spyOn(access, 'hasServiceOAuthConnectAccess').mockResolvedValue(true);
 }
 
@@ -48,17 +46,18 @@ describe('Google Health callables', () => {
     }
   });
 
-  it('leaves disconnect available on rollback without requiring Pro', async () => {
+  it('leaves disconnect available without requiring Pro', async () => {
     const disconnect = vi.spyOn(oauth, 'disconnectServiceForUser').mockResolvedValue(undefined);
 
-    await expect(start.run(request())).rejects.toThrow('disabled');
-    await expect(complete.run(request())).rejects.toThrow('disabled');
+    vi.spyOn(access, 'hasServiceOAuthConnectAccess').mockResolvedValue(false);
+    await expect(start.run(request())).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(complete.run(request())).rejects.toMatchObject({ code: 'permission-denied' });
     await deauthorizeGoogleHealthAPI.run(request({ uid: 'someone-else' }));
     expect(disconnect).toHaveBeenCalledExactlyOnceWith('owner', service);
   });
 
   it('checks access, exact web origin and redirect before issuing state or accepting a code', async () => {
-    const eligible = enable();
+    const eligible = allowAccess();
     eligible.mockResolvedValueOnce(false);
     const authorize = vi.spyOn(oauth, 'getServiceOAuth2CodeRedirectAndSaveStateToUser').mockResolvedValue('https://accounts.google.com');
     const exchange = vi.spyOn(oauth, 'getAndSetServiceOAuth2AccessTokenForUser').mockResolvedValue({ connected: true, outcome: 'connected' });
@@ -69,8 +68,6 @@ describe('Google Health callables', () => {
     await expect(complete.run(request({ code: 'code', state: 'short' }))).rejects.toThrow('response');
     expect(authorize).not.toHaveBeenCalled();
     expect(exchange).not.toHaveBeenCalled();
-    await expect(start.run(request({ importRecentHistory: true }))).rejects.toThrow('paused');
-    vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
     await expect(start.run(request({ importRecentHistory: true, importHistoryRange: 'maximum' }))).rejects.toThrow('selection');
     await start.run(request({ uid: 'someone-else', importRecentHistory: true }));
     expect(authorize).toHaveBeenCalledExactlyOnceWith('owner', service, redirectUri, true, '30_days');
@@ -79,11 +76,9 @@ describe('Google Health callables', () => {
   });
 
   it('admits only a bounded activity range for the authenticated owner', async () => {
-    const access = enable();
+    const access = allowAccess();
     const data = { startDate: '2026-03-01', endDate: '2026-03-30', background: true };
     const manual = (input: typeof data & { uid?: string }) => addGoogleHealthAPIHistoryToQueue.run({ ...request(), data: input });
-    await expect(manual(data)).rejects.toThrow('paused');
-    vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
     access.mockResolvedValueOnce(false);
     await expect(manual(data)).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(manual({ ...data, uid: 'someone' })).rejects.toThrow('range');
@@ -95,7 +90,7 @@ describe('Google Health callables', () => {
   });
 
   it('returns actionable permission failures and redacts provider errors', async () => {
-    enable();
+    allowAccess();
     vi.spyOn(oauth, 'getAndSetServiceOAuth2AccessTokenForUser')
       .mockRejectedValueOnce(new GoogleHealthGrantError('permissions'))
       .mockRejectedValueOnce(new Error('private upstream content'));

@@ -56,6 +56,16 @@ describe('ServiceConnectionStatusComponent', () => {
         component = fixture.componentInstance;
     });
 
+    it('uses the official Google Health icon in the shared account status', () => {
+        component.serviceLabel = 'Google Health';
+        component.providerIcon = 'google-health';
+        fixture.detectChanges();
+
+        const icon: HTMLElement = fixture.nativeElement.querySelector('.service-connection-status__provider-icon');
+        expect(icon.getAttribute('data-mat-icon-name')).toBe('google-health');
+        expect(icon.style.width).toBe('24px');
+    });
+
     it('distinguishes an unverified connection from a confirmed disconnected account', () => {
         component.connected = false;
         component.loading = true;

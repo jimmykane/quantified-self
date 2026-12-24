@@ -1,6 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { googleHealthLiveEnabled } from './constants';
 import { verifyGoogleSignature } from './webhook-signature';
 
 const civil = z.iso.datetime({ local: true, precision: 0 }).refine(value => value.length === 19);
@@ -124,8 +123,6 @@ export async function receiveGoogleWebhook(
   request: Delivery, config: () => { authorization: string; subscription: string },
   admit: (owner: string, changes: Changes) => Promise<void>,
 ) {
-  if (!googleHealthLiveEnabled()) return 404;
-
   if (request.method !== 'POST') return 405;
   const { authorization, subscription } = config();
   const actual = Buffer.from(request.authorization);

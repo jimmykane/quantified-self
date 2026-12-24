@@ -2,7 +2,7 @@
 
 This is inbound **completed-activity ingestion**, not Training planned-workout delivery,
 outbound activity/route delivery, Health/Sleep ingestion or Sports Lib reprocessing.
-It covers Garmin, Suunto, COROS and Wahoo source queues sharing `processWorkoutTask`. The offline definitions also include the gated Google Health history and live workout queue under `google_health`. Apply its alert changes only after the new dispatcher and coordinator emit heartbeats.
+It covers Garmin, Suunto, COROS and Wahoo source queues sharing `processWorkoutTask`. The offline definitions also include the Google Health history and live workout queue under `google_health`. Apply its alert changes only after the new dispatcher and coordinator emit heartbeats.
 COROS's Training delivery availability is unrelated to its existing activity import.
 
 ## Manual activity-upload deadline

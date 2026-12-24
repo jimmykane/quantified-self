@@ -154,6 +154,39 @@ describe('ServiceSourceIconComponent', () => {
         expect(iconRegistry.getNamedSvgIcon.mock.calls[0][0]).toBe('wahoo');
     });
 
+    it('renders the official square Google Health logo and visible name through the registry', () => {
+        fixture.componentRef.setInput('sourceServiceName', ServiceNames.GoogleHealthAPI);
+        fixture.componentRef.setInput('showText', true);
+        fixture.componentRef.setInput('iconWidth', 92);
+        fixture.componentRef.setInput('iconHeight', 28);
+        fixture.detectChanges();
+
+        const icon: HTMLElement = fixture.nativeElement.querySelector('mat-icon');
+        expect(iconRegistry.getNamedSvgIcon).toHaveBeenCalledWith('google-health', '');
+        expect(icon.getAttribute('data-mat-icon-name')).toBe('google-health');
+        expect(icon.style.width).toBe('28px');
+        expect(icon.style.height).toBe('28px');
+        expect(icon.classList.contains('service-logo--google-health')).toBe(true);
+        expect(fixture.nativeElement.textContent).toContain('Google Health');
+        expect(eventService.getEventMetaDataKeys).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { keys: [ServiceNames.GoogleHealthAPI], logo: 'google-health' },
+        { keys: [ServiceNames.GoogleHealthAPI, ServiceNames.GarminAPI], logo: 'garmin' },
+    ])('detects an imported Google Health activity and preserves existing source precedence for $keys', ({ keys, logo }) => {
+        const user = new User('owner');
+        // SAFETY: Source icon lookup only needs the synthetic event ID.
+        const event = { getID: () => 'event-1' } as EventInterface;
+        eventService.getEventMetaDataKeys.mockReturnValue(of(keys));
+        fixture.componentRef.setInput('user', user);
+        fixture.componentRef.setInput('event', event);
+        fixture.detectChanges();
+
+        expect(iconRegistry.getNamedSvgIcon).toHaveBeenCalledWith(logo, '');
+        expect(fixture.nativeElement.querySelector('mat-icon').getAttribute('data-mat-icon-name')).toBe(logo);
+    });
+
     it('should clear stale service source when the next lookup has no keys', () => {
         const user = { getID: () => 'user-1' } as any as User;
         const event = { getID: () => 'event-1' } as any as EventInterface;

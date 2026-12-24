@@ -84,6 +84,8 @@ export class ServiceSourceIconComponent implements OnChanges, OnDestroy {
                     this.serviceName = ServiceNames.SuuntoApp;
                 } else if (keys?.includes(ServiceNames.GarminAPI)) {
                     this.serviceName = ServiceNames.GarminAPI;
+                } else if (keys?.includes(ServiceNames.GoogleHealthAPI)) {
+                    this.serviceName = ServiceNames.GoogleHealthAPI;
                 } else {
                     this.serviceName = null;
                 }

@@ -1,6 +1,5 @@
 import * as admin from 'firebase-admin';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
 import { HistoryLifecycleChangedError, type HistoryExecution } from '../connection-history/execution';
 import { getTokenData } from '../tokens';
 import { GoogleHealthClient, GoogleHealthError } from './client';
@@ -15,7 +14,7 @@ export async function withGoogleHealthClient<T>(
 ): Promise<T> {
   const { userID, serviceName, tokenPath, providerUserId } = execution;
 
-  if (!GOOGLE_HEALTH_IMPORT_ENABLED || serviceName !== ServiceNames.GoogleHealthAPI
+  if (serviceName !== ServiceNames.GoogleHealthAPI
     || tokenPath !== `${GOOGLE_HEALTH_TOKENS}/${userID}/tokens/${providerUserId}`) throw new HistoryLifecycleChangedError();
 
   const request = async (refresh: boolean) => {

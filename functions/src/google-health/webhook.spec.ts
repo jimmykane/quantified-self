@@ -1,6 +1,5 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as rollout from '../../../shared/google-health';
 import { receiveGoogleWebhook } from './webhook-request';
 import { verifyGoogleSignature } from './webhook-signature';
 
@@ -8,7 +7,6 @@ vi.unmock('../request-helper');
 
 const subscription = 'auto-123-qs-WEBHOOK_DATA_TYPE_EXERCISE';
 const auth = 'test-only';
-const enabled: { GOOGLE_HEALTH_IMPORT_ENABLED: boolean; GOOGLE_HEALTH_WEBHOOK_ENABLED: boolean } = rollout;
 
 const interval = (startTime: string, endTime: string) => ({ civilIso8601TimeInterval: { startTime, endTime } });
 const early = '2026-03-01T10:00:00';
@@ -35,11 +33,6 @@ function signer(id: number) {
   return { key, signature: (raw: Buffer) => Buffer.concat([prefix, sign('sha256', raw, privateKey)]).toString('base64') };
 }
 
-function enable() {
-  vi.spyOn(enabled, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(true);
-  vi.spyOn(enabled, 'GOOGLE_HEALTH_WEBHOOK_ENABLED', 'get').mockReturnValue(true);
-}
-
 describe('Google Health webhook', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -52,10 +45,8 @@ describe('Google Health webhook', () => {
     method: 'POST', rawBody: Buffer.from(JSON.stringify(body)), authorization, signature,
   }, () => ({ authorization: auth, subscription }), accept);
 
-  it('does no work while disabled and requires the exact authorization for both challenges', async () => {
+  it('requires the exact authorization for both challenges', async () => {
     const challenge = { type: 'verification' };
-    expect(await post(challenge)).toBe(404);
-    enable();
     expect(await post(challenge, '')).toBe(401);
     expect(await post(challenge, 'mismatch')).toBe(401);
     expect(await post(challenge)).toBe(200);
@@ -80,7 +71,6 @@ describe('Google Health webhook', () => {
   });
 
   it('fails closed on unavailable key material and invalid signatures', async () => {
-    enable();
     const keys = signer(2370932333);
     const raw = Buffer.from(JSON.stringify([{ data }]));
     const signature = keys.signature(raw);
@@ -92,7 +82,6 @@ describe('Google Health webhook', () => {
   });
 
   it('admits signed notifications with fractional civil times using enclosing whole-second windows', async () => {
-    enable();
 
     const cases = [
       { owner: 'millis', intervals: [interval(early + '.123', middle + '.456')], start: early, end: '2026-03-01T10:10:01' },
@@ -117,7 +106,6 @@ describe('Google Health webhook', () => {
   });
 
   it('rejects reversed, equal, offset-bearing, malformed and over-limit fractional intervals independently', async () => {
-    enable();
 
     const invalid = [interval(early + '.9', early + '.1'), interval(early + '.1', early + '.100'),
       interval(early + '.1Z', middle + '.2Z'), interval(early + '.1+01:00', middle + '.2+01:00'),
@@ -134,7 +122,6 @@ describe('Google Health webhook', () => {
   });
 
   it('covers valid fractional intervals at the 30-day limit without exceeding the query cap', async () => {
-    enable();
 
     const boundary = '2026-03-31T10:00:00';
 
@@ -160,7 +147,6 @@ describe('Google Health webhook', () => {
   });
 
   it('isolates owners, merges overlapping civil intervals, and acknowledges only after durable admission', async () => {
-    enable();
 
     const batch = [{ data }, { data: { ...data, recordId: null, intervals: [{}, interval(middle, late)] } },
       { data: { ...data, healthUserId: 'owner2', operation: 'DELETE', recordId: '013', intervals: null } },
