@@ -354,6 +354,7 @@ describe('ServicesGoogleHealthComponent', () => {
     fixture.detectChanges();
 
     const status = fixture.nativeElement.querySelector('app-service-connection-status');
+    expect(status.getAttribute('providerIcon')).toBe('google-health');
     expect(status.automaticImports).toBe(connectionState === 'connected');
 
     if (connectionState !== 'connected') expect(status.textContent).toContain('automatically');

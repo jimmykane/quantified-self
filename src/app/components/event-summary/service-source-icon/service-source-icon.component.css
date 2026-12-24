@@ -13,6 +13,15 @@
     opacity: 0.8;
 }
 
+.service-logo--google-health {
+    opacity: 1;
+    flex-shrink: 0;
+}
+
+.service-logo--google-health + .service-source-text {
+    margin-inline-start: var(--space-1);
+}
+
 .service-source-text {
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.75rem;

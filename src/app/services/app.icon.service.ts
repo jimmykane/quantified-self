@@ -19,6 +19,7 @@ export class AppIconService {
         { name: 'garmin', path: 'assets/logos/garmin.svg' },
         { name: 'coros', path: 'assets/logos/coros.svg' },
         { name: 'wahoo', path: 'assets/logos/wahoo.svg' },
+        { name: 'google-health', path: 'assets/logos/google-health.svg' },
         { name: 'firebase', path: 'assets/logos/firebase.svg' },
         { name: 'google_logo_light', path: 'assets/logos/google_logo_light.svg' },
         { name: 'twitter_logo', path: 'assets/logos/twitter_logo.svg' },

@@ -6,6 +6,8 @@
 
 The Connections page uses the shared OAuth lifecycle and the Google Health adapter. The local validator below is independent. It cannot grant access to QS. The Connect and Reconnect buttons are visible only to the maintainer’s pilot account. The connection callables use the usual provider entitlement and authorization checks. Existing connections retain their history and disconnect actions.
 
+The shared `google-health` icon registry entry embeds the unmodified `Icon_Square_Compressed.png` from the [official Google Health branding assets](https://developers.google.com/health/promote#marketing_assets) in an SVG container. It uses the approved transparent color mark in both themes alongside the existing provider labels.
+
 - Use a separate Google web client with the exact callback `<origin>/services?serviceName=Google%20Health%20API&connect=1`. The start and completion callables check the request origin, signed-in owner, App Check, and existing provider entitlement policy. Localhost with a port is accepted only in the Functions emulator. Register each approved origin separately. Never reuse the validator callback or put a secret in the web build.
 - The server requests offline read access to activity and location. Both permissions, a refresh token and a valid Health identity are required. The account ID comes from Google Health. QS sign-in and the Google Health account can use different email addresses. No email scope is requested.
 - State, PKCE verifier and redirect are bound to one flow. The shared lifecycle consumes state before exchange. A transaction checks both the owner's current credential and the Health account across owners. A reconnect can replace credentials for the same account. Switching accounts requires disconnecting first.

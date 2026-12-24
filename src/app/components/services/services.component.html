@@ -105,9 +105,9 @@
               <div #panelBody class="management-body">
                 <div class="management-title">
                   <h2>{{ panelPage ? panelLabels[panelPage.tool].title : serviceLabelBySection[activeSection] + ' settings' }}</h2>
-                  @if (activeSection !== 'mcp' && (activeSection !== 'googleHealth' || panelPage)) {
+                  @if (activeSection !== 'mcp') {
                     <app-service-source-icon [sourceServiceName]="serviceNameByProviderSection[activeSection]"
-                      [showIcon]="activeSection !== 'googleHealth'" [showText]="activeSection === 'googleHealth'"
+                      [showText]="activeSection === 'googleHealth' && !!panelPage"
                       [iconWidth]="80" [iconHeight]="28" [showTooltip]="false" />
                   }
                 </div>

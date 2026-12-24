@@ -1203,7 +1203,7 @@ describe('ServicesComponent', () => {
         expect(directory.querySelector('.issue').textContent).toContain('Finished with issues');
         expect(directory.querySelector('.paths')).toBeNull();
         expect(directory.querySelector('app-service-source-icon').textContent).toContain('Google Health');
-        expect(directory.querySelector('app-service-source-icon mat-icon')).toBeNull();
+        expect(directory.querySelector('app-service-source-icon mat-icon').getAttribute('data-mat-icon-name')).toBe('google-health');
         directory.querySelector('.issue button').click();
         expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({queryParams: {serviceName, panel: 'history'}}));
         expect(mockDialog.open).not.toHaveBeenCalled();
@@ -1227,7 +1227,7 @@ describe('ServicesComponent', () => {
         expect(views[1].inPanel).toBe(true);
         const title = fixture.nativeElement.querySelector('.management-title app-service-source-icon');
         expect(title.textContent).toContain('Google Health');
-        expect(title.querySelector('mat-icon')).toBeNull();
+        expect(title.querySelector('mat-icon').getAttribute('data-mat-icon-name')).toBe('google-health');
         expect(mockDialog.open).not.toHaveBeenCalled();
         routes.next(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, reconnect: '1', panel: 'history'}));
         fixture.detectChanges();

@@ -35,7 +35,7 @@
     @for (row of rows(); track row.section) {
       <article class="row" [class.attention]="row.attention" [attr.aria-label]="row.option.label">
         <app-service-source-icon [sourceServiceName]="row.option.serviceName" [showTooltip]="false"
-          [showIcon]="row.section !== 'googleHealth'" [showText]="row.section === 'googleHealth'"
+          [showText]="row.section === 'googleHealth'"
           [iconWidth]="92" [iconHeight]="28" />
         <div class="account">
           <span [class.connected]="row.connected">

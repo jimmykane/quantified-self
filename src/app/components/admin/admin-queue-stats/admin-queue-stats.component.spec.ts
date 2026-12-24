@@ -598,6 +598,7 @@ describe('AdminQueueStatsComponent', () => {
             expect(component.getServiceLogo('suunto')).toBe('assets/logos/suunto.svg');
             expect(component.getServiceLogo('Coros')).toBe('assets/logos/coros.svg');
             expect(component.getServiceLogo('Wahoo')).toBe('assets/logos/wahoo.svg');
+            expect(component.getServiceLogo('Google Health')).toBe('assets/logos/google-health.svg');
         });
 
         it('should return empty string for unknown', () => {
