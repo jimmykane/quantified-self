@@ -110,7 +110,7 @@ export class ConnectionsDirectoryComponent {
 
     return [{
       section, option, state, account, connected, item, attention, historyIssue, paths,
-      status: states[state], action: providerAction(state, this.pro()), step: importStep(item),
+      status: states[state], action: section === 'googleHealth' ? 'Manage' : providerAction(state, this.pro()), step: importStep(item),
       hint: state === 'disconnected' ? disconnectedHints[section] : '',
       hasTools: section !== 'googleHealth',
     }];

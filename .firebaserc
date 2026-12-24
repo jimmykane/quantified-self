@@ -13,6 +13,9 @@
         ],
         "developers": [
           "quantified-self-io-developers"
+        ],
+        "webhooks": [
+          "quantified-self-io-webhooks"
         ]
       },
       "storage": {

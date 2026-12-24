@@ -1851,8 +1851,6 @@ describe('OAuth2', () => {
                 const otherKey = scenario === 'another account' ? googleHealthAccountKey('different-id') : key;
 
                 const requested = scenario === 'opted in';
-                const rollout = await import('../../shared/google-health');
-                const gate = vi.spyOn(rollout, 'GOOGLE_HEALTH_IMPORT_ENABLED', 'get').mockReturnValue(requested);
 
                 if (scenario !== 'new' && !requested) {
                     other.persistCredentials(otherKey, {
@@ -1899,7 +1897,6 @@ describe('OAuth2', () => {
                     expect(exchange).toHaveBeenCalledExactlyOnceWith({ code, redirect_uri: redirectUri, code_verifier: root?.codeVerifier });
                     expect(current.readRoot()?.codeVerifier).toBeUndefined();
                 } finally {
-                    gate.mockRestore();
                     identity.mockRestore();
                     exchange.mockRestore();
                 }

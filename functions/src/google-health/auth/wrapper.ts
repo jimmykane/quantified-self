@@ -2,7 +2,7 @@ import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { z } from 'zod';
 import { FUNCTIONS_MANIFEST } from '../../../../shared/functions-manifest';
-import { GOOGLE_HEALTH_HISTORY_DAYS, GOOGLE_HEALTH_IMPORT_ENABLED, GOOGLE_HEALTH_OAUTH_ENABLED, googleHealthRedirectUri } from '../../../../shared/google-health';
+import { GOOGLE_HEALTH_HISTORY_DAYS, googleHealthRedirectUri } from '../../../../shared/google-health';
 import {
   disconnectServiceForUser, getAndSetServiceOAuth2AccessTokenForUser,
   getServiceOAuth2CodeRedirectAndSaveStateToUser, isOAuthFlowContextMismatchError, isServiceDisconnectInProgressError,
@@ -31,8 +31,6 @@ function owner(request: CallableRequest) {
 
 async function connectionOwner(request: CallableRequest) {
   const uid = owner(request);
-
-  if (!GOOGLE_HEALTH_OAUTH_ENABLED) throw new HttpsError('failed-precondition', 'Google Health connections are disabled.');
 
   if (!await hasServiceOAuthConnectAccess(uid, service)) throw new HttpsError('permission-denied', 'A Pro subscription is required.');
 
@@ -92,8 +90,6 @@ export const getGoogleHealthAPIAuthRequestTokenRedirectURI = onCall({
   if (!history.success) throw new HttpsError('invalid-argument', 'Invalid Google Health history selection.');
   const requested = history.data.importRecentHistory === true;
 
-  if (requested && !GOOGLE_HEALTH_IMPORT_ENABLED) throw new HttpsError('failed-precondition', 'Google Health imports are paused.');
-
   try {
     return { redirect_uri: await getServiceOAuth2CodeRedirectAndSaveStateToUser(uid, service, redirectUri, requested, '30_days') };
   } catch (error) {
@@ -123,7 +119,6 @@ export const addGoogleHealthAPIHistoryToQueue = onCall({
 }, async request => {
   const uid = await connectionOwner(request);
 
-  if (!GOOGLE_HEALTH_IMPORT_ENABLED) throw new HttpsError('failed-precondition', 'Google Health imports are paused.');
   const parsed = z.strictObject({ startDate: z.iso.date(), endDate: z.iso.date(), background: z.literal(true) }).safeParse(request.data);
 
   if (!parsed.success) throw new HttpsError('invalid-argument', 'Select a valid Google Health date range.');

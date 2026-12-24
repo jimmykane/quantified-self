@@ -9,7 +9,7 @@ Guided Analyze setup preselects one year for Garmin, Suunto and Wahoo and the th
 | Garmin | 30 days, 90 days, 1 year, 2 years, maximum | Latest rolling 5 years |
 | Suunto | 30 days, 90 days, 1 year, 2 years, maximum | All history the provider makes available |
 | COROS | 30 days, 60 days, maximum | Latest rolling 3 months |
-| Google Health (gated web pilot) | 30 days, unchecked by default | Manual imports allow up to 30 inclusive calendar days per request |
+| Google Health (web pilot) | 30 days, unchecked by default | Manual imports allow up to 30 inclusive calendar days per request |
 | Wahoo | 30 days, 90 days, 1 year, 2 years, maximum | All eligible retained FIT-backed workouts |
 
 The app sends the selected preset explicitly, including `maximum` when the user leaves the default unchanged. The 30-day range contains the connection day and preceding 29 UTC calendar dates. Longer fixed-day ranges follow the same inclusive rule; calendar-year and provider-maximum choices preserve calendar boundaries. Every range ends at successful connection time with whole-second precision. The coordinator never continues earlier than the selected boundary, and there is no existing-user rollout. For new Suunto requests that explicitly include routes, the entire saved route library is imported independently of this date range. Outbound delivery settings remain separate.

@@ -1,0 +1,101 @@
+{
+  "hosting": {
+    "target": "webhooks",
+    "public": "webhooks",
+    "ignore": [
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          },
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "regex": "^/insertGarminAPIActivityFileToQueue/[a-f0-9]{64}/API$",
+        "function": {
+          "functionId": "insertGarminAPIActivityFileToQueue",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "regex": "^/receiveGarminAPIHealthData/[a-f0-9]{64}/API$",
+        "function": {
+          "functionId": "receiveGarminAPIHealthData",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "regex": "^/deauthorizeGarminAPIUsers/[a-f0-9]{64}/API$",
+        "function": {
+          "functionId": "deauthorizeGarminAPIUsers",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "regex": "^/receiveGarminAPIUserPermissions/[a-f0-9]{64}/API$",
+        "function": {
+          "functionId": "receiveGarminAPIUserPermissions",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "source": "/suunto/workouts",
+        "function": {
+          "functionId": "insertSuuntoAppActivityToQueue",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "source": "/suunto/routes",
+        "function": {
+          "functionId": "insertSuuntoAppRouteToQueue",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "source": "/suunto/health",
+        "function": {
+          "functionId": "receiveSuunto247Data",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "source": "/coros/workouts",
+        "function": {
+          "functionId": "insertCOROSAPIWorkoutDataToQueue",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "source": "/wahoo/activities",
+        "function": {
+          "functionId": "wahooAPIWebhook",
+          "region": "europe-west3"
+        }
+      },
+      {
+        "source": "/google-health/exercise",
+        "function": {
+          "functionId": "googleHealthAPIWebhook",
+          "region": "europe-west3"
+        }
+      }
+    ]
+  }
+}

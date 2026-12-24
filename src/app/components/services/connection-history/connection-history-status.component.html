@@ -60,7 +60,7 @@
       {{ retrying() ? 'Requesting retry…' : 'Retry failed imports' }}
     </button>
     }
-    @if (needsReconnect()) {
+    @if (showReconnectAction() && needsReconnect()) {
     <button mat-button type="button" [disabled]="disabled()" (click)="reviewReconnect()">Review reconnect options</button>
     }
   </div>

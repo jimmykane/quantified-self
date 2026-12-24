@@ -1,4 +1,7 @@
 import { hasActiveDataHistoryImport } from '@shared/connection-history';
+import { ServiceNames } from '@sports-alliance/sports-lib';
+import { isAndroidBeta } from '../../environments/android-beta-profile';
+import { googleHealthConnectionUnavailableMessage } from '../helpers/google-health-connection.helper';
 import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, NgZone, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -43,6 +46,8 @@ export class HistoryImportProgressService {
             serviceName,
             projection: meta?.connectionHistoryImport,
             connectionState: meta?.connectionState ?? null,
+            reconnectUnavailableMessage: serviceName === ServiceNames.GoogleHealthAPI
+              ? googleHealthConnectionUnavailableMessage(identity.uid, !isAndroidBeta) : null,
           })),
           catchError(() => of<HistoryImportSource>({serviceName, unavailable: true})),
           map(source => ({source, refreshing: false})),
