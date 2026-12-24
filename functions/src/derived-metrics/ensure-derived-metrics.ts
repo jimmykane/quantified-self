@@ -43,6 +43,7 @@ interface DerivedMetricsFreshnessInput {
         schemaVersion: number | null;
         builtFromEventMutationVersion: number | null;
         asOfDayMs: number | null;
+        updatedAtMs: number | null;
         payloadValid: boolean;
     }>;
     latestEventUpdatedAtMs: number | null;
@@ -323,6 +324,7 @@ async function readDerivedMetricsProbe(uid: string, metricKinds: DerivedMetricKi
             schemaVersion: toFiniteNumber(snapshotData.schemaVersion),
             builtFromEventMutationVersion: toFiniteNumber(snapshotData.builtFromEventMutationVersion),
             asOfDayMs: toFiniteNumber(payload.asOfDayMs),
+            updatedAtMs: Number.isSafeInteger(snapshotData.updatedAtMs) ? Number(snapshotData.updatedAtMs) : null,
             payloadValid: isDerivedMetricSnapshotReadableByMcp(
                 metricKind,
                 snapshotData.payload,
@@ -362,12 +364,25 @@ export function resolveDerivedMetricKindsToQueue(probe: DerivedMetricsProbe): De
         return [];
     }
     const scheduled = new Set(probe.scheduledMetricKinds);
-    return probe.input.metricKinds.filter(metricKind => !scheduled.has(metricKind)
-        && decideDerivedMetricsFreshness({
+
+    return probe.input.metricKinds.filter(metricKind => {
+        if (scheduled.has(metricKind)) return false;
+        // A queued generation clears completedAtMs, even when unrelated ready
+        // snapshots still reflect the latest event mutation. Use this kind's
+        // build timestamp for the missed-event check until the coordinator settles.
+        const snapshotUpdatedAtMs = probe.input.metricSnapshotsByKind[metricKind]?.updatedAtMs;
+
+        const buildAtMs = snapshotUpdatedAtMs != null && Number.isSafeInteger(snapshotUpdatedAtMs)
+            && snapshotUpdatedAtMs > 0 && snapshotUpdatedAtMs <= probe.input.nowMs
+            ? snapshotUpdatedAtMs : null;
+
+        return decideDerivedMetricsFreshness({
             ...probe.input,
             coordinatorStatus: 'idle',
+            coordinatorCompletedAtMs: probe.input.coordinatorCompletedAtMs ?? buildAtMs,
             metricKinds: [metricKind],
-        }).shouldQueue);
+        }).shouldQueue;
+    });
 }
 
 export async function ensureDerivedMetricsForUser(

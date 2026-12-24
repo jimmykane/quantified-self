@@ -6,6 +6,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  ElementRef,
   EventEmitter,
   Injectable,
   Input,
@@ -105,6 +106,7 @@ export interface EventTableEventsChange {
   selector: 'app-event-table',
   templateUrl: './event.table.component.html',
   styleUrls: ['./event.table.component.scss'],
+  host: { '[class.page-table]': 'pageLayout' },
   animations: [
     rowsAnimation
   ],
@@ -129,6 +131,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   @Input() targetUser!: User;
   @Input() showActions!: boolean;
   @Input() presentation: EventTablePresentation = 'dashboard';
+  @Input() pageLayout = false;
   @Input() showTagFilter = true;
   @Input() filterContext = '';
   @Input() preserveSearchOnFilterChange = false;
@@ -138,6 +141,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   @Input() emptyHint = '';
   @Input() hasLoadError = false;
   @Output() eventsChange = new EventEmitter<EventTableEventsChange>();
+  @ViewChild('tableWrapper', { static: true }) private tableWrapper: ElementRef<HTMLElement>;
   @ViewChild(MatSort, { static: true }) sort!: MatSort;
   @ViewChild(MatPaginator, { static: true }) paginator!: MatPaginator;
   @ViewChild(MatCard, { static: true }) table!: MatCard;
@@ -1271,22 +1275,33 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (this.isBrowsePresentation) {
       return;
     }
-    if (this.user.settings?.dashboardSettings?.tableSettings) {
-      const pageIndex = pageEvent.pageIndex ?? this.paginator?.pageIndex ?? 0;
-      const previousPageIndex = pageEvent.previousPageIndex ?? this.dashboardPageIndex;
-      const sizeChanged = this.tablePageSize !== pageEvent.pageSize;
-      if (!this.suppressPageFeedback && (pageIndex !== previousPageIndex || sizeChanged)) this.hapticsService.selection();
-      this.dashboardPageIndex = pageIndex;
-      if (this.user.settings.dashboardSettings.tableSettings.eventsPerPage === pageEvent.pageSize) {
-        return;
+
+    const tableSettings = this.user.settings?.dashboardSettings?.tableSettings;
+    const pageIndex = pageEvent.pageIndex ?? this.paginator?.pageIndex ?? 0;
+    const previousPageIndex = pageEvent.previousPageIndex ?? this.dashboardPageIndex;
+    const sizeChanged = this.tablePageSize !== pageEvent.pageSize;
+
+    if (!this.suppressPageFeedback && (pageIndex !== previousPageIndex || sizeChanged)) {
+      if (tableSettings || this.pageLayout) this.hapticsService.selection();
+
+      if (this.pageLayout) {
+        const wrapper = this.tableWrapper.nativeElement;
+        wrapper.focus({ preventScroll: true });
+        wrapper.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
       }
-      this.user.settings.dashboardSettings.tableSettings.eventsPerPage = pageEvent.pageSize;
-      return this.persistDashboardSettings({
-        tableSettings: {
-          eventsPerPage: pageEvent.pageSize,
-        },
-      });
     }
+
+    this.dashboardPageIndex = pageIndex;
+
+    if (!tableSettings || tableSettings.eventsPerPage === pageEvent.pageSize) return;
+
+    tableSettings.eventsPerPage = pageEvent.pageSize;
+
+    return this.persistDashboardSettings({
+      tableSettings: {
+        eventsPerPage: pageEvent.pageSize,
+      },
+    });
   }
 
   private changePageSilently(change: () => void): void {

@@ -3,6 +3,8 @@
 ## Private Google Health TCX recordings
 
 Both packages use Sports Lib 23.14.0. Keep the reparse target unchanged. This pilot requires no historical reparse.
+Valid timed summary-only Google TCX files use the same source parser, private storage and reparse flow as sampled files.
+The original contains its own timing and totals, so a replay needs no exercise-list metadata or supplemental samples.
 Pass the complete private file reference to the shared parser. It uses `googleHealthExerciseType` for the
 [same sport decision as the initial import](../../../docs/google-health-validation.md#sport-classification).
 On a requested reprocess of a single older private TCX without the code, QS reads only `exerciseType` from the

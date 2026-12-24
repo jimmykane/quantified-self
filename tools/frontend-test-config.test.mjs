@@ -14,7 +14,7 @@ assert(loaded, 'Frontend Vitest configuration must load');
 const config = loaded.config;
 const projects = config.test.projects;
 const registry = JSON.parse(readFileSync(resolve(root, 'tools/frontend-test-environments.json'), 'utf8'));
-const ordinaryExcludes = ['functions/**', 'node_modules/**', 'src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts'];
+const ordinaryExcludes = ['functions/**', 'node_modules/**', '.worktrees/**', 'src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts'];
 
 function discover(include, exclude, cwd) {
   // Match Vitest's glob options, including hidden files and directories.
@@ -55,13 +55,14 @@ test('every currently discovered ordinary spec belongs to exactly one project', 
   for (const file of registry.dom) assert.deepEqual(actual.get(file), ['helpers-dom']);
 });
 
-test('future specs fall back to Angular while Functions and Rules stay excluded', t => {
+test('future specs fall back to Angular while Functions, Rules and nested worktrees stay excluded', t => {
   const fixture = mkdtempSync(resolve(tmpdir(), 'qs-frontend-discovery-'));
   t.after(() => rmSync(fixture, { recursive: true, force: true }));
   const future = ['src/app/helpers/future-helper.spec.ts', 'src/app/components/future.component.spec.ts',
     'scripts/future-script.spec.ts', 'shared/future-contract.spec.ts',
     '.hidden/future.spec.ts', 'src/.hidden/future.spec.ts', 'src/app/helpers/.future.spec.ts'];
-  const excluded = ['functions/src/future.spec.ts', 'node_modules/dependency/future.spec.ts',
+
+  const excluded = ['functions/src/future.spec.ts', 'node_modules/dependency/future.spec.ts', '.worktrees/feature/src/future.spec.ts',
     'src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts'];
   for (const file of [registry.node[0], registry.dom[0], ...future, ...excluded]) {
     mkdirSync(dirname(resolve(fixture, file)), { recursive: true });

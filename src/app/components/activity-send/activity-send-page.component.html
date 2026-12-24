@@ -62,7 +62,7 @@
             </mat-select><mat-hint>All sources when empty. Choose Uploaded to QS for files you imported, even if recorded on a Garmin device.</mat-hint></mat-form-field>
           }
           <button mat-stroked-button (click)="previewSaved()" [disabled]="actionPending()">{{ sends.selection().length ? 'Preview selected activities' : 'Preview saved activities' }}</button>
-          <p>Retained FIT originals are eligible. Merged activities, unsupported originals, and previous deliveries are excluded.</p>
+          <p>Start with one recent day. Only eligible FIT originals qualify. Merged, unsupported and already delivered activities are excluded.</p>
         </section>
       }
     }
@@ -89,8 +89,12 @@
         }
         @if (batch.state === 'draft') { <p>Previewing does not send activities. Sending starts only after you confirm Send.</p> }
         @if (sendingClosed()) {
-          <p role="status">{{ batch.stopped ? 'This batch was stopped.' : 'The sending window expired.' }} Start a new send to review any unsent recordings. Accepted uploads can still be checked.</p>
+          <p role="status">{{ batch.stopped ? 'This batch was stopped.' : 'The sending window expired.' }}
+            Check the destination before starting a new send with an eligible original or fresh FIT export.
+            Accepted uploads can still be checked.
+          </p>
         } @else if (batch.expiresAt) { <p>{{ batch.state === 'draft' ? 'Review and send before' : 'Sending and retries available until' }} {{ batch.expiresAt | date:'medium' }}.</p> }
+        @if (hasRetrySendRows() && canRetry()) { <p>Check the destination before retrying. If it fails again, start a new send with a fresh FIT export.</p> }
         @if (sends.loadingRows()) { <div role="status"><mat-progress-bar mode="indeterminate"></mat-progress-bar><p>Loading activities…</p></div> }
         @for (row of sends.rows(); track row.id) {
           <article class="send-row">

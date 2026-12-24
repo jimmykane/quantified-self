@@ -15,7 +15,6 @@ import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, Navig
 import { AppWindowService } from '../../services/app.window.service';
 import { Auth2ServiceTokenInterface } from '@sports-alliance/sports-lib';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { GOOGLE_HEALTH_OAUTH_ENABLED } from '@shared/google-health';
 import { isAndroidBeta } from '../../../environments/android-beta-profile';
 import { ACTIVITY_SYNC_ROUTES } from '@shared/activity-sync-routes';
 import { isActivitySyncRouteUIDAllowlisted } from '@shared/activity-sync-rollout';
@@ -33,6 +32,7 @@ import {
   PROVIDER_SECTION_BY_SERVICE,
   buildProviderDataFlowSummary,
   createEmptyProviderDataFlowSummary,
+  firstTransferOptions,
   type ProviderDataFlowActivityDestination,
   type ProviderDataFlowMatrixRoute,
   type ProviderDataFlowToolId,
@@ -167,7 +167,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     wahoo: ServiceNames.WahooAPI,
     googleHealth: ServiceNames.GoogleHealthAPI,
   };
-  public readonly googleHealthEnabled = GOOGLE_HEALTH_OAUTH_ENABLED && !isAndroidBeta;
+  public readonly googleHealthEnabled = !isAndroidBeta;
   public readonly serviceSectionOptions: readonly ServiceSectionOption[] = [
     {
       id: 'garmin',
@@ -360,6 +360,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   };
   public automaticSyncSummaryBySection = createEmptyAutomaticSyncSummaryBySection();
   public dataFlowSummary = createEmptyProviderDataFlowSummary();
+  public firstTransferOptions: ReturnType<typeof firstTransferOptions> = [];
   public isDataFlowExpanded = false;
   public isSyncSetup = false;
   public panelOpen = false;
@@ -511,7 +512,6 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
       this.changePanelPage(historyReview ? this.accountPage : page, previousSection);
       this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history' && provider
-        && (provider !== 'googleHealth' || this.googleHealthEnabled)
         ? provider : null;
 
       if (this.serviceToolsDialogRef && (this.managedService !== this.activeSection || authNavigation)) this.serviceToolsDialogRef.close();
@@ -669,7 +669,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     if (!tool) return null;
 
     if (section === 'googleHealth') {
-      return this.googleHealthEnabled && this.hasProAccess && tool === 'history'
+      return this.hasProAccess && tool === 'history'
         ? { tool, title: this.panelLabels.history.title } : null;
     }
 
@@ -835,7 +835,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
   }
 
   public openDirectoryTool(section: ProviderServiceSectionId, type: 'history' | 'sync'): void {
-    if (section === 'googleHealth' && type === 'history' && this.googleHealthEnabled) {
+    if (section === 'googleHealth' && type === 'history') {
       this.openHistoryProgress(section);
 
       return;
@@ -1006,6 +1006,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.refreshProOffer();
       this.automaticSyncSummaryBySection = createEmptyAutomaticSyncSummaryBySection();
       this.dataFlowSummary = createEmptyProviderDataFlowSummary();
+      this.firstTransferOptions = [];
       this.isLoading = false;
       this.snackBar.open('You must login if you want to use the service features', 'OK', {
         duration: undefined,
@@ -1053,7 +1054,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       return 'coros';
     }
 
-    if (serviceName === ServiceNames.GoogleHealthAPI && !isAndroidBeta) {
+    if (serviceName === ServiceNames.GoogleHealthAPI) {
       return 'googleHealth';
     }
 
@@ -1085,6 +1086,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       activityRouteSettings: this.user?.settings?.serviceSyncSettings?.activitySyncRoutes,
       routeDeliverySettings: this.user?.settings?.serviceSyncSettings?.routeDeliverySyncRoutes,
     });
+    this.firstTransferOptions = firstTransferOptions(this.dataFlowSummary.matrixRows);
     const paths = this.dataFlowSummary.matrixRows.flatMap(row => row.cells.flatMap(cell => cell.routes));
     const active = paths.filter(path => path.state === 'active').length;
     const needsConnection = paths.filter(path => path.state === 'attention' && !path.missingPermission).length;

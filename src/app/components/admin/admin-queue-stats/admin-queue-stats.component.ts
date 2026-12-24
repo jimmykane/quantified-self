@@ -360,6 +360,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
             case 'suunto': return 'assets/logos/suunto.svg';
             case 'coros': return 'assets/logos/coros.svg';
             case 'wahoo': return 'assets/logos/wahoo.svg';
+            case 'google health': return 'assets/logos/google-health.svg';
             default: return '';
         }
     }

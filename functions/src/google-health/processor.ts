@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import { GoogleHealthAPIEventMetaData, ServiceNames } from '@sports-alliance/sports-lib';
-import { GOOGLE_HEALTH_IMPORT_ENABLED } from '../../../shared/google-health';
 import { currentHistoryExecution, withLiveWriteGuard } from '../connection-history/context';
 import { HistoryLifecycleChangedError } from '../connection-history/execution';
 import { resolveProviderImportTarget } from '../queue/provider-event-id';
@@ -61,7 +60,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
   if (!ref || ref.parent.id !== GOOGLE_HEALTH_WORKOUT_QUEUE || !queueRevision
     || ref.id !== googleWorkoutKey(userID, googleHealthAccountKey, workoutID)
     || execution.serviceName !== serviceName || execution.runId !== item.connectionHistoryRunId
-    || execution.userID !== userID || execution.providerUserId !== googleHealthAccountKey || !GOOGLE_HEALTH_IMPORT_ENABLED) {
+    || execution.userID !== userID || execution.providerUserId !== googleHealthAccountKey) {
     throw new HistoryLifecycleChangedError();
   }
 
@@ -113,7 +112,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
     await execution.inTransaction(tx);
     const current = (await tx.get(ref)).data();
 
-    if (!GOOGLE_HEALTH_IMPORT_ENABLED || !matches(current) || getActiveRevisionProcessingLease(current)?.processingOwner !== owner) {
+    if (!matches(current) || getActiveRevisionProcessingLease(current)?.processingOwner !== owner) {
       throw new HistoryLifecycleChangedError();
     }
 
@@ -129,7 +128,9 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
       partial => withGoogleHealthClient(execution, api => api.exportTcx(workoutID, partial)), listedType);
 
     // A notification can beat Google's sample upload. Use the existing scheduled retry path.
-    if (!recording && item.liveConnection && item.retryCount < 2) throw new GoogleHealthError('unavailable');
+    if ((!recording || !Object.keys(recording.samples).length) && item.liveConnection && item.retryCount < 2) {
+      throw new GoogleHealthError('unavailable');
+    }
 
     if (!recording) return markQueueItemSkipped(item, undefined, 'google_summary_only');
 

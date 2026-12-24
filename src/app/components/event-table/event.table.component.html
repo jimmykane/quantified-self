@@ -141,7 +141,7 @@
     <mat-progress-bar class="activity-table-progress" mode="indeterminate" aria-label="Updating activities"></mat-progress-bar>
     }
     <ng-content select="[event-table-load-error]"></ng-content>
-    <div class="table-wrapper" tabindex="0" role="region" aria-label="Activity table">
+    <div #tableWrapper class="table-wrapper" tabindex="0" role="region" aria-label="Activity table">
       <table mat-table [attr.inert]="tableIsLoading ? '' : null" [dataSource]="showInitialLoading ? loadingRows : renderedRows$" [trackBy]="trackByEventId" matSort [matSortActive]="tableSortActive"
         [matSortDirection]="tableSortDirection" matSortDisableClear>
         @for (column of displayedColumns; track column; let isFirst = $first; let isLast = $last) {

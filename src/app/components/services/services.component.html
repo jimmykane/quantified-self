@@ -56,8 +56,26 @@
         @if (isSyncSetup) {
           <header class="services-page-header">
             <h1>Sync between services</h1>
-            <p>Connect your source and destination services below, then choose a supported activity sync path.</p>
           </header>
+
+          @if (hasProAccess && firstTransferOptions.length) {
+            <section class="service-overview-card first-transfer" aria-labelledby="first-transfer-title">
+              <div class="service-overview-card__icon" aria-hidden="true"><mat-icon>send</mat-icon></div>
+              <div class="service-overview-card__copy">
+                <h2 id="first-transfer-title">Make your first transfer</h2>
+                <p>Preview a recent day and send one FIT recording first.</p>
+                <div class="first-transfer-actions">
+                  @for (option of firstTransferOptions; track option.id) {
+                    <a mat-stroked-button [routerLink]="['/send-activities', option.destination]"
+                      [queryParams]="{ source: 'saved', from: option.source }" (click)="hapticsService.selection()">
+                      {{ option.label }} <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+                    </a>
+                  }
+                </div>
+                <p>When marked Delivered, check your destination app.</p>
+              </div>
+            </section>
+          }
 
           <ng-container *ngTemplateOutlet="providerDataFlow" />
 
@@ -105,13 +123,13 @@
               <div #panelBody class="management-body">
                 <div class="management-title">
                   <h2>{{ panelPage ? panelLabels[panelPage.tool].title : serviceLabelBySection[activeSection] + ' settings' }}</h2>
-                  @if (activeSection !== 'mcp' && (activeSection !== 'googleHealth' || panelPage)) {
+                  @if (activeSection !== 'mcp') {
                     <app-service-source-icon [sourceServiceName]="serviceNameByProviderSection[activeSection]"
-                      [showIcon]="activeSection !== 'googleHealth'" [showText]="activeSection === 'googleHealth'"
+                      [showText]="activeSection === 'googleHealth' && !!panelPage"
                       [iconWidth]="80" [iconHeight]="28" [showTooltip]="false" />
                   }
                 </div>
-                @if (panelPage && panelPage.tool !== 'account' && activeSection !== 'mcp' && directoryStatuses()[activeSection]?.state === 'disconnected') {
+                @if (panelPage && panelPage.tool !== 'account' && activeSection !== 'mcp' && activeSection !== 'googleHealth' && directoryStatuses()[activeSection]?.state === 'disconnected') {
                   <p class="management-hint">Connect {{ serviceLabelBySection[activeSection] }} to use this tool.</p>
                 }
                 @if (reviewingFailedImport && activeSection !== 'googleHealth') {
@@ -204,7 +222,7 @@
                 [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
                 (connectionStateChanged)="isSyncSetup && setServiceConnectionState('googleHealth', $event)"
                 (directoryStatusChange)="updateDirectoryStatus('googleHealth', $event)" />
-              @let retainedHistory = hasProAccess && googleHealthEnabled && reviewedTool?.section === 'googleHealth'
+              @let retainedHistory = hasProAccess && reviewedTool?.section === 'googleHealth'
                 && reviewedTool?.page?.tool === 'history';
               @if (showHistory || retainedHistory) {
                 <div [hidden]="!showHistory">
@@ -253,7 +271,7 @@
               <mat-icon aria-hidden="true">account_tree</mat-icon>
               <span class="service-data-flow__panel-copy">
                 <span id="service-data-flow-title">{{ isSyncSetup ? 'Set up activity sync' : 'Your data flow' }}</span>
-                <span>{{ isSyncSetup ? 'Compatible provider delivery routes through Quantified Self' : flowCaption }}</span>
+                <span>{{ isSyncSetup ? 'Automatic and manual transfers' : flowCaption }}</span>
               </span>
             </mat-panel-title>
           </mat-expansion-panel-header>
@@ -263,7 +281,7 @@
               <mat-icon aria-hidden="true">workspace_premium</mat-icon>
               <div>
                 <h2>{{ isSyncSetup ? 'Sync activities with Pro' : 'Unlock provider data flow with Pro' }}</h2>
-                <p>{{ isSyncSetup ? 'Keep new activities moving between compatible services. Connect both services, then choose which sync paths to enable.' : 'Connect activity providers and manage automatic activity or route delivery through Quantified Self.' }}</p>
+                <p>{{ isSyncSetup ? 'Connect compatible services and choose a sync path.' : 'Connect activity providers and manage automatic activity or route delivery through Quantified Self.' }}</p>
                 <button
                   mat-flat-button
                   type="button"
@@ -287,7 +305,7 @@
               <mat-icon aria-hidden="true">hub</mat-icon>
               <div>
                 <h2>No services connected</h2>
-                <p>Connect a service below to start bringing activity data into Quantified Self.</p>
+                <p>{{ isSyncSetup ? 'Connect your source and destination below.' : 'Connect a service below to start bringing activity data into Quantified Self.' }}</p>
               </div>
             </div>
             } @else if (dataFlowSummary.connectedServiceCount === 1) {
@@ -295,13 +313,13 @@
               <mat-icon aria-hidden="true">download</mat-icon>
               <div>
                 <h2>Activities are importing into Quantified Self</h2>
-                <p>Connect another compatible service to view and enable provider-to-provider delivery routes.</p>
+                <p>Connect another compatible service to set up delivery.</p>
               </div>
             </div>
             } @else {
             <p class="service-data-flow__intro">
               <mat-icon aria-hidden="true">download</mat-icon>
-              Choose how activities and routes in Quantified Self are sent to your other services. Select a path to enable automatic delivery or send saved data now.
+              Choose a path for automatic sync or a one-time transfer.
             </p>
             <app-provider-data-flow-matrix
               [rows]="dataFlowSummary.matrixRows"

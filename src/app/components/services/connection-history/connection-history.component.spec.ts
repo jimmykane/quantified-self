@@ -182,6 +182,22 @@ describe('recent history status', () => {
   const status = { runId: 'opaque', rangePreset: '30_days' as const, startMs: 1, endMs: 2, updatedAtMs: 3, active: false, canRetry: true,
     steps: [{ id: 'activities', resources: ['activities'], status: 'failed', count: 1 }] };
 
+  it('can hide reconnect without hiding history or blocking its retry control', () => {
+    const fixture = TestBed.createComponent(ConnectionHistoryStatusComponent);
+    const review = vi.fn();
+    fixture.componentInstance.reconnect.subscribe(review);
+    fixture.componentRef.setInput('status', status);
+    fixture.componentRef.setInput('connectionState', 'reconnect_required');
+    fixture.componentRef.setInput('showReconnectAction', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('History import');
+    expect(fixture.nativeElement.querySelector('.history-actions button[mat-button]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.history-actions button[mat-stroked-button]').disabled).toBe(false);
+    fixture.componentInstance.reviewReconnect();
+    expect(review).not.toHaveBeenCalled();
+    expect(haptics.selection).not.toHaveBeenCalled();
+  });
+
   it('blocks both retry entry points independently of account recovery until verification', async () => {
     const fixture = TestBed.createComponent(ConnectionHistoryStatusComponent);
     const review = vi.fn();

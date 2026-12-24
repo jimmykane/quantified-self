@@ -427,6 +427,8 @@ deployment or data deletion.
 
 ## Production configuration
 
+The [permanent webhook Hosting runbook](provider-webhook-hosting.md#routes) preserves these protected callback paths on the dedicated domain, including the existing credential suffix. The receiver authorization remains the same.
+
 Deployment of [#800](https://github.com/jimmykane/quantified-self/pull/800) closes the legacy bare URLs. Update and
 verify the Garmin portal URLs first, then deploy the receivers with one plain `GARMINAPI_WEBHOOK_SECRET` value.
 There is no cutoff timestamp, JSON configuration or compatibility switch. Code or PR completion alone does not

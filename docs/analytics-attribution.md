@@ -164,6 +164,13 @@ Review 28 days of selections after another 24 hours of follow-up with finalized 
 
 ### First result within 24 hours
 
+The sync goal includes a compatibility preview before account setup. After eligible access and both connections are
+available, the first-transfer links select a supported recorded-activity destination and prefill the source in the
+existing saved-activity workspace. The member still selects dates, reviews the eligible original files and confirms
+the send. Visiting the workspace, preparing a draft and reaching a destination route are not first-transfer success.
+During guided Analyze, the Dashboard Today link appears only after a real recording is available and does not
+count as a recorded-workout open.
+
 Measure from the account's first observed, consented selection of each goal since the production release. Someone who tries two goals can appear once in each cohort. The denominator for each rate contains only accounts with a full 24 hours of follow-up. The report lists more recent selections separately as `pending24h`.
 
 | Goal | First qualifying result after selection |

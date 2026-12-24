@@ -57,7 +57,15 @@ export async function validateFixtures() {
     assert.equal(guided.getStreamData('Latitude').filter(Number.isFinite).length, 1);
   }
 
-  for (const bytes of [indoor, summary]) assert.equal(await parseGoogleRecording(bytes), null);
+  assert.equal(await parseGoogleRecording(indoor), null);
+
+  const importedSummary = await parseGoogleRecording(summary);
+  assert.ok(importedSummary);
+  assert.deepEqual(importedSummary.samples, {});
+  assert.equal(importedSummary.event.getFirstActivity().getDuration().getValue(), 1178);
+  assert.equal(importedSummary.event.getFirstActivity().getDistance().getValue(), 3147.752);
+  assert.equal(importedSummary.event.getFirstActivity().getAllStreams().length, 0);
+  assert.deepEqual(importedSummary.bytes, summary);
 
   for (const bytes of mixed) await assert.rejects(parseGoogleRecording(bytes), InvalidGoogleRecording);
 

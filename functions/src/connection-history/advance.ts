@@ -19,7 +19,7 @@ function finishHistoryStep(step: HistoryStep): void {
     step.status = step.capability.completion === 'requested' ? 'requested' : 'processed';
 
     if (step.skippedSummaries) {
-      step.message = `Skipped ${step.skippedSummaries} summary-only workout${step.skippedSummaries === 1 ? '' : 's'} without recorded samples.`;
+      step.message = `Skipped ${step.skippedSummaries} workout${step.skippedSummaries === 1 ? '' : 's'} without usable samples or a timed summary.`;
     } else delete step.message;
   }
 }

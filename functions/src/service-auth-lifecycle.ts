@@ -1,5 +1,5 @@
 import * as admin from 'firebase-admin';
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { cleanupObservation, cleanupProvider } from './cleanup-monitoring';
 import {
@@ -41,6 +41,7 @@ import {
   ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD,
   areTokenCredentialSnapshotsEqual,
   getTokenCredentialSnapshot,
+  isRefreshLeaseActive,
 } from './token-refresh-coordinator';
 
 export type StoredServiceToken =
@@ -113,6 +114,10 @@ export function isTerminalRefreshFailureForService(
   if (serviceName === ServiceNames.SuuntoApp && failure.isInvalidGrant && failure.statusCode === 400) {
     return false;
   }
+
+  // Google can return 401 for invalid client authentication, which says nothing
+  // about the user's grant. Only an invalid grant confirms revoked credentials.
+  if (serviceName === ServiceNames.GoogleHealthAPI) return failure.isInvalidGrant;
 
   return failure.isTerminalAuthFailure;
 }
@@ -315,11 +320,11 @@ function resolvedServiceTokenMatchesSnapshot(
     && Number(current?.expiresAt || 0) === Number(serviceToken.expiresAt || 0);
 }
 
-async function captureResolvedCleanupTokenSnapshotIfCurrent(
+async function captureCleanupTokenSnapshotIfCurrent(
   rootRef: admin.firestore.DocumentReference,
   tokenRef: admin.firestore.DocumentReference,
   lifecycleGuard: ServiceDisconnectLifecycleGuard,
-  serviceToken: StoredServiceToken,
+  matchesSnapshot: (snapshot: DocumentSnapshot) => boolean,
 ): Promise<DocumentSnapshot | null> {
   return admin.firestore().runTransaction(async transaction => {
     const [rootSnapshot, tokenSnapshot] = await Promise.all([
@@ -328,7 +333,7 @@ async function captureResolvedCleanupTokenSnapshotIfCurrent(
     ]);
     const rootData = rootSnapshot.exists ? rootSnapshot.data() as Record<string, unknown> : null;
     if (!isCurrentServiceDisconnectLifecycleGuard(rootData, lifecycleGuard)
-      || !resolvedServiceTokenMatchesSnapshot(serviceToken, tokenSnapshot)) {
+      || !tokenSnapshot.exists || !matchesSnapshot(tokenSnapshot)) {
       return null;
     }
     return tokenSnapshot;
@@ -798,6 +803,8 @@ async function deleteCurrentTerminalAuthToken(
     ]);
     const remainingTokenCount = tokenQuerySnapshot.docs.filter((doc) => doc.id !== tokenSnapshot.id).length;
     const preserveTokenRootForOAuthFlow = remainingTokenCount === 0 && hasPendingOAuthFlowContext(tokenRootSnapshot);
+    const preserveGoogleImportLinks = serviceName === ServiceNames.GoogleHealthAPI;
+
     const connectionStateGeneration = typeof serviceMetaSnapshot.data()?.connectionStateGeneration === 'string'
       ? `${serviceMetaSnapshot.data()?.connectionStateGeneration}`
       : null;
@@ -833,9 +840,14 @@ async function deleteCurrentTerminalAuthToken(
       transaction.delete(suuntoBindingRef);
     }
     if (remainingTokenCount === 0 && !preserveTokenRootForOAuthFlow) {
-      // Service token roots only store fields on the root document plus the `tokens` subcollection.
-      // If no reconnect flow is in progress, deleting the final token doc leaves no descendant data to preserve.
-      transaction.delete(tokenRootRef);
+      if (preserveGoogleImportLinks) {
+        // Google import links identify retained workouts after reconnect. Old ingress is
+        // fenced by the removed credential and expires normally. Keep their owning root.
+        if (tokenRootSnapshot.exists) transaction.update(tokenRootRef, { [ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD]: FieldValue.delete() });
+      } else {
+        // Other service roots only contain token leaves after the OAuth flow ends.
+        transaction.delete(tokenRootRef);
+      }
     }
 
     return {
@@ -843,7 +855,7 @@ async function deleteCurrentTerminalAuthToken(
       latestSnapshot: currentTokenSnapshot,
       remainingTokenCount,
       skippedBecauseTokenChanged: false,
-      tokenRootDeleted: remainingTokenCount === 0 && !preserveTokenRootForOAuthFlow,
+      tokenRootDeleted: remainingTokenCount === 0 && !preserveTokenRootForOAuthFlow && !preserveGoogleImportLinks,
       tokenRootPreservedForOAuthFlow: preserveTokenRootForOAuthFlow,
       tokenDeleted: true,
     };
@@ -1228,6 +1240,7 @@ export async function cleanupServiceConnectionForUser(
     let serviceToken: StoredServiceToken | null = null;
     let tokenResolution: CleanupServiceTokenResolution | null = null;
     let tokenSnapshotForCleanup: DocumentSnapshot = tokenQueryDocumentSnapshot;
+    let recheckFailedRefreshSnapshot = false;
 
     if (needsDisconnectLifecycleGuard
       && !(await isServiceDisconnectLifecycleGuardCurrent(userDocRef, disconnectLifecycleGuard))) {
@@ -1244,13 +1257,16 @@ export async function cleanupServiceConnectionForUser(
             tokenQueryDocumentSnapshot.data() as Auth2ServiceTokenInterface,
             reason,
           );
-        serviceToken = tokenResolution.serviceToken;
+        const resolvedToken = tokenResolution.serviceToken;
+
+        serviceToken = resolvedToken;
+
         if (needsDisconnectLifecycleGuard) {
-          const currentResolvedSnapshot = await captureResolvedCleanupTokenSnapshotIfCurrent(
+          const currentResolvedSnapshot = await captureCleanupTokenSnapshotIfCurrent(
             userDocRef,
             tokenQueryDocumentSnapshot.ref,
             disconnectLifecycleGuard,
-            serviceToken,
+            snapshot => resolvedServiceTokenMatchesSnapshot(resolvedToken, snapshot),
           );
           if (!currentResolvedSnapshot) {
             outcome.skippedByCondition = true;
@@ -1292,6 +1308,8 @@ export async function cleanupServiceConnectionForUser(
           shouldDeleteToken = false;
         } else {
           logger.warn(`Refreshing token failed for ${tokenQueryDocumentSnapshot.id} (${statusCode || 'unknown error'}). Proceeding with local cleanup.`);
+          recheckFailedRefreshSnapshot = needsDisconnectLifecycleGuard
+            && !!options.tokenResolver && serviceToken === null && statusCode !== null;
         }
       }
 
@@ -1375,6 +1393,35 @@ export async function cleanupServiceConnectionForUser(
     }
 
     try {
+      if (recheckFailedRefreshSnapshot) {
+        // A rejected refresh can acquire and release its own lease without
+        // changing the credential. Re-capture only that same document and
+        // credential under the original disconnect lifecycle, then keep the
+        // exact-version check in the deletion transaction.
+        const expectedCredential = getTokenCredentialSnapshot(tokenQueryDocumentSnapshot.data());
+
+        const currentSnapshot = await captureCleanupTokenSnapshotIfCurrent(
+          userDocRef,
+          tokenQueryDocumentSnapshot.ref,
+          disconnectLifecycleGuard,
+          snapshot => {
+            const currentData = snapshot.data();
+
+            return areFirestoreTimestampsEqual(snapshot.createTime, tokenQueryDocumentSnapshot.createTime)
+              && areTokenCredentialSnapshotsEqual(getTokenCredentialSnapshot(currentData), expectedCredential)
+              && !isRefreshLeaseActive(currentData, Date.now());
+          },
+        );
+
+        if (!currentSnapshot) {
+          outcome.skippedByCondition = true;
+
+          return outcome;
+        }
+
+        tokenSnapshotForCleanup = currentSnapshot;
+      }
+
       const tokenDataForOperationalCleanup = getSnapshotDataForOperationalCleanup(tokenSnapshotForCleanup);
       const expectedTokenCredential = getTokenCredentialSnapshot(
         tokenDataForOperationalCleanup || undefined,

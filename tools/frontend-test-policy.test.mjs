@@ -37,7 +37,8 @@ test('explicit opt-ins support hidden/shared/root specs without widening ordinar
 
   for (const file of ['../outside.spec.ts', '/absolute.spec.ts', './relative.spec.ts', 'src//duplicate.spec.ts',
     'src/**/*.spec.ts', 'src/[ab].spec.ts', 'src/{a,b}.spec.ts', 'functions/src/future.spec.ts',
-    'node_modules/future.spec.ts', 'scripts/node_modules/future.spec.ts', 'src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts']) {
+    'node_modules/future.spec.ts', 'scripts/node_modules/future.spec.ts', '.worktrees/feature/src/future.spec.ts',
+    'src/firestore.rules.spec.ts', 'src/storage.rules.spec.ts']) {
     assert.equal(isExplicitOrdinarySpec(file), false, file);
   }
 });

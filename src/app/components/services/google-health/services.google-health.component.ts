@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
-import { GOOGLE_HEALTH_IMPORT_ENABLED, GOOGLE_HEALTH_OAUTH_ENABLED, GOOGLE_HEALTH_WEBHOOK_ENABLED } from '@shared/google-health';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { isAndroidBeta } from '../../../../environments/android-beta-profile';
+import { googleHealthConnectionUnavailableMessage } from '../../../helpers/google-health-connection.helper';
 import {
   SERVICE_CONNECTION_STATES,
   isDisconnectPendingServiceConnection,
@@ -16,9 +17,7 @@ import { ServicesAbstractComponentDirective } from '../services-abstract-compone
 })
 export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDirective {
   public serviceName = ServiceNames.GoogleHealthAPI;
-  public readonly enabled = GOOGLE_HEALTH_OAUTH_ENABLED;
-  public readonly importsEnabled = GOOGLE_HEALTH_OAUTH_ENABLED && GOOGLE_HEALTH_IMPORT_ENABLED;
-  public readonly liveEnabled = GOOGLE_HEALTH_IMPORT_ENABLED && GOOGLE_HEALTH_WEBHOOK_ENABLED;
+  public readonly webAuthorizationAvailable = !isAndroidBeta;
   private connectionGeneration: string | null = null;
 
   protected override onServiceDataChanged(): void {
@@ -41,17 +40,21 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
         : 'QS is retrying your disconnect request. Imports are paused.';
     }
 
-    if (!this.enabled && !(this.liveEnabled && this.isConnectedToService())) return 'New Google Health connections are currently disabled.';
-
-    if (!this.importsEnabled && !this.liveEnabled) return 'QS can read activity and location data in the background. Workout imports are off.';
-
     if (!this.hasProAccess) {
       return this.isConnectedToService() || this.isReconnectRequired
         ? 'Workout imports are paused. A Pro plan is required to resume imports.'
         : 'A Pro plan is required to import workouts from Google Health.';
     }
 
-    return 'QS reads activity and location data in the background. Recordings stay private. QS skips workouts with only a summary.';
+    return 'QS reads activity and location data in the background. Recordings stay private. QS can import valid timed workout summaries.';
+  }
+
+  get connectionUnavailableMessage(): string | null {
+    return googleHealthConnectionUnavailableMessage(this.user?.uid, this.webAuthorizationAvailable);
+  }
+
+  get canShowConnectionAction(): boolean {
+    return this.connectionUnavailableMessage === null;
   }
 
   get connectButtonLabel(): string {
@@ -81,6 +84,8 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
   }
 
   async requestAndSetToken(params = this.route.snapshot.queryParamMap) {
+    if (!this.webAuthorizationAvailable) throw new Error('Google Health connections require a web browser.');
+
     const { state, code } = this.getOAuthCallbackParameters(params);
 
     return this.userService.requestAndSetCurrentUserGoogleHealthAPIAccessToken(state, code);
