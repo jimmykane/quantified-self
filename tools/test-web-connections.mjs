@@ -107,6 +107,26 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
 
   await checkWidth(390);
 
+  // Opening a connection after scrolling must cover the space vacated by the hidden app header.
+  const googleHealth = directory + ' article[aria-label="Google Health"]';
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 667, mobile: true, deviceScaleFactor: 1 });
+  await evaluate('document.querySelector("mat-sidenav-content").scrollTop = 0');
+  await awaitUi('!document.querySelector("app-shell-header.app-shell-header--hidden")', 'visible app header');
+  await evaluate(`document.querySelector(${JSON.stringify(googleHealth)}).scrollIntoView({ block: 'center', behavior: 'instant' })`);
+  await awaitUi('!!document.querySelector("app-shell-header.app-shell-header--hidden")', 'app header hidden after scrolling');
+  await click(googleHealth + ' .manage', 'open Google Health after scrolling');
+  await checkPanelPage('Google Health settings');
+  assert.equal(await evaluate(`(() => {
+    const drawer = document.querySelector('.connection-panel');
+    const style = getComputedStyle(drawer);
+    const visibleOffset = parseFloat(style.getPropertyValue('--qs-visible-top-offset'));
+    const layoutOffset = parseFloat(style.getPropertyValue('--qs-layout-top-offset'));
+    return visibleOffset < layoutOffset && Math.abs(drawer.getBoundingClientRect().top - visibleOffset) <= 1;
+  })()`), true, 'connection drawer covers the hidden app header gap');
+  await closePanel(awaitUi, click);
+  await evaluate('document.querySelector("mat-sidenav-content").scrollTop = 0');
+  await checkWidth(390);
+
   for (const sleep of [false, true]) {
     await garminMeta.update({ connectionAccounts: [sleep ? account : withoutActivity] });
     await click(garmin + ' .history button', 'review Garmin history permissions');
