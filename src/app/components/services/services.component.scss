@@ -446,7 +446,7 @@
 
 .connection-panel {
     position: fixed;
-    top: var(--qs-layout-top-offset, 0px);
+    top: var(--qs-visible-top-offset, var(--qs-layout-top-offset, 0px));
     box-sizing: border-box;
     width: min(100%, 38rem);
     background: var(--mat-sidenav-container-background-color);
