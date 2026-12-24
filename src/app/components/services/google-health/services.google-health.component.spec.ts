@@ -74,7 +74,6 @@ describe('ServicesGoogleHealthComponent', () => {
   it('stops showing imports when another session disconnects after the OAuth callback', async () => {
     const updates = new BehaviorSubject<object>({});
     metadata.mockReturnValue(updates);
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     const route = TestBed.inject(ActivatedRoute);
     route.snapshot.queryParamMap = convertToParamMap({ serviceName: name, connect: '1', state: 's', code: 'c' });
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
@@ -99,7 +98,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it('reveals reconnect controls locally when history is on the account panel', () => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
     metadata.mockReturnValue(of({ connectionState: 'connected', connectionStateGeneration: 'current' }));
     fixture.componentRef.setInput('inPanel', true);
     fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
@@ -120,7 +118,6 @@ describe('ServicesGoogleHealthComponent', () => {
     const reconnect = { connectionState: 'reconnect_required', connectionStateGeneration: 'original' };
     const updates = new BehaviorSubject<object>(reconnect);
     metadata.mockReturnValue(updates);
-    Object.assign(component, { enabled: true, importsEnabled: true });
     fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
@@ -142,7 +139,6 @@ describe('ServicesGoogleHealthComponent', () => {
     metadata.mockReturnValue(updates);
     const params = convertToParamMap({ serviceName: name, reconnect: '1' });
     Object.assign(TestBed.inject(ActivatedRoute), { queryParamMap: of(params) });
-    Object.assign(component, { enabled: true, importsEnabled: true });
     fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
@@ -164,7 +160,6 @@ describe('ServicesGoogleHealthComponent', () => {
     const pending = { connectionState: 'disconnect_pending', disconnectManualReviewRequired: false };
     const updates = new BehaviorSubject(pending);
     metadata.mockReturnValue(updates);
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
@@ -180,8 +175,7 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(fixture.nativeElement.querySelector('button, app-history-import-form, app-connection-history-option')).toBeNull();
   });
 
-  it.each(['connected', 'disconnected'])('offers bounded imports only in the enabled %s state', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
+  it.each(['connected', 'disconnected'])('offers bounded imports in the %s state', connectionState => {
     metadata.mockReturnValue(of({ connectionState }));
     fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
@@ -197,7 +191,6 @@ describe('ServicesGoogleHealthComponent', () => {
 
   it('shows only the current history details in the dialog and leaves OAuth to the main card', () => {
     const history = { runId: 'demo' };
-    Object.assign(component, { enabled: true, importsEnabled: true });
     metadata.mockReturnValue(of({ connectionState: 'connected', connectionHistoryImport: history }));
     TestBed.inject(ActivatedRoute).snapshot.queryParamMap = convertToParamMap({
       serviceName: name, connect: '1', state: 'test', code: 'test',
@@ -217,7 +210,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it.each(['connected', 'disconnect_pending'])('explains unavailable history for a stale %s link', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
     metadata.mockReturnValue(of({ connectionState }));
     fixture.componentRef.setInput('showConnectionSummary', false);
     fixture.componentRef.setInput('hasProAccess', true);
@@ -228,7 +220,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it('locks manual imports and history selection while disconnecting', () => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
     metadata.mockReturnValue(of({ connectionState: 'connected' }));
     fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
@@ -242,7 +233,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it('offers Pro without suggesting a first connection is paused or starting OAuth', () => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
     fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', false);
     fixture.detectChanges();
@@ -259,7 +249,6 @@ describe('ServicesGoogleHealthComponent', () => {
   it('lets the shared connect action handle Pro feedback once and leaves history off by default', async () => {
     const start = vi.fn().mockResolvedValue({ redirect_uri: 'https://example.test/authorize' });
     Object.assign(TestBed.inject(AppUserService), { getCurrentUserServiceTokenAndRedirectURI: start });
-    Object.assign(component, { enabled: true, importsEnabled: true });
     fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.detectChanges();
@@ -270,7 +259,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it.each(['disconnected', 'reconnect_required'])('shows the %s connection action only to the pilot user', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true });
     metadata.mockReturnValue(of({ connectionState }));
     fixture.componentRef.setInput('hasProAccess', true);
     fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
@@ -286,7 +274,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it('keeps history and disconnect actions available for an existing non-pilot connection', () => {
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     metadata.mockReturnValue(of({ connectionState: 'connected' }));
     fixture.componentRef.setInput('user', { uid: 'other-owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
@@ -301,25 +288,7 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(exchange).not.toHaveBeenCalled();
   });
 
-  it.each(['disconnected', 'connected', 'reconnect_required'])('explains history without promising live sync when %s', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: false });
-    metadata.mockReturnValue(of({ connectionState }));
-    fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
-    fixture.componentRef.setInput('hasProAccess', true);
-    fixture.detectChanges();
-
-    const status = fixture.nativeElement.querySelector('app-service-connection-status');
-    expect(status.compact).toBeFalsy();
-    expect(status.description).toContain('activity and location');
-    expect(status.description).toContain('private');
-    expect(status.description).toContain('only a summary');
-    expect(status.automaticImports).toBe(false);
-    expect(status.textContent).toContain('Automatic imports are off');
-    expect(status.textContent).toContain('leaves your QS copy intact');
-  });
-
-  it('keeps the deletion notice for an existing live connection when new connections stop', () => {
-    Object.assign(component, { enabled: false, importsEnabled: false, liveEnabled: true });
+  it('keeps the deletion notice for an existing non-pilot connection', () => {
     metadata.mockReturnValue(of({ connectionState: 'connected' }));
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
@@ -332,7 +301,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it.each(['disconnected', 'connected', 'reconnect_required'])('explains automatic imports and edits at risk when %s', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     metadata.mockReturnValue(of({ connectionState }));
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', true);
@@ -350,7 +318,6 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it.each(['disconnect_pending', 'connected'])('does not advertise active imports when access is paused for %s', connectionState => {
-    Object.assign(component, { enabled: true, importsEnabled: true, liveEnabled: true });
     metadata.mockReturnValue(of({ connectionState }));
     fixture.componentRef.setInput('user', { uid: 'owner', settings: {} });
     fixture.componentRef.setInput('hasProAccess', connectionState === 'disconnect_pending');

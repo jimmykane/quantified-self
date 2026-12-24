@@ -2,7 +2,7 @@
 
 The application uses a dual-path architecture to process workout and activity data from third-party services (Suunto, Garmin, COROS, and Wahoo). This ensures both responsiveness (immediate processing) and reliability (background processing).
 
-[Google Health history](google-health-validation.md#private-workout-history) joins the same dispatch and worker paths behind a feature flag. The history coordinator creates the jobs. The scheduled `parseGoogleHealthAPIWorkoutQueue` recovers pending dispatches. This schedule never polls Google for new exercises.
+[Google Health history](google-health-validation.md#private-workout-history) joins the same dispatch and worker paths. The history coordinator creates the jobs. The scheduled `parseGoogleHealthAPIWorkoutQueue` recovers pending dispatches. This schedule never polls Google for new exercises.
 
 ## Architecture Overview
 

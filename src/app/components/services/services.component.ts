@@ -15,7 +15,6 @@ import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, Navig
 import { AppWindowService } from '../../services/app.window.service';
 import { Auth2ServiceTokenInterface } from '@sports-alliance/sports-lib';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { GOOGLE_HEALTH_OAUTH_ENABLED } from '@shared/google-health';
 import { isAndroidBeta } from '../../../environments/android-beta-profile';
 import { ACTIVITY_SYNC_ROUTES } from '@shared/activity-sync-routes';
 import { isActivitySyncRouteUIDAllowlisted } from '@shared/activity-sync-rollout';
@@ -167,7 +166,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     wahoo: ServiceNames.WahooAPI,
     googleHealth: ServiceNames.GoogleHealthAPI,
   };
-  public readonly googleHealthEnabled = GOOGLE_HEALTH_OAUTH_ENABLED && !isAndroidBeta;
+  public readonly googleHealthEnabled = !isAndroidBeta;
   public readonly serviceSectionOptions: readonly ServiceSectionOption[] = [
     {
       id: 'garmin',

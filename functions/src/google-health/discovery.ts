@@ -6,7 +6,7 @@ import { getActiveRevisionProcessingLease } from '../queue/revision-processing-l
 import { getExpireAtTimestamp, TTL_CONFIG } from '../shared/ttl-config';
 import { GoogleHealthAuthAdapter, googleHealthAccountKey } from './auth/adapter';
 import { GoogleHealthError, type GoogleHealthClient } from './client';
-import { GOOGLE_HEALTH_INGRESS, GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE, googleHealthLiveEnabled } from './constants';
+import { GOOGLE_HEALTH_INGRESS, GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from './constants';
 import { completedExercises, googleWorkoutEntry, googleWorkoutKey } from './history';
 import { allowedLiveTarget, googleConnectionGuard, googleImportIdentity, googleLiveExecution, liveGeneration, type LiveGeneration } from './live';
 import { withGoogleHealthClient, type GoogleExecution } from './request';
@@ -19,7 +19,6 @@ const pending = z.union([base.extend({ removedKey: key }), base.extend({ window:
 
 /** Reuse the indexed OAuth lookup. A collection-group hit alone is never authority to access a grant. */
 export async function admitGoogleChanges(healthUserId: string, changes: Changes) {
-  if (!googleHealthLiveEnabled()) return;
   // A single signed message may carry several disjoint intervals per exercise.
   // At most 300 windows plus 99 deletion markers and 99 cleanup jobs in the first transaction.
 
@@ -212,7 +211,6 @@ async function recordDiscoveryError(
 
 /** Redelivery re-reads server state. No grant, raw notification, cursor or TCX is stored on the trigger. */
 export async function discoverGoogleChanges(ref: admin.firestore.DocumentReference) {
-  if (!googleHealthLiveEnabled()) return;
   const root = ref.parent.parent;
 
   if (!root || root.path !== GOOGLE_HEALTH_TOKENS + '/' + root.id || ref.parent.id !== GOOGLE_HEALTH_INGRESS) return;

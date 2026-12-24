@@ -543,6 +543,7 @@ describe('ServicesComponent', () => {
             'suunto',
             'coros',
             'wahoo',
+            'googleHealth',
             'mcp',
         ]);
     });
@@ -555,6 +556,7 @@ describe('ServicesComponent', () => {
             'suunto',
             'coros',
             'wahoo',
+            'googleHealth',
             'mcp',
         ]);
 
@@ -573,6 +575,7 @@ describe('ServicesComponent', () => {
             'suunto',
             'coros',
             'wahoo',
+            'googleHealth',
             'mcp',
         ]);
     });
@@ -615,7 +618,7 @@ describe('ServicesComponent', () => {
             .map((label: Element) => label.textContent?.trim());
 
         expect(providerSelector.tagName.toLowerCase()).toBe('nav');
-        expect(providerLabels).toEqual(['Garmin', 'Suunto', 'COROS', 'Wahoo', 'MCP']);
+        expect(providerLabels).toEqual(['Garmin', 'Suunto', 'COROS', 'Wahoo', 'Google Health', 'MCP']);
         expect(providerSelector.querySelectorAll('app-service-source-icon')).toHaveLength(0);
         expect(component.serviceSectionOptions.some(section => section.serviceName === ServiceNames.WahooAPI)).toBe(true);
     });
@@ -631,12 +634,13 @@ describe('ServicesComponent', () => {
         const ariaLabels = Array.from(selector.querySelectorAll('a[mat-tab-link]'))
             .map((button: Element) => button.getAttribute('aria-label'));
 
-        expect(entitlementLabels).toEqual(['PRO', 'PRO', 'PRO', 'PRO', 'FREE']);
+        expect(entitlementLabels).toEqual(['PRO', 'PRO', 'PRO', 'PRO', 'PRO', 'FREE']);
         expect(ariaLabels).toEqual([
             'Garmin, Pro feature',
             'Suunto, Pro feature',
             'COROS, Pro feature',
             'Wahoo, Pro feature',
+            'Google Health, Pro feature',
             'MCP, Free',
         ]);
     });
@@ -674,7 +678,7 @@ describe('ServicesComponent', () => {
         expect(component.hasProAccess).toBe(false);
     });
 
-    it('renders one paginated Material tab selector with MCP after Wahoo', () => {
+    it('renders one paginated Material tab selector with MCP after fitness providers', () => {
         mockActivatedRoute.queryParamMap = of(convertToParamMap({setup: 'sync'}));
         fixture.detectChanges();
 
@@ -685,7 +689,7 @@ describe('ServicesComponent', () => {
         expect(providerSelector.tagName.toLowerCase()).toBe('nav');
         expect(providerSelector.hasAttribute('mat-tab-nav-bar')).toBe(true);
         expect(fixture.nativeElement.querySelectorAll('.provider-selector')).toHaveLength(1);
-        expect(providerLabels).toEqual(['Garmin', 'Suunto', 'COROS', 'Wahoo', 'MCP']);
+        expect(providerLabels).toEqual(['Garmin', 'Suunto', 'COROS', 'Wahoo', 'Google Health', 'MCP']);
         const desktopProviderIcons = providerSelector.querySelectorAll('app-service-source-icon');
         expect(desktopProviderIcons).toHaveLength(0);
         expect(providerSelector.textContent).toContain('MCP');
@@ -1034,13 +1038,14 @@ describe('ServicesComponent', () => {
         const garminOverview = servicePanels[0].querySelector('.management-tools');
         const corosOverview = servicePanels[2].querySelector('.management-tools');
 
-        expect(servicePanels.length).toBe(5);
+        expect(servicePanels.length).toBe(6);
         expect(garminOverview).toBeTruthy();
         expect(corosOverview).toBeTruthy();
         expect(fixture.nativeElement.querySelector('.service-detail[aria-label="garmin connect" i]').hidden).toBe(false);
         expect(fixture.nativeElement.querySelector('.service-detail[aria-label="suunto app" i]').hidden).toBe(true);
         expect(fixture.nativeElement.querySelector('.service-detail[aria-label="coros" i]').hidden).toBe(true);
         expect(fixture.nativeElement.querySelector('.service-detail[aria-label="wahoo" i]').hidden).toBe(true);
+        expect(fixture.nativeElement.querySelector('.service-detail[aria-label="google health" i]').hidden).toBe(true);
         expect(fixture.nativeElement.querySelector('.service-detail[aria-label="mcp" i]').hidden).toBe(true);
         expect(fixture.nativeElement.querySelector('app-mcp-connections')).toBeNull();
 
@@ -1175,6 +1180,14 @@ describe('ServicesComponent', () => {
         expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
+    it.each(['disconnected', 'reconnect'] as const)('uses the Google Health directory link for account management when %s', state => {
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('googleHealth', {state});
+        fixture.detectChanges();
+        const row = fixture.nativeElement.querySelector('app-connections-directory article[aria-label="Google Health"]');
+        expect(row.querySelector('a.manage').getAttribute('aria-label')).toBe('Manage Google Health');
+    });
+
     it('offers history review for a failed Google Health import without offering provider sync', () => {
         const serviceName = ServiceNames.GoogleHealthAPI;
         Object.assign(component, { googleHealthEnabled: true, serviceSectionOptions: [
@@ -1196,7 +1209,7 @@ describe('ServicesComponent', () => {
         expect(mockDialog.open).not.toHaveBeenCalled();
     });
 
-    it('shows Google Health history links in the panel only during rollout and leaves account controls with their owner', async () => {
+    it('shows Google Health history links in the panel and leaves account controls with their owner', async () => {
         Object.assign(component, { googleHealthEnabled: true });
         const routes = new BehaviorSubject(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, tool: 'history'}));
         mockActivatedRoute.queryParamMap = routes;
@@ -1222,7 +1235,7 @@ describe('ServicesComponent', () => {
         expect(views[1].isConnected).toBe(false);
     });
 
-    it('keeps Google Health account recovery available without opening history when rollout is off', async () => {
+    it('keeps Google Health account recovery available without opening history when the platform does not offer Google Health', async () => {
         Object.assign(component, { googleHealthEnabled: false });
         mockActivatedRoute.snapshot.data = {userData: {user: {uid: 'owner', stripeRole: 'pro'}, isPro: true}};
         const params = convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, tool: 'history'});
@@ -1253,10 +1266,11 @@ describe('ServicesComponent', () => {
         component.updateDirectoryStatus('suunto', {state:'connected'});
         component.updateDirectoryStatus('wahoo', {state:'disconnected'});
         component.updateDirectoryStatus('coros', {state:'disconnected'});
+        component.updateDirectoryStatus('googleHealth', {state:'disconnected'});
         component.setGarminRouteDeliveryReady(false);
         fixture.detectChanges();
         const directory = fixture.nativeElement.querySelector('app-connections-directory');
-        expect(directory.textContent).toContain('2 of 4 connected');
+        expect(directory.textContent).toContain('2 of 5 connected');
         expect(component.flowCaption).toBe('1 active sync path');
         expect(directory.querySelectorAll('.paths small')).toHaveLength(2);
         expect(directory.querySelector('.paths small').textContent).toContain('Needs Course Import');
@@ -1277,7 +1291,7 @@ describe('ServicesComponent', () => {
         suunto.triggerEventHandler('garminRouteDeliveryReadyChange', false);
         fixture.detectChanges();
         expect(component.flowCaption).toBe('1 active sync path');
-        expect(directory.textContent).toContain('2 of 4 connected');
+        expect(directory.textContent).toContain('2 of 5 connected');
 
         component.updateDirectoryStatus('garmin', { state: 'connected', activityExportGranted: false });
         fixture.detectChanges();
@@ -1297,7 +1311,7 @@ describe('ServicesComponent', () => {
 
         component.updateDirectoryStatus('suunto', {state: 'reconnect'});
         fixture.detectChanges();
-        expect(directory.textContent).toContain('1 of 4 connected');
+        expect(directory.textContent).toContain('1 of 5 connected');
         expect(directory.textContent).toContain('2 paths need a connection');
         expect(directory.querySelector('.issue').textContent).toContain('Reconnect required');
     });

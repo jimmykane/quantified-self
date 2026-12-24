@@ -1,11 +1,10 @@
-import { GOOGLE_HEALTH_IMPORT_ENABLED } from '@shared/google-health';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { historyRangeLabel, historyRangeOptions, type ConnectionHistoryStatus, type HistoryResource } from '@shared/connection-history';
 import { getProviderDisplayName } from '@shared/provider-presentation';
 import { SERVICE_CONNECTION_STATES, type ServiceConnectionState } from '@shared/service-connection';
 
 export const HISTORY_IMPORT_PROVIDERS = [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI,
-  ...(GOOGLE_HEALTH_IMPORT_ENABLED ? [ServiceNames.GoogleHealthAPI] : [])] as const;
+  ServiceNames.GoogleHealthAPI] as const;
 
 export const HISTORY_IMPORT_RECENT_MS = 24 * 60 * 60 * 1000;
 export const HISTORY_IMPORT_RESULT_DISMISSAL_PREFIX = 'history-import.dismissed-result.v1.';

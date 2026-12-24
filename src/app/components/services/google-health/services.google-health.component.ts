@@ -1,5 +1,4 @@
 import { Component } from '@angular/core';
-import { GOOGLE_HEALTH_IMPORT_ENABLED, GOOGLE_HEALTH_OAUTH_ENABLED, GOOGLE_HEALTH_WEBHOOK_ENABLED } from '@shared/google-health';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import {
   SERVICE_CONNECTION_STATES,
@@ -16,9 +15,6 @@ import { ServicesAbstractComponentDirective } from '../services-abstract-compone
 })
 export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDirective {
   public serviceName = ServiceNames.GoogleHealthAPI;
-  public readonly enabled = GOOGLE_HEALTH_OAUTH_ENABLED;
-  public readonly importsEnabled = GOOGLE_HEALTH_OAUTH_ENABLED && GOOGLE_HEALTH_IMPORT_ENABLED;
-  public readonly liveEnabled = GOOGLE_HEALTH_IMPORT_ENABLED && GOOGLE_HEALTH_WEBHOOK_ENABLED;
   private connectionGeneration: string | null = null;
 
   protected override onServiceDataChanged(): void {
@@ -40,10 +36,6 @@ export class ServicesGoogleHealthComponent extends ServicesAbstractComponentDire
         ? 'Automatic disconnect retries have stopped. Imports are paused. Contact support to finish disconnecting Google Health.'
         : 'QS is retrying your disconnect request. Imports are paused.';
     }
-
-    if (!this.enabled && !(this.liveEnabled && this.isConnectedToService())) return 'New Google Health connections are currently disabled.';
-
-    if (!this.importsEnabled && !this.liveEnabled) return 'QS can read activity and location data in the background. Workout imports are off.';
 
     if (!this.hasProAccess) {
       return this.isConnectedToService() || this.isReconnectRequired
