@@ -226,6 +226,25 @@ describe('activity sending workspace', () => {
     expect(fixture.nativeElement.textContent).toContain('Check the destination before starting a new send with an eligible original or fresh FIT export.');
     expect(fixture.nativeElement.textContent).not.toContain('Retry sending');
   });
+  it('requires a destination check for an expired send before loading a later retryable row', () => {
+    const fixture = render();
+    const root: HTMLElement = fixture.nativeElement;
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({ ...row, id: `delivered-${index}`, status: 'delivered', recovery: 'none' }));
+    const retryable = { ...row, id: 'later-failure', status: 'needs_action', recovery: 'retry_send' };
+    const precaution = 'Check the destination before starting a new send with an eligible original or fresh FIT export.';
+    sends.batch.set({ ...batchValue, state: 'complete', total: 51, finished: 51, expiresAt: 1 });
+    sends.rows.set(firstPage);
+    sends.loadMoreRows.mockImplementation(() => sends.rows.set([...firstPage, retryable]));
+    fixture.detectChanges();
+    expect(root.textContent).toContain(precaution);
+    const more = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Show more activities'))!;
+    more.click(); fixture.detectChanges();
+    expect(sends.loadMoreRows).toHaveBeenCalledOnce();
+    expect(root.querySelectorAll('.send-row')).toHaveLength(51);
+    expect(root.textContent).toContain(precaution);
+    expect(root.querySelector('button[aria-label^="Retry sending"]')).toBeNull();
+    expect(sends.command).not.toHaveBeenCalled();
+  });
   it('shows retry guidance once while retaining each activity retry action', () => {
     const fixture = render();
     sends.batch.set({ ...batchValue, state: 'complete' });

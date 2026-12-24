@@ -97,7 +97,42 @@ export async function checkSyncJourney({ account, auth, db, syncWidth, url, clic
   await awaitUi('new URLSearchParams(location.search).get("source") === "saved" && !new URLSearchParams(location.search).has("from") && document.querySelector(".saved-selection mat-select")?.textContent.trim() === ""', 'generic preview includes all sources');
   assert.equal(await evaluate('!!document.querySelector(".batch-actions")'), false, 'switching sources never creates a batch');
   await captureEvidence(send, evaluate, '.saved-selection', 'first-transfer-generic-' + syncWidth);
-  console.log('Verified Sync onboarding, first-transfer source and generic source reset at ' + syncWidth + 'px.');
+  await checkExpiredSend({ db, uid, send, url, awaitUi, visibleText, evaluate, width: syncWidth });
+  console.log('Verified Sync onboarding, generic source reset and expired-send recovery at ' + syncWidth + 'px.');
+}
+
+async function checkExpiredSend({ db, uid, send, url, awaitUi, visibleText, evaluate, width }) {
+  const id = 'demo-expired-send';
+  const ref = db.doc('users/' + uid + '/activitySends/' + id);
+  const now = Date.now();
+  const batch = db.batch();
+  batch.set(ref, { id, provider: 'suunto', source: 'saved', state: 'complete', revision: 1,
+    accountLabel: 'Demo Suunto account', createdAt: now - 8 * 86400000, updatedAt: now,
+    reviewed: true, total: 51, finished: 51, expiresAt: now - 1000 });
+
+  for (let index = 1; index <= 51; index++) {
+    const rowId = String(index).padStart(3, '0');
+    const failed = index === 51;
+    batch.set(ref.collection('rows').doc(rowId), { id: rowId, name: 'Demo recording ' + rowId + '.fit', sport: 'Running',
+      startDate: now - 9 * 86400000, size: 1024, warnings: [], status: failed ? 'needs_action' : 'delivered',
+      recovery: failed ? 'retry_send' : 'none', message: failed ? 'Processing failed' : 'Delivered', attempts: 1 });
+  }
+
+  await batch.commit();
+  await send('Page.navigate', { url: new URL('send-activities/suunto?source=saved&batch=' + id, url).href });
+  const banner = '.send-review > p[role="status"]';
+  const precaution = 'Check the destination before starting a new send with an eligible original or fresh FIT export.';
+  await awaitUi('document.querySelectorAll(".send-row").length === 50', 'expired send first results page');
+  await awaitUi(visibleText(banner, precaution), 'destination check before loading more rows');
+  await captureEvidence(send, evaluate, banner, 'expired-recovery-' + width);
+  await awaitUi(`(() => {
+    const more = [...document.querySelectorAll('.send-review button')].find(button => button.textContent.trim() === 'Show more activities');
+    if (!more || more.disabled) return false;
+    more.click(); return true;
+  })()`, 'load later failed activity');
+  await awaitUi('document.querySelectorAll(".send-row").length === 51', 'expired send second results page');
+  await awaitUi(visibleText(banner, precaution), 'destination check remains after pagination');
+  assert.equal(await evaluate('!!document.querySelector("button[aria-label^=\\"Retry sending\\"]")'), false, 'expired send cannot retry');
 }
 
 async function uploadRecording(account, name, start) {

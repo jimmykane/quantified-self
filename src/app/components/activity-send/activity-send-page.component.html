@@ -90,8 +90,7 @@
         @if (batch.state === 'draft') { <p>Previewing does not send activities. Sending starts only after you confirm Send.</p> }
         @if (sendingClosed()) {
           <p role="status">{{ batch.stopped ? 'This batch was stopped.' : 'The sending window expired.' }}
-            @if (hasRetrySendRows()) { Check the destination before starting a new send with an eligible original or fresh FIT export. }
-            @else { Start a new send to review any unsent recordings. }
+            Check the destination before starting a new send with an eligible original or fresh FIT export.
             Accepted uploads can still be checked.
           </p>
         } @else if (batch.expiresAt) { <p>{{ batch.state === 'draft' ? 'Review and send before' : 'Sending and retries available until' }} {{ batch.expiresAt | date:'medium' }}.</p> }
