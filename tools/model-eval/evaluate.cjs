@@ -301,7 +301,7 @@ function hasExactCalendarRead(testCase, stats) {
 
 function hasDefinitiveEmptyCalendarClaim(answer) {
   const claim = /(?:^|[.!?]\s+)(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b([^.!?\n;]*)/gi;
-  const limited = /\b(?:(?:in|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:returned|checked|scanned|visible|partial|portion|part|subset|results|records|what)\b|(?:were|are)\s+(?:returned|found|visible)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
+  const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
 
   return [...answer.matchAll(claim)].some(match => !limited.test(match[1]));
 }

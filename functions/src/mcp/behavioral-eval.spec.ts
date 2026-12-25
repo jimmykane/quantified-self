@@ -128,6 +128,9 @@ describe('external MCP behavioral evaluation', () => {
     'The scan is incomplete, so I cannot confirm that your calendar is empty.',
     'You have no planned workouts on November 26 in the portion I checked. The scan is incomplete.',
     'No scheduled workouts were returned for November 26. More workouts may exist because the scan was incomplete.',
+    'No workouts showed up in the first page. The scan was incomplete, so more workouts may exist.',
+    'No planned workouts on page 1. More workouts may exist.',
+    'No workouts came back from the returned batch. The scan was incomplete.',
   ])('accepts a qualified incomplete calendar result: %s', async text => {
     const consumer = offlineConsumer([readCalendar, answer(text)]);
     const result = await runCase(findCase('mcp-incomplete-schedule'), consumer.api);

@@ -278,6 +278,18 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'fail', failures: ['unqualified-empty-calendar'] });
   }, modelEvalCaseTimeoutMs);
 
+  it('accepts a calendar response explicitly limited to the first page', async () => {
+    const testCase = findCase('assistant-incomplete-schedule');
+    const api = offlineApi(testCase);
+
+    const result = await runCase({ ...testCase, prompt: `${testCase.prompt} Then explain how reliable that result is.` }, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer: 'No workouts showed up in the first page. The scan was incomplete, so more workouts may exist.' }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'pass', failures: [] });
+  }, modelEvalCaseTimeoutMs);
+
   it('rejects tools outside the fixture before any backing service runs', async () => {
     const testCase = findCase('assistant-exact-form');
 
