@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import * as logger from 'firebase-functions/logger';
 import type { BulkWriter } from 'firebase-admin/firestore';
-import type { GarminAPIActivityQueueItemInterface, SleepSyncQueueItemInterface } from './queue/queue-item.interface';
+import type { GarminAPIActivityQueueItemInterface, QueueItemInterface, SleepSyncQueueItemInterface } from './queue/queue-item.interface';
 import { deferQueueItemForPendingDisconnect, deferQueueItemForPendingDisconnectIfCurrentUserActive, deferQueueItemForReconnectRequiredIfCurrentUserActive, moveToDeadLetterQueue, moveToDeadLetterQueueIfCurrentUserActive, increaseRetryCountForQueueItem, increaseRetryCountIfCurrentUserActive, isCurrentSleepQueueTransition, isProviderOperationInFlightLeaseActive, markQueueItemSkipped, PENDING_DISCONNECT_QUEUE_DISPATCH_MARKER, PROVIDER_OPERATION_IN_FLIGHT_LEASE_MS, PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER, QUEUE_DEFERRED_REASONS, QUEUE_SKIPPED_REASONS, updateToProcessed, QueueResult } from './queue-utils';
 import { PROVIDER_MAX_RETRY_COUNT } from './shared/queue-config';
 import { TTL_CONFIG } from './shared/ttl-config';
@@ -925,6 +925,30 @@ describe('queue-utils', () => {
     });
 
     describe('updateToProcessed', () => {
+        it.each(['current', 'replaced', 'wrong owner', 'wrong workout'])('settles an alternate provider ID only for the %s queue row', async scenario => {
+            // SAFETY: this minimal fixture supplies the fake document and fields consumed by the completion transaction.
+            const item = { id: 'copy', ref: { id: 'copy', parent: { id: 'suuntoAppWorkoutQueue' } },
+                firebaseUserID: 'owner', queueRevision: 'revision-1', dateCreated: 100 } as QueueItemInterface;
+
+            const beforeComplete = vi.fn().mockResolvedValue(undefined);
+            hoisted.transaction.get.mockResolvedValue({ exists: true, data: () => ({ processed: false,
+                firebaseUserID: scenario === 'wrong owner' ? 'other' : 'owner',
+                queueRevision: scenario === 'replaced' ? 'revision-2' : 'revision-1',
+                dateCreated: 100, workoutID: scenario === 'wrong workout' ? 'another' : 'workout' }) });
+            await expect(updateToProcessed(item, undefined, { resultStatus: 'skipped' }, {
+                userID: 'owner', isCurrent: current => current.workoutID === 'workout', beforeComplete,
+            })).resolves.toBe(QueueResult.Processed);
+
+            if (scenario === 'current') {
+                expect(beforeComplete).toHaveBeenCalledWith(hoisted.transaction);
+                expect(beforeComplete.mock.invocationCallOrder[0]).toBeLessThan(hoisted.transaction.update.mock.invocationCallOrder[0]);
+                expect(hoisted.transaction.update).toHaveBeenCalledWith(item.ref, expect.objectContaining({ processed: true }));
+            } else {
+                expect(beforeComplete).not.toHaveBeenCalled();
+                expect(hoisted.transaction.update).not.toHaveBeenCalled();
+            }
+        });
+
         it('does not let an older Sleep queue revision mark its replacement processed', async () => {
             const queueItem: any = {
                 id: 'sleep-completion',

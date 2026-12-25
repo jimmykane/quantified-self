@@ -5,7 +5,7 @@ import { getActivitySourceWindow, type ActivityIdentityLike } from './activity-i
 /** Aborts source preparation before any event, original-file or load write. */
 export class ProviderImportDuplicateError extends Error {
   readonly name = 'ProviderImportDuplicateError';
-  constructor(readonly eventID: string) {
+  constructor(readonly eventID: string, readonly retainedEventVersion?: string) {
     super('The provider copy is already retained as a saved recording.');
   }
 }

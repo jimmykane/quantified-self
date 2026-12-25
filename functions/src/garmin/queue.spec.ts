@@ -1423,7 +1423,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             await processGarminAPIActivityQueueItem(queueItem);
             expect(mockUpdateToProcessed).toHaveBeenCalledWith(queueItem, undefined, {
                 resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: 'saved-event',
-            });
+            }, expect.objectContaining({ userID: 'firebase-user-id', isCurrent: expect.any(Function), beforeComplete: expect.any(Function) }));
             expect(mockRetainGarminFITWorkoutReferences).not.toHaveBeenCalled();
             expect(mockEnqueueActivitySyncJobsForImportedEvent).not.toHaveBeenCalled();
             expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();

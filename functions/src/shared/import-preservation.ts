@@ -373,7 +373,7 @@ async function prepareImportedActivityIdentities(
           if (retained.length === 1 && isSameProviderRecording(data, { ...data, serviceName: source.name })
             && (source.name !== ServiceNames.GarminAPI || String(data?.serviceActivityFileType).toLowerCase() === 'fit')
             && (!privateOriginal || await isRetainedGoogleCopy(privatePrefix, privateOriginal, saved, candidate))) {
-            throw new ProviderImportDuplicateError(eventId);
+            throw new ProviderImportDuplicateError(eventId, parent.updateTime?.valueOf());
           }
         }
       }
@@ -396,7 +396,7 @@ async function prepareImportedActivityIdentities(
 
     if (retained.length === 1 && source.name !== ServiceNames.GoogleHealthAPI && isSameProviderRecording(data, { ...data, serviceName: source.name })
       && (source.name !== ServiceNames.GarminAPI || String(data?.serviceActivityFileType).toLowerCase() === 'fit')) {
-      throw new ProviderImportDuplicateError(eventId);
+      throw new ProviderImportDuplicateError(eventId, parent.updateTime?.valueOf());
     }
   }
 
@@ -408,7 +408,7 @@ async function prepareImportedActivityIdentities(
     const garmin = (await readProvenance(ServiceNames.GarminAPI)).data();
     if (`${garmin?.serviceActivityFileType || ''}`.toLowerCase() === 'fit'
       && isSameProviderRecording(garmin, { ...garmin, serviceName: ServiceNames.GarminAPI }))
-      throw new ProviderImportDuplicateError(eventId);
+      throw new ProviderImportDuplicateError(eventId, parent.updateTime?.valueOf());
   }
   let plan: ActivityBindingPlan;
   try {
@@ -427,7 +427,7 @@ async function prepareImportedActivityIdentities(
       const data = source?.snapshot.data();
       if (source && isSameProviderRecording(data, { ...data, serviceName: source.name })
         && (source.name !== ServiceNames.GarminAPI || `${data?.serviceActivityFileType || ''}`.toLowerCase() === 'fit'))
-        throw new ProviderImportDuplicateError(eventId);
+        throw new ProviderImportDuplicateError(eventId, parent.updateTime?.valueOf());
     }
     if (conflictSource && !firstImport && !metadata.data()?.sourceWritePending && !parent.data()?.benchmarkSourceWritePending
       && !parent.data()?.isMerge && typeof original?.path === 'string' && original.path.startsWith(`users/${uid}/events/${eventId}/`)

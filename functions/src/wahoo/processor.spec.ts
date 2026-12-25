@@ -153,7 +153,7 @@ describe('processWahooWorkoutQueueItem', () => {
     await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('processed');
     expect(mocks.completeRevision).toHaveBeenCalledWith(queueItem, expect.any(String), {
       resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: 'saved-event',
-    });
+    }, false, expect.any(Function));
     expect(mocks.retainWahooTrainingCompletion).not.toHaveBeenCalled();
     expect(mocks.enqueueActivitySyncAfterEventPersistence).not.toHaveBeenCalled();
     expect(mocks.failRevision).not.toHaveBeenCalled();

@@ -1038,10 +1038,17 @@ export async function increaseRetryCountForQueueItem(
 }
 
 
+interface ProviderDuplicateCompletionGuard {
+    userID: string;
+    isCurrent: QueueRevisionGuard['isCurrent'];
+    beforeComplete: (transaction: admin.firestore.Transaction) => Promise<void>;
+}
+
 async function updateToProcessedIfCurrentUserActive(
     queueItem: QueueItemInterface,
     additionalData: Record<string, unknown> | undefined,
     revisionGuard: QueueRevisionGuard,
+    duplicateGuard?: ProviderDuplicateCompletionGuard,
 ): Promise<QueueResult.Processed | QueueResult.Failed> {
     const nowMs = Date.now();
     try {
@@ -1052,7 +1059,9 @@ async function updateToProcessedIfCurrentUserActive(
             logPrefix: revisionGuard.logPrefix,
             actionDescription: 'processed-state transition',
             isCurrent: revisionGuard.isCurrent,
-        }, transaction => {
+            cleanupOnDeletedUser: duplicateGuard ? Boolean(queueItem.firebaseUserID) : undefined,
+        }, async transaction => {
+            await duplicateGuard?.beforeComplete(transaction);
             transaction.update(queueItem.ref!, {
                 processed: true,
                 processedAt: nowMs,
@@ -1123,10 +1132,24 @@ async function updateLegacySleepQueueToProcessedIfCurrentAndNotCleanupTombstoned
     }
 }
 
-export async function updateToProcessed(queueItem: QueueItemInterface, bulkWriter?: admin.firestore.BulkWriter, additionalData?: Record<string, unknown>): Promise<QueueResult.Processed | QueueResult.Failed> {
+export async function updateToProcessed(
+    queueItem: QueueItemInterface, bulkWriter?: admin.firestore.BulkWriter, additionalData?: admin.firestore.DocumentData,
+    duplicateGuard?: ProviderDuplicateCompletionGuard,
+): Promise<QueueResult.Processed | QueueResult.Failed> {
     if (!queueItem.ref) {
         throw new Error(`No document reference supplied for queue item ${queueItem.id}`);
     }
+
+    if (duplicateGuard) {
+        return updateToProcessedIfCurrentUserActive(queueItem, additionalData, {
+            userID: duplicateGuard.userID, phasePrefix: 'provider_duplicate', logPrefix: 'ProviderDuplicate',
+            isCurrent: current => (!current.firebaseUserID || current.firebaseUserID === duplicateGuard.userID)
+                && isCurrentQueueRevision({ currentQueueItem: current, attemptedQueueItem: queueItem,
+                    legacyIdentityMatches: Number.isFinite(queueItem.dateCreated) && current.dateCreated === queueItem.dateCreated })
+                && duplicateGuard.isCurrent(current),
+        }, duplicateGuard);
+    }
+
     const revisionGuard = getQueueRevisionGuard(queueItem);
     if (revisionGuard) {
         return updateToProcessedIfCurrentUserActive(queueItem, additionalData, revisionGuard);

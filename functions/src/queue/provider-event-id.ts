@@ -1,9 +1,10 @@
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
+import { FieldValue } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { z } from 'zod';
 import { ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
-import { ProviderImportInProgressError } from '../shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import {
   EventWriteSkippedForDeletedUserError,
   generateEventID,
@@ -47,6 +48,7 @@ export interface ProviderImportEventIDRequest {
 
 interface ProviderImportEventIDReservation {
   eventID?: unknown;
+  settledDuplicateEventID?: unknown;
   providerEventIDField?: unknown;
   providerEventID?: unknown;
   providerEventSecondaryIDField?: unknown;
@@ -231,6 +233,9 @@ async function waitForCrossProviderReservation(
     if (!reservation.exists || !(Number(reservation.get('updatedAtMs')) > cutoff)) continue;
 
     for (const identity of Object.values(asReservationMap(reservation.get('providerIdentities')))) {
+      // A settled duplicate has no source write in flight, even if its native event ID was never created.
+      if (z.string().regex(/^[a-f0-9]{64}$/).safeParse(identity.settledDuplicateEventID).success) continue;
+
       const eventID = z.string().regex(/^[a-f0-9]{64}$/).safeParse(identity.eventID).data;
 
       if (eventID) targets.add(eventID);
@@ -247,6 +252,35 @@ async function waitForCrossProviderReservation(
       throw new ProviderImportInProgressError();
     }
   }
+}
+
+/** Called within the current queue revision's completion transaction after a verified copy skip. */
+export async function settleProviderImportDuplicateInTransaction(
+  db: admin.firestore.Firestore, tx: admin.firestore.Transaction, request: ProviderImportEventIDRequest,
+  reservedEventID: string, duplicate: ProviderImportDuplicateError,
+): Promise<void> {
+  const retainedEventID = duplicate.eventID;
+
+  if (reservedEventID === retainedEventID) return;
+
+  const primaryEventID = await generateEventID(request.userID, request.startDate);
+  const key = await generateProviderIdentityEventID(request);
+  const ref = await providerImportReservationRef(db, request, primaryEventID);
+  const retained = db.doc(`users/${request.userID}/events/${retainedEventID}`);
+  const [reservation, parent, load] = await tx.getAll(ref, retained, retained.collection('metaData').doc('trainingLoad'));
+  const identity = asReservationMap(reservation.get('providerIdentities'))[key];
+  const start = z.number().safeParse(parent.get('startDate')).data;
+
+  if (reservation.get('serviceName') !== request.serviceName || reservation.get('primaryEventID') !== primaryEventID
+    || identity?.eventID !== reservedEventID || !parent.exists || start === undefined
+    || (duplicate.retainedEventVersion && parent.updateTime?.valueOf() !== duplicate.retainedEventVersion)
+    || await generateEventID(request.userID, new Date(start)) !== primaryEventID
+    || load.get('sourceWritePending') === true || parent.get('benchmarkSourceWritePending') === true) {
+    throw new ProviderImportInProgressError();
+  }
+
+  // Keep the native identity-to-event reservation for replay. Only its contention state is settled.
+  tx.set(ref, { providerIdentities: { [key]: { settledDuplicateEventID: retainedEventID } } }, { merge: true });
 }
 
 export async function resolveProviderImportEventID(request: ProviderImportEventIDRequest): Promise<string> {
@@ -313,10 +347,17 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
       // re-enter coordination so a stale failed attempt cannot race a fresh import.
       const existing = reservedID || (request.preferProviderIdentityEventID ? providerIdentityEventID : undefined);
 
-      if (!existing || !(await transaction.get(db.doc(`users/${request.userID}/events/${existing}`))).exists) {
+      const settled = z.string().regex(/^[a-f0-9]{64}$/).safeParse(existingReservation?.settledDuplicateEventID).success;
+
+      if (settled || !existing || !(await transaction.get(db.doc(`users/${request.userID}/events/${existing}`))).exists) {
         await waitForCrossProviderReservation(db, transaction, request, primaryEventID);
 
-        if (reservedID) transaction.set(reservationRef, { updatedAtMs: Date.now() }, { merge: true });
+        if (reservedID) {
+          const update: admin.firestore.DocumentData = { updatedAtMs: Date.now() };
+
+          if (settled) update.providerIdentities = { [providerIdentityKey]: { settledDuplicateEventID: FieldValue.delete() } };
+          transaction.set(reservationRef, update, { merge: true });
+        }
       }
     }
 

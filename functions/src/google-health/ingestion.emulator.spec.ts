@@ -20,9 +20,11 @@ import { syntheticProviderFit } from '../../test-utils/provider-summary-recordin
 import { startManualActivityHistory } from '../connection-history/manual-activity';
 import { CONNECTION_HISTORY_COLLECTION, type ConnectionHistoryRun } from '../connection-history/model';
 import { historyExecution, withHistoryQueueExecution } from '../connection-history/execution';
-import { PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION, resolveProviderImportEventID } from '../queue/provider-event-id';
-import type { GoogleHealthWorkoutQueueItem, WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
-import { QueueResult } from '../queue-utils';
+import { PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION, resolveProviderImportEventID, settleProviderImportDuplicateInTransaction } from '../queue/provider-event-id';
+import type { COROSAPIWorkoutQueueItemInterface, GoogleHealthWorkoutQueueItem, WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
+import { QueueResult, updateToProcessed } from '../queue-utils';
+import { claimCOROSEventWriteRevision, completeCOROSEventWriteRevision } from '../coros/queue-processing';
+import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
 import * as importMonitoring from '../queue/import-monitoring';
 import { reparseEventFromOriginalFiles } from '../reparse/sports-lib-reparse.service';
 import { EventWriter } from '../shared/event-writer';
@@ -1258,6 +1260,127 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       expect(rejected).toMatchObject({ reason: { message: 'Another provider is still importing this workout.' } });
       const reservations = await mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`).get();
       expect(reservations.size).toBe(1);
+    }, 30000);
+
+  it('settles a Wahoo copy reservation before a third provider imports the same Garmin workout', async () => {
+    const startDate = new Date(start);
+    const bytes = syntheticProviderFit({ startMs: +startDate, sport: 2, sampled: true, distanceMeters: 100 });
+
+    const retainedID = await resolveProviderImportEventID({ coordinateCrossProviderCopies: true, userID: 'owner', startDate,
+      serviceName: ServiceNames.GarminAPI, providerEventID: 'garmin-workout', providerEventIDField: 'serviceActivityFileID',
+      providerEventSecondaryID: 'FIT', providerEventSecondaryIDField: 'serviceActivityFileType' });
+
+    const fit = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(bytes).buffer);
+    const provenance = new GarminAPIEventMetaData('garmin-account', 'garmin-workout', 'FIT', false, +startDate / 1000, startDate);
+    await setEvent('owner', retainedID, fit, provenance, { data: bytes, extension: 'fit', startDate }, undefined, undefined, undefined,
+      { stageOriginalFilesUntilEventWrite: true });
+    const saved = mock.db.doc(`users/owner/events/${retainedID}`);
+    await saved.update({ name: 'Owner title' });
+    const before = await saved.get();
+    const wahoo = await queueWahooWorkout(bytes);
+    expect(await processWahooWorkoutQueueItem(wahoo)).toBe(QueueResult.Processed);
+    expect((await wahoo.ref.get()).data()).toMatchObject({ processed: true, retryCount: 0,
+      resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: retainedID });
+    const reservations = mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`);
+    const [wahooReservation] = (await reservations.where('serviceName', '==', ServiceNames.WahooAPI).get()).docs;
+    const [nativeID, entry] = Object.entries(wahooReservation.get('providerIdentities'))[0];
+    expect(nativeID).not.toBe(retainedID);
+    expect(entry).toMatchObject({ eventID: nativeID, settledDuplicateEventID: retainedID });
+
+    // Re-admission clears the settled state while the native identity is being considered again.
+    expect(await resolveProviderImportEventID({ coordinateCrossProviderCopies: true, userID: 'owner', startDate,
+      serviceName: ServiceNames.WahooAPI, providerEventID: wahoo.workoutID, providerEventIDField: 'serviceWorkoutID',
+      providerEventSecondaryID: wahoo.wahooUserID, providerEventSecondaryIDField: 'serviceUserID', preferProviderIdentityEventID: true })).toBe(nativeID);
+    expect((await wahooReservation.ref.get()).get(`providerIdentities.${nativeID}.settledDuplicateEventID`)).toBeUndefined();
+    await wahoo.ref.update({ processed: false });
+    // SAFETY: re-read the exact Wahoo fixture row for its new claim.
+    const replay = (await wahoo.ref.get()).data() as WahooAPIWorkoutQueueItemInterface;
+    expect(await processWahooWorkoutQueueItem({ ...replay, ref: wahoo.ref })).toBe(QueueResult.Processed);
+    expect((await wahooReservation.ref.get()).get(`providerIdentities.${nativeID}.settledDuplicateEventID`)).toBe(retainedID);
+
+    listGravelWorkout();
+    mock.export.mockResolvedValue(cyclingTcx(100));
+    const google = await discover();
+    expect(await work(google)).toBe(QueueResult.Processed);
+    expect((await google.ref.get()).data()).toMatchObject({ processed: true, retryCount: 0,
+      resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: retainedID });
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect((await saved.get()).isEqual(before)).toBe(true);
+    expect(mock.copy).toHaveBeenCalledTimes(1);
+  }, 30000);
+
+  it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI])(
+    'settles a verified alternate %s identity without changing its replay ID', async serviceName => {
+      const startDate = new Date(start);
+      const bytes = syntheticProviderFit({ startMs: +startDate, sport: 2, sampled: true, distanceMeters: 100 });
+      const wahoo = await queueWahooWorkout(bytes);
+      expect(await processWahooWorkoutQueueItem(wahoo)).toBe(QueueResult.Processed);
+      const [retained] = (await mock.db.collection('users/owner/events').get()).docs;
+      // A collision can select a provider-specific ID for any of the legacy FIT providers.
+
+      const request = { coordinateCrossProviderCopies: true, userID: 'owner', startDate, serviceName,
+        providerEventID: 'copy-workout', providerEventIDField: 'serviceWorkoutID', preferProviderIdentityEventID: true };
+
+      const reserved = await resolveProviderImportEventID(request);
+      expect(reserved).not.toBe(retained.id);
+
+      const provenance = { serviceName, toJSON: () => ({ serviceName, serviceUserID: 'owner-account', serviceUserName: 'owner-account',
+        serviceOpenId: 'owner-account', serviceWorkoutID: 'copy-workout', serviceActivityFileID: 'copy-workout', serviceActivityFileType: 'FIT' }) };
+
+      const verify = async () => {
+        const fit = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(bytes).buffer);
+
+        try {
+          await setEvent('owner', reserved, fit, provenance, { data: bytes, extension: 'fit', startDate },
+            undefined, undefined, undefined, { identityConflictSource: { bytes, format: 'fit' } });
+        } catch (error) {
+          if (error instanceof ProviderImportDuplicateError) return error;
+          throw error;
+        }
+
+        throw new Error('Expected verified duplicate.');
+      };
+
+      let duplicate = await verify();
+      const ref = mock.db.collection('providerCopyTestQueue').doc('copy');
+
+      const item: COROSAPIWorkoutQueueItemInterface = { id: ref.id, ref, firebaseUserID: 'owner', openId: 'owner-account',
+        workoutID: 'copy-workout', queueRevision: 'revision-1', dateCreated: Date.now(), retryCount: 0, processed: false,
+        dispatchedToCloudTask: null };
+
+      const { ref: _ref, ...row } = item;
+      await ref.set(row);
+      const completion = { resultStatus: 'skipped', duplicateEventID: retained.id };
+      const settle = (tx: admin.firestore.Transaction) => settleProviderImportDuplicateInTransaction(mock.db, tx, request, reserved, duplicate);
+
+      const complete = () => updateToProcessed(item, undefined, completion, { userID: 'owner',
+        isCurrent: current => current.workoutID === item.workoutID, beforeComplete: settle });
+
+      if (serviceName === ServiceNames.COROSAPI) {
+        expect(await claimCOROSEventWriteRevision(item, 'owner', 'worker')).toBe('claimed');
+        expect(await completeCOROSEventWriteRevision(item, 'owner', 'worker', completion, settle)).toBe(QueueResult.Processed);
+      } else {
+        if (serviceName === ServiceNames.GarminAPI) {
+          await retained.ref.update({ name: 'Owner changed the title after proof' });
+          expect(await complete()).toBe(QueueResult.Failed);
+          expect((await ref.get()).get('processed')).toBe(false);
+          duplicate = await verify();
+        }
+
+        expect(await complete()).toBe(QueueResult.Processed);
+      }
+
+      const [reservation] = (await mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`)
+        .where('serviceName', '==', serviceName).get()).docs;
+
+      expect(reservation.get(`providerIdentities.${reserved}`)).toMatchObject({ eventID: reserved, settledDuplicateEventID: retained.id });
+      expect((await ref.get()).get('processed')).toBe(true);
+
+      const third = await resolveProviderImportEventID({ coordinateCrossProviderCopies: true, userID: 'owner', startDate,
+        serviceName: ServiceNames.GoogleHealthAPI, providerEventID: '013', providerEventIDField: 'serviceWorkoutID' });
+
+      expect(third).toBe(await generateEventID('owner', startDate));
+      expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
     }, 30000);
 
   it('only persists one event when Wahoo and Google workers import concurrently', async () => {

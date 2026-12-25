@@ -1232,7 +1232,10 @@ workflow or import capability. Existing failed jobs require separately approved 
 
 Each recorded provider continues to use its existing event ID and account-scoped workout reservation. Before admitting
 a new reservation, the shared resolver reads the other recorded providers' reservations for the same 100 ms start bucket.
-A recent unfinished reservation delays competing imports through the ordinary retry path. Source preparation also searches
+A recent unfinished reservation delays competing imports through the ordinary retry path. Billing and retry accounting use the
+existing queue transitions. A verified duplicate with a different native event ID marks its reservation settled in the same
+transaction as the current queue completion. Later providers can proceed immediately. Replaying a settled native identity
+clears that marker and re-enters contention checks. Source preparation also searches
 the owner's existing event start-time index within that bucket, even when a provider-specific ID differs. Only a single
 proven matching recording is acknowledged as a duplicate. Missing or ambiguous evidence for matching candidates requires
 review or retry. For a single completed FIT source, exact start/end, sport, positive duration and distance must match.
