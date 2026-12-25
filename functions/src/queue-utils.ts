@@ -1042,6 +1042,8 @@ interface ProviderDuplicateCompletionGuard {
     userID: string;
     isCurrent: QueueRevisionGuard['isCurrent'];
     beforeComplete: (transaction: admin.firestore.Transaction) => Promise<void>;
+    /** Claimed workers can route failed atomic completion through their retry handler. */
+    throwOnFailure?: boolean;
 }
 
 async function updateToProcessedIfCurrentUserActive(
@@ -1081,7 +1083,7 @@ async function updateToProcessedIfCurrentUserActive(
         }
         return QueueResult.Processed;
     } catch (error) {
-        if (error instanceof HistoryLifecycleChangedError) throw error;
+        if (error instanceof HistoryLifecycleChangedError || duplicateGuard?.throwOnFailure) throw error;
         logger.error(new Error(`Could not update guarded processed state for ${queueItem.id}: ${error}`));
         return QueueResult.Failed;
     }

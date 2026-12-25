@@ -1411,12 +1411,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
     }, 30000);
 
-  it.each(['same bucket ID', 'alternate Wahoo ID'])('retries Google alias settlement when the retained %s changes after proof', async scenario => {
+  it.each([
+    { scenario: 'same bucket ID changes after proof', alternate: false, failCompletion: false },
+    { scenario: 'alternate Wahoo ID changes after proof', alternate: true, failCompletion: false },
+    { scenario: 'alternate Wahoo ID completion fails after staging', alternate: true, failCompletion: true },
+  ])('retries Google alias settlement when $scenario', async ({ alternate, failCompletion }) => {
     const startDate = new Date(start);
     const bytes = syntheticProviderFit({ startMs: +startDate, sport: 2, sampled: true, distanceMeters: 100 });
     const events = mock.db.collection('users/owner/events');
 
-    if (scenario === 'alternate Wahoo ID') {
+    if (alternate) {
       const wahoo = await queueWahooWorkout(bytes);
       expect(await processWahooWorkoutQueueItem(wahoo)).toBe(QueueResult.Processed);
     } else {
@@ -1430,23 +1434,47 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     mock.export.mockResolvedValue(cyclingTcx(100));
     const item = await discover();
     const realWrite = utils.setEvent;
+    const realTransaction = mock.db.runTransaction.bind(mock.db);
+    const completionStaged = vi.fn();
+    const expectedName = failCompletion ? retained.get('name') : 'Owner edit after copy proof';
 
     const interception = vi.spyOn(utils, 'setEvent').mockImplementationOnce(async (...args) => {
       try {
         return await realWrite(...args);
       } catch (error) {
-        if (error instanceof ProviderImportDuplicateError) await retained.ref.update({ name: 'Owner edit after copy proof' });
+        if (!(error instanceof ProviderImportDuplicateError)) throw error;
+
+        if (failCompletion) {
+          vi.spyOn(mock.db, 'runTransaction').mockImplementationOnce(async callback => realTransaction(async tx => {
+            await callback(tx);
+            completionStaged();
+            throw new Error('Simulated completion failure before commit');
+          }));
+        } else {
+          await retained.ref.update({ name: expectedName });
+        }
+
         throw error;
       }
     });
 
     expect(await work(item)).toBe(QueueResult.RetryIncremented);
+    expect(completionStaged).toHaveBeenCalledTimes(failCompletion ? 1 : 0);
     expect(interception).toHaveBeenCalledOnce();
     interception.mockRestore();
     expect((await googleImportIdentity('owner', item.ref.id).get()).exists).toBe(false);
+
+    const [reservation] = (await mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`)
+      .where('serviceName', '==', service).get()).docs;
+
+    expect(Object.values(reservation.get('providerIdentities'))).toEqual([
+      expect.objectContaining({ eventID: await generateEventID('owner', startDate) }),
+    ]);
     const queued = await item.ref.get();
     expect(queued.data()).toMatchObject({ processed: false, retryCount: 1, queueRevision: item.queueRevision,
       dispatchedToCloudTask: null });
+    expect(queued.get('skippedReason')).toBeUndefined();
+    expect(queued.get('duplicateEventID')).toBeUndefined();
     expect(queued.get('processingOwner')).toBeUndefined();
     expect(queued.get('processingLeaseExpiresAt')).toBeUndefined();
     expect(queued.get('processingRevision')).toBeUndefined();
@@ -1456,7 +1484,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect((await item.ref.get()).data()).toMatchObject({ processed: true, retryCount: 1,
       resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: retained.id });
     expect((await googleImportIdentity('owner', item.ref.id).get()).get('eventID')).toBe(retained.id);
-    expect((await retained.ref.get()).get('name')).toBe('Owner edit after copy proof');
+    expect((await retained.ref.get()).get('name')).toBe(expectedName);
     expect((await events.get()).size).toBe(1);
   }, 30000);
 
