@@ -220,7 +220,7 @@
               @let showHistory = activeSection === 'googleHealth' && panelPage?.tool === 'history';
               <div [hidden]="!isSyncSetup && !showAccountRecovery && (serviceConnectionState.googleHealth || showHistory) && panelPage?.tool !== 'account'">
                 <app-services-google-health #googleHealthAccount [user]="user" [hasProAccess]="hasProAccess"
-                  [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
+                  [showAdvancedTools]="isSyncSetup" [inPanel]="!isSyncSetup"
                   (connectionStateChanged)="isSyncSetup && setServiceConnectionState('googleHealth', $event)"
                   (directoryStatusChange)="updateDirectoryStatus('googleHealth', $event)" />
               </div>

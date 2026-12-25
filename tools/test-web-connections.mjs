@@ -165,6 +165,16 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
     await closeTool();
   }
 
+  await send('Page.navigate', { url: new URL('services?setup=sync', url).href });
+  await awaitUi(visibleText('app-services h1', 'Sync between services'), 'sync setup for Google Health');
+  await click('.provider-selector a[aria-label="Google Health"]', 'select connected Google Health in sync setup');
+  await awaitUi('new URLSearchParams(location.search).get("serviceName") === "Google Health API"', 'Google Health sync tab');
+  const syncGoogle = '.service-detail:not([hidden]) app-services-google-health';
+  await awaitUi(visibleText(syncGoogle + ' app-connection-history-status', 'Processed'), 'Google Health receipt in sync setup');
+  await awaitUi(`!!document.querySelector(${JSON.stringify(syncGoogle + ' app-history-import-form .history-import-form')})`, 'Google Health date form in sync setup');
+  assert.equal(await evaluate('!!document.querySelector(".connection-panel, .service-detail:not([hidden]) .management-tools")'), false, 'sync setup retains inline Google Health history');
+  await send('Page.navigate', { url: new URL('services', url).href });
+  await awaitUi(visibleText(googleHealth + ' .account', 'Connected'), 'return from Google Health sync setup');
   await googleMeta.delete();
   await awaitUi(visibleText(googleHealth + ' .account', 'Not connected'), 'restore disconnected Google Health');
   await checkWidth(390);

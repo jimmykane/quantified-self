@@ -1228,6 +1228,29 @@ describe('ServicesComponent', () => {
         expect(mockDialog.open).not.toHaveBeenCalled();
     });
 
+    it('keeps the connected Google Health inline history tools available when selecting it from sync setup', async () => {
+        const serviceName = ServiceNames.GoogleHealthAPI;
+        const route = new BehaviorSubject(convertToParamMap({ setup: 'sync' }));
+        mockActivatedRoute.queryParamMap = route;
+        component.processUser(new User('owner'), true);
+        fixture.detectChanges();
+        component.setServiceConnectionState('googleHealth', true);
+        fixture.detectChanges();
+        fixture.nativeElement.querySelector('.provider-selector a[aria-label="Google Health"]').click();
+        expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { serviceName, setup: 'sync' } }));
+        route.next(convertToParamMap({ serviceName, setup: 'sync' }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const section = fixture.nativeElement.querySelector('.service-detail[aria-label="Google Health"]');
+        const account = section.querySelector('app-services-google-health');
+        expect(section.hidden).toBe(false);
+        expect(account.closest('[hidden]')).toBeNull();
+        expect(account.hasProAccess).toBe(true);
+        expect(account.showAdvancedTools).toBe(true);
+        expect(account.inPanel).toBe(false);
+        expect(section.querySelector('.management-account, .management-tools')).toBeNull();
+    });
+
     it('opens the connected Google Health overview with separate account and history tools', async () => {
         const serviceName = ServiceNames.GoogleHealthAPI;
         const route = new BehaviorSubject(convertToParamMap({ serviceName }));
