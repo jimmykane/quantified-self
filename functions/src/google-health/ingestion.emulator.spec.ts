@@ -20,11 +20,13 @@ import { syntheticProviderFit } from '../../test-utils/provider-summary-recordin
 import { startManualActivityHistory } from '../connection-history/manual-activity';
 import { CONNECTION_HISTORY_COLLECTION, type ConnectionHistoryRun } from '../connection-history/model';
 import { historyExecution, withHistoryQueueExecution } from '../connection-history/execution';
-import { PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION, resolveProviderImportEventID, settleProviderImportDuplicateInTransaction } from '../queue/provider-event-id';
+import { assertIndependentProviderReservationCurrent, PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION, recoverIndependentProviderEventID, resolveProviderImportEventID, settleProviderImportDuplicateInTransaction, type ProviderImportEventIDRequest } from '../queue/provider-event-id';
+import { authorizeIndependentRecording, authorizeProviderConflictToken } from '../queue/provider-conflict-capture';
+import { getServiceTokenRootDocumentRef } from '../service-token-store';
 import type { COROSAPIWorkoutQueueItemInterface, GoogleHealthWorkoutQueueItem, WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
 import { QueueResult, updateToProcessed } from '../queue-utils';
 import { claimCOROSEventWriteRevision, completeCOROSEventWriteRevision } from '../coros/queue-processing';
-import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
+import { IndependentProviderRecordingError, ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import * as importMonitoring from '../queue/import-monitoring';
 import { reparseEventFromOriginalFiles } from '../reparse/sports-lib-reparse.service';
 import { EventWriter } from '../shared/event-writer';
@@ -1248,6 +1250,367 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect((await existing.get()).isEqual(before)).toBe(true);
     expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
     expect(mock.copy).toHaveBeenCalledTimes(1);
+  }, 30000);
+
+  async function independentWatch(serviceName: ServiceNames.GarminAPI | ServiceNames.SuuntoApp, bytes: Buffer,
+    nativeID: string, beforeRecovery?: (conflict: IndependentProviderRecordingError) => Promise<void>) {
+    const garmin = serviceName === ServiceNames.GarminAPI;
+    const providerAccount = garmin ? 'garmin-fixture-account' : 'suunto-fixture-account';
+    const providerIdField = garmin ? 'userID' : 'userName';
+    const root = getServiceTokenRootDocumentRef('owner', serviceName);
+    const credential = root.collection('tokens').doc('fixture');
+    const ref = mock.db.collection('independentFixtureQueue').doc(nativeID);
+
+    const row = { id: nativeID, firebaseUserID: 'owner', [providerIdField]: providerAccount,
+      dateCreated: Date.now(), queueRevision: 'fixture-1', retryCount: 0, processed: false as const, dispatchedToCloudTask: null };
+
+    await Promise.all([root.set({ activeOAuthCredentialGeneration: 'fixture-generation' }),
+      credential.set({ serviceName, [providerIdField]: providerAccount, tokenCredentialGeneration: 'fixture-generation' }),
+      mock.db.doc(`users/owner/meta/${serviceName}`).set({ connectionState: 'connected', providerUserId: providerAccount }), ref.set(row)]);
+    const tokenQuery = await root.collection('tokens').get();
+    const token = tokenQuery.docs[0];
+    const startDate = new Date(start);
+
+    const request: ProviderImportEventIDRequest = { coordinateCrossProviderCopies: true, userID: 'owner', startDate, serviceName,
+      providerAccountID: providerAccount,
+      providerEventID: nativeID, providerEventIDField: garmin ? 'serviceActivityFileID' : 'serviceWorkoutID' };
+
+    if (garmin) {
+      request.providerEventSecondaryID = 'FIT';
+      request.providerEventSecondaryIDField = 'serviceActivityFileType';
+    }
+
+    const provenance = { serviceName, toJSON: () => ({ serviceName,
+      ...(garmin ? { serviceUserID: providerAccount, serviceActivityFileID: nativeID, serviceActivityFileType: 'FIT' }
+        : { serviceUserName: providerAccount, serviceWorkoutID: nativeID }) }) };
+
+    const authorize = authorizeIndependentRecording({ ...row, ref }, 'owner',
+      authorizeProviderConflictToken('owner', serviceName, providerAccount, providerIdField, token),
+      current => current[providerIdField] === providerAccount);
+
+    return { request, ref, bytes, async import() {
+      let eventID = await resolveProviderImportEventID(request);
+      const event = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(bytes).buffer);
+
+      const authorizeTarget = async (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
+        await authorize(db, tx);
+        await assertIndependentProviderReservationCurrent(db, tx, request, eventID);
+      };
+
+      return setEvent('owner', eventID, event, provenance, { data: bytes, extension: 'fit', startDate },
+        undefined, undefined, undefined, { identityConflictSource: { bytes, format: 'fit' }, authorizeIndependentRecording: authorizeTarget,
+          recoverIndependentRecording: async conflict => {
+            await beforeRecovery?.(conflict);
+            eventID = await recoverIndependentProviderEventID({ ...request, assertWriteAuthorizationInTransaction: authorize }, conflict);
+
+            return { eventID, authorize: authorizeTarget };
+          } });
+    } };
+  }
+
+  function independentWatchStorage() {
+    const stored = new Map<string, Buffer>();
+
+    const reads = vi.fn((path: string, generation: string) => {
+      expect(generation).toBe('1');
+      const data = stored.get(path);
+
+      if (!data) throw Object.assign(new Error('missing fixture'), { code: 404 });
+
+      return Readable.from([data]);
+    });
+    // SAFETY: this test substitutes just the bucket and file operations that the shared writer and pinned-reader use.
+
+    vi.spyOn(admin.storage(), 'bucket').mockReturnValue({ name: 'demo', file: (path: string, options?: { generation: string }) => ({
+      save: async (bytes: Buffer) => { stored.set(path, Buffer.from(bytes)); },
+      getMetadata: async () => [{ generation: '1' }], createReadStream: () => reads(path, options?.generation ?? ''),
+    }) } as ReturnType<ReturnType<typeof admin.storage>['bucket']>);
+
+    return { stored, reads };
+  }
+
+  async function measureRecordingImport<T>(label: string, storage: ReturnType<typeof independentWatchStorage>, operation: () => Promise<T>): Promise<T> {
+    const counts = { reads: 0, emptyQueries: 0, writes: 0, transactionRetries: 0, downloads: 0 };
+    const downloadsBefore = storage.reads.mock.calls.length;
+    const original = mock.db.runTransaction.bind(mock.db);
+
+    const instrument = vi.spyOn(mock.db, 'runTransaction').mockImplementation(async (work, options) => {
+      let attempts = 0, writes = 0;
+
+      try {
+        const result = await original(async tx => {
+          attempts++;
+          writes = 0;
+          const get = tx.get.bind(tx), getAll = tx.getAll.bind(tx);
+          // SAFETY: instrumentation forwards every argument to the exact SDK overload and returns its unchanged result.
+
+          const getSpy = vi.spyOn(tx, 'get').mockImplementation((async target => {
+            const result = await get(target);
+
+            if ('docs' in result) {
+              counts.reads += result.docs.length;
+
+              if (!result.docs.length) counts.emptyQueries++;
+            } else counts.reads++;
+
+            return result;
+          }) as typeof tx.get);
+
+          const batchSpy = vi.spyOn(tx, 'getAll').mockImplementation(async (...refs) => {
+            const result = await getAll(...refs);
+            counts.reads += result.length;
+
+            return result;
+          });
+
+          const set = tx.set.bind(tx), create = tx.create.bind(tx), update = tx.update.bind(tx), remove = tx.delete.bind(tx);
+
+          const setSpy = vi.spyOn(tx, 'set').mockImplementation((...args) => {
+            writes++;
+
+            return set(...args);
+          });
+
+          const createSpy = vi.spyOn(tx, 'create').mockImplementation((...args) => {
+            writes++;
+
+            return create(...args);
+          });
+
+          const updateSpy = vi.spyOn(tx, 'update').mockImplementation((...args) => {
+            writes++;
+
+            return update(...args);
+          });
+
+          const deleteSpy = vi.spyOn(tx, 'delete').mockImplementation((...args) => {
+            writes++;
+
+            return remove(...args);
+          });
+
+          try { return await work(tx); }
+          finally { [getSpy, batchSpy, setSpy, createSpy, updateSpy, deleteSpy].forEach(spy => spy.mockRestore()); }
+        }, options);
+
+        counts.writes += writes;
+
+        return result;
+      } finally { counts.transactionRetries += Math.max(0, attempts - 1); }
+    });
+
+    try { return await operation(); }
+    finally {
+      instrument.mockRestore();
+      counts.downloads = storage.reads.mock.calls.length - downloadsBefore;
+      console.info('Recording import operation counts', label, counts);
+    }
+  }
+
+  const watchBytes = (manufacturer: number, sport = 1, distanceMeters = 100, heartRate = manufacturer === 1 ? 120 : 137, subSport = 0) =>
+    syntheticProviderFit({ startMs: +new Date(start), manufacturer, product: manufacturer === 1 ? 100 : 66,
+      serial: manufacturer === 1 ? 101 : 202, sampled: true, sport, subSport, distanceMeters, heartRate });
+
+  it.each([
+    { first: ServiceNames.GarminAPI, approximate: false }, { first: ServiceNames.SuuntoApp, approximate: true },
+    { first: ServiceNames.GarminAPI, approximate: true }, { first: ServiceNames.SuuntoApp, approximate: false },
+  ])('retains both independent originals with stable IDs and edits ($first, approximate=$approximate)', async ({ first, approximate }) => {
+    const storage = independentWatchStorage();
+    const garmin = await independentWatch(ServiceNames.GarminAPI, watchBytes(1), 'garmin-native');
+    const suunto = await independentWatch(ServiceNames.SuuntoApp, watchBytes(23, 1, approximate ? 101 : 100, 137, approximate ? 3 : 0), 'suunto-native');
+    const [a, b] = first === ServiceNames.GarminAPI ? [garmin, suunto] : [suunto, garmin];
+    const measured = first === ServiceNames.GarminAPI && !approximate;
+    const savedA = await (measured ? measureRecordingImport('normal', storage, () => a.import()) : a.import());
+    expect(savedA.eventID).toBe(await generateEventID('owner', new Date(start)));
+    const events = mock.db.collection('users/owner/events');
+    const activityDocs = (eventID: string) => mock.db.collection('users/owner/activities').where('eventID', '==', eventID).get();
+    const [activityA] = (await activityDocs(savedA.eventID)).docs;
+    await events.doc(savedA.eventID).update({ name: 'Owner edit A', notes: 'First recording' });
+    await activityA.ref.update({ 'creator.name': 'Edited device name' });
+    const loadA = events.doc(savedA.eventID).collection('metaData').doc('trainingLoad');
+    await loadA.update({ controls: { [activityA.id]: { override: 42 } } });
+    const before = await events.doc(savedA.eventID).get();
+    expect(storage.reads).not.toHaveBeenCalled();
+    // The failed historical reservation points to the exact same primary ID before the retry.
+
+    if (!measured) {
+      // Simulate the legacy reservation written before the account binding was introduced.
+      const { providerAccountID: _account, ...legacyRequest } = b.request;
+      expect(await resolveProviderImportEventID(legacyRequest)).toBe(savedA.eventID);
+    }
+
+    const savedB = await (measured ? measureRecordingImport('first collision', storage, () => b.import()) : b.import());
+    expect(savedB.eventID).not.toBe(savedA.eventID);
+    expect((await events.get()).size).toBe(2);
+    expect((await events.doc(savedA.eventID).get()).isEqual(before)).toBe(true);
+    const [activityB] = (await activityDocs(savedB.eventID)).docs;
+    expect(activityB.id).not.toBe(activityA.id);
+    await events.doc(savedB.eventID).update({ name: 'Owner edit B' });
+    await activityB.ref.update({ 'creator.name': 'Second edited device' });
+    const loadB = events.doc(savedB.eventID).collection('metaData').doc('trainingLoad');
+    await loadB.update({ controls: { [activityB.id]: { override: 13 } } });
+    const originalA = savedA.savedOriginalFiles[0].path, originalB = savedB.savedOriginalFiles[0].path;
+    expect(storage.stored.get(originalA)).toEqual(a.bytes);
+    expect(storage.stored.get(originalB)).toEqual(b.bytes);
+    const downloads = storage.reads.mock.calls.length;
+
+    const repeat = measured ? [await measureRecordingImport('known reimport', storage, () => a.import()), await b.import()]
+      : await Promise.all([a.import(), b.import()]);
+
+    expect(repeat.map(result => result.eventID)).toEqual([savedA.eventID, savedB.eventID]);
+    expect(storage.reads).toHaveBeenCalledTimes(downloads);
+    expect((await events.get()).size).toBe(2);
+    expect((await events.doc(savedA.eventID).get()).get('name')).toBe('Owner edit A');
+    expect((await events.doc(savedB.eventID).get()).get('name')).toBe('Owner edit B');
+    expect((await activityDocs(savedA.eventID)).docs.map(doc => doc.id)).toEqual([activityA.id]);
+    expect((await activityDocs(savedB.eventID)).docs.map(doc => doc.id)).toEqual([activityB.id]);
+    expect((await activityA.ref.get()).get('creator.name')).toBe('Edited device name');
+    expect((await activityB.ref.get()).get('creator.name')).toBe('Second edited device');
+    expect((await loadA.get()).get('controls')).toEqual({ [activityA.id]: { override: 42 } });
+    expect((await loadB.get()).get('controls')).toEqual({ [activityB.id]: { override: 13 } });
+    await expect(resolveProviderImportEventID({ ...b.request, providerAccountID: 'changed-account' }))
+      .rejects.toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT' });
+  }, 30000);
+
+  it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp])('keeps a true FIT re-export as one recording (%s first)', async first => {
+    const storage = independentWatchStorage();
+    const bytes = watchBytes(1);
+    const a = await independentWatch(first, bytes, 'native');
+    const b = await independentWatch(first === ServiceNames.GarminAPI ? ServiceNames.SuuntoApp : ServiceNames.GarminAPI, bytes, 'copy');
+    const retained = await a.import();
+    const event = mock.db.doc(`users/owner/events/${retained.eventID}`);
+    await event.update({ name: 'Owner-edit' });
+    const before = await event.get();
+    let duplicate: ProviderImportDuplicateError;
+
+    try { await b.import(); throw new Error('Expected verified copy'); }
+    catch (error) {
+      if (!(error instanceof ProviderImportDuplicateError)) throw error;
+      duplicate = error;
+    }
+
+    await mock.db.runTransaction(tx => settleProviderImportDuplicateInTransaction(mock.db, tx, b.request, retained.eventID, duplicate));
+    await expect(b.import()).rejects.toMatchObject({ name: 'ProviderImportDuplicateError', eventID: retained.eventID });
+    const changed = await independentWatch(first === ServiceNames.GarminAPI ? ServiceNames.SuuntoApp : ServiceNames.GarminAPI, watchBytes(23), 'copy');
+    await expect(changed.import()).rejects.toBeInstanceOf(ProviderImportInProgressError);
+    expect((await event.get()).isEqual(before)).toBe(true);
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect(storage.stored.size).toBe(1);
+  }, 30000);
+
+  it('only one worker corrects an exact old primary reservation, with stable native IDs on the retry', async () => {
+    const storage = independentWatchStorage();
+    const a = await independentWatch(ServiceNames.GarminAPI, watchBytes(1), 'native');
+    const b = await independentWatch(ServiceNames.SuuntoApp, watchBytes(23), 'independent');
+    const first = await a.import();
+    expect(await resolveProviderImportEventID(b.request)).toBe(first.eventID);
+    const competing = await Promise.allSettled([b.import(), b.import()]);
+    expect(competing.some(result => result.status === 'fulfilled')).toBe(true);
+    const second = await b.import();
+
+    for (const result of competing) {
+      if (result.status === 'fulfilled') expect(result.value.eventID).toBe(second.eventID);
+      else expect(result.reason).toBeInstanceOf(ProviderImportInProgressError);
+    }
+
+    expect(second.eventID).not.toBe(first.eventID);
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(2);
+    expect((await mock.db.collection('users/owner/activities').get()).size).toBe(2);
+    expect(storage.stored.size).toBe(2);
+  }, 30000);
+
+  it.each(['contradictory-creator', 'same-samples'])('leaves %s device evidence protected despite identical metrics', async scenario => {
+    const storage = independentWatchStorage();
+    const a = await independentWatch(ServiceNames.GarminAPI, watchBytes(1), 'native');
+
+    const b = await independentWatch(ServiceNames.SuuntoApp, syntheticProviderFit({ startMs: +new Date(start), manufacturer: 23,
+      product: 66, serial: 0, sampled: true, sport: 1, distanceMeters: 100,
+      heartRate: scenario === 'same-samples' ? 120 : 137, creatorManufacturer: scenario === 'contradictory-creator' ? 1 : undefined }), 'different');
+
+    const retained = await a.import();
+    const event = mock.db.doc(`users/owner/events/${retained.eventID}`);
+    const before = await event.get();
+    await expect(b.import()).rejects.toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT' });
+    expect((await event.get()).isEqual(before)).toBe(true);
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect(storage.stored.size).toBe(1);
+  }, 30000);
+
+  it.each([false, true])('protects an unpinned legacy source from an unverified write (alternate=%s)', async alternate => {
+    const storage = independentWatchStorage();
+    const a = await independentWatch(ServiceNames.GarminAPI, watchBytes(1), 'native');
+    const b = await independentWatch(ServiceNames.SuuntoApp, watchBytes(23, 2, 200), 'different');
+    const retained = await a.import();
+    const event = mock.db.doc(`users/owner/events/${retained.eventID}`);
+    const { generation: _generation, ...unpinned } = retained.savedOriginalFiles[0];
+
+    await event.update({ originalFile: unpinned, originalFiles: [unpinned] });
+    b.request.preferProviderIdentityEventID = alternate;
+    const before = await event.get();
+
+    await expect(b.import()).rejects.toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT' });
+    expect((await event.get()).isEqual(before)).toBe(true);
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect(storage.stored.size).toBe(1);
+    expect(storage.reads).not.toHaveBeenCalled();
+  }, 30000);
+
+  it('coordinates concurrent first deliveries and does not add another recording for a true re-export', async () => {
+    const storage = independentWatchStorage();
+    const garmin = await independentWatch(ServiceNames.GarminAPI, watchBytes(1), 'garmin-native');
+    const suunto = await independentWatch(ServiceNames.SuuntoApp, watchBytes(23), 'suunto-native');
+    await measureRecordingImport('concurrent deliveries including retry', storage, async () => {
+      const first = await Promise.allSettled([garmin.import(), suunto.import()]);
+
+      for (const [index, result] of first.entries()) {
+        if (result.status === 'rejected') {
+          expect(result.reason).toBeInstanceOf(ProviderImportInProgressError);
+          await [garmin, suunto][index].import();
+        }
+      }
+    });
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(2);
+    const copy = await independentWatch(ServiceNames.SuuntoApp, garmin.bytes, 'reexport');
+    await expect(copy.import()).rejects.toBeInstanceOf(ProviderImportDuplicateError);
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(2);
+    expect(storage.stored.size).toBe(2);
+  }, 30000);
+
+  it.each(['source', 'queue', 'account', 'deletion', 'pending', 'settled-alias', 'native-provenance'])('rejects stale independent proof after a %s change', async changed => {
+    independentWatchStorage();
+    const first = await independentWatch(ServiceNames.GarminAPI, watchBytes(1), 'garmin-native');
+    const retained = await first.import();
+    const event = mock.db.doc(`users/owner/events/${retained.eventID}`);
+
+    const second = await independentWatch(ServiceNames.SuuntoApp, watchBytes(23), 'suunto-native', async () => {
+      if (changed === 'source') await event.update({ name: 'Changed while proving identity' });
+
+      if (changed === 'queue') await second.ref.update({ queueRevision: 'fixture-2' });
+
+      if (changed === 'account') await mock.db.doc(`users/owner/meta/${ServiceNames.SuuntoApp}`).update({ providerUserId: 'other' });
+
+      if (changed === 'deletion') await mock.db.doc('users/owner').delete();
+
+      if (changed === 'pending') await event.collection('metaData').doc('trainingLoad').update({ sourceWritePending: true });
+
+      if (changed === 'native-provenance') await event.collection('metaData').doc(ServiceNames.SuuntoApp).set({ serviceName: ServiceNames.SuuntoApp, serviceWorkoutID: 'suunto-native', serviceUserName: 'suunto-fixture-account' });
+
+      if (changed === 'settled-alias') {
+        const [reservation] = (await mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`)
+          .where('serviceName', '==', ServiceNames.SuuntoApp).get()).docs;
+
+        const nativeKey = Object.keys(reservation.get('providerIdentities'))[0];
+        await reservation.ref.update({ [`providerIdentities.${nativeKey}.settledDuplicateEventID`]: retained.eventID });
+      }
+    });
+
+    await expect(second.import()).rejects.toThrow();
+    expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+
+    const reservation = (await mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`)
+      .where('serviceName', '==', ServiceNames.SuuntoApp).get()).docs[0];
+
+    expect(Object.values(reservation.get('providerIdentities'))).toEqual([expect.objectContaining({ eventID: retained.eventID })]);
   }, 30000);
 
   it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI])(

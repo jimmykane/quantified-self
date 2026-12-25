@@ -11,18 +11,33 @@ export function syntheticProviderFit(options: {
   subSport?: number;
   distanceMeters?: number;
   unknownMessage?: boolean;
+  manufacturer?: number;
+  product?: number;
+  serial?: number;
+  creatorManufacturer?: number;
+  sensorManufacturer?: number;
+  heartRate?: number;
 } = {}): Buffer {
   const { sampled = false, startMs = SYNTHETIC_START, sessions = 1, sport = sampled ? 4 : 0,
-    subSport = sport === 4 ? 15 : 0, distanceMeters = 0, unknownMessage = false } = options;
+    subSport = sport === 4 ? 15 : 0, distanceMeters = 0, unknownMessage = false, manufacturer = 23,
+    product, serial, creatorManufacturer, sensorManufacturer, heartRate = 126 } = options;
 
   const encoder = new FitEncoder();
   const start = FitEncoder.toFitTimestamp(new Date(startMs));
   const field = (number: number, size: number, baseType: FitBaseType, value: number) => ({ number, size, baseType, value });
   const time = (number: number, value: number) => field(number, 4, FitBaseType.Uint32, value);
-  encoder.writeMessage(0, [field(0, 1, FitBaseType.Enum, 4), field(1, 2, FitBaseType.Uint16, 23), time(4, start)]);
+  encoder.writeMessage(0, [field(0, 1, FitBaseType.Enum, 4), field(1, 2, FitBaseType.Uint16, manufacturer),
+    ...(product === undefined ? [] : [field(2, 2, FitBaseType.Uint16, product)]),
+    ...(serial === undefined ? [] : [field(3, 4, FitBaseType.Uint32z, serial)]), time(4, start)]);
+
+  for (const [index, brand] of [creatorManufacturer, sensorManufacturer].entries()) {
+    if (brand !== undefined) encoder.writeMessage(23, [field(0, 1, FitBaseType.Uint8, index),
+      field(2, 2, FitBaseType.Uint16, brand), time(253, start)]);
+  }
+
   if (sampled) {
     for (const second of [0, 1, 3599]) {
-      encoder.writeMessage(20, [time(253, start + second), field(3, 1, FitBaseType.Uint8, 126)]);
+      encoder.writeMessage(20, [time(253, start + second), field(3, 1, FitBaseType.Uint8, heartRate)]);
     }
   }
   if (unknownMessage) encoder.writeMessage(65285, [field(0, 1, FitBaseType.Uint8, 42)]);

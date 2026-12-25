@@ -3104,12 +3104,16 @@ describe('queue', () => {
         it('acknowledges a verified cross-provider duplicate as skipped without retrying or completing another import', async () => {
             vi.mocked(resolveProviderImportEventID).mockResolvedValueOnce('saved-garmin-event');
             vi.mocked(utils.setEvent).mockRejectedValueOnce(new ProviderImportDuplicateError('saved-garmin-event'));
-            await expect(parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem)).resolves.toBe(QueueResult.Processed);
-            expect(mockRef.update).toHaveBeenCalledWith(expect.objectContaining({
-                processed: true, resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: 'saved-garmin-event',
-            }));
-            expect(mockRetainSuuntoGuideCompletions).not.toHaveBeenCalled();
-            expect(mockBatch.set).not.toHaveBeenCalled();
+            const complete = vi.spyOn(queueUtils, 'updateToProcessed').mockResolvedValueOnce(QueueResult.Processed);
+
+            try {
+                await expect(parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem)).resolves.toBe(QueueResult.Processed);
+                expect(complete).toHaveBeenCalledExactlyOnceWith(suuntoQueueItem, undefined, {
+                    resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: 'saved-garmin-event',
+                }, expect.objectContaining({ beforeComplete: expect.any(Function), isCurrent: expect.any(Function) }));
+                expect(mockRetainSuuntoGuideCompletions).not.toHaveBeenCalled();
+                expect(mockBatch.set).not.toHaveBeenCalled();
+            } finally { complete.mockRestore(); }
         });
 
         it.each(['current', 'replaced', 'deleting'])(
@@ -3205,7 +3209,10 @@ describe('queue', () => {
                 });
                 try {
                     await expect(parseWorkoutQueueItemForServiceName(service, item)).resolves.toBe(QueueResult.MovedToDLQ);
-                    expect(vi.mocked(utils.setEvent).mock.calls[0][8]).toEqual({ identityConflictSource: { bytes, format: 'fit' } });
+                    const expectedOptions = { identityConflictSource: { bytes, format: 'fit' } };
+
+                    if (service === ServiceNames.SuuntoApp) Object.assign(expectedOptions, { authorizeIndependentRecording: expect.any(Function), recoverIndependentRecording: expect.any(Function) });
+                    expect(vi.mocked(utils.setEvent).mock.calls[0][8]).toEqual(expectedOptions);
                     expect(transition).toHaveBeenCalledExactlyOnceWith(item, error, undefined, error.code, expect.objectContaining({
                         fields: expect.objectContaining({ reviewReason: POSSIBLE_DUPLICATE_SUMMARY, reviewCaptureFormat: 'fit' }),
                     }), expect.any(Function));
@@ -3244,7 +3251,7 @@ describe('queue', () => {
                 undefined,
                 undefined,
                 undefined,
-                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' }, authorizeIndependentRecording: expect.any(Function), recoverIndependentRecording: expect.any(Function) },
             );
             expect(mockFitActivityReferencesFromEvent).toHaveBeenCalledOnce();
             expect(mockRetainSuuntoGuideCompletions).toHaveBeenCalledWith(
@@ -3264,6 +3271,7 @@ describe('queue', () => {
                 serviceName: ServiceNames.SuuntoApp,
                 providerEventID: 'sw1',
                 providerEventIDField: 'serviceWorkoutID',
+                providerAccountID: suuntoQueueItem.userName,
             });
         });
 
@@ -3316,7 +3324,7 @@ describe('queue', () => {
                 undefined,
                 undefined,
                 undefined,
-                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' }, authorizeIndependentRecording: expect.any(Function), recoverIndependentRecording: expect.any(Function) },
             );
         });
 
@@ -3362,7 +3370,7 @@ describe('queue', () => {
                 undefined,
                 undefined,
                 undefined,
-                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' }, authorizeIndependentRecording: expect.any(Function), recoverIndependentRecording: expect.any(Function) },
             );
             expect(vi.mocked(utils.setEvent)).toHaveBeenCalledWith(
                 'shared-owner-2',
@@ -3373,7 +3381,7 @@ describe('queue', () => {
                 undefined,
                 undefined,
                 undefined,
-                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' }, authorizeIndependentRecording: expect.any(Function), recoverIndependentRecording: expect.any(Function) },
             );
         });
 
@@ -3873,7 +3881,7 @@ describe('queue', () => {
                 undefined,
                 undefined,
                 undefined,
-                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' } },
+                { identityConflictSource: { bytes: expect.any(Buffer), format: 'fit' }, authorizeIndependentRecording: expect.any(Function), recoverIndependentRecording: expect.any(Function) },
             );
             expect(mockBatch.set).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
                 context: 'INVALID_GRANT',

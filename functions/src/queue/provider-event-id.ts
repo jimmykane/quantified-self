@@ -4,7 +4,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { z } from 'zod';
 import { ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
-import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
+import { IndependentProviderRecordingError, ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
+import { isSameProviderRecording } from '../shared/provider-recording-identity';
+import { assertHistoryWrite } from '../connection-history/context';
 import {
   EventWriteSkippedForDeletedUserError,
   generateEventID,
@@ -23,6 +25,8 @@ export interface ProviderImportEventIDRequest {
   serviceName: ServiceNames;
   providerEventID: string | number;
   providerEventIDField: string;
+  /** Current Garmin/Suunto account, bound without changing the existing event ID/key. */
+  providerAccountID?: string;
   providerEventSecondaryID?: string | number | null;
   providerEventSecondaryIDField?: string;
   legacyProviderEventSecondaryIdentities?: Array<{
@@ -53,6 +57,7 @@ interface ProviderImportEventIDReservation {
   providerEventID?: unknown;
   providerEventSecondaryIDField?: unknown;
   providerEventSecondaryID?: unknown;
+  providerAccountKey?: unknown;
 }
 
 function normalizeProviderIdentityPart(value: unknown): string {
@@ -115,6 +120,12 @@ async function generateProviderIdentityEventID(
   ]);
 }
 
+async function recordingAccountKey(request: ProviderImportEventIDRequest): Promise<string | undefined> {
+  const account = normalizeProviderIdentityPart(request.providerAccountID);
+
+  return account ? generateIDFromParts([request.userID, request.serviceName, account]) : undefined;
+}
+
 export async function providerImportReservationRef(
   db: admin.firestore.Firestore,
   request: Pick<ProviderImportEventIDRequest, 'userID' | 'serviceName'>,
@@ -171,6 +182,7 @@ function reservationPayload(
   primaryEventID: string,
   identityKey: string,
   eventID: string,
+  accountKey?: string,
 ): admin.firestore.DocumentData {
   return {
     serviceName: request.serviceName,
@@ -181,6 +193,7 @@ function reservationPayload(
     providerIdentities: {
       [identityKey]: {
         eventID,
+        ...(accountKey && { providerAccountKey: accountKey }),
         providerEventIDField: request.providerEventIDField,
         providerEventID: normalizeProviderIdentityPart(request.providerEventID),
         providerEventSecondaryIDField: request.providerEventSecondaryIDField || null,
@@ -278,21 +291,92 @@ export async function settleProviderImportDuplicateInTransaction(
 ): Promise<void> {
   const retainedEventID = duplicate.eventID;
 
-  if (reservedEventID === retainedEventID) return;
-
   const primaryEventID = await generateEventID(request.userID, request.startDate);
   const key = await generateProviderIdentityEventID(request);
+  const accountKey = await recordingAccountKey(request);
   const ref = await providerImportReservationRef(db, request, primaryEventID);
   const reservation = await tx.get(ref);
   const identity = asReservationMap(reservation.get('providerIdentities'))[key];
 
   if (reservation.get('serviceName') !== request.serviceName || reservation.get('primaryEventID') !== primaryEventID
-    || identity?.eventID !== reservedEventID) throw new ProviderImportInProgressError();
+    || identity?.eventID !== reservedEventID || (identity.providerAccountKey !== undefined
+      && identity.providerAccountKey !== accountKey)) throw new ProviderImportInProgressError();
 
   await assertProviderImportDuplicateCurrentInTransaction(db, tx, request.userID, primaryEventID, duplicate);
 
   // Keep the native identity-to-event reservation for replay. Only its contention state is settled.
-  tx.set(ref, { providerIdentities: { [key]: { settledDuplicateEventID: retainedEventID } } }, { merge: true });
+  tx.set(ref, { providerIdentities: { [key]: { settledDuplicateEventID: retainedEventID,
+    ...(accountKey && { providerAccountKey: accountKey }) } } }, { merge: true });
+}
+
+/** Move only the exact, unsuccessful primary reservation after proving the primary is another recording. */
+export async function recoverIndependentProviderEventID(request: ProviderImportEventIDRequest,
+  conflict: IndependentProviderRecordingError): Promise<string> {
+  const db = admin.firestore();
+  const primary = await generateEventID(request.userID, request.startDate);
+  const key = await generateProviderIdentityEventID(request);
+  const accountKey = await recordingAccountKey(request);
+  const authorize = request.assertWriteAuthorizationInTransaction;
+
+  const opposite = request.serviceName === ServiceNames.GarminAPI ? ServiceNames.SuuntoApp
+    : request.serviceName === ServiceNames.SuuntoApp ? ServiceNames.GarminAPI : null;
+
+  if (!authorize || !accountKey || !opposite || conflict.retainedService !== opposite || conflict.eventID !== primary || key === primary)
+    throw new ActivityIdentityConflictError();
+  const reservation = await providerImportReservationRef(db, request, primary);
+  const parent = db.doc(`users/${request.userID}/events/${primary}`);
+  const fallback = db.doc(`users/${request.userID}/events/${key}`);
+  await db.runTransaction(async tx => {
+    const deletion = await getUserDeletionGuardStateInTransaction(db, tx, request.userID);
+
+    if (deletion.shouldSkip) throw new EventWriteSkippedForDeletedUserError(request.userID, 'independent_provider_recording');
+    await assertHistoryWrite(tx);
+    await authorize(db, tx);
+
+    const [reserved, retained, load, native, other, destination, destinationLoad, destinationNative, ...additionalProvenance] = await tx.getAll(
+      reservation, parent, parent.collection('metaData').doc('trainingLoad'),
+      parent.collection('metaData').doc(request.serviceName), parent.collection('metaData').doc(opposite),
+      fallback, fallback.collection('metaData').doc('trainingLoad'), fallback.collection('metaData').doc(request.serviceName),
+      ...[ServiceNames.COROSAPI, ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI].map(service => parent.collection('metaData').doc(service)));
+
+    const identities = asReservationMap(reserved.get('providerIdentities'));
+    const identity = identities[key];
+
+    if (reserved.get('serviceName') !== request.serviceName || reserved.get('primaryEventID') !== primary
+      || identity?.eventID !== primary || identity.settledDuplicateEventID !== undefined
+      || (identity.providerAccountKey !== undefined && identity.providerAccountKey !== accountKey)
+      || identity.providerEventIDField !== request.providerEventIDField
+      || normalizeProviderIdentityPart(identity.providerEventID) !== normalizeProviderIdentityPart(request.providerEventID)
+      || normalizeProviderIdentityPart(identity.providerEventSecondaryIDField) !== normalizeProviderIdentityPart(request.providerEventSecondaryIDField)
+      || normalizeProviderIdentityPart(identity.providerEventSecondaryID) !== normalizeProviderIdentityPart(request.providerEventSecondaryID)
+      || Object.entries(identities).some(([id, value]) => id !== key && value.eventID === primary)
+      || native.exists || destination.exists || destinationLoad.exists || destinationNative.exists || additionalProvenance.some(source => source.exists)
+      || !retained.exists || retained.updateTime?.valueOf() !== conflict.retainedEventVersion
+      || load.updateTime?.valueOf() !== conflict.loadVersion || load.get('sourceFirstImport') === true
+      || load.get('sourceWritePending') === true || retained.get('benchmarkSourceWritePending') === true
+      || other.updateTime?.valueOf() !== conflict.retainedProviderVersion
+      || !isSameProviderRecording(other.data(), { ...other.data(), serviceName: opposite }))
+      throw new ProviderImportInProgressError();
+
+    tx.set(reservation, { updatedAtMs: Date.now(), providerIdentities: { [key]: { eventID: key, providerAccountKey: accountKey } } }, { merge: true });
+  });
+  logCollision(request, primary, key);
+
+  return key;
+}
+
+/** An independent source write must still own its exact reservation at the selected ID. */
+export async function assertIndependentProviderReservationCurrent(db: admin.firestore.Firestore, tx: admin.firestore.Transaction,
+  request: ProviderImportEventIDRequest, eventID: string): Promise<void> {
+  const primary = await generateEventID(request.userID, request.startDate);
+  const key = await generateProviderIdentityEventID(request);
+  const accountKey = await recordingAccountKey(request);
+  const reserved = await tx.get(await providerImportReservationRef(db, request, primary));
+  const identity = asReservationMap(reserved.get('providerIdentities'))[key];
+
+  if (reserved.get('serviceName') !== request.serviceName || reserved.get('primaryEventID') !== primary
+    || identity?.eventID !== eventID || !accountKey || identity.providerAccountKey !== accountKey || identity.settledDuplicateEventID !== undefined
+    || eventID !== key) throw new ProviderImportInProgressError();
 }
 
 export async function resolveProviderImportEventID(request: ProviderImportEventIDRequest): Promise<string> {
@@ -309,6 +393,8 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
   const db = admin.firestore();
   const primaryEventID = await generateEventID(request.userID, request.startDate);
   const providerIdentityEventID = await generateProviderIdentityEventID(request);
+  const accountKey = await recordingAccountKey(request);
+
   const legacyProviderIdentityKeys = Array.from(new Set(await Promise.all(
     (request.legacyProviderEventSecondaryIdentities || [])
       .filter(identity => normalizeProviderIdentityPart(identity.value).length > 0)
@@ -351,7 +437,19 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     const providerIdentities = asReservationMap(reservationSnapshot.data()?.providerIdentities);
     const existingReservation = providerIdentities[providerIdentityKey];
     const metadata = metadataSnapshot.exists ? metadataSnapshot.data() : undefined;
-    const matchedMetadata = metadataMatchesProviderIdentity(metadata, request) ? metadata : undefined;
+    const nativeMatch = metadataMatchesProviderIdentity(metadata, request);
+    const accountField = request.serviceName === ServiceNames.GarminAPI ? 'serviceUserID' : 'serviceUserName';
+
+    const matchedMetadata = nativeMatch && (!accountKey || normalizeProviderIdentityPart(metadata?.[accountField])
+      === normalizeProviderIdentityPart(request.providerAccountID)) ? metadata : undefined;
+
+    if (existingReservation?.providerAccountKey !== undefined && existingReservation.providerAccountKey !== accountKey) {
+      // The persisted successful primary link still owns its existing event ID.
+      if (matchedMetadata) return { eventID: primaryEventID, matchedMetadata };
+      throw new ActivityIdentityConflictError();
+    }
+
+    if (nativeMatch && accountKey && !matchedMetadata && !existingReservation) throw new ActivityIdentityConflictError();
     const reservedID = z.string().min(1).safeParse(existingReservation?.eventID).data;
 
     if (request.coordinateCrossProviderCopies) {
@@ -367,7 +465,15 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
         if (reservedID) {
           const update: admin.firestore.DocumentData = { updatedAtMs: Date.now() };
 
-          if (settled) update.providerIdentities = { [providerIdentityKey]: { settledDuplicateEventID: FieldValue.delete() } };
+          // A settled alias to a different recording is never eligible for primary-reservation correction.
+          const preservePrimaryAlias = settled && reservedID === primaryEventID
+            && (request.serviceName === ServiceNames.GarminAPI || request.serviceName === ServiceNames.SuuntoApp)
+            && (await transaction.get(eventRef)).exists;
+
+          if (settled && !preservePrimaryAlias) update.providerIdentities = { [providerIdentityKey]: { settledDuplicateEventID: FieldValue.delete() } };
+
+          if (!settled && reservedID === providerIdentityEventID && accountKey && existingReservation?.providerAccountKey === undefined)
+            update.providerIdentities = { [providerIdentityKey]: { providerAccountKey: accountKey } };
           transaction.set(reservationRef, update, { merge: true });
         }
       }
@@ -382,7 +488,7 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     if (matchedMetadata && !request.preferProviderIdentityEventID) {
       transaction.set(
         reservationRef,
-        reservationPayload(request, primaryEventID, providerIdentityKey, primaryEventID),
+        reservationPayload(request, primaryEventID, providerIdentityKey, primaryEventID, accountKey),
         { merge: true },
       );
 
@@ -397,7 +503,7 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     if (typeof legacyReservation?.eventID === 'string' && legacyReservation.eventID.length > 0) {
       transaction.set(
         reservationRef,
-        reservationPayload(request, primaryEventID, providerIdentityKey, legacyReservation.eventID),
+        reservationPayload(request, primaryEventID, providerIdentityKey, legacyReservation.eventID, accountKey),
         { merge: true },
       );
 
@@ -414,7 +520,7 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     if (metadataSnapshot.exists) {
       transaction.set(
         reservationRef,
-        reservationPayload(request, primaryEventID, providerIdentityKey, providerIdentityEventID),
+        reservationPayload(request, primaryEventID, providerIdentityKey, providerIdentityEventID, accountKey),
         { merge: true },
       );
 
@@ -426,7 +532,7 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
       : primaryEventID;
     transaction.set(
       reservationRef,
-      reservationPayload(request, primaryEventID, providerIdentityKey, eventID),
+      reservationPayload(request, primaryEventID, providerIdentityKey, eventID, accountKey),
       { merge: true },
     );
 

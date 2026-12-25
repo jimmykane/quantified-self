@@ -7825,6 +7825,13 @@ pairing and remain eligible for the file's sport. Conflicting evidence cannot tr
 ID binding changes only IDs and source associations; it does not rebuild recorded statistics. Correction handling owns
 its stricter validation and runs the additional match only when saved elevation corrections exist.
 
+When a Garmin/Suunto import proves that an occupied provider start bucket contains a different independently recorded
+FIT, the provider reservation selects a separate event and regenerates provisional activity IDs before Training source
+preparation can commit. Each recording retains its own load controls and source identity. The existing stored completion
+link remains associated with its original event. See [provider recording identity](provider-integration-guide.md#2-choose-the-right-architecture)
+for the collision proof and reservation safeguards. Grouping independent recordings for load or statistics is tracked in
+[#1038](https://github.com/jimmykane/quantified-self/issues/1038).
+
 The reservation passes verified IDs in memory to Training finalization. This preserves zero overrides, exclusions and
 saved policies across sport revisions without trusting arbitrary reused IDs. Source-write IDs, full source fingerprints,
 latest controls, account guards and deletion fences remain authoritative. Guarded document transactions preserve live

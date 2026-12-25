@@ -12,7 +12,7 @@ import { createFirebaseCustomToken } from './bootstrap';
 import { FieldValue } from 'firebase-admin/firestore';
 import * as crypto from 'crypto';
 import * as logger from 'firebase-functions/logger';
-import { type ActivityTypes, EventInterface } from '@sports-alliance/sports-lib';
+import { type ActivityTypes, EventInterface, ServiceNames } from '@sports-alliance/sports-lib';
 
 import * as base58 from 'bs58';
 import { EventWriter, FirestoreAdapter, StorageAdapter, LogAdapter, OriginalFile } from './shared/event-writer';
@@ -24,6 +24,7 @@ import { sportsLibVersionToCode } from './reparse/sports-lib-reparse.service';
 import { OriginalFileMetaData } from '../../shared/app-event.interface';
 import { prepareImportedEventWrite, preserveImportedActivityEdits, preserveImportedEventEdits } from './shared/import-preservation';
 import type { ProviderWorkoutConflictSource } from './shared/provider-summary-conflict';
+import { IndependentProviderRecordingError } from './shared/provider-import-duplicate';
 import {
   createMissingEventTagCatalogEntriesInTransaction,
   newlyAssignedEventTags,
@@ -172,6 +173,15 @@ export interface SetEventWriteOptions {
     db: admin.firestore.Firestore,
     transaction: admin.firestore.Transaction,
   ) => Promise<void>;
+  /** Resolve the exact failed reservation before re-entering the normal source writer. */
+  recoverIndependentRecording?: (conflict: IndependentProviderRecordingError) => Promise<{
+    eventID: string;
+    authorize: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']>;
+  }>;
+  /** Required when a new native ID is admitted beside a proven independent recording. */
+  authorizeIndependentRecording?: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']>;
+  /** Invocation-local proof reused only with the same retained document versions. */
+  independentRecordingProof?: IndependentProviderRecordingError;
 }
 
 export async function assertEventWriteUserActive(userID: string, phase: string): Promise<void> {
@@ -235,7 +245,7 @@ export async function setEventDocumentIfUserActive(
     existingData: admin.firestore.DocumentData | null,
   ) => admin.firestore.DocumentData,
   assertAdditionalAuthorization?: SetEventWriteOptions['assertWriteAuthorizationInTransaction'],
-  privateSource?: EventServiceMetaData,
+  providerSource?: EventServiceMetaData,
   privateImportIdentity?: admin.firestore.DocumentReference,
 ): Promise<boolean> {
   const db = admin.firestore();
@@ -264,9 +274,9 @@ export async function setEventDocumentIfUserActive(
       await createMissingEventTagCatalogEntriesInTransaction(db, transaction, userID,
         newlyAssignedEventTags(existingData, resolvedData));
 
-      // A retry requires verified provenance as soon as the private parent exists.
-      if (privateSource) {
-        transaction.set(docRef.collection('metaData').doc(privateSource.serviceName), privateSource.toJSON());
+      // A retry requires verified provenance as soon as the parent exists.
+      if (providerSource) {
+        transaction.set(docRef.collection('metaData').doc(providerSource.serviceName), providerSource.toJSON());
 
         if (privateImportIdentity) transaction.set(privateImportIdentity, { eventID: docRef.id }, { merge: true });
       }
@@ -329,7 +339,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
   };
 
   // Enforce Usage Limit
-  await checkEventUsageLimit(userID, usageCache, pendingWrites);
+  const pendingReserved = await reserveEventUsage(userID, usageCache, pendingWrites);
 
   event.setID(eventID);
 
@@ -345,13 +355,30 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
   // SAFETY: Each provider serializes its metadata as a field-keyed object, and import preparation verifies its provenance.
   const providerMetadata = metaData.toJSON() as NonNullable<Parameters<typeof prepareImportedEventWrite>[3]>;
 
+  const commitProviderWithParent = originalFile?.privateWorkout || metaData.serviceName === ServiceNames.GarminAPI
+    || metaData.serviceName === ServiceNames.SuuntoApp;
+
+  let independentWrite = false;
+
+  const authorizeWrite: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']> = async (db, tx) => {
+    await writeOptions.assertWriteAuthorizationInTransaction?.(db, tx);
+
+    if (independentWrite && writeOptions.authorizeIndependentRecording !== writeOptions.assertWriteAuthorizationInTransaction)
+      await writeOptions.authorizeIndependentRecording?.(db, tx);
+  };
+
   const sourceWrite = new TrainingLoadSourceWrite(userID, event => prepareImportedEventWrite(userID, event, async (db, transaction) => {
     await assertHistoryWrite(transaction);
-    await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
-  }, providerMetadata, writeOptions.identityConflictSource, writeOptions.googleExactCopySport, true));
+    await authorizeWrite(db, transaction);
+  }, providerMetadata, writeOptions.identityConflictSource, writeOptions.googleExactCopySport, true,
+  writeOptions.authorizeIndependentRecording ? async (db, tx) => {
+    if (writeOptions.authorizeIndependentRecording !== writeOptions.assertWriteAuthorizationInTransaction)
+      await writeOptions.authorizeIndependentRecording!(db, tx);
+    independentWrite = true;
+  } : undefined, writeOptions.independentRecordingProof));
 
   const assertSourceWrite: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']> = async (db, transaction) => {
-    await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
+    await authorizeWrite(db, transaction);
     await sourceWrite.assertCurrent(db, transaction);
   };
   let created = false;
@@ -390,7 +417,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
         undefined,
         isEventDocument ? preserveImportedEventEdits : isActivityDocument ? preserveImportedActivityEdits : undefined,
         assertSourceWrite,
-        isEventDocument && originalFile?.privateWorkout ? metaData : undefined,
+        isEventDocument && commitProviderWithParent ? metaData : undefined,
         writeOptions.privateImportIdentity,
       );
       if (isEventDocument) created = wasCreated === true;
@@ -408,7 +435,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
       await assertEventWriteAuthorizationCurrent(
         userID,
         `event_original_file_upload:${path}`,
-        writeOptions.assertWriteAuthorizationInTransaction,
+        authorizeWrite,
       );
       const targetPath = getContentAddressedOriginalPath(path, data);
       if (stagingBucket) {
@@ -466,7 +493,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
       assertSourceWrite,
     );
 
-    if (!originalFile?.privateWorkout) {
+    if (!commitProviderWithParent) {
       const metaRef = admin.firestore()
         .collection('users')
         .doc(userID)
@@ -492,7 +519,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
     await assertEventWriteAuthorizationCurrent(
       userID,
       'event_original_file_promotion',
-      writeOptions.assertWriteAuthorizationInTransaction,
+      authorizeWrite,
     );
     await promoteStagedOriginalFiles();
 
@@ -503,6 +530,24 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
     };
   } catch (error) {
     await cleanupStagedOriginalFiles();
+
+    if (error instanceof IndependentProviderRecordingError && writeOptions.recoverIndependentRecording) {
+      const target = await writeOptions.recoverIndependentRecording(error);
+      // The abort occurred before bindings or source writes. IDs derived from the
+      // occupied event must never be reused for the newly selected event.
+
+      for (let index = 0; index < activities.length; index++) {
+        activities[index].setID(await generateIDFromParts([target.eventID, index.toString()]));
+      }
+
+      if (pendingReserved && pendingWrites) pendingWrites.set(userID, (pendingWrites.get(userID) ?? 1) - 1);
+
+      return setEvent(userID, target.eventID, event, metaData, originalFile, _bulkWriter, usageCache, pendingWrites, {
+        ...writeOptions, recoverIndependentRecording: undefined, assertWriteAuthorizationInTransaction: target.authorize,
+        independentRecordingProof: error,
+      });
+    }
+
     throw error;
   }
 }
@@ -596,13 +641,19 @@ export class UserNotFoundError extends Error {
 import { getUsageLimitForRole } from '../../shared/limits';
 
 export async function checkEventUsageLimit(userID: string, usageCache?: Map<string, Promise<{ role: string, limit: number, currentCount: number, gracePeriodUntil?: number }>>, pendingWrites?: Map<string, number>): Promise<void> {
+  await reserveEventUsage(userID, usageCache, pendingWrites);
+}
+
+async function reserveEventUsage(userID: string, usageCache?: Map<string, Promise<{ role: string, limit: number, currentCount: number, gracePeriodUntil?: number }>>, pendingWrites?: Map<string, number>): Promise<boolean> {
   const { role, gracePeriodUntil } = await getUserRoleAndGracePeriod(userID);
-  if (role === 'pro') return;
+
+  if (role === 'pro') return false;
 
   // Bypass limit if in active grace period
   if (isGracePeriodActive(gracePeriodUntil)) {
     logger.info(`[UsageCheck] User: ${userID}, Role: ${role}, In Active Grace Period until ${new Date(gracePeriodUntil!).toISOString()}. Bypassing limit.`);
-    return;
+
+    return false;
   }
 
   let roleData: { role: string, limit: number, currentCount: number, gracePeriodUntil?: number };
@@ -646,7 +697,11 @@ export async function checkEventUsageLimit(userID: string, usageCache?: Map<stri
   // If we passed the check, increment pending writes
   if (pendingWrites) {
     pendingWrites.set(userID, currentPending + 1);
+
+    return true;
   }
+
+  return false;
 }
 
 

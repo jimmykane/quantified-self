@@ -183,7 +183,7 @@ describe('verified provider copy completion', () => {
   });
   it('keeps unavailable source reads retryable with no private Storage error text', async () => {
     state.read.mockReturnValue({ createReadStream: () => { throw new Error('private/path/or/provider/error'); } });
-    await expect(run()).rejects.toThrow('Could not read the retained FIT for copy verification.');
+    await expect(run()).rejects.toThrow('Could not read the retained FIT for recording verification.');
     expect(state.update).not.toHaveBeenCalled();
   });
   it.each(['disconnected', 'replaced-account', 'pending-disconnect', 'wrong-owner', 'wrong-queue'])('rejects %s before reading Storage', async kind => {

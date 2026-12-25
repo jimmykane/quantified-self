@@ -1262,6 +1262,38 @@ The history coordinator accepts this committed duplicate outcome for those four 
 continue. Pending children still wait, lifecycle/authorization skips still stop their scope, and the same reason on
 non-workout queues is not accepted as a successful import. Existing history checkpoint monitoring remains covered.
 
+For Garmin and Suunto, recording independence is checked before any exact or approximate cross-provider copy
+shortcut can discard a distinct watch recording. Only a collision involving a completed single-activity event with
+one owner-scoped, generation-pinned FIT original and a single verified other-provider source can use this path.
+The incoming FIT is already downloaded. Read at most 8 MiB of the pinned original and strictly parse both files,
+with at most 100,000 samples per file. Require supported native file-owner manufacturer and product evidence,
+consistent explicit creator-index device messages, distinct manufacturers or distinct valid serials, and differences
+in measured samples at two shared instants. Secondary sensors, edited creator names, transport accounts, filenames,
+and aggregate workout totals do not establish device independence. Conflicting positive evidence remains an identity
+conflict. Missing legacy provenance, unpinned originals, summary-only or multipart sources cannot establish this proof.
+The ordinary verified-copy checks still apply where their evidence is sufficient.
+
+A confirmed distinct recording uses the existing deterministic provider-specific collision ID. If an exact reservation
+still points to the other recording's primary ID, the correction checks the owner, current credential and queue revision,
+history and deletion guards, retained parent/provenance versions, source-write state, and reservation in one transaction.
+It also verifies that the fallback target is unused and that the conflicting identity has neither a native provider link
+nor a settled duplicate alias. A verified Garmin/Suunto duplicate settles its reservation even when it shares the retained
+primary ID. Existing queue receipts of duplicate completion also prevent rerouting. New and corrected Garmin/Suunto
+reservations bind an opaque owner/provider/account hash to the existing identity key without changing the event-ID hash.
+An existing account binding cannot be reassigned to a different account. No raw device serial or sample data
+is added to the reservation or diagnostics. On correction, regenerate provisional activity IDs for the new event before
+the normal writer runs. Reuse the pinned-source proof only while its retained versions still match. Garmin/Suunto provider
+provenance commits atomically with the event parent, so another delivery cannot bind the same parent while its provider
+link is missing after source finalization. A reimport of either successfully saved native recording uses its own existing ID,
+source identities, edits and Training controls. No routine original-file download is added. Statistic grouping of independent
+recordings remains separate work in [#1038](https://github.com/jimmykane/quantified-self/issues/1038).
+
+Monitoring coverage is **unchanged**. The existing recorded-import bundle observes a committed import for each retained
+independent recording, existing `cross_provider_duplicate` committed skips for verified copies, and the existing retry or
+dead-letter outcomes for stale or insufficient proof. Backlog, dispatch, failure, heartbeat, latency and new-dead-letter
+coverage already includes Garmin and Suunto. No worker, queue, retry budget, metric label, or alert threshold is introduced.
+The Help comparison workflow, public MCP/Training planning contracts and manual-upload behavior remain applicable.
+
 Verified assignments pass only in memory from the committed reservation to Training finalization, preserving zero
 overrides, exclusions and dated policies without trusting arbitrary reused IDs. Guarded source transactions preserve
 live event edits and custom device names. Repeat manual uploads use the same preparation. An unmatchable upload

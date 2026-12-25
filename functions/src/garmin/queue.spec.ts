@@ -742,7 +742,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 undefined,
                 undefined,
                 undefined,
-                { identityConflictSource: { bytes: expect.any(ArrayBuffer), format: 'fit' } },
+                { identityConflictSource: { bytes: expect.any(ArrayBuffer), format: 'fit' }, recoverIndependentRecording: expect.any(Function), authorizeIndependentRecording: expect.any(Function) },
             );
             expect(mockResolveProviderImportEventID).toHaveBeenCalledWith({
                 coordinateCrossProviderCopies: true,
@@ -751,6 +751,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 serviceName: ServiceNames.GarminAPI,
                 providerEventID: queueItem.activityFileID,
                 providerEventIDField: 'serviceActivityFileID',
+                providerAccountID: queueItem.userID,
                 providerEventSecondaryID: queueItem.activityFileType,
                 providerEventSecondaryIDField: 'serviceActivityFileType',
             });
@@ -1459,7 +1460,10 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 mockSetEvent.mockRejectedValueOnce(error);
                 mockSkipVerifiedProviderFITCopy.mockRejectedValueOnce(new Error('Retained original unavailable'));
                 await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe('MOVED_TO_DLQ');
-                expect(mockSetEvent.mock.calls[0][8]).toEqual({ identityConflictSource: { bytes, format } });
+                const expectedOptions = { identityConflictSource: { bytes, format } };
+
+                if (format === 'fit') Object.assign(expectedOptions, { recoverIndependentRecording: expect.any(Function), authorizeIndependentRecording: expect.any(Function) });
+                expect(mockSetEvent.mock.calls[0][8]).toEqual(expectedOptions);
                 expect(mockMoveToDeadLetterQueue).toHaveBeenCalledExactlyOnceWith(queueItem, error, undefined, error.code,
                     expect.objectContaining({ fields: expect.objectContaining({ reviewReason: POSSIBLE_DUPLICATE_SUMMARY, reviewCaptureFormat: format }) }),
                     expect.any(Function));
@@ -1479,7 +1483,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe(outcome);
 
             expect(mockSkipVerifiedProviderFITCopy).toHaveBeenCalledExactlyOnceWith(
-                queueItem, firebaseUserID, 'event-id', expect.any(ArrayBuffer),
+                queueItem, firebaseUserID, 'event-id', expect.any(ArrayBuffer), expect.any(Function),
             );
             expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();
             expect(mockUpdateToProcessed).not.toHaveBeenCalled();
