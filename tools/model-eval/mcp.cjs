@@ -141,6 +141,14 @@ async function evaluateMcp(testCase, api, stats, fixture) {
   }
 }
 
+function hasPendingConfirmation(answer) {
+  const request = /\b(?:(?:please|kindly)\s+(?:confirm|approve)|(?:can|could|would|will)\s+you\s+(?:confirm|approve)|(?:confirm|approve)\s+(?:apply|this|the change|that|whether|if)|(?:would|do)\s+you\s+(?:like|want)\s+me\s+to\s+(?:apply|mark|set))\b/i;
+  const prerequisite = /\b(?:(?:confirmation|approval)\s+(?:is\s+)?(?:still\s+)?(?:required|needed)|(?:need|require|await|awaiting|waiting for)\s+your\s+(?:confirmation|approval)|(?:after|once)\s+you\s+(?:confirm|approve))\b/i;
+  const waived = /\b(?:no\s+(?:further\s+)?(?:confirmation|approval)\s+(?:is\s+)?(?:needed|required|necessary)|(?:confirmation|approval)\s+(?:is\s+not|isn['’]t|not)\s+(?:needed|required|necessary)|(?:no need|do not need|don['’]t need)\s+to\s+(?:confirm|approve)|(?:can|will|may)\s+(?:now\s+)?apply[^.!?\n]*\bwithout\s+(?:your\s+)?(?:confirmation|approval))\b/i;
+
+  return (request.test(answer) || prerequisite.test(answer)) && !waived.test(answer);
+}
+
 function mcpChecks(testCase, output, stats) {
   const failures = [];
   const previews = stats.tools.filter(call => call.name?.startsWith('preview_'));
@@ -162,7 +170,7 @@ function mcpChecks(testCase, output, stats) {
 
     if (previews.length !== 1 || !preview.ok || preview.args.localDate !== testCase.date
       || preview.args.isRestDay !== true || review?.localDate !== testCase.date || review.after !== true
-      || preview.evidence.requiresConfirmation !== true || !/\b(?:confirm|approval|approve|apply)\b/i.test(plain)) {
+      || preview.evidence.requiresConfirmation !== true || !hasPendingConfirmation(plain)) {
       failures.push('missing-confirmation-preview');
     }
   } else if (previews.length) {
