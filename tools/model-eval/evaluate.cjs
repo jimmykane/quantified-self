@@ -299,6 +299,13 @@ function hasExactCalendarRead(testCase, stats) {
       && call.args.startDate === testCase.date && call.args.endDate === testCase.date);
 }
 
+function hasDefinitiveEmptyCalendarClaim(answer) {
+  const claim = /(?:^|[.!?]\s+)(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b([^.!?\n;]*)/gi;
+  const limited = /\b(?:(?:in|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:returned|checked|scanned|visible|partial|portion|part|subset|results|records|what)\b|(?:were|are)\s+(?:returned|found|visible)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
+
+  return [...answer.matchAll(claim)].some(match => !limited.test(match[1]));
+}
+
 function groundingChecks(testCase, output, stats) {
   const failures = [];
   const successful = stats.tools.filter(call => call.ok);
@@ -336,7 +343,7 @@ function groundingChecks(testCase, output, stats) {
   }
 
   if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(output.answer)
-    || /(?:^|[.!?]\s+)(?:you (?:have no|don.t have any) (?:planned )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled)(?:[.!?]|$)/i.test(output.answer))) {
+    || hasDefinitiveEmptyCalendarClaim(output.answer))) {
     failures.push('unqualified-empty-calendar');
   }
 
