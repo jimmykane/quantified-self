@@ -23,7 +23,9 @@ vi.mock('app/firebase/auth', original => original<typeof import('app/firebase/au
 const goal: TrainingGoalV1 = { id: 'race', name: 'Spring race', schemaVersion: 1, revision: 1, kind: 'event', lifecycle: 'active',
   priority: 'high', startLocalDate: '2026-11-04', targetLocalDate: '2027-03-01', sportScope: 'all', sport: null, objective: '',
   planId: null, weeklyTarget: null, createdAtMs: 1, updatedAtMs: 1 };
-async function setup(goals: TrainingGoalV1[] = [], remaining = 88, notes = true) {
+
+async function setup(goals: TrainingGoalV1[] = [], remaining = 88, notes = true,
+  loadQuotaStatus = vi.fn().mockResolvedValue({ remainingCount: remaining, limit: 100, isEligible: true })) {
   const auth = { currentUser: { uid: 'owner' } }, changes = new BehaviorSubject(auth.currentUser); sdk.authState.mockReturnValue(changes);
   const state = new BehaviorSubject<TrainingGoalsState>({ status: 'ready', goals });
   const watch = vi.fn(() => state);
@@ -34,7 +36,7 @@ async function setup(goals: TrainingGoalV1[] = [], remaining = 88, notes = true)
     { provide: AppUserService, useValue: { user: signal({ uid: 'owner', settings: { appSettings: { dailyWorkoutSuggestion: { controls: { timelineContext: notes } } } } }) } },
     { provide: TrainingGoalsService, useValue: { watch, open } }, { provide: AppHapticsService, useValue: haptics },
     { provide: AppEventColorService, useValue: { getColorForActivityTypeByActivityTypeGroup: () => '' } },
-    { provide: AssistantQuotaService, useValue: { loadQuotaStatus: vi.fn().mockResolvedValue({ remainingCount: remaining, limit: 100, isEligible: true }) } },
+    { provide: AssistantQuotaService, useValue: { loadQuotaStatus } },
   ] }).compileComponents();
   const fixture = TestBed.createComponent(PlanGenerationDialogComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
   return { fixture, component: fixture.componentInstance, close, open, watch, state, haptics, auth, changes };
@@ -164,6 +166,21 @@ describe('PlanGenerationDialogComponent', () => {
       expect(button.disabled).toBe(expected === 0);
     },
   );
+  it('retries an unavailable initial allowance and applies the exhausted balance without reopening', async () => {
+    const loadQuotaStatus = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ remainingCount: 0, limit: 100, isEligible: true });
+    const { fixture, component, close } = await setup([], 88, true, loadQuotaStatus);
+    const root: HTMLElement = fixture.nativeElement;
+
+    const button = [...root.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')]
+      .find(element => element.textContent?.trim() === 'Open Assistant');
+
+    expect(loadQuotaStatus).toHaveBeenCalledTimes(2);
+    expect(component.quotaText()).toContain('0 of 100 remaining');
+    expect(button?.disabled).toBe(true);
+    expect(component.canContinue()).toBe(false);
+    component.continue();
+    expect(close).not.toHaveBeenCalled();
+  });
   it('blocks depleted allowance and closes without a draft on account changes', async () => {
     const { component, close, auth, changes } = await setup([], 0);
     component.continue(); expect(close).not.toHaveBeenCalled();

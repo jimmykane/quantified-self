@@ -930,8 +930,9 @@ per UTC calendar month for paid and complimentary memberships, including yearly 
 The modal's fixed action footer displays the shared Assistant allowance as remaining requests out of the limit, using
 `AssistantQuotaService` and the existing `getAssistantQuotaStatus` callable. It reads on open and refreshes after every
 generation attempt, including failed attempts and exact retries; it never decrements an optimistic local counter.
-Loading and unavailable states stay distinct from zero remaining. Per-read sequencing, owner checks and destruction
-checks discard stale/account-switched replies. The footer stays visible with a reviewed draft and wraps above the
+Loading and unavailable states stay distinct from zero remaining. Failed first reads and post-generation reads use the
+account-scoped retry scheduler, retaining any previously known allowance until an authoritative response arrives.
+Per-read sequencing, owner checks and destruction checks discard stale/account-switched replies. The footer stays visible with a reviewed draft and wraps above the
 buttons on phones. A model rest recommendation offers **Mark as rest day** as the primary action, with **Try easy session**
 as the secondary generation alternative. Cancel and the primary action stay in the fixed footer at 320 px, including
 short screens. Reading/displaying allowance does not consume it; the existing backend remains authoritative.

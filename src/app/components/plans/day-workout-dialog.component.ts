@@ -310,35 +310,36 @@ export class DayWorkoutDialogComponent {
   private initializedDestination = false;
   private sequence = 0;
   private quotaSequence = 0;
+  private readonly requestQuotaRefresh: () => void;
   private scheduleSubscription?: Subscription;
 
   constructor() {
     authState(inject(Auth)).pipe(takeUntilDestroyed()).subscribe(user => {
       if (user?.uid !== this.data.ownerUid) {
-        this.sequence++; this.savedWorkoutId.set(null); this.savedAcknowledgement.set(null); this.savedAcknowledgementRevision = null; this.ref.close();
+        this.sequence++; this.quotaSequence++; this.quota.set(null);
+        this.savedWorkoutId.set(null); this.savedAcknowledgement.set(null); this.savedAcknowledgementRevision = null; this.ref.close();
       }
     });
     inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event instanceof NavigationStart && this.savedWorkoutId()) this.ref.close();
     });
     if (this.data.mode !== 'preferences') this.loadSchedule();
-    void this.refreshQuota();
-    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(true),
+    this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(false),
       () => this.generation.isOwner(this.data.ownerUid) ? this.data.ownerUid : null);
+    void this.refreshQuota();
     this.destroyRef.onDestroy(() => { this.sequence++; this.scheduleSubscription?.unsubscribe(); this.syncSubscription?.unsubscribe(); });
   }
-  private async refreshQuota(preserveOnFailure = false): Promise<boolean> {
+  private async refreshQuota(retryOnFailure = true): Promise<boolean> {
     if (this.destroyRef.destroyed || !this.generation.isOwner(this.data.ownerUid)) return false;
     const sequence = ++this.quotaSequence;
-    this.quotaLoading.set(!preserveOnFailure || this.quota() === null);
-
-    if (!preserveOnFailure) this.quota.set(null);
     const status = await this.quotaService.loadQuotaStatus().catch(() => null);
 
     if (this.destroyRef.destroyed || sequence !== this.quotaSequence || !this.generation.isOwner(this.data.ownerUid)) return false;
 
-    if (status || !preserveOnFailure) this.quota.set(status);
+    if (status) this.quota.set(status);
     this.quotaLoading.set(false);
+
+    if (!status && retryOnFailure) this.requestQuotaRefresh();
 
     return status !== null;
   }

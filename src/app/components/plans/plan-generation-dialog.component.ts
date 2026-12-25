@@ -34,6 +34,7 @@ export class PlanGenerationDialogComponent {
   private readonly users = inject(AppUserService);
   private readonly goals = inject(TrainingGoalsService);
   private readonly quotaService = inject(AssistantQuotaService);
+  private readonly requestQuotaRefresh: () => void;
   private readonly destroyRef = inject(DestroyRef);
   readonly today = dayWorkoutLocalDate(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   readonly latestDate = dayWorkoutDateOffset(this.today, 365);
@@ -85,20 +86,25 @@ export class PlanGenerationDialogComponent {
         this.goalIds.set(this.goalOptions().slice(0, 1).map(goal => goal.id));
       }
     });
+    this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(false),
+      () => this.isCurrent() ? this.data.uid : null);
     void this.refreshQuota();
-    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(true), () => this.isCurrent() ? this.data.uid : null);
   }
-  private refreshQuota(preserveOnFailure = false): Promise<boolean> {
-    this.quotaLoading.set(!preserveOnFailure || this.quota() === null);
+  private refreshQuota(retryOnFailure = true): Promise<boolean> {
+    if (!this.isCurrent()) return Promise.resolve(false);
 
-    return this.quotaService.loadQuotaStatus().then(quota => {
+    const applyQuota = (quota: AssistantQuotaStatus | null) => {
       if (!this.isCurrent()) return false;
 
-      if (quota || !preserveOnFailure) this.quota.set(quota);
+      if (quota) this.quota.set(quota);
       this.quotaLoading.set(false);
 
+      if (!quota && retryOnFailure) this.requestQuotaRefresh();
+
       return quota !== null;
-    });
+    };
+
+    return this.quotaService.loadQuotaStatus().then(applyQuota, () => applyQuota(null));
   }
   private isCurrent(): boolean { return !this.destroyRef.destroyed && this.auth.currentUser === this.session
     && this.session?.uid === this.data.uid && this.users.user()?.uid === this.data.uid; }
