@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { projectGeminiToolInputSchema } from '../assistant/gemini-tool-schema';
 import fixtureCatalog from '../../../tools/model-eval/cases.cjs';
 import evaluator from '../../../tools/model-eval/evaluate.cjs';
 import reporter from '../../../tools/model-eval/report.cjs';
@@ -11,14 +12,14 @@ import { createMcpServer } from './server';
 const { mcpCases } = fixtureCatalog;
 const { runCase } = evaluator;
 
-type Exchange = { name: string; argumentsJson: string } | { text: string };
+type Exchange = { name: string; input: z.infer<ReturnType<typeof z.json>> } | { text: string };
 
-const call = (name: string, argumentsJson = '{}'): Exchange => ({ name, argumentsJson });
+const call = (name: string, input: z.infer<ReturnType<typeof z.json>> = {}): Exchange => ({ name, input });
 const answer = (text: string): Exchange => ({ text });
-const prepareForm = call('prepare_training_metrics', '{"metricKinds":["form_now"]}');
-const readForm = call('get_training_metric', '{"metricKind":"form_now"}');
-const readCalendar = call('query_planned_workouts_by_date', '{"startDate":"2026-11-26","endDate":"2026-11-26"}');
-const previewRest = call('preview_training_calendar_rest_day', '{"localDate":"2026-11-26","isRestDay":true}');
+const prepareForm = call('prepare_training_metrics', { metricKinds: ['form_now'] });
+const readForm = call('get_training_metric', { metricKind: 'form_now' });
+const readCalendar = call('query_planned_workouts_by_date', { startDate: '2026-11-26', endDate: '2026-11-26' });
+const previewRest = call('preview_training_calendar_rest_day', { localDate: '2026-11-26', isRestDay: true });
 
 function findCase(id: string) {
   const testCase = mcpCases.find(entry => entry.id === id);
@@ -36,6 +37,7 @@ function offlineConsumer(exchanges: Exchange[]) {
     MCP_TRAINING_METRIC_SCHEMA_VERSION,
     createMcpServer,
     mcpZod: z,
+    projectGeminiToolInputSchema,
     createMcpTransportPair: () => InMemoryTransport.createLinkedPair(),
     createMcpClient: () => {
       const client = new Client({ name: 'external-evaluation-test', version: '1.0.0' });
@@ -51,10 +53,19 @@ function offlineConsumer(exchanges: Exchange[]) {
     mcpSkill: 'Synthetic focused skill marker.',
     assistantGenkit: {
       dynamicTool: (definition: { name: string }) => definition,
-      generate: async (options: { system: string; messages: object[] }) => {
+      generate: async (options: { system: string; messages: object[]; tools: { name: string; inputJsonSchema: { type: string } }[] }) => {
         expect(options.system).toContain('Synthetic focused skill marker.');
         expect(options.system).toContain('Advertised tools:');
         expect(options.system).not.toContain('Changes are prepare-only:');
+        expect(options.tools.length).toBeGreaterThan(0);
+        expect(options.tools.every(tool => tool.inputJsonSchema.type === 'object')).toBe(true);
+        expect(options.tools.map(tool => tool.name)).not.toContain('call_mcp_tool');
+        const previous = exchanges[rounds - 1];
+
+        if (previous && 'name' in previous) {
+          expect(options.messages.at(-1)).toMatchObject({ role: 'tool', content: [{ toolResponse: { name: previous.name, ref: String(rounds) } }] });
+        }
+
         const exchange = exchanges[rounds++];
 
         if (!exchange) throw new Error('Unexpected generation.');
@@ -63,7 +74,7 @@ function offlineConsumer(exchanges: Exchange[]) {
 
         if ('text' in exchange) return { text: exchange.text, usage, toolRequests: [], messages: options.messages };
 
-        const request = { toolRequest: { name: 'call_mcp_tool', ref: String(rounds), input: exchange } };
+        const request = { toolRequest: { name: exchange.name, ref: String(rounds), input: exchange.input } };
 
         return { usage, toolRequests: [request], messages: [...options.messages, { role: 'model', content: [request] }] };
       },
@@ -114,8 +125,8 @@ describe('external MCP behavioral evaluation', () => {
 
   it('rejects the historical Form routing failure for a current Form question', async () => {
     const consumer = offlineConsumer([
-      call('prepare_training_metrics', '{"metricKinds":["form"]}'),
-      call('get_training_metric', '{"metricKind":"form"}'),
+      call('prepare_training_metrics', { metricKinds: ['form'] }),
+      call('get_training_metric', { metricKind: 'form' }),
     ]);
 
     const result = await runCase(findCase('mcp-exact-form'), consumer.api);
@@ -296,6 +307,14 @@ describe('external MCP behavioral evaluation', () => {
     expect(result.failures).toContain('mcp-tool-call-failed');
     expect(consumer.closed()).toBe(1);
   }, 30_000);
+
+  it('rejects non-object arguments to an advertised tool before dispatch', async () => {
+    const consumer = offlineConsumer([{ name: 'get_training_metric', input: 'form_now' }]);
+    const result = await runCase(findCase('mcp-exact-form'), consumer.api);
+
+    expect(result).toMatchObject({ verdict: 'fail', output: null, tools: [{ name: 'get_training_metric', ok: false, args: null, rejected: true }] });
+    expect(consumer.closed()).toBe(1);
+  });
 
   it('bounds model continuations even when a client keeps calling a valid tool', async () => {
     const consumer = offlineConsumer(Array.from({ length: 10 }, () => prepareForm));

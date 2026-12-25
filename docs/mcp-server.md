@@ -3103,9 +3103,10 @@ account cleanup before enabling clients.
 The [development evaluation runner](../tools/model-eval/cli.cjs) includes a separate external MCP client suite.
 The initial nine Training cases reuse the Assistant's synthetic metric and Calendar fixtures. The model receives the
 selected revision's public MCP instructions, scoped tool catalog and bundled Training skill, then selects tools through
-an in-memory MCP connection to that revision's server. The broker executes only supported synthetic reads and the
-non-persisting rest-day preview. It records and rejects attempts to call actual mutation tools. The independent Gemini
-consumer uses the existing development evaluation provider; this exercises model-driven MCP tool use and answers,
+an in-memory MCP connection to that revision's server. Each advertised tool is exposed as a native Gemini function
+using the existing schema projection. The original MCP input contract still validates tool calls. The broker executes
+only supported synthetic reads and the non-persisting rest-day preview. It records and rejects attempts to call actual
+mutation tools. The independent Gemini consumer uses the existing development evaluation provider; this exercises model-driven MCP tool use and answers,
 but does not establish behavior in the live ChatGPT app or the host's approval UI.
 
 For changes to public tools, metadata, scope-dependent availability, server guidance or bundled skills, assess the
