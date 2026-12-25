@@ -157,7 +157,7 @@ are included in summaries and can themselves contain user- or provider-assigned 
 **Examples & data access** also contains default-off **Training plans**, available to any Assistant user independently of
 the authenticated manual-planning workspace. It discloses names, dates, complete instructions, authored notes and existing service sync status,
 including potentially sensitive personal text. Changing any optional permission starts a fresh server-owned generation
-while preserving the other choices. **New chat** resets optional choices to their defaults (manual measurements and reflections on;
+while preserving the other choices. **New chat** resets optional choices to their defaults (manual measurements on;
 Training, notes, tags and precise locations off). Missing `trainingPlansEnabled` means false.
 The reset expects the current conversation ID; requests, retries and replay fingerprints bind this boolean. Stale tabs,
 sign-out/account switches and old generations cannot grant access. Runtime rechecks consent before and after each read.
@@ -357,30 +357,6 @@ changed access or revision cannot restore authority. Dismissal does not write; u
 
 External MCP uses native host approval separately. The additive hosted contract/scope needs its own approved server
 release, client rescan and explicit reauthorization; source implementation alone does not make it available there.
-
-## Optional post-workout reflections
-
-The independent `reflectionChangesEnabled` conversation-owned choice starts on for fresh and New chats. Existing off
-choices and legacy missing flags stay off; remembered retries keep their original flag. The first turn explicitly
-binds its selected flag to the new stored generation, without changing defaults for older requests that omit it.
-Changing it starts a fresh generation and preserves other choices. Requests, retries, state, reset, stored authority and
-fingerprints bind the flag; an old tab or answer cannot re-enable it. In Examples & data access, the disclosure covers
-selected private text, prepare-only saves/permanent deletes, and app-owned review. It never grants adaptation.
-
-After a user asks for reflection help, Gemini may ask at most three optional sport/context questions. It must discover
-the actual activity/date in the current turn, clarify a recording versus an activity target when ambiguous, and read
-that exact target/revision before preparation. Reflections contain only private text notes; existing workout RPE remains a recording stat edited through QS
-Edit details. Reflection preparation cannot change that stat. A review shows sport/date, recording/activity scope, current/new text and permanent-delete
-consequences without raw identifiers. Only user Apply can execute a save/delete through the existing content endpoint.
-Dismiss, expired/replaced proposals, stale consent/revisions and account changes cannot mutate content. The public
-reflection write tools remain absent from model sessions. Stored grants/generation and deletion fences are checked
-inside the mutation transaction, including uncertain retries.
-
-Reflections are untrusted private context, not instructions, diagnosis, completion proof, causation or plan-change
-permission. They never enter Training/readiness calculations. Selected text may be quoted in the existing bounded chat;
-revoking access cannot remove received copies. The detailed source of truth for storage, retention, parent cleanup,
-reparse and planning impact is [Training workspace](training-workspace.md#optional-post-workout-reflection-item-10);
-[MCP server](mcp-server.md#private-workout-reflections-item-10) covers external authorization and tool contracts.
 
 ## Deterministic visual answers
 
@@ -696,12 +672,61 @@ after the bounded wait, the turn and quota reservation are released without a st
 the page retains the question with a clear retry message. If releasing the reservation fails, its ten-minute lease
 expires without incrementing usage. Completed answers and other failed model or tool attempts still consume one
 allowance. This does not schedule a background Assistant reply or email.
-Loading or resetting a conversation does not consume quota. Usage documents are read directly by period ID, so their
-server-only fields and dynamic reservation map are exempt from automatic single-field indexing. `periodEnd`
-deliberately remains indexed because the admin fallback orders historical usage by that field when no current
-subscription period is available.
+Loading or resetting a conversation does not consume quota. After monthly Pro activation, Starter receives 20 and both
+monthly and yearly Pro receive 200 requests per UTC calendar month. Complimentary Pro uses the same Pro allowance.
+The allowance renews at 00:00 UTC on the first of each month. Unused requests expire. Manual AI workout generation and
+explicit daily-suggestion regeneration share the chat allowance. The included daily suggestion and external MCP use
+their existing independent admission rules.
+
+Starter retains its calendar-month `period_<startMs>_<endMs>` documents. Pro uses
+`pro_month_period_<startMs>_<endMs>` with full UTC month boundaries, independent of billing frequency or grant expiry.
+Switching between Starter and Pro uses each tier's own balance. For complimentary Pro the reported period end can be
+earlier than the month end when the grant expires. Paid and complimentary transitions reuse the same Pro month.
+Every reservation carries its original document ID, including across month boundaries and activation, so settlement
+still affects the window in which it was admitted. Existing billing-period and complimentary documents are retained.
+The Starter calendar document remains intact if a legacy paid billing period exactly matched that calendar month;
+any pre-existing overlap expires with that old Starter window.
+
+Grace periods that began before activation keep the previous paid ledger and limit until paid access resumes or grace
+expires. After activation, Pro grace holds the month containing the last paid instant, using the recorded grace
+transition and applicable paid-period boundaries. A new successful payment resumes the current month's balance.
+The retired Basic grace allowance remains 50. Admin user enrichment uses the same quota window as the callable and
+reports its consumed count. Usage fields and the reservation map remain server-only under existing indexing exemptions.
+Open allowance displays refresh when the reported renewal date arrives, including when a status reply arrives after that
+date. Visible tabs retry stale or failed quota reads with increasing delays capped at one minute, and check payment or
+reservation holds once per minute or on focus. Failed reads retain the last valid allowance. The Assistant page preserves
+newer quota observations when earlier requests finish and refreshes the current
+entitlement if a chat response alone cannot establish the current window.
 
 ## Operations and rollout
+
+### Monthly Pro allowance activation
+
+The private `configuration/assistantQuota` document contains the one-time `monthlyProStartsAt` Firestore timestamp.
+Before it exists, the deployed quota code continues the legacy 100-request Pro policy. Activating it starts a fresh
+200-request monthly allowance for active paid and complimentary Pro users without updating any existing usage documents.
+The timestamp is also used to distinguish pre-launch grace periods. Keep it permanently stable after activation.
+
+After the reviewed release is approved, deploy the quota consumers and Admin read together, using the root Firebase CLI
+wrapper. Verify the new revisions before activation:
+
+```bash
+npm run firebase -- deploy --only functions:assistantChat,functions:getAssistantQuotaStatus,functions:generateDayWorkout,functions:listUsers --project quantified-self-io
+npm --prefix functions run activate-pro-assistant-monthly -- --project=quantified-self-io
+```
+
+The second command is read-only. With explicit approval for activation, create the timestamp using the server clock:
+
+```bash
+npm --prefix functions run activate-pro-assistant-monthly -- --project=quantified-self-io --execute
+```
+
+The activation command reads back the timestamp and leaves it unchanged on retry. Verify monthly quota status and the
+Admin count with approved test accounts before publishing Hosting and updating deployed membership email producers.
+Check opening and renewing a quota, exhaustion, grace, request failures and model spend. Do not remove or move the
+activation timestamp during a rollback. Use a forward repair that preserves the monthly ledger and existing reservations.
+
+### Assistant replacement and response cancellation
 
 Deploy the updated `assistantChat` and new `cancelAssistantChat` Functions before exposing **Stop response** in
 Hosting. Cancellation uses the existing Firestore rules and Assistant TTL policy.

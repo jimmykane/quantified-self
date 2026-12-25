@@ -1,5 +1,4 @@
-import { complimentaryProExpiry, roleWithComplimentaryPro } from '../../shared/complimentary-pro';
-import { readComplimentaryProStatus } from './stripe/complimentary-pro';
+import { getUserRoleAndGracePeriodFromClaims, isGracePeriodActive } from './shared/user-entitlement';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { ALLOWED_CORS_ORIGINS } from './shared/callable-policy';
 import { assertHistoryWrite, currentHistoryExecution } from './connection-history/context';
@@ -348,8 +347,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
   const sourceWrite = new TrainingLoadSourceWrite(userID, event => prepareImportedEventWrite(userID, event, async (db, transaction) => {
     await assertHistoryWrite(transaction);
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
-  }, providerMetadata, writeOptions.identityConflictSource,
-  ...(writeOptions.googleExactCopySport === undefined ? [] : [writeOptions.googleExactCopySport])));
+  }, providerMetadata, writeOptions.identityConflictSource, writeOptions.googleExactCopySport, true));
 
   const assertSourceWrite: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']> = async (db, transaction) => {
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
@@ -544,13 +542,8 @@ export async function createFirebaseAccount(serviceUserID: string) {
 export async function getUserRoleAndGracePeriod(userID: string): Promise<{ role: string, gracePeriodUntil?: number, complimentaryProUntil?: number }> {
   try {
     const userRecord = await admin.auth().getUser(userID);
-    const role = (userRecord.customClaims?.['stripeRole'] as string) || 'free';
-    const gracePeriodUntil = userRecord.customClaims?.['gracePeriodUntil'] as number;
-    const status = role === 'pro' ? undefined : await readComplimentaryProStatus(admin.firestore(), userID);
-    const now = Date.now();
-    const complimentaryProUntil = complimentaryProExpiry(status?.complimentaryProUntil);
-    return { role: roleWithComplimentaryPro(role, status, now), gracePeriodUntil,
-      ...(complimentaryProUntil !== undefined && complimentaryProUntil > now ? { complimentaryProUntil } : {}) };
+
+    return await getUserRoleAndGracePeriodFromClaims(userID, userRecord.customClaims, admin.firestore());
   } catch (e: any) {
     if (e.code === 'auth/user-not-found') {
       throw new UserNotFoundError(`User ${userID} not found in Auth`);
@@ -565,13 +558,7 @@ export async function getUserRoleAndGracePeriod(userID: string): Promise<{ role:
   }
 }
 
-/**
- * Checks if the grace period is still active.
- */
-export function isGracePeriodActive(gracePeriodUntil?: number): boolean {
-  return !!gracePeriodUntil && gracePeriodUntil > Date.now();
-}
-
+export { isGracePeriodActive } from './shared/user-entitlement';
 
 export class UsageLimitExceededError extends Error {
   constructor(message: string) {

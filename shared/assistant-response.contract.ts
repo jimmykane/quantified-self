@@ -1,7 +1,6 @@
 import { parseTrainingGoalReview } from './training-goal-review';
 import { isTrainingThresholdReview } from './training-thresholds';
 import { parseTrainingCalendarRestDayReview } from './training-rest-days';
-import { validateReflectionFields } from './workout-reflection';
 import { isAssistantWorkoutReviews } from './assistant-workout-review';
 import { parseTrainingPlanPhaseReviewV1, parseTrainingPlanRestDayReview } from './training-plans';
 import {
@@ -222,10 +221,10 @@ function hasTimelineNoteFields(value: Record<string, unknown>): boolean {
 
 export function isAssistantContentProposal(value: unknown, requireContentReview = true): value is AssistantContentProposalPreview {
   if (!isRecord(value)
-    || !hasOnlyKeys(value, ['proposalRef', 'kind', 'expiresAtMs', 'summary', 'requiresConfirmation', 'arguments', 'measurementReview', 'reflectionReview', 'thresholdReview'])
+    || !hasOnlyKeys(value, ['proposalRef', 'kind', 'expiresAtMs', 'summary', 'requiresConfirmation', 'arguments', 'measurementReview', 'thresholdReview'])
     || !isBoundedString(value.proposalRef, 1, 120)
     || !['update_event_tags', 'create_timeline_note', 'update_timeline_note', 'delete_timeline_note',
-      'create_manual_measurement', 'update_manual_measurement', 'delete_manual_measurement', 'save_workout_reflection', 'delete_workout_reflection', 'apply_training_threshold_change']
+      'create_manual_measurement', 'update_manual_measurement', 'delete_manual_measurement', 'apply_training_threshold_change']
       .includes(`${value.kind}`)
     || !Number.isSafeInteger(value.expiresAtMs) || Number(value.expiresAtMs) < 0
     || !isBoundedString(value.summary, 1, 500)
@@ -234,10 +233,10 @@ export function isAssistantContentProposal(value: unknown, requireContentReview 
   const args = value.arguments;
   if (value.kind === 'apply_training_threshold_change') return hasOnlyKeys(args, ['proposalRef'])
     && isBoundedString(args.proposalRef, 1, 2048) && isTrainingThresholdReview(value.thresholdReview)
-    && value.measurementReview === undefined && value.reflectionReview === undefined && getUtf8ByteLength(value) <= 8 * 1024;
+    && value.measurementReview === undefined && getUtf8ByteLength(value) <= 8 * 1024;
+
   if (value.thresholdReview !== undefined) return false;
   if (String(value.kind).endsWith('_manual_measurement')) {
-    if (value.reflectionReview !== undefined) return false;
     if (requireContentReview && value.measurementReview === undefined) return false;
     const create = value.kind === 'create_manual_measurement';
     const remove = value.kind === 'delete_manual_measurement';
@@ -265,32 +264,7 @@ export function isAssistantContentProposal(value: unknown, requireContentReview 
     }
     return getUtf8ByteLength(value) <= 8 * 1024;
   }
-  if (value.kind === 'save_workout_reflection' || value.kind === 'delete_workout_reflection') {
-    if (value.measurementReview !== undefined || !isBoundedString(args.activityRef, 1, 512)
-      || !['recording', 'activity'].includes(String(args.target)) || !Number.isSafeInteger(args.expectedRevision)
-      || Number(args.expectedRevision) < 0 || Number(args.expectedRevision) >= Number.MAX_SAFE_INTEGER - 1
-      || !isUuid(args.mutationId)) return false;
-    const deleting = value.kind === 'delete_workout_reflection';
-    if (!hasOnlyKeys(args, ['activityRef', 'target', 'expectedRevision', 'mutationId', ...(deleting ? [] : ['note'])])
-      || (deleting && Number(args.expectedRevision) < 1)) return false;
-    try {
-      if (!deleting) {
-        const fields = validateReflectionFields({ note: args.note as string | null });
-        if (fields.note === null) return false;
-      }
-      if (requireContentReview && value.reflectionReview === undefined) return false;
-      if (value.reflectionReview !== undefined) {
-        if (!isRecord(value.reflectionReview) || !hasOnlyKeys(value.reflectionReview, ['before'])) return false;
-        const before = value.reflectionReview.before;
-        if (before !== null) {
-          if (!isRecord(before) || !hasOnlyKeys(before, ['note'])) return false;
-          validateReflectionFields({ note: before.note as string | null });
-        } else if (deleting) return false;
-      }
-      return getUtf8ByteLength(value) <= 24 * 1024;
-    } catch { return false; }
-  }
-  if (value.reflectionReview !== undefined) return false;
+
   if (value.measurementReview !== undefined) return false;
   if (value.kind === 'update_event_tags') {
     return hasOnlyKeys(args, ['activityRef', 'expectedTags', 'tags'])
@@ -574,7 +548,10 @@ export function validateAssistantChatResponse(
   if (value.timelineNoteChangesEnabled !== undefined && typeof value.timelineNoteChangesEnabled !== 'boolean') {
     return { ok: false, reason: 'invalid_timeline_note_changes_access' };
   }
+
+  // During a rolling upgrade the previous server may still send the retired flag.
   if (value.reflectionChangesEnabled !== undefined && typeof value.reflectionChangesEnabled !== 'boolean') return { ok: false, reason: 'invalid_reflection_access' };
+
   if (value.trainingThresholdsEnabled !== undefined && typeof value.trainingThresholdsEnabled !== 'boolean') return { ok: false, reason: 'invalid_threshold_access' };
   if (value.measurementChangesEnabled !== undefined && typeof value.measurementChangesEnabled !== 'boolean') {
     return { ok: false, reason: 'invalid_measurement_changes_setting' };

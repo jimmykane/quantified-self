@@ -1,7 +1,6 @@
 import { PlanGenerationService } from '../../services/plan-generation.service';
 import type { PlanAssistantRequest } from '@shared/training-plan-generation';
 import { TrainingGoalDetailsComponent } from '../training-goals/training-goal-details.component';
-import { assistantReflectionReviewDetails } from '../../helpers/assistant-reflection-review.helper';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -40,7 +39,7 @@ import {
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { ASSISTANT_CREATE_PLAN_PROMPT } from '@shared/assistant.prompts';
 import { MaterialModule } from '../../modules/material.module';
-import { AssistantQuotaService } from '../../services/assistant-quota.service';
+import { AssistantQuotaService, hasSameAssistantQuotaWindow, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
 import { assistantMeasurementReviewDetails } from '../../helpers/assistant-measurement-review.helper';
@@ -95,8 +94,6 @@ interface AssistantContentProposalReview {
 }
 
 function contentProposalTitle(kind: AssistantContentProposalKind): string {
-  if (kind === 'save_workout_reflection') return 'Review workout reflection';
-  if (kind === 'delete_workout_reflection') return 'Review permanent reflection deletion';
   if (kind === 'create_manual_measurement') return 'Review new manual measurement';
   if (kind === 'update_manual_measurement') return 'Review manual measurement changes';
   if (kind === 'delete_manual_measurement') return 'Review permanent measurement deletion';
@@ -203,6 +200,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private readonly pendingRequestId = signal<string | null>(null);
   private readonly pendingStopRequest = signal<RememberedAssistantRequestId | null>(null);
   private sendAttempt = 0;
+  private quotaSequence = 0;
+  private appliedQuotaSequence = 0;
+  private readonly requestQuotaRefresh: () => void;
   private lastStoppedRequestId: string | null = null;
   private stopQuotaRefresh = 0;
   private stopQuotaTimer?: ReturnType<typeof setTimeout>;
@@ -215,7 +215,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private destroyed = false;
 
   readonly maxMessageChars = ASSISTANT_MAX_MESSAGE_CHARS;
-  readonly composerPlaceholder = 'Ask about your training or create a plan…';
+  readonly composerPlaceholder = 'How can I help today?';
   readonly promptControl = new FormControl('', {
     nonNullable: true,
     validators: [
@@ -234,7 +234,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   readonly timelineNoteChangesEnabled = signal(false);
   readonly measurementChangesEnabled = signal(true);
   readonly trainingThresholdsEnabled = signal(false);
-  readonly reflectionChangesEnabled = signal(true);
   readonly trainingPlansEnabled = signal(false);
   readonly trainingPlanChangesEnabled = signal(false);
   readonly trainingDeliveryEnabled = signal(false);
@@ -261,7 +260,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       title: contentProposalTitle(proposal.kind),
       details: proposal.kind.endsWith('_manual_measurement')
         ? assistantMeasurementReviewDetails(proposal, this.userSettings.unitSettings())
-        : proposal.kind.endsWith('_workout_reflection') ? assistantReflectionReviewDetails(proposal)
         : contentProposalDetails(proposal),
     };
   });
@@ -280,7 +278,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     const labels = [
       ...(this.measurementChangesEnabled() ? ['Manual measurements'] : []),
       ...(this.trainingThresholdsEnabled() ? ['Training thresholds'] : []),
-      ...(this.reflectionChangesEnabled() ? ['Private workout reflections'] : []),
       ...(this.activityTagChangesEnabled() ? ['Tag changes'] : []),
       ...(this.timelineNotesEnabled()
         ? [this.timelineNoteChangesEnabled() ? 'Notes read/change' : 'Notes read']
@@ -338,6 +335,49 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     return `${status.remainingCount} of ${status.limit} remaining`;
   });
 
+  constructor() {
+    this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshCurrentQuota(),
+      () => this.auth.currentUser?.uid === this.viewOwnerUid ? this.viewOwnerUid : null);
+  }
+
+  private applyQuota(sequence: number, status: AssistantQuotaStatus | null): boolean {
+    if (sequence < this.appliedQuotaSequence) return false;
+    this.appliedQuotaSequence = sequence;
+    this.quota.set(status);
+
+    return true;
+  }
+
+  private applyQuotaRead(sequence: number, status: AssistantQuotaStatus | null, retryOnFailure = true): number | null {
+    if (sequence < this.appliedQuotaSequence) return null;
+
+    if (status === null) {
+      // A failed read cannot invalidate the last known allowance. Let the
+      // shared watcher coalesce retries and apply its backoff on failure.
+      if (retryOnFailure) this.requestQuotaRefresh();
+
+      return null;
+    }
+
+    return this.applyQuota(sequence, status) ? sequence : null;
+  }
+
+  private async refreshQuota(current: () => boolean, retryOnFailure = true): Promise<number | null> {
+    const sequence = ++this.quotaSequence;
+    const status = await this.quotaService.loadQuotaStatus().catch(() => null);
+
+    return current() ? this.applyQuotaRead(sequence, status, retryOnFailure) : null;
+  }
+
+  private async refreshCurrentQuota(): Promise<boolean> {
+    const uid = this.viewOwnerUid;
+
+    if (!uid || !this.canApplyAccountResult(uid)) return false;
+    const applied = await this.refreshQuota(() => this.canApplyAccountResult(uid), false);
+
+    return applied !== null;
+  }
+
   async ngOnInit(): Promise<void> {
     await this.loadConversation();
   }
@@ -360,6 +400,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     let requestToStop: RememberedAssistantRequestId | null = null;
     const rememberedStop = rememberedRequest && 'cancelRequestedAtMs' in rememberedRequest
       && rememberedRequest.cancelRequestedAtMs !== undefined ? rememberedRequest : null;
+
+    const quotaSequence = ++this.quotaSequence;
+
     const [conversationResult, quotaResult] = await Promise.allSettled([
       this.assistantService.getConversationState(),
       this.quotaService.loadQuotaStatus(),
@@ -381,8 +424,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.timelineNoteChangesEnabled.set(state.timelineNoteChangesEnabled === true);
       this.measurementChangesEnabled.set(state.conversation ? state.measurementChangesEnabled === true
         : rememberedRequest ? 'measurementChangesEnabled' in rememberedRequest && rememberedRequest.measurementChangesEnabled === true : true);
-      this.reflectionChangesEnabled.set(state.conversation ? state.reflectionChangesEnabled === true
-        : rememberedRequest ? 'reflectionChangesEnabled' in rememberedRequest && rememberedRequest.reflectionChangesEnabled === true : true);
       this.trainingPlansEnabled.set(state.trainingPlansEnabled === true);
       this.trainingPlanChangesEnabled.set(state.trainingPlanChangesEnabled === true);
       this.trainingDeliveryEnabled.set(state.trainingDeliveryEnabled === true);
@@ -446,9 +487,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         this.assistantService.getErrorMessage(conversationResult.reason),
       );
     }
-    if (quotaResult.status === 'fulfilled') {
-      this.quota.set(quotaResult.value);
-    }
+
+    this.applyQuotaRead(quotaSequence, quotaResult.status === 'fulfilled' ? quotaResult.value : null);
     this.loadingConversation.set(false);
     if (!this.planRequest() && !this.conversationLoadError()) {
       this.planRequest.set(this.planGeneration.take(initializingUid));
@@ -486,7 +526,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (!request || this.planRequestBusy() || !this.canApplyAccountResult(session?.uid ?? null)) return;
     if (this.auth.currentUser !== session) { this.planRequest.set(null); return; }
     const replaced = await this.replaceConversation('coordinate_free', false, request.timelineNotesEnabled,
-      true, true, false, false, false, false, false, false);
+      true, true, false, false, false, false, false);
+
     if (replaced && !this.destroyed && this.auth.currentUser === session && this.planRequest() === request) {
       this.useStarterPrompt(request.prompt);
       this.planRequest.set(null);
@@ -524,7 +565,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         timelineNoteChangesEnabled: this.timelineNoteChangesEnabled(),
         measurementChangesEnabled: this.measurementChangesEnabled(),
         trainingThresholdsEnabled: this.trainingThresholdsEnabled(),
-        reflectionChangesEnabled: this.reflectionChangesEnabled(),
         trainingPlansEnabled: this.trainingPlansEnabled(), trainingPlanChangesEnabled: this.trainingPlanChangesEnabled(),
         trainingDeliveryEnabled: this.trainingDeliveryEnabled() },
     })
@@ -564,14 +604,10 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           void this.replaceConversation(this.locationAccess(), true, result.enabled || this.timelineNotesEnabled(),
             this.trainingPlansEnabled(), this.trainingPlanChangesEnabled(), this.trainingDeliveryEnabled(),
             this.activityTagChangesEnabled(), result.enabled);
-        } else if (result?.kind === 'reflection_changes' && result.enabled !== this.reflectionChangesEnabled()) {
-          void this.replaceConversation(this.locationAccess(), true, this.timelineNotesEnabled(),
-            this.trainingPlansEnabled(), this.trainingPlanChangesEnabled(), this.trainingDeliveryEnabled(),
-            this.activityTagChangesEnabled(), this.timelineNoteChangesEnabled(), this.measurementChangesEnabled(), result.enabled);
         } else if (result?.kind === 'training_thresholds') {
           void this.replaceConversation(this.locationAccess(), true, this.timelineNotesEnabled(),
             this.trainingPlansEnabled(), this.trainingPlanChangesEnabled(), this.trainingDeliveryEnabled(),
-            this.activityTagChangesEnabled(), this.timelineNoteChangesEnabled(), this.measurementChangesEnabled(), this.reflectionChangesEnabled(), result.enabled);
+            this.activityTagChangesEnabled(), this.timelineNoteChangesEnabled(), this.measurementChangesEnabled(), result.enabled);
         } else if (result?.kind === 'measurement_changes') {
           void this.replaceConversation(this.locationAccess(), true, this.timelineNotesEnabled(),
             this.trainingPlansEnabled(), this.trainingPlanChangesEnabled(), this.trainingDeliveryEnabled(),
@@ -638,6 +674,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     const currentUid = this.viewOwnerUid ?? '';
     if (!this.canApplyAccountResult(currentUid)) return;
     const sendAttempt = ++this.sendAttempt;
+    const quotaSequence = ++this.quotaSequence;
     const current = () => this.sendAttempt === sendAttempt && this.canApplyAccountResult(currentUid);
     this.cancelStopQuotaRefresh();
     this.lastStoppedRequestId = null;
@@ -655,7 +692,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       && (retryRequest.timelineNoteChangesEnabled === true) === this.timelineNoteChangesEnabled()
       && (retryRequest.measurementChangesEnabled === true) === this.measurementChangesEnabled()
       && (retryRequest.trainingThresholdsEnabled === true) === this.trainingThresholdsEnabled()
-      && (retryRequest.reflectionChangesEnabled === true) === this.reflectionChangesEnabled()
       && (retryRequest.trainingPlansEnabled === true) === this.trainingPlansEnabled()
       && (retryRequest.trainingPlanChangesEnabled === true) === this.trainingPlanChangesEnabled()
       && (retryRequest.trainingDeliveryEnabled === true) === this.trainingDeliveryEnabled()
@@ -678,7 +714,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         ...(this.timelineNoteChangesEnabled() ? { timelineNoteChangesEnabled: true } : {}),
         ...(this.measurementChangesEnabled() ? { measurementChangesEnabled: true } : {}),
         ...(this.trainingThresholdsEnabled() ? { trainingThresholdsEnabled: true } : {}),
-        ...(this.reflectionChangesEnabled() ? { reflectionChangesEnabled: true } : {}),
         ...(this.trainingPlansEnabled() ? { trainingPlansEnabled: true } : {}),
         ...(this.trainingPlanChangesEnabled() ? { trainingPlanChangesEnabled: true } : {}),
         ...(this.trainingDeliveryEnabled() ? { trainingDeliveryEnabled: true } : {}),
@@ -711,7 +746,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         ...(request.timelineNoteChangesEnabled ? { timelineNoteChangesEnabled: true } : {}),
         ...(request.measurementChangesEnabled ? { measurementChangesEnabled: true } : {}),
         ...(request.trainingThresholdsEnabled ? { trainingThresholdsEnabled: true } : {}),
-        ...(request.reflectionChangesEnabled ? { reflectionChangesEnabled: true } : {}),
         ...(request.trainingPlansEnabled ? { trainingPlansEnabled: true } : {}),
         ...(request.trainingPlanChangesEnabled ? { trainingPlanChangesEnabled: true } : {}),
         ...(request.trainingDeliveryEnabled ? { trainingDeliveryEnabled: true } : {}),
@@ -723,7 +757,15 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.conversation.set(response.conversation);
       this.pendingTrainingProposal.set(response.pendingTrainingProposal ?? null);
       this.pendingContentProposal.set(response.pendingContentProposal ?? null);
-      this.quota.set(response.quota);
+
+      // A chat settles the allowance it reserved. Only a current read can
+      // reconcile a response from a different entitlement or renewal window.
+      const currentQuota = this.quota();
+
+      const differentWindow = currentQuota !== null && !hasSameAssistantQuotaWindow(response.quota, currentQuota);
+
+      if (differentWindow || !this.applyQuota(quotaSequence, response.quota)) this.requestQuotaRefresh();
+
       if (response.pendingRequestId === request.requestId) {
         this.errorMessage.set(null);
         this.startPendingResponseRecovery(request.requestId);
@@ -753,8 +795,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         this.timelineNoteChangesEnabled.set(refreshedState.timelineNoteChangesEnabled === true);
         this.trainingThresholdsEnabled.set(refreshedState.trainingThresholdsEnabled === true);
         this.measurementChangesEnabled.set(refreshedState.conversation ? refreshedState.measurementChangesEnabled === true : true);
-        this.reflectionChangesEnabled.set(refreshedState.conversation ? refreshedState.reflectionChangesEnabled === true
-          : request.reflectionChangesEnabled === true);
         this.trainingPlansEnabled.set(refreshedState.trainingPlansEnabled === true);
         this.trainingPlanChangesEnabled.set(refreshedState.trainingPlanChangesEnabled === true);
         this.trainingDeliveryEnabled.set(refreshedState.trainingDeliveryEnabled === true);
@@ -807,15 +847,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         }
         this.hapticsService.error();
       }
-      try {
-        const quota = await this.quotaService.loadQuotaStatus();
-        if (!current()) return;
-        this.quota.set(quota);
-      } catch {
-        if (!current()) return;
-        // Do not present a potentially stale allowance after a failed attempt.
-        this.quota.set(null);
-      }
+
+      await this.refreshQuota(current);
     } finally {
       if (current() && this.pendingRequestId() !== request.requestId) {
         this.pendingUserMessage.set(null);
@@ -898,14 +931,17 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.cancelStopQuotaRefresh();
     const refresh = this.stopQuotaRefresh;
     const sendAttempt = this.sendAttempt;
-    const quota = await this.quotaService.loadQuotaStatus();
-    if (refresh !== this.stopQuotaRefresh || sendAttempt !== this.sendAttempt || !this.canApplyAccountResult(uid)) return;
-    this.quota.set(quota);
+    const current = () => refresh === this.stopQuotaRefresh && sendAttempt === this.sendAttempt && this.canApplyAccountResult(uid);
+
+    const sequence = await this.refreshQuota(current);
+
+    if (sequence === null || sequence !== this.appliedQuotaSequence || !current()) return;
+    const quota = this.quota();
+
     if (quota?.isEligible && quota.remainingCount === 0 && quota.activeRequestCount > 0) {
-      if (Date.now() >= deadline) {
-        this.quota.set(null);
-        return;
-      }
+      // After the bounded Stop poll, the shared watcher continues checking
+      // the outstanding reservation while keeping the known allowance visible.
+      if (Date.now() >= deadline) return;
       this.stopQuotaTimer = setTimeout(() => {
         void this.refreshQuotaAfterStop(uid, deadline);
       }, ASSISTANT_PENDING_MAX_POLL_INTERVAL_MS);
@@ -941,7 +977,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   }
 
   async resetConversation(): Promise<void> {
-    await this.replaceConversation('coordinate_free', false, false, false, false, false, false, false, true, true, false);
+    await this.replaceConversation('coordinate_free', false, false, false, false, false, false, false, true, false);
   }
 
   async applyPendingTrainingProposal(): Promise<void> {
@@ -1086,7 +1122,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     activityTagChangesEnabled = false,
     timelineNoteChangesEnabled = false,
     measurementChangesEnabled = this.measurementChangesEnabled(),
-    reflectionChangesEnabled = this.reflectionChangesEnabled(),
     trainingThresholdsEnabled = this.trainingThresholdsEnabled(),
   ): Promise<boolean> {
     if (this.loadingConversation()
@@ -1109,7 +1144,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     try {
       const conversation = await this.assistantService.resetConversation(
         locationAccess, timelineNotesEnabled, this.conversation()?.conversationId ?? null, trainingPlansEnabled,
-        trainingPlanChangesEnabled, trainingDeliveryEnabled, activityTagChangesEnabled, timelineNoteChangesEnabled, measurementChangesEnabled, reflectionChangesEnabled, trainingThresholdsEnabled,
+        trainingPlanChangesEnabled, trainingDeliveryEnabled, activityTagChangesEnabled, timelineNoteChangesEnabled, measurementChangesEnabled, trainingThresholdsEnabled,
       );
       if (!current()) return false;
       this.conversation.set(conversation);
@@ -1118,7 +1153,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.activityTagChangesEnabled.set(activityTagChangesEnabled);
       this.timelineNoteChangesEnabled.set(timelineNoteChangesEnabled);
       this.measurementChangesEnabled.set(measurementChangesEnabled);
-      this.reflectionChangesEnabled.set(reflectionChangesEnabled);
       this.trainingThresholdsEnabled.set(trainingThresholdsEnabled);
       this.trainingPlansEnabled.set(trainingPlansEnabled);
       this.trainingPlanChangesEnabled.set(trainingPlanChangesEnabled);
@@ -1148,7 +1182,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           this.activityTagChangesEnabled.set(state.activityTagChangesEnabled === true);
           this.timelineNoteChangesEnabled.set(state.timelineNoteChangesEnabled === true);
           this.measurementChangesEnabled.set(state.conversation ? state.measurementChangesEnabled === true : true);
-          this.reflectionChangesEnabled.set(state.conversation ? state.reflectionChangesEnabled === true : true);
           this.trainingPlansEnabled.set(state.trainingPlansEnabled === true);
           this.trainingPlanChangesEnabled.set(state.trainingPlanChangesEnabled === true);
           this.trainingDeliveryEnabled.set(state.trainingDeliveryEnabled === true);
@@ -1307,7 +1340,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.activityTagChangesEnabled.set(state.activityTagChangesEnabled === true);
     this.timelineNoteChangesEnabled.set(state.timelineNoteChangesEnabled === true);
     this.measurementChangesEnabled.set(state.conversation ? state.measurementChangesEnabled === true : true);
-    if (state.conversation) this.reflectionChangesEnabled.set(state.reflectionChangesEnabled === true);
     this.trainingPlansEnabled.set(state.trainingPlansEnabled === true);
     this.trainingPlanChangesEnabled.set(state.trainingPlanChangesEnabled === true);
     this.trainingDeliveryEnabled.set(state.trainingDeliveryEnabled === true);
@@ -1332,14 +1364,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (this.errorMessage() && pendingText) {
       this.promptControl.setValue(pendingText);
     }
-    try {
-      const quota = await this.quotaService.loadQuotaStatus();
-      if (!current()) return;
-      this.quota.set(quota);
-    } catch {
-      if (!current()) return;
-      this.quota.set(null);
-    }
+
+    await this.refreshQuota(current);
+
+    if (!current()) return;
+
     if (this.isEmpty()) {
       this.scrollToPageStart();
     } else {
@@ -1377,7 +1406,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.timelineNoteChangesEnabled.set(false);
     this.measurementChangesEnabled.set(false);
     this.trainingThresholdsEnabled.set(false);
-    this.reflectionChangesEnabled.set(false);
     this.trainingPlansEnabled.set(false);
     this.trainingPlanChangesEnabled.set(false);
     this.trainingDeliveryEnabled.set(false);
@@ -1385,7 +1413,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.pendingContentProposal.set(null);
     this.trainingProposalResult.set(null);
     this.contentProposalResult.set(null);
-    this.quota.set(null);
+    this.applyQuota(++this.quotaSequence, null);
     this.retryRequest.set(null);
     this.pendingRequestId.set(null);
     this.pendingStopRequest.set(null);
@@ -1543,11 +1571,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         this.clearRememberedPendingRequest();
         return null;
       }
-      if (data.reflectionChangesEnabled !== undefined && typeof data.reflectionChangesEnabled !== 'boolean') {
-        this.clearRememberedPendingRequest(); return null;
-      }
+
       if (data.trainingThresholdsEnabled !== undefined && typeof data.trainingThresholdsEnabled !== 'boolean') {
-        this.clearRememberedPendingRequest(); return null;
+        this.clearRememberedPendingRequest();
+
+        return null;
       }
       if (data.measurementChangesEnabled !== undefined && typeof data.measurementChangesEnabled !== 'boolean') {
         this.clearRememberedPendingRequest();
@@ -1575,7 +1603,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         ...(data.timelineNoteChangesEnabled ? { timelineNoteChangesEnabled: true } : {}),
         ...(data.measurementChangesEnabled ? { measurementChangesEnabled: true } : {}),
         ...(data.trainingThresholdsEnabled ? { trainingThresholdsEnabled: true } : {}),
-        ...(data.reflectionChangesEnabled ? { reflectionChangesEnabled: true } : {}),
         ...(data.trainingPlansEnabled ? { trainingPlansEnabled: true } : {}),
         ...(data.trainingPlanChangesEnabled ? { trainingPlanChangesEnabled: true } : {}),
         ...(data.trainingDeliveryEnabled ? { trainingDeliveryEnabled: true } : {}),
@@ -1626,7 +1653,6 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       || (request.timelineNoteChangesEnabled === true) !== this.timelineNoteChangesEnabled()
       || (request.measurementChangesEnabled === true) !== this.measurementChangesEnabled()
       || (request.trainingThresholdsEnabled === true) !== this.trainingThresholdsEnabled()
-      || (request.reflectionChangesEnabled === true) !== this.reflectionChangesEnabled()
       || (request.trainingPlansEnabled === true) !== this.trainingPlansEnabled()
       || (request.trainingPlanChangesEnabled === true) !== this.trainingPlanChangesEnabled()
       || (request.trainingDeliveryEnabled === true) !== this.trainingDeliveryEnabled()

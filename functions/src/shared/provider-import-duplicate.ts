@@ -5,9 +5,15 @@ import { getActivitySourceWindow, type ActivityIdentityLike } from './activity-i
 /** Aborts source preparation before any event, original-file or load write. */
 export class ProviderImportDuplicateError extends Error {
   readonly name = 'ProviderImportDuplicateError';
-  constructor(readonly eventID: string) {
+  constructor(readonly eventID: string, readonly retainedEventVersion?: string) {
     super('The provider copy is already retained as a saved recording.');
   }
+}
+
+/** A competing import owns the same start bucket until its source write settles. */
+export class ProviderImportInProgressError extends Error {
+  readonly name = 'ProviderImportInProgressError';
+  constructor() { super('Another provider is still importing this workout.'); }
 }
 
 function finiteStat(activity: ActivityIdentityLike, type: string): number | null {
@@ -20,13 +26,14 @@ export function isExactRecordingCopy(saved: ActivityIdentityLike, incoming: Acti
   const source = readActivitySourceIdentity(saved.sourceIdentity, saved.getID?.());
   const interval = getActivitySourceWindow(incoming);
 
-  return !!source && !!interval && source.importedType === incomingSport
-    && interval.startMs === source.startMs && interval.endMs === source.endMs && source.endMs > source.startMs
-    && ['Duration', 'Distance'].every(stat => {
-      const value = finiteStat(saved, stat);
+  const strength = source?.importedType === ActivityTypes['Strength Training'] && incoming.type === ActivityTypes['Strength Training'];
+  const duration = finiteStat(saved, 'Duration'), distance = finiteStat(saved, 'Distance');
 
-      return value !== null && value > 0 && value === finiteStat(incoming, stat);
-    });
+  return !!source && !!interval && (source.importedType === incomingSport || strength)
+    && interval.startMs === source.startMs && interval.endMs === source.endMs && source.endMs > source.startMs
+    && duration !== null && duration > 0 && duration === finiteStat(incoming, 'Duration')
+    && distance !== null && (distance > 0 || (strength && distance === 0))
+    && distance === finiteStat(incoming, 'Distance');
 }
 
 /** Candidate only: callers must verify a single completed, owner-scoped FIT from another provider. */

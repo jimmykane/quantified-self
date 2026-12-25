@@ -17,6 +17,14 @@ import { ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '../../../shared/limits';
 
 
 describe('help.content', () => {
+  it('explains monthly Assistant allowances and the grace-period behavior', () => {
+    const help = HELP_SECTIONS.map(section => section.content).join('\n');
+    expect(help).toContain('Starter: up to **20** requests per calendar month');
+    expect(help).toContain('Pro: up to **200** requests per calendar month');
+    expect(help).toContain('00:00 UTC on the first of each month, including for yearly Pro members');
+    expect(help).toContain('It does not refill during grace');
+    expect(help).toContain('Manual AI workout generation shares the Assistant allowance');
+  });
   it('explains that a rejected sign-in email needs an explicit reload and is not resent automatically', () => {
     const troubleshooting = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
     for (const phrase of ['after **Send Magic Link**', 'no sign-in email was sent',
@@ -1514,7 +1522,7 @@ describe('help.content', () => {
       'training-plans',
       'health',
       'training-analysis',
-      'post-workout-reflections',
+      'event-details',
       'ai-insights',
       'plans-and-billing',
       'uploads-and-imports',
@@ -1545,20 +1553,11 @@ describe('help.content', () => {
     });
   });
 
-  it('makes reflection help discoverable and explains its independent privacy and deletion boundaries', () => {
-    const section = HELP_SECTIONS.find(value => value.id === 'post-workout-reflections')!;
-    expect(searchHelpSections(HELP_SECTIONS, 'post-workout reflection').map(value => value.id)).toContain(section.id);
-    for (const phrase of ['**Cancel** writes nothing', 'private even when the recording is public',
-      '**Edit details** in the summary actions', '**Save changes** once', '**Keep reflection** cancels that deletion',
-      'one **RPE** input for the **whole recording**', 'There is no separate reflection rating',
-      'event details and the note cannot be partially saved',
-      'on for fresh and New chats', 'cannot erase text a client already received or quoted']) {
-      expect(section.content).toContain(phrase);
-    }
-    expect(HELP_SECTIONS.find(value => value.id === 'ai-insights')!.content)
-      .toContain('Manual Health measurements and Private workout reflections on; other optional access off');
-    expect(section.content).not.toContain('Private reflection effort');
-    expect(HELP_SECTIONS.map(value => value.content).join('\n')).not.toContain('reflection effort/text');
+  it('documents the event details editor and whole-recording RPE', () => {
+    const section = HELP_SECTIONS.find(value => value.id === 'event-details')!;
+    expect(section.content).toContain('**Edit details**');
+    expect(section.content).toContain('RPE applies to the whole recording');
+    expect(section.content).toContain('**Save changes**');
   });
 
   it('documents the source-separated Health workspace and its bounded metric explorer', () => {

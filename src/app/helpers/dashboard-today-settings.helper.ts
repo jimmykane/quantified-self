@@ -70,7 +70,7 @@ export function defaultDashboardTodaySettings(): AppDashboardTodaySettings {
     recovery: false,
     suggestion: false,
     recordedActivities: false,
-    metrics: ['load'],
+    metrics: ['load', 'sleep'],
   };
 }
 

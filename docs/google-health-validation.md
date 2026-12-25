@@ -119,7 +119,9 @@ Neither linking an account nor deploying code registers a subscriber.
 5. The private event write also stores the event ID under `googleExerciseImports/{workoutKey}` on the same token root.
    For a verified cross-provider duplicate, store the link to the retained event and leave its data untouched.
    This adds one small Firestore write per saved Google event or verified duplicate, including history. It lets
-   future notifications detect owner deletion after the workout queue expires. No old events are backfilled.
+   future notifications detect owner deletion after the workout queue expires. Candidate lookup uses the existing start-time
+   bucket and can find a retained FIT with a provider-specific ID. A verified duplicate links that ID and updates its Google
+   reservation before recording a skip. Replay and exercise deletion follow the same link. No old events are backfilled.
    A changed start that would move the same Google exercise to a different event ID stops for review before
    reserving that start time. Account removal recursively clears the token root and its subcollections.
 

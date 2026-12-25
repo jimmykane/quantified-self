@@ -3102,6 +3102,7 @@ describe('queue', () => {
         );
 
         it('acknowledges a verified cross-provider duplicate as skipped without retrying or completing another import', async () => {
+            vi.mocked(resolveProviderImportEventID).mockResolvedValueOnce('saved-garmin-event');
             vi.mocked(utils.setEvent).mockRejectedValueOnce(new ProviderImportDuplicateError('saved-garmin-event'));
             await expect(parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem)).resolves.toBe(QueueResult.Processed);
             expect(mockRef.update).toHaveBeenCalledWith(expect.objectContaining({
@@ -3122,6 +3123,7 @@ describe('queue', () => {
                 mockRef.get.mockImplementation(async () => ({ exists: true, data: () => ({ ...live }) }));
                 mockRef.update.mockImplementation(async update => { live = { ...live, ...update }; });
                 vi.mocked(getTokenData).mockResolvedValue({ accessToken: 'token', openId: 'corosOpenId' } as any);
+                vi.mocked(resolveProviderImportEventID).mockResolvedValueOnce('saved-event');
                 vi.mocked(utils.setEvent).mockImplementationOnce(async () => {
                     if (scenario === 'replaced') live.queueRevision = 'revision-2';
                     if (scenario === 'deleting') mockGetUserDeletionGuardStateInTransaction.mockResolvedValue({
@@ -3256,6 +3258,7 @@ describe('queue', () => {
                 [],
             );
             expect(vi.mocked(resolveProviderImportEventID)).toHaveBeenCalledWith({
+                coordinateCrossProviderCopies: true,
                 userID: 'mock-user-id',
                 startDate: new Date('2026-01-14T10:00:00.000Z'),
                 serviceName: ServiceNames.SuuntoApp,
@@ -3934,6 +3937,7 @@ describe('queue', () => {
                 [],
             );
             expect(vi.mocked(resolveProviderImportEventID)).toHaveBeenCalledWith({
+                coordinateCrossProviderCopies: true,
                 userID: 'mock-user-id',
                 startDate: new Date('2026-01-14T10:00:00.000Z'),
                 serviceName: ServiceNames.COROSAPI,

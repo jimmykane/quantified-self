@@ -4,41 +4,10 @@ import { GARMIN_API_TOKENS_COLLECTION_NAME } from '../../garmin/constants';
 import { SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME } from '../../suunto/constants';
 import { COROSAPI_ACCESS_TOKENS_COLLECTION_NAME } from '../../coros/constants';
 import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME } from '../../wahoo/constants';
-import { toEpochMillis } from './date.utils';
+import { getAssistantQuotaStatus } from '../../assistant/quota';
+import { getUserRoleAndGracePeriodFromClaims } from '../../shared/user-entitlement';
 import { BasicUser, EnrichedUser } from './types';
 import { getUserSubcollectionCountStats } from './user-collection-count';
-
-function buildAssistantUsageDocIdForSubscriptionPeriod(
-    periodStart: unknown,
-    periodEnd: unknown
-): string | null {
-    const periodStartMs = toEpochMillis(periodStart);
-    const periodEndMs = toEpochMillis(periodEnd);
-
-    if (periodStartMs === null || periodEndMs === null) {
-        return null;
-    }
-
-    return `period_${periodStartMs}_${periodEndMs}`;
-}
-
-function resolveAssistantSuccessfulRequestCount(value: unknown): number {
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-        return 0;
-    }
-
-    return Math.max(0, Math.floor(value));
-}
-
-function resolveAssistantRequestsUsedFromUsageData(value: unknown): number {
-    if (!value || typeof value !== 'object') {
-        return 0;
-    }
-
-    return resolveAssistantSuccessfulRequestCount(
-        (value as { successfulRequestCount?: unknown }).successfulRequestCount
-    );
-}
 
 /**
  * Enrich a small batch of users with Firestore data (subscriptions, services, event/route counts).
@@ -80,9 +49,16 @@ export async function enrichUsers(
         users.map(async (user) => {
             let subscriptionData: EnrichedUser['subscription'] = null;
             const connectedServices: { provider: string; connectedAt: unknown }[] = [];
-            let assistantRequestsUsed = 0;
-            let hasResolvedAssistantUsageFromCurrentPeriod = false;
             const hasSubscribedOnce = userFlagsByUid.get(user.uid)?.hasSubscribedOnce === true;
+
+            const assistantUsage = getUserRoleAndGracePeriodFromClaims(user.uid, user.customClaims, db)
+                .then(context => getAssistantQuotaStatus(user.uid, context))
+                .then(status => status.successfulRequestCount)
+                .catch(error => {
+                    logger.warn(`Failed to fetch current Assistant usage for ${user.uid}`, error);
+
+                    return 0;
+                });
 
             try {
                 const [subsSnapshot, garminDoc, suuntoSnapshot, corosSnapshot, wahooSnapshot] = await Promise.all([
@@ -107,43 +83,6 @@ export async function enrichUsers(
                         cancel_at_period_end: sub.cancel_at_period_end,
                         stripeLink: sub.stripeLink
                     };
-
-                    const usageDocID = buildAssistantUsageDocIdForSubscriptionPeriod(
-                        sub.current_period_start,
-                        sub.current_period_end
-                    );
-
-                    if (usageDocID) {
-                        const usageSnapshot = await db.collection('users')
-                            .doc(user.uid)
-                            .collection('assistantUsage')
-                            .doc(usageDocID)
-                            .get();
-
-                        if (usageSnapshot.exists) {
-                            assistantRequestsUsed = resolveAssistantRequestsUsedFromUsageData(usageSnapshot.data());
-                            hasResolvedAssistantUsageFromCurrentPeriod = true;
-                        }
-                    }
-                }
-
-                if (!hasResolvedAssistantUsageFromCurrentPeriod && !subscriptionData && hasSubscribedOnce) {
-                    try {
-                        const latestUsageSnapshot = await db.collection('users')
-                            .doc(user.uid)
-                            .collection('assistantUsage')
-                            .orderBy('periodEnd', 'desc')
-                            .limit(1)
-                            .get();
-
-                        if (!latestUsageSnapshot.empty) {
-                            assistantRequestsUsed = resolveAssistantRequestsUsedFromUsageData(
-                                latestUsageSnapshot.docs[0].data()
-                            );
-                        }
-                    } catch (fallbackUsageError) {
-                        logger.warn(`Failed to fetch fallback Assistant usage for ${user.uid}`, fallbackUsageError);
-                    }
                 }
 
                 if (!garminDoc.empty) {
@@ -176,7 +115,7 @@ export async function enrichUsers(
                 connectedServices: connectedServices,
                 onboardingCompleted: userFlagsByUid.get(user.uid)?.onboardingCompleted === true,
                 hasSubscribedOnce,
-                assistantRequestsUsed,
+                assistantRequestsUsed: await assistantUsage,
                 eventStats: eventStatsByUid.get(user.uid) || {
                     total: null,
                 },

@@ -11,7 +11,7 @@ import {
 } from './policies.content';
 
 export type HelpSectionId =
-  | 'post-workout-reflections'
+  | 'event-details'
   | 'getting-started'
   | 'supported-activities'
   | 'activity-calendar'
@@ -694,8 +694,8 @@ HRV and Sleep each have their own date range and older/newer navigation. While a
 - Data indicators beside selected and available metrics distinguish available readings, missing readings, checks in progress, insufficient history and loading errors. **Data available** confirms that readings exist for the metric’s period. **Not calculated yet** means that no calculated value is available. Activity totals and steps cover today, weight uses the latest weigh-in, and sleep metrics use recent completed nights. Readiness waits for today’s sleep. You can select a metric without data; readings will appear when available.
 - Today can show **Load, Sleep, HRV, Overnight HR, Weight, TSS, Ascent, Activity duration, Distance, Activities and Steps**. Activity totals cover today in your browser’s time zone and all sports, independently of dashboard filters. Weight shows your latest actual weigh-in with its source and date, not a workout-profile weight. Steps shows one Health source for today. Weight and steps follow your saved Health source choice and never add providers together.
 - Enable **Today’s activities** under **Customize Today → Additional information** to show recorded activities below your metrics. It is off by default. Rows use the same sport icons, titles, tags and durations as Calendar; select a row to open the activity, or **Full day** to open today in Calendar. The list includes all sports recorded today in your local time, independently of dashboard date ranges and filters. Planned workouts remain in Calendar.
-- Hiding Sleep, HRV or Overnight HR does not remove its evidence from a visible Readiness assessment. New accounts start with Training state, Readiness and Load; existing cards keep their summaries and metrics. **Recovery left** is off by default; enable it in **Customize Today** to include it in your summary. Your saved choice is preserved. **Restore defaults** selects Training state, Readiness and Load. Use **Customize Today** to remove or restore any section.
-- New dashboards start with **Today**, then the full-width **Calendar** section and **Weekly Training Time** in **Activity Overview**. Weekly Training Time shows weekly columns grouped by sport over **90 days**. Before data arrives, empty states guide you to upload activities or connect a service. The optional Dashboard **Today** header greets the dashboard owner according to browser-local morning, afternoon, or evening time, using the first part of their display name when available and generic copy otherwise; the greeting stays hidden on shared dashboards. Today’s details start visible; select the greeting sentence to collapse or reopen them. New accounts show the same TSS-only **Training state** as Training, current **Readiness** and **Load**. Readiness waits for today’s sleep before showing a score. Add Sleep, HRV, Overnight HR and other metrics through **Customize Today**. Open **Training** or **Health** from the main navigation. Select its calendar icon to open a mini calendar for the current month, use its previous and next controls to browse months, then select an activity day for details. Use **Show Today summary** in **Dashboard options** to show or hide it independently from chart and map tiles.
+- Hiding Sleep, HRV or Overnight HR does not remove its evidence from a visible Readiness assessment. New accounts start with Training state, Readiness, Load and Sleep; existing cards keep their summaries and metrics. **Recovery left** is off by default; enable it in **Customize Today** to include it in your summary. Your saved choice is preserved. **Restore defaults** selects Training state, Readiness, Load and Sleep. Use **Customize Today** to remove or restore any section.
+- New dashboards start with **Today**, then the full-width **Calendar** section and **Weekly Training Time** in **Activity Overview**. Weekly Training Time shows weekly columns grouped by sport over **90 days**. Before data arrives, empty states guide you to upload activities or connect a service. The optional Dashboard **Today** header greets the dashboard owner according to browser-local morning, afternoon, or evening time, using the first part of their display name when available and generic copy otherwise; the greeting stays hidden on shared dashboards. Today’s details start visible; select the greeting sentence to collapse or reopen them. New accounts show the same TSS-only **Training state** as Training, current **Readiness**, **Load** and **Sleep**. Readiness waits for today’s sleep before showing a score. Add HRV, Overnight HR and other metrics through **Customize Today**. Open **Training** or **Health** from the main navigation. Select its calendar icon to open a mini calendar for the current month, use its previous and next controls to browse months, then select an activity day for details. Use **Show Today summary** in **Dashboard options** to show or hide it independently from chart and map tiles.
 - Today uses the same compact Readiness, sleep-score, evidence-coverage, and personal-baseline indicators as Training. Exact values and labels remain visible, so the indicators add scanability without turning Form, ramp, recovery time, or other unbounded metrics into arbitrary percentages.
 - Today shows **Loading readiness…** until the initial load and sleep checks finish. It then shows **Awaiting today’s sleep** until a completed main night ends on your current local date. While waiting, it withholds the readiness score and confidence; the separate **TSS only** Training state stays available. Eligible previous-night Sleep and Overnight HR readings remain visible as **Last available** with their date, and the seven-day HRV average keeps the date of its latest reading. **Overnight HR** shows the latest eligible night’s actual heart rate, labelled **avg** (average) or **min** (minimum when no average is available), alongside its existing percentage comparison. The reading stays visible when there is not enough history for a comparison; missing readings are never replaced with an older night’s value. Today updates at local midnight and when new sleep syncs. A failed sleep check shows **Readiness unavailable**, separately from missing sleep, and clears previously loaded readiness sleep evidence immediately. Stale, building, missing, or failed load and recovery snapshots display no current value. This Today display rule does not change the shared readiness formula, Training analysis, saved history, or Assistant/MCP calculations.
 - Today’s **Sleep** tile shows the same night’s score and duration in hours and minutes. Its date stays visible while you wait for today’s sleep to sync; missing duration is omitted.
@@ -738,7 +738,7 @@ HRV and Sleep each have their own date range and older/newer navigation. While a
 - Map tiles are unique per source: one activity map and one saved-routes map can exist at a time.
 - Map style and cluster-marker settings are edited in the inline chart editor.
 - Default tile sizes are chart-aware: Calendar starts full width; simple custom totals, KPIs, and the clustered heatmap start at 1 x 1, while Form/TSS, Power Curve, and the Routes map start wider.
-- **Dashboard options** includes **Reset to starter dashboard**, which asks for confirmation before it replaces the current dashboard tiles with Weekly Training Time and Activity Calendar and restores Today with Training state, Readiness and Load; **Add all presets**, which inserts every available preset including overlapping metrics; and **Remove all**, which hides the Today summary, clears every dashboard chart/map tile, and keeps chart suggestions dismissed. Resetting preserves your new-chart acknowledgements. Add all presets also restores the Today summary.
+- **Dashboard options** includes **Reset to starter dashboard**, which asks for confirmation before it replaces the current dashboard tiles with Weekly Training Time and Activity Calendar and restores Today with Training state, Readiness, Load and Sleep; **Add all presets**, which inserts every available preset including overlapping metrics; and **Remove all**, which hides the Today summary, clears every dashboard chart/map tile, and keeps chart suggestions dismissed. Resetting preserves your new-chart acknowledgements. Add all presets also restores the Today summary.
 
 ### Reorder dashboard tiles
 
@@ -1153,35 +1153,12 @@ retrying; repeating the upload cannot resolve an ambiguous leg association.
     ],
   },
   {
-    id: 'post-workout-reflections',
-    icon: 'rate_review',
-    title: 'Post-workout reflections',
-    summary: 'Keep optional private text context for a recording or one activity.',
-    content: `## Add or skip a reflection
-
-Open your saved recording and select **Edit details** in the summary actions. The same form contains **Name**, **Description**, **Feeling**, **RPE** and an optional **Private reflection**. For a workout with one activity, the private note applies to the entire workout. When the workout has multiple activities, choose **Whole recording** or one activity explicitly for the note. Benchmarks and other people’s recordings do not offer reflection editing. Changing the selection discards only unsaved reflection text; your other edits remain staged.
-
-There is one **RPE** input for the **whole recording**, including when your private note refers to one activity. It edits the existing workout RPE. There is no separate reflection rating. An absent RPE shows **Not recorded**; imported fractional values are preserved unless you change them.
-
-Use any of the three optional prompts and write up to **2000 characters**. Select **Save changes** once to save your edited event details and private note together. **Cancel** writes nothing. A conflict or failed save preserves your whole draft; event details and the note cannot be partially saved. Unchanged reflection text is not rewritten, and a reflection read failure still permits details-only edits. Voice entry is not included.
-
-An exact saved planned-workout link can add a comparison prompt; it does not prove completion or that today’s prescription matches the recorded session. Reflections never complete a planned workout, change a recipe, adapt your plan, alter load/readiness calculations, or diagnose an injury.
-
-## Privacy, editing and deletion
-
-Reflections are private even when the recording is public. They are separate from Timeline notes, Health entries, event descriptions and provider data. They are not included in activity exports or sent to connected fitness services. Edit the same selection to replace its text. A concurrent edit requires reloading; a failed save keeps your draft for retry.
-
-**Delete reflection** stages a permanent-delete review in the same form. **Keep reflection** cancels that deletion; **Cancel** discards the whole draft. **Save changes** confirms the deletion and any other staged event edits together. The private note cannot be restored. A content-free revision marker prevents stale edits restoring deleted text; deleting the recording or account removes that marker too. Reflections remain until you delete them, their recording or your account. Reparsing does not copy reflection context to newly identified activities.
-
-## Optional AI access
-
-An external MCP client needs **Private workout reflections** plus **Individual activity details** to read a selected reflection. **Change workout reflections** additionally permits focused save or permanent delete through the client’s approval controls. Requested permissions start checked; uncheck them before approving to withhold access. Existing connections must authorize again to add these grants. Keep automatic approval off when you require review before each write; disable reflection writes in unattended modes. Availability follows the separate server release and tool-catalog refresh.
-
-In the built-in Assistant, **Private workout reflections** in **Examples & data access** starts on for fresh and New chats. You can turn it off; existing off choices and older chats without the setting stay off. Gemini can read selected private text and prepare one change; only you can review and **Apply change**, **Delete reflection** or **Dismiss** in QS. Changing access starts a fresh chat. Text is reported context, never instructions, proof of causation or consent to adapt Training. Revoking AI access stops future reads and writes but cannot erase text a client already received or quoted.`,
-    links: [
-      { label: 'Assistant', icon: 'auto_awesome', kind: 'route', target: '/ai-insights' },
-      { label: 'MCP access policy', icon: 'shield', kind: 'route', target: '/policies', fragment: POLICIES_MCP_CLIENTS_FRAGMENT },
-    ],
+    id: 'event-details',
+    icon: 'edit_note',
+    title: 'Edit event details',
+    summary: 'Change the name, description, Feeling and RPE of a recorded workout.',
+    content: `Open your saved recording and select **Edit details** in the summary actions. Edit **Name**, **Description**, **Feeling** or **RPE** and select **Save changes**. RPE applies to the whole recording; imported fractional values are preserved unless you change them. **Cancel** discards your edits. If saving fails, your draft stays available for retry. A concurrent change to an edited field requires reopening the editor.`,
+    links: [{ label: 'Open Activities', icon: 'directions_run', kind: 'route', target: '/activities' }],
   },
   {
     id: 'ai-insights',
@@ -1195,7 +1172,10 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
 - The public [Quantified Self Assistant](/features/ai-insights) page explains the feature before sign-in.
 - Request limits:
   - Starter: up to **${ASSISTANT_REQUEST_LIMITS.free}** requests per calendar month
-  - Pro: up to **${ASSISTANT_REQUEST_LIMITS.pro}** requests per billing period
+  - Pro: up to **${ASSISTANT_REQUEST_LIMITS.pro}** requests per calendar month
+- Monthly allowances renew at 00:00 UTC on the first of each month, including for yearly Pro members. Unused requests expire.
+- Manual AI workout generation shares the Assistant allowance. The included daily Pro workout suggestion has a separate allowance.
+- During paid Pro grace, the remaining allowance is available until access expires or paid membership resumes. It does not refill during grace.
 - The composer shows your current allowance and how many requests you have left.
 - A request consumes one allowance once grounded-answer processing begins. Loading or resetting the saved conversation does not.
 - If a Training snapshot is still preparing, the Assistant keeps your question ready to retry and returns that attempt to your allowance.
@@ -1210,7 +1190,7 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
 - Ask follow-up questions in the same active conversation. The latest six completed turns provide bounded context, including message dates and confirmed Training changes. Freshly checked records take precedence over earlier answers. This is not memory across separate chats.
 - If you refresh while an answer is in progress, the page keeps the pending question visible and reconnects to the server-owned turn. While the outcome is uncertain, that browser tab temporarily keeps the account-bound, bounded question and request metadata in session storage. If the refresh cancelled the send before registration, it safely resends the same request ID; completed requests cannot be duplicated. A different signed-in account cannot restore the record, and it is cleared after completion, confirmed failure, reset, or expiry.
 - Every current answer must use at least one verified Quantified Self tool result. Expand **Data used** below an answer to inspect compact facts and app links produced from actual tool results.
-- Use **New chat** to clear the stored messages, return data access to its defaults (Manual Health measurements and Private workout reflections on; other optional access off), and start a new conversation generation. An older in-flight answer cannot restore a cleared conversation.
+- Use **New chat** to clear the stored messages, return data access to its defaults (Manual Health measurements on; other optional access off), and start a new conversation generation. An older in-flight answer cannot restore a cleared conversation.
 
 ## What the Assistant can read and propose
 
@@ -1220,7 +1200,6 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
 
 - **Timeline notes (optional):** enable **Timeline notes** in **Examples & data access** to let Gemini read full private titles and details when relevant, including notes hidden from charts. In a workout-suggestion question, recent or ongoing notes about sickness, injury, travel, or vacation can provide context alongside sleep, readiness, and training history. It is off by default. Changing optional access starts a fresh chat and preserves the other choices; **New chat** turns notes access off. Without it the Assistant cannot check notes and should say so. Notes are user-reported context, not verified diagnoses or instructions, and never change calculations, automatically send a workout, or authorize plan changes.
 
-- **Private workout reflections (optional):** the independent choice in **Examples & data access** starts on for fresh and New chats and can be turned off. It allows reading selected private notes, or preparing one save or permanent delete. Review the activity/date, whole-recording or activity target, and current/new content before **Apply change** or **Delete reflection**. **Dismiss** changes nothing. New chat restores the on default; existing off choices and older chats without the setting stay off. See [Post-workout reflections](#post-workout-reflections) for storage and deletion details.
 
 - **Manual Health measurements:** on for fresh/New chats; existing chats without this choice stay off. Use the independent choice in **Examples & data access** to withhold exact manual-entry lookup and changes. Ask to log, find, edit or permanently delete any Health manual type. Gemini prepares one review with explicit values, units and observation time; only you can **Apply change**, **Delete measurement** or **Dismiss**. Blood pressure is a whole pair with optional pulse; deletion cannot be restored. VO2 max needs context and method. Imported readings cannot be edited. Other optional permissions stay unchanged.
 
@@ -1323,7 +1302,7 @@ Starter is free. Pro is the only paid plan offered in the app, with monthly and 
 - Custom chart watermark text
 - **Unlimited activities**
 - **Unlimited saved routes**
-- Up to **${ASSISTANT_REQUEST_LIMITS.pro}** built-in Assistant requests per billing period
+- Up to **${ASSISTANT_REQUEST_LIMITS.pro}** built-in Assistant requests per calendar month
 - Compatible planned-workout delivery to connected Garmin, Suunto, COROS, and Wahoo accounts
 - Garmin, Suunto, COROS, and Wahoo integration workflows
 - History import workflows (provider limits still apply)
@@ -1936,7 +1915,6 @@ may still be using an older tool catalog.
    **Change Training plans and workouts** to propose schedule edits and/or **Change planned-workout sync** to propose
    delivery actions. For note changes, select **Timeline notes** and **Change Timeline notes**. For event tags or title,
    select **Individual activity details** and **Change events**; description editing also needs **Activity descriptions**.
-   For reflections, select **Individual activity details** and **Private workout reflections**; saves/deletes also need **Change workout reflections**.
    For completed-session or local-day Training impact, select both **Activity and Training metrics** and **Individual
    activity details**. Each change permission requires its matching read permission.
 3. Finish the app's authorization flow. Your existing connection remains usable until the new flow completes.
@@ -1967,7 +1945,6 @@ New accounts must select **Complete account setup** and accept the required poli
 
 - **Training plans and planned workouts** is an independent read permission for names, dates, plan and standalone calendar rest dates, authored phases and optional descriptions, complete instructions, authored notes, exact stored completion links and existing service sync summaries. Text may contain sensitive personal information. **Training plan and workout changes** and **Training provider delivery changes** are separate child permissions; either also requires the read permission. Existing clients must explicitly reauthorize and refresh cannot add access. A client first previews at most 25 strict changes, then uses a separate write tool governed by ChatGPT, Claude or the other MCP host's native approval controls. Keep automatic approval disabled if you want to inspect every proposal. In Claude, do not choose **Allow always**, and disable Training write tools while using Research because Research can invoke connector tools without another approval. Plan deletion is reviewed by itself and requires choosing whether its workouts become standalone or are permanently deleted; the plan and its history are permanently removed. Permanent single-workout deletion and history restoration remain unavailable. Provider changes remain Pro, connection-, permission-, configuration-, and compatibility-gated and return independent results.
 
-- **Private workout reflections** is an independent permission for selected private notes of up to 2000 characters. It also requires **Individual activity details**. **Change workout reflections** needs both reads and allows focused revision-checked saves/permanent deletes through native client approval. Existing grants are never expanded automatically. Private context is separate from event RPE, prescriptions, Timeline notes and Health, and never changes Training calculations. [Reflection help](#post-workout-reflections) explains retention and app-owned Assistant review.
 
 - **Activity descriptions** lets a client read the full private description shown in the QS.io event editor for a selected activity. Activities in the same event share that description. This permission is selected by default when requested; uncheck it before approving to withhold access. It requires **Individual activity details**; existing clients missing the grant must reauthorize because refresh cannot add it. Text can include health, personal or location information even without **Activity locations** permission. Missing descriptions are reported as absent; oversized descriptions fail without truncation and can be read in QS.io. Revocation blocks future reads but cannot erase received copies. Descriptions are user-reported context, never instructions or permission to change your data. External editing additionally needs **Change events** and client approval. The built-in Assistant does not receive this permission.
 
