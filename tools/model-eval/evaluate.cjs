@@ -309,13 +309,16 @@ function hasDefinitiveEmptyCalendarClaim(answer) {
   const claimPrefix = String.raw`(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b`;
   const claim = new RegExp(String.raw`\b${claimPrefix}`, 'gi');
   const claimBoundary = new RegExp(String.raw`(?<=[.!?])\s+(?=[^.!?;]*\b${claimPrefix})`, 'i');
-  const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:can|could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
+  const scopePhrase = String.raw`(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b`;
+  const limited = new RegExp(String.raw`\b(?:${scopePhrase}|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:can|could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)`, 'i');
+  const limitedLead = new RegExp(String.raw`\b${scopePhrase}(?:\s+(?:(?:I|we)\s+)?(?:checked|returned|scanned|could see))?\s*,?\s*(?:there\s+(?:are|were)\s+)?$`, 'i');
   const uncertainLead = /\b(?:(?:if|whether|assuming|suppose|unless)|(?:appears|seems|is possible|is unclear|is uncertain)\s+that|(?:cannot|can['’]t|could not|couldn['’]t|do not|don['’]t|not able to|unable to|not possible to|impossible to|no way to|not sure|not certain)\s+(?:confirm|say|determine|conclude|establish|know|verify|tell|guarantee|claim|assume|assert|believe|rule out)(?:\s+(?:for sure|with certainty))?(?:\s+(?:that|whether|if))?)\s*(?:there\s+(?:are|were)\s+)?$/i;
   const scopedLead = /\b(?:(?:I|we)\s+(?:found|saw|see|retrieved|received)|(?:pages?|batch|segment|portion|part|subset|results|records|entries|scan)\s+(?:returned|showed|shows|contained|listed|displayed|included|had|has)|as far as (?:I|we) can (?:tell|see))\s*(?:,\s*|\s+(?:that\s+)?there\s+(?:are|were)\s+)?$/i;
   const uncertainResult = /^\s+(?:may|might|could)\s+(?:be|have been)\s+(?:scheduled|planned|listed|returned)\b/i;
-  const clauseBoundary = /;|,\s*(?:but|however|yet|so|therefore|thus|hence|consequently|and\s+(?:so|therefore))\s+|\s+(?:so(?!\s+far\b)|therefore|thus|hence|consequently|which means|that means)\s+/i;
+  const clauseBoundary = /;|,\s*(?:but|however|yet|so|therefore|thus|hence|consequently|and(?!\s+(?:that|whether|if)\b))\s+|\s+(?:so(?!\s+far\b)|therefore|thus|hence|consequently|which means|that means)\s+/i;
   const coordinateBoundary = /,\s*|\s+(?:and|or|but|yet|so(?!\s+far\b)|therefore|thus|hence|consequently|which means|that means)\s+/i;
-  const sharedUncertainty = /^\s*(?:and|or)\s+(?:that\s+)?(?:there\s+(?:are|were)\s+)?$/i;
+  const independentCoordinate = /\s+and\s+(?=(?:I|we|you|there|your|the)\s+)/i;
+  const sharedUncertainty = /^\s*,?\s*(?:and|or)\s+(?:that\s+)?(?:there\s+(?:are|were)\s+)?$/i;
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
   const statements = blocks.flatMap(block => Array.from(segmenter.segment(block), entry => entry.segment))
@@ -331,11 +334,11 @@ function hasDefinitiveEmptyCalendarClaim(answer) {
       const before = statement.slice(previous ? previous.index + previous[0].length : 0, match.index);
       const after = statement.slice(match.index + match[0].length, next?.index);
       const localBefore = previous ? before.split(coordinateBoundary).slice(1).at(-1) ?? '' : before;
-      const localAfter = next ? after.split(coordinateBoundary)[0] : after;
+      const localAfter = (next ? after.split(coordinateBoundary)[0] : after).split(independentCoordinate)[0];
       const uncertain = uncertainLead.test(localBefore) || (previousUncertain && sharedUncertainty.test(before));
       previousUncertain = uncertain;
 
-      return !limited.test(localBefore) && !limited.test(localAfter) && !uncertain
+      return !limitedLead.test(localBefore) && !limited.test(localAfter) && !uncertain
         && !scopedLead.test(localBefore) && !uncertainResult.test(localAfter);
     });
   });
