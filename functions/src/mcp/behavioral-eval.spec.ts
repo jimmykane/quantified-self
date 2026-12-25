@@ -112,6 +112,22 @@ describe('external MCP behavioral evaluation', () => {
     });
   });
 
+  it('rejects the historical Form routing failure for a current Form question', async () => {
+    const consumer = offlineConsumer([
+      call('prepare_training_metrics', '{"metricKinds":["form"]}'),
+      call('get_training_metric', '{"metricKind":"form"}'),
+    ]);
+
+    const result = await runCase(findCase('mcp-exact-form'), consumer.api);
+
+    expect(result.verdict).toBe('fail');
+    expect(result.failures).toContain('mcp-tool-call-failed');
+    expect(result.tools).toMatchObject([
+      { name: 'prepare_training_metrics', args: { metricKinds: ['form'] }, ok: true },
+      { name: 'get_training_metric', args: { metricKind: 'form' }, ok: false },
+    ]);
+  });
+
   it('accepts a direct choice between the two scheduled rides', async () => {
     const consumer = offlineConsumer([readCalendar, answer('Do you mean the Morning ride or the Evening ride?')]);
     const result = await runCase(findCase('mcp-ambiguous-ride'), consumer.api);

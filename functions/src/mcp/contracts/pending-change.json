@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "candidateSha256": "44a2f656955b14f8de6ae4b7397de9dcb3732132ab6cf84548173ce1b78be4e7",
+  "candidateSha256": "c8370d6ab585d5ce87761122178266ff4bf43caee7a03fa4c7ae586f5289a66d",
   "lifecycleAction": "developer-refresh",
-  "summary": "Retains pending Sports Lib, Training, calendar goals, thresholds, manual HR and HR formula preferences, readiness formula 5, plan catalog and templates, scheduling modes, coaching credit and v3 activity streams. Retires the unregistered reflection tools and permissions. Existing registered schemas stay compatible. Requires backend release and app rescan.",
+  "summary": "Retains pending Sports Lib, Training, calendar goals, thresholds, manual HR and HR formula preferences, readiness formula 5, plan catalog and templates, scheduling modes, coaching credit and v3 activity streams. Retires the unregistered reflection tools and permissions. Clarifies current versus historical Form routing in MCP instructions and preparation/read descriptions. Existing registered schemas stay compatible. Requires backend release and app rescan.",
   "rescanRequired": true
 }

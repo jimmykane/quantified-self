@@ -2399,6 +2399,14 @@ descriptors, validates the snapshot entry type and metric identity, and reports 
 provenance. Clients should use it before deciding that a Training metric is unavailable, and call
 `get_training_metric` only for a ready kind.
 
+For current Training Form (Form now), discover the `Current Form` catalog entry, prepare `form_now`, and read its
+`payload.value` in points. The historical `form` series serves dated history and Training impact evidence. A ready
+current snapshot with a null value remains unavailable; disclose older observation dates and never substitute the
+historical series for the current value. The external server instructions, preparation/read descriptions, and Training
+and cross-domain skills expose this distinction. Existing MCP schemas and permissions are unchanged. The updated server
+metadata requires a backend release and registered-app rescan before promotion, and the bundled skills require local
+plugin sync after validation.
+
 For a current or missing snapshot, call `prepare_training_metrics` with one to eight catalog kinds. The tool runs the
 same freshness check as the Training route, queues only stale kinds through the existing coordinator, waits at most
 five seconds, and returns `ready`, `preparing`, or `unavailable`, plus the kinds already ready and a retry delay when

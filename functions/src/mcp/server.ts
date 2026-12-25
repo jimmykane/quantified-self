@@ -17,6 +17,7 @@ import { isIP } from 'node:net';
 import { TRAINING_PLAN_NEXT_STEPS_GUIDANCE, TRAINING_PRESCRIPTION_AUTHORING_GUIDANCE, TRAINING_PRESCRIPTION_VERIFICATION_GUIDANCE, TRAINING_STRENGTH_READ_GUIDANCE, TRAINING_STRENGTH_WRITE_GUIDANCE } from '../shared/training-authoring-guidance';
 import { z } from 'zod';
 import { DERIVED_METRIC_KINDS } from '../../../shared/derived-metrics';
+import { MCP_CURRENT_FORM_ROUTING_GUIDANCE } from './training-metric-catalog';
 import { prepareDerivedMetricsForUser } from '../derived-metrics/ensure-derived-metrics';
 import { SLEEP_PROVIDERS } from '../../../shared/sleep';
 import { EVENT_TAG_LIMIT, EVENT_TAG_MAX_LENGTH } from '../../../shared/event-tags';
@@ -913,6 +914,7 @@ function buildMcpServerInstructions(auth: AuthenticatedMcpRequest): string {
   if (auth.scopes.includes(MCP_OAUTH_SCOPES.MetricsRead)) {
     instructions.push(
       'Use list_training_metrics to discover Training-derived kinds. Call prepare_training_metrics for the selected kinds before get_training_metric; if preparation is still pending, retry preparation later, then read the ready snapshots. Use list_metrics and query_metric for activity and other numeric event metrics; use query_metrics to compare up to four over one bounded range. Use get_training_metric with body_weight_trend only for the ready 28-day Training snapshot.',
+      MCP_CURRENT_FORM_ROUTING_GUIDANCE,
     );
   }
   if (auth.scopes.includes(MCP_OAUTH_SCOPES.SleepRead)) {
@@ -1770,8 +1772,8 @@ export function createMcpServer(
     registerMcpTool(server, 'get_training_metric', {
       title: 'Get a Training metric',
       description: measurementToolsAvailable
-        ? 'Read one ready Training-derived snapshot without event or activity identifiers and labels. The body_weight_trend kind is a current 28-day Training snapshot; use query_measurements for explicit body-weight history.'
-        : 'Read one ready Training-derived snapshot without event or activity identifiers and labels. The body_weight_trend kind is a current 28-day Training snapshot.',
+        ? `Read one ready Training-derived snapshot without event or activity identifiers and labels. The body_weight_trend kind is a current 28-day Training snapshot; use query_measurements for explicit body-weight history. ${MCP_CURRENT_FORM_ROUTING_GUIDANCE}`
+        : `Read one ready Training-derived snapshot without event or activity identifiers and labels. The body_weight_trend kind is a current 28-day Training snapshot. ${MCP_CURRENT_FORM_ROUTING_GUIDANCE}`,
       inputSchema: z.object({
         metricKind: z.string().min(1).max(120),
       }),
@@ -1784,7 +1786,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'prepare_training_metrics', {
       title: 'Prepare Training metrics',
-      description: 'Request or join preparation of one to eight Training-derived snapshots. Returns readiness, never metric values. If preparing, retry this tool after the suggested delay, then call get_training_metric.',
+      description: `Request or join preparation of one to eight Training-derived snapshots. Returns readiness, never metric values. If preparing, retry this tool after the suggested delay, then call get_training_metric. ${MCP_CURRENT_FORM_ROUTING_GUIDANCE}`,
       inputSchema: z.object({
         metricKinds: z.array(z.enum(DERIVED_METRIC_KINDS)).min(1).max(8),
       }).strict(),

@@ -1140,6 +1140,17 @@ test('strength workflows distinguish complete companions from legacy intervals a
   assert.match(training, /QS editor to create another strength sport/);
 });
 
+test('Training and cross-domain skills direct current Form questions to the current catalog descriptor', async () => {
+  for (const skill of ['analyze-quantified-self', 'analyze-quantified-self-training']) {
+    const text = (await readFile(join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self', 'skills', skill, 'SKILL.md'), 'utf8')).replace(/\s+/g, ' ');
+    assert.match(text, /Form now/);
+    assert.match(text, /Current Form/);
+    assert.match(text, /historical Form series/i);
+    assert.match(text, /null (?:current )?value/i);
+    assert.match(text, /(?:never|do not) substitute/i);
+  }
+});
+
 test('every CLI-dependent root command bootstraps the pinned plugin tooling', async () => {
   const rootPackage = JSON.parse(
     await readFile(join(DEFAULT_REPO_ROOT, 'package.json'), 'utf8'),
