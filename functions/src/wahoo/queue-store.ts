@@ -308,6 +308,7 @@ export async function completeWahooWorkoutQueueRevision(
   processingOwner: string,
   additionalData: Record<string, unknown> = {},
   importPersisted = false,
+  beforeDuplicateCompletion?: (transaction: admin.firestore.Transaction) => Promise<void>,
 ): Promise<QueueResult.Processed> {
   if (!queueItem.ref) throw new Error(`No document reference supplied for Wahoo queue item ${queueItem.id}`);
   const now = Date.now();
@@ -325,6 +326,16 @@ export async function completeWahooWorkoutQueueRevision(
     if (current.processingOwner !== processingOwner) return false;
 
     if (hasSameRevision(current, queueItem)) {
+      if (beforeDuplicateCompletion) {
+        const lease = getActiveRevisionProcessingLease(current);
+
+        if (current.firebaseUserID !== queueItem.firebaseUserID || current.wahooUserID !== queueItem.wahooUserID
+          || current.workoutID !== queueItem.workoutID || lease?.processingOwner !== processingOwner
+          || lease.processingRevision !== queueItem.summaryUpdatedAt) return false;
+        await assertHistoryWrite(transaction);
+        await beforeDuplicateCompletion(transaction);
+      }
+
       transaction.update(queueItem.ref!, {
         processed: true,
         processedAt: now,

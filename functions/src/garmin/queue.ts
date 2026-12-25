@@ -31,11 +31,11 @@ import { uploadDebugFile } from '../debug-utils';
 import { createParsingOptions } from '../../../shared/parsing-options';
 import { enqueueActivitySyncJobsForImportedEvent } from '../activity-sync/enqueue-imported-event';
 import { shouldSkipQueueWorkForDeletedUser } from '../queue/user-deletion-skip';
-import { resolveProviderImportEventID } from '../queue/provider-event-id';
+import { resolveProviderImportEventID, settleProviderImportDuplicateInTransaction, type ProviderImportEventIDRequest } from '../queue/provider-event-id';
 import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
 import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
 import { authorizeProviderConflictToken, createProviderConflictReview } from '../queue/provider-conflict-capture';
-import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import { skipVerifiedProviderFITCopy } from '../shared/provider-fit-copy';
 import {
   deferWorkoutQueueItemForTokenRefreshContention,
@@ -462,6 +462,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
 
 
   let importedEventID: string | undefined;
+  let reservationRequest: ProviderImportEventIDRequest | undefined;
   let conflictSource: ProviderWorkoutConflictSource | undefined;
   let parsedFromFIT = queueItem.activityFileType === 'FIT';
   try {
@@ -508,7 +509,9 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       queueItem.manual || false,
       queueItem.startTimeInSeconds || 0, // 0 is ok here I suppose
       new Date());
-    const eventID = await resolveProviderImportEventID({
+
+    reservationRequest = {
+      coordinateCrossProviderCopies: true,
       userID: firebaseUserID,
       startDate: event.startDate,
       serviceName: ServiceNames.GarminAPI,
@@ -516,7 +519,8 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       providerEventIDField: 'serviceActivityFileID',
       providerEventSecondaryID: queueItem.activityFileType,
       providerEventSecondaryIDField: 'serviceActivityFileType',
-    });
+    };
+    const eventID = await resolveProviderImportEventID(reservationRequest);
     importedEventID = eventID;
     if (await shouldSkipQueueWorkForDeletedUser(firebaseUserID, ServiceNames.GarminAPI, queueItem.id, 'before_event_write')) {
       return markGarminQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
@@ -568,10 +572,32 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       logger.info('Skipping a verified cross-provider recording of an existing activity.', {
         serviceName: ServiceNames.GarminAPI, queueItemId: queueItem.id, eventID: e.eventID,
       });
-      return updateToProcessed(queueItem, bulkWriter, {
-        resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: e.eventID,
-      });
+      const completion = { resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: e.eventID };
+
+      if (reservationRequest && importedEventID && importedEventID !== e.eventID) {
+        const request = reservationRequest;
+        const reserved = importedEventID;
+
+        const authorize = authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI,
+          attemptedQueueItem.userID, 'userID', tokenQuerySnapshots.docs[0]);
+
+        return updateToProcessed(queueItem, bulkWriter, completion, {
+          userID: firebaseUserID,
+          isCurrent: current => hasSameGarminActivityFilePayload(current, attemptedQueueItem),
+          beforeComplete: async tx => {
+            if (!(await authorize(tx))) throw new ProviderImportInProgressError();
+            await settleProviderImportDuplicateInTransaction(admin.firestore(), tx, request, reserved, e);
+          },
+        });
+      }
+
+      return updateToProcessed(queueItem, bulkWriter, completion);
     }
+
+    if (e instanceof ProviderImportInProgressError) {
+      return increaseRetryCountForQueueItem(queueItem, e, 1, bulkWriter, 'PROVIDER_IMPORT_IN_PROGRESS');
+    }
+
     if (isActivityIdentityConflict(e)) {
       const review = createProviderConflictReview(e, conflictSource, attemptedQueueItem, firebaseUserID,
         authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI, attemptedQueueItem.userID, 'userID', tokenQuerySnapshots.docs[0]));
