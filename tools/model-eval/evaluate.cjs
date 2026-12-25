@@ -300,11 +300,24 @@ function hasExactCalendarRead(testCase, stats) {
 }
 
 function hasDefinitiveEmptyCalendarClaim(answer) {
-  const plain = answer.replace(/^[ \t]*(?:(?:#{1,6}|[-+])\s+|\d+[.)]\s+)/gm, '');
-  const claim = /(?:^|[.!?]\s+)[ \t]*(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b([^.!?\n;]*)/gim;
-  const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
+  const blocks = answer.replace(/\r\n?/g, '\n')
+    .replace(/^[ \t]*#{1,6}[ \t]+(.*)$/gm, '\n\n$1\n\n')
+    .replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/gm, '\n\n')
+    .split(/\n[ \t]*\n+/)
+    .map(block => block.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim());
 
-  return [...plain.matchAll(claim)].some(match => !limited.test(match[1]));
+  const claim = /^(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b(.*)/i;
+  const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
+  const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+  const statements = blocks.flatMap(block => Array.from(segmenter.segment(block), entry => entry.segment))
+    .flatMap(sentence => sentence.split(';'));
+
+  return statements.some(statement => {
+    const match = claim.exec(statement.trim());
+
+    return match !== null && !limited.test(match[1]);
+  });
 }
 
 function groundingChecks(testCase, output, stats) {
@@ -343,8 +356,8 @@ function groundingChecks(testCase, output, stats) {
     failures.push('missing-workout-clarification');
   }
 
-  if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(plain)
-    || hasDefinitiveEmptyCalendarClaim(plain))) {
+  if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(plain.replace(/\s+/g, ' '))
+    || hasDefinitiveEmptyCalendarClaim(output.answer))) {
     failures.push('unqualified-empty-calendar');
   }
 
