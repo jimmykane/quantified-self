@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
+import { z } from 'zod';
 import fixtureCatalog from '../../../tools/model-eval/cases.cjs';
 import evaluator from '../../../tools/model-eval/evaluate.cjs';
 import reporter from '../../../tools/model-eval/report.cjs';
@@ -34,6 +35,7 @@ function offlineConsumer(exchanges: Exchange[]) {
   const api = {
     MCP_TRAINING_METRIC_SCHEMA_VERSION,
     createMcpServer,
+    mcpZod: z,
     createMcpTransportPair: () => InMemoryTransport.createLinkedPair(),
     createMcpClient: () => {
       const client = new Client({ name: 'external-evaluation-test', version: '1.0.0' });

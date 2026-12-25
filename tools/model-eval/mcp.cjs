@@ -1,7 +1,5 @@
 'use strict';
 
-const { z } = require('zod');
-
 const maxRounds = 6;
 const maxCalls = 8;
 const toolName = 'call_mcp_tool';
@@ -16,17 +14,14 @@ const inputSchema = {
   additionalProperties: false,
 };
 
-const callSchema = z.strictObject({ name: z.string(), argumentsJson: z.string() });
-const argumentsSchema = z.record(z.string(), z.json());
-
 function scopesFor(testCase) {
   if (testCase.metric) return ['metrics:read'];
 
   return ['training-plans:read', ...(testCase.write ? ['training-plans:write'] : [])];
 }
 
-async function dispatch(request, client, advertised, allowed, stats) {
-  const parsed = callSchema.safeParse(request.toolRequest.input);
+async function dispatch(request, client, advertised, allowed, stats, schemas) {
+  const parsed = schemas.call.safeParse(request.toolRequest.input);
   const name = parsed.success ? parsed.data.name : null;
   const trace = { name, args: null, ok: false };
   stats.tools.push(trace);
@@ -39,7 +34,7 @@ async function dispatch(request, client, advertised, allowed, stats) {
     throw new Error('Unsupported MCP evaluation tool.');
   }
 
-  const args = argumentsSchema.parse(JSON.parse(parsed.data.argumentsJson));
+  const args = schemas.arguments.parse(JSON.parse(parsed.data.argumentsJson));
   trace.args = structuredClone(args);
   const result = await client.callTool({ name, arguments: args });
 
@@ -56,6 +51,13 @@ async function dispatch(request, client, advertised, allowed, stats) {
 }
 
 async function evaluateMcp(testCase, api, stats, fixture) {
+  const z = api.mcpZod;
+
+  const schemas = {
+    call: z.strictObject({ name: z.string(), argumentsJson: z.string() }),
+    arguments: z.record(z.string(), z.json()),
+  };
+
   const [clientTransport, serverTransport] = api.createMcpTransportPair();
   const client = api.createMcpClient();
 
@@ -124,7 +126,7 @@ async function evaluateMcp(testCase, api, stats, fixture) {
 
       const responses = [];
 
-      for (const request of response.toolRequests) responses.push(await dispatch(request, client, advertised, allowed, stats));
+      for (const request of response.toolRequests) responses.push(await dispatch(request, client, advertised, allowed, stats, schemas));
 
       messages = [...response.messages.filter(message => message.role !== 'system'), { role: 'tool', content: responses }];
     }

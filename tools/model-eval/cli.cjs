@@ -73,6 +73,7 @@ function loadApi(checkout, suite) {
     const { Client } = requireFromFunctions('@modelcontextprotocol/client');
     const { InMemoryTransport } = requireFromFunctions('@modelcontextprotocol/server');
 
+    api.mcpZod = requireFromFunctions('zod').z;
     api.createMcpClient = () => new Client({ name: 'quantified-self-external-evaluation', version: '1.0.0' });
     api.createMcpTransportPair = () => InMemoryTransport.createLinkedPair();
     api.mcpSkill = readFileSync(join(checkout, 'plugins', 'quantified-self', 'skills', 'analyze-quantified-self-training', 'SKILL.md'), 'utf8');
