@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { waitFor } from './angular-browser-test.mjs';
 
@@ -125,6 +127,46 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   })()`), true, 'connection drawer covers the hidden app header gap');
   await closePanel(awaitUi, click);
   await evaluate('document.querySelector("mat-sidenav-content").scrollTop = 0');
+
+  const googleMeta = db.doc('users/' + uid + '/meta/Google Health API');
+  await googleMeta.set({ connectionState: 'connected', connectionStateGeneration: 'demo-google',
+    connectionHistoryImport: { ...history('processed'), startMs: Date.now() - 29 * 86400000 } });
+  await awaitUi(visibleText(googleHealth + ' .account', 'Connected'), 'connected Google Health');
+
+  const evidenceDirectory = process.env.QS_WEB_E2E_EVIDENCE_DIRECTORY;
+
+  async function captureGoogleHealth(name) {
+    if (!evidenceDirectory) return;
+
+    const screenshot = await send('Page.captureScreenshot', { format: 'png' });
+    await mkdir(evidenceDirectory, { recursive: true });
+    await writeFile(join(evidenceDirectory, name + '.png'), Buffer.from(screenshot.data, 'base64'));
+  }
+
+  for (const width of [390, 1440]) {
+    await checkWidth(width);
+    await click(googleHealth + ' .manage', 'manage connected Google Health');
+    await checkPanelPage('Google Health settings');
+    await awaitUi(visibleText(tools + '.management-account', 'Connected'), 'Google Health connected overview');
+    assert.equal(await evaluate(`document.querySelector('.management-body').scrollTop === 0`), true, 'overview opens at the top');
+    assert.equal(await evaluate(`document.querySelectorAll(${JSON.stringify(tools + 'button[data-tool]')}).length`), 1, 'Google Health offers only its supported history tool');
+    assert.equal(await evaluate(`!document.querySelector(${JSON.stringify(tools + 'app-history-import-form')})`), true, 'no history form in the settings overview');
+    await captureGoogleHealth('google-health-overview-' + width);
+    await click(historyTool, 'open Google Health history');
+    await checkPanelPage('Import history');
+    await awaitUi(`!!document.querySelector(${JSON.stringify(form + '.panel-import')})`, 'compact Google Health history form');
+    await captureGoogleHealth('google-health-history-' + width);
+    await click(panel + ' button[aria-label="Back to Google Health settings"]', 'return to Google Health overview');
+    await checkPanelPage('Google Health settings');
+    await click(tools + '.management-account button', 'review Google Health account');
+    await checkPanelPage('Account & permissions');
+    await awaitUi(visibleText(tools + 'app-services-google-health', 'Recordings stay private'), 'Google Health account privacy details');
+    assert.equal(await evaluate(`!document.querySelector(${JSON.stringify(tools + 'app-history-import-form')})`), true, 'account review has no history form');
+    await closeTool();
+  }
+
+  await googleMeta.delete();
+  await awaitUi(visibleText(googleHealth + ' .account', 'Not connected'), 'restore disconnected Google Health');
   await checkWidth(390);
 
   for (const sleep of [false, true]) {
