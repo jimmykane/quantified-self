@@ -231,7 +231,11 @@ export async function prepareImportedEventWrite(
   const finish = await prepareTrainingLoadMetadata(uid, event, async (db, transaction) => {
     await authorize?.(db, transaction);
     if (!prepared) {
-      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource, googleExactCopySport, lookupCrossProviderCopies, authorizeIndependence, independentProof);
+      // An existing settlement may only be re-verified against its recorded target.
+      const alternate = retainedDuplicateEventID !== event.getID() ? retainedDuplicateEventID : undefined;
+
+      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource,
+        googleExactCopySport, lookupCrossProviderCopies, authorizeIndependence, independentProof, alternate, retainedDuplicateEventID);
 
       if (!result) throw new ActivityIdentityConflictError();
 
@@ -260,11 +264,21 @@ async function prepareImportedActivityIdentities(
   authorizeIndependence?: (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => Promise<void>,
   independentProof?: IndependentProviderRecordingError,
   alternateEventId?: string,
+  retainedDuplicateEventID?: string,
 ): Promise<ReturnType<typeof prepareActivitySourceBindings> | null> {
   const eventId = alternateEventId ?? event.getID();
 
   if (!eventId) throw new Error('Import requires an event identity.');
   const parent = await transaction.get(db.doc(`users/${uid}/events/${eventId}`));
+
+  if (retainedDuplicateEventID) {
+    const retainedStart = z.number().safeParse(parent.data()?.startDate).data;
+
+    if (!parent.exists || eventId !== retainedDuplicateEventID || retainedStart === undefined
+      || Math.floor(retainedStart / EVENT_DUPLICATE_THRESHOLD_MS) !== Math.floor(+event.startDate / EVENT_DUPLICATE_THRESHOLD_MS))
+      throw new ProviderImportInProgressError();
+  }
+
   const metadata = await transaction.get(db.doc(`users/${uid}/events/${eventId}/metaData/trainingLoad`));
   const snapshot = await transaction.get(db.collection(`users/${uid}/activities`).where('eventID', '==', eventId)
     .select('startDate', 'endDate', 'type', 'sourceActivityKey', 'sourceIdentity', 'stats.Duration', 'stats.Distance', 'ascentCorrection', 'descentCorrection').limit(101));

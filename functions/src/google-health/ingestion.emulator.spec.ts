@@ -1514,13 +1514,29 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
     expect(storage.stored.size).toBe(1);
 
     if (alternate) {
+      const other = await independentWatch(first, watchBytes(23), 'different-native-matching-the-replay');
+      const otherSaved = await other.import();
+      const otherRef = mock.db.doc(`users/owner/events/${otherSaved.eventID}`);
+      const otherBefore = await otherRef.get();
+
       // The retained event can move to another bucket after its source is revised.
       await event.update({ startDate: +new Date(start) + 1000 });
       const revised = await event.get();
       await expect(changed.import()).rejects.toBeInstanceOf(ProviderImportInProgressError);
+
+      // Even if a competing worker previously formed valid proof for the other recording,
+      // its completion cannot replace a live alias settlement.
+      const otherDuplicate = new ProviderImportDuplicateError(otherSaved.eventID, otherBefore.updateTime?.valueOf());
+      await expect(mock.db.runTransaction(tx => settleProviderImportDuplicateInTransaction(mock.db, tx, b.request, nativeID, otherDuplicate)))
+        .rejects.toBeInstanceOf(ProviderImportInProgressError);
+      expect(Object.values((await reservation.ref.get()).get('providerIdentities'))).toEqual([
+        expect.objectContaining({ eventID: nativeID, settledDuplicateEventID: retained.eventID }),
+      ]);
       expect((await event.get()).isEqual(revised)).toBe(true);
-      expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
-      expect(storage.stored.size).toBe(1);
+      expect((await otherRef.get()).isEqual(otherBefore)).toBe(true);
+      expect((await mock.db.collection('users/owner/events').get()).size).toBe(2);
+      expect((await mock.db.collection('users/owner/activities').get()).size).toBe(2);
+      expect(storage.stored.size).toBe(2);
     }
   }, 30000);
 

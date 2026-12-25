@@ -462,6 +462,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
 
 
   let importedEventID: string | undefined;
+  let retainedDuplicateEventID: string | undefined;
   let reservationRequest: ProviderImportEventIDRequest | undefined;
   let conflictSource: ProviderWorkoutConflictSource | undefined;
   let parsedFromFIT = queueItem.activityFileType === 'FIT';
@@ -521,7 +522,6 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       providerEventSecondaryID: queueItem.activityFileType,
       providerEventSecondaryIDField: 'serviceActivityFileType',
     };
-    let retainedDuplicateEventID: string | undefined;
     let eventID = await resolveProviderImportEventID(reservationRequest, id => { retainedDuplicateEventID = id; });
     importedEventID = eventID;
     if (await shouldSkipQueueWorkForDeletedUser(firebaseUserID, ServiceNames.GarminAPI, queueItem.id, 'before_event_write')) {
@@ -647,7 +647,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
         const authorize = authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI,
           attemptedQueueItem.userID, 'userID', tokenQuerySnapshots.docs[0]);
 
-        const copy = await skipVerifiedProviderFITCopy(queueItem, firebaseUserID, importedEventID,
+        const copy = await skipVerifiedProviderFITCopy(queueItem, firebaseUserID, retainedDuplicateEventID ?? importedEventID,
           parsedFromFIT ? result : result.toString('utf8'), request ? async (tx, duplicate) => {
             if (!(await authorize(tx))) throw new ProviderImportInProgressError();
             await settleProviderImportDuplicateInTransaction(admin.firestore(), tx, request, reserved, duplicate);

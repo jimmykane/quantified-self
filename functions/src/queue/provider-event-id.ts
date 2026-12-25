@@ -302,6 +302,12 @@ export async function settleProviderImportDuplicateInTransaction(
     || identity?.eventID !== reservedEventID || (identity.providerAccountKey !== undefined
       && identity.providerAccountKey !== accountKey)) throw new ProviderImportInProgressError();
 
+  // A concurrent completion must not redirect an already settled Garmin/Suunto alias.
+  // Re-admission clears the marker only after its retained recording is gone.
+  if ((request.serviceName === ServiceNames.GarminAPI || request.serviceName === ServiceNames.SuuntoApp)
+    && identity.settledDuplicateEventID !== undefined && identity.settledDuplicateEventID !== retainedEventID)
+    throw new ProviderImportInProgressError();
+
   await assertProviderImportDuplicateCurrentInTransaction(db, tx, request.userID, primaryEventID, duplicate);
 
   // Keep the native identity-to-event reservation for replay. Only its contention state is settled.

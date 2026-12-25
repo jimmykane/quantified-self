@@ -1493,6 +1493,21 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             expect(mockIncreaseRetryCountForQueueItem).not.toHaveBeenCalled();
         });
 
+        it('scopes the retained FIT copy check to the recorded settlement on alias replay', async () => {
+            mockResolveProviderImportEventID.mockImplementationOnce(async (_request, onRetainedDuplicate) => {
+                onRetainedDuplicate?.('retained-event');
+
+                return 'native-event';
+            });
+            mockSetEvent.mockRejectedValueOnce(new ActivityIdentityConflictError());
+            mockSkipVerifiedProviderFITCopy.mockResolvedValueOnce('PROCESSED');
+
+            await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe('PROCESSED');
+            expect(mockSkipVerifiedProviderFITCopy).toHaveBeenCalledExactlyOnceWith(
+                queueItem, firebaseUserID, 'retained-event', expect.any(ArrayBuffer), expect.any(Function),
+            );
+        });
+
         it('returns a lifecycle skip when the guarded conflict move was superseded', async () => {
             mockSetEvent.mockRejectedValueOnce(new ActivityIdentityConflictError());
             mockMoveToDeadLetterQueue.mockResolvedValueOnce('PROCESSED');

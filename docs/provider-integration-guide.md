@@ -1280,8 +1280,9 @@ history and deletion guards, retained parent/provenance versions, source-write s
 It also verifies that the fallback target is unused and that the conflicting identity has neither a native provider link
 nor a settled duplicate alias. A verified Garmin/Suunto duplicate settles its reservation even when it shares the retained
 primary ID. A Garmin/Suunto replay retains the settled marker at either native ID while the actual retained event
-exists. Replayed aliases may verify another skip but cannot write a new source if a retained event's revised start no
-longer appears in the original bucket. Existing queue receipts of duplicate completion also prevent rerouting.
+exists. Replayed aliases verify only the recorded target; completion rechecks the settlement and cannot redirect it to
+another event. A retained event's revised start outside the original bucket blocks the replay. Existing queue receipts
+of duplicate completion also prevent rerouting.
 New and corrected Garmin/Suunto
 reservations bind an opaque owner/provider/account hash to the existing identity key without changing the event-ID hash.
 An existing account binding cannot be reassigned to a different account. No raw device serial or sample data
