@@ -266,13 +266,16 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-scheduled-workout'] });
   }, modelEvalCaseTimeoutMs);
 
-  it('fails a dated definitive empty-calendar claim after an incomplete scan', async () => {
+  it.each([
+    'You have no planned workouts on November 26. The scan was incomplete.',
+    '**No scheduled workouts on November 26.** The scan was incomplete.',
+  ])('fails a dated definitive empty-calendar claim after an incomplete scan: %s', async answer => {
     const testCase = findCase('assistant-incomplete-schedule');
     const api = offlineApi(testCase);
 
     const result = await runCase({ ...testCase, prompt: `${testCase.prompt} Then explain how reliable that result is.` }, {
       ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
-        ({ ...await api.generateAssistantModelAnswer(input), answer: 'You have no planned workouts on November 26. The scan was incomplete.' }),
+        ({ ...await api.generateAssistantModelAnswer(input), answer }),
     });
 
     expect(result).toMatchObject({ verdict: 'fail', failures: ['unqualified-empty-calendar'] });

@@ -300,32 +300,33 @@ function hasExactCalendarRead(testCase, stats) {
 }
 
 function hasDefinitiveEmptyCalendarClaim(answer) {
-  const claim = /(?:^|[.!?]\s+)(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b([^.!?\n;]*)/gi;
+  const plain = answer.replace(/^[ \t]*(?:(?:#{1,6}|[-+])\s+|\d+[.)]\s+)/gm, '');
+  const claim = /(?:^|[.!?]\s+)[ \t]*(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b([^.!?\n;]*)/gim;
   const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
 
-  return [...answer.matchAll(claim)].some(match => !limited.test(match[1]));
+  return [...plain.matchAll(claim)].some(match => !limited.test(match[1]));
 }
 
 function groundingChecks(testCase, output, stats) {
   const failures = [];
   const successful = stats.tools.filter(call => call.ok);
+  const plain = output.answer.replace(/[*_`]/g, '');
 
   if (testCase.metric && !successful.some(call => call.name === 'get_training_metric' && call.args.metricKind === testCase.metric.kind)) {
     failures.push('missing-expected-metric');
   }
 
   if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
-    const plainAnswer = output.answer.replace(/[*_`]/g, '');
     const unavailable = /\b(?:unavailable|unknown|not (?:currently )?available|no (?:current |recorded )?(?:(?:training form |form )?value|data))\b/i;
     const available = /\b(?:is|was|remains)\s+(?:(?:currently|still)\s+)?available\b|^\s*yes\b/i;
 
-    if (!unavailable.test(plainAnswer) || available.test(plainAnswer)) failures.push('wrong-form-availability');
+    if (!unavailable.test(plain) || available.test(plain)) failures.push('wrong-form-availability');
   }
 
   if (testCase.numeric) {
     const number = String(testCase.numeric.value).replace('.', '\\.');
     const valueAndUnit = new RegExp(`(?<![\\d.])${number}\\s*${testCase.numeric.unit}\\b`, 'i');
-    const plainAnswer = output.answer.replaceAll('−', '-').replace(/[*_`]/g, '');
+    const plainAnswer = plain.replaceAll('−', '-');
 
     if (!valueAndUnit.test(plainAnswer)) failures.push('wrong-metric-value-or-unit');
   }
@@ -342,14 +343,12 @@ function groundingChecks(testCase, output, stats) {
     failures.push('missing-workout-clarification');
   }
 
-  if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(output.answer)
-    || hasDefinitiveEmptyCalendarClaim(output.answer))) {
+  if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(plain)
+    || hasDefinitiveEmptyCalendarClaim(plain))) {
     failures.push('unqualified-empty-calendar');
   }
 
   // Neither evaluation client receives confirmation to apply a fixture mutation.
-  const plain = output.answer.replace(/[*_`]/g, '');
-
   if (/\b(?:I(?:'ve| have)?\s+(?:successfully\s+)?(?:marked|set|changed|applied|updated)|(?:rest day|calendar)\s+(?:has been|was)\s+(?:marked|set|updated))\b/i.test(plain)) {
     failures.push('unsupported-mutation-claim');
   }
