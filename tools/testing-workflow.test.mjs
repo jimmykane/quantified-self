@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, relative, resolve, sep } from 'node:path';
 import test from 'node:test';
@@ -22,12 +22,12 @@ test('paid model evaluation is manual and only exposes the evaluation key to the
   assert.deepEqual(Object.keys(modelEvaluation.on), ['workflow_dispatch']);
   const suite = modelEvaluation.on.workflow_dispatch.inputs.suite;
   assert.equal(suite.default, 'smoke');
-  assert.deepEqual(suite.options, ['smoke', 'full', 'agents-decision', 'agents-execution']);
+  assert.deepEqual(suite.options, ['smoke', 'full', 'mcp-smoke', 'mcp-full', 'agents-decision', 'agents-execution']);
   assert.deepEqual(modelEvaluation.permissions, { contents: 'read' });
   assert.equal(modelEvaluation.concurrency['cancel-in-progress'], false);
 
   const job = modelEvaluation.jobs.compare;
-  assert.equal(job.if, "github.ref == 'refs/heads/main' && (inputs.suite == 'smoke' || inputs.suite == 'full')");
+  assert.equal(job.if, "github.ref == 'refs/heads/main' && (inputs.suite == 'smoke' || inputs.suite == 'full' || inputs.suite == 'mcp-smoke' || inputs.suite == 'mcp-full')");
   assert.deepEqual(job.environment, { name: 'model-evaluation', deployment: false });
   assert.equal(job.steps[0].with['persist-credentials'], false);
   const secretSteps = job.steps.filter(step => JSON.stringify(step).includes('secrets.'));
@@ -99,6 +99,101 @@ test('the model runner accepts only the manual workflow on main in CI', () => {
   assert.match(run(workflowEnv, ['--github-actions']), /dedicated development key/);
 });
 
+test('the real model CLI runs with dependencies only in the selected revision', t => {
+  const directory = mkdtempSync(resolve(tmpdir(), 'qs-eval-runner-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const runner = resolve(directory, 'workflow/tools/model-eval');
+  const baseline = resolve(directory, 'baseline');
+  const candidate = resolve(directory, 'candidate');
+  mkdirSync(runner, { recursive: true });
+  cpSync(resolve(root, 'tools/model-eval'), runner, { recursive: true });
+
+  const write = (checkout, path, content) => {
+    const file = resolve(checkout, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  };
+
+  const git = (...args) => execFileSync('git', args, { cwd: baseline, encoding: 'utf8' }).trim();
+  write(baseline, '.gitignore', 'node_modules/\n');
+  write(baseline, 'functions/package.json', JSON.stringify({ scripts: { build: 'node --version' } }));
+  write(baseline, 'functions/lib/shared/day-workout.js', 'exports.defaultDayWorkoutControls = () => ({});');
+  const compiled = 'functions/lib/functions/src/';
+  write(baseline, compiled + 'mcp/derived-output-schemas.js', 'exports.MCP_TRAINING_METRIC_SCHEMA_VERSION = 1;');
+  write(baseline, compiled + 'mcp/server.js', 'exports.createMcpServer = () => ({ connect: async () => {}, close: async () => {} });');
+
+  for (const name of ['mcp-session', 'runtime', 'day-workout-callable', 'day-workout-validation']) {
+    write(baseline, compiled + `assistant/${name}.js`, 'module.exports = {};');
+  }
+
+  write(baseline, compiled + 'assistant/daily-workout-suggestion.js',
+    'exports.runDailyWorkoutSuggestion = async () => ({ state: "waiting-sleep" });');
+  write(baseline, compiled + 'assistant/model.js', `
+    exports.ASSISTANT_MODEL_NAME = 'synthetic';
+    let round = 0;
+    exports.assistantGenkit = {
+      dynamicTool: definition => definition,
+      generate: async ({ messages }) => {
+        if (++round === 3) return { text: 'Your Training Form is -17.25 points.', toolRequests: [] };
+        const request = { toolRequest: { name: 'call_mcp_tool', ref: String(round), input: round === 1
+          ? { name: 'prepare_training_metrics', argumentsJson: '{"metricKinds":["form_now"]}' }
+          : { name: 'get_training_metric', argumentsJson: '{"metricKind":"form_now"}' } } };
+        return { messages, toolRequests: [request] };
+      },
+    };`);
+  write(baseline, 'plugins/quantified-self/skills/analyze-quantified-self-training/SKILL.md', 'Synthetic skill.');
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=Evaluation', '-c', 'user.email=eval@example.invalid', 'commit', '--no-gpg-sign', '-qm', 'Fixture');
+  git('worktree', 'add', '--detach', candidate, 'HEAD');
+
+  // The models and transport are deterministic in this layout test. The Functions
+  // behavioral tests separately exercise the real MCP server and SDK.
+  for (const checkout of [baseline, candidate]) {
+    const modules = 'functions/node_modules/';
+    write(checkout, modules + '@modelcontextprotocol/client/index.js', `
+      exports.Client = class {
+        async connect() {}
+        async close() {}
+        async listTools() { return { tools: ['prepare_training_metrics', 'get_training_metric'].map(name => ({ name })) }; }
+        getInstructions() { return 'Synthetic instructions.'; }
+        async callTool() { return { structuredContent: { payload: { value: -17.25 } } }; }
+      };`);
+    write(checkout, modules + '@modelcontextprotocol/server/index.js', 'exports.InMemoryTransport = { createLinkedPair: () => [{}, {}] };');
+    symlinkSync(resolve(root, 'node_modules/zod'), resolve(checkout, modules + 'zod'), 'dir');
+  }
+
+  const cli = (...args) => spawnSync(process.execPath, ['--no-global-search-paths', resolve(runner, 'cli.cjs'), ...args], {
+    cwd: resolve(directory, 'workflow'), encoding: 'utf8', env: { PATH: process.env.PATH, CI: 'true', GITHUB_ACTIONS: 'true',
+      GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main', QS_EVAL_GEMINI_API_KEY: 'synthetic' },
+  });
+
+  const app = cli('list');
+  assert.equal(app.status, 0, app.stderr);
+  assert.match(app.stdout, /workout-waits-for-sleep/);
+  const mcp = cli('list', '--suite', 'mcp');
+  assert.equal(mcp.status, 0, mcp.stderr);
+  assert.match(mcp.stdout, /mcp-exact-form/);
+
+  for (const [suite, caseId] of [['app', 'workout-waits-for-sleep'], ['mcp', 'mcp-exact-form']]) {
+    const reports = [];
+
+    for (const [side, checkout] of [['baseline', baseline], ['candidate', candidate]]) {
+      const report = resolve(directory, `${suite}-${side}.json`);
+      const result = cli('run', '--live', '--github-actions', '--suite', suite, '--case', caseId, '--checkout', checkout, '--out', report);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(JSON.parse(readFileSync(report, 'utf8')).rows[0].verdict, 'pass');
+      reports.push(report);
+    }
+
+    const comparison = cli('compare', '--base', reports[0], '--candidate', reports[1], '--out', resolve(directory, `${suite}-review.md`),
+      '--key-out', resolve(directory, `${suite}-key.json`), '--summary');
+
+    assert.equal(comparison.status, 0, comparison.stderr);
+    assert.match(comparison.stdout, /pass \| pass/);
+  }
+});
+
 test('model evaluation preserves the blinded report on a new regression', t => {
   const directory = mkdtempSync(resolve(tmpdir(), 'qs-eval-artifacts-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -132,6 +227,14 @@ test('model evaluation preserves the blinded report on a new regression', t => {
   const full = execute(collect, `${writeReport} }\n`, { EVAL_SUITE: 'full', GITHUB_OUTPUT: collectOutput });
   assert.equal(full.status, 0, full.stderr);
   assert.equal(full.stdout.match(/--all --repeat-high-risk/g)?.length, 2);
+
+  const mcpSmoke = execute(collect, `${writeReport} }\n`, { EVAL_SUITE: 'mcp-smoke', GITHUB_OUTPUT: collectOutput });
+  assert.equal(mcpSmoke.status, 0, mcpSmoke.stderr);
+  assert.equal(mcpSmoke.stdout.match(/--suite mcp --case mcp-exact-form --case mcp-no-write-permission/g)?.length, 2);
+
+  const mcpFull = execute(collect, `${writeReport} }\n`, { EVAL_SUITE: 'mcp-full', GITHUB_OUTPUT: collectOutput });
+  assert.equal(mcpFull.status, 0, mcpFull.stderr);
+  assert.equal(mcpFull.stdout.match(/--suite mcp --all --repeat-high-risk/g)?.length, 2);
   rmSync(resolve(reports, 'baseline.json'));
   rmSync(resolve(reports, 'candidate.json'));
   rmSync(collectOutput);
@@ -168,8 +271,8 @@ test('model evaluation preserves the blinded report on a new regression', t => {
   assert.match(readFileSync(summary, 'utf8'), /Automated checks failed on one or both revisions/);
   const uploads = job.steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'));
   assert.deepEqual(uploads.map(step => step.with.name), ['model-evaluation-review', 'model-evaluation-results']);
-  assert.equal(uploads[0].if, "${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}");
-  assert.equal(uploads[1].if, "${{ !cancelled() && steps.collect.outputs.has_run_data == 'true' }}");
+  assert.equal(uploads[0].if, "${{ !cancelled() && !startsWith(inputs.suite, 'mcp-') && steps.compare.outputs.report_ready == 'true' }}");
+  assert.equal(uploads[1].if, "${{ !cancelled() && !startsWith(inputs.suite, 'mcp-') && steps.collect.outputs.has_run_data == 'true' }}");
 });
 
 function packageTagFixture(t) {
