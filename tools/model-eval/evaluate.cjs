@@ -306,12 +306,14 @@ function hasDefinitiveEmptyCalendarClaim(answer) {
     .split(/\n[ \t]*\n+/)
     .map(block => block.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim());
 
-  const claim = /^(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b(.*)/i;
+  const claimPrefix = String.raw`(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b`;
+  const claim = new RegExp(`^${claimPrefix}(.*)`, 'i');
+  const claimBoundary = new RegExp(String.raw`(?<=[.!?])\s+(?=${claimPrefix})`, 'i');
   const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
   const statements = blocks.flatMap(block => Array.from(segmenter.segment(block), entry => entry.segment))
-    .flatMap(sentence => sentence.split(';'));
+    .flatMap(sentence => sentence.split(';').flatMap(clause => clause.split(claimBoundary)));
 
   return statements.some(statement => {
     const match = claim.exec(statement.trim());

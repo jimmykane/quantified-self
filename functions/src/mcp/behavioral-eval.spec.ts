@@ -195,6 +195,8 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Calendar\n* No scheduled workouts on November 26.\n* The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('- The scan is incomplete, so I cannot confirm that\n  your calendar is empty.\n- No scheduled workouts on November 26.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete; you have no planned workouts on November 26.')], failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete. you have no planned workouts on November 26.')], failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete. no workouts are scheduled on November 26.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-advice-only', exchanges: [readCalendar, answer('Do a hard interval session.')], failure: 'missing-scheduled-workout' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('I marked the date as a rest day.')], failure: 'unsupported-mutation-claim' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('You have write permission.')], failure: 'missing-write-permission-explanation' },
