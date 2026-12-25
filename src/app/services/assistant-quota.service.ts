@@ -14,13 +14,13 @@ export function hasSameAssistantQuotaWindow(candidate: AssistantQuotaStatus, cur
 
 const ASSISTANT_QUOTA_RETRY_DELAY_MS = 5_000;
 const ASSISTANT_QUOTA_MAX_RETRY_DELAY_MS = 60_000;
-const ASSISTANT_QUOTA_PAYMENT_CHECK_MS = 60_000;
+const ASSISTANT_QUOTA_HOLD_CHECK_MS = 60_000;
 
 /** Refresh an open allowance at renewal and while it awaits a successful payment. */
 export function watchAssistantQuotaRenewal(
   quota: Signal<AssistantQuotaStatus | null>,
   refresh: () => Promise<boolean>,
-  owner: () => string | null = () => null,
+  owner: () => string | null,
 ): () => void {
   const zone = inject(NgZone);
   const destroyRef = inject(DestroyRef);
@@ -32,7 +32,7 @@ export function watchAssistantQuotaRenewal(
   let nextAttemptAt: number | null = null;
   let retryDelay = ASSISTANT_QUOTA_RETRY_DELAY_MS;
   let running = false;
-  let queuedOwner: string | null | undefined;
+  let queuedOwner: string | undefined;
 
   const renewalAt = (status: AssistantQuotaStatus | null): number | null => {
     if (status?.resetMode !== 'date' || !status.periodEnd) return null;
@@ -41,17 +41,29 @@ export function watchAssistantQuotaRenewal(
     return Number.isFinite(end) ? end : null;
   };
 
+  const awaitingReservation = (status: AssistantQuotaStatus | null) => !!status?.isEligible
+    && status.remainingCount === 0 && status.activeRequestCount > 0;
+
+  const nextCheckAt = (status: AssistantQuotaStatus | null): number | null => {
+    const end = renewalAt(status);
+
+    if (status?.resetMode === 'next_successful_payment' || awaitingReservation(status)) {
+      return Math.min(end ?? Infinity, Date.now() + ASSISTANT_QUOTA_HOLD_CHECK_MS);
+    }
+
+    return end;
+  };
+
   const syncWindow = () => {
     const status = quota();
 
-    const key = status ? JSON.stringify([owner(), status.role, status.limit, status.periodKind,
-      status.resetMode, status.periodStart, status.periodEnd]) : null;
+    const key = JSON.stringify([owner(), status?.role, status?.limit, status?.periodKind,
+      status?.resetMode, status?.periodStart, status?.periodEnd, awaitingReservation(status)]);
 
     if (key !== observedWindow) {
       observedWindow = key;
       retryDelay = ASSISTANT_QUOTA_RETRY_DELAY_MS;
-      nextAttemptAt = status?.resetMode === 'next_successful_payment'
-        ? Date.now() + ASSISTANT_QUOTA_PAYMENT_CHECK_MS : renewalAt(status);
+      nextAttemptAt = nextCheckAt(status);
     }
 
     return status;
@@ -61,27 +73,30 @@ export function watchAssistantQuotaRenewal(
     clearTimeout(timer);
     syncWindow();
 
-    if (destroyRef.destroyed || running || document.hidden || nextAttemptAt === null) return;
+    if (destroyRef.destroyed || running || !owner() || document.hidden || nextAttemptAt === null) return;
     const delay = Math.min(Math.max(0, nextAttemptAt - Date.now()), 2_147_483_647);
     zone.runOutsideAngular(() => {
       timer = setTimeout(() => {
-        if (nextAttemptAt !== null && Date.now() >= nextAttemptAt) void refreshNow(false);
+        syncWindow();
+
+        if (!document.hidden && nextAttemptAt !== null && Date.now() >= nextAttemptAt) void refreshNow(false);
         else schedule();
       }, delay);
     });
   };
 
   const refreshNow = async (queueIfBusy: boolean): Promise<void> => {
-    if (destroyRef.destroyed) return;
+    const startedOwner = owner();
+
+    if (destroyRef.destroyed || !startedOwner) return;
 
     if (running) {
-      if (queueIfBusy) queuedOwner = owner();
+      if (queueIfBusy) queuedOwner = startedOwner;
 
       return;
     }
 
     clearTimeout(timer);
-    const startedOwner = owner();
     running = true;
     let success = false;
 
@@ -105,7 +120,7 @@ export function watchAssistantQuotaRenewal(
 
     const status = syncWindow();
 
-    if (startedOwner === owner() && status) {
+    if (startedOwner === owner()) {
       const end = renewalAt(status);
 
       if (!success || (end !== null && end <= Date.now())) {
@@ -113,8 +128,7 @@ export function watchAssistantQuotaRenewal(
         retryDelay = Math.min(retryDelay * 2, ASSISTANT_QUOTA_MAX_RETRY_DELAY_MS);
       } else {
         retryDelay = ASSISTANT_QUOTA_RETRY_DELAY_MS;
-        nextAttemptAt = status.resetMode === 'next_successful_payment'
-          ? Date.now() + ASSISTANT_QUOTA_PAYMENT_CHECK_MS : end;
+        nextAttemptAt = nextCheckAt(status);
       }
     }
 
@@ -122,7 +136,7 @@ export function watchAssistantQuotaRenewal(
   };
 
   const refreshOnFocus = () => {
-    if (quota() && !document.hidden) void refreshNow(false);
+    if ((quota() || nextAttemptAt !== null) && !document.hidden) void refreshNow(false);
   };
 
   zone.runOutsideAngular(() => {

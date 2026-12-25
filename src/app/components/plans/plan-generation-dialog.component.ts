@@ -86,7 +86,7 @@ export class PlanGenerationDialogComponent {
       }
     });
     void this.refreshQuota();
-    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(true));
+    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(true), () => this.isCurrent() ? this.data.uid : null);
   }
   private refreshQuota(preserveOnFailure = false): Promise<boolean> {
     this.quotaLoading.set(!preserveOnFailure || this.quota() === null);

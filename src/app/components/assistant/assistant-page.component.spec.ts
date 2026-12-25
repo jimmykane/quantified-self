@@ -2830,22 +2830,101 @@ describe('AssistantPageComponent', () => {
     expect(hapticsService.error).toHaveBeenCalledOnce();
   });
 
-  it('marks quota unavailable when a failed-send refresh returns no status', async () => {
-    const existingQuota = {
-      ...chatResponse.quota,
-      successfulRequestCount: 2,
-      remainingCount: 18,
-    };
-    component.quota.set(existingQuota);
-    assistantService.sendMessage.mockRejectedValueOnce(new Error('model unavailable'));
-    quotaService.loadQuotaStatus.mockResolvedValueOnce(null);
-    component.promptControl.setValue('How am I today?');
+  it('preserves the known allowance after a failed send and refreshes it without reloading', async () => {
+    vi.useFakeTimers();
 
-    await component.sendMessage();
+    try {
+      const existingQuota = { ...chatResponse.quota, successfulRequestCount: 2, remainingCount: 18 };
+      const refreshed = { ...existingQuota, successfulRequestCount: 3, remainingCount: 17 };
+      component.quota.set(existingQuota);
+      fixture.detectChanges();
+      assistantService.sendMessage.mockRejectedValueOnce(new Error('model unavailable'));
+      quotaService.loadQuotaStatus.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(refreshed);
+      const calls = quotaService.loadQuotaStatus.mock.calls.length;
+      component.promptControl.setValue('How am I today?');
+      await component.sendMessage();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(component.quota()).toEqual(existingQuota);
+      expect(component.quotaText()).toBe('18 of 20 remaining');
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 2);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(component.quota()).toEqual(refreshed);
+      expect(component.quotaText()).toBe('17 of 20 remaining');
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 3);
+      expect(assistantService.sendMessage).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
 
-    expect(component.quota()).toBeNull();
-    expect(component.quotaText()).toBe('Allowance checked when you send');
-    expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(2);
+  it.each(['same account', 'changed account'] as const)('handles an initially unavailable allowance for the %s', async account => {
+    vi.useFakeTimers();
+
+    try {
+      component.quota.set(null);
+      quotaService.loadQuotaStatus.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(chatResponse.quota);
+      const calls = quotaService.loadQuotaStatus.mock.calls.length;
+      await component.ngOnInit();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(component.quota()).toBeNull();
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 2);
+
+      if (account === 'changed account') auth.currentUser = { uid: 'replacement-user' };
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(component.quota()).toEqual(account === 'same account' ? chatResponse.quota : null);
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + (account === 'same account' ? 3 : 2));
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('recovers a released reservation after an unavailable Stop quota read', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const existing = { ...chatResponse.quota, successfulRequestCount: 19, remainingCount: 1 };
+      const reserved = { ...existing, activeRequestCount: 1, remainingCount: 0, blockedReason: 'limit_reached' as const };
+      component.quota.set(existing);
+      fixture.detectChanges();
+      assistantService.sendMessage.mockReturnValueOnce(new Promise(() => {}));
+      let complete!: (quota: AssistantQuotaStatus) => void;
+      const retry = new Promise<AssistantQuotaStatus>(resolve => { complete = resolve; });
+      quotaService.loadQuotaStatus.mockResolvedValueOnce(null).mockReturnValueOnce(retry).mockResolvedValueOnce(existing);
+      const calls = quotaService.loadQuotaStatus.mock.calls.length;
+      component.promptControl.setValue('Compare my recent rides');
+      void component.sendMessage();
+      await component.stopResponse();
+      expect(component.quota()).toEqual(existing);
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 2);
+      complete(reserved);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(component.quota()).toEqual(reserved);
+      expect(component.quotaPreventsSend()).toBe(true);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(component.quota()).toEqual(existing);
+      expect(component.quotaPreventsSend()).toBe(false);
+      expect(quotaService.loadQuotaStatus).toHaveBeenCalledTimes(calls + 3);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('keeps checking a reservation after the bounded Stop polling window ends', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const existing = { ...chatResponse.quota, successfulRequestCount: 19, remainingCount: 1 };
+      const reserved = { ...existing, activeRequestCount: 1, remainingCount: 0, blockedReason: 'limit_reached' as const };
+      component.quota.set(existing);
+      fixture.detectChanges();
+      assistantService.sendMessage.mockReturnValueOnce(new Promise(() => {}));
+      quotaService.loadQuotaStatus.mockResolvedValue(reserved);
+      component.promptControl.setValue('Compare my recent rides');
+      void component.sendMessage();
+      await component.stopResponse();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(component.quota()).toEqual(reserved);
+      expect(component.quotaPreventsSend()).toBe(true);
+      quotaService.loadQuotaStatus.mockResolvedValue(existing);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(component.quota()).toEqual(existing);
+      expect(component.quotaPreventsSend()).toBe(false);
+    } finally { vi.useRealTimers(); }
   });
 
   it('recovers a turn committed before the callable response was lost', async () => {

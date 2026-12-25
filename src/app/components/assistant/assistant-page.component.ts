@@ -336,7 +336,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   });
 
   constructor() {
-    this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshCurrentQuota(), () => this.viewOwnerUid);
+    this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshCurrentQuota(),
+      () => this.auth.currentUser?.uid === this.viewOwnerUid ? this.viewOwnerUid : null);
   }
 
   private applyQuota(sequence: number, status: AssistantQuotaStatus | null): boolean {
@@ -347,20 +348,32 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  private async refreshQuota(current: () => boolean, preserveOnFailure = false): Promise<number | null> {
+  private applyQuotaRead(sequence: number, status: AssistantQuotaStatus | null, retryOnFailure = true): number | null {
+    if (sequence < this.appliedQuotaSequence) return null;
+
+    if (status === null) {
+      // A failed read cannot invalidate the last known allowance. Let the
+      // shared watcher coalesce retries and apply its backoff on failure.
+      if (retryOnFailure) this.requestQuotaRefresh();
+
+      return null;
+    }
+
+    return this.applyQuota(sequence, status) ? sequence : null;
+  }
+
+  private async refreshQuota(current: () => boolean, retryOnFailure = true): Promise<number | null> {
     const sequence = ++this.quotaSequence;
     const status = await this.quotaService.loadQuotaStatus().catch(() => null);
 
-    if (!current() || (preserveOnFailure && status === null)) return null;
-
-    return this.applyQuota(sequence, status) ? sequence : null;
+    return current() ? this.applyQuotaRead(sequence, status, retryOnFailure) : null;
   }
 
   private async refreshCurrentQuota(): Promise<boolean> {
     const uid = this.viewOwnerUid;
 
     if (!uid || !this.canApplyAccountResult(uid)) return false;
-    const applied = await this.refreshQuota(() => this.canApplyAccountResult(uid), true);
+    const applied = await this.refreshQuota(() => this.canApplyAccountResult(uid), false);
 
     return applied !== null;
   }
@@ -474,9 +487,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         this.assistantService.getErrorMessage(conversationResult.reason),
       );
     }
-    if (quotaResult.status === 'fulfilled') {
-      this.applyQuota(quotaSequence, quotaResult.value);
-    }
+
+    this.applyQuotaRead(quotaSequence, quotaResult.status === 'fulfilled' ? quotaResult.value : null);
     this.loadingConversation.set(false);
     if (!this.planRequest() && !this.conversationLoadError()) {
       this.planRequest.set(this.planGeneration.take(initializingUid));
@@ -927,10 +939,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     const quota = this.quota();
 
     if (quota?.isEligible && quota.remainingCount === 0 && quota.activeRequestCount > 0) {
-      if (Date.now() >= deadline) {
-        this.quota.set(null);
-        return;
-      }
+      // After the bounded Stop poll, the shared watcher continues checking
+      // the outstanding reservation while keeping the known allowance visible.
+      if (Date.now() >= deadline) return;
       this.stopQuotaTimer = setTimeout(() => {
         void this.refreshQuotaAfterStop(uid, deadline);
       }, ASSISTANT_PENDING_MAX_POLL_INTERVAL_MS);

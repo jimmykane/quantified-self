@@ -323,7 +323,8 @@ export class DayWorkoutDialogComponent {
     });
     if (this.data.mode !== 'preferences') this.loadSchedule();
     void this.refreshQuota();
-    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(true));
+    watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(true),
+      () => this.generation.isOwner(this.data.ownerUid) ? this.data.ownerUid : null);
     this.destroyRef.onDestroy(() => { this.sequence++; this.scheduleSubscription?.unsubscribe(); this.syncSubscription?.unsubscribe(); });
   }
   private async refreshQuota(preserveOnFailure = false): Promise<boolean> {

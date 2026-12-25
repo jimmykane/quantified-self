@@ -693,8 +693,8 @@ transition and applicable paid-period boundaries. A new successful payment resum
 The retired Basic grace allowance remains 50. Admin user enrichment uses the same quota window as the callable and
 reports its consumed count. Usage fields and the reservation map remain server-only under existing indexing exemptions.
 Open allowance displays refresh when the reported renewal date arrives, including when a status reply arrives after that
-date. Visible tabs retry stale or failed background reads with increasing delays capped at one minute, and check payment
-holds once per minute or on focus. Failed background reads retain the last valid allowance. The Assistant page preserves
+date. Visible tabs retry stale or failed quota reads with increasing delays capped at one minute, and check payment or
+reservation holds once per minute or on focus. Failed reads retain the last valid allowance. The Assistant page preserves
 newer quota observations when earlier requests finish and refreshes the current
 entitlement if a chat response alone cannot establish the current window.
 
