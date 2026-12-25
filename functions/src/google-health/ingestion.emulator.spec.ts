@@ -29,6 +29,7 @@ import * as importMonitoring from '../queue/import-monitoring';
 import { reparseEventFromOriginalFiles } from '../reparse/sports-lib-reparse.service';
 import { EventWriter } from '../shared/event-writer';
 import { cleanupEventFile } from '../events/cleanup';
+import * as utils from '../utils';
 import { generateEventID, setEvent } from '../utils';
 import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME, WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../wahoo/constants';
 import * as wahooFiles from '../wahoo/file-download';
@@ -1409,6 +1410,55 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       expect(third).toBe(await generateEventID('owner', startDate));
       expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
     }, 30000);
+
+  it.each(['same bucket ID', 'alternate Wahoo ID'])('retries Google alias settlement when the retained %s changes after proof', async scenario => {
+    const startDate = new Date(start);
+    const bytes = syntheticProviderFit({ startMs: +startDate, sport: 2, sampled: true, distanceMeters: 100 });
+    const events = mock.db.collection('users/owner/events');
+
+    if (scenario === 'alternate Wahoo ID') {
+      const wahoo = await queueWahooWorkout(bytes);
+      expect(await processWahooWorkoutQueueItem(wahoo)).toBe(QueueResult.Processed);
+    } else {
+      const fit = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(bytes).buffer);
+      const provenance = new GarminAPIEventMetaData('garmin-account', 'garmin-workout', 'FIT', false, +startDate / 1000, startDate);
+      await setEvent('owner', await generateEventID('owner', startDate), fit, provenance, { data: bytes, extension: 'fit', startDate });
+    }
+
+    const [retained] = (await events.get()).docs;
+    listGravelWorkout();
+    mock.export.mockResolvedValue(cyclingTcx(100));
+    const item = await discover();
+    const realWrite = utils.setEvent;
+
+    const interception = vi.spyOn(utils, 'setEvent').mockImplementationOnce(async (...args) => {
+      try {
+        return await realWrite(...args);
+      } catch (error) {
+        if (error instanceof ProviderImportDuplicateError) await retained.ref.update({ name: 'Owner edit after copy proof' });
+        throw error;
+      }
+    });
+
+    expect(await work(item)).toBe(QueueResult.RetryIncremented);
+    expect(interception).toHaveBeenCalledOnce();
+    interception.mockRestore();
+    expect((await googleImportIdentity('owner', item.ref.id).get()).exists).toBe(false);
+    const queued = await item.ref.get();
+    expect(queued.data()).toMatchObject({ processed: false, retryCount: 1, queueRevision: item.queueRevision,
+      dispatchedToCloudTask: null });
+    expect(queued.get('processingOwner')).toBeUndefined();
+    expect(queued.get('processingLeaseExpiresAt')).toBeUndefined();
+    expect(queued.get('processingRevision')).toBeUndefined();
+    // SAFETY: this reads the same admitted Google queue revision after its guarded retry releases the lease.
+    const retry = queued.data() as GoogleHealthWorkoutQueueItem;
+    expect(await work({ ...retry, ref: item.ref })).toBe(QueueResult.Processed);
+    expect((await item.ref.get()).data()).toMatchObject({ processed: true, retryCount: 1,
+      resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: retained.id });
+    expect((await googleImportIdentity('owner', item.ref.id).get()).get('eventID')).toBe(retained.id);
+    expect((await retained.ref.get()).get('name')).toBe('Owner edit after copy proof');
+    expect((await events.get()).size).toBe(1);
+  }, 30000);
 
   it('only persists one event when Wahoo and Google workers import concurrently', async () => {
     listGravelWorkout();

@@ -254,6 +254,23 @@ async function waitForCrossProviderReservation(
   }
 }
 
+/** Revalidate the retained source inside the transaction that acknowledges a verified duplicate. */
+export async function assertProviderImportDuplicateCurrentInTransaction(
+  db: admin.firestore.Firestore, tx: admin.firestore.Transaction, userID: string,
+  primaryEventID: string, duplicate: ProviderImportDuplicateError,
+): Promise<void> {
+  const retained = db.doc(`users/${userID}/events/${duplicate.eventID}`);
+  const [parent, load] = await tx.getAll(retained, retained.collection('metaData').doc('trainingLoad'));
+  const start = z.number().safeParse(parent.get('startDate')).data;
+
+  if (!parent.exists || start === undefined
+    || (duplicate.retainedEventVersion && parent.updateTime?.valueOf() !== duplicate.retainedEventVersion)
+    || await generateEventID(userID, new Date(start)) !== primaryEventID
+    || load.get('sourceWritePending') === true || parent.get('benchmarkSourceWritePending') === true) {
+    throw new ProviderImportInProgressError();
+  }
+}
+
 /** Called within the current queue revision's completion transaction after a verified copy skip. */
 export async function settleProviderImportDuplicateInTransaction(
   db: admin.firestore.Firestore, tx: admin.firestore.Transaction, request: ProviderImportEventIDRequest,
@@ -266,18 +283,13 @@ export async function settleProviderImportDuplicateInTransaction(
   const primaryEventID = await generateEventID(request.userID, request.startDate);
   const key = await generateProviderIdentityEventID(request);
   const ref = await providerImportReservationRef(db, request, primaryEventID);
-  const retained = db.doc(`users/${request.userID}/events/${retainedEventID}`);
-  const [reservation, parent, load] = await tx.getAll(ref, retained, retained.collection('metaData').doc('trainingLoad'));
+  const reservation = await tx.get(ref);
   const identity = asReservationMap(reservation.get('providerIdentities'))[key];
-  const start = z.number().safeParse(parent.get('startDate')).data;
 
   if (reservation.get('serviceName') !== request.serviceName || reservation.get('primaryEventID') !== primaryEventID
-    || identity?.eventID !== reservedEventID || !parent.exists || start === undefined
-    || (duplicate.retainedEventVersion && parent.updateTime?.valueOf() !== duplicate.retainedEventVersion)
-    || await generateEventID(request.userID, new Date(start)) !== primaryEventID
-    || load.get('sourceWritePending') === true || parent.get('benchmarkSourceWritePending') === true) {
-    throw new ProviderImportInProgressError();
-  }
+    || identity?.eventID !== reservedEventID) throw new ProviderImportInProgressError();
+
+  await assertProviderImportDuplicateCurrentInTransaction(db, tx, request.userID, primaryEventID, duplicate);
 
   // Keep the native identity-to-event reservation for replay. Only its contention state is settled.
   tx.set(ref, { providerIdentities: { [key]: { settledDuplicateEventID: retainedEventID } } }, { merge: true });

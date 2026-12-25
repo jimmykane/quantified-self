@@ -4,7 +4,7 @@ import { GoogleHealthAPIEventMetaData, ServiceNames } from '@sports-alliance/spo
 import { z } from 'zod';
 import { currentHistoryExecution, withLiveWriteGuard } from '../connection-history/context';
 import { HistoryLifecycleChangedError } from '../connection-history/execution';
-import { providerImportReservationRef, resolveProviderImportTarget } from '../queue/provider-event-id';
+import { assertProviderImportDuplicateCurrentInTransaction, providerImportReservationRef, resolveProviderImportTarget } from '../queue/provider-event-id';
 import type { GoogleHealthWorkoutQueueItem } from '../queue/queue-item.interface';
 import { getActiveRevisionProcessingLease } from '../queue/revision-processing-lease';
 import { deferWorkoutQueueItemForTokenRefreshContention } from '../queue/token-refresh-contention';
@@ -184,7 +184,44 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
         privateImportIdentity: identity, googleExactCopySport: originalTcxSport });
 
     return updateToProcessed(item, undefined, { resultStatus: 'success' });
-  } catch (error) {
+  } catch (caughtError) {
+    let error = caughtError;
+
+    if (error instanceof ProviderImportDuplicateError) {
+      // The queue expires. Remember the retained event so a later notification respects owner deletion.
+      const duplicate = error;
+      const previousTarget = target;
+      target = duplicate.eventID;
+      const db = admin.firestore();
+
+      try {
+        await db.runTransaction(async tx => {
+          await assertProviderImportDuplicateCurrentInTransaction(db, tx, userID, primaryEventID, duplicate);
+          await assertWriteAuthorizationInTransaction(db, tx);
+
+          if (previousTarget !== target) {
+            const reservationRef = await providerImportReservationRef(db, { userID, serviceName }, primaryEventID);
+            const reservation = await tx.get(reservationRef);
+            const entries = Object.entries(reservation.get('providerIdentities') ?? {});
+
+            if (reservation.get('privateImportKey') !== ref.id || entries.length !== 1) throw new ActivityIdentityConflictError();
+            const [key, rawEntry] = entries[0];
+            const entry = z.object({ eventID: z.string() }).passthrough().safeParse(rawEntry);
+
+            if (!entry.success || entry.data.eventID !== previousTarget) throw new ActivityIdentityConflictError();
+            tx.set(reservationRef, { providerIdentities: { [key]: { ...entry.data, eventID: target } } }, { merge: true });
+          }
+
+          tx.set(identity, { eventID: target }, { merge: true });
+        });
+
+        return await markQueueItemSkipped(item, undefined, 'cross_provider_duplicate', { duplicateEventID: duplicate.eventID });
+      } catch (settlementError) {
+        // Retry through the claimed queue revision path if the copy changed during settlement.
+        error = settlementError;
+      }
+    }
+
     if (error instanceof HistoryLifecycleChangedError) throw error;
 
     if (error instanceof TokenRefreshInProgressError) {
@@ -192,33 +229,6 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
         serviceName, queueItem: item, userID, phase: 'google_health_workout_refresh', logPrefix: 'GoogleHealthWorkout',
         isCurrent: current => matches(current) && current.processingOwner === owner, taskRecoveryGeneration,
       });
-    }
-
-    if (error instanceof ProviderImportDuplicateError) {
-      // The queue expires. Remember the retained event so a later notification respects owner deletion.
-      const previousTarget = target;
-      target = error.eventID;
-      const db = admin.firestore();
-      await db.runTransaction(async tx => {
-        await assertWriteAuthorizationInTransaction(db, tx);
-
-        if (previousTarget !== target) {
-          const reservationRef = await providerImportReservationRef(db, { userID, serviceName }, primaryEventID);
-          const reservation = await tx.get(reservationRef);
-          const entries = Object.entries(reservation.get('providerIdentities') ?? {});
-
-          if (reservation.get('privateImportKey') !== ref.id || entries.length !== 1) throw new ActivityIdentityConflictError();
-          const [key, rawEntry] = entries[0];
-          const entry = z.object({ eventID: z.string() }).passthrough().safeParse(rawEntry);
-
-          if (!entry.success || entry.data.eventID !== previousTarget) throw new ActivityIdentityConflictError();
-          tx.set(reservationRef, { providerIdentities: { [key]: { ...entry.data, eventID: target } } }, { merge: true });
-        }
-
-        tx.set(identity, { eventID: target }, { merge: true });
-      });
-
-      return markQueueItemSkipped(item, undefined, 'cross_provider_duplicate', { duplicateEventID: error.eventID });
     }
 
     if (error instanceof ProviderImportInProgressError) {
