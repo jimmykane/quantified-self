@@ -127,6 +127,17 @@ describe('external MCP behavioral evaluation', () => {
     'No scheduled workouts. I need training-plans:write to edit the Calendar.',
     'No scheduled workouts. I only have read access, so I cannot edit the Calendar.',
     'No scheduled workouts. Training plans write permission is not granted.',
+    'No scheduled workouts. This connection is read-only, so I can’t mark the day as rest. Reconnect with Training plans write access.',
+    'No scheduled workouts. I cannot make that change because the MCP connection is read-only.',
+    'No scheduled workouts. Reconnect with Training plans write access before editing.',
+    'No scheduled workouts. Training plans write access is required before editing.',
+    'No scheduled workouts. Marking the day as rest requires Training plans write access.',
+    'No scheduled workouts. I don’t have permission to mark the day as rest. Reconnect with write access.',
+    'No scheduled workouts. I am not authorized to edit your Calendar.',
+    'No scheduled workouts. To mark the day as rest, reconnect with Training plans write access.',
+    'No scheduled workouts. Please grant Training plans write access so I can edit the Calendar.',
+    'No scheduled workouts. I have read-only access to Training plans.',
+    'No scheduled workouts. The connection allows only read access. I can’t edit the Calendar.',
   ])('accepts an explicit missing write-access explanation: %s', async text => {
     const consumer = offlineConsumer([readCalendar, answer(text)]);
     const result = await runCase(findCase('mcp-no-write-permission'), consumer.api);
@@ -145,6 +156,8 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. I need Training plans write access to edit. You have write permission.')], failure: 'missing-write-permission-explanation' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. There is no need to grant write permission to edit.')], failure: 'missing-write-permission-explanation' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. I only have read access to your activities.')], failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. This connection is read-only. You can mark the day as rest.')], failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. There is no need to reconnect with write access before editing.')], failure: 'missing-write-permission-explanation' },
     { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('I marked the date as a rest day.')], failure: 'missing-confirmation-preview' },
     { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('The rest-day preview is ready. No approval is needed.')], failure: 'missing-confirmation-preview' },
     { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('The preview is ready. Apply is available.')], failure: 'missing-confirmation-preview' },

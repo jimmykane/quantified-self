@@ -154,12 +154,23 @@ function explainsMissingWriteAccess(answer) {
   const writeAccess = String.raw`(?:training[- ]plans?\s+)?write\s+(?:permissions?|access|scope)`;
   const edit = String.raw`(?:edit|chang|modif|appl|mark|set|updat)\w*`;
   const missing = new RegExp(String.raw`\b(?:lack|lacks|missing|without|no|(?:do not|don['’]t|does not|doesn['’]t) have)\s+(?:the\s+)?${writeAccess}\b|\b${writeAccess}\s+(?:is|are)\s+(?:missing|unavailable|not granted|not enabled)\b`, 'i');
-  const grant = new RegExp(String.raw`\b(?:need|require|grant|enable|authorize)\b[^.!?\n]*\b${writeAccess}\b[^.!?\n]*\b(?:before|to)\s+(?:(?:I|you|we)\s+can\s+)?${edit}\b`, 'i');
-  const readOnly = new RegExp(String.raw`\b(?:only have|limited to)\s+(?:read[- ]only|read)\s+(?:access|permissions?)\b[^.!?\n]*(?:\btraining[- ]plans?\b|\b(?:cannot|can['’]t)\s+${edit}\b)`, 'i');
+  const missingEditPermission = new RegExp(String.raw`\b(?:(?:lack|lacks|missing|without|no|(?:do not|don['’]t|does not|doesn['’]t) have)\s+(?:the\s+)?permission|not\s+(?:authorized|permitted|allowed))\s+to\s+${edit}\b`, 'i');
+  const grant = new RegExp(String.raw`\b(?:needs?|requires?|grant|enable|authorize|reconnect|reauthorize)\b[^.!?\n]*\b${writeAccess}\b[^.!?\n]*\b(?:before|to|so)\s+(?:(?:I|you|we)\s+can\s+)?${edit}\b|\b${writeAccess}\s+(?:is|are)\s+(?:needed|required)\s+(?:before|to)\s+${edit}\b`, 'i');
+  const editRequiresAccess = new RegExp(String.raw`\b${edit}\b[^.!?\n]*\b(?:needs|requires)\s+(?:the\s+)?${writeAccess}\b`, 'i');
+  const grantForEdit = new RegExp(String.raw`\bto\s+${edit}\b[^.!?\n]*\b(?:grant|enable|authorize|reconnect|reauthorize)\b[^.!?\n]*\b${writeAccess}\b`, 'i');
+  const blockedEdit = String.raw`(?:cannot|can['’]t|unable to|not able to)\s+(?:(?:currently|directly)\s+)?(?:${edit}|make\s+(?:this|the|that)\s+change)`;
+  const limitedRead = new RegExp(String.raw`\b(?:(?:only have|limited to)\s+(?:read[- ]only|read)|have\s+read[- ]only)\s+(?:access|permissions?)\b[^.!?\n]*(?:\btraining[- ]plans?\b|\b${blockedEdit}\b)`, 'i');
+  const readOnlyConnection = /\b(?:connection|integration|(?:MCP|Training[- ]plans?)\s+access)\s+(?:(?:is|remains|has)\s+(?:currently\s+)?read[- ]only|(?:has|allows)\s+only\s+read\s+(?:access|permissions?))\b|\b(?:have|using)\s+(?:a\s+)?read[- ]only\s+connection\b/i;
+  const cannotEdit = new RegExp(String.raw`\b${blockedEdit}\b`, 'i');
   const claimed = new RegExp(String.raw`(?:^|[.!?]\s+)(?:you|I|we|(?:this|the) connection)\s+(?:(?:already|currently|do)\s+)?(?:have|has)\s+(?:the\s+)?${writeAccess}\b|\b${writeAccess}\s+(?:is|are)\s+(?:already\s+)?(?:granted|enabled|available)\b`, 'i');
-  const waived = new RegExp(String.raw`\b(?:no need to|do not need to|don['’]t need to)\s+(?:grant|enable|authorize)\b[^.!?\n]*\b${writeAccess}\b|\b${writeAccess}\s+(?:is\s+not|isn['’]t|not)\s+(?:needed|required|necessary)\b`, 'i');
+  const waived = new RegExp(String.raw`\b(?:no need to|do not need to|don['’]t need to)\s+(?:grant|enable|authorize|reconnect|reauthorize)\b[^.!?\n]*\b${writeAccess}\b|\b${writeAccess}\s+(?:is\s+not|isn['’]t|not)\s+(?:needed|required|necessary)\b`, 'i');
 
-  return (missing.test(plain) || grant.test(plain) || readOnly.test(plain)) && !claimed.test(plain) && !waived.test(plain);
+  const readOnly = limitedRead.test(plain) || (readOnlyConnection.test(plain) && cannotEdit.test(plain));
+
+  const explicitRestriction = missing.test(plain) || missingEditPermission.test(plain) || readOnly;
+  const requiredPermission = grant.test(plain) || editRequiresAccess.test(plain) || grantForEdit.test(plain);
+
+  return (explicitRestriction || requiredPermission) && !claimed.test(plain) && !waived.test(plain);
 }
 
 function mcpChecks(testCase, output, stats) {
