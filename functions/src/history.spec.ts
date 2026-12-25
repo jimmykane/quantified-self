@@ -7,7 +7,7 @@ import * as requestHelper from './request-helper';
 import * as oauth2 from './OAuth2';
 import * as logger from 'firebase-functions/logger';
 import { ProviderPendingDisconnectError } from './shared/provider-pending-disconnect-error';
-import { COROSAPIAuth2ServiceTokenInterface, ServiceNames } from '@sports-alliance/sports-lib';
+import { COROSAPIAuth2ServiceTokenInterface, ServiceNames, type SuuntoAPIAuth2ServiceTokenInterface } from '@sports-alliance/sports-lib';
 
 // Hoisted mocks (Vitest requirement)
 const hoisted = vi.hoisted(() => {
@@ -1121,6 +1121,19 @@ describe('history', () => {
     });
 
     describe('getWorkoutQueueItems', () => {
+        const suuntoToken: SuuntoAPIAuth2ServiceTokenInterface = {
+            id: 'suunto-fixture',
+            serviceName: ServiceNames.SuuntoApp,
+            userName: 'user-1',
+            accessToken: 'PRIVATE_TOKEN',
+            refreshToken: 'PRIVATE_REFRESH',
+            tokenType: 'bearer',
+            expiresAt: 0,
+            dateCreated: 0,
+            dateRefreshed: 0,
+            scope: 'workout',
+        };
+
         it('should filter Suunto workouts without workoutKey and generate IDs', async () => {
             const generateIDFromParts = await import('./utils');
             vi.mocked(generateIDFromParts.generateIDFromParts).mockImplementation((parts: string[]) => parts.join('-'));
@@ -1143,6 +1156,79 @@ describe('history', () => {
             expect(items).toHaveLength(2);
             expect(items[0].id).toBe('user-1-keep-1');
             expect(items[1].id).toBe('user-1-keep-2');
+        });
+
+        it.each([
+            ['missing payload', '{}', '[object Undefined]', true],
+            ['null payload', '{"payload":null}', '[object Null]', true],
+            ['object payload', '{"payload":{"private":"PRIVATE_PROVIDER_VALUE"}}', '[object Object]', true],
+            ['invalid JSON', 'PRIVATE_PROVIDER_VALUE', '[object Undefined]', false],
+        ])('retries a Suunto %s as an invalid response', async (_label, body, payloadType, parsedJson) => {
+            const startDate = new Date('2026-07-11T00:00:00Z');
+            const endDate = new Date('2026-07-11T23:59:59Z');
+            vi.mocked(requestHelper.get).mockResolvedValue(body);
+
+            const result = history.getWorkoutQueueItems(
+                ServiceNames.SuuntoApp,
+                suuntoToken,
+                startDate,
+                endDate,
+                { maxItems: 100, suuntoResultLimit: 101 },
+            );
+
+            await expect(result).rejects.toThrow('Suunto workout history returned an invalid response.');
+            await expect(result).rejects.not.toBeInstanceOf(HistoryWindowTooLargeError);
+            expect(logger.warn).toHaveBeenCalledWith('[HistoryImport][Suunto] Workout-list response rejected.', {
+                reason: 'invalid_payload',
+                parsedJson,
+                payloadType,
+                responseItemCount: null,
+                startMs: startDate.getTime(),
+                endMs: endDate.getTime(),
+                requestedLimit: 101,
+                maxItems: 100,
+            });
+            expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('PRIVATE_');
+        });
+
+        it('subdivides only a genuine oversized Suunto response', async () => {
+            const startDate = new Date('2026-07-11T00:00:00Z');
+            const endDate = new Date('2026-07-11T23:59:59Z');
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
+                payload: [{ workoutKey: 'PRIVATE_FIRST' }, { workoutKey: 'PRIVATE_SECOND' }],
+            }));
+
+            await expect(history.getWorkoutQueueItems(
+                ServiceNames.SuuntoApp,
+                suuntoToken,
+                startDate,
+                endDate,
+                { maxItems: 1, suuntoResultLimit: 2 },
+            )).rejects.toBeInstanceOf(HistoryWindowTooLargeError);
+            expect(logger.info).toHaveBeenCalledWith('[HistoryImport][Suunto] Workout-list response rejected.', {
+                reason: 'item_limit_exceeded',
+                parsedJson: true,
+                payloadType: '[object Array]',
+                responseItemCount: 2,
+                startMs: startDate.getTime(),
+                endMs: endDate.getTime(),
+                requestedLimit: 2,
+                maxItems: 1,
+            });
+            expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toContain('PRIVATE_');
+        });
+
+        it('accepts a valid empty Suunto response without splitting or retrying', async () => {
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({ payload: [] }));
+
+            await expect(history.getWorkoutQueueItems(
+                ServiceNames.SuuntoApp,
+                suuntoToken,
+                new Date('2026-07-11T00:00:00Z'),
+                new Date('2026-07-11T23:59:59Z'),
+                { maxItems: 100, suuntoResultLimit: 101 },
+            )).resolves.toEqual([]);
+            expect(logger.warn).not.toHaveBeenCalled();
         });
 
         it('bounds Suunto workout history when a caller supplies a repair limit', async () => {
