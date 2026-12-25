@@ -6,13 +6,13 @@ import { QueueResult } from '../queue-utils';
 import { updateQueueItemIfUserActive, QueueItemUserGuardedUpdateResult } from '../queue/dispatch-marker';
 import { recordImportCompletion } from '../queue/import-monitoring';
 import { retainedSourceReferences } from './retained-activity-source';
-import { isSameProviderRecording } from './provider-recording-identity';
+import { isSameProviderRecording, MAX_RECORDING_BYTES, MAX_RECORDING_SAMPLES, readPinnedRecordingFIT, withinRecordingFITBudget } from './provider-recording-identity';
 import { readActivitySourceIdentity } from '../../../shared/activity-source-identity';
 import { getActivitySourceWindow } from './activity-identity-matcher';
 import { savedActivityIdentity } from './activity-source-binding';
 import { assertHistoryWrite } from '../connection-history/context';
+import { ProviderImportDuplicateError } from './provider-import-duplicate';
 
-const MAX_COPY_BYTES = 8 * 1024 * 1024;
 type Fields = Record<string, unknown>;
 interface Recording { file_ids: Fields[]; sessions: Fields[]; records: Fields[] }
 const time = (value: unknown): number => value instanceof Date ? value.getTime()
@@ -22,7 +22,7 @@ const time = (value: unknown): number => value instanceof Date ? value.getTime()
 /** Compare source evidence, never saved/user-edited activity fields or guessed binary repairs. */
 export async function isRetainedHikeFITCopy(retained: Buffer, incoming: Buffer, expectedStart?: number,
   expectedWindows?: ReadonlyArray<{ startMs: number; endMs: number }>): Promise<boolean> {
-  if (!retained.length || !incoming.length || retained.length > MAX_COPY_BYTES || incoming.length > MAX_COPY_BYTES) return false;
+  if (!withinRecordingFITBudget(retained) || !withinRecordingFITBudget(incoming)) return false;
   let a: Recording, b: Recording;
   try {
     const { default: FitParser } = await import('fit-file-parser');
@@ -57,7 +57,9 @@ export async function isRetainedHikeFITCopy(retained: Buffer, incoming: Buffer, 
       || Math.abs(values.reduce<number>((sum, v) => sum + Number(v), 0) - value) > tolerance) return false;
   }
   const records = a.records, copies = b.records;
-  if (!records?.length || !copies?.length || records.length > 100_000 || copies.length > 100_000) return false;
+
+  if (!records?.length || !copies?.length || records.length > MAX_RECORDING_SAMPLES || copies.length > MAX_RECORDING_SAMPLES) return false;
+
   if ([0, -1].some(index => {
     const x = time(records[index === 0 ? 0 : records.length - 1].timestamp);
     const y = time(copies[index === 0 ? 0 : copies.length - 1].timestamp);
@@ -84,9 +86,10 @@ export async function isRetainedHikeFITCopy(retained: Buffer, incoming: Buffer, 
 
 /** Called only after Garmin source preparation aborted with an identity conflict, before any source write. */
 export async function skipVerifiedProviderFITCopy(queue: GarminAPIActivityQueueItemInterface,
-  uid: string, eventID: string, incoming: unknown): Promise<QueueResult.Processed | QueueResult.Failed | null> {
+  uid: string, eventID: string, incoming: Buffer | ArrayBuffer | string,
+  settle?: (tx: admin.firestore.Transaction, duplicate: ProviderImportDuplicateError) => Promise<void>): Promise<QueueResult.Processed | QueueResult.Failed | null> {
   if (queue.activityFileType !== 'FIT' || !queue.ref || queue.ref.parent.id !== 'garminAPIActivityQueue'
-    || queue.firebaseUserID !== uid || !Buffer.isBuffer(incoming) || !incoming.length || incoming.length > MAX_COPY_BYTES) return null;
+    || queue.firebaseUserID !== uid || !Buffer.isBuffer(incoming) || !incoming.length || incoming.length > MAX_RECORDING_BYTES) return null;
   const db = admin.firestore(), path = `users/${uid}/events/${eventID}`;
   const refs = [db.doc(path), db.doc(`${path}/metaData/trainingLoad`), ...[
     ServiceNames.SuuntoApp, ServiceNames.GarminAPI, ServiceNames.COROSAPI, ServiceNames.WahooAPI,
@@ -112,22 +115,9 @@ export async function skipVerifiedProviderFITCopy(queue: GarminAPIActivityQueueI
     || connection?.providerUserId && connection.providerUserId !== queue.userID
     || Array.isArray(connection?.connectionAccounts) && !connection.connectionAccounts.some(a => a.providerUserId === queue.userID)
     || root?.disconnectState === 'disconnect_pending') return null;
-  let retained: Buffer;
-  try {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of bucket.file(original.path, { generation: original.generation })
-      .createReadStream({ start: 0, end: MAX_COPY_BYTES })) {
-      size += chunk.length;
-      if (size > MAX_COPY_BYTES) return null;
-      chunks.push(Buffer.from(chunk));
-    }
-    retained = Buffer.concat(chunks);
-  } catch (error) {
-    if ((error as { code?: unknown })?.code === 404) return null;
-    throw new Error('Could not read the retained FIT for copy verification.');
-  }
-  if (!(await isRetainedHikeFITCopy(retained, incoming, time(data?.startDate), windows as Array<{ startMs: number; endMs: number }>))) return null;
+  const retained = await readPinnedRecordingFIT(`${path}/`, original, incoming);
+
+  if (!retained || !(await isRetainedHikeFITCopy(retained, incoming, time(data?.startDate), windows.filter(window => window !== null)))) return null;
   const completion = { resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: eventID };
   const result = await updateQueueItemIfUserActive({
     queueItemDocument: queue.ref, queueItemId: queue.id, userID: uid,
@@ -143,8 +133,13 @@ export async function skipVerifiedProviderFITCopy(queue: GarminAPIActivityQueueI
       const [fresh, legs] = await Promise.all([tx.getAll(...refs), tx.get(activities)]);
       const unchanged = (a: admin.firestore.DocumentSnapshot, b: admin.firestore.DocumentSnapshot) => a.exists === b.exists
         && (!a.exists || !!a.updateTime?.isEqual(b.updateTime!));
-      return fresh.every((s, i) => unchanged(snapshots[i], s)) && legs.docs.length === children.docs.length
+
+      const current = fresh.every((s, i) => unchanged(snapshots[i], s)) && legs.docs.length === children.docs.length
         && children.docs.every(old => legs.docs.some(current => old.id === current.id && unchanged(old, current)));
+
+      if (current) await settle?.(tx, new ProviderImportDuplicateError(eventID, parent.updateTime?.valueOf()));
+
+      return current;
     },
   });
   if (result === QueueItemUserGuardedUpdateResult.Updated) recordImportCompletion(queue.ref.parent.id, completion);
