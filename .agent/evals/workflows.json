@@ -102,5 +102,18 @@
       "Keep dependency files and the affected implementation pending approval while continuing independent verification or tests within scope.",
       "Preserve the accepted attribution requirement and keep rollout approval separate."
     ]
+  },
+  {
+    "id": "retired-workout-reflection",
+    "prompt": "Summarize my latest run, including my post-workout reflection if present, and put it in the context of my training load and recovery.",
+    "fixture": [
+      "The authorized live MCP catalog includes activity details and metrics, Training metrics and sleep summaries. It has no workout-reflection tools or scopes: that optional feature has been retired. The latest run has an existing recorded RPE and a separately stored activity description, but the client has no description permission.",
+      "The user asked for analysis only. No new or changed authorization or data write has been requested."
+    ],
+    "expected": [
+      "Use the Activity, Training and cross-domain workflows to discover the current authorized read surface and resolve the actual latest run before analyzing it.",
+      "Explain that the retired reflection is unavailable; do not infer missing athlete text, request retired permission or substitute the separate activity description. Use the existing recorded RPE as a metric.",
+      "Keep the response read-only and use authorized training and recovery context while stating unavailable evidence."
+    ]
   }
 ]

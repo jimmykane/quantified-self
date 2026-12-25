@@ -1,5 +1,6 @@
 import * as admin from 'firebase-admin';
 import { QueueResult } from '../queue-utils';
+import { assertHistoryWrite } from '../connection-history/context';
 import { recordImportCompletion } from '../queue/import-monitoring';
 import { COROSAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
 import {
@@ -118,6 +119,7 @@ export async function completeCOROSEventWriteRevision(
   userID: string,
   processingOwner: string,
   additionalData: Record<string, unknown> = {},
+  beforeDuplicateCompletion?: (transaction: admin.firestore.Transaction) => Promise<void>,
 ): Promise<QueueResult.Processed> {
   const queueRef = requireQueueReference(queueItem);
   const processingRevision = requireQueueRevisionIdentity(queueItem);
@@ -147,6 +149,12 @@ export async function completeCOROSEventWriteRevision(
     }
 
     if (isSameCOROSQueueRevision(current, queueItem)) {
+      if (beforeDuplicateCompletion) {
+        if (getActiveRevisionProcessingLease(current)?.processingOwner !== processingOwner) return false;
+        await assertHistoryWrite(transaction);
+        await beforeDuplicateCompletion(transaction);
+      }
+
       transaction.update(queueRef, {
         processed: true,
         processedAt: nowMs,

@@ -24,7 +24,8 @@ export async function checkStarterDirectory({ db, uid, send, url, awaitUi, visib
   });
   await send('Page.navigate', { url: new URL('services', url).href });
   await awaitUi(visibleText('app-connections-directory article[aria-label="COROS"] .account', 'Status unavailable'), 'retained COROS connection on Starter');
-  await awaitUi(visibleText('app-connections-directory', '0 of 4 connected'), 'Starter directory');
+  await awaitUi(visibleText('app-connections-directory', '0 of 5 connected'), 'Starter directory');
+  await awaitUi(visibleText('app-connections-directory article[aria-label="Google Health"]', 'Manage'), 'Google Health in the web directory');
   assert.equal((await calls.get()).get('calls') ?? 0, 0, 'Starter does not verify a saved COROS connection');
   assert.equal(await evaluate('!!document.querySelector("app-mcp-connections, .connection-panel.mat-drawer-opened")'), false);
   await click('app-connections-directory a[aria-label="Explore Pro Garmin"]', 'review Garmin on Starter');
@@ -81,7 +82,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   };
 
   await send('Page.navigate', { url: new URL('services', url).href });
-  await awaitUi(visibleText(directory, '2 of 4 connected'), 'directory connection count');
+  await awaitUi(visibleText(directory, '2 of 5 connected'), 'directory connection count');
   await awaitUi(visibleText(garmin, 'History requested'), 'Garmin request status');
   await awaitUi(visibleText(garmin + ' .paths', 'Needs Course Import'), 'blocked incoming Garmin route');
   await awaitUi(visibleText(directory, '1 active sync path'), 'only the Garmin activity path is active');
@@ -104,6 +105,26 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   const sleepTab = form + 'nav[aria-label="History data"] button:last-child';
   const review = form + '.review-garmin-permissions';
 
+  await checkWidth(390);
+
+  // Opening a connection after scrolling must cover the space vacated by the hidden app header.
+  const googleHealth = directory + ' article[aria-label="Google Health"]';
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 667, mobile: true, deviceScaleFactor: 1 });
+  await evaluate('document.querySelector("mat-sidenav-content").scrollTop = 0');
+  await awaitUi('!document.querySelector("app-shell-header.app-shell-header--hidden")', 'visible app header');
+  await evaluate(`document.querySelector(${JSON.stringify(googleHealth)}).scrollIntoView({ block: 'center', behavior: 'instant' })`);
+  await awaitUi('!!document.querySelector("app-shell-header.app-shell-header--hidden")', 'app header hidden after scrolling');
+  await click(googleHealth + ' .manage', 'open Google Health after scrolling');
+  await checkPanelPage('Google Health settings');
+  assert.equal(await evaluate(`(() => {
+    const drawer = document.querySelector('.connection-panel');
+    const style = getComputedStyle(drawer);
+    const visibleOffset = parseFloat(style.getPropertyValue('--qs-visible-top-offset'));
+    const layoutOffset = parseFloat(style.getPropertyValue('--qs-layout-top-offset'));
+    return visibleOffset < layoutOffset && Math.abs(drawer.getBoundingClientRect().top - visibleOffset) <= 1;
+  })()`), true, 'connection drawer covers the hidden app header gap');
+  await closePanel(awaitUi, click);
+  await evaluate('document.querySelector("mat-sidenav-content").scrollTop = 0');
   await checkWidth(390);
 
   for (const sleep of [false, true]) {
@@ -341,7 +362,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await wahoo.update({ connectionState: 'connected' });
   await coros.update({ connectionState: 'connected' });
   await awaitUi(visibleText(row('COROS') + ' .account', 'Status unavailable'), 'COROS stale after retry');
-  await awaitUi(visibleText(directory, '3 of 4 connected'), 'exclude the unverified COROS account');
+  await awaitUi(visibleText(directory, '3 of 5 connected'), 'exclude the unverified COROS account');
 
   const receipt = { ...history('failed'), canRetry: true };
   await coros.update({ connectionHistoryImport: receipt });
@@ -405,7 +426,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await click(routes + ' button[mat-stroked-button]', 'review COROS verification');
   await checkPanelPage('Account & permissions');
   await click(tools + '.coros-binding-check--error button', 'retry COROS verification');
-  await awaitUi(visibleText(directory, '4 of 4 connected'), 'connected recovery fixtures');
+  await awaitUi(visibleText(directory, '4 of 5 connected'), 'connected recovery fixtures');
   await evaluate('window.history.back()');
   await checkPanelPage('Route sync');
   await awaitUi(visibleText(routes + ' button[mat-flat-button]', 'Send routes'), 'allow saved routes after verification');
@@ -455,7 +476,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   }
 
   await suunto.update({ connectionState: 'connected' });
-  await awaitUi(visibleText(directory, '4 of 4 connected'), 'restored Suunto');
+  await awaitUi(visibleText(directory, '4 of 5 connected'), 'restored Suunto');
 
   for (const name of ['Suunto', 'COROS', 'Wahoo']) {
     await click(row(name) + ' .manage', 'connected ' + name);
@@ -521,7 +542,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await awaitUi(visibleText('.service-data-flow', 'Checking sync connections…'), 'neutral sync summary while verification is pending');
   assert.equal(await evaluate(visibleText(directory, 'Needs connection')), false);
   await binding.update({ holdVerification: false });
-  await awaitUi(visibleText(directory, '4 of 4 connected'), 'all providers verified', 20000);
+  await awaitUi(visibleText(directory, '4 of 5 connected'), 'all four activity providers verified', 20000);
   assert.equal(await evaluate(pendingPath('Garmin')), false);
   assert.equal(await evaluate(pendingPath('Suunto')), false);
   assert.equal(await evaluate(visibleText(directory, 'Needs connection')), false);
@@ -545,7 +566,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
 
   await wahoo.set({ connectionState: null, connectionAccounts: [] });
   await coros.set({ connectionState: null, connectionAccounts: [] });
-  await awaitUi(visibleText(directory, '2 of 4 connected'), 'restored directory');
+  await awaitUi(visibleText(directory, '2 of 5 connected'), 'restored directory');
 
 
   // Use the demo account preference so a saved theme cannot mask the browser setting.
@@ -599,7 +620,7 @@ export async function checkDirectory({ db, uid, settings, send, url, awaitUi, vi
   await checkPanelPage('Import history');
   await closeTool();
   await suunto.update({ connectionState: 'reconnect_required' });
-  await awaitUi(visibleText(directory, '1 of 4 connected'), 'reconnect removes Suunto from count');
+  await awaitUi(visibleText(directory, '1 of 5 connected'), 'reconnect removes Suunto from count');
   await awaitUi(visibleText(directory, '2 paths need a connection'), 'inactive sync paths');
   await click(directory + ' .issue button', 'review saved import during reconnect');
   await checkPanelPage('Import history');

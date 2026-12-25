@@ -16,7 +16,6 @@ export interface AssistantExploreBottomSheetData {
   activityTagChangesEnabled?: boolean;
   timelineNoteChangesEnabled?: boolean;
   measurementChangesEnabled?: boolean;
-  reflectionChangesEnabled?: boolean;
   trainingThresholdsEnabled?: boolean;
   trainingPlansEnabled?: boolean;
   trainingPlanChangesEnabled?: boolean;
@@ -25,7 +24,6 @@ export interface AssistantExploreBottomSheetData {
 }
 
 export type AssistantExploreBottomSheetResult =
-  | { kind: 'reflection_changes'; enabled: boolean }
   | { kind: 'training_thresholds'; enabled: boolean }
   | { kind: 'measurement_changes'; enabled: boolean }
   | { kind: 'training_plans'; enabled: boolean }
@@ -101,11 +99,6 @@ export class AssistantExploreBottomSheetComponent {
   setTimelineNoteChanges(enabled: boolean): void {
     if (enabled === (this.data.timelineNoteChangesEnabled === true)) return;
     this.bottomSheetRef.dismiss({ kind: 'timeline_note_changes', enabled });
-  }
-
-  setReflectionChanges(enabled: boolean): void {
-    if (enabled === (this.data.reflectionChangesEnabled === true)) return;
-    this.bottomSheetRef.dismiss({ kind: 'reflection_changes', enabled });
   }
 
   setTrainingThresholds(enabled: boolean): void {

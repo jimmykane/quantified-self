@@ -2448,10 +2448,16 @@ describe('SummariesComponent', () => {
       expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
     });
 
-    it('keeps Readiness unchanged when its individual sleep drivers are hidden', () => {
+    it('shows Sleep in the starter Today and keeps Readiness unchanged when its sleep drivers are hidden', () => {
       load$.next(loadState); sleep$.next(nights); vi.advanceTimersToNextFrame();
       const score = component.dashboardTodayReadiness.score;
       component.user.settings.dashboardSettings.today = component.todaySettings = defaultDashboardTodaySettings();
+      component['syncReadinessSleepSubscription'](); component['refreshDashboardTodaySignals']();
+      const starterHost = render();
+      expect(starterHost.querySelector('.dashboard-today-sleep')).not.toBeNull();
+      expect(starterHost.querySelector('.dashboard-today-sleep-duration')?.textContent?.trim()).toBe('08h 00m');
+      expect(component.dashboardGlanceSignals.map(signal => signal.id)).toEqual(['readiness', 'training-load', 'sleep']);
+      component.user.settings.dashboardSettings.today = component.todaySettings = { ...defaultDashboardTodaySettings(), metrics: ['load'] };
       component['syncReadinessSleepSubscription'](); component['refreshDashboardTodaySignals']();
       const host = render();
       expect(component.dashboardTodayReadiness.score).toBe(score);
@@ -2459,7 +2465,7 @@ describe('SummariesComponent', () => {
       expect(host.querySelector('.dashboard-training-state-primary')).not.toBeNull();
       expect(host.querySelector('.dashboard-readiness-primary')).not.toBeNull();
       expect(host.querySelector('.dashboard-today-load')).not.toBeNull();
-      expect(host.querySelector('.dashboard-readiness-sleep')).toBeNull();
+      expect(host.querySelector('.dashboard-today-sleep')).toBeNull();
       expect(host.querySelector('.dashboard-readiness-hrv')).toBeNull();
       expect(host.querySelector('.dashboard-today-overnight-hr')).toBeNull();
       expect(host.querySelector('app-daily-workout-suggestion')).toBeNull();

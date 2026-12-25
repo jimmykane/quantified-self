@@ -200,6 +200,7 @@ describe('ServicesComponent', () => {
         expect(fixture.nativeElement.querySelector('h1').textContent).toBe('Sync between services');
         expect(fixture.nativeElement.querySelectorAll('.service-data-flow').length).toBe(1);
         expect(fixture.nativeElement.textContent.includes('Sync activities with Pro')).toBe(!isPro);
+        expect(fixture.nativeElement.querySelector('.first-transfer')).toBeNull();
         expect(mockRouter.navigate).not.toHaveBeenCalled();
         expect(mockDialog.open).not.toHaveBeenCalled();
         expect(mockPaymentService.appendCheckoutSession).not.toHaveBeenCalled();
@@ -210,6 +211,24 @@ describe('ServicesComponent', () => {
             expect(mockHapticsService.selection).toHaveBeenCalledOnce();
             expect(mockPaymentService.appendCheckoutSession).not.toHaveBeenCalled();
         }
+    });
+
+    it('offers only connected eligible recorded-activity paths for a first transfer', async () => {
+        mockActivatedRoute.queryParamMap = of(convertToParamMap({ setup: 'sync' }));
+        mockActivatedRoute.snapshot.data = { userData: { user: { uid: 'owner', stripeRole: 'pro' }, isPro: true } };
+        fixture.detectChanges();
+        await fixture.whenStable();
+        component.setServiceConnectionState('garmin', true);
+        component.setServiceConnectionState('suunto', true);
+        fixture.detectChanges();
+        expect(component.firstTransferOptions).toEqual([expect.objectContaining({ source: ServiceNames.GarminAPI, destination: 'suunto' })]);
+        expect(fixture.nativeElement.querySelectorAll('.first-transfer-actions a')).toHaveLength(1);
+        component.setServiceConnectionState('suunto', false);
+        fixture.detectChanges();
+        expect(component.firstTransferOptions).toEqual([]);
+        expect(fixture.nativeElement.querySelector('.first-transfer')).toBeNull();
+        expect(mockDialog.open).not.toHaveBeenCalled();
+        expect(mockPaymentService.appendCheckoutSession).not.toHaveBeenCalled();
     });
 
     it('keeps sync context across provider tabs and leaves it for MCP', async () => {
@@ -886,7 +905,7 @@ describe('ServicesComponent', () => {
         const dataFlow = fixture.nativeElement.querySelector('.service-data-flow');
         const matrix = dataFlow.querySelector('.provider-data-flow-matrix__table');
 
-        expect(dataFlow.textContent).toContain('Choose how activities and routes in Quantified Self are sent to your other services');
+        expect(dataFlow.textContent).toContain('Choose a path for automatic sync or a one-time transfer.');
         expect(matrix.textContent).toContain('Garmin');
         expect(matrix.textContent).toContain('Suunto');
         expect(matrix.textContent).toContain('Needs connection');

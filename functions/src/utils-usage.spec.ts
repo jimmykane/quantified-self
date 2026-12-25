@@ -426,7 +426,7 @@ describe('utils higher-level helpers', () => {
                 writeAllEventDataMock.mockImplementationOnce(async () => {
                     const [adapter] = eventWriterConstructorMock.mock.calls.at(-1)!;
                     expect(await adapter.prepareTrainingLoad(event)).toBe(finish);
-                    expect(prepareImportWrite).toHaveBeenCalledWith('user-1', event, expect.any(Function), providerMetadata, undefined);
+                    expect(prepareImportWrite).toHaveBeenCalledWith('user-1', event, expect.any(Function), providerMetadata, undefined, undefined, true);
                     hoisted.transactionGet.mockResolvedValueOnce({ exists: true, data: () => saved });
                     await adapter.setDoc(['users', 'user-1', 'events', 'event-1'], { name: 'File title', description: 'File description' });
                     expect(hoisted.transactionSet).toHaveBeenCalledWith(expect.anything(), saved);

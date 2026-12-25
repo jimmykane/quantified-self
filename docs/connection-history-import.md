@@ -269,6 +269,12 @@ Acceptance is not processing completion. A long manual import can take multiple 
 sharing the coordinator is not a promise that every large range completes faster than the old bulk scan.
 The foreground request is now limited to durable admission instead of provider scanning.
 
+Malformed Suunto workout-list JSON or a missing/non-array payload follows the existing bounded retry at the same
+history cursor, including the minimum one-day window. A valid array exceeding the admission limit still triggers
+window subdivision. Rejected-list diagnostics include the response shape, item count when available, requested date
+bounds and limits. They contain no response contents or account credentials. Existing connection-history monitoring
+covers committed retries and terminal failed runs (#847).
+
 An optional checkbox on manual Suunto/COROS/Wahoo activity imports stores explicit browser
 consent privately in the admission transaction. The independent `sendHistoryImportNotification` terminal-write
 observer sends one best-effort result per eligible device (two imports per rolling day per account), using existing

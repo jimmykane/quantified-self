@@ -4,8 +4,6 @@ import type { DataInterface } from '@sports-alliance/sports-lib/metrics';
 import { readActivitySourceIdentity } from '../../../shared/activity-source-identity';
 import { getRejectedSwimTiming, resolveSwimTiming } from '../../../shared/swim-timing';
 import { getTrainingSportDefinition, type TrainingSportId } from '../../../shared/training-disciplines';
-import { runMcpWorkoutReflection } from './workout-reflections.service';
-import type { McpWorkoutReflectionTool } from './workout-reflections.schemas';
 import { hasCurrentIntensityPolicy } from '../../../shared/intensity-zones';
 import { readinessHrvObservations, buildReadinessEvaluation as buildCurrentReadinessEvaluation,
   calculateReadinessScore as calculateCurrentReadinessScore, READINESS_SLEEP_LOOKBACK_MS as CURRENT_READINESS_LOOKBACK_MS,
@@ -6706,10 +6704,7 @@ export function createMcpDataService(
       }
     },
 
-    async workoutReflection(tool: McpWorkoutReflectionTool, input: McpContentWriteInput) {
-      return runMcpContentWrite(input, (value, codec, deps) => runMcpWorkoutReflection(tool, value, codec, deps),
-        'The reflection request could not be completed safely.');
-    },
+
 
     async updateEventTags(input: McpContentWriteInput) {
       return runMcpContentWrite(

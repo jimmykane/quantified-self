@@ -316,6 +316,26 @@
     min-width: 0;
 }
 
+.first-transfer {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    margin-bottom: var(--space-4);
+}
+
+.first-transfer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block: var(--space-2);
+}
+
+.first-transfer-actions a {
+    max-width: 100%;
+    min-height: 40px;
+    height: auto;
+    white-space: normal;
+}
+
 .service-overview-card__copy .service-overview-card__status {
     margin-top: 8px;
     font: var(--mat-sys-body-small);
@@ -426,7 +446,7 @@
 
 .connection-panel {
     position: fixed;
-    top: var(--qs-layout-top-offset, 0px);
+    top: var(--qs-visible-top-offset, var(--qs-layout-top-offset, 0px));
     box-sizing: border-box;
     width: min(100%, 38rem);
     background: var(--mat-sidenav-container-background-color);

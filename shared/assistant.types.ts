@@ -165,7 +165,6 @@ export interface AssistantChatRequest {
   timelineNoteChangesEnabled?: boolean;
   measurementChangesEnabled?: boolean;
   trainingThresholdsEnabled?: boolean;
-  reflectionChangesEnabled?: boolean;
   trainingPlansEnabled?: boolean;
   trainingPlanChangesEnabled?: boolean;
   trainingDeliveryEnabled?: boolean;
@@ -187,8 +186,6 @@ export interface CancelAssistantChatResponse {
 
 export type AssistantContentProposalKind =
   | 'apply_training_threshold_change'
-  | 'save_workout_reflection'
-  | 'delete_workout_reflection'
   | 'create_manual_measurement'
   | 'update_manual_measurement'
   | 'delete_manual_measurement'
@@ -235,7 +232,6 @@ export interface AssistantManualMeasurementInput {
 
 export interface AssistantContentProposalPreview {
   thresholdReview?: import('./training-thresholds').TrainingThresholdReview;
-  reflectionReview?: { before: { note: string | null } | null };
   measurementReview?: { before: ManualHealthMeasurementFields | null; after: ManualHealthMeasurementFields | null };
   proposalRef: string;
   kind: AssistantContentProposalKind;
@@ -277,7 +273,6 @@ export interface AssistantChatResponse {
   timelineNoteChangesEnabled?: boolean;
   measurementChangesEnabled?: boolean;
   trainingThresholdsEnabled?: boolean;
-  reflectionChangesEnabled?: boolean;
   trainingPlansEnabled?: boolean;
   trainingPlanChangesEnabled?: boolean;
   trainingDeliveryEnabled?: boolean;
@@ -296,7 +291,6 @@ export interface GetAssistantConversationResponse {
   timelineNoteChangesEnabled?: boolean;
   measurementChangesEnabled?: boolean;
   trainingThresholdsEnabled?: boolean;
-  reflectionChangesEnabled?: boolean;
   trainingPlansEnabled?: boolean;
   trainingPlanChangesEnabled?: boolean;
   trainingDeliveryEnabled?: boolean;
@@ -315,7 +309,6 @@ export interface ResetAssistantConversationRequest {
   timelineNoteChangesEnabled?: boolean;
   measurementChangesEnabled?: boolean;
   trainingThresholdsEnabled?: boolean;
-  reflectionChangesEnabled?: boolean;
   trainingPlansEnabled?: boolean;
   trainingPlanChangesEnabled?: boolean;
   trainingDeliveryEnabled?: boolean;
@@ -328,7 +321,6 @@ export interface ResetAssistantConversationResponse {
   timelineNoteChangesEnabled?: boolean;
   measurementChangesEnabled?: boolean;
   trainingThresholdsEnabled?: boolean;
-  reflectionChangesEnabled?: boolean;
   trainingPlansEnabled?: boolean;
   trainingPlanChangesEnabled?: boolean;
   trainingDeliveryEnabled?: boolean;

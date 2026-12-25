@@ -452,12 +452,12 @@ additional Training impact snapshots for this list. The rows use two columns on 
 wrapping rather than clipping. Loading, empty, partial and failed reads stay distinct, with an explicit activity-only
 Retry. Selected missing metrics keep an explicit empty/error/loading slot; disabled blocks leave none.
 An empty Today explains that no items are selected, offers Customize Today and retains the existing title, date and
-calendar action. Save is enabled only for a changed draft. Restore defaults explains the three-block layout before
+calendar action. Save is enabled only for a changed draft. Restore defaults explains the starter layout before
 saving; errors remain visible outside the scrolling editor content and use actionable, nontechnical copy.
 
-New profiles explicitly start with Training state, Readiness and Load. Hydrating an existing profile without the field
-preserves its legacy summaries and metrics, with Recovery off unless explicitly saved as enabled. Restore defaults and Reset to starter dashboard explicitly select the three-block
-layout. Readiness still uses all its existing drivers when a driver cell is hidden. The greeting uses only displayed
+New profiles explicitly start with Training state, Readiness, Load and Sleep. Hydrating an existing profile without the field
+preserves its legacy summaries and metrics, with Recovery off unless explicitly saved as enabled. Restore defaults and Reset to starter dashboard select these same
+four items. Readiness still uses all its existing drivers when a driver cell is hidden. The greeting uses only displayed
 assessments. No formulas, source observations, API/MCP contracts or stored derived snapshots change.
 
 Today scopes its derived and Sleep subscriptions to enabled consumers, independently of visible charts' dependencies.

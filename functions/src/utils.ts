@@ -347,8 +347,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
   const sourceWrite = new TrainingLoadSourceWrite(userID, event => prepareImportedEventWrite(userID, event, async (db, transaction) => {
     await assertHistoryWrite(transaction);
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);
-  }, providerMetadata, writeOptions.identityConflictSource,
-  ...(writeOptions.googleExactCopySport === undefined ? [] : [writeOptions.googleExactCopySport])));
+  }, providerMetadata, writeOptions.identityConflictSource, writeOptions.googleExactCopySport, true));
 
   const assertSourceWrite: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']> = async (db, transaction) => {
     await writeOptions.assertWriteAuthorizationInTransaction?.(db, transaction);

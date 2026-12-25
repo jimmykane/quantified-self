@@ -38,6 +38,7 @@ on:
           - release-draft
           - feature-plan-for-review
           - approved-feature-new-dependency
+          - retired-workout-reflection
 
 permissions:
   contents: read

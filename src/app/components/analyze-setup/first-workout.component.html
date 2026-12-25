@@ -10,6 +10,7 @@
     @for (activity of activities(); track activity.id) {
       <app-calendar-activity-row [activity]="activity" />
     }
+    <a mat-stroked-button routerLink="/dashboard" [queryParams]="{ focus: 'readiness' }" (click)="haptics.selection()">Training &amp; recovery</a>
   } @else if (importNotice()) {
     <h2>Garmin permissions</h2>
     <p>{{ importNotice() }}</p>

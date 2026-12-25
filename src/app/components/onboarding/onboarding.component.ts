@@ -25,6 +25,7 @@ import { onboardingReturnTarget, onboardingStart, OnboardingStart } from '../../
 import { filter, firstValueFrom, of, take, timeout } from 'rxjs';
 import { AppUserAccess } from '../../helpers/user-access.helper';
 import { TerrainComponent } from '../shared/terrain/terrain.component';
+import { SyncCompatibilityComponent } from '../shared/sync-compatibility/sync-compatibility.component';
 
 @Component({
     selector: 'app-onboarding',
@@ -32,6 +33,7 @@ import { TerrainComponent } from '../shared/terrain/terrain.component';
     imports: [
         CommonModule,
         TerrainComponent,
+        SyncCompatibilityComponent,
         MatButtonModule,
         ReactiveFormsModule,
         MatCheckboxModule,
