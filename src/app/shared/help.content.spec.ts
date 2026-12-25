@@ -17,6 +17,14 @@ import { ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '../../../shared/limits';
 
 
 describe('help.content', () => {
+  it('explains monthly Assistant allowances and the grace-period behavior', () => {
+    const help = HELP_SECTIONS.map(section => section.content).join('\n');
+    expect(help).toContain('Starter: up to **20** requests per calendar month');
+    expect(help).toContain('Pro: up to **200** requests per calendar month');
+    expect(help).toContain('00:00 UTC on the first of each month, including for yearly Pro members');
+    expect(help).toContain('It does not refill during grace');
+    expect(help).toContain('Manual AI workout generation shares the Assistant allowance');
+  });
   it('explains that a rejected sign-in email needs an explicit reload and is not resent automatically', () => {
     const troubleshooting = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
     for (const phrase of ['after **Send Magic Link**', 'no sign-in email was sent',

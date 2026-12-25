@@ -16,7 +16,7 @@ import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserService } from '../../services/app.user.service';
-import { AssistantQuotaService } from '../../services/assistant-quota.service';
+import { AssistantQuotaService, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import { TrainingGoalsService, type TrainingGoalsState } from '../../services/training-goals.service';
 import { buildPlanAssistantRequest, nextPlanMonday, PLAN_WEEKDAYS, type PlanAssistantRequest, type PlanGenerationOptions } from '@shared/training-plan-generation';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
@@ -33,6 +33,8 @@ export class PlanGenerationDialogComponent {
   private readonly session = this.auth.currentUser;
   private readonly users = inject(AppUserService);
   private readonly goals = inject(TrainingGoalsService);
+  private readonly quotaService = inject(AssistantQuotaService);
+  private readonly requestQuotaRefresh: () => void;
   private readonly destroyRef = inject(DestroyRef);
   readonly today = dayWorkoutLocalDate(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   readonly latestDate = dayWorkoutDateOffset(this.today, 365);
@@ -84,9 +86,25 @@ export class PlanGenerationDialogComponent {
         this.goalIds.set(this.goalOptions().slice(0, 1).map(goal => goal.id));
       }
     });
-    void inject(AssistantQuotaService).loadQuotaStatus().then(quota => {
-      if (this.isCurrent()) { this.quota.set(quota); this.quotaLoading.set(false); }
-    });
+    this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(false),
+      () => this.isCurrent() ? this.data.uid : null);
+    void this.refreshQuota();
+  }
+  private refreshQuota(retryOnFailure = true): Promise<boolean> {
+    if (!this.isCurrent()) return Promise.resolve(false);
+
+    const applyQuota = (quota: AssistantQuotaStatus | null) => {
+      if (!this.isCurrent()) return false;
+
+      if (quota) this.quota.set(quota);
+      this.quotaLoading.set(false);
+
+      if (!quota && retryOnFailure) this.requestQuotaRefresh();
+
+      return quota !== null;
+    };
+
+    return this.quotaService.loadQuotaStatus().then(applyQuota, () => applyQuota(null));
   }
   private isCurrent(): boolean { return !this.destroyRef.destroyed && this.auth.currentUser === this.session
     && this.session?.uid === this.data.uid && this.users.user()?.uid === this.data.uid; }

@@ -229,7 +229,9 @@ The private operation journal under `users/{uid}/billingMigrations/basicToPro` r
 grant deadline and cancellation progress. It contains no card or invoice payloads. Normal access checks evaluate
 the expiry at read time. The old Basic cancellation skips ordinary cancellation mail and grace. A later paid Pro
 subscription uses normal billing and renewal behavior. While complimentary Pro is active, Assistant provides the
-normal Pro allowance in a UTC calendar-month window ending no later than the grant.
+normal Pro allowance in a UTC calendar-month window ending no later than the grant. After the
+[monthly Pro allowance activation](assistant.md#monthly-pro-allowance-activation), the 200-request monthly balance is
+shared with paid Pro if the member changes entitlement during the month. Stripe renewal dates do not renew Assistant usage.
 
 Before the pilot, verify the deployed Functions and Hosting support the grant, including claims reconciliation,
 Assistant allowances, connected services and expiry. Build Functions from the reviewed checkout. Use a private

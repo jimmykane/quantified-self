@@ -400,7 +400,7 @@ describe('HomeComponent', () => {
     expect(memberships[0].features).toContain(`Up to ${ROUTE_USAGE_LIMITS.free} saved routes`);
     expect(memberships[0].features).toContain(`Up to ${ASSISTANT_REQUEST_LIMITS.free} Assistant requests per calendar month`);
     expect(memberships[1].features).toContain('Unlimited activities and routes');
-    expect(memberships[1].features).toContain(`Up to ${ASSISTANT_REQUEST_LIMITS.pro} Assistant requests per billing period`);
+    expect(memberships[1].features).toContain(`Up to ${ASSISTANT_REQUEST_LIMITS.pro} Assistant requests per calendar month`);
     expect(fixture.nativeElement.querySelectorAll('.membership-grid mat-card')).toHaveLength(2);
     expect(Array.from(fixture.nativeElement.querySelectorAll('.membership-grid h3'))
       .map((heading: Element) => heading.textContent)).toEqual(['Starter', 'Pro']);
