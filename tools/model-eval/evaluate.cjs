@@ -306,7 +306,7 @@ function hasDefinitiveEmptyCalendarClaim(answer) {
     .split(/\n[ \t]*\n+/)
     .map(block => block.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim());
 
-  const claimPrefix = String.raw`(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b`;
+  const claimPrefix = String.raw`(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:(?:your|the|this) )?(?:(?:training|workout) )?(?:calendar|schedule)(?: (?:is|remains) |\s*[:–—]\s*)(?:(?:currently|completely|entirely|still) )?empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b`;
   const claim = new RegExp(String.raw`\b${claimPrefix}`, 'gi');
   const claimBoundary = new RegExp(String.raw`(?<=[.!?])\s+(?=[^.!?;]*\b${claimPrefix})`, 'i');
   const page = String.raw`pages?(?:\s+(?:(?:#\s*)?\d+(?:\s*(?:[-–]\s*\d+|of\s+\d+))?|one|two|three))?`;
