@@ -307,8 +307,13 @@ function hasDefinitiveEmptyCalendarClaim(answer) {
     .map(block => block.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim());
 
   const claimPrefix = String.raw`(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b`;
-  const claim = new RegExp(`^${claimPrefix}(.*)`, 'i');
-  const claimBoundary = new RegExp(String.raw`(?<=[.!?])\s+(?=${claimPrefix})`, 'i');
+  const month = String.raw`(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?`;
+  const day = String.raw`\d{1,2}(?:st|nd|rd|th)?`;
+  const calendarDate = String.raw`(?:(?:${month}\s+${day}|${day}\s+${month})(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)`;
+  const datePrefix = String.raw`(?:(?:(?:for|on|as of)\s+)?(?:${calendarDate}|today|tomorrow|yesterday|(?:that|the requested|this)\s+date|this\s+(?:morning|afternoon|evening))(?:\s*[,–—:]\s*|\s+))?`;
+  const claimStart = `${datePrefix}${claimPrefix}`;
+  const claim = new RegExp(`^${claimStart}(.*)`, 'i');
+  const claimBoundary = new RegExp(String.raw`(?<=[.!?])\s+(?=${claimStart})`, 'i');
   const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
