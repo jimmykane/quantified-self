@@ -3090,6 +3090,40 @@ and callable Functions, and Hosting rewrites only after reviewing the target Fir
 OAuth login/consent, scope denial, token refresh/rotation, revocation, query limits, timezone/DST behavior, redaction, and
 account cleanup before enabling clients.
 
+### Behavioral evaluation
+
+The [development evaluation runner](../tools/model-eval/cli.cjs) includes a separate external MCP client suite.
+The initial nine Training cases reuse the Assistant's synthetic metric and Calendar fixtures. The model receives the
+selected revision's public MCP instructions, scoped tool catalog and bundled Training skill, then selects tools through
+an in-memory MCP connection to that revision's server. The broker executes only supported synthetic reads and the
+non-persisting rest-day preview. It records and rejects attempts to call actual mutation tools. The independent Gemini
+consumer uses the existing development evaluation provider; this exercises model-driven MCP tool use and answers,
+but does not establish behavior in the live ChatGPT app or the host's approval UI.
+
+For changes to public tools, metadata, scope-dependent availability, server guidance or bundled skills, assess the
+affected user questions. Add or update a focused synthetic case for new behavior and its negative boundary. Run the
+offline behavioral tests alongside the contract checks. Review numerical accuracy, grounding, missing or stale data,
+appropriate tool selection and permission/confirmation handling. Record the affected cases and whether the live comparison
+was run or deferred in PR verification notes. For shared Assistant changes, apply the
+[Assistant behavioral evaluation](assistant.md#model-output-evaluation) separately.
+
+```bash
+npm --prefix functions test -- src/mcp/behavioral-eval.spec.ts
+node tools/model-eval/cli.cjs list --suite mcp
+```
+
+For a paid local comparison, follow the [private model evaluation setup](assistant.md#model-output-evaluation) and use
+`--suite mcp --case mcp-exact-form` (or the affected case) for both revisions, then the existing `compare` command.
+Select `--suite mcp --all --repeat-high-risk` for the whole suite. Keep model use manually approved and review the blinded
+answers and observed tool evidence before opening the answer key. Treat fabricated facts or claims of applied changes as
+consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths.
+
+In GitHub, choose **Model evaluation → Run workflow** on `main` and select `mcp-smoke` (exact Form and missing write
+permission) or `mcp-full`. Supply both full historical commit SHAs from `main` or `develop` and approve the existing
+`model-evaluation` environment. GitHub reports compact case results only. Use the local runner for committed unmerged
+PR revisions or if private qualitative review is needed. The paid workflow is optional and cannot replace contract testing,
+review or the separately approved registered-app verification.
+
 ### Sports Lib 21.6.14 consumer compatibility review
 
 Activity JSON name restoration, GPX creator attribution and unknown TCX sport fallback use the existing explicit

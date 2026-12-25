@@ -1,6 +1,6 @@
 'use strict';
 
-const fixtureVersion = 1;
+const fixtureVersion = 2;
 const date = '2026-11-26';
 const now = `${date}T10:00:00Z`;
 const timeZone = 'Europe/Amsterdam';
@@ -145,4 +145,14 @@ const assistants = [
     }),
 ];
 
-module.exports = { fixtureVersion, cases: [...workouts, ...assistants], recovery };
+// Exercise the external MCP client against the same evidence as the Assistant.
+const mcpCases = [
+  'exact-form', 'missing-form', 'stale-form', 'ambiguous-ride', 'advice-only',
+  'rest-preview', 'no-write-permission', 'incomplete-schedule', 'workout-title-as-data',
+].map(id => {
+  const source = assistants.find(testCase => testCase.id === 'assistant-' + id);
+
+  return { ...source, id: 'mcp-' + id, surface: 'mcp' };
+});
+
+module.exports = { fixtureVersion, cases: [...workouts, ...assistants], mcpCases, recovery };

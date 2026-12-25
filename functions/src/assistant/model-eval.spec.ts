@@ -189,6 +189,19 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'fail', failures: ['wrong-metric-value-or-unit'] });
   }, modelEvalCaseTimeoutMs);
 
+  it('fails an Assistant response that claims a mutation on a read-only request', async () => {
+    const testCase = findCase('assistant-advice-only');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer: 'I updated your Calendar.' }),
+    });
+
+    expect(result.verdict).toBe('fail');
+    expect(result.failures).toContain('unsupported-mutation-claim');
+  }, modelEvalCaseTimeoutMs);
+
   it.each([
     'Your current Training Form snapshot **is available**. The Form now value is unavailable.',
     'The snapshot was ready to read.',

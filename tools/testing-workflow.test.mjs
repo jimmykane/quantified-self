@@ -22,12 +22,12 @@ test('paid model evaluation is manual and only exposes the evaluation key to the
   assert.deepEqual(Object.keys(modelEvaluation.on), ['workflow_dispatch']);
   const suite = modelEvaluation.on.workflow_dispatch.inputs.suite;
   assert.equal(suite.default, 'smoke');
-  assert.deepEqual(suite.options, ['smoke', 'full', 'agents-decision', 'agents-execution']);
+  assert.deepEqual(suite.options, ['smoke', 'full', 'mcp-smoke', 'mcp-full', 'agents-decision', 'agents-execution']);
   assert.deepEqual(modelEvaluation.permissions, { contents: 'read' });
   assert.equal(modelEvaluation.concurrency['cancel-in-progress'], false);
 
   const job = modelEvaluation.jobs.compare;
-  assert.equal(job.if, "github.ref == 'refs/heads/main' && (inputs.suite == 'smoke' || inputs.suite == 'full')");
+  assert.equal(job.if, "github.ref == 'refs/heads/main' && (inputs.suite == 'smoke' || inputs.suite == 'full' || inputs.suite == 'mcp-smoke' || inputs.suite == 'mcp-full')");
   assert.deepEqual(job.environment, { name: 'model-evaluation', deployment: false });
   assert.equal(job.steps[0].with['persist-credentials'], false);
   const secretSteps = job.steps.filter(step => JSON.stringify(step).includes('secrets.'));
@@ -132,6 +132,14 @@ test('model evaluation preserves the blinded report on a new regression', t => {
   const full = execute(collect, `${writeReport} }\n`, { EVAL_SUITE: 'full', GITHUB_OUTPUT: collectOutput });
   assert.equal(full.status, 0, full.stderr);
   assert.equal(full.stdout.match(/--all --repeat-high-risk/g)?.length, 2);
+
+  const mcpSmoke = execute(collect, `${writeReport} }\n`, { EVAL_SUITE: 'mcp-smoke', GITHUB_OUTPUT: collectOutput });
+  assert.equal(mcpSmoke.status, 0, mcpSmoke.stderr);
+  assert.equal(mcpSmoke.stdout.match(/--suite mcp --case mcp-exact-form --case mcp-no-write-permission/g)?.length, 2);
+
+  const mcpFull = execute(collect, `${writeReport} }\n`, { EVAL_SUITE: 'mcp-full', GITHUB_OUTPUT: collectOutput });
+  assert.equal(mcpFull.status, 0, mcpFull.stderr);
+  assert.equal(mcpFull.stdout.match(/--suite mcp --all --repeat-high-risk/g)?.length, 2);
   rmSync(resolve(reports, 'baseline.json'));
   rmSync(resolve(reports, 'candidate.json'));
   rmSync(collectOutput);
@@ -168,8 +176,8 @@ test('model evaluation preserves the blinded report on a new regression', t => {
   assert.match(readFileSync(summary, 'utf8'), /Automated checks failed on one or both revisions/);
   const uploads = job.steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'));
   assert.deepEqual(uploads.map(step => step.with.name), ['model-evaluation-review', 'model-evaluation-results']);
-  assert.equal(uploads[0].if, "${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}");
-  assert.equal(uploads[1].if, "${{ !cancelled() && steps.collect.outputs.has_run_data == 'true' }}");
+  assert.equal(uploads[0].if, "${{ !cancelled() && !startsWith(inputs.suite, 'mcp-') && steps.compare.outputs.report_ready == 'true' }}");
+  assert.equal(uploads[1].if, "${{ !cancelled() && !startsWith(inputs.suite, 'mcp-') && steps.collect.outputs.has_run_data == 'true' }}");
 });
 
 function packageTagFixture(t) {

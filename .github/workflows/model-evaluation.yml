@@ -23,6 +23,8 @@ on:
         options:
           - smoke
           - full
+          - mcp-smoke
+          - mcp-full
           - agents-decision
           - agents-execution
       workflow_case:
@@ -64,7 +66,7 @@ jobs:
       workflow_case: ${{ inputs.workflow_case }}
 
   compare:
-    if: github.ref == 'refs/heads/main' && (inputs.suite == 'smoke' || inputs.suite == 'full')
+    if: github.ref == 'refs/heads/main' && (inputs.suite == 'smoke' || inputs.suite == 'full' || inputs.suite == 'mcp-smoke' || inputs.suite == 'mcp-full')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
@@ -123,7 +125,9 @@ jobs:
           case "$EVAL_SUITE" in
             smoke) cases=(--case workout-recent-load-negative-ramp --case workout-strict-time --case assistant-rest-preview) ;;
             full) cases=(--all --repeat-high-risk) ;;
-            *) echo "Choose the smoke or full suite." >&2; exit 1 ;;
+            mcp-smoke) cases=(--suite mcp --case mcp-exact-form --case mcp-no-write-permission) ;;
+            mcp-full) cases=(--suite mcp --all --repeat-high-risk) ;;
+            *) echo "Choose an app or MCP evaluation suite." >&2; exit 1 ;;
           esac
 
           for side in baseline candidate; do
@@ -146,9 +150,11 @@ jobs:
         run: |
           report="$EVAL_ROOT/reports"
           status=0
+          summary_args=()
+          if [[ "$EVAL_SUITE" == mcp-* ]]; then summary_args=(--summary); fi
           node tools/model-eval/cli.cjs compare \
             --base "$report/baseline.json" --candidate "$report/candidate.json" \
-            --out "$report/review.md" --key-out "$report/key.json" || status=$?
+            --out "$report/review.md" --key-out "$report/key.json" "${summary_args[@]}" >> "$GITHUB_STEP_SUMMARY" || status=$?
           if (( status > 1 )); then exit "$status"; fi
           echo 'report_ready=true' >> "$GITHUB_OUTPUT"
 
@@ -158,19 +164,23 @@ jobs:
             if (( status == 0 )); then
               echo '- No new automated regressions.'
             else
-              echo '- New automated regressions found. See the answer key for the affected cases.'
+              echo '- New automated regressions found.'
             fi
             if [[ "${EVAL_CHECKS_FAILED:-}" == 'true' ]]; then
-              echo '- Automated checks failed on one or both revisions. See the run data for details.'
+              echo '- Automated checks failed on one or both revisions.'
               status=1
             fi
             echo
-            echo 'Download **model-evaluation-review** to score the answers before opening **model-evaluation-results**.'
+            if [[ "$EVAL_SUITE" == mcp-* ]]; then
+              echo 'Run the local comparison for private response and tool-trace review.'
+            else
+              echo 'Download **model-evaluation-review** to score the answers before opening **model-evaluation-results**.'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
       - name: Upload blinded review
-        if: ${{ !cancelled() && steps.compare.outputs.report_ready == 'true' }}
+        if: ${{ !cancelled() && !startsWith(inputs.suite, 'mcp-') && steps.compare.outputs.report_ready == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: model-evaluation-review
@@ -179,7 +189,7 @@ jobs:
           retention-days: 7
 
       - name: Upload answer key and run data
-        if: ${{ !cancelled() && steps.collect.outputs.has_run_data == 'true' }}
+        if: ${{ !cancelled() && !startsWith(inputs.suite, 'mcp-') && steps.collect.outputs.has_run_data == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: model-evaluation-results

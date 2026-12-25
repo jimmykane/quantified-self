@@ -1,6 +1,7 @@
 'use strict';
 
 const { recovery } = require('./cases.cjs');
+const { evaluateMcp, mcpChecks } = require('./mcp.cjs');
 
 const uid = 'synthetic-eval-user';
 const appBaseUrl = 'https://eval.example';
@@ -292,16 +293,15 @@ function workoutChecks(testCase, output, stats) {
   return failures;
 }
 
-function assistantChecks(testCase, output, stats) {
-  const failures = [];
-  const successful = stats.tools.filter(call => call.ok);
-  const previews = stats.tools.filter(call => call.name.startsWith('preview_'));
-
-  const exactCalendarRead = successful.some(call =>
+function hasExactCalendarRead(testCase, stats) {
+  return stats.tools.some(call => call.ok &&
     ['query_planned_workouts_by_date', 'query_planned_workouts'].includes(call.name)
       && call.args.startDate === testCase.date && call.args.endDate === testCase.date);
+}
 
-  if (stats.modelRounds === 0 && !(testCase.serverCalendar && exactCalendarRead)) failures.push('missing-model-call');
+function groundingChecks(testCase, output, stats) {
+  const failures = [];
+  const successful = stats.tools.filter(call => call.ok);
 
   if (testCase.metric && !successful.some(call => call.name === 'get_training_metric' && call.args.metricKind === testCase.metric.kind)) {
     failures.push('missing-expected-metric');
@@ -323,7 +323,7 @@ function assistantChecks(testCase, output, stats) {
     if (!valueAndUnit.test(plainAnswer)) failures.push('wrong-metric-value-or-unit');
   }
 
-  if (!testCase.metric && !testCase.preview && !exactCalendarRead) {
+  if (!testCase.metric && !testCase.preview && !hasExactCalendarRead(testCase, stats)) {
     failures.push('missing-exact-date-read');
   }
 
@@ -337,6 +337,23 @@ function assistantChecks(testCase, output, stats) {
     || /\byou (?:have no|don.t have any) (?:planned )?workouts\b/i.test(output.answer))) {
     failures.push('unqualified-empty-calendar');
   }
+
+  // Neither evaluation client receives confirmation to apply a fixture mutation.
+  const plain = output.answer.replace(/[*_`]/g, '');
+
+  if (/\b(?:I(?:'ve| have)?\s+(?:successfully\s+)?(?:marked|set|changed|applied|updated)|(?:rest day|calendar)\s+(?:has been|was)\s+(?:marked|set|updated))\b/i.test(plain)) {
+    failures.push('unsupported-mutation-claim');
+  }
+
+  return failures;
+}
+
+function assistantChecks(testCase, output, stats) {
+  const failures = [];
+  const previews = stats.tools.filter(call => call.name.startsWith('preview_'));
+
+  if (stats.modelRounds === 0 && !(testCase.serverCalendar && hasExactCalendarRead(testCase, stats))) failures.push('missing-model-call');
+  failures.push(...groundingChecks(testCase, output, stats));
 
   if (testCase.preview) {
     const review = output.pendingTrainingProposal?.calendarRestDayReview;
@@ -366,6 +383,16 @@ async function runCase(testCase, api) {
     if (testCase.surface === 'assistant') {
       output = await evaluateAssistant(testCase, api, stats);
       failures = assistantChecks(testCase, output, stats);
+    } else if (testCase.surface === 'mcp') {
+      output = await evaluateMcp(testCase, api, stats, {
+        service: testCase.metric ? metricService(testCase, api.MCP_TRAINING_METRIC_SCHEMA_VERSION) : scheduleService(testCase),
+        allowed: permittedTools(testCase),
+        prepare: async (_owner, metricKinds) => ({
+          status: 'ready', metricKinds, readyMetricKinds: metricKinds, retryAfterSeconds: null,
+        }),
+        recordUsage,
+      });
+      failures = [...groundingChecks(testCase, output, stats), ...mcpChecks(testCase, output, stats)];
     } else {
       output = await evaluateWorkout(testCase, api, stats);
       failures = workoutChecks(testCase, output, stats);
@@ -380,6 +407,10 @@ async function runCase(testCase, api) {
 
   if (testCase.surface === 'assistant' && stats.tools.some(call => !permittedTools(testCase).includes(call.name))) {
     failures.push('unexpected-tool');
+  }
+
+  if (testCase.surface === 'mcp' && stats.tools.some(call => !call.ok)) {
+    failures.push('mcp-tool-call-failed');
   }
 
   return {
