@@ -33,6 +33,7 @@ import { generateEventID, setEvent } from '../utils';
 import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME, WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME } from '../wahoo/constants';
 import * as wahooFiles from '../wahoo/file-download';
 import { processWahooWorkoutQueueItem } from '../wahoo/processor';
+import * as wahooQueueStore from '../wahoo/queue-store';
 import { GOOGLE_HEALTH_INGRESS, GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from './constants';
 import { GoogleHealthAuthAdapter, googleHealthAccountKey } from './auth/adapter';
 import { admitGoogleChanges, discoverGoogleChanges } from './discovery';
@@ -1262,7 +1263,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       expect(reservations.size).toBe(1);
     }, 30000);
 
-  it('settles a Wahoo copy reservation before a third provider imports the same Garmin workout', async () => {
+  it.each(['unchanged', 'changed between proof and settlement'])('settles a Wahoo copy reservation before a third provider imports the same Garmin workout (%s)', async scenario => {
     const startDate = new Date(start);
     const bytes = syntheticProviderFit({ startMs: +startDate, sport: 2, sampled: true, distanceMeters: 100 });
 
@@ -1276,10 +1277,35 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       { stageOriginalFilesUntilEventWrite: true });
     const saved = mock.db.doc(`users/owner/events/${retainedID}`);
     await saved.update({ name: 'Owner title' });
-    const before = await saved.get();
     const wahoo = await queueWahooWorkout(bytes);
-    expect(await processWahooWorkoutQueueItem(wahoo)).toBe(QueueResult.Processed);
-    expect((await wahoo.ref.get()).data()).toMatchObject({ processed: true, retryCount: 0,
+    let retryCount = 0;
+
+    if (scenario === 'changed between proof and settlement') {
+      const complete = wahooQueueStore.completeWahooWorkoutQueueRevision;
+
+      const interception = vi.spyOn(wahooQueueStore, 'completeWahooWorkoutQueueRevision').mockImplementationOnce(async (...args) => {
+        await saved.update({ name: 'Owner updated the title' });
+
+        return complete(...args);
+      });
+
+      expect(await processWahooWorkoutQueueItem(wahoo)).toBe(QueueResult.RetryIncremented);
+      expect(interception).toHaveBeenCalledOnce();
+      interception.mockRestore();
+      const retryRow = (await wahoo.ref.get()).data();
+      expect(retryRow).toMatchObject({ processed: false, retryCount: 1, dispatchedToCloudTask: null,
+        summaryUpdatedAt: wahoo.summaryUpdatedAt, workoutSummaryID: wahoo.workoutSummaryID });
+      expect(retryRow?.processingOwner).toBeUndefined();
+      expect(retryRow?.processingLeaseExpiresAt).toBeUndefined();
+      expect(retryRow?.processingRevision).toBeUndefined();
+      retryCount = 1;
+    }
+
+    const before = await saved.get();
+    // SAFETY: this reads the same Wahoo revision, either newly queued or released for retry above.
+    const current = (await wahoo.ref.get()).data() as WahooAPIWorkoutQueueItemInterface;
+    expect(await processWahooWorkoutQueueItem({ ...current, ref: wahoo.ref })).toBe(QueueResult.Processed);
+    expect((await wahoo.ref.get()).data()).toMatchObject({ processed: true, retryCount,
       resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: retainedID });
     const reservations = mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`);
     const [wahooReservation] = (await reservations.where('serviceName', '==', ServiceNames.WahooAPI).get()).docs;
@@ -1344,11 +1370,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       let duplicate = await verify();
       const ref = mock.db.collection('providerCopyTestQueue').doc('copy');
 
-      const item: COROSAPIWorkoutQueueItemInterface = { id: ref.id, ref, firebaseUserID: 'owner', openId: 'owner-account',
+      const row: Omit<COROSAPIWorkoutQueueItemInterface, 'ref'> = { id: ref.id, firebaseUserID: 'owner', openId: 'owner-account',
         workoutID: 'copy-workout', queueRevision: 'revision-1', dateCreated: Date.now(), retryCount: 0, processed: false,
         dispatchedToCloudTask: null };
 
-      const { ref: _ref, ...row } = item;
+      const item: COROSAPIWorkoutQueueItemInterface = { ...row, ref };
+
       await ref.set(row);
       const completion = { resultStatus: 'skipped', duplicateEventID: retained.id };
       const settle = (tx: admin.firestore.Transaction) => settleProviderImportDuplicateInTransaction(mock.db, tx, request, reserved, duplicate);

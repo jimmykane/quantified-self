@@ -260,23 +260,35 @@ export async function processWahooWorkoutQueueItem(
       });
     }
     return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {}, true);
-  } catch (error) {
+  } catch (caughtError) {
+    let error = caughtError;
+
     if (error instanceof ProviderImportDuplicateError) {
       logger.info('Skipping a verified cross-provider recording of an existing activity.', {
         serviceName: ServiceNames.WahooAPI, queueItemId: queueItem.id, eventID: error.eventID,
       });
 
-      if (!reservationRequest || !reservedEventID || !conflictAccountGuard) throw error;
+      if (!reservationRequest || !reservedEventID || !conflictAccountGuard) {
+        return failWahooWorkoutQueueRevision(queueItem, processingOwner, new ProviderImportInProgressError());
+      }
+
       const request = reservationRequest;
       const reserved = reservedEventID;
       const guard = conflictAccountGuard;
+      const duplicate = error;
 
-      return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
-        resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: error.eventID,
-      }, false, async transaction => {
-        await assertWahooActiveAccountGuardCurrentInTransaction(transaction, userID, guard);
-        await settleProviderImportDuplicateInTransaction(admin.firestore(), transaction, request, reserved, error);
-      });
+      try {
+        return await completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
+          resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: duplicate.eventID,
+        }, false, async transaction => {
+          await assertWahooActiveAccountGuardCurrentInTransaction(transaction, userID, guard);
+          await settleProviderImportDuplicateInTransaction(admin.firestore(), transaction, request, reserved, duplicate);
+        });
+      } catch (completionError) {
+        // A failed settlement rolls back the queue completion. Use the same claimed-worker
+        // retry/deferral path to release the lease instead of acknowledging a later task as busy.
+        error = completionError;
+      }
     }
 
     if (error instanceof ProviderImportInProgressError) {
