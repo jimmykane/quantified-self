@@ -182,6 +182,8 @@ export interface SetEventWriteOptions {
   authorizeIndependentRecording?: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']>;
   /** Invocation-local proof reused only with the same retained document versions. */
   independentRecordingProof?: IndependentProviderRecordingError;
+  /** Existing duplicate alias whose retained event still exists; only copy verification is allowed. */
+  retainedDuplicateEventID?: string;
 }
 
 export async function assertEventWriteUserActive(userID: string, phase: string): Promise<void> {
@@ -375,7 +377,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
     if (writeOptions.authorizeIndependentRecording !== writeOptions.assertWriteAuthorizationInTransaction)
       await writeOptions.authorizeIndependentRecording!(db, tx);
     independentWrite = true;
-  } : undefined, writeOptions.independentRecordingProof));
+  } : undefined, writeOptions.independentRecordingProof, writeOptions.retainedDuplicateEventID));
 
   const assertSourceWrite: NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']> = async (db, transaction) => {
     await authorizeWrite(db, transaction);

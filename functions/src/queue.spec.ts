@@ -3272,7 +3272,7 @@ describe('queue', () => {
                 providerEventID: 'sw1',
                 providerEventIDField: 'serviceWorkoutID',
                 providerAccountID: suuntoQueueItem.userName,
-            });
+            }, expect.any(Function));
         });
 
         it('processes a shared-account Suunto queue item only for its bound Firebase owner', async () => {

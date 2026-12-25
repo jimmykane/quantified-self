@@ -1541,7 +1541,8 @@ async function parseHistoryGuardedWorkoutQueueItem(
             providerEventIDField: 'serviceWorkoutID',
             providerAccountID: suuntoWorkoutQueueItem.userName,
           };
-          let deterministicID = await resolveProviderImportEventID(reservationRequest);
+          let retainedDuplicateEventID: string | undefined;
+          let deterministicID = await resolveProviderImportEventID(reservationRequest, id => { retainedDuplicateEventID = id; });
           reservedEventID = deterministicID;
 
           const authorize = authorizeIndependentRecording({ ...suuntoWorkoutQueueItem }, parentID,
@@ -1555,7 +1556,8 @@ async function parseHistoryGuardedWorkoutQueueItem(
 
           const setEventResult = await setEvent(parentID, deterministicID, event, suuntoMetaData,
             { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites,
-            { identityConflictSource: conflictSource, authorizeIndependentRecording: authorizeTarget, recoverIndependentRecording: async conflict => {
+            { identityConflictSource: conflictSource, ...(retainedDuplicateEventID && { retainedDuplicateEventID }),
+              authorizeIndependentRecording: authorizeTarget, recoverIndependentRecording: async conflict => {
               deterministicID = await recoverIndependentProviderEventID({ ...reservationRequest!, assertWriteAuthorizationInTransaction: authorize }, conflict);
               reservedEventID = deterministicID;
 

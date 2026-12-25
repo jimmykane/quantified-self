@@ -754,7 +754,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 providerAccountID: queueItem.userID,
                 providerEventSecondaryID: queueItem.activityFileType,
                 providerEventSecondaryIDField: 'serviceActivityFileType',
-            });
+            }, expect.any(Function));
             expect(mockEnqueueActivitySyncJobsForImportedEvent).toHaveBeenCalledWith(expect.objectContaining({
                 userID: firebaseUserID,
                 eventID: 'saved-event-id',

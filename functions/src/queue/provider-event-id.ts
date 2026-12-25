@@ -379,13 +379,19 @@ export async function assertIndependentProviderReservationCurrent(db: admin.fire
     || eventID !== key) throw new ProviderImportInProgressError();
 }
 
-export async function resolveProviderImportEventID(request: ProviderImportEventIDRequest): Promise<string> {
-  return (await resolveProviderImportTarget(request)).eventID;
+export async function resolveProviderImportEventID(request: ProviderImportEventIDRequest,
+  onRetainedDuplicate?: (eventID: string) => void): Promise<string> {
+  const target = await resolveProviderImportTarget(request);
+
+  if (target.retainedDuplicateEventID) onRetainedDuplicate?.(target.retainedDuplicateEventID);
+
+  return target.eventID;
 }
 
 interface ProviderImportTarget {
   eventID: string;
   matchedMetadata?: admin.firestore.DocumentData;
+  retainedDuplicateEventID?: string;
 }
 
 /** Reuse the reservation read only when both the selected event and provider identity match. */
@@ -451,13 +457,15 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
 
     if (nativeMatch && accountKey && !matchedMetadata && !existingReservation) throw new ActivityIdentityConflictError();
     const reservedID = z.string().min(1).safeParse(existingReservation?.eventID).data;
+    let retainedDuplicateEventID: string | undefined;
 
     if (request.coordinateCrossProviderCopies) {
       // A retry for an already-saved event keeps its existing identity. Unfinished reservations
       // re-enter coordination so a stale failed attempt cannot race a fresh import.
       const existing = reservedID || (request.preferProviderIdentityEventID ? providerIdentityEventID : undefined);
 
-      const settled = z.string().regex(/^[a-f0-9]{64}$/).safeParse(existingReservation?.settledDuplicateEventID).success;
+      const settledEventID = z.string().regex(/^[a-f0-9]{64}$/).safeParse(existingReservation?.settledDuplicateEventID).data;
+      const settled = settledEventID !== undefined;
 
       if (settled || !existing || !(await transaction.get(db.doc(`users/${request.userID}/events/${existing}`))).exists) {
         await waitForCrossProviderReservation(db, transaction, request, primaryEventID);
@@ -465,12 +473,15 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
         if (reservedID) {
           const update: admin.firestore.DocumentData = { updatedAtMs: Date.now() };
 
-          // A settled alias to a different recording is never eligible for primary-reservation correction.
-          const preservePrimaryAlias = settled && reservedID === primaryEventID
+          // A Garmin/Suunto copy may have settled at either native ID. Protect the alias
+          // as long as its retained recording still exists, even if its native event was never written.
+          const preserveSettledAlias = settledEventID
             && (request.serviceName === ServiceNames.GarminAPI || request.serviceName === ServiceNames.SuuntoApp)
-            && (await transaction.get(eventRef)).exists;
+            && (await transaction.get(db.doc(`users/${request.userID}/events/${settledEventID}`))).exists;
 
-          if (settled && !preservePrimaryAlias) update.providerIdentities = { [providerIdentityKey]: { settledDuplicateEventID: FieldValue.delete() } };
+          if (preserveSettledAlias) retainedDuplicateEventID = settledEventID;
+
+          if (settled && !preserveSettledAlias) update.providerIdentities = { [providerIdentityKey]: { settledDuplicateEventID: FieldValue.delete() } };
 
           if (!settled && reservedID === providerIdentityEventID && accountKey && existingReservation?.providerAccountKey === undefined)
             update.providerIdentities = { [providerIdentityKey]: { providerAccountKey: accountKey } };
@@ -481,8 +492,9 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
 
     if (typeof existingReservation?.eventID === 'string' && existingReservation.eventID.length > 0) {
       const eventID = existingReservation.eventID;
+      const target = eventID === primaryEventID ? { eventID, matchedMetadata } : { eventID };
 
-      return eventID === primaryEventID ? { eventID, matchedMetadata } : { eventID };
+      return retainedDuplicateEventID ? { ...target, retainedDuplicateEventID } : target;
     }
 
     if (matchedMetadata && !request.preferProviderIdentityEventID) {

@@ -521,7 +521,8 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       providerEventSecondaryID: queueItem.activityFileType,
       providerEventSecondaryIDField: 'serviceActivityFileType',
     };
-    let eventID = await resolveProviderImportEventID(reservationRequest);
+    let retainedDuplicateEventID: string | undefined;
+    let eventID = await resolveProviderImportEventID(reservationRequest, id => { retainedDuplicateEventID = id; });
     importedEventID = eventID;
     if (await shouldSkipQueueWorkForDeletedUser(firebaseUserID, ServiceNames.GarminAPI, queueItem.id, 'before_event_write')) {
       return markGarminQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
@@ -538,6 +539,8 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
     };
 
     const writeOptions: SetEventWriteOptions = { identityConflictSource: conflictSource };
+
+    if (retainedDuplicateEventID) writeOptions.retainedDuplicateEventID = retainedDuplicateEventID;
 
     if (parsedFromFIT) {
       writeOptions.authorizeIndependentRecording = authorizeTarget;

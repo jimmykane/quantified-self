@@ -223,6 +223,7 @@ export async function prepareImportedEventWrite(
   lookupCrossProviderCopies = false,
   authorizeIndependence?: (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => Promise<void>,
   independentProof?: IndependentProviderRecordingError,
+  retainedDuplicateEventID?: string,
 ): Promise<PreparedTrainingLoadWrite> {
   let prepared = false;
   let applyIdentities: () => void = () => undefined;
@@ -233,6 +234,11 @@ export async function prepareImportedEventWrite(
       const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource, googleExactCopySport, lookupCrossProviderCopies, authorizeIndependence, independentProof);
 
       if (!result) throw new ActivityIdentityConflictError();
+
+      // Replaying an acknowledged alias may prove another skip, but cannot create or
+      // rewrite a recording just because its retained source no longer matches the bucket lookup.
+      if (retainedDuplicateEventID) throw new ProviderImportInProgressError();
+
       applyIdentities = result.apply;
       verifiedActivityIds = result.verifiedActivityIds;
     }

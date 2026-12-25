@@ -1235,7 +1235,8 @@ a new reservation, the shared resolver reads the other recorded providers' reser
 A recent unfinished reservation delays competing imports through the ordinary retry path. Billing and retry accounting use the
 existing queue transitions. A verified duplicate with a different native event ID marks its reservation settled in the same
 transaction as the current queue completion. Later providers can proceed immediately. Replaying a settled native identity
-clears that marker and re-enters contention checks. Source preparation also searches
+re-enters contention checks. Garmin/Suunto retain its marker while the settled recording exists. Other providers clear
+the marker for re-verification. Source preparation also searches
 the owner's existing event start-time index within that bucket, even when a provider-specific ID differs. Only a single
 proven matching recording is acknowledged as a duplicate. Missing or ambiguous evidence for matching candidates requires
 review or retry. For a single completed FIT source, exact start/end, sport, positive duration and distance must match.
@@ -1278,7 +1279,10 @@ still points to the other recording's primary ID, the correction checks the owne
 history and deletion guards, retained parent/provenance versions, source-write state, and reservation in one transaction.
 It also verifies that the fallback target is unused and that the conflicting identity has neither a native provider link
 nor a settled duplicate alias. A verified Garmin/Suunto duplicate settles its reservation even when it shares the retained
-primary ID. Existing queue receipts of duplicate completion also prevent rerouting. New and corrected Garmin/Suunto
+primary ID. A Garmin/Suunto replay retains the settled marker at either native ID while the actual retained event
+exists. Replayed aliases may verify another skip but cannot write a new source if a retained event's revised start no
+longer appears in the original bucket. Existing queue receipts of duplicate completion also prevent rerouting.
+New and corrected Garmin/Suunto
 reservations bind an opaque owner/provider/account hash to the existing identity key without changing the event-ID hash.
 An existing account binding cannot be reassigned to a different account. No raw device serial or sample data
 is added to the reservation or diagnostics. On correction, regenerate provisional activity IDs for the new event before

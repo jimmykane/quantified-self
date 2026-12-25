@@ -1289,7 +1289,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       current => current[providerIdField] === providerAccount);
 
     return { request, ref, bytes, async import() {
-      let eventID = await resolveProviderImportEventID(request);
+      let retainedDuplicateEventID: string | undefined;
+      let eventID = await resolveProviderImportEventID(request, id => { retainedDuplicateEventID = id; });
       const event = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(bytes).buffer);
 
       const authorizeTarget = async (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
@@ -1299,6 +1300,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
 
       return setEvent('owner', eventID, event, provenance, { data: bytes, extension: 'fit', startDate },
         undefined, undefined, undefined, { identityConflictSource: { bytes, format: 'fit' }, authorizeIndependentRecording: authorizeTarget,
+          ...(retainedDuplicateEventID && { retainedDuplicateEventID }),
           recoverIndependentRecording: async conflict => {
             await beforeRecovery?.(conflict);
             eventID = await recoverIndependentProviderEventID({ ...request, assertWriteAuthorizationInTransaction: authorize }, conflict);
@@ -1472,12 +1474,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       .rejects.toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT' });
   }, 30000);
 
-  it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp])('keeps a true FIT re-export as one recording (%s first)', async first => {
+  it.each([
+    { first: ServiceNames.GarminAPI, alternate: false }, { first: ServiceNames.SuuntoApp, alternate: false },
+    { first: ServiceNames.GarminAPI, alternate: true }, { first: ServiceNames.SuuntoApp, alternate: true },
+  ] as const)('keeps a true FIT re-export as one recording ($first first, alternate=$alternate)', async ({ first, alternate }) => {
     const storage = independentWatchStorage();
     const bytes = watchBytes(1);
     const a = await independentWatch(first, bytes, 'native');
     const b = await independentWatch(first === ServiceNames.GarminAPI ? ServiceNames.SuuntoApp : ServiceNames.GarminAPI, bytes, 'copy');
     const retained = await a.import();
+    b.request.preferProviderIdentityEventID = alternate;
+    const nativeID = await resolveProviderImportEventID(b.request);
+    expect(nativeID === retained.eventID).toBe(!alternate);
     const event = mock.db.doc(`users/owner/events/${retained.eventID}`);
     await event.update({ name: 'Owner-edit' });
     const before = await event.get();
@@ -1489,13 +1497,31 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       duplicate = error;
     }
 
-    await mock.db.runTransaction(tx => settleProviderImportDuplicateInTransaction(mock.db, tx, b.request, retained.eventID, duplicate));
+    await mock.db.runTransaction(tx => settleProviderImportDuplicateInTransaction(mock.db, tx, b.request, nativeID, duplicate));
     await expect(b.import()).rejects.toMatchObject({ name: 'ProviderImportDuplicateError', eventID: retained.eventID });
     const changed = await independentWatch(first === ServiceNames.GarminAPI ? ServiceNames.SuuntoApp : ServiceNames.GarminAPI, watchBytes(23), 'copy');
     await expect(changed.import()).rejects.toBeInstanceOf(ProviderImportInProgressError);
+
+    const [reservation] = (await mock.db.collection(`users/owner/${PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION}`)
+      .where('serviceName', '==', b.request.serviceName).get()).docs;
+
+    expect(Object.values(reservation.get('providerIdentities'))).toEqual([
+      expect.objectContaining({ eventID: nativeID, settledDuplicateEventID: retained.eventID }),
+    ]);
     expect((await event.get()).isEqual(before)).toBe(true);
     expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+    expect((await mock.db.collection('users/owner/activities').get()).size).toBe(1);
     expect(storage.stored.size).toBe(1);
+
+    if (alternate) {
+      // The retained event can move to another bucket after its source is revised.
+      await event.update({ startDate: +new Date(start) + 1000 });
+      const revised = await event.get();
+      await expect(changed.import()).rejects.toBeInstanceOf(ProviderImportInProgressError);
+      expect((await event.get()).isEqual(revised)).toBe(true);
+      expect((await mock.db.collection('users/owner/events').get()).size).toBe(1);
+      expect(storage.stored.size).toBe(1);
+    }
   }, 30000);
 
   it('only one worker corrects an exact old primary reservation, with stable native IDs on the retry', async () => {
