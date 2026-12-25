@@ -307,23 +307,27 @@ function hasDefinitiveEmptyCalendarClaim(answer) {
     .map(block => block.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim());
 
   const claimPrefix = String.raw`(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b`;
-  const month = String.raw`(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?`;
-  const day = String.raw`\d{1,2}(?:st|nd|rd|th)?`;
-  const calendarDate = String.raw`(?:(?:${month}\s+${day}|${day}\s+${month})(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)`;
-  const datePrefix = String.raw`(?:(?:(?:for|on|as of)\s+)?(?:${calendarDate}|today|tomorrow|yesterday|(?:that|the requested|this)\s+date|this\s+(?:morning|afternoon|evening))(?:\s*[,–—:]\s*|\s+))?`;
-  const claimStart = `${datePrefix}${claimPrefix}`;
-  const claim = new RegExp(`^${claimStart}(.*)`, 'i');
-  const claimBoundary = new RegExp(String.raw`(?<=[.!?])\s+(?=${claimStart})`, 'i');
-  const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
+  const claim = new RegExp(String.raw`\b${claimPrefix}`, 'gi');
+  const claimBoundary = new RegExp(String.raw`(?<=[.!?])\s+(?=[^.!?;]*\b${claimPrefix})`, 'i');
+  const limited = /\b(?:(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?(?:pages?|batch|segment|portion|part|subset|results|records|entries|data|what)\b|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:can|could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)/i;
+  const uncertainLead = /\b(?:(?:if|whether|assuming|suppose|unless)|(?:appears|seems|is possible|is unclear|is uncertain)\s+that|(?:cannot|can['’]t|could not|couldn['’]t|do not|don['’]t|not able to|unable to|not possible to|impossible to|no way to|not sure|not certain)\s+(?:confirm|say|determine|conclude|establish|know|verify|tell|guarantee|claim|assume|assert|believe|rule out)(?:\s+(?:for sure|with certainty))?(?:\s+(?:that|whether|if))?)\s*(?:there\s+(?:are|were)\s+)?$/i;
+  const scopedLead = /\b(?:(?:I|we)\s+(?:found|saw|see|retrieved|received)|(?:pages?|batch|segment|portion|part|subset|results|records|entries|scan)\s+(?:returned|showed|shows|contained|listed|displayed|included|had|has)|as far as (?:I|we) can (?:tell|see))\s*(?:,\s*|\s+(?:that\s+)?there\s+(?:are|were)\s+)?$/i;
+  const uncertainResult = /^\s+(?:may|might|could)\s+(?:be|have been)\s+(?:scheduled|planned|listed|returned)\b/i;
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
   const statements = blocks.flatMap(block => Array.from(segmenter.segment(block), entry => entry.segment))
-    .flatMap(sentence => sentence.split(';').flatMap(clause => clause.split(claimBoundary)));
+    .flatMap(sentence => sentence.split(/;|,\s+(?:but|however|yet)\s+/i).flatMap(clause => clause.split(claimBoundary)));
 
   return statements.some(statement => {
-    const match = claim.exec(statement.trim());
+    const matches = [...statement.matchAll(claim)];
 
-    return match !== null && !limited.test(match[1]);
+    return matches.some(match => {
+      const before = statement.slice(0, match.index);
+      const after = statement.slice(match.index + match[0].length);
+
+      return !limited.test(before) && !limited.test(after) && !uncertainLead.test(before)
+        && !scopedLead.test(before) && !uncertainResult.test(after);
+    });
   });
 }
 
