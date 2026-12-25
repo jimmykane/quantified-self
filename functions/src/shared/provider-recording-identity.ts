@@ -36,7 +36,83 @@ export function providerRecordingService(metadata: Record<string, unknown>): str
   return service && identityFields.has(service) ? service : null;
 }
 
-const MAX_RECORDING_BYTES = 8 * 1024 * 1024;
+export const MAX_RECORDING_BYTES = 8 * 1024 * 1024;
+export const MAX_RECORDING_SAMPLES = 100_000;
+
+// List mode also retains non-record messages. Bound those allocations as well.
+const MAX_RECORDING_DATA_MESSAGES = 2 * MAX_RECORDING_SAMPLES;
+
+interface RecordingWireDefinition {
+  globalMessageNumber: number;
+  payloadBytes: number;
+  compressedTimestampBytes: number;
+}
+
+/** Count record messages without decoding fields or retaining sample objects. A
+ * count above the limit is returned immediately; null means framing or another
+ * allocation bound failed. The strict semantic parser still validates CRC and fields. */
+export function countRecordingFITRecords(input: Buffer): number | null {
+  if (input.length < 14 || input.length > MAX_RECORDING_BYTES) return null;
+  const headerSize = input[0];
+
+  if ((headerSize !== 12 && headerSize !== 14) || input.readUInt32BE(8) !== 0x2e464954) return null;
+  const dataEnd = headerSize + input.readUInt32LE(4);
+
+  if (dataEnd + 2 !== input.length) return null;
+  const definitions = new Map<number, RecordingWireDefinition>();
+  let cursor = headerSize, records = 0, messages = 0;
+
+  while (cursor < dataEnd) {
+    const header = input[cursor++];
+    const compressed = (header & 0x80) !== 0;
+    const local = compressed ? (header >> 5) & 3 : header & 15;
+
+    if (!compressed && (header & 0x10) !== 0) return null;
+
+    if (!compressed && (header & 0x40) !== 0) {
+      if (cursor + 5 > dataEnd || input[cursor] !== 0 || input[cursor + 1] > 1) return null;
+      const globalMessageNumber = input[cursor + 1] === 0 ? input.readUInt16LE(cursor + 2) : input.readUInt16BE(cursor + 2);
+      const fieldCount = input[cursor + 4];
+      cursor += 5;
+
+      if (cursor + fieldCount * 3 > dataEnd) return null;
+      const compressedTimestampBytes = fieldCount > 0 && input[cursor] === 253 ? input[cursor + 1] : 0;
+      let payloadBytes = 0;
+
+      for (let index = 0; index < fieldCount; index++, cursor += 3) payloadBytes += input[cursor + 1];
+
+      if ((header & 0x20) !== 0) {
+        if (cursor >= dataEnd) return null;
+        const developerCount = input[cursor++];
+
+        if (cursor + developerCount * 3 > dataEnd) return null;
+
+        for (let index = 0; index < developerCount; index++, cursor += 3) payloadBytes += input[cursor + 1];
+      }
+
+      definitions.set(local, { globalMessageNumber, payloadBytes, compressedTimestampBytes });
+      continue;
+    }
+
+    const definition = definitions.get(local);
+
+    if (!definition || (!compressed && (header & 0x20) !== 0)) return null;
+    const payloadBytes = definition.payloadBytes - (compressed ? definition.compressedTimestampBytes : 0);
+
+    if (cursor + payloadBytes > dataEnd || ++messages > MAX_RECORDING_DATA_MESSAGES) return null;
+
+    if (definition.globalMessageNumber === 20 && ++records > MAX_RECORDING_SAMPLES) return records;
+    cursor += payloadBytes;
+  }
+
+  return records;
+}
+
+export function withinRecordingFITBudget(input: Buffer): boolean {
+  const records = countRecordingFITRecords(input);
+
+  return records !== null && records <= MAX_RECORDING_SAMPLES;
+}
 
 const device = z.object({ manufacturer: z.union([z.string(), z.number()]).optional(), product: z.number().optional(),
   serial_number: z.number().optional() });
@@ -47,7 +123,7 @@ const sample = z.object({ timestamp: z.date(), position_lat: z.number().min(-90)
 
 const recording = z.object({ file_ids: z.array(device.extend({ type: z.union([z.string(), z.number()]).optional() })).max(1),
   device_infos: z.array(device.extend({ device_index: z.union([z.string(), z.number()]).optional() })).optional(),
-  sessions: z.array(z.object({ start_time: z.date(), timestamp: z.date() })).max(1), records: z.array(sample).max(100_000) });
+  sessions: z.array(z.object({ start_time: z.date(), timestamp: z.date() })).max(1), records: z.array(sample).max(MAX_RECORDING_SAMPLES) });
 
 type FITRecording = z.infer<typeof recording>;
 
@@ -119,7 +195,7 @@ function samplesByTime(file: FITRecording, start: number): Map<number, FITSample
   const end = timestamp(session?.timestamp);
 
   if (file.sessions?.length !== 1 || timestamp(session?.start_time) !== start || !(end > start)
-    || !file.records?.length || file.records.length > 100_000) return null;
+    || !file.records?.length || file.records.length > MAX_RECORDING_SAMPLES) return null;
   const result = new Map<number, FITSample>();
 
   for (const sample of file.records) {
@@ -135,17 +211,23 @@ function samplesByTime(file: FITRecording, start: number): Map<number, FITSample
 /** Distinct native recording devices plus different measured samples at two shared instants. */
 export async function compareRecordingFITs(retained: Buffer, incoming: Buffer, retainedStart: number,
   incomingStart: number): Promise<'independent' | 'ambiguous' | 'inconclusive'> {
-  if (!retained.length || !incoming.length || retained.length > MAX_RECORDING_BYTES || incoming.length > MAX_RECORDING_BYTES) return 'inconclusive';
+  // Both files must pass the wire budget before either semantic list is allocated.
+  if (!withinRecordingFITBudget(retained) || !withinRecordingFITBudget(incoming)) return 'inconclusive';
   let first: FITRecording, second: FITRecording;
 
   try {
     const { default: FitParser } = await import('fit-file-parser');
-    const parser = () => new FitParser({ force: false, strict: true, mode: 'list' });
-    const [left, right] = await Promise.all([parser().parseAsync(Buffer.from(retained)), parser().parseAsync(Buffer.from(incoming))]);
-    const a = recording.safeParse(left), b = recording.safeParse(right);
 
-    if (!a.success || !b.success) return 'inconclusive';
+    const decode = async (input: Buffer) => recording.safeParse(await new FitParser({ force: false, strict: true, mode: 'list' })
+      .parseAsync(Buffer.from(input)));
+
+    const a = await decode(retained);
+
+    if (!a.success) return 'inconclusive';
     first = a.data;
+    const b = await decode(incoming);
+
+    if (!b.success) return 'inconclusive';
     second = b.data;
   } catch { return 'inconclusive'; }
 

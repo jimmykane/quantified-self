@@ -17,13 +17,15 @@ export function syntheticProviderFit(options: {
   creatorManufacturer?: number;
   sensorManufacturer?: number;
   heartRate?: number;
+  sampleCount?: number;
 } = {}): Buffer {
   const { sampled = false, startMs = SYNTHETIC_START, sessions = 1, sport = sampled ? 4 : 0,
     subSport = sport === 4 ? 15 : 0, distanceMeters = 0, unknownMessage = false, manufacturer = 23,
-    product, serial, creatorManufacturer, sensorManufacturer, heartRate = 126 } = options;
+    product, serial, creatorManufacturer, sensorManufacturer, heartRate = 126, sampleCount } = options;
 
   const encoder = new FitEncoder();
   const start = FitEncoder.toFitTimestamp(new Date(startMs));
+  const duration = Math.max(3600, sampleCount ?? 0);
   const field = (number: number, size: number, baseType: FitBaseType, value: number) => ({ number, size, baseType, value });
   const time = (number: number, value: number) => field(number, 4, FitBaseType.Uint32, value);
   encoder.writeMessage(0, [field(0, 1, FitBaseType.Enum, 4), field(1, 2, FitBaseType.Uint16, manufacturer),
@@ -35,22 +37,26 @@ export function syntheticProviderFit(options: {
       field(2, 2, FitBaseType.Uint16, brand), time(253, start)]);
   }
 
-  if (sampled) {
+  if (sampleCount !== undefined) {
+    for (let second = 0; second < sampleCount; second++) {
+      encoder.writeMessage(20, [time(253, start + second), field(3, 1, FitBaseType.Uint8, heartRate)]);
+    }
+  } else if (sampled) {
     for (const second of [0, 1, 3599]) {
       encoder.writeMessage(20, [time(253, start + second), field(3, 1, FitBaseType.Uint8, heartRate)]);
     }
   }
   if (unknownMessage) encoder.writeMessage(65285, [field(0, 1, FitBaseType.Uint8, 42)]);
   for (let index = 0; index < sessions; index++) {
-    const legStart = start + index * 3600;
+    const legStart = start + index * duration;
     encoder.writeMessage(18, [
-      time(253, legStart + 3600), time(2, legStart), time(7, 3_600_000), time(8, 3_600_000),
+      time(253, legStart + duration), time(2, legStart), time(7, duration * 1000), time(8, duration * 1000),
       ...(distanceMeters ? [time(9, distanceMeters * 100)] : []),
       field(5, 1, FitBaseType.Enum, sport), field(6, 1, FitBaseType.Enum, subSport),
     ]);
   }
   encoder.writeMessage(34, [
-    time(253, start + 3600 * sessions), time(0, 3_600_000 * sessions),
+    time(253, start + duration * sessions), time(0, duration * 1000 * sessions),
     field(1, 2, FitBaseType.Uint16, sessions), field(2, 1, FitBaseType.Enum, 0),
   ]);
   return Buffer.from(encoder.close());

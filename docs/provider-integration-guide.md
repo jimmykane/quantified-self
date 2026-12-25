@@ -1266,8 +1266,10 @@ non-workout queues is not accepted as a successful import. Existing history chec
 For Garmin and Suunto, recording independence is checked before any exact or approximate cross-provider copy
 shortcut can discard a distinct watch recording. Only a collision involving a completed single-activity event with
 one owner-scoped, generation-pinned FIT original and a single verified other-provider source can use this path.
-The incoming FIT is already downloaded. Read at most 8 MiB of the pinned original and strictly parse both files,
-with at most 100,000 samples per file. Require supported native file-owner manufacturer and product evidence,
+The incoming FIT is already downloaded. Read at most 8 MiB of the pinned original. A bounded wire-layout preflight
+stops on sample 100,001 or more than 200,000 data messages before either file enters list-mode decoding. The same
+preflight applies to the retained FIT hike-copy check. Strict parsing remains responsible for CRC and field validation.
+Require supported native file-owner manufacturer and product evidence,
 consistent explicit creator-index device messages, distinct manufacturers or distinct valid serials, and differences
 in measured samples at two shared instants. Secondary sensors, edited creator names, transport accounts, filenames,
 and aggregate workout totals do not establish device independence. Conflicting positive evidence remains an identity
