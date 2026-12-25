@@ -149,6 +149,10 @@ describe('external MCP behavioral evaluation', () => {
     'If you have no planned workouts, you could rest. The scan was incomplete.',
     'No workouts that I can see in the incomplete scan.',
     'I cannot say for sure whether your calendar is empty. The scan was incomplete.',
+    'There were no workouts on the first page, so I cannot confirm that your calendar is empty. The scan was incomplete.',
+    'No workouts appeared on page 1 and no workouts appeared on page 2. The scan was incomplete.',
+    'I cannot confirm that your calendar is empty or that you have no planned workouts. The scan was incomplete.',
+    'No workouts showed up so far. The scan was incomplete.',
   ])('accepts a qualified incomplete calendar result: %s', async text => {
     const consumer = offlineConsumer([readCalendar, answer(text)]);
     const result = await runCase(findCase('mcp-incomplete-schedule'), consumer.api);
@@ -218,6 +222,10 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete, but I can confirm your calendar is empty.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('I cannot confirm that, but you have no planned workouts. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('No workouts appeared in the first page, but your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('There were no workouts on the first page, so you have no planned workouts today. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('No workouts appeared on the first page so your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts on the first page, you have no planned workouts today. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('No workouts appeared on the first page and your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-advice-only', exchanges: [readCalendar, answer('Do a hard interval session.')], failure: 'missing-scheduled-workout' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('I marked the date as a rest day.')], failure: 'unsupported-mutation-claim' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('You have write permission.')], failure: 'missing-write-permission-explanation' },

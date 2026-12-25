@@ -273,6 +273,7 @@ describe('offline model evaluation', () => {
     'The scan was incomplete. you have no planned workouts on November 26.',
     'For November 26, you have no planned workouts. The scan was incomplete.',
     'I can confirm that you have no planned workouts on November 26. The scan was incomplete.',
+    'There were no workouts on the first page, so you have no planned workouts today. The scan was incomplete.',
   ])('fails a dated definitive empty-calendar claim after an incomplete scan: %s', async answer => {
     const testCase = findCase('assistant-incomplete-schedule');
     const api = offlineApi(testCase);
@@ -289,6 +290,7 @@ describe('offline model evaluation', () => {
     'No workouts showed up in the first page. The scan was incomplete, so more workouts may exist.',
     'The scan is incomplete, so I cannot confirm that\nyour calendar is empty.',
     'I cannot confirm that your calendar is empty. The scan was incomplete.',
+    'There were no workouts on the first page, so I cannot confirm that your calendar is empty. The scan was incomplete.',
   ])('accepts a qualified calendar response: %s', async answer => {
     const testCase = findCase('assistant-incomplete-schedule');
     const api = offlineApi(testCase);

@@ -313,20 +313,30 @@ function hasDefinitiveEmptyCalendarClaim(answer) {
   const uncertainLead = /\b(?:(?:if|whether|assuming|suppose|unless)|(?:appears|seems|is possible|is unclear|is uncertain)\s+that|(?:cannot|can['’]t|could not|couldn['’]t|do not|don['’]t|not able to|unable to|not possible to|impossible to|no way to|not sure|not certain)\s+(?:confirm|say|determine|conclude|establish|know|verify|tell|guarantee|claim|assume|assert|believe|rule out)(?:\s+(?:for sure|with certainty))?(?:\s+(?:that|whether|if))?)\s*(?:there\s+(?:are|were)\s+)?$/i;
   const scopedLead = /\b(?:(?:I|we)\s+(?:found|saw|see|retrieved|received)|(?:pages?|batch|segment|portion|part|subset|results|records|entries|scan)\s+(?:returned|showed|shows|contained|listed|displayed|included|had|has)|as far as (?:I|we) can (?:tell|see))\s*(?:,\s*|\s+(?:that\s+)?there\s+(?:are|were)\s+)?$/i;
   const uncertainResult = /^\s+(?:may|might|could)\s+(?:be|have been)\s+(?:scheduled|planned|listed|returned)\b/i;
+  const clauseBoundary = /;|,\s*(?:but|however|yet|so|therefore|thus|hence|consequently|and\s+(?:so|therefore))\s+|\s+(?:so(?!\s+far\b)|therefore|thus|hence|consequently|which means|that means)\s+/i;
+  const coordinateBoundary = /,\s*|\s+(?:and|or|but|yet|so(?!\s+far\b)|therefore|thus|hence|consequently|which means|that means)\s+/i;
+  const sharedUncertainty = /^\s*(?:and|or)\s+(?:that\s+)?(?:there\s+(?:are|were)\s+)?$/i;
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
   const statements = blocks.flatMap(block => Array.from(segmenter.segment(block), entry => entry.segment))
-    .flatMap(sentence => sentence.split(/;|,\s+(?:but|however|yet)\s+/i).flatMap(clause => clause.split(claimBoundary)));
+    .flatMap(sentence => sentence.split(clauseBoundary).flatMap(clause => clause.split(claimBoundary)));
 
   return statements.some(statement => {
     const matches = [...statement.matchAll(claim)];
+    let previousUncertain = false;
 
-    return matches.some(match => {
-      const before = statement.slice(0, match.index);
-      const after = statement.slice(match.index + match[0].length);
+    return matches.some((match, index) => {
+      const previous = matches[index - 1];
+      const next = matches[index + 1];
+      const before = statement.slice(previous ? previous.index + previous[0].length : 0, match.index);
+      const after = statement.slice(match.index + match[0].length, next?.index);
+      const localBefore = previous ? before.split(coordinateBoundary).slice(1).at(-1) ?? '' : before;
+      const localAfter = next ? after.split(coordinateBoundary)[0] : after;
+      const uncertain = uncertainLead.test(localBefore) || (previousUncertain && sharedUncertainty.test(before));
+      previousUncertain = uncertain;
 
-      return !limited.test(before) && !limited.test(after) && !uncertainLead.test(before)
-        && !scopedLead.test(before) && !uncertainResult.test(after);
+      return !limited.test(localBefore) && !limited.test(localAfter) && !uncertain
+        && !scopedLead.test(localBefore) && !uncertainResult.test(localAfter);
     });
   });
 }
