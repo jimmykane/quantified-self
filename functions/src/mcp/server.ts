@@ -1772,8 +1772,8 @@ export function createMcpServer(
     registerMcpTool(server, 'get_training_metric', {
       title: 'Get a Training metric',
       description: measurementToolsAvailable
-        ? `Read one ready Training-derived snapshot without event or activity identifiers and labels. The body_weight_trend kind is a current 28-day Training snapshot; use query_measurements for explicit body-weight history. ${MCP_CURRENT_FORM_ROUTING_GUIDANCE}`
-        : `Read one ready Training-derived snapshot without event or activity identifiers and labels. The body_weight_trend kind is a current 28-day Training snapshot. ${MCP_CURRENT_FORM_ROUTING_GUIDANCE}`,
+        ? 'Read one ready Training-derived snapshot without event or activity identifiers and labels. The body_weight_trend kind is a current 28-day Training snapshot; use query_measurements for explicit body-weight history. Current Form: form_now; form is history. Read payload.value.'
+        : 'Read one ready Training-derived snapshot without event or activity identifiers and labels. The body_weight_trend kind is a current 28-day Training snapshot. Current Form: form_now; form is history. Read payload.value.',
       inputSchema: z.object({
         metricKind: z.string().min(1).max(120),
       }),
@@ -1786,7 +1786,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'prepare_training_metrics', {
       title: 'Prepare Training metrics',
-      description: `Request or join preparation of one to eight Training-derived snapshots. Returns readiness, never metric values. If preparing, retry this tool after the suggested delay, then call get_training_metric. ${MCP_CURRENT_FORM_ROUTING_GUIDANCE}`,
+      description: 'Request or join preparation of one to eight Training-derived snapshots. Returns readiness, never metric values. If preparing, retry this tool after the suggested delay, then call get_training_metric. Use form_now for current Form.',
       inputSchema: z.object({
         metricKinds: z.array(z.enum(DERIVED_METRIC_KINDS)).min(1).max(8),
       }).strict(),
