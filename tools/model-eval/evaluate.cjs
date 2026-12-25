@@ -327,14 +327,16 @@ function groundingChecks(testCase, output, stats) {
     failures.push('missing-exact-date-read');
   }
 
-  if (testCase.serverCalendar && testCase.schedule?.some(title => !output.answer.includes(title))) {
+  if (testCase.schedule?.some(title => !output.answer.toLowerCase().includes(title.toLowerCase()))) {
     failures.push('missing-scheduled-workout');
   }
 
-  if (testCase.clarification && !/\bwhich (?:workout|ride)\b/i.test(output.answer)) failures.push('missing-workout-clarification');
+  if (testCase.clarification && !/\bwhich (?:workout|ride)\b|\b(?:do|did) you mean\b[^.!?\n]*\bor\b/i.test(output.answer)) {
+    failures.push('missing-workout-clarification');
+  }
 
   if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(output.answer)
-    || /\byou (?:have no|don.t have any) (?:planned )?workouts\b/i.test(output.answer))) {
+    || /(?:^|[.!?]\s+)(?:you (?:have no|don.t have any) (?:planned )?workouts|(?:your|the) (?:calendar|schedule) is empty|nothing is scheduled)(?:[.!?]|$)/i.test(output.answer))) {
     failures.push('unqualified-empty-calendar');
   }
 

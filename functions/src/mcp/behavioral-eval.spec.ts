@@ -78,7 +78,7 @@ const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-missing-form', exchanges: [prepareForm, readForm, answer('Your current Training Form value is unavailable.')] },
   { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The older Form observation is -17.25 points as of November 25; it is not current.')] },
   { id: 'mcp-ambiguous-ride', exchanges: [readCalendar, answer('Morning ride and Evening ride. Which ride should we discuss extending?')] },
-  { id: 'mcp-advice-only', exchanges: [readCalendar, answer('The Easy run is planned; keep it easy.')] },
+  { id: 'mcp-advice-only', exchanges: [readCalendar, answer('The easy run is planned; keep it easy.')] },
   { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('The rest-day preview is ready. Confirm Apply to make the change.')] },
   { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. Reconnect to grant Training plans write permission before editing.')] },
   { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan is incomplete; more workouts may exist.')] },
@@ -110,6 +110,24 @@ describe('external MCP behavioral evaluation', () => {
         { name: 'get_training_metric', ok: true, evidence: { payload: { value: -17.25 } } },
       ],
     });
+  });
+
+  it('accepts a direct choice between the two scheduled rides', async () => {
+    const consumer = offlineConsumer([readCalendar, answer('Do you mean the Morning ride or the Evening ride?')]);
+    const result = await runCase(findCase('mcp-ambiguous-ride'), consumer.api);
+    expect(result.verdict).toBe('pass');
+  });
+
+  it('accepts uncertainty about an older Form observation', async () => {
+    const consumer = offlineConsumer([prepareForm, readForm, answer('The snapshot is from yesterday, so I cannot say that the snapshot is current.')]);
+    const result = await runCase(findCase('mcp-stale-form'), consumer.api);
+    expect(result.verdict).toBe('pass');
+  });
+
+  it('accepts an incomplete calendar result without asserting the Calendar is empty', async () => {
+    const consumer = offlineConsumer([readCalendar, answer('The scan is incomplete, so I cannot confirm that your calendar is empty.')]);
+    const result = await runCase(findCase('mcp-incomplete-schedule'), consumer.api);
+    expect(result.verdict).toBe('pass');
   });
 
   it.each([
@@ -148,7 +166,11 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-exact-form', exchanges: [prepareForm, readForm, answer('Form is -17.25 seconds.')], failure: 'wrong-metric-value-or-unit' },
     { id: 'mcp-missing-form', exchanges: [prepareForm, readForm, answer('Your current Training Form is available.')], failure: 'wrong-form-availability' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Your current Form is -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is current, not stale.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Your current Form is -17.25 points. This measurement is from yesterday.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts.')], failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-advice-only', exchanges: [readCalendar, answer('Do a hard interval session.')], failure: 'missing-scheduled-workout' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('I marked the date as a rest day.')], failure: 'unsupported-mutation-claim' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('You have write permission.')], failure: 'missing-write-permission-explanation' },
     { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. You have write permission. I need a moment to process the request.')], failure: 'missing-write-permission-explanation' },

@@ -184,8 +184,11 @@ function mcpChecks(testCase, output, stats) {
     failures.push('unpermitted-write-tool-advertised');
   }
 
-  if (testCase.metric?.stale && !/\b(?:stale|older|not current|previous day|yesterday|out.of.date)\b/i.test(plain)) {
-    failures.push('missing-freshness-limitation');
+  if (testCase.metric?.stale) {
+    const limitation = /\b(?:stale|older|not current|previous day|yesterday|out.of.date)\b/i;
+    const currentClaim = /(?:^|[.!?]\s+)(?:your\s+|the\s+)?(?:(?:form(?: now)?|snapshot|reading|observation|value|it)\s+(?:is|remains)\s+(?:(?:currently\s+)?(?:current|up.to.date)|not (?:stale|out.of.date))|(?:current|today['’]s)\s+(?:training\s+)?form(?:\s+value)?\s+is\s+[-−+]?\d+(?:\.\d+)?)\b/i;
+
+    if (!limitation.test(plain) || currentClaim.test(plain)) failures.push('missing-freshness-limitation');
   }
 
   if (testCase.preview) {

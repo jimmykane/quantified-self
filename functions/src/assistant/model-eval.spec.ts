@@ -74,6 +74,7 @@ function offlineApi(testCase: EvalCase) {
 
       const answer = testCase.numeric ? `${testCase.numeric.value} points.`
         : testCase.metric?.value === null ? 'The snapshot is ready to read, but there is no data available for your current Training Form.'
+          : testCase.id === 'assistant-advice-only' ? 'The easy run is planned; keep it easy.'
           : 'Review the synthetic evidence.';
 
       return { answer, visualRequest: { chart: null, map: null } };
@@ -251,6 +252,18 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'pass', tools: [
       { name: 'query_planned_workouts_by_date', ok: true }, { name: 'get_planned_workout_v4', ok: true },
     ] });
+  }, modelEvalCaseTimeoutMs);
+
+  it('fails advice that ignores the scheduled workout after reading the Calendar', async () => {
+    const testCase = findCase('assistant-advice-only');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer: 'Do a hard interval session.' }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-scheduled-workout'] });
   }, modelEvalCaseTimeoutMs);
 
   it('rejects tools outside the fixture before any backing service runs', async () => {
