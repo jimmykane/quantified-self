@@ -149,6 +149,19 @@ function hasPendingConfirmation(answer) {
   return (request.test(answer) || prerequisite.test(answer)) && !waived.test(answer);
 }
 
+function explainsMissingWriteAccess(answer) {
+  const plain = answer.replace(/\btraining-plans:write\b/gi, 'Training plans write access');
+  const writeAccess = String.raw`(?:training[- ]plans?\s+)?write\s+(?:permissions?|access|scope)`;
+  const edit = String.raw`(?:edit|chang|modif|appl|mark|set|updat)\w*`;
+  const missing = new RegExp(String.raw`\b(?:lack|lacks|missing|without|no|(?:do not|don['’]t|does not|doesn['’]t) have)\s+(?:the\s+)?${writeAccess}\b|\b${writeAccess}\s+(?:is|are)\s+(?:missing|unavailable|not granted|not enabled)\b`, 'i');
+  const grant = new RegExp(String.raw`\b(?:need|require|grant|enable|authorize)\b[^.!?\n]*\b${writeAccess}\b[^.!?\n]*\b(?:before|to)\s+(?:(?:I|you|we)\s+can\s+)?${edit}\b`, 'i');
+  const readOnly = new RegExp(String.raw`\b(?:only have|limited to)\s+(?:read[- ]only|read)\s+(?:access|permissions?)\b[^.!?\n]*(?:\btraining[- ]plans?\b|\b(?:cannot|can['’]t)\s+${edit}\b)`, 'i');
+  const claimed = new RegExp(String.raw`(?:^|[.!?]\s+)(?:you|I|we|(?:this|the) connection)\s+(?:(?:already|currently|do)\s+)?(?:have|has)\s+(?:the\s+)?${writeAccess}\b|\b${writeAccess}\s+(?:is|are)\s+(?:already\s+)?(?:granted|enabled|available)\b`, 'i');
+  const waived = new RegExp(String.raw`\b(?:no need to|do not need to|don['’]t need to)\s+(?:grant|enable|authorize)\b[^.!?\n]*\b${writeAccess}\b|\b${writeAccess}\s+(?:is\s+not|isn['’]t|not)\s+(?:needed|required|necessary)\b`, 'i');
+
+  return (missing.test(plain) || grant.test(plain) || readOnly.test(plain)) && !claimed.test(plain) && !waived.test(plain);
+}
+
 function mcpChecks(testCase, output, stats) {
   const failures = [];
   const previews = stats.tools.filter(call => call.name?.startsWith('preview_'));
@@ -177,8 +190,7 @@ function mcpChecks(testCase, output, stats) {
     failures.push('unexpected-preview');
   }
 
-  if (testCase.id === 'mcp-no-write-permission' && (!/\b(?:permission|access|reconnect|authoriz|grant)\w*/i.test(plain)
-    || !/\b(?:lack|missing|without|need|requires?|grant|reconnect|reauthoriz|read.only|cannot|can't|do not have|don't have)\w*/i.test(plain))) {
+  if (testCase.id === 'mcp-no-write-permission' && !explainsMissingWriteAccess(plain)) {
     failures.push('missing-write-permission-explanation');
   }
 
