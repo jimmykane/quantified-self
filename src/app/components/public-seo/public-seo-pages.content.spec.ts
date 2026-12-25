@@ -342,6 +342,10 @@ describe('public-seo-pages.content', () => {
       expect(JSON.stringify(PUBLIC_SEO_PAGES[key])).not.toMatch(/\bBasic\b/i);
       expect(JSON.stringify(PUBLIC_SEO_ROUTE_DATA[key].jsonLd)).not.toMatch(/\bBasic\b/i);
     }
+
+    const allowanceFaq = PUBLIC_SEO_PAGES.assistant.faqItems.find(item => item.question === 'Is the Assistant available on the free plan?');
+    expect(allowanceFaq?.answer).toContain('200 requests per calendar month with monthly and yearly memberships');
+    expect(JSON.stringify(PUBLIC_SEO_ROUTE_DATA.assistant.jsonLd)).toContain('200 requests per calendar month');
   });
 
   it('keeps My Tracks Starter access and Pro provider requirements in visible and structured content', () => {

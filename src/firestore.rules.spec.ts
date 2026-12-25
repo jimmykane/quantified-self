@@ -33,6 +33,20 @@ describe('Firestore Security Rules', () => {
         await testEnv.clearFirestore();
     });
 
+    it('keeps the Assistant monthly activation marker server-only for members and browser admins', async () => {
+        const path = 'configuration/assistantQuota';
+        const marker = { monthlyProStartsAt: new Date('2026-03-19T12:00:00Z') };
+        await testEnv.withSecurityRulesDisabled(ctx => ctx.firestore().doc(path).set(marker));
+
+        for (const context of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext('member'),
+            testEnv.authenticatedContext('admin', { admin: true })]) {
+            const ref = context.firestore().doc(path);
+            await assertFails(ref.get());
+            await assertFails(ref.set(marker));
+            await assertFails(ref.delete());
+        }
+    });
+
     describe('Analyze setup recovery', () => {
         const path = 'users/athlete/config/analyzeSetup';
         const owner = () => testEnv.authenticatedContext('athlete').firestore().doc(path);

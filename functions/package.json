@@ -67,6 +67,7 @@
     "export-users": "ts-node src/scripts/export-users.ts",
     "cleanup-firestore": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/cleanup-firestore.ts",
     "purge-retired-ai-insights-data": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/purge-retired-ai-insights-data.ts",
+    "activate-pro-assistant-monthly": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/activate-pro-assistant-monthly.ts",
     "cleanup-orphaned-users": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/cleanup-orphaned-users.ts",
     "recover-suunto-outage": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/recover-suunto-outage.ts",
     "correct-wahoo-workout-types": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/correct-wahoo-workout-types.ts",

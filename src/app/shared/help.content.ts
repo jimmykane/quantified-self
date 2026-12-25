@@ -1172,7 +1172,10 @@ retrying; repeating the upload cannot resolve an ambiguous leg association.
 - The public [Quantified Self Assistant](/features/ai-insights) page explains the feature before sign-in.
 - Request limits:
   - Starter: up to **${ASSISTANT_REQUEST_LIMITS.free}** requests per calendar month
-  - Pro: up to **${ASSISTANT_REQUEST_LIMITS.pro}** requests per billing period
+  - Pro: up to **${ASSISTANT_REQUEST_LIMITS.pro}** requests per calendar month
+- Monthly allowances renew at 00:00 UTC on the first of each month, including for yearly Pro members. Unused requests expire.
+- Manual AI workout generation shares the Assistant allowance. The included daily Pro workout suggestion has a separate allowance.
+- During paid Pro grace, the remaining allowance is available until access expires or paid membership resumes. It does not refill during grace.
 - The composer shows your current allowance and how many requests you have left.
 - A request consumes one allowance once grounded-answer processing begins. Loading or resetting the saved conversation does not.
 - If a Training snapshot is still preparing, the Assistant keeps your question ready to retry and returns that attempt to your allowance.
@@ -1299,7 +1302,7 @@ Starter is free. Pro is the only paid plan offered in the app, with monthly and 
 - Custom chart watermark text
 - **Unlimited activities**
 - **Unlimited saved routes**
-- Up to **${ASSISTANT_REQUEST_LIMITS.pro}** built-in Assistant requests per billing period
+- Up to **${ASSISTANT_REQUEST_LIMITS.pro}** built-in Assistant requests per calendar month
 - Compatible planned-workout delivery to connected Garmin, Suunto, COROS, and Wahoo accounts
 - Garmin, Suunto, COROS, and Wahoo integration workflows
 - History import workflows (provider limits still apply)

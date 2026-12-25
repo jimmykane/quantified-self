@@ -10,6 +10,7 @@ import { provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { Auth } from 'app/firebase/auth';
 import type { TrainingGoalV1 } from '@shared/training-goals';
+import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { AppUserService } from '../../services/app.user.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
@@ -22,7 +23,9 @@ vi.mock('app/firebase/auth', original => original<typeof import('app/firebase/au
 const goal: TrainingGoalV1 = { id: 'race', name: 'Spring race', schemaVersion: 1, revision: 1, kind: 'event', lifecycle: 'active',
   priority: 'high', startLocalDate: '2026-11-04', targetLocalDate: '2027-03-01', sportScope: 'all', sport: null, objective: '',
   planId: null, weeklyTarget: null, createdAtMs: 1, updatedAtMs: 1 };
-async function setup(goals: TrainingGoalV1[] = [], remaining = 88, notes = true) {
+
+async function setup(goals: TrainingGoalV1[] = [], remaining = 88, notes = true,
+  loadQuotaStatus = vi.fn().mockResolvedValue({ remainingCount: remaining, limit: 100, isEligible: true })) {
   const auth = { currentUser: { uid: 'owner' } }, changes = new BehaviorSubject(auth.currentUser); sdk.authState.mockReturnValue(changes);
   const state = new BehaviorSubject<TrainingGoalsState>({ status: 'ready', goals });
   const watch = vi.fn(() => state);
@@ -33,7 +36,7 @@ async function setup(goals: TrainingGoalV1[] = [], remaining = 88, notes = true)
     { provide: AppUserService, useValue: { user: signal({ uid: 'owner', settings: { appSettings: { dailyWorkoutSuggestion: { controls: { timelineContext: notes } } } } }) } },
     { provide: TrainingGoalsService, useValue: { watch, open } }, { provide: AppHapticsService, useValue: haptics },
     { provide: AppEventColorService, useValue: { getColorForActivityTypeByActivityTypeGroup: () => '' } },
-    { provide: AssistantQuotaService, useValue: { loadQuotaStatus: vi.fn().mockResolvedValue({ remainingCount: remaining, limit: 100, isEligible: true }) } },
+    { provide: AssistantQuotaService, useValue: { loadQuotaStatus } },
   ] }).compileComponents();
   const fixture = TestBed.createComponent(PlanGenerationDialogComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
   return { fixture, component: fixture.componentInstance, close, open, watch, state, haptics, auth, changes };
@@ -129,6 +132,54 @@ describe('PlanGenerationDialogComponent', () => {
     component.useRoutine(true); expect(component.options().days).toBeNull();
     component.useRoutine(false); expect(component.options().days).toEqual([1, 4]);
     haptics.selection.mockClear(); component.useRoutine(false); expect(haptics.selection).not.toHaveBeenCalled();
+  });
+  it.each([
+    { remaining: 88, refreshed: 0 }, { remaining: 0, refreshed: 88 },
+    { remaining: 88, refreshed: null }, { remaining: 0, refreshed: null },
+  ])(
+    'keeps the known $remaining-request allowance in control during a delayed focus refresh', async ({ remaining, refreshed }) => {
+      const { fixture, component } = await setup([], remaining);
+      const previous = component.quota()!;
+      const loadQuotaStatus = vi.mocked(TestBed.inject(AssistantQuotaService).loadQuotaStatus);
+      let complete!: (quota: AssistantQuotaStatus | null) => void;
+      loadQuotaStatus.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+
+      const root: HTMLElement = fixture.nativeElement;
+
+      const button = [...root.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')]
+        .find(element => element.textContent?.trim() === 'Open Assistant');
+
+      if (!button) throw new Error('Open Assistant button not found');
+
+      window.dispatchEvent(new Event('focus'));
+      fixture.detectChanges();
+      expect(loadQuotaStatus).toHaveBeenCalledTimes(2);
+      expect(component.quotaLoading()).toBe(false);
+      expect(component.quotaText()).toContain(`${remaining} of 100 remaining`);
+      expect(button.disabled).toBe(remaining === 0);
+      complete(refreshed === null ? null : { ...previous, remainingCount: refreshed });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const expected = refreshed ?? remaining;
+
+      expect(component.quotaText()).toContain(`${expected} of 100 remaining`);
+      expect(button.disabled).toBe(expected === 0);
+    },
+  );
+  it('retries an unavailable initial allowance and applies the exhausted balance without reopening', async () => {
+    const loadQuotaStatus = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ remainingCount: 0, limit: 100, isEligible: true });
+    const { fixture, component, close } = await setup([], 88, true, loadQuotaStatus);
+    const root: HTMLElement = fixture.nativeElement;
+
+    const button = [...root.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')]
+      .find(element => element.textContent?.trim() === 'Open Assistant');
+
+    expect(loadQuotaStatus).toHaveBeenCalledTimes(2);
+    expect(component.quotaText()).toContain('0 of 100 remaining');
+    expect(button?.disabled).toBe(true);
+    expect(component.canContinue()).toBe(false);
+    component.continue();
+    expect(close).not.toHaveBeenCalled();
   });
   it('blocks depleted allowance and closes without a draft on account changes', async () => {
     const { component, close, auth, changes } = await setup([], 0);
