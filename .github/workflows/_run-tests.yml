@@ -147,8 +147,23 @@ jobs:
           cd functions
           npm ci
           npm run lint
-          # Preserve serial files and isolated forks within this runner.
-          npm run test -- --no-file-parallelism
+          # Preserve serial files and isolated forks, using the same compact reporter as the MCP hook.
+          qs_functions_test_status=0
+          npm run test -- --no-file-parallelism --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/functions-unit-tests.json" || qs_functions_test_status=$?
+          node --input-type=module <<'JS'
+          import { existsSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const path = join(process.env.RUNNER_TEMP, 'functions-unit-tests.json');
+          if (existsSync(path)) {
+            const report = JSON.parse(readFileSync(path, 'utf8'));
+            console.log(`Functions unit tests: ${report.numPassedTests}/${report.numTotalTests} passed; ${report.numFailedTests} failed`);
+            for (const suite of report.testResults.filter(result => result.status !== 'passed')) {
+              console.log(`Failed suite: ${suite.name}`);
+            }
+          }
+          JS
+          exit "$qs_functions_test_status"
 
       # The real Firebase logger fixture needs the Functions SDK installed above.
       - name: Test Web Push monitoring configuration

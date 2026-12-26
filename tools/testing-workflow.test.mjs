@@ -503,11 +503,37 @@ test('Functions CI runs the complete suite serially and keeps runner errors fata
   const commands = functionsStep.run.split('\n').map(line => line.trim());
   assert.ok(commands.includes('npm ci'));
   assert.ok(commands.includes('npm run lint'));
-  assert.ok(commands.includes('npm run test -- --no-file-parallelism'));
+  assert.ok(commands.includes('qs_functions_test_status=0'));
+  assert.ok(commands.includes('npm run test -- --no-file-parallelism --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/functions-unit-tests.json" || qs_functions_test_status=$?'));
+  assert.ok(commands.includes('exit "$qs_functions_test_status"'));
   assert.ok(!commands.includes('npm run build'));
   assert.ok(!commands.includes('npm run entrypoint:check:compiled'));
   assert.ok(!commands.includes('npm run mcp:contract:check:compiled'));
   assert.doesNotMatch(functionsStep.run, /dangerouslyIgnoreUnhandledErrors|passWithNoTests|\|\|\s*true/);
+});
+
+test('Functions CI summarizes its JSON report without exposing assertion failure bodies', t => {
+  const directory = mkdtempSync(resolve(tmpdir(), 'qs-functions-summary-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const functionsStep = shared.jobs.functions_tests.steps.find(step => step.name === 'Install and test functions');
+  const bin = resolve(directory, 'bin');
+  mkdirSync(bin);
+  mkdirSync(resolve(directory, 'functions'));
+  writeFileSync(resolve(bin, 'npm'), '#!/bin/sh\nif [ "$1" = run ] && [ "$2" = test ]; then exit 42; fi\nexit 0\n', { mode: 0o700 });
+  writeFileSync(resolve(directory, 'functions-unit-tests.json'), JSON.stringify({
+    numPassedTests: 2, numTotalTests: 3, numFailedTests: 1,
+    testResults: [{ status: 'failed', name: 'synthetic.spec.ts', assertionResults: [{ failureMessages: ['private-fixture-marker'] }] }],
+  }));
+
+  const result = spawnSync('bash', ['-e', '-c', functionsStep.run], {
+    cwd: directory, encoding: 'utf8',
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: directory },
+  });
+
+  assert.equal(result.status, 42, result.stderr);
+  assert.match(result.stdout, /2\/3 passed; 1 failed/);
+  assert.match(result.stdout, /Failed suite: synthetic\.spec\.ts/);
+  assert.doesNotMatch(result.stdout, /private-fixture-marker/);
 });
 
 test('SDK-backed Web Push monitoring runs after Functions dependencies are installed in the same job', () => {
