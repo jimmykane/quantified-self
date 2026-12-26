@@ -38,8 +38,8 @@
   min-height: 112px;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-3);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-medium);
   letter-spacing: 0;
@@ -58,17 +58,33 @@
   left: 0;
 }
 
+.activity-range-table-state--empty,
 .activity-range-table-state--error {
+  box-sizing: border-box;
+  min-height: var(--qs-tap-min);
   justify-content: flex-start;
-  border: 1px solid var(--mat-sys-error);
-  border-radius: 6px;
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-  text-align: left;
+  flex-wrap: wrap;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--mat-sys-surface-container-low);
+  text-align: start;
+}
+
+.activity-range-table-state > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.activity-range-table-state--error {
+  border-inline-start: var(--space-0-5) solid var(--mat-sys-error);
+}
+
+.activity-range-table-state--error mat-icon {
+  color: var(--mat-sys-error);
 }
 
 .activity-range-table-state--error button {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .activity-range-table-state mat-icon {
@@ -83,14 +99,5 @@
   .activity-range-table-section {
     margin-top: var(--space-6);
     padding-top: var(--space-4);
-  }
-
-  .activity-range-table-state--error {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .activity-range-table-state--error button {
-    margin-left: 30px;
   }
 }

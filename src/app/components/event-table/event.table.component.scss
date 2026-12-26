@@ -619,8 +619,8 @@ mat-icon {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-3);
-  min-height: 116px;
-  padding: var(--space-5) var(--space-6);
+  min-height: var(--qs-tap-min);
+  padding: var(--space-4);
 }
 
 .activity-table-empty-main {

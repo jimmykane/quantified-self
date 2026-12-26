@@ -1020,9 +1020,9 @@ the same outlined control height with grouped previous/range/next buttons. Numer
 end-aligned and use tabular figures.
 
 Training summary, Health highlights and Dashboard Today use shared numeric typography, quieter container surfaces
-and visible labels, values, evidence and source context. Deferred detail failures combine the message, error
-indicator and Retry action into a compact row, which can wrap on phones. Pending detail loading retains the
-allocated plot space until content arrives. Pass-through errors retain their existing interaction semantics.
+and visible labels, values, evidence and source context. Activity-table empty states and deferred detail failures use
+compact status rows. Error rows retain their error indicator and Retry action, with room to wrap on phones. Pending
+detail loading retains the allocated plot space until content arrives. Pass-through errors retain their existing interaction semantics.
 
 Dashboard and Activity Details use the same neutral ECharts chrome palette for axes, gridlines, tooltips, zoom and
 selection. Cartesian summary labels and metadata use the secondary text colour and primary readings retain their
