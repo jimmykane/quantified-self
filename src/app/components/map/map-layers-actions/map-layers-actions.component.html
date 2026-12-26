@@ -1,10 +1,11 @@
 <section class="map-actions">
   <span [matTooltip]="user ? 'Map layers' : 'Sign in to use this'">
-    <button mat-icon-button type="button"
-      class="qs-action-menu-icon-button map-actions__icon-button"
+    <button mat-stroked-button type="button"
+      class="qs-labeled-action-menu-trigger"
       [matMenuTriggerFor]="menuPanel.menu" [disabled]="!user || disabled"
       aria-label="Map layers">
       <mat-icon>layers</mat-icon>
+      <span class="qs-labeled-action-menu-label" aria-hidden="true">Layers</span>
     </button>
   </span>
 </section>

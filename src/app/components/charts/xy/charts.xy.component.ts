@@ -388,8 +388,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
                 text: summaryLabel,
                 fontSize: ECHARTS_DASHBOARD_CHART_TITLE_FONT_SIZE,
                 fontWeight: ECHARTS_DASHBOARD_CHART_TITLE_FONT_WEIGHT,
-                fill: textColor,
-                opacity: 0.85,
+                fill: chartStyle.secondaryTextColor,
                 fontFamily: ECHARTS_DASHBOARD_CHART_TITLE_FONT_FAMILY
               },
               left: 0,
@@ -400,12 +399,12 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
               style: {
                 text: summaryValue,
                 fontSize: isCompactLayout ? 20 : 22,
-                fontWeight: 700,
+                fontWeight: 600,
                 fill: textColor,
                 fontFamily: ECHARTS_GLOBAL_FONT_FAMILY
               },
               left: 0,
-              top: 14
+              top: 17
             },
             {
               type: 'text',
@@ -413,8 +412,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
                 text: summaryMeta,
                 fontSize: isCompactLayout ? 11 : 12,
                 fontWeight: 500,
-                fill: textColor,
-                opacity: 0.72,
+                fill: chartStyle.secondaryTextColor,
                 fontFamily: ECHARTS_GLOBAL_FONT_FAMILY
               },
               left: 0,

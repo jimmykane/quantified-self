@@ -39,12 +39,18 @@ values in the artifact):
   neighbours as each area migrates.
 - **Radius:** `--radius-xs` (4), `--radius-sm` (8), `--radius-md` (12), `--radius-lg` (16), `--qs-glass-panel-radius`
   (20), `--radius-pill` (999px), `--radius-circle` (50%).
+- **Controls:** shared filter and labeled menu actions use `--qs-control-height` (40px). Coarse-pointer filter and menu actions use `--qs-tap-min` (48px). Chart tile controls keep their reserved compact dimensions.
 - **Elevation:** `--qs-card-shadow`, `--qs-overlay-shadow`, `--qs-header-card-shadow`.
 - **Motion:** `--motion-duration-short` (120ms), `--motion-duration-medium` (200ms), `--motion-easing-standard`
   (`cubic-bezier(0.4, 0, 0.2, 1)`). The design-system artifact has no motion family, so these are documented in its
   README only.
 - **Type:** keep the `--mat-sys-*` type roles. Promote the Training ladder to shared `--qs-text-{base,body,caption,micro,fine}`
   sizes (15/14/13/12/11px, one step smaller on phones). Set numerals through `--qs-font-numeric` (Barlow Condensed).
+
+Dashboard and Event Details charts share the neutral chrome palette in `src/app/helpers/echarts-theme.helper.ts`.
+Use the palette for axes, gridlines, tooltip surfaces and text, and zoom/brush controls. Tooltip labels use Inter,
+while numeric data labels and values retain Barlow Condensed. Series colours remain owned by the sport, metric,
+device, zone and grade colour services.
 
 Feature-local variables may remain for layout values that belong to one component (chart canvas heights, calendar
 column gaps), but they must reference the shared tokens rather than literals.

@@ -23,10 +23,9 @@ h2 {
   min-block-size: var(--qs-detail-load-size, 56vh);
   padding: var(--space-3);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--mat-sys-corner-medium);
+  border-radius: var(--radius-md);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface-variant);
-
 }
 
 .detail-load-panel--compact {

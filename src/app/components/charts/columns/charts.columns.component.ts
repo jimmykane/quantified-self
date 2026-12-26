@@ -400,8 +400,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
                 text: summaryLabel,
                 fontSize: ECHARTS_DASHBOARD_CHART_TITLE_FONT_SIZE,
                 fontWeight: ECHARTS_DASHBOARD_CHART_TITLE_FONT_WEIGHT,
-                fill: textColor,
-                opacity: 0.85,
+                fill: chartStyle.secondaryTextColor,
                 fontFamily: ECHARTS_DASHBOARD_CHART_TITLE_FONT_FAMILY
               },
               left: 0,
@@ -412,12 +411,12 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
               style: {
                 text: summaryValue,
                 fontSize: isCompactLayout ? 20 : 22,
-                fontWeight: 700,
+                fontWeight: 600,
                 fill: textColor,
                 fontFamily: "'Barlow Condensed', sans-serif"
               },
               left: 0,
-              top: 14
+              top: 17
             },
             {
               type: 'text',
@@ -425,8 +424,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
                 text: summaryMeta,
                 fontSize: isCompactLayout ? 11 : 12,
                 fontWeight: 500,
-                fill: textColor,
-                opacity: 0.72,
+                fill: chartStyle.secondaryTextColor,
                 fontFamily: "'Barlow Condensed', sans-serif"
               },
               left: 0,
