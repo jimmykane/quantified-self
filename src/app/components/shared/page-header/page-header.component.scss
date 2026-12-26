@@ -69,6 +69,10 @@
   line-height: 1.2;
 }
 
+.qs-page-header:not(.qs-page-header--compact) .qs-page-header__title {
+  overflow-wrap: anywhere;
+}
+
 .qs-page-header__leading-icon {
   width: 26px;
   height: 26px;

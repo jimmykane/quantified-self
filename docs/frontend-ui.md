@@ -1016,15 +1016,24 @@ contracts are unchanged; these are event-view calculations.
 Workspace page headers use the shared content and action slots, with wrapping context and subtitles at narrow widths.
 The Training scope picker keeps its accessible viewing announcement and saved shortcuts. Visually, the current
 sport and timeframe carry the scope. Activity table date navigation, sport/tag filtering, and compact selectors use
-the same outlined control height with grouped previous/range/next buttons. Numeric activity-table columns are
-end-aligned and use tabular figures.
+the same outlined control height with grouped previous/range/next buttons. My Tracks keeps its direct date shortcuts
+and date range form, with 40px fine-pointer and 48px coarse-pointer targets and Material selected-state colours.
+Connections, Assistant, the Training plan library and saved-route detail use the shared page header.
+Material table headings use the secondary text colour and sentence case. Numeric activity, lap, swim-length, jump,
+dive, comparison, route and recorded Health readings are end-aligned with tabular figures. Identifier, source,
+text and control columns retain their own alignment. Sortable metric headings align with their readings and keep the
+sort indicator before the label. Wide tables retain their bounded native scroll areas and
+sticky identifier cells. Health table captions wrap inside their scroll viewport.
 
 Training summary, Health highlights and Dashboard Today use shared numeric typography, quieter container surfaces
 and visible labels, values, evidence and source context. At narrow widths, metric qualifiers wrap below the reading
 when necessary. Three Health highlights use two columns at tablet widths, and source evidence can wrap in all
 layouts. Activity-table empty states and deferred detail failures use compact status rows. The status icon stays
 with its message, and Retry moves beneath the message on phones. Pending detail loading retains the allocated plot
-space until content arrives. Pass-through errors retain their existing interaction semantics.
+space until content arrives. Pass-through errors retain their existing interaction semantics. Shared status notices
+use quiet outlined surfaces with semantic accents, and deferred load failures keep the explanation and explicit
+reload action together. Material dialogs use a shared title and content spacing scale. Bottom-sheet titles wrap
+beside their actions, including long generated titles, and coarse-pointer actions retain 48px targets.
 
 Dashboard and Activity Details use the same neutral ECharts chrome palette for axes, gridlines, tooltips, zoom and
 selection. Cartesian summary labels and metadata use the secondary text colour and primary readings retain their

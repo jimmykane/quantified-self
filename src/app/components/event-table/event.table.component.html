@@ -160,6 +160,7 @@
           @if ((!(isFirst && canManageEvents) && !(isLast && showRowActions))) {
           <th mat-header-cell *matHeaderCellDef mat-sort-header [disabled]="!isColumnHeaderSortable(column)"
             [class.event-table-numeric-column]="numericStatColumns.has(column)"
+            [class.qs-numeric-sort-header]="numericStatColumns.has(column)"
             [arrowPosition]="numericStatColumns.has(column) ? 'before' : 'after'">
             <span class="event-table-column-heading">
               <app-data-type-icon [dataType]="column" size="18px" aria-hidden="true"></app-data-type-icon>

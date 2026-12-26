@@ -27,11 +27,10 @@
 .assistant-header {
   display: grid;
   flex: 0 0 auto;
-  gap: 2px;
+  gap: var(--space-1);
   padding: 0 0 var(--space-2);
 }
 
-.assistant-header-row,
 .assistant-header-actions,
 .assistant-explore-trigger,
 .message-role,
@@ -42,24 +41,12 @@
   align-items: center;
 }
 
-.assistant-header-row {
-  justify-content: space-between;
-  gap: 16px;
-}
-
-h1,
 p {
   margin: 0;
 }
 
-h1 {
-  font: var(--mat-sys-headline-small);
-  font-weight: 600;
-  line-height: 1.2;
-}
-
 .assistant-header-actions {
-  gap: 4px;
+  gap: var(--space-1);
   flex: 0 0 auto;
 }
 
@@ -107,33 +94,32 @@ h1 {
   flex: 1 1 auto;
   align-content: center;
   justify-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 0;
-  padding: 20px;
+  padding: var(--space-4);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .assistant-load-error {
   display: grid;
   flex: 1 1 auto;
-  place-content: center;
+  align-content: safe center;
   justify-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 0;
-  padding: 24px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-4);
   text-align: center;
 }
 
 .assistant-load-error > mat-icon {
-  width: 32px;
-  height: 32px;
   color: var(--mat-sys-error);
-  font-size: 32px;
 }
 
 .assistant-load-error h2 {
   margin: 0;
-  font: var(--mat-sys-title-large);
+  font: var(--mat-sys-title-medium);
   font-weight: 600;
 }
 
@@ -151,10 +137,10 @@ h1 {
   flex: 1 1 auto;
   align-content: safe center;
   justify-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 0;
   overflow-y: auto;
-  padding: 24px;
+  padding: var(--space-4);
   text-align: center;
 }
 

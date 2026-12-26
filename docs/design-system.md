@@ -181,10 +181,9 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
 
 Settings, Connections (`/services`) and Assistant use one centred column, `--qs-page-width-focused` (800px), with 24px (`--space-6`) top spacing and the shared page title style: `--mat-sys-headline-small`, weight 600, line height 1.2, matching `<app-page-header>`. Before this, the three pages used 800, 760 and 920px columns and 24, 32 and 28px titles, so the title jumped between them.
 
-- Settings uses `<app-page-header>` directly.
-- Connections keeps its own header element because its subtitle is long and `<app-page-header>` keeps subtitles on one line, but it copies the same title and subtitle styles.
-- Assistant keeps its header row with actions; only the column width, top spacing and title size changed.
-- Workspace pages (Training, Activities, Calendar, Dashboard) already share the `qs-workspace-page` shell and are unchanged. Public pages (Help, Integrations, Tools) are a separate decision.
+- Settings, Connections and Assistant use `<app-page-header>` directly. Connections projects its provider count into the title row, and Assistant projects its existing help and new-chat actions into the compact header.
+- Training plan library and saved-route detail headers use the same component, including their existing back links.
+- Workspace pages (Training, Activities, Calendar, Dashboard) share the `qs-workspace-page` shell. Public pages (Help, Integrations, Tools) retain their page-specific layouts.
 
 New focused pages should use `max-width: var(--qs-page-width-focused); margin: 0 auto;` and `<app-page-header>`.
 
