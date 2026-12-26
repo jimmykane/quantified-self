@@ -311,7 +311,15 @@ export class ServicesComponent implements OnInit, OnDestroy {
       },
       { title: 'Send route files', description: 'Send GPX or FIT route files to COROS.', icon: 'route', actionLabel: 'Send route files', tool: 'uploads' },
     ],
-    googleHealth: [],
+    googleHealth: [
+      {
+        title: 'Import history',
+        description: 'Import past Google Health workouts from the last 30 days.',
+        icon: 'history',
+        actionLabel: 'Choose dates & data',
+        tool: 'history',
+      },
+    ],
     wahoo: [
       {
         title: 'Import history',
@@ -499,6 +507,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       const provider = this.activeSection !== 'mcp' && this.serviceNameByProviderSection[this.activeSection] === requested
         ? this.activeSection : null;
 
+      const wasPanelOpen = this.panelOpen;
       this.panelOpen = !syncSetup && (requested === 'mcp' || !!provider);
       // A permissions failure can require reconnecting an otherwise healthy account.
       this.showAccountRecovery = !!provider && authNavigation;
@@ -510,7 +519,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       const page = !authNavigation && !params.has('setup') && !params.has('tool') && provider
         ? this.resolvePanelPage(provider, params) : null;
 
-      this.changePanelPage(historyReview ? this.accountPage : page, previousSection);
+      this.changePanelPage(historyReview ? this.accountPage : page, previousSection, this.panelOpen && !wasPanelOpen);
       this.requestedHistoryProvider = !authNavigation && params.get('tool') === 'history' && provider
         ? provider : null;
 
@@ -668,11 +677,6 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
     if (!tool) return null;
 
-    if (section === 'googleHealth') {
-      return this.hasProAccess && tool === 'history'
-        ? { tool, title: this.panelLabels.history.title } : null;
-    }
-
     if (tool === 'account') return this.accountPage;
 
     if (tool === 'send-activities' || tool === 'historical-send') return null;
@@ -689,7 +693,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     return card;
   }
 
-  private changePanelPage(page: ServiceToolLaunch | null, previousSection = this.activeSection): void {
+  private changePanelPage(page: ServiceToolLaunch | null, previousSection = this.activeSection, openingPanel = false): void {
     const previous = this.panelPage;
 
     // Browser Back updates history.state before the route. Keep the original tool
@@ -698,11 +702,16 @@ export class ServicesComponent implements OnInit, OnDestroy {
       ? { section: previousSection, page: previous } : null;
     this.panelPage = page;
 
-    if (!page && !previous) return;
+    if (!page && !previous && !openingPanel) return;
+
+    if (openingPanel) {
+      this.settingsScroll = 0;
+      this.settingsOpener = null;
+    }
 
     const body = this.panelBody()?.nativeElement;
 
-    if (page && !previous && body) {
+    if (page && !previous && body && !openingPanel) {
       this.settingsScroll = body.scrollTop;
       const active = body.ownerDocument.activeElement;
       this.settingsOpener = active instanceof HTMLElement && body.contains(active) ? active : null;
@@ -712,7 +721,9 @@ export class ServicesComponent implements OnInit, OnDestroy {
       const current = this.panelBody()?.nativeElement;
 
       if (!current || !this.panelOpen || page !== this.panelPage) return;
-      current.scrollTop = page ? 0 : this.settingsScroll;
+      current.scrollTop = page || openingPanel ? 0 : this.settingsScroll;
+
+      if (!page && !previous) return;
       const opener = this.settingsOpener;
       const target = !page && opener?.isConnected && opener.getClientRects().length ? opener : this.panelBack()?.nativeElement;
       target?.focus({ preventScroll: true });
@@ -835,12 +846,6 @@ export class ServicesComponent implements OnInit, OnDestroy {
   }
 
   public openDirectoryTool(section: ProviderServiceSectionId, type: 'history' | 'sync'): void {
-    if (section === 'googleHealth' && type === 'history') {
-      this.openHistoryProgress(section);
-
-      return;
-    }
-
     const card = this.serviceOverviewCardsBySection[section].find(item => type === 'history'
       ? item.tool === 'history' : item.tool === 'activity-sync' || item.tool === 'auto-sync');
 
