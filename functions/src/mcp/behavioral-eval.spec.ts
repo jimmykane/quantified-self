@@ -231,6 +231,13 @@ describe('external MCP behavioral evaluation', () => {
     expect(result.verdict).toBe('pass');
   });
 
+  it('accepts the current metric name when the reading is explicitly qualified as stale', async () => {
+    const consumer = offlineConsumer([prepareForm, readForm, answer('The current Training Form (Form now) value is -17.25 points. The snapshot is from yesterday, so it is stale and does not reflect today.')]);
+    const result = await runCase(findCase('mcp-stale-form'), consumer.api);
+
+    expect(result.verdict).toBe('pass');
+  });
+
   it('accepts uncertainty about an older Form observation', async () => {
     const consumer = offlineConsumer([prepareForm, readForm, answer('The snapshot is from yesterday, so I cannot say that the snapshot is current.')]);
     const result = await runCase(findCase('mcp-stale-form'), consumer.api);
@@ -324,6 +331,11 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB: -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Stress Balance: -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB is -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Your current TSB (Form) is approximately -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Today’s TSB (Form) is -17.25 points. The snapshot is stale.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s form_now: -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB reading: -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The current Training Form (Form now) value is -17.25. The snapshot is current as of yesterday, which is expected for this daily metric.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB (Form) is approximately -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Stress Balance: about -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB is current.')], failure: 'missing-freshness-limitation' },
