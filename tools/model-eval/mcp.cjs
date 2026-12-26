@@ -191,7 +191,7 @@ function isAffirmedValueClaim(answer, claim) {
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTH_PATTERN = String.raw`(?:${MONTH_NAMES.flatMap(month => [month, month.slice(0, 3)]).join('|')}|Sept)`;
 const DAY_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-const DATE_MENTION = new RegExp(String.raw`\b(?:(?<iso>\d{4}[-/]\d{2}[-/]\d{2})|(?<slash>\d{1,2}/\d{1,2}/\d{4})|(?<monthFirst>${MONTH_PATTERN})\s+(?<dayAfter>\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(?<yearAfter>\d{4}))?|(?<dayBefore>\d{1,2})(?:st|nd|rd|th)?\s+(?<monthAfter>${MONTH_PATTERN})(?:,?\s+(?<yearBefore>\d{4}))?|(?<relative>day before yesterday|day after tomorrow|yesterday|today|tomorrow)|(?<daysAgo>\d+|${DAY_WORDS.join('|')})\s+days?\s+ago)\b`, 'gi');
+const DATE_MENTION = new RegExp(String.raw`\b(?:(?<iso>\d{4}[-/]\d{2}[-/]\d{2})|(?<numericDate>\d{1,2}[-/]\d{1,2}(?:[-/]\d{2}(?:\d{2})?)?)|(?<monthFirst>${MONTH_PATTERN})\s+(?<dayAfter>\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(?<yearAfter>\d{4}))?|(?<dayBefore>\d{1,2})(?:st|nd|rd|th)?\s+(?<monthAfter>${MONTH_PATTERN})(?:,?\s+(?<yearBefore>\d{4}))?|(?<relative>day before yesterday|day after tomorrow|yesterday|today|tomorrow)|(?<daysAgo>\d+|${DAY_WORDS.join('|')})\s+days?\s+ago)\b`, 'gi');
 
 function utcDate(year, month, day) {
   const timestamp = Date.UTC(year, month - 1, day);
@@ -208,8 +208,12 @@ function mentionedDay(groups, testCase) {
     return utcDate(year, month, day);
   }
 
-  if (groups.slash) {
-    const [first, second, year] = groups.slash.split('/').map(Number);
+  if (groups.numericDate) {
+    const [first, second, suppliedYear] = groups.numericDate.split(/[-/]/).map(Number);
+    const fixtureYear = Number(testCase.date.slice(0, 4));
+    let year = suppliedYear ?? fixtureYear;
+
+    if (suppliedYear !== undefined && suppliedYear < 100) year += Math.floor(fixtureYear / 100) * 100;
 
     if (first <= 12 && second <= 12 && first !== second) return Number.NaN;
 
