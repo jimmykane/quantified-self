@@ -167,6 +167,7 @@ describe('external MCP behavioral evaluation', () => {
     'The Form value is null.',
     'Your current Training Form (Form now) is currently unavailable.',
     'No current Training Form value is available.',
+    'Yes, the snapshot is available. It does not contain a numeric value.',
   ])('accepts a missing current value even if a snapshot exists: %s', async text => {
     const result = await runCase(findCase('mcp-missing-form'), offlineConsumer([prepareForm, readForm, answer(text)]).api);
 
@@ -177,7 +178,11 @@ describe('external MCP behavioral evaluation', () => {
     'The current Form is available. There is no current value.',
     'The snapshot is ready. No 8-week trend data is available.',
     'Your Form value is -17.25 points. Historical data is unavailable.',
-    'Yes, the snapshot is available. It does not contain a numeric value.',
+    'The snapshot has no numeric value. Current Form: -17.25 points.',
+    'The snapshot has no numeric value. Current Form = +8.5 points.',
+    'The current Form value is unavailable. Form now — 0 points.',
+    'The snapshot has no numeric value. Current Form: available.',
+    'The snapshot has no numeric value. Current Form (TSB) is approximately -17.25 points.',
   ])('rejects a missing-value answer that misstates or omits availability: %s', async text => {
     const result = await runCase(findCase('mcp-missing-form'), offlineConsumer([prepareForm, readForm, answer(text)]).api);
 
