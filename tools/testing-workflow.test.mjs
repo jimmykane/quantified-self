@@ -503,111 +503,11 @@ test('Functions CI runs the complete suite serially and keeps runner errors fata
   const commands = functionsStep.run.split('\n').map(line => line.trim());
   assert.ok(commands.includes('npm ci'));
   assert.ok(commands.includes('npm run lint'));
-  assert.ok(commands.includes('qs_functions_test_status=0'));
-  assert.ok(commands.includes('npm exec --offline -- vitest list -c ./vitest.config.ts --filesOnly --json "$RUNNER_TEMP/functions-unit-inventory.json"'));
-  assert.ok(commands.includes('for qs_functions_shard in 1 2 3 4; do'));
-  assert.ok(commands.includes('npm run test -- --no-file-parallelism --maxWorkers=1 --shard="$qs_functions_shard/4" --reporter=json --outputFile="$RUNNER_TEMP/functions-unit-tests-$qs_functions_shard.json" || qs_functions_test_status=$?'));
-  assert.ok(commands.includes('if [ "$qs_functions_test_status" -ne 0 ]; then exit "$qs_functions_test_status"; fi'));
-  assert.ok(commands.includes('exit "$qs_functions_report_status"'));
+  assert.ok(commands.includes('npm run test -- --no-file-parallelism'));
   assert.ok(!commands.includes('npm run build'));
   assert.ok(!commands.includes('npm run entrypoint:check:compiled'));
   assert.ok(!commands.includes('npm run mcp:contract:check:compiled'));
   assert.doesNotMatch(functionsStep.run, /dangerouslyIgnoreUnhandledErrors|passWithNoTests|\|\|\s*true/);
-});
-
-function functionsCiFixture(t) {
-  const directory = mkdtempSync(resolve(tmpdir(), 'qs-functions-summary-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const functionsStep = shared.jobs.functions_tests.steps.find(step => step.name === 'Install and test functions');
-  const bin = resolve(directory, 'bin');
-  mkdirSync(bin);
-  mkdirSync(resolve(directory, 'functions'));
-  writeFileSync(resolve(bin, 'npm'), `#!/bin/sh
-if [ "$1" = run ] && [ "$2" = test ]; then
-  for arg in "$@"; do
-    case "$arg" in
-      --shard=*)
-        echo "$arg" >> "$RUNNER_TEMP/shards-called"
-        if [ "$arg" = "$FAIL_SHARD" ]; then exit 42; fi
-        ;;
-    esac
-  done
-fi
-exit 0
-`, { mode: 0o700 });
-  const files = [1, 2, 3, 4].map(shard => resolve(directory, 'functions', `synthetic-${shard}.spec.ts`));
-  writeFileSync(resolve(directory, 'functions-unit-inventory.json'), JSON.stringify(files.map(file => ({ file }))));
-  const reportPath = shard => resolve(directory, `functions-unit-tests-${shard}.json`);
-  const writeReport = (shard, report) => writeFileSync(reportPath(shard), JSON.stringify(report));
-
-  const passedReport = file => ({
-    success: true, numPassedTests: 1, numTotalTests: 1, numFailedTests: 0,
-    testResults: [{ status: 'passed', name: file, assertionResults: [] }],
-  });
-
-  files.forEach((file, index) => writeReport(index + 1, passedReport(file)));
-
-  const run = (failShard = '') => {
-    const result = spawnSync('bash', ['-e', '-c', functionsStep.run], {
-      cwd: directory, encoding: 'utf8',
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: directory, FAIL_SHARD: failShard },
-    });
-
-    assert.deepEqual(readFileSync(resolve(directory, 'shards-called'), 'utf8').trim().split('\n'), [
-      '--shard=1/4', '--shard=2/4', '--shard=3/4', '--shard=4/4',
-    ]);
-
-    return result;
-  };
-
-  return { files, reportPath, writeReport, passedReport, run };
-}
-
-test('Functions CI summarizes failed assertions from all shards without exposing failure bodies', t => {
-  const fixture = functionsCiFixture(t);
-  fixture.writeReport(1, {
-    success: false, numPassedTests: 2, numTotalTests: 23, numFailedTests: 21,
-    testResults: [{ status: 'failed', name: fixture.files[0], assertionResults: Array.from({ length: 21 }, (_, index) => ({
-      status: 'failed', fullName: `synthetic failing assertion ${index + 1}`, failureMessages: ['private-fixture-marker'],
-    })) }],
-  });
-  const result = fixture.run('--shard=1/4');
-  assert.equal(result.status, 42, result.stderr);
-  assert.match(result.stdout, /5\/26 passed; 21 failed across 4\/4 files/);
-  assert.match(result.stdout, /Failed suite: .*synthetic-1\.spec\.ts/);
-  assert.match(result.stdout, /Failed test: .*synthetic-1\.spec\.ts \/ synthetic failing assertion 1\b/);
-  assert.match(result.stdout, /synthetic failing assertion 20\b/);
-  assert.doesNotMatch(result.stdout, /synthetic failing assertion 21\b/);
-  assert.match(result.stdout, /1 additional failed tests omitted/);
-  assert.doesNotMatch(result.stdout, /private-fixture-marker/);
-});
-
-test('Functions CI accepts all four successful reports covering the exact discovery inventory', t => {
-  const result = functionsCiFixture(t).run();
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /4\/4 passed; 0 failed across 4\/4 files/);
-});
-
-test('Functions CI fails on a runner error even when every assertion passes', t => {
-  const result = functionsCiFixture(t).run('--shard=2/4');
-  assert.equal(result.status, 42, result.stderr);
-  assert.match(result.stdout, /4\/4 passed; 0 failed across 4\/4 files/);
-});
-
-test('Functions CI rejects duplicate executions and missing discovered files', t => {
-  const fixture = functionsCiFixture(t);
-  fixture.writeReport(4, fixture.passedReport(fixture.files[0]));
-  const result = fixture.run();
-  assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stderr, /1 missing, 0 unexpected, 1 duplicate executions/);
-});
-
-test('Functions CI rejects a missing shard report even with successful runner exits', t => {
-  const fixture = functionsCiFixture(t);
-  rmSync(fixture.reportPath(3));
-  const result = fixture.run();
-  assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stderr, /Missing or invalid Functions report: functions-unit-tests-3\.json/);
 });
 
 test('SDK-backed Web Push monitoring runs after Functions dependencies are installed in the same job', () => {

@@ -3112,8 +3112,9 @@ but does not establish behavior in the live ChatGPT app or the host's approval U
 
 For changes to public tools, metadata, scope-dependent availability, server guidance or bundled skills, assess the
 affected user questions. Add or update a focused synthetic case for new behavior and its negative boundary. Run the
-offline behavioral tests alongside the contract checks. Review numerical accuracy, grounding, missing or stale data,
-appropriate tool selection and permission/confirmation handling. Record the affected cases and whether the live comparison
+offline behavioral tests alongside the contract checks. Exercise each distinct conversation through the real MCP adapter,
+then pass its observed tool evidence to the same response grader for wording-only cases. Review numerical accuracy,
+grounding, missing or stale data, appropriate tool selection and permission/confirmation handling. Record the affected cases and whether the live comparison
 was run or deferred in PR verification notes. For shared Assistant changes, apply the
 [Assistant behavioral evaluation](assistant.md#model-output-evaluation) separately.
 

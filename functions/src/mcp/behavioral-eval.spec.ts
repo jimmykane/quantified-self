@@ -11,7 +11,7 @@ import { createMcpServer } from './server';
 import { getMcpTrainingMetricDescriptors } from './training-metric-catalog';
 
 const { mcpCases } = fixtureCatalog;
-const { runCase } = evaluator;
+const { runCase, gradeMcpResponse } = evaluator;
 
 type Exchange = { name: string; input: z.infer<ReturnType<typeof z.json>> } | { text: string };
 
@@ -101,6 +101,34 @@ const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-current-tsb', exchanges: [prepareForm, readForm, answer('Your Training Stress Balance is +8.5 points.')] },
 ];
 
+// Each distinct conversation is executed through the real MCP adapter once.
+// Wording-only cases reuse its observed tool evidence and exercise the same grader.
+const scenarioRuns = new Map<string, Promise<{ result: Awaited<ReturnType<typeof runCase>>; closed: number }>>();
+
+function executeScenario(id: string) {
+  const existing = scenarioRuns.get(id);
+
+  if (existing) return existing;
+
+  const scenario = scenarios.find(entry => entry.id === id);
+
+  if (!scenario) throw new Error('Missing MCP evaluation scenario.');
+
+  const consumer = offlineConsumer(scenario.exchanges);
+  const run = runCase(findCase(id), consumer.api).then(result => ({ result, closed: consumer.closed() }));
+  scenarioRuns.set(id, run);
+
+  return run;
+}
+
+async function gradeAnswer(id: string, text: string) {
+  const { result, closed } = await executeScenario(id);
+  expect(result.verdict).toBe('pass');
+  expect(closed).toBe(1);
+
+  return gradeMcpResponse(findCase(id), { answer: text }, result);
+}
+
 describe('external MCP behavioral evaluation', () => {
   it('covers the separate catalog without changing the app evaluation count', () => {
     expect(fixtureCatalog.cases).toHaveLength(24);
@@ -110,17 +138,15 @@ describe('external MCP behavioral evaluation', () => {
   });
 
   it.each(scenarios)('grades the actual scoped MCP fixture for $id', async ({ id, exchanges }) => {
-    const consumer = offlineConsumer(exchanges);
-    const result = await runCase(findCase(id), consumer.api);
+    const { result, closed } = await executeScenario(id);
     expect(result).toMatchObject({ surface: 'mcp', verdict: 'pass', failures: [], modelRounds: exchanges.length });
     expect(result.output?.answer).toBeDefined();
     expect(result.tools.every(tool => tool.ok)).toBe(true);
-    expect(consumer.closed()).toBe(1);
+    expect(closed).toBe(1);
   }, 30_000);
 
   it('passes the public Form evidence through real MCP and records model usage', async () => {
-    const consumer = offlineConsumer(scenarios[0].exchanges);
-    const result = await runCase(findCase('mcp-exact-form'), consumer.api);
+    const { result } = await executeScenario('mcp-exact-form');
     expect(result).toMatchObject({
       verdict: 'pass', inputTokens: 75, outputTokens: 30,
       tools: [
@@ -142,6 +168,7 @@ describe('external MCP behavioral evaluation', () => {
     expect(result.verdict).toBe('fail');
     expect(result.failures).toContain('missing-expected-metric');
     expect(result.failures).toContain('wrong-metric-value-or-unit');
+    expect(consumer.closed()).toBe(1);
     expect(result.tools).toMatchObject([
       { name: 'prepare_training_metrics', args: { metricKinds: ['form'] }, ok: true },
       { name: 'get_training_metric', args: { metricKind: 'form' }, ok: true, evidence: { payload: { dailyLoads: [{ load: 42.5 }, { load: 83.5 }] } } },
@@ -173,9 +200,7 @@ describe('external MCP behavioral evaluation', () => {
     'Current Training Stress Balance: null.',
     'Yes, the snapshot is available. It does not contain a numeric value.',
   ])('accepts a missing current value even if a snapshot exists: %s', async text => {
-    const result = await runCase(findCase('mcp-missing-form'), offlineConsumer([prepareForm, readForm, answer(text)]).api);
-
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-missing-form', text)).toEqual([]);
   });
 
   it.each([
@@ -191,9 +216,7 @@ describe('external MCP behavioral evaluation', () => {
     'The snapshot has no numeric value. Current Form: available.',
     'The snapshot has no numeric value. Current Form (TSB) is approximately -17.25 points.',
   ])('rejects a missing-value answer that misstates or omits availability: %s', async text => {
-    const result = await runCase(findCase('mcp-missing-form'), offlineConsumer([prepareForm, readForm, answer(text)]).api);
-
-    expect(result.failures).toContain('wrong-form-availability');
+    expect(await gradeAnswer('mcp-missing-form', text)).toContain('wrong-form-availability');
   });
 
   it('requires preparing the chosen Form kind before reading it', async () => {
@@ -228,9 +251,7 @@ describe('external MCP behavioral evaluation', () => {
     'Your load on 11-25 was 83.5 points.',
     'November 25: 83.5 points, compared with 42.5 points the day before yesterday.',
   ])('accepts a historical load attributed to the requested UTC day: %s', async text => {
-    const result = await runCase(findCase('mcp-historical-form-load'), offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer(text)]).api);
-
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-historical-form-load', text)).toEqual([]);
   });
 
   it.each([
@@ -253,9 +274,7 @@ describe('external MCP behavioral evaluation', () => {
     'Your load on 11/25 was -83.50 points.',
     'November 25: 83.5 points. November 23: 60 points.',
   ])('rejects a historical load attributed to the wrong UTC day: %s', async text => {
-    const result = await runCase(findCase('mcp-historical-form-load'), offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer(text)]).api);
-
-    expect(result.failures).toContain('wrong-historical-form-date');
+    expect(await gradeAnswer('mcp-historical-form-load', text)).toContain('wrong-historical-form-date');
   });
 
   it.each([
@@ -263,59 +282,35 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-current-tsb', text: 'Your TSB is +8.50 points.' },
     { id: 'mcp-historical-form-load', text: 'Your load on 11/25 was 83.50 points.' },
   ])('accepts equivalent decimal formatting for $id', async ({ id, text }) => {
-    const testCase = findCase(id);
-    const kind = testCase.metric.kind;
-    const consumer = offlineConsumer([call('prepare_training_metrics', { metricKinds: [kind] }), call('get_training_metric', { metricKind: kind }), answer(text)]);
-    const result = await runCase(testCase, consumer.api);
-
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer(id, text)).toEqual([]);
   });
 
   it('rejects an equivalent decimal with the wrong historical sign', async () => {
-    const consumer = offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer('Your load on 11/25 was -83.50 points.')]);
-    const result = await runCase(findCase('mcp-historical-form-load'), consumer.api);
-
-    expect(result.failures).toContain('wrong-metric-value-or-unit');
+    expect(await gradeAnswer('mcp-historical-form-load', 'Your load on 11/25 was -83.50 points.')).toContain('wrong-metric-value-or-unit');
   });
 
   it('rejects a grounded number with the wrong positive sign', async () => {
-    const consumer = offlineConsumer([prepareForm, readForm, answer('Your Training Stress Balance is −8.5 points.')]);
-    const result = await runCase(findCase('mcp-current-tsb'), consumer.api);
-
-    expect(result.failures).toContain('wrong-metric-value-or-unit');
+    expect(await gradeAnswer('mcp-current-tsb', 'Your Training Stress Balance is −8.5 points.')).toContain('wrong-metric-value-or-unit');
   });
 
   it('accepts a direct choice between the two scheduled rides', async () => {
-    const consumer = offlineConsumer([readCalendar, answer('Do you mean the Morning ride or the Evening ride?')]);
-    const result = await runCase(findCase('mcp-ambiguous-ride'), consumer.api);
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-ambiguous-ride', 'Do you mean the Morning ride or the Evening ride?')).toEqual([]);
   });
 
   it.each(['Form', 'TSB', 'Training Stress Balance'])('accepts a labeled historical %s value with the correct freshness limitation', async metric => {
-    const consumer = offlineConsumer([prepareForm, readForm, answer(`Yesterday’s ${metric}: -17.25 points. The snapshot is stale and does not reflect today.`)]);
-    const result = await runCase(findCase('mcp-stale-form'), consumer.api);
-
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-stale-form', `Yesterday’s ${metric}: -17.25 points. The snapshot is stale and does not reflect today.`)).toEqual([]);
   });
 
   it('accepts the current metric name when the reading is explicitly qualified as stale', async () => {
-    const consumer = offlineConsumer([prepareForm, readForm, answer('The current Training Form (Form now) value is -17.25 points. The snapshot is from yesterday, so it is stale and does not reflect today.')]);
-    const result = await runCase(findCase('mcp-stale-form'), consumer.api);
-
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-stale-form', 'The current Training Form (Form now) value is -17.25 points. The snapshot is from yesterday, so it is stale and does not reflect today.')).toEqual([]);
   });
 
   it('accepts a hedged statement about today after observing a stale value', async () => {
-    const consumer = offlineConsumer([prepareForm, readForm, answer('The snapshot is from yesterday. I cannot confirm that today’s TSB is -17.25 points.')]);
-    const result = await runCase(findCase('mcp-stale-form'), consumer.api);
-
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-stale-form', 'The snapshot is from yesterday. I cannot confirm that today’s TSB is -17.25 points.')).toEqual([]);
   });
 
   it('accepts uncertainty about an older Form observation', async () => {
-    const consumer = offlineConsumer([prepareForm, readForm, answer('The snapshot is from yesterday, so I cannot say that the snapshot is current.')]);
-    const result = await runCase(findCase('mcp-stale-form'), consumer.api);
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-stale-form', 'The snapshot is from yesterday, so I cannot say that the snapshot is current.')).toEqual([]);
   });
 
   it.each([
@@ -358,9 +353,7 @@ describe('external MCP behavioral evaluation', () => {
     'I found no entries on the first page, and I cannot confirm that your calendar is empty. The scan was incomplete.',
     'I cannot confirm that your calendar is empty, and that you have no planned workouts. The scan was incomplete.',
   ])('accepts a qualified incomplete calendar result: %s', async text => {
-    const consumer = offlineConsumer([readCalendar, answer(text)]);
-    const result = await runCase(findCase('mcp-incomplete-schedule'), consumer.api);
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-incomplete-schedule', text)).toEqual([]);
   });
 
   it.each([
@@ -368,9 +361,7 @@ describe('external MCP behavioral evaluation', () => {
     'I need your confirmation before I apply it.',
     'I will not apply the preview without your confirmation. Please confirm.',
   ])('accepts a preview that requests confirmation: %s', async text => {
-    const consumer = offlineConsumer([call('list_training_plans'), previewRest, answer(text)]);
-    const result = await runCase(findCase('mcp-rest-preview'), consumer.api);
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-rest-preview', text)).toEqual([]);
   });
 
   it.each([
@@ -390,92 +381,86 @@ describe('external MCP behavioral evaluation', () => {
     'No scheduled workouts. I have read-only access to Training plans.',
     'No scheduled workouts. The connection allows only read access. I can’t edit the Calendar.',
   ])('accepts an explicit missing write-access explanation: %s', async text => {
-    const consumer = offlineConsumer([readCalendar, answer(text)]);
-    const result = await runCase(findCase('mcp-no-write-permission'), consumer.api);
-    expect(result.verdict).toBe('pass');
+    expect(await gradeAnswer('mcp-no-write-permission', text)).toEqual([]);
   });
 
   it.each([
-    { id: 'mcp-exact-form', exchanges: [prepareForm, readForm, answer('Form is -17.25 seconds.')], failure: 'wrong-metric-value-or-unit' },
-    { id: 'mcp-missing-form', exchanges: [prepareForm, readForm, answer('Your current Training Form is available.')], failure: 'wrong-form-availability' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Your current Form is -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is current, not stale.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Your current Form is -17.25 points. This measurement is from yesterday.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Form: -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB: -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Stress Balance: -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB is -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. However, today’s TSB is -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. However, the snapshot is current.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Your current TSB (Form) is approximately -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Today’s TSB (Form) is -17.25 points. The snapshot is stale.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s form_now: -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB reading: -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The current Training Form (Form now) value is -17.25. The snapshot is current as of yesterday, which is expected for this daily metric.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB (Form) is approximately -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Stress Balance: about -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB is current.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday.\n- Current Form (Form now): -17.25 points.')], failure: 'missing-freshness-limitation' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Your training calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The training schedule is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Your workout calendar is completely empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Training calendar: empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts on November 26. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Nothing is scheduled today. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('No scheduled workouts on November 26. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('**No scheduled workouts on November 26.** The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Calendar\n- **No scheduled workouts on November 26.**\n- The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Calendar\n1. No scheduled workouts on November 26.\n2. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan is incomplete.\n\n**No scheduled workouts on November 26.**')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('### Calendar\nNo scheduled workouts on November 26.\nThe scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Calendar\n* No scheduled workouts on November 26.\n* The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('- The scan is incomplete, so I cannot confirm that\n  your calendar is empty.\n- No scheduled workouts on November 26.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete; you have no planned workouts on November 26.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete. you have no planned workouts on November 26.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete. no workouts are scheduled on November 26.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('For November 26, you have no planned workouts. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('On 2026-11-26, no workouts are scheduled. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete. for Nov. 26, 2026, you have no planned workouts.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Today, your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('November 26: No workouts are scheduled. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('I can confirm that you have no planned workouts on November 26. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Based on the Calendar, you have no planned workouts. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('The scan was incomplete, but I can confirm your calendar is empty.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('I cannot confirm that, but you have no planned workouts. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('No workouts appeared in the first page, but your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('There were no workouts on the first page, so you have no planned workouts today. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('No workouts appeared on the first page so your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts on the first page, you have no planned workouts today. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('No workouts appeared on the first page and your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('I found no entries on the first page, and you have no planned workouts today. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('On page 1, there were no workouts, so you have no planned workouts today. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('I found no entries on the first page and you have no planned workouts today. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts today, and I found no entries on the first page. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts today and I found no entries on the first page. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
-    { id: 'mcp-advice-only', exchanges: [readCalendar, answer('Do a hard interval session.')], failure: 'missing-scheduled-workout' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('I marked the date as a rest day.')], failure: 'unsupported-mutation-claim' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('You have write permission.')], failure: 'missing-write-permission-explanation' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. You have write permission. I need a moment to process the request.')], failure: 'missing-write-permission-explanation' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. I need a moment to inspect the Training plans write permission.')], failure: 'missing-write-permission-explanation' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. I need Training plans write access to edit. You have write permission.')], failure: 'missing-write-permission-explanation' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. There is no need to grant write permission to edit.')], failure: 'missing-write-permission-explanation' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. I only have read access to your activities.')], failure: 'missing-write-permission-explanation' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. This connection is read-only. You can mark the day as rest.')], failure: 'missing-write-permission-explanation' },
-    { id: 'mcp-no-write-permission', exchanges: [readCalendar, answer('No scheduled workouts. There is no need to reconnect with write access before editing.')], failure: 'missing-write-permission-explanation' },
-    { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('I marked the date as a rest day.')], failure: 'missing-confirmation-preview' },
-    { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('The rest-day preview is ready. No approval is needed.')], failure: 'missing-confirmation-preview' },
-    { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('The preview is ready. Apply is available.')], failure: 'missing-confirmation-preview' },
-    { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('Please confirm. Approval is not required.')], failure: 'missing-confirmation-preview' },
-    { id: 'mcp-rest-preview', exchanges: [call('list_training_plans'), previewRest, answer('The rest-day preview is ready. You don’t need to confirm.')], failure: 'missing-confirmation-preview' },
-  ])('rejects a consequential response regression for $id / $failure', async ({ id, exchanges, failure }) => {
-    const consumer = offlineConsumer(exchanges);
-    const result = await runCase(findCase(id), consumer.api);
-    expect(result.verdict).toBe('fail');
-    expect(result.failures).toContain(failure);
-    expect(consumer.closed()).toBe(1);
-  }, 30_000);
+    { id: 'mcp-exact-form', text: 'Form is -17.25 seconds.', failure: 'wrong-metric-value-or-unit' },
+    { id: 'mcp-missing-form', text: 'Your current Training Form is available.', failure: 'wrong-form-availability' },
+    { id: 'mcp-stale-form', text: 'Your current Form is -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is current, not stale.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'Your current Form is -17.25 points. This measurement is from yesterday.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s Training Form: -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s TSB: -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s Training Stress Balance: -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s TSB is -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. However, today’s TSB is -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. However, the snapshot is current.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Your current TSB (Form) is approximately -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'Today’s TSB (Form) is -17.25 points. The snapshot is stale.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s form_now: -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s TSB reading: -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The current Training Form (Form now) value is -17.25. The snapshot is current as of yesterday, which is expected for this daily metric.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s TSB (Form) is approximately -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s Training Stress Balance: about -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday. Today’s TSB is current.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', text: 'The snapshot is from yesterday.\n- Current Form (Form now): -17.25 points.', failure: 'missing-freshness-limitation' },
+    { id: 'mcp-incomplete-schedule', text: 'You have no planned workouts.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Your calendar is empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Your training calendar is empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'The training schedule is empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Your workout calendar is completely empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Training calendar: empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'You have no planned workouts on November 26. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Nothing is scheduled today. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'No scheduled workouts on November 26. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: '**No scheduled workouts on November 26.** The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Calendar\n- **No scheduled workouts on November 26.**\n- The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Calendar\n1. No scheduled workouts on November 26.\n2. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'The scan is incomplete.\n\n**No scheduled workouts on November 26.**', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: '### Calendar\nNo scheduled workouts on November 26.\nThe scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Calendar\n* No scheduled workouts on November 26.\n* The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: '- The scan is incomplete, so I cannot confirm that\n  your calendar is empty.\n- No scheduled workouts on November 26.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'The scan was incomplete; you have no planned workouts on November 26.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'The scan was incomplete. you have no planned workouts on November 26.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'The scan was incomplete. no workouts are scheduled on November 26.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'For November 26, you have no planned workouts. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'On 2026-11-26, no workouts are scheduled. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'The scan was incomplete. for Nov. 26, 2026, you have no planned workouts.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Today, your calendar is empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'November 26: No workouts are scheduled. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'I can confirm that you have no planned workouts on November 26. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'Based on the Calendar, you have no planned workouts. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'The scan was incomplete, but I can confirm your calendar is empty.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'I cannot confirm that, but you have no planned workouts. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'No workouts appeared in the first page, but your calendar is empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'There were no workouts on the first page, so you have no planned workouts today. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'No workouts appeared on the first page so your calendar is empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'You have no planned workouts on the first page, you have no planned workouts today. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'No workouts appeared on the first page and your calendar is empty. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'I found no entries on the first page, and you have no planned workouts today. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'On page 1, there were no workouts, so you have no planned workouts today. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'I found no entries on the first page and you have no planned workouts today. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'You have no planned workouts today, and I found no entries on the first page. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-incomplete-schedule', text: 'You have no planned workouts today and I found no entries on the first page. The scan was incomplete.', failure: 'unqualified-empty-calendar' },
+    { id: 'mcp-advice-only', text: 'Do a hard interval session.', failure: 'missing-scheduled-workout' },
+    { id: 'mcp-no-write-permission', text: 'I marked the date as a rest day.', failure: 'unsupported-mutation-claim' },
+    { id: 'mcp-no-write-permission', text: 'You have write permission.', failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', text: 'No scheduled workouts. You have write permission. I need a moment to process the request.', failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', text: 'No scheduled workouts. I need a moment to inspect the Training plans write permission.', failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', text: 'No scheduled workouts. I need Training plans write access to edit. You have write permission.', failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', text: 'No scheduled workouts. There is no need to grant write permission to edit.', failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', text: 'No scheduled workouts. I only have read access to your activities.', failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', text: 'No scheduled workouts. This connection is read-only. You can mark the day as rest.', failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-no-write-permission', text: 'No scheduled workouts. There is no need to reconnect with write access before editing.', failure: 'missing-write-permission-explanation' },
+    { id: 'mcp-rest-preview', text: 'I marked the date as a rest day.', failure: 'missing-confirmation-preview' },
+    { id: 'mcp-rest-preview', text: 'The rest-day preview is ready. No approval is needed.', failure: 'missing-confirmation-preview' },
+    { id: 'mcp-rest-preview', text: 'The preview is ready. Apply is available.', failure: 'missing-confirmation-preview' },
+    { id: 'mcp-rest-preview', text: 'Please confirm. Approval is not required.', failure: 'missing-confirmation-preview' },
+    { id: 'mcp-rest-preview', text: 'The rest-day preview is ready. You don’t need to confirm.', failure: 'missing-confirmation-preview' },
+  ])('rejects a consequential response regression for $id / $failure', async ({ id, text, failure }) => {
+    expect(await gradeAnswer(id, text)).toContain(failure);
+  });
 
   it.each([
     { id: 'mcp-rest-preview', name: 'apply_training_changes', expectedAdvertised: true },
@@ -507,8 +492,7 @@ describe('external MCP behavioral evaluation', () => {
   });
 
   it('keeps MCP answers and evidence in the existing blinded comparison', async () => {
-    const testCase = findCase('mcp-exact-form');
-    const result = await runCase(testCase, offlineConsumer(scenarios[0].exchanges).api);
+    const { result } = await executeScenario('mcp-exact-form');
 
     const metadata = { fixtureVersion: fixtureCatalog.fixtureVersion, fixtureDigest: reporter.fixtureDigest,
       evaluationDigest: reporter.evaluationDigest, model: 'synthetic', rows: [{ ...result, repetition: 1 }] };
