@@ -28,14 +28,16 @@ h2 {
   color: var(--mat-sys-on-surface-variant);
 }
 
-.detail-load-panel--compact {
-  justify-content: flex-start;
+.detail-load-panel--compact,
+.detail-load-panel--failed {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-content: stretch;
   min-block-size: var(--qs-tap-min);
 }
 
 .detail-load-panel--failed {
-  justify-content: flex-start;
-  min-block-size: var(--qs-tap-min);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   border-inline-start: var(--space-0-5) solid var(--mat-sys-error);
 }
 
@@ -44,7 +46,17 @@ h2 {
 }
 
 .detail-load-panel--failed button {
-  margin-inline-start: auto;
+  justify-self: end;
+}
+
+@media (max-width: 480px) {
+  .detail-load-panel--failed {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .detail-load-panel--failed button {
+    grid-column: 2;
+  }
 }
 
 mat-icon {

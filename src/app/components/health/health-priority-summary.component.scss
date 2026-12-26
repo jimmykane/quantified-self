@@ -203,9 +203,7 @@
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--qs-text-fine);
   line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .health-priority-details {
@@ -230,6 +228,23 @@
   font: var(--mat-sys-label-medium);
   font-variant-numeric: tabular-nums;
   margin: 0;
+}
+
+@media (min-width: 761px) and (max-width: 960px) {
+  .health-priority-grid:not(.health-priority-grid-single):not(.health-priority-grid-double) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .health-priority-card:nth-child(2) {
+      padding-inline-end: 0;
+    }
+
+    .health-priority-card:nth-child(3) {
+      grid-column: 1 / -1;
+      border-left: 0;
+      border-top: var(--health-priority-divider);
+      padding-inline: 0;
+    }
+  }
 }
 
 @media (max-width: 760px) {

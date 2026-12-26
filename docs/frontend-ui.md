@@ -1020,9 +1020,11 @@ the same outlined control height with grouped previous/range/next buttons. Numer
 end-aligned and use tabular figures.
 
 Training summary, Health highlights and Dashboard Today use shared numeric typography, quieter container surfaces
-and visible labels, values, evidence and source context. Activity-table empty states and deferred detail failures use
-compact status rows. Error rows retain their error indicator and Retry action, with room to wrap on phones. Pending
-detail loading retains the allocated plot space until content arrives. Pass-through errors retain their existing interaction semantics.
+and visible labels, values, evidence and source context. At narrow widths, metric qualifiers wrap below the reading
+when necessary. Three Health highlights use two columns at tablet widths, and source evidence can wrap in all
+layouts. Activity-table empty states and deferred detail failures use compact status rows. The status icon stays
+with its message, and Retry moves beneath the message on phones. Pending detail loading retains the allocated plot
+space until content arrives. Pass-through errors retain their existing interaction semantics.
 
 Dashboard and Activity Details use the same neutral ECharts chrome palette for axes, gridlines, tooltips, zoom and
 selection. Cartesian summary labels and metadata use the secondary text colour and primary readings retain their
@@ -1049,7 +1051,8 @@ scrolling are unchanged, without adding a card or extra inline padding.
 The shared summary's `--summary-primary-info-padding-inline` and section header's `--event-section-header-padding`
 hooks are set only by activity details; saved-route summaries and headers retain their default spacing.
 The Event Details summary uses a single outlined, padded hero-metric surface via the inherited
-`--qs-hero-metrics-*` variables, neutral metadata, and the same readable numeric typography in summary cards.
+`--qs-hero-metrics-*` variables, neutral metadata, and the same readable numeric typography in summary cards. Summary-card
+labels and composite readings wrap when needed so the values remain visible within the phone grid.
 Map and chart section headings retain their icons and have visible titles. Layers, Visible charts and Options
 are labeled menu actions on wider screens and compact icon actions with the same accessible names on phones.
 Summary tabs preserve scrolling, category selection and touch targets.
