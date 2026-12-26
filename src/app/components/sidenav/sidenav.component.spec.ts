@@ -216,7 +216,7 @@ describe('SideNavComponent', () => {
         const navigation: HTMLElement = fixture.nativeElement.querySelector('mat-nav-list');
         const overview = navigation.querySelector('[aria-labelledby="sidenav-overview-heading"]')!;
         expect(Array.from(overview.querySelectorAll('[routerlink]'), link => link.getAttribute('routerlink')))
-            .toEqual(['/dashboard', '/calendar', '/activities']);
+            .toEqual(['/dashboard', '/calendar', '/activities', '/tools/compare']);
         expect(overview.querySelector('.sidenav-route-link[href="/activities"]')?.getAttribute('aria-current')).toBe('page');
 
         for (const route of ['/training', '/training/plans', '/health', '/routes', '/mytracks']) {
@@ -473,10 +473,11 @@ describe('SideNavComponent', () => {
         expect(healthItem?.nativeElement.getAttribute('routerlink')).toBe('/health');
         expect(healthItem?.nativeElement.textContent).not.toContain('BETA');
         expect(healthItem?.nativeElement.querySelector('.pro-badge')).toBeNull();
-        expect(navigationItems.slice(0, 10).map(item => item.injector.get(RouterLink).urlTree?.toString()))
-            .toEqual(['/dashboard', '/calendar', '/activities', '/training', '/training/plans', '/health', '/health/compare', '/ai-insights', '/routes', '/mytracks']);
+        expect(navigationItems.slice(0, 11).map(item => item.injector.get(RouterLink).urlTree?.toString()))
+            .toEqual(['/dashboard', '/calendar', '/activities', '/tools/compare', '/training', '/training/plans', '/health', '/health/compare', '/ai-insights', '/routes', '/mytracks']);
+
         const expectedGroups = [
-            ['sidenav-overview-heading', ['Dashboard', 'Calendar', 'Activities']],
+            ['sidenav-overview-heading', ['Dashboard', 'Calendar', 'Activities', 'Compare & benchmark']],
             ['sidenav-training-health-heading', ['Training', 'Plans', 'Health', 'Timeline notes', 'Assistant']],
             ['sidenav-explore-heading', ['Routes', 'My Tracks']],
         ] as const;
@@ -487,7 +488,7 @@ describe('SideNavComponent', () => {
             expect(rows.map(row => row.querySelector('span')?.textContent?.trim())).toEqual(expectedLabels);
         }
         expect(fixture.nativeElement.querySelector('.sidenav-subitem-guide, .sidenav-subitem')).toBeNull();
-        expect(navigationItems).toHaveLength(10);
+        expect(navigationItems).toHaveLength(11);
         healthItem!.nativeElement.click();
         await fixture.whenStable();
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
@@ -704,13 +705,13 @@ describe('SideNavComponent', () => {
         }
     });
 
-    it('keeps Tools, Help & support and Account together after the ten primary destinations', async () => {
+    it('keeps Tools, Help & support and Account together after the eleven primary destinations', async () => {
         mockUserService.user.mockReturnValue({ uid: TRAINING_PLANNING_NAVIGATION_ALLOWED_UID, displayName: 'Athlete' });
         const router = await setupNavigation();
         fixture.detectChanges();
         const navigation: HTMLElement = fixture.nativeElement.querySelector('mat-nav-list');
         expect([...navigation.querySelectorAll('a[mat-list-item]')].map(item => item.getAttribute('href'))).toEqual([
-            '/dashboard', '/calendar', '/activities', '/training', '/training/plans', '/health', '/health/compare', '/ai-insights', '/routes', '/mytracks',
+            '/dashboard', '/calendar', '/activities', '/tools/compare', '/training', '/training/plans', '/health', '/health/compare', '/ai-insights', '/routes', '/mytracks',
         ]);
         const utilities: HTMLElement = fixture.nativeElement.querySelector('.sidenav-utilities');
         expect(utilities.previousElementSibling).toBe(navigation);
@@ -764,28 +765,49 @@ describe('SideNavComponent', () => {
         expect(connectivityItem?.textContent).not.toContain('PRO');
     });
 
-    it('keeps Compare Files in Tools for guests and signed-in users and hides Send activities on sign-out', async () => {
+    it('opens Compare & benchmark directly for guests and signed-in users', async () => {
         const router = await setupNavigation();
         fixture.detectChanges();
 
         for (const signedIn of [false, true, false]) {
             mockUserService.user.mockReturnValue(signedIn ? new User('signed-in') : null);
             fixture.detectChanges();
-            const menu = await openMenu('Tools');
-            const compare = menu.querySelector<HTMLAnchorElement>('a[href="/tools/compare"]')!;
-            expect(compare.textContent).toContain('Compare Files');
+            const navigation: HTMLElement = fixture.nativeElement;
+            const links = navigation.querySelectorAll<HTMLAnchorElement>('mat-nav-list a[href="/tools/compare"]');
+            expect(links).toHaveLength(1);
+            const compare = links[0];
+            expect(compare.textContent).toContain('Compare & benchmark');
             expect(compare.textContent).not.toContain('New');
-            expect(menu.querySelectorAll('[mat-menu-item]')).toHaveLength(signedIn ? 2 : 1);
-            expect(!!menu.querySelector('[href="/send-activities"]')).toBe(signedIn);
+
+            if (signedIn) {
+                const menu = await openMenu('Tools');
+                expect(menu.querySelector('[href="/tools/compare"]')).toBeNull();
+                expect(menu.querySelector('[href="/send-activities"]')).toBeTruthy();
+                expect(menu.querySelectorAll('[mat-menu-item]')).toHaveLength(1);
+                await closeMenu('Tools');
+            } else {
+                expect(trigger('Tools')).toBeUndefined();
+                expect(compare.previousElementSibling?.textContent).toContain('Home');
+            }
+
             mockAnalyticsService.logToolCompareEntry.mockClear();
             mockHapticsService.selection.mockClear();
             mockSideNavService.close.mockClear();
             compare.click();
             await fixture.whenStable();
+            fixture.detectChanges();
             expect(router.url).toBe('/tools/compare');
-            expect(mockAnalyticsService.logToolCompareEntry).toHaveBeenCalledWith('side_nav', signedIn);
+            expect(compare.getAttribute('aria-current')).toBe('page');
+            expect(mockAnalyticsService.logToolCompareEntry).toHaveBeenCalledExactlyOnceWith('side_nav', signedIn);
             expect(mockSideNavService.close).toHaveBeenCalledOnce();
             expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+            await router.navigateByUrl('/tools/compare/saved?view=reports');
+            fixture.detectChanges();
+            expect(compare.classList.contains('active')).toBe(true);
+            expect(compare.getAttribute('aria-current')).toBe('page');
+            await router.navigateByUrl('/health/compare');
+            fixture.detectChanges();
+            expect(compare.getAttribute('aria-current')).toBeNull();
             await router.navigateByUrl('/previous');
             await fixture.whenStable();
         }

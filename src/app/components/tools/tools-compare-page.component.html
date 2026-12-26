@@ -133,10 +133,9 @@
   <section class="signed-in-workspace" aria-labelledby="tools-compare-workspace-title">
     <app-page-header
       class="workspace-header"
-      [title]="showSavedComparisonsFirst ? 'Saved comparisons' : 'Compare files'"
+      title="Compare &amp; benchmark"
       titleId="tools-compare-workspace-title"
-      leadingIcon="compare_arrows"
-      eyebrow="Tools / Compare">
+      leadingIcon="compare_arrows">
       @if (comparisonDeviceColorItems().length > 0) {
       <div pageHeaderActions class="workspace-header-actions">
         <button
@@ -1050,13 +1049,21 @@
     </section>
     </ng-template>
 
-    @if (showSavedComparisonsFirst) {
-    <ng-container *ngTemplateOutlet="savedComparisonsPanelTemplate"></ng-container>
-    <ng-container *ngTemplateOutlet="uploadPanelTemplate"></ng-container>
-    } @else {
-    <ng-container *ngTemplateOutlet="uploadPanelTemplate"></ng-container>
-    <ng-container *ngTemplateOutlet="savedComparisonsPanelTemplate"></ng-container>
-    }
+    <nav mat-tab-nav-bar [tabPanel]="comparisonPanel" [mat-stretch-tabs]="false" aria-label="Comparison sections">
+      <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare'" [disabled]="isCreating()"
+        [active]="!showSavedComparisonsFirst">New comparison</a>
+      <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare/saved'" [disabled]="isCreating()"
+        [active]="showSavedComparisonsFirst">Saved comparisons</a>
+    </nav>
+    <mat-tab-nav-panel #comparisonPanel class="comparison-panel">
+      @if (showSavedComparisonsFirst) {
+      <ng-container *ngTemplateOutlet="savedComparisonsPanelTemplate"></ng-container>
+      <ng-container *ngTemplateOutlet="uploadPanelTemplate"></ng-container>
+      } @else {
+      <ng-container *ngTemplateOutlet="uploadPanelTemplate"></ng-container>
+      <ng-container *ngTemplateOutlet="savedComparisonsPanelTemplate"></ng-container>
+      }
+    </mat-tab-nav-panel>
     @if (comparisonItems().length > 0) {
     <div class="explore-qs-link">
       <button mat-button type="button" (click)="exploreQs()">Explore more of QS <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>

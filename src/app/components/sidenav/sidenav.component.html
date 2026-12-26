@@ -30,6 +30,11 @@
       <mat-icon matListItemIcon aria-hidden="true">list_alt</mat-icon>
       <span matListItemTitle>Activities</span>
     </a>
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/tools/compare" (click)="openCompareFilesFromNav()">
+      <mat-icon matListItemIcon aria-hidden="true">compare_arrows</mat-icon>
+      <span matListItemTitle>Compare &amp; benchmark</span>
+    </a>
   </div>
   <div role="group" aria-labelledby="sidenav-training-health-heading">
     <div id="sidenav-training-health-heading" class="sidenav-section-header">Training &amp; health</div>
@@ -84,6 +89,11 @@
   </div>
   } @else {
     <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/tools/compare" (click)="openCompareFilesFromNav()">
+      <mat-icon matListItemIcon aria-hidden="true">compare_arrows</mat-icon>
+      <span matListItemTitle>Compare &amp; benchmark</span>
+    </a>
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
       routerLink="/pricing" (click)="sideNav.close()">
       <mat-icon matListItemIcon aria-hidden="true">card_membership</mat-icon>
       <span matListItemTitle>Membership</span>
@@ -113,6 +123,7 @@
 </mat-nav-list>
 
 <mat-action-list class="sidenav-utilities" aria-label="Tools and account actions">
+  @if (user) {
   <button mat-list-item type="button" class="sidenav-menu-trigger" [class.active]="toolsActive.isActive"
     [matMenuTriggerFor]="toolsMenu" #toolsTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()">
     <mat-icon matListItemIcon aria-hidden="true">build</mat-icon>
@@ -120,17 +131,12 @@
     <span matListItemMeta class="sidenav-menu-chevron" aria-hidden="true"><mat-icon>{{ toolsTrigger.menuOpen ? 'expand_less' : 'expand_more' }}</mat-icon></span>
   </button>
   <mat-menu #toolsMenu="matMenu" class="qs-menu-panel" routerLinkActive #toolsActive="routerLinkActive" yPosition="above">
-    <a mat-menu-item routerLink="/tools/compare" routerLinkActive="active" ariaCurrentWhenActive="page"
-      (click)="openCompareFilesFromNav()">
-      <mat-icon aria-hidden="true">compare_arrows</mat-icon>Compare Files
-    </a>
-    @if (user) {
     <a mat-menu-item routerLink="/send-activities" routerLinkActive="active" ariaCurrentWhenActive="page"
       (click)="sideNav.close()">
       <mat-icon aria-hidden="true">send</mat-icon>Send activities
     </a>
-    }
   </mat-menu>
+  }
 
   <button mat-list-item type="button" class="sidenav-menu-trigger" [class.active]="supportActive.isActive"
     [matMenuTriggerFor]="supportMenu" #supportTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()"
