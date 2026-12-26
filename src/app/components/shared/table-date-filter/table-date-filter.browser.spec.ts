@@ -16,21 +16,40 @@ it('keeps date selector and Next period boundary taps separate above 768px', asy
       });
       await send('Emulation.setTouchEmulationEnabled', { enabled: coarse, maxTouchPoints: 1 });
 
-      async function openFilter(): Promise<{ range: Point; next: Point }> {
-        await send('Page.navigate', { url });
-        await waitFor(() => evaluate(`Boolean(document.querySelector('${root} ${nextButton}:not([disabled])'))`), 'enabled Next period');
+      async function openFilter(action: 'range' | 'next'): Promise<Point> {
+        const fixtureUrl = new URL(url);
+        fixtureUrl.searchParams.set('case', `${coarse ? 'touch' : 'mouse'}-${action}`);
+        await send('Page.navigate', { url: fixtureUrl.href });
+        await waitFor(() => evaluate(`location.search === ${JSON.stringify(fixtureUrl.search)}
+          && document.readyState === 'complete'
+          && Boolean(document.querySelector('${root} ${nextButton}:not([disabled])'))
+          && document.querySelector('${dateButton}').getAttribute('aria-expanded') === 'false'
+          && document.querySelector('${root} output').textContent.trim() === '0'`), 'fresh date filter with the menu closed');
+        await evaluate('document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))');
         assert.equal(await evaluate("matchMedia('(pointer: coarse)').matches"), coarse);
         assert.ok(await evaluate('innerWidth > 768'));
         assert.equal(await evaluate(`document.querySelector('${nextButton}').getBoundingClientRect().width`), coarse ? 48 : 40);
 
-        return evaluate(`(() => {
-          const range = document.querySelector('${dateButton}').getBoundingClientRect();
-          const next = document.querySelector('${nextButton}').getBoundingClientRect();
+        const selector = action === 'range' ? dateButton : nextButton;
+
+        const hit: { point: Point; belongs: boolean; target: string | null } = await evaluate(`(() => {
+          const button = document.querySelector(${JSON.stringify(selector)});
+          const bounds = button.getBoundingClientRect();
+          const point = {
+            x: ${action === 'range' ? 'bounds.right - 2' : 'bounds.left + 2'},
+            y: bounds.y + bounds.height / 2,
+          };
+          const element = document.elementFromPoint(point.x, point.y);
           return {
-            range: {x: range.right - 2, y: range.y + range.height / 2},
-            next: {x: next.left + 2, y: next.y + next.height / 2},
+            point,
+            belongs: element?.closest('button') === button,
+            target: element?.closest('button')?.getAttribute('aria-label') || element?.tagName || null,
           };
         })()`);
+
+        assert.equal(hit.belongs, true, `${action} edge belongs to its control, hit ${hit.target}`);
+
+        return hit.point;
       }
 
       async function activate(point: Point) {
@@ -43,14 +62,12 @@ it('keeps date selector and Next period boundary taps separate above 768px', asy
         }
       }
 
-      const { range } = await openFilter();
-      assert.equal(await evaluate(`document.elementFromPoint(${range.x}, ${range.y}).closest('button')?.matches('${dateButton}')`), true, 'range edge belongs to the range trigger');
+      const range = await openFilter('range');
       await activate(range);
       await waitFor(() => evaluate(`document.querySelector('${dateButton}').getAttribute('aria-expanded') === 'true'`), 'range menu opens');
       assert.equal(await evaluate(`document.querySelector('${root} output').textContent.trim()`), '0');
 
-      const { next } = await openFilter();
-      assert.equal(await evaluate(`document.elementFromPoint(${next.x}, ${next.y}).closest('button')?.matches('${nextButton}')`), true, 'Next edge belongs to Next period');
+      const next = await openFilter('next');
       await activate(next);
       await waitFor(() => evaluate(`document.querySelector('${root} output').textContent.trim() === '1'`), 'Next period receives the tap');
       assert.equal(await evaluate(`document.querySelector('${dateButton}').getAttribute('aria-expanded')`), 'false');
