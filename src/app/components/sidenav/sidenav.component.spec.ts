@@ -676,6 +676,34 @@ describe('SideNavComponent', () => {
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
     });
 
+    it('marks the correct Account menu destination as current when reopening Settings or Profile', async () => {
+        mockUserService.user.mockReturnValue(new User('settings-owner'));
+        const router = await setupNavigation();
+        fixture.detectChanges();
+
+        for (const [url, current] of [
+            ['/settings', 'settings'],
+            ['/settings?section=profile', 'profile'],
+            ['/settings?section=account&view=details#account', 'profile'],
+            ['/settings?section=privacy', 'settings'],
+            ['/health?section=profile', null],
+        ] as const) {
+            await router.navigateByUrl(url);
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const accountMenu = await openMenu('Account:');
+            const profile = accountMenu.querySelector('a[href="/settings?section=profile"]');
+            const settings = accountMenu.querySelector('a[href="/settings"]');
+            expect(profile?.getAttribute('aria-current')).toBe(current === 'profile' ? 'page' : null);
+            expect(settings?.getAttribute('aria-current')).toBe(current === 'settings' ? 'page' : null);
+            expect(profile?.classList.contains('active')).toBe(current === 'profile');
+            expect(settings?.classList.contains('active')).toBe(current === 'settings');
+            expect(trigger('Account:')?.nativeElement.classList.contains('active')).toBe(current !== null);
+            await closeMenu('Account:');
+        }
+    });
+
     it('keeps Tools, Help & support and Account together after the ten primary destinations', async () => {
         mockUserService.user.mockReturnValue({ uid: TRAINING_PLANNING_NAVIGATION_ALLOWED_UID, displayName: 'Athlete' });
         const router = await setupNavigation();

@@ -2,6 +2,7 @@ import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import { isAndroidBeta } from 'app/firebase/android-beta';
 import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { EventInterface } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppSideNavService } from '../../services/side-nav/app-side-nav.service';
@@ -41,6 +42,12 @@ export class SideNavComponent {
   private analyticsService = inject(AppAnalyticsService);
   private hapticsService = inject(AppHapticsService);
   public readonly hasTrainingPlanningNavigationAccess = computed(() => !!this.userService.user()?.uid);
+  private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
+  public readonly profileSectionSelected = computed(() => {
+    const section = this.queryParams()?.get('section');
+
+    return section === 'profile' || section === 'account';
+  });
 
   public readonly supportLabel = computed(() => {
     const count = this.whatsNewService.unreadCount();

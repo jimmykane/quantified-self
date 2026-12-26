@@ -182,7 +182,9 @@
   </button>
   <mat-menu #accountMenu="matMenu" class="qs-menu-panel" routerLinkActive #accountActive="routerLinkActive" yPosition="above">
     @if (currentUser.email) { <div class="sidenav-menu-detail sidenav-user-email">{{ currentUser.email }}</div> }
-    <a mat-menu-item routerLink="/settings" [queryParams]="{ section: 'profile' }" (click)="sideNav.close()">
+    <a mat-menu-item routerLink="/settings" [queryParams]="{ section: 'profile' }" (click)="sideNav.close()"
+      [class.active]="settingsActive.isActive && profileSectionSelected()"
+      [attr.aria-current]="settingsActive.isActive && profileSectionSelected() ? 'page' : null">
       <mat-icon aria-hidden="true">person</mat-icon>Profile
     </a>
     <a mat-menu-item routerLink="/services" routerLinkActive="active" ariaCurrentWhenActive="page"
@@ -190,7 +192,10 @@
       [queryParams]="isProUser ? null : { serviceName: 'mcp' }" (click)="sideNav.close()">
       <mat-icon aria-hidden="true">sync</mat-icon>Connectivity
     </a>
-    <a mat-menu-item routerLink="/settings" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sideNav.close()">
+    <a mat-menu-item routerLink="/settings" routerLinkActive #settingsActive="routerLinkActive" (click)="sideNav.close()"
+      [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+      [class.active]="settingsActive.isActive && !profileSectionSelected()"
+      [attr.aria-current]="settingsActive.isActive && !profileSectionSelected() ? 'page' : null">
       <mat-icon aria-hidden="true">settings</mat-icon>Settings
     </a>
     <a mat-menu-item routerLink="/subscriptions" routerLinkActive="active" ariaCurrentWhenActive="page"
