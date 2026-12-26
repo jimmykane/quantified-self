@@ -521,8 +521,10 @@ test('Functions CI summarizes its JSON report without exposing assertion failure
   mkdirSync(resolve(directory, 'functions'));
   writeFileSync(resolve(bin, 'npm'), '#!/bin/sh\nif [ "$1" = run ] && [ "$2" = test ]; then exit 42; fi\nexit 0\n', { mode: 0o700 });
   writeFileSync(resolve(directory, 'functions-unit-tests.json'), JSON.stringify({
-    numPassedTests: 2, numTotalTests: 3, numFailedTests: 1,
-    testResults: [{ status: 'failed', name: 'synthetic.spec.ts', assertionResults: [{ failureMessages: ['private-fixture-marker'] }] }],
+    numPassedTests: 2, numTotalTests: 23, numFailedTests: 21,
+    testResults: [{ status: 'failed', name: 'synthetic.spec.ts', assertionResults: Array.from({ length: 21 }, (_, index) => ({
+      status: 'failed', fullName: `synthetic failing assertion ${index + 1}`, failureMessages: ['private-fixture-marker'],
+    })) }],
   }));
 
   const result = spawnSync('bash', ['-e', '-c', functionsStep.run], {
@@ -531,8 +533,12 @@ test('Functions CI summarizes its JSON report without exposing assertion failure
   });
 
   assert.equal(result.status, 42, result.stderr);
-  assert.match(result.stdout, /2\/3 passed; 1 failed/);
+  assert.match(result.stdout, /2\/23 passed; 21 failed/);
   assert.match(result.stdout, /Failed suite: synthetic\.spec\.ts/);
+  assert.match(result.stdout, /Failed test: synthetic\.spec\.ts \/ synthetic failing assertion 1\b/);
+  assert.match(result.stdout, /synthetic failing assertion 20\b/);
+  assert.doesNotMatch(result.stdout, /synthetic failing assertion 21\b/);
+  assert.match(result.stdout, /1 additional failed tests omitted/);
   assert.doesNotMatch(result.stdout, /private-fixture-marker/);
 });
 

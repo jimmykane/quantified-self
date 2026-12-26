@@ -158,9 +158,18 @@ jobs:
           if (existsSync(path)) {
             const report = JSON.parse(readFileSync(path, 'utf8'));
             console.log(`Functions unit tests: ${report.numPassedTests}/${report.numTotalTests} passed; ${report.numFailedTests} failed`);
-            for (const suite of report.testResults.filter(result => result.status !== 'passed')) {
+            const failedSuites = report.testResults.filter(result => result.status !== 'passed');
+            const maxNames = 20;
+            const failedTests = failedSuites.flatMap(suite => (suite.assertionResults ?? [])
+              .filter(assertion => assertion.status === 'failed')
+              .map(assertion => `${suite.name} / ${assertion.fullName ?? assertion.title ?? 'Unnamed test'}`));
+            for (const suite of failedSuites.slice(0, maxNames)) {
               console.log(`Failed suite: ${suite.name}`);
             }
+            for (const name of failedTests.slice(0, maxNames)) {
+              console.log(`Failed test: ${name.replace(/\s+/g, ' ').slice(0, 500)}`);
+            }
+            if (failedTests.length > maxNames) console.log(`${failedTests.length - maxNames} additional failed tests omitted.`);
           }
           JS
           exit "$qs_functions_test_status"
