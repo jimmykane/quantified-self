@@ -198,22 +198,43 @@ function historyDatePattern(point, testCase) {
   const monthPattern = String.raw`(?:${month}|${shortMonth})`;
   const dayPattern = String.raw`${day}(?:st|nd|rd|th)?`;
   const yearPattern = String.raw`(?:,?\s+${year}\b|(?!,?\s+\d{4}\b))`;
-  const yesterday = Date.parse(`${testCase.date}T00:00:00Z`) - 86_400_000 === point.dayMs ? '|yesterday' : '';
+  const daysAgo = (Date.parse(`${testCase.date}T00:00:00Z`) - point.dayMs) / 86_400_000;
+  const relative = ['|today', '|(?<!day before )yesterday', '|day before yesterday'][daysAgo] ?? '';
 
-  return new RegExp(String.raw`\b(?:${iso}|${monthPattern}\s+${dayPattern}${yearPattern}|${dayPattern}\s+${monthPattern}${yearPattern}${yesterday})\b`, 'i');
+  return new RegExp(String.raw`\b(?:${iso}|${monthPattern}\s+${dayPattern}${yearPattern}|${dayPattern}\s+${monthPattern}${yearPattern}${relative})\b`, 'gi');
 }
 
 function explainsHistoricalLoad(testCase, answer) {
   const expected = testCase.formHistory.at(-1);
-  const otherDates = testCase.formHistory.slice(0, -1).map(point => historyDatePattern(point, testCase));
-  const expectedDate = historyDatePattern(expected, testCase);
-  const number = String(testCase.numeric.value).replace('.', '\\.');
-  const value = new RegExp(String.raw`(?<![\d.+-])\+?${number}\s*${testCase.numeric.unit}\b`, 'i');
+  const datePatterns = testCase.formHistory.map(point => ({ point, pattern: historyDatePattern(point, testCase) }));
+  const valuePattern = new RegExp(String.raw`(?<![\d.+-])(?<value>[-+]?\d+(?:\.\d+)?)\s*${testCase.numeric.unit}\b`, 'gi');
   const normalized = answer.replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.(?=\s+\d)/gi, '$1').replaceAll('−', '-');
-  const matchingClauses = normalized.split(/(?:[.!?;]\s+|\n+)/).filter(clause => value.test(clause));
+  const clauses = normalized.split(/(?:[.!?;]\s+|\n+)/);
+  const matchedDays = new Set();
 
-  return matchingClauses.some(clause => expectedDate.test(clause))
-    && !matchingClauses.some(clause => otherDates.some(date => date.test(clause)));
+  for (const clause of clauses) {
+    const values = [...clause.matchAll(valuePattern)].map(match => ({ index: match.index, load: Number(match.groups.value) }));
+
+    if (!values.length) continue;
+
+    const dates = datePatterns.flatMap(({ point, pattern }) => [...clause.matchAll(pattern)].map(match => ({ index: match.index, point })));
+    const mentions = [...values, ...dates].sort((a, b) => a.index - b.index);
+    const distinct = mentions.filter((mention, index) => !mention.point || mentions[index - 1]?.point !== mention.point);
+
+    // Accept either date-first or value-first clauses, including comparisons.
+    // Reject ambiguous, unpaired, or incorrect date/value assertions.
+    for (let i = 0; i < distinct.length; i += 2) {
+      const pair = distinct.slice(i, i + 2);
+      const date = pair.find(mention => mention.point)?.point;
+      const load = pair.find(mention => mention.load !== undefined)?.load;
+
+      if (!date || load !== date.load) return false;
+
+      matchedDays.add(date.dayMs);
+    }
+  }
+
+  return matchedDays.has(expected.dayMs);
 }
 
 function mcpChecks(testCase, output, stats) {
