@@ -50,7 +50,7 @@
 .training-update-toggle { color: var(--mat-sys-primary); }
 .training-update-toggle.warning { color: var(--mat-sys-error); }
 .training-update-spinning { animation: training-update-spin 1.6s linear infinite; }
-.training-update-details { margin: 0 0 var(--space-3); font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
+.training-update-details { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--radius-md); background: var(--mat-sys-surface-container-low); font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .training-update-details strong { color: var(--mat-sys-on-surface); }
 .training-update-details p { margin: var(--space-1) 0 0; }
 @keyframes training-update-spin { to { transform: rotate(360deg); } }

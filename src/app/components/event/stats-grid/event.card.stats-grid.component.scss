@@ -5,7 +5,7 @@
 }
 
 .summary-metric-tabs {
-  --header-stats-padding: 8px 0 0;
+  --header-stats-padding: var(--space-2) 0 0;
   width: 100%;
 }
 
@@ -17,8 +17,9 @@
 .summary-tab-label {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-2);
   height: 100%;
+  font-weight: 600;
 }
 
 .summary-tab-icon {
@@ -28,7 +29,7 @@
 }
 
 :host ::ng-deep .summary-metric-tabs .mat-mdc-tab {
-  height: 44px;
+  height: var(--qs-tap-min);
 }
 
 :host ::ng-deep .summary-metric-tabs .mat-mdc-tab .mdc-tab__content {
@@ -69,7 +70,7 @@
   }
 
   :host ::ng-deep .summary-metric-tabs .mat-mdc-tab {
-    min-width: 44px;
+    min-width: var(--qs-tap-min);
     padding-inline: var(--space-2);
   }
 

@@ -27,9 +27,8 @@
 .health-eyebrow {
   color: var(--mat-sys-primary);
   font: var(--mat-sys-label-small);
-  letter-spacing: 0.045em;
-  margin: 0 0 0.1rem;
-  text-transform: uppercase;
+  font-weight: 600;
+  margin: 0 0 var(--space-0-5);
 }
 
 .health-priority-grid {
@@ -116,7 +115,7 @@
 }
 
 .health-priority-tab-label strong {
-  font: 600 1.125rem/1 'Barlow Condensed', sans-serif;
+  font: 600 1.125rem/1 var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
 }
 
@@ -127,7 +126,7 @@
 
 .health-priority-chart-source {
   display: grid;
-  gap: 0.05rem;
+  gap: var(--space-0-5);
   min-width: 0;
   padding-block: 0.15rem;
 }
@@ -171,7 +170,7 @@
 
 .health-priority-value {
   display: grid;
-  gap: 0.05rem;
+  gap: var(--space-0-5);
   min-width: 0;
   text-align: left;
 }
@@ -185,22 +184,24 @@
 }
 
 .health-priority-value strong {
-  font-family: 'Barlow Condensed', sans-serif;
-  font-size: 1rem;
+  font-family: var(--qs-font-numeric);
+  font-size: 1.125rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .health-priority-source-label {
   color: var(--mat-sys-on-surface-variant);
-  flex: 0 0 auto;
+  min-width: 0;
   font: var(--mat-sys-label-small);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 
 .health-priority-value small {
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.68rem;
+  font-size: var(--qs-text-fine);
   line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;

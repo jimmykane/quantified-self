@@ -1,6 +1,6 @@
 <section class="detail-load-status">
   <h2>{{ heading() }}</h2>
-  <div class="detail-load-panel" [class.detail-load-panel--compact]="compact()">
+  <div class="detail-load-panel" [class.detail-load-panel--compact]="compact()" [class.detail-load-panel--failed]="failed()">
     <mat-icon aria-hidden="true">{{ failed() ? 'cloud_off' : icon() }}</mat-icon>
     <p role="status">{{ message() }}</p>
     @if (failed()) {
