@@ -11,6 +11,9 @@ import { ShellNavigationEffectsService } from '../../services/shell-navigation-e
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -35,8 +38,42 @@ describe('SideNavComponent', () => {
     let mockHapticsService: any;
     let mockSnackBar: any;
     let notesDialogs: { open: ReturnType<typeof vi.fn>; openDialogs: unknown[] };
+    const unreadCount = signal(0);
+
+    const overlay = (): HTMLElement => TestBed.inject(OverlayContainer).getContainerElement();
+
+    const trigger = (label: string) => fixture.debugElement.queryAll(By.directive(MatMenuTrigger))
+        .find(item => item.nativeElement.textContent.includes(label) || item.nativeElement.getAttribute('aria-label')?.startsWith(label));
+
+    async function openMenu(label: string): Promise<HTMLElement> {
+        const menuTrigger = trigger(label)?.injector.get(MatMenuTrigger);
+        expect(menuTrigger).toBeTruthy();
+        menuTrigger!.openMenu();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        return overlay();
+    }
+
+    async function closeMenu(label: string): Promise<void> {
+        trigger(label)?.injector.get(MatMenuTrigger).closeMenu();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    async function setupNavigation(): Promise<Router> {
+        vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+        TestBed.inject(ShellNavigationEffectsService);
+        const router = TestBed.inject(Router);
+        await router.navigateByUrl('/previous');
+        mockHapticsService.selection.mockClear();
+
+        return router;
+    }
 
     beforeEach(async () => {
+        unreadCount.set(0);
         mockAuthService = {
             user$: of(null),
             signOut: vi.fn().mockResolvedValue(undefined),
@@ -73,9 +110,10 @@ describe('SideNavComponent', () => {
 
         await TestBed.configureTestingModule({
             declarations: [SideNavComponent],
-            imports: [RouterLink, RouterLinkActive],
+            imports: [RouterLink, RouterLinkActive, MatMenuModule],
             providers: [
                 provideRouter([{ path: '**', children: [] }]),
+                provideNoopAnimations(),
                 { provide: AppAuthService, useValue: mockAuthService },
                 { provide: AppUserService, useValue: mockUserService },
                 { provide: AppSideNavService, useValue: mockSideNavService },
@@ -84,7 +122,7 @@ describe('SideNavComponent', () => {
                 { provide: MatSnackBar, useValue: mockSnackBar },
                 { provide: MatDialog, useValue: notesDialogs },
                 { provide: AppHapticsService, useValue: mockHapticsService },
-                { provide: AppWhatsNewService, useValue: { unreadCount: signal(0) } },
+                { provide: AppWhatsNewService, useValue: { unreadCount } },
             ],
             schemas: [NO_ERRORS_SCHEMA]
         }).compileComponents();
@@ -97,45 +135,39 @@ describe('SideNavComponent', () => {
         expect(component).toBeTruthy();
     });
 
-    it('offers Admin only when signed in with compact Admin access', () => {
-        const adminLink = () => fixture.nativeElement.querySelector('a[href="/admin"]');
+    it('offers Admin only in Account when signed in with compact Admin access', async () => {
         fixture.detectChanges();
-        expect(adminLink()).toBeNull();
-
+        expect(trigger('Account:')).toBeUndefined();
         mockUserService.user.mockReturnValue(new User('regular-owner'));
         fixture.detectChanges();
-        expect(adminLink()).toBeNull();
-
-        mockUserService.user.mockReturnValue(new User('admin-owner'));
+        expect((await openMenu('Account:')).querySelector('a[href="/admin"]')).toBeNull();
+        await closeMenu('Account:');
         fixture.componentRef.setInput('showAdminLink', true);
         fixture.detectChanges();
-        expect(adminLink()?.textContent).toContain('Admin');
-
+        expect((await openMenu('Account:')).querySelector('a[href="/admin"]')?.textContent).toContain('Admin');
+        await closeMenu('Account:');
         mockUserService.user.mockReturnValue(null);
         fixture.detectChanges();
-        expect(adminLink()).toBeNull();
-        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+        expect(trigger('Account:')).toBeUndefined();
+        expect(overlay().querySelector('a[href="/admin"]')).toBeNull();
     });
 
     it('closes the compact drawer and navigates to Admin with one navigation haptic', async () => {
         mockUserService.user.mockReturnValue(new User('admin-owner'));
-        vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-        TestBed.inject(ShellNavigationEffectsService);
-        const router = TestBed.inject(Router);
-        await router.navigateByUrl('/activities');
-        mockHapticsService.selection.mockClear();
+        const router = await setupNavigation();
         fixture.componentRef.setInput('showAdminLink', true);
         fixture.detectChanges();
-
-        const link = fixture.nativeElement.querySelector('a[href="/admin"]') as HTMLAnchorElement;
-        expect(link).not.toBeNull();
+        const menu = await openMenu('Account:');
+        expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+        mockHapticsService.selection.mockClear();
+        const link = menu.querySelector<HTMLAnchorElement>('a[href="/admin"]')!;
         link.click();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(router.url).toBe('/admin');
-        expect(link.getAttribute('aria-current')).toBe('page');
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+        expect(trigger('Account:')?.nativeElement.classList.contains('active')).toBe(true);
     });
 
     it('shows Activities under Overview after Calendar for signed-in users only', () => {
@@ -173,7 +205,7 @@ describe('SideNavComponent', () => {
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
     });
 
-    it('renders the full signed-in navigation on Android and keeps sign-out a separate action', async () => {
+    it('renders the full signed-in navigation on Android and keeps sign-out a separate Account action', async () => {
         Object.defineProperty(component, 'androidBeta', { value: true });
         mockUserService.user.mockReturnValue({ uid: 'activity-owner', displayName: 'Athlete' });
         const router = TestBed.inject(Router);
@@ -181,25 +213,30 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-
         const navigation: HTMLElement = fixture.nativeElement.querySelector('mat-nav-list');
         const overview = navigation.querySelector('[aria-labelledby="sidenav-overview-heading"]')!;
         expect(Array.from(overview.querySelectorAll('[routerlink]'), link => link.getAttribute('routerlink')))
             .toEqual(['/dashboard', '/calendar', '/activities']);
         expect(overview.querySelector('.sidenav-route-link[href="/activities"]')?.getAttribute('aria-current')).toBe('page');
-        for (const route of ['/training', '/training/plans', '/health', '/routes', '/mytracks', '/services', '/subscriptions']) {
+
+        for (const route of ['/training', '/training/plans', '/health', '/routes', '/mytracks']) {
             expect(navigation.querySelector(`[routerlink="${route}"]`)).toBeTruthy();
         }
-        expect(navigation.querySelector('mat-button-toggle-group')).toBeTruthy();
-        const profile: HTMLAnchorElement = navigation.querySelector('.sidenav-profile')!;
+
+        const profile: HTMLButtonElement = fixture.nativeElement.querySelector('.sidenav-profile')!;
         expect(profile.textContent).toContain('Athlete');
-        expect(profile.getAttribute('href')).toBe('/settings?section=profile');
         expect(profile.querySelector('.sidenav-avatar mat-icon')?.textContent).toBe('person');
         expect(navigation.querySelector('mat-action-list')).toBeNull();
-        const signOut: HTMLButtonElement = fixture.nativeElement.querySelector('mat-action-list button[mat-list-item]');
-        expect(signOut.classList.contains('sidenav-action')).toBe(true);
-        expect(signOut.textContent).toContain('Sign out');
+        const menu = await openMenu('Account:');
+        expect(menu.querySelector('[href="/settings?section=profile"]')).toBeTruthy();
+        expect(menu.querySelector('[href="/services?serviceName=mcp"]')).toBeTruthy();
+        expect(menu.querySelector('[href="/subscriptions"]')).toBeTruthy();
 
+        const signOut = Array.from(menu.querySelectorAll<HTMLButtonElement>('button[mat-menu-item]'))
+            .find(item => item.textContent?.includes('Sign out'))!;
+
+        expect(signOut).toBeTruthy();
+        mockHapticsService.selection.mockClear();
         signOut.click();
         await fixture.whenStable();
         expect(mockAuthService.signOut).toHaveBeenCalledOnce();
@@ -225,7 +262,7 @@ describe('SideNavComponent', () => {
         mockUserService.hasActionableProfileReadFailure.set(false);
         fixture.detectChanges();
         expect(view.querySelector('a[href="/login"]')?.textContent).toContain('Sign in');
-        expect(view.querySelector('mat-action-list')).toBeNull();
+        expect(view.querySelector('mat-action-list')?.textContent).not.toContain('Sign out');
     });
 
     it('does not render a navigation section heading', () => {
@@ -245,12 +282,12 @@ describe('SideNavComponent', () => {
         expect(mockThemeService.setPreferredTheme).toHaveBeenCalledWith(AppThemes.Dark, event);
     });
 
-    it('should delegate system theme preference changes to the theme service', async () => {
+    it('persists an explicit unchanged System preference without a haptic', async () => {
         const event = new MouseEvent('click');
 
         await component.setTheme(SYSTEM_THEME_PREFERENCE, event);
 
-        expect(mockHapticsService.selection).toHaveBeenCalledTimes(1);
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
         expect(mockThemeService.setPreferredTheme).toHaveBeenCalledWith(SYSTEM_THEME_PREFERENCE, event);
     });
 
@@ -280,24 +317,36 @@ describe('SideNavComponent', () => {
         openSpy.mockRestore();
     });
 
-    it('keeps only the supported footer actions for guests and signed-in users', () => {
+    it('keeps all supported Help & support actions accessible to guests and signed-in users', async () => {
         for (const user of [null, new User('footer-user')]) {
             mockUserService.user.mockReturnValue(user);
             fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('a[href="/help"]')).toBeNull();
+            const menu = await openMenu('Help & support');
 
-            const actions = Array.from(
-                fixture.nativeElement.querySelectorAll('.sidenav-footer-links [matTooltip]') as NodeListOf<HTMLElement>,
-            ).map(action => action.getAttribute('matTooltip'));
+            const actions = [...menu.querySelectorAll<HTMLElement>('[mat-menu-item]')].map(action => {
+                return action.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim();
+            });
 
-            expect(actions).toEqual(['Release Notes', 'Star on GitHub', 'Contact Support', 'Report a Bug', 'Policies']);
+            expect(actions).toEqual(['Help', 'Release Notes', 'Contact Support', 'Report a Bug', 'Policies', 'Star on GitHub']);
+            expect(menu.querySelector('.sidenav-menu-detail')?.textContent?.trim()).toBe(`Version ${component.appVersion}`);
+            expect(fixture.nativeElement.querySelector('.sidenav-brand').textContent).not.toContain(component.appVersion);
+            await closeMenu('Help & support');
         }
     });
 
-    it('renders contact support as a same-context email link', () => {
+    it('keeps unread release notes visible on the Help & support control', () => {
         fixture.detectChanges();
+        expect(trigger('Help & support')?.nativeElement.getAttribute('aria-label')).toBe('Help & support');
+        unreadCount.set(2);
+        fixture.detectChanges();
+        expect(trigger('Help & support')?.nativeElement.getAttribute('aria-label')).toBe('Help & support, 2 unread release notes');
+        expect(mockHapticsService.selection).not.toHaveBeenCalled();
+    });
 
-        const supportLink = fixture.nativeElement.querySelector('a[aria-label="Contact Support"]') as HTMLAnchorElement | null;
-
+    it('renders contact support as a same-context email link', async () => {
+        fixture.detectChanges();
+        const supportLink = (await openMenu('Help & support')).querySelector('a[aria-label="Contact Support"]');
         expect(supportLink?.getAttribute('href')).toBe('mailto:support@quantified-self.io');
         expect(supportLink?.getAttribute('target')).toBeNull();
         expect(supportLink?.getAttribute('rel')).toBeNull();
@@ -395,7 +444,7 @@ describe('SideNavComponent', () => {
 
         fixture.detectChanges();
         const trainingItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
+            .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Training'));
 
         expect(trainingItem).toBeTruthy();
@@ -407,7 +456,8 @@ describe('SideNavComponent', () => {
         expect(trainingItem?.nativeElement.textContent).not.toContain('Beta');
     });
 
-    it.each(['free', 'basic', 'pro'])('uses flat labelled navigation sections for signed-in %s accounts', stripeRole => {
+    it.each(['free', 'basic', 'pro'])('uses flat labelled navigation sections for signed-in %s accounts', async stripeRole => {
+        await setupNavigation();
         mockUserService.user = vi.fn().mockReturnValue({
             uid: 'user-1',
             stripeRole,
@@ -429,7 +479,6 @@ describe('SideNavComponent', () => {
             ['sidenav-overview-heading', ['Dashboard', 'Calendar', 'Activities']],
             ['sidenav-training-health-heading', ['Training', 'Plans', 'Health', 'Timeline notes', 'Assistant']],
             ['sidenav-explore-heading', ['Routes', 'My Tracks']],
-            ['sidenav-tools-heading', ['Compare Files', 'Send activities']],
         ] as const;
         for (const [headingId, expectedLabels] of expectedGroups) {
             const group = fixture.nativeElement.querySelector(`[aria-labelledby="${headingId}"]`) as HTMLElement;
@@ -438,10 +487,9 @@ describe('SideNavComponent', () => {
             expect(rows.map(row => row.querySelector('span')?.textContent?.trim())).toEqual(expectedLabels);
         }
         expect(fixture.nativeElement.querySelector('.sidenav-subitem-guide, .sidenav-subitem')).toBeNull();
-        const sendItem = navigationItems.find(item => item.nativeElement.getAttribute('routerlink') === '/send-activities');
-        expect(sendItem?.nativeElement.textContent).toContain('Send activities');
-        expect(sendItem?.nativeElement.querySelector('.pro-badge')).toBeNull();
-        healthItem!.triggerEventHandler('click', new MouseEvent('click'));
+        expect(navigationItems).toHaveLength(10);
+        healthItem!.nativeElement.click();
+        await fixture.whenStable();
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
     });
@@ -459,14 +507,14 @@ describe('SideNavComponent', () => {
 
         fixture.detectChanges();
         const healthItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
+            .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Health'));
 
         expect(healthItem).toBeUndefined();
         expect(fixture.nativeElement.querySelector('.sidenav-notes-item')).toBeNull();
     });
 
-    it('keeps one prepared view current through sign-in, account changes and sign-out', () => {
+    it('keeps one prepared view current through sign-in, account changes and sign-out', async () => {
         const currentUser = signal<{ uid: string; displayName: string; email: string; stripeRole: string } | null>(null);
         mockUserService.user = currentUser;
         mockUserService.isProSignal = computed(() => currentUser()?.stripeRole === 'pro');
@@ -477,20 +525,21 @@ describe('SideNavComponent', () => {
 
         currentUser.set({ uid: 'pro-owner', displayName: 'Pro Owner', email: 'pro@example.test', stripeRole: 'pro' });
         fixture.detectChanges();
-        expect(view.querySelector('.sidenav-user-email')?.textContent).toContain('pro@example.test');
+        expect(trigger('Account:')?.nativeElement.getAttribute('aria-label')).toContain('pro@example.test');
         expect(view.querySelector('.sidenav-pro-badge')).toBeTruthy();
         expect(view.querySelector('.sidenav-basic-badge')).toBeNull();
 
         currentUser.set({ uid: 'basic-owner', displayName: 'Basic Owner', email: 'basic@example.test', stripeRole: 'basic' });
         fixture.detectChanges();
         expect(fixture.nativeElement).toBe(view);
-        expect(view.querySelector('.sidenav-user-email')?.textContent).toContain('basic@example.test');
+        expect(trigger('Account:')?.nativeElement.getAttribute('aria-label')).toContain('basic@example.test');
         expect(view.textContent).not.toContain('pro@example.test');
         expect(view.querySelector('.sidenav-pro-badge')).toBeNull();
         expect(view.querySelector('.sidenav-basic-badge')).toBeNull();
-        const connectivity = fixture.debugElement.queryAll(By.directive(RouterLink))
-            .find(link => link.nativeElement.textContent.includes('Connectivity'));
-        expect(connectivity?.injector.get(RouterLink).urlTree?.toString()).toBe('/services?serviceName=mcp');
+        const accountMenu = await openMenu('Account:');
+        expect(accountMenu.querySelector('.sidenav-user-email')?.textContent).toBe('basic@example.test');
+        expect(accountMenu.querySelector('a[href="/services?serviceName=mcp"]')).toBeTruthy();
+        mockHapticsService.selection.mockClear();
 
         currentUser.set(null);
         fixture.detectChanges();
@@ -498,6 +547,8 @@ describe('SideNavComponent', () => {
         expect(view.querySelector('[routerlink="/dashboard"], [routerlink="/health"], [routerlink="/send-activities"]')).toBeNull();
         expect(view.textContent).not.toContain('basic@example.test');
         expect(view.textContent).toContain('Login');
+        await fixture.whenStable();
+        expect(overlay().querySelector('a[href="/services?serviceName=mcp"]')).toBeNull();
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
     });
 
@@ -568,7 +619,8 @@ describe('SideNavComponent', () => {
         expect(plansItem.classList.contains('active')).toBe(false);
     });
 
-    it('shows Plans as a full-level row without a beta label after Training and closes on selection', () => {
+    it('shows Plans as a full-level row without a beta label after Training and closes on selection', async () => {
+        await setupNavigation();
         mockUserService.user = vi.fn().mockReturnValue({
             uid: TRAINING_PLANNING_NAVIGATION_ALLOWED_UID,
             displayName: 'Athlete',
@@ -577,7 +629,7 @@ describe('SideNavComponent', () => {
 
         fixture.detectChanges();
         const plansItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
+            .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Plans'));
 
         expect(plansItem).toBeTruthy();
@@ -587,7 +639,8 @@ describe('SideNavComponent', () => {
         expect(plansItem?.nativeElement.parentElement?.getAttribute('aria-labelledby')).toBe('sidenav-training-health-heading');
         expect(plansItem?.nativeElement.previousElementSibling?.getAttribute('routerlink')).toBe('/training');
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
-        plansItem!.triggerEventHandler('click', new MouseEvent('click'));
+        plansItem!.nativeElement.click();
+        await fixture.whenStable();
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
     });
@@ -601,101 +654,77 @@ describe('SideNavComponent', () => {
 
         fixture.detectChanges();
         const plansItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
+            .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Plans'));
 
         expect(plansItem).toBeTruthy();
         expect(plansItem?.nativeElement.textContent).not.toMatch(/beta/i);
     });
 
-    it('opens the profile section when the signed-in profile shortcut is selected', () => {
-        mockUserService.user = vi.fn().mockReturnValue({
-            uid: 'user-1',
-            displayName: 'Athlete',
-            email: 'athlete@example.com'
-        });
-
+    it('opens the profile section through the Account menu', async () => {
+        mockUserService.user.mockReturnValue({ uid: 'user-1', displayName: 'Athlete', email: 'athlete@example.com' });
+        const router = await setupNavigation();
         fixture.detectChanges();
-
-        const profileShortcut = fixture.debugElement.query(By.css('.sidenav-profile'));
-        expect(profileShortcut).toBeTruthy();
-        expect(profileShortcut.nativeElement.getAttribute('href')).toBe('/settings?section=profile');
+        const accountMenu = await openMenu('Account:');
+        const profileLink = accountMenu.querySelector<HTMLAnchorElement>('a[href="/settings?section=profile"]')!;
+        expect(profileLink).toBeTruthy();
+        mockHapticsService.selection.mockClear();
+        profileLink.click();
+        await fixture.whenStable();
+        expect(router.url).toBe('/settings?section=profile');
+        expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+        expect(mockSideNavService.close).toHaveBeenCalledOnce();
     });
 
-    it('keeps Tools after Explore and before Account without changing its actions', () => {
-        mockUserService.user = vi.fn().mockReturnValue({
-            uid: TRAINING_PLANNING_NAVIGATION_ALLOWED_UID,
-            displayName: 'Athlete',
-            email: 'athlete@example.com'
-        });
-
+    it('marks the correct Account menu destination as current when reopening Settings or Profile', async () => {
+        mockUserService.user.mockReturnValue(new User('settings-owner'));
+        const router = await setupNavigation();
         fixture.detectChanges();
-        const navigationItems = fixture.debugElement.queryAll(By.css('mat-list-item, a[mat-list-item]'));
-        const dashboardItem = navigationItems.find(item => item.nativeElement.textContent.includes('Dashboard'));
-        const activitiesItem = navigationItems.find(item => item.nativeElement.getAttribute('routerlink') === '/activities');
-        const healthItem = navigationItems.find(item => item.nativeElement.textContent.includes('Health'));
-        const calendarItem = navigationItems.find(item => item.nativeElement.textContent.includes('Calendar'));
-        const plansItem = navigationItems.find(item => item.nativeElement.textContent.includes('Plans'));
-        const trainingItem = navigationItems.find(item => item.nativeElement.textContent.includes('Training'));
-        const routesItem = navigationItems.find(item => item.nativeElement.textContent.includes('Routes'));
-        const sendItem = navigationItems.find(item => item.nativeElement.textContent.includes('Send activities'));
-        const tagsItem = navigationItems.find(item => item.nativeElement.textContent.includes('Tags'));
-        const myTracksItem = navigationItems.find(item => item.nativeElement.textContent.includes('My Tracks'));
-        const assistantItem = navigationItems.find(item => item.nativeElement.textContent.includes('Assistant'));
-        const timelineNotesItem = navigationItems.find(item => item.nativeElement.textContent.includes('Timeline notes'));
-        const compareFilesItem = navigationItems.find(item => item.nativeElement.textContent.includes('Compare Files'));
 
-        expect(dashboardItem).toBeTruthy();
-        expect(healthItem).toBeTruthy();
-        expect(calendarItem).toBeTruthy();
-        expect(plansItem).toBeTruthy();
-        expect(trainingItem).toBeTruthy();
-        expect(routesItem).toBeTruthy();
-        expect(sendItem).toBeTruthy();
-        expect(tagsItem).toBeUndefined();
-        expect(myTracksItem).toBeTruthy();
-        expect(assistantItem).toBeTruthy();
-        expect(compareFilesItem).toBeTruthy();
-        const dashboardIndex = navigationItems.indexOf(dashboardItem!);
-        expect([
-            navigationItems.indexOf(dashboardItem!),
-            navigationItems.indexOf(calendarItem!),
-            navigationItems.indexOf(activitiesItem!),
-            navigationItems.indexOf(trainingItem!),
-            navigationItems.indexOf(plansItem!),
-            navigationItems.indexOf(healthItem!),
-            navigationItems.indexOf(timelineNotesItem!),
-            navigationItems.indexOf(assistantItem!),
-            navigationItems.indexOf(routesItem!),
-            navigationItems.indexOf(myTracksItem!),
-            navigationItems.indexOf(compareFilesItem!),
-            navigationItems.indexOf(sendItem!),
-        ]).toEqual([
-            dashboardIndex,
-            dashboardIndex + 1,
-            dashboardIndex + 2,
-            dashboardIndex + 3,
-            dashboardIndex + 4,
-            dashboardIndex + 5,
-            dashboardIndex + 6,
-            dashboardIndex + 7,
-            dashboardIndex + 8,
-            dashboardIndex + 9,
-            dashboardIndex + 10,
-            dashboardIndex + 11,
+        for (const [url, current] of [
+            ['/settings', 'settings'],
+            ['/settings?section=profile', 'profile'],
+            ['/settings?section=account&view=details#account', 'profile'],
+            ['/settings?section=privacy', 'settings'],
+            ['/health?section=profile', null],
+        ] as const) {
+            await router.navigateByUrl(url);
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const accountMenu = await openMenu('Account:');
+            const profile = accountMenu.querySelector('a[href="/settings?section=profile"]');
+            const settings = accountMenu.querySelector('a[href="/settings"]');
+            expect(profile?.getAttribute('aria-current')).toBe(current === 'profile' ? 'page' : null);
+            expect(settings?.getAttribute('aria-current')).toBe(current === 'settings' ? 'page' : null);
+            expect(profile?.classList.contains('active')).toBe(current === 'profile');
+            expect(settings?.classList.contains('active')).toBe(current === 'settings');
+            expect(trigger('Account:')?.nativeElement.classList.contains('active')).toBe(current !== null);
+            await closeMenu('Account:');
+        }
+    });
+
+    it('keeps Tools, Help & support and Account together after the ten primary destinations', async () => {
+        mockUserService.user.mockReturnValue({ uid: TRAINING_PLANNING_NAVIGATION_ALLOWED_UID, displayName: 'Athlete' });
+        const router = await setupNavigation();
+        fixture.detectChanges();
+        const navigation: HTMLElement = fixture.nativeElement.querySelector('mat-nav-list');
+        expect([...navigation.querySelectorAll('a[mat-list-item]')].map(item => item.getAttribute('href'))).toEqual([
+            '/dashboard', '/calendar', '/activities', '/training', '/training/plans', '/health', '/health/compare', '/ai-insights', '/routes', '/mytracks',
         ]);
-        expect(assistantItem?.nativeElement.textContent).toContain('Assistant');
-        expect(assistantItem?.nativeElement.textContent).not.toContain('Going away');
-        expect(assistantItem?.nativeElement.textContent).not.toContain('BETA');
-        expect(assistantItem?.nativeElement.getAttribute('aria-label')).toBeNull();
-        const toolsGroup = fixture.nativeElement.querySelector('[role="group"][aria-labelledby="sidenav-tools-heading"]') as HTMLElement;
-        expect(toolsGroup.querySelector('#sidenav-tools-heading')?.textContent?.trim()).toBe('Tools');
-        expect(compareFilesItem?.nativeElement.parentElement).toBe(toolsGroup);
-        expect(sendItem?.nativeElement.parentElement).toBe(toolsGroup);
-        expect(toolsGroup.previousElementSibling?.getAttribute('aria-labelledby')).toBe('sidenav-explore-heading');
-        expect(toolsGroup.nextElementSibling?.textContent?.trim()).toBe('Account');
-        expect(mockHapticsService.selection).not.toHaveBeenCalled();
-        sendItem!.triggerEventHandler('click', new MouseEvent('click'));
+        const utilities: HTMLElement = fixture.nativeElement.querySelector('.sidenav-utilities');
+        expect(utilities.previousElementSibling).toBe(navigation);
+        expect([...utilities.querySelectorAll(':scope > button[mat-list-item]')].map(item => item.querySelector('[matListItemTitle]')?.textContent?.trim()))
+            .toEqual(['Tools', 'Help & support', 'Athlete']);
+        const menu = await openMenu('Tools');
+        const sendItem = menu.querySelector<HTMLAnchorElement>('a[href="/send-activities"]')!;
+        expect(sendItem.textContent).toContain('Send activities');
+        mockHapticsService.selection.mockClear();
+        sendItem.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(router.url).toBe('/send-activities');
+        expect(trigger('Tools')?.nativeElement.classList.contains('active')).toBe(true);
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
     });
@@ -713,7 +742,7 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
 
         const myTracksItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
+            .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('My Tracks'));
 
         expect(myTracksItem).toBeTruthy();
@@ -724,106 +753,58 @@ describe('SideNavComponent', () => {
         expect(myTracksItem?.nativeElement.textContent).not.toContain('BASIC');
     });
 
-    it('links free users to Connectivity so they can manage MCP clients', () => {
-        mockUserService.user = vi.fn().mockReturnValue({
-            uid: 'user-1',
-            displayName: 'Free User',
-            email: 'free@example.com',
-        });
-        mockUserService.hasPaidAccessSignal = vi.fn().mockReturnValue(false);
-
+    it.each(['free', 'basic', 'pro'])('links %s users to their existing Connectivity destination', async stripeRole => {
+        mockUserService.user.mockReturnValue({ uid: 'user-1', stripeRole, displayName: 'Athlete' });
+        mockUserService.isProSignal.mockReturnValue(stripeRole === 'pro');
         fixture.detectChanges();
-
-        const connectivityItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
-            .find(item => item.nativeElement.textContent.includes('Connectivity'));
-
-        expect(connectivityItem).toBeTruthy();
-        expect(connectivityItem?.nativeElement.getAttribute('routerlink')).toBe('/services');
-        expect(connectivityItem?.nativeElement.textContent).not.toContain('PRO');
-        expect(connectivityItem?.nativeElement.querySelector('.lock-icon')).toBeNull();
-        const template = readFileSync(
-            resolve(process.cwd(), 'src/app/components/sidenav/sidenav.component.html'),
-            'utf8',
-        );
-        expect(template).toContain(
-            "[queryParams]=\"isProUser ? null : { serviceName: 'mcp' }\"",
-        );
+        const menu = await openMenu('Account:');
+        const url = stripeRole === 'pro' ? '/services' : '/services?serviceName=mcp';
+        const connectivityItem = menu.querySelector(`a[href="${url}"]`);
+        expect(connectivityItem?.textContent).toContain('Connectivity');
+        expect(connectivityItem?.textContent).not.toContain('PRO');
     });
 
-    it('links Basic users to the free MCP tab because provider connections require Pro', () => {
-        mockUserService.user = vi.fn().mockReturnValue({
-            uid: 'user-2',
-            displayName: 'Basic User',
-            email: 'basic@example.com',
-            stripeRole: 'basic',
-        });
-        mockUserService.hasPaidAccessSignal = vi.fn().mockReturnValue(true);
-        mockUserService.isProSignal = vi.fn().mockReturnValue(false);
-
+    it('keeps Compare Files in Tools for guests and signed-in users and hides Send activities on sign-out', async () => {
+        const router = await setupNavigation();
         fixture.detectChanges();
 
-        const connectivityItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
-            .find(item => item.nativeElement.textContent.includes('Connectivity'));
-
-        expect(connectivityItem).toBeTruthy();
-        expect(component.isProUser).toBe(false);
-        const template = readFileSync(
-            resolve(process.cwd(), 'src/app/components/sidenav/sidenav.component.html'),
-            'utf8',
-        );
-        expect(template).toContain(
-            "[queryParams]=\"isProUser ? null : { serviceName: 'mcp' }\"",
-        );
+        for (const signedIn of [false, true, false]) {
+            mockUserService.user.mockReturnValue(signedIn ? new User('signed-in') : null);
+            fixture.detectChanges();
+            const menu = await openMenu('Tools');
+            const compare = menu.querySelector<HTMLAnchorElement>('a[href="/tools/compare"]')!;
+            expect(compare.textContent).toContain('Compare Files');
+            expect(compare.textContent).not.toContain('New');
+            expect(menu.querySelectorAll('[mat-menu-item]')).toHaveLength(signedIn ? 2 : 1);
+            expect(!!menu.querySelector('[href="/send-activities"]')).toBe(signedIn);
+            mockAnalyticsService.logToolCompareEntry.mockClear();
+            mockHapticsService.selection.mockClear();
+            mockSideNavService.close.mockClear();
+            compare.click();
+            await fixture.whenStable();
+            expect(router.url).toBe('/tools/compare');
+            expect(mockAnalyticsService.logToolCompareEntry).toHaveBeenCalledWith('side_nav', signedIn);
+            expect(mockSideNavService.close).toHaveBeenCalledOnce();
+            expect(mockHapticsService.selection).toHaveBeenCalledOnce();
+            await router.navigateByUrl('/previous');
+            await fixture.whenStable();
+        }
     });
 
-    it('keeps Compare Files in Tools for guests and signed-in users and hides Send activities on sign-out', () => {
+    it('offers the current theme and all three choices in guest Appearance', async () => {
         fixture.detectChanges();
-
-        let compareFilesItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
-            .find(item => item.nativeElement.textContent.includes('Compare Files'));
-
-        expect(compareFilesItem).toBeTruthy();
-        expect(
-            compareFilesItem?.nativeElement.getAttribute('routerlink')
-            ?? compareFilesItem?.nativeElement.getAttribute('routerLink')
-        ).toBe('/tools/compare');
-        expect(compareFilesItem?.nativeElement.textContent).not.toContain('New');
-        const toolsGroup = fixture.nativeElement.querySelector('[aria-labelledby="sidenav-tools-heading"]') as HTMLElement;
-        expect(compareFilesItem?.nativeElement.parentElement).toBe(toolsGroup);
-        expect(toolsGroup.querySelectorAll('mat-list-item')).toHaveLength(1);
-        expect(toolsGroup.querySelector('[routerlink="/send-activities"]')).toBeNull();
-        compareFilesItem?.triggerEventHandler('click', new MouseEvent('click'));
-        expect(mockAnalyticsService.logToolCompareEntry).toHaveBeenCalledWith('side_nav', false);
-        expect(mockSideNavService.close).toHaveBeenCalledOnce();
+        const menu = await openMenu('Appearance');
+        const options = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+        expect(options).toHaveLength(3);
+        expect(options.map(option => option.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+        expect(options[0].textContent).toContain('Light');
+        expect(options[1].textContent).toContain('System');
+        expect(options[2].textContent).toContain('Dark');
+        mockHapticsService.selection.mockClear();
+        options[2].click();
+        await fixture.whenStable();
+        expect(mockThemeService.setPreferredTheme).toHaveBeenCalledWith(AppThemes.Dark, expect.any(MouseEvent));
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
-
-        mockUserService.user = vi.fn().mockReturnValue({
-            uid: 'user-1',
-            displayName: 'Signed In',
-            email: 'signed@example.com',
-        });
-        fixture.detectChanges();
-
-        compareFilesItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
-            .find(item => item.nativeElement.textContent.includes('Compare Files'));
-
-        expect(compareFilesItem).toBeTruthy();
-        expect(compareFilesItem?.nativeElement.parentElement).toBe(toolsGroup);
-        expect(toolsGroup.querySelectorAll('mat-list-item')).toHaveLength(2);
-        compareFilesItem!.triggerEventHandler('click', new MouseEvent('click'));
-        expect(mockAnalyticsService.logToolCompareEntry).toHaveBeenLastCalledWith('side_nav', true);
-        expect(mockSideNavService.close).toHaveBeenCalledTimes(2);
-        expect(mockHapticsService.selection).toHaveBeenCalledTimes(2);
-
-        mockUserService.user.mockReturnValue(null);
-        fixture.detectChanges();
-        expect(toolsGroup.querySelectorAll('mat-list-item')).toHaveLength(1);
-        expect(toolsGroup.querySelector('[routerlink="/send-activities"]')).toBeNull();
-        expect(fixture.nativeElement.querySelectorAll('[routerlink="/tools/compare"]')).toHaveLength(1);
     });
 
     it('should link Assistant directly for basic users without a beta badge', () => {
@@ -840,7 +821,7 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
 
         const assistantItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
+            .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Assistant'));
 
         expect(assistantItem).toBeTruthy();
@@ -879,7 +860,7 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
 
         const assistantItem = fixture.debugElement
-            .queryAll(By.css('mat-list-item'))
+            .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Assistant'));
 
         expect(assistantItem).toBeTruthy();
@@ -890,18 +871,12 @@ describe('SideNavComponent', () => {
 });
 
 describe('flat sidenav style contract without fixtures', () => {
-    it('reuses the regular active state and has no nested guide or icon treatment', () => {
+    it('keeps flat rows with accessible touch targets and tokenized utility spacing', () => {
         const styles = readFileSync(resolve(process.cwd(), 'src/app/components/sidenav/sidenav.component.scss'), 'utf8');
         expect(styles).not.toContain('.sidenav-subitem');
-        expect(styles).toContain('border-left: 3px solid var(--mat-sys-primary) !important');
-        expect(styles).toContain('.sidenav-route-link mat-icon');
-        expect(styles).toContain('margin-inline: 8px 16px');
-        const routeRule = styles.slice(styles.indexOf('[mat-list-item].sidenav-route-link,'), styles.indexOf('.sidenav-route-link mat-icon'));
-        expect(routeRule).toContain('padding-inline-start: 16px');
-        expect(routeRule).toContain('button[mat-list-item].sidenav-action');
-        expect(routeRule).toContain('border: 0');
-        const phoneRules = styles.slice(styles.indexOf('@include bp.xsmall'));
-        expect(phoneRules).toContain('mat-list-item, button[mat-list-item], a[mat-list-item]');
-        expect(phoneRules).toContain('width: calc(100% - 8px)');
+        expect(styles).toContain('border-inline-start-color: var(--mat-sys-primary)');
+        expect(styles).toContain('min-height: var(--qs-tap-min)');
+        expect(styles).toContain('min-height: 100%');
+        expect(styles).toContain('margin-top: auto');
     });
 });

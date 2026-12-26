@@ -498,6 +498,15 @@ describe('help.content', () => {
     expect(copy).toContain('Tap the range button to open a menu with full labels and a checked selection.');
   });
 
+  it('explains how to find tools, account controls and support in the drawer', () => {
+    const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+    expect(copy).toContain('**Tools** for Compare Files and, when signed in, Send activities');
+    expect(copy).toContain('**Help & support** for Help, Release Notes');
+    expect(copy).toContain('the installed app version');
+    expect(copy).toContain('**Profile**, **Connectivity**, **Settings**, **Subscription**, **Appearance**');
+    expect(copy).toContain('When signed out, **Appearance** has its own row.');
+  });
+
   it('explains the activity explorer, full shared table, partial history and saved filters', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
     for (const phrase of ['[Activities](/activities)', '**Overview** section of the sidenav', 'same full events table as Calendar', '**Search activities**',

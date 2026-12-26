@@ -1,40 +1,15 @@
-<mat-toolbar class="mat-nav-list">
-  <mat-toolbar-row class="mat-elevation-z0 mat-list-item mat-app-background" (click)="closeSideNav()">
-    <mat-icon class="app-icon" svgIcon="logo"></mat-icon>
-    Quantified Self &nbsp;
-    <span style="font-size: 0.6em;">{{appVersion}}</span>
-  </mat-toolbar-row>
-</mat-toolbar>
+<button mat-button type="button" class="sidenav-brand" aria-label="Quantified Self, close navigation" (click)="closeSideNav()">
+  <mat-icon class="app-icon" svgIcon="logo" aria-hidden="true"></mat-icon>
+  Quantified Self
+</button>
 
 <mat-nav-list aria-label="Main navigation">
-  <!-- User Profile Section (when logged in) -->
-  @if (user) {
-  <a class="sidenav-profile" routerLink="/settings" [queryParams]="{ section: 'profile' }"
-    (click)="closeSideNav()">
-    <div class="sidenav-avatar" [style.backgroundImage]="profileAvatarBackground" aria-hidden="true">
-      @if (androidBeta && !user.photoURL) {
-      <mat-icon>person</mat-icon>
-      }
-    </div>
-    <div class="sidenav-user-info">
-      <span class="sidenav-user-name">{{ user.displayName || 'Welcome!' }}</span>
-      <span class="sidenav-user-email">{{ user.email }}</span>
-      @if (isProUser) {
-      <span class="sidenav-pro-badge">
-        <mat-icon>verified</mat-icon>
-        PRO
-      </span>
-      }
-    </div>
-  </a>
-  }
-
   @if (!user) {
-  <mat-list-item routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" routerLink="/"
-    (click)="closeSideNav()">
-    <mat-icon>home</mat-icon>
-    <span>Home</span>
-  </mat-list-item>
+  <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{exact: true}" routerLink="/" (click)="sideNav.close()">
+    <mat-icon matListItemIcon aria-hidden="true">home</mat-icon>
+    <span matListItemTitle>Home</span>
+  </a>
   }
 
   @if (user) {
@@ -45,12 +20,11 @@
       <mat-icon matListItemIcon aria-hidden="true">dashboard</mat-icon>
       <span matListItemTitle>Dashboard</span>
     </a>
-
-    <mat-list-item routerLinkActive="active" routerLink="/calendar" (click)="closeSideNav()">
-      <mat-icon>calendar_month</mat-icon>
-      <span>Calendar</span>
-    </mat-list-item>
-
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/calendar" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">calendar_month</mat-icon>
+      <span matListItemTitle>Calendar</span>
+    </a>
     <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
       routerLink="/activities" (click)="sideNav.close()">
       <mat-icon matListItemIcon aria-hidden="true">list_alt</mat-icon>
@@ -59,84 +33,61 @@
   </div>
   <div role="group" aria-labelledby="sidenav-training-health-heading">
     <div id="sidenav-training-health-heading" class="sidenav-section-header">Training &amp; health</div>
-    <mat-list-item routerLinkActive="active"
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
       [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
-      routerLink="/training" (click)="closeSideNav()">
-      <mat-icon>monitoring</mat-icon>
-      <span>Training</span>
-    </mat-list-item>
-
+      routerLink="/training" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">monitoring</mat-icon>
+      <span matListItemTitle>Training</span>
+    </a>
     @if (hasTrainingPlanningNavigationAccess()) {
-      <mat-list-item routerLinkActive="active" routerLink="/training/plans" (click)="closeSideNav()">
-        <mat-icon>event_note</mat-icon>
-        <span>Plans</span>
-      </mat-list-item>
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/training/plans" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">event_note</mat-icon>
+      <span matListItemTitle>Plans</span>
+    </a>
     }
-
-    <mat-list-item routerLinkActive="active" routerLink="/health"
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
       [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
-      (click)="closeSideNav()">
-      <mat-icon>cardiology</mat-icon>
-      <span>Health</span>
-    </mat-list-item>
+      routerLink="/health" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">cardiology</mat-icon>
+      <span matListItemTitle>Health</span>
+    </a>
     <a mat-list-item class="sidenav-route-link sidenav-notes-item" routerLink="/health/compare"
       routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sideNav.close()">
       <mat-icon matListItemIcon aria-hidden="true">edit_note</mat-icon>
       <span matListItemTitle>Timeline notes</span>
     </a>
-
-    <mat-list-item [routerLinkActive]="hasAssistantAccess ? 'active' : ''" [routerLinkActiveOptions]="{exact: true}" [routerLink]="assistantRoute"
-      (click)="closeSideNav()">
-      <mat-icon>auto_awesome</mat-icon>
-      <span>Assistant</span>
-      <span class="fill-space"></span>
+    <a mat-list-item class="sidenav-route-link" [routerLinkActive]="hasAssistantAccess ? 'active' : ''"
+      [ariaCurrentWhenActive]="hasAssistantAccess ? 'page' : undefined" [routerLinkActiveOptions]="{exact: true}"
+      [routerLink]="assistantRoute" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">auto_awesome</mat-icon>
+      <span matListItemTitle>Assistant</span>
       @if (!hasAssistantAccess) {
-      <mat-icon class="lock-icon">lock</mat-icon>
-      <span class="pro-badge">PAID</span>
+      <span matListItemMeta class="sidenav-paid-indicator">
+        <mat-icon aria-hidden="true">lock</mat-icon><span>PAID</span>
+      </span>
       }
-    </mat-list-item>
+    </a>
   </div>
-
   <div role="group" aria-labelledby="sidenav-explore-heading">
     <div id="sidenav-explore-heading" class="sidenav-section-header">Explore</div>
-    <mat-list-item routerLinkActive="active" routerLink="/routes" (click)="closeSideNav()">
-      <mat-icon>route</mat-icon>
-      <span>Routes</span>
-      <span class="fill-space"></span>
-    </mat-list-item>
-
-    <mat-list-item routerLinkActive="active" routerLink="/mytracks" (click)="closeSideNav()">
-      <mat-icon>layers</mat-icon>
-      <span>My Tracks</span>
-      <span class="fill-space"></span>
-    </mat-list-item>
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/routes" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">route</mat-icon>
+      <span matListItemTitle>Routes</span>
+    </a>
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/mytracks" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">layers</mat-icon>
+      <span matListItemTitle>My Tracks</span>
+    </a>
   </div>
-  }
-
-  <div role="group" aria-labelledby="sidenav-tools-heading">
-    <div id="sidenav-tools-heading" class="sidenav-section-header">Tools</div>
-
-    <mat-list-item routerLinkActive="active" routerLink="/tools/compare" (click)="openCompareFilesFromNav()">
-      <mat-icon>compare_arrows</mat-icon>
-      <span>Compare Files</span>
-    </mat-list-item>
-
-    @if (user) {
-    <mat-list-item routerLinkActive="active" routerLink="/send-activities" (click)="closeSideNav()">
-      <mat-icon>send</mat-icon>
-      <span>Send activities</span>
-    </mat-list-item>
-    }
-  </div>
-
-  @if (!user) {
-  <mat-list-item routerLinkActive="active" routerLink="/pricing" (click)="closeSideNav()">
-    <mat-icon>card_membership</mat-icon>
-    <span>Membership</span>
-  </mat-list-item>
-  }
-
-  @if (!user) {
+  } @else {
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/pricing" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">card_membership</mat-icon>
+      <span matListItemTitle>Membership</span>
+    </a>
     @if (androidBeta) {
       @if (userService.profileReadState().status === 'signed-out') {
       <a mat-list-item class="sidenav-route-link" routerLink="/login" (click)="sideNav.close()">
@@ -152,114 +103,144 @@
       <p class="sidenav-status" role="status">Loading account…</p>
       }
     } @else {
-  <mat-list-item routerLinkActive="active" routerLink="/login" (click)="closeSideNav()">
-    <mat-icon>assignment_ind</mat-icon>
-    <span>Login</span>
-  </mat-list-item>
+    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
+      routerLink="/login" (click)="sideNav.close()">
+      <mat-icon matListItemIcon aria-hidden="true">assignment_ind</mat-icon>
+      <span matListItemTitle>Login</span>
+    </a>
     }
   }
-
-  <!-- Account Section -->
-  @if (user) {
-  <div class="sidenav-section-header">Account</div>
-
-  <mat-list-item routerLinkActive="active" [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }" routerLink="/services"
-    [queryParams]="isProUser ? null : { serviceName: 'mcp' }"
-    (click)="closeSideNav()">
-    <mat-icon>sync</mat-icon>
-    <span>Connectivity</span>
-  </mat-list-item>
-
-  <mat-list-item routerLinkActive="active" [routerLink]="'/settings'" (click)="closeSideNav()">
-    <mat-icon>settings</mat-icon>
-    <span>Settings</span>
-  </mat-list-item>
-
-  <mat-list-item routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" routerLink="/subscriptions" (click)="closeSideNav()">
-    <mat-icon>card_membership</mat-icon>
-    <span>Subscription</span>
-  </mat-list-item>
-
-  @if (showAdminLink()) {
-  <a mat-list-item class="sidenav-route-link" routerLink="/admin" routerLinkActive="active"
-    [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
-    ariaCurrentWhenActive="page" (click)="sideNav.close()">
-    <mat-icon matListItemIcon aria-hidden="true">admin_panel_settings</mat-icon>
-    <span matListItemTitle>Admin</span>
-  </a>
-  }
-  }
-
-  <!-- Preferences Section -->
-  <div class="sidenav-section-header">Preferences</div>
-
-  <mat-list-item class="theme-toggle-item" aria-label="Theme preference">
-    <div class="theme-toggle-row">
-      <mat-button-toggle-group class="theme-toggle-group" name="theme" aria-label="Theme selection"
-        hideSingleSelectionIndicator [value]="themePreference()">
-        <mat-button-toggle hideSingleSelectionIndicator [value]="appThemes.Normal" aria-label="Use light theme"
-          (click)="setTheme(appThemes.Normal, $event)">
-          <span class="theme-toggle-option">
-            <mat-icon>light_mode</mat-icon>
-            <span>Light</span>
-          </span>
-        </mat-button-toggle>
-        <mat-button-toggle hideSingleSelectionIndicator [value]="systemThemePreference" aria-label="Use system theme"
-          (click)="setTheme(systemThemePreference, $event)">
-          <span class="theme-toggle-option">
-            <mat-icon>brightness_auto</mat-icon>
-            <span>System</span>
-          </span>
-        </mat-button-toggle>
-        <mat-button-toggle hideSingleSelectionIndicator [value]="appThemes.Dark" aria-label="Use dark theme"
-          (click)="setTheme(appThemes.Dark, $event)">
-          <span class="theme-toggle-option">
-            <mat-icon>dark_mode</mat-icon>
-            <span>Dark</span>
-          </span>
-        </mat-button-toggle>
-      </mat-button-toggle-group>
-    </div>
-  </mat-list-item>
-
-
-
-
 </mat-nav-list>
 
-@if (user || (androidBeta && userService.hasActionableProfileReadFailure())) {
-<mat-divider></mat-divider>
-<mat-action-list aria-label="Account actions">
-  <button mat-list-item class="sidenav-action" type="button" (click)="logout()">
-    <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
-    <span matListItemTitle>Sign out</span>
+<mat-action-list class="sidenav-utilities" aria-label="Tools and account actions">
+  <button mat-list-item type="button" class="sidenav-menu-trigger" [class.active]="toolsActive.isActive"
+    [matMenuTriggerFor]="toolsMenu" #toolsTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()">
+    <mat-icon matListItemIcon aria-hidden="true">build</mat-icon>
+    <span matListItemTitle>Tools</span>
+    <span matListItemMeta class="sidenav-menu-chevron" aria-hidden="true"><mat-icon>{{ toolsTrigger.menuOpen ? 'expand_less' : 'expand_more' }}</mat-icon></span>
   </button>
-</mat-action-list>
-}
-  <!-- Compact Footer -->
-  <div class="sidenav-footer">
-    <button mat-stroked-button class="sidenav-cta-button" routerLink="/help" (click)="closeSideNav()">
-      <mat-icon>help</mat-icon>
-      <span>Help &amp; Support</span>
-    </button>
+  <mat-menu #toolsMenu="matMenu" class="qs-menu-panel" routerLinkActive #toolsActive="routerLinkActive" yPosition="above">
+    <a mat-menu-item routerLink="/tools/compare" routerLinkActive="active" ariaCurrentWhenActive="page"
+      (click)="openCompareFilesFromNav()">
+      <mat-icon aria-hidden="true">compare_arrows</mat-icon>Compare Files
+    </a>
+    @if (user) {
+    <a mat-menu-item routerLink="/send-activities" routerLinkActive="active" ariaCurrentWhenActive="page"
+      (click)="sideNav.close()">
+      <mat-icon aria-hidden="true">send</mat-icon>Send activities
+    </a>
+    }
+  </mat-menu>
 
-    <div class="sidenav-footer-links">
-      <button mat-icon-button matTooltip="Release Notes" routerLink="/releases" (click)="closeSideNav()">
-        <mat-icon class="qs-app-badge qs-app-badge--small"
-          [matBadge]="whatsNewService.unreadCount()" [matBadgeHidden]="whatsNewService.unreadCount() === 0"
-          matBadgeSize="small" aria-hidden="false">campaign</mat-icon>
-      </button>
-      <button mat-icon-button matTooltip="Star on GitHub" (click)="gitHubStar()">
-        <mat-icon>star</mat-icon>
-      </button>
-      <a mat-icon-button matTooltip="Contact Support" aria-label="Contact Support" [href]="supportMailtoHref">
-        <mat-icon>email</mat-icon>
-      </a>
-      <button mat-icon-button matTooltip="Report a Bug" (click)="reportBug()">
-        <mat-icon>bug_report</mat-icon>
-      </button>
-      <button mat-icon-button matTooltip="Policies" routerLink="/policies" (click)="closeSideNav()">
-        <mat-icon>policy</mat-icon>
-      </button>
+  <button mat-list-item type="button" class="sidenav-menu-trigger" [class.active]="supportActive.isActive"
+    [matMenuTriggerFor]="supportMenu" #supportTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()"
+    [attr.aria-label]="supportLabel()">
+    <mat-icon matListItemIcon aria-hidden="true" class="qs-app-badge qs-app-badge--small"
+      [matBadge]="whatsNewService.unreadCount()" [matBadgeHidden]="whatsNewService.unreadCount() === 0"
+      matBadgeSize="small">help_outline</mat-icon>
+    <span matListItemTitle>Help &amp; support</span>
+    <span matListItemMeta class="sidenav-menu-chevron" aria-hidden="true"><mat-icon>{{ supportTrigger.menuOpen ? 'expand_less' : 'expand_more' }}</mat-icon></span>
+  </button>
+  <mat-menu #supportMenu="matMenu" class="qs-menu-panel" routerLinkActive #supportActive="routerLinkActive" yPosition="above">
+    <a mat-menu-item routerLink="/help" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sideNav.close()">
+      <mat-icon aria-hidden="true">help_outline</mat-icon>Help
+    </a>
+    <a mat-menu-item routerLink="/releases" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sideNav.close()">
+      <mat-icon class="qs-app-badge qs-app-badge--small" [matBadge]="whatsNewService.unreadCount()"
+        [matBadgeHidden]="whatsNewService.unreadCount() === 0" matBadgeSize="small" aria-hidden="true">campaign</mat-icon>
+      Release Notes
+    </a>
+    <a mat-menu-item aria-label="Contact Support" [href]="supportMailtoHref" (click)="selectionFeedback()">
+      <mat-icon aria-hidden="true">email</mat-icon>Contact Support
+    </a>
+    <button mat-menu-item type="button" (click)="reportBug()">
+      <mat-icon aria-hidden="true">bug_report</mat-icon>Report a Bug
+    </button>
+    <a mat-menu-item routerLink="/policies" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sideNav.close()">
+      <mat-icon aria-hidden="true">policy</mat-icon>Policies
+    </a>
+    <button mat-menu-item type="button" (click)="gitHubStar()">
+      <mat-icon aria-hidden="true">star</mat-icon>Star on GitHub
+    </button>
+    <mat-divider></mat-divider>
+    <div class="sidenav-menu-detail">Version {{ appVersion }}</div>
+  </mat-menu>
+
+  @if (user; as currentUser) {
+  <button mat-list-item type="button" class="sidenav-menu-trigger sidenav-profile" [class.active]="accountActive.isActive"
+    [matMenuTriggerFor]="accountMenu" #accountTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()"
+    [attr.aria-label]="'Account: ' + (currentUser.displayName || 'Welcome!') + (currentUser.email ? ', ' + currentUser.email : '')">
+    <div matListItemAvatar class="sidenav-avatar" [style.backgroundImage]="profileAvatarBackground" aria-hidden="true">
+      @if (androidBeta && !currentUser.photoURL) { <mat-icon>person</mat-icon> }
     </div>
-  </div>
+    <span matListItemTitle class="sidenav-user-name">{{ currentUser.displayName || 'Welcome!' }}</span>
+    <span matListItemLine>
+      Personal account
+      @if (isProUser) { <span class="sidenav-pro-badge"> · PRO</span> }
+    </span>
+    <span matListItemMeta class="sidenav-menu-chevron" aria-hidden="true"><mat-icon>{{ accountTrigger.menuOpen ? 'expand_less' : 'expand_more' }}</mat-icon></span>
+  </button>
+  <mat-menu #accountMenu="matMenu" class="qs-menu-panel" routerLinkActive #accountActive="routerLinkActive" yPosition="above">
+    @if (currentUser.email) { <div class="sidenav-menu-detail sidenav-user-email">{{ currentUser.email }}</div> }
+    <a mat-menu-item routerLink="/settings" [queryParams]="{ section: 'profile' }" (click)="sideNav.close()"
+      [class.active]="settingsActive.isActive && profileSectionSelected()"
+      [attr.aria-current]="settingsActive.isActive && profileSectionSelected() ? 'page' : null">
+      <mat-icon aria-hidden="true">person</mat-icon>Profile
+    </a>
+    <a mat-menu-item routerLink="/services" routerLinkActive="active" ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+      [queryParams]="isProUser ? null : { serviceName: 'mcp' }" (click)="sideNav.close()">
+      <mat-icon aria-hidden="true">sync</mat-icon>Connectivity
+    </a>
+    <a mat-menu-item routerLink="/settings" routerLinkActive #settingsActive="routerLinkActive" (click)="sideNav.close()"
+      [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+      [class.active]="settingsActive.isActive && !profileSectionSelected()"
+      [attr.aria-current]="settingsActive.isActive && !profileSectionSelected() ? 'page' : null">
+      <mat-icon aria-hidden="true">settings</mat-icon>Settings
+    </a>
+    <a mat-menu-item routerLink="/subscriptions" routerLinkActive="active" ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{exact: true}" (click)="sideNav.close()">
+      <mat-icon aria-hidden="true">card_membership</mat-icon>Subscription
+    </a>
+    @if (showAdminLink()) {
+    <a mat-menu-item routerLink="/admin" routerLinkActive="active" ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+      (click)="sideNav.close()">
+      <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>Admin
+    </a>
+    }
+    <button mat-menu-item type="button" [matMenuTriggerFor]="appearanceMenu" (menuOpened)="selectionFeedback()">
+      <mat-icon aria-hidden="true">palette</mat-icon>Appearance
+    </button>
+    <mat-divider></mat-divider>
+    <button mat-menu-item type="button" (click)="logout()">
+      <mat-icon aria-hidden="true">logout</mat-icon>Sign out
+    </button>
+  </mat-menu>
+  } @else {
+    <button mat-list-item type="button" class="sidenav-menu-trigger" [matMenuTriggerFor]="appearanceMenu"
+      #appearanceTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()">
+      <mat-icon matListItemIcon aria-hidden="true">palette</mat-icon>
+      <span matListItemTitle>Appearance</span>
+      <span matListItemMeta class="sidenav-menu-chevron" aria-hidden="true"><mat-icon>{{ appearanceTrigger.menuOpen ? 'expand_less' : 'expand_more' }}</mat-icon></span>
+    </button>
+    @if (androidBeta && userService.hasActionableProfileReadFailure()) {
+    <button mat-list-item type="button" class="sidenav-menu-trigger" (click)="logout()">
+      <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
+      <span matListItemTitle>Sign out</span>
+    </button>
+    }
+  }
+  <mat-menu #appearanceMenu="matMenu" class="qs-menu-panel" yPosition="above">
+    @for (option of themeOptions; track option.value) {
+    <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="themePreference() === option.value"
+      (click)="setTheme(option.value, $event)">
+      <mat-icon aria-hidden="true">{{ option.icon }}</mat-icon>
+      <span class="sidenav-theme-option">
+        {{ option.label }}
+        @if (themePreference() === option.value) { <mat-icon aria-hidden="true">check</mat-icon> }
+      </span>
+    </button>
+    }
+  </mat-menu>
+</mat-action-list>
