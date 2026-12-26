@@ -262,7 +262,7 @@ describe('Suunto Health webhook ingress', () => {
     expect(fanOutSuuntoHealthWebhookIngress).toBeTypeOf('function');
     expect(hoisted.getRegisteredTriggerOptions()).toEqual(expect.objectContaining({
       document: 'suuntoHealthWebhookIngress/{ingressID}',
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '512MiB',
       retry: true,
     }));

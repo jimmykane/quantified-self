@@ -174,11 +174,6 @@ vi.mock('firebase-admin/firestore', () => ({
     },
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: {
-        scheduleSportsLibRouteReparseScan: { name: 'scheduleSportsLibRouteReparseScan', region: 'europe-west2' },
-    },
-}));
 
 vi.mock('../shared/cloud-tasks', () => ({
     enqueueSportsLibRouteReparseTask: (...args: unknown[]) => hoisted.mockEnqueueRouteTask(...args),

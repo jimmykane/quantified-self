@@ -1,5 +1,7 @@
 # Provider Integration Implementation Guide
 
+For provider callback changes during the Frankfurt migration, see the [backend region migration runbook](backend-region-migration.md#provider-callbacks).
+
 Use the [permanent provider webhook Hosting runbook](provider-webhook-hosting.md) for registered callback paths, independent Hosting deployment, provider verification and region cutovers.
 
 [Google Health account linking and private workout history](google-health-validation.md) use the shared web OAuth, disconnect, Connection History and workout task flows. The Google Health Connect button is restricted to the maintainer’s pilot account. The [exercise webhook](google-health-validation.md#exercise-notifications) uses the normal provider lifecycle. Keep the provider out of sync destinations, onboarding, automatic forwarding and public feature claims until each capability has been reviewed and verified.
@@ -2450,7 +2452,7 @@ provider availability, consent, TTL, Help or fitness queue behavior changes. See
 
 The four recorded-activity source dispatchers (`parseGarminAPIActivityQueue`, `parseSuuntoAppActivityQueue`,
 `parseCOROSAPIWorkoutQueue`, `parseWahooAPIWorkoutQueue`) use direct `queue` owner-module loading instead of the full
-entrypoint. They retain Gen 1, `europe-west2`, maximum one instance, their existing memory/timeouts, no secrets and
+entrypoint. They retain Gen 1, `europe-west3`, maximum one instance, their existing memory/timeouts, no secrets and
 the same 30-minute schedule. Dispatch, recovery, lifecycle guards and #829 telemetry are unchanged; monitoring
 continues using `cloud_function` for dispatchers and `cloud_run_revision` for the Gen 2 worker. See the
 [entrypoint contracts and local benchmark](functions-entrypoint-loading.md#recorded-activity-import-dispatcher-isolation).

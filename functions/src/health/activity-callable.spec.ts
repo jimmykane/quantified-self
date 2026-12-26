@@ -19,9 +19,7 @@ vi.mock('firebase-functions/v2/https', () => ({
     },
 }));
 vi.mock('firebase-functions/logger', () => ({ error: hoisted.loggerError }));
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: { queryActivityHealthRange: { region: 'europe-west2' } },
-}));
+
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
 vi.mock('./activity-query', () => ({
     ActivityHealthQueryValidationError: class MockValidationError extends Error {},
@@ -41,7 +39,7 @@ describe('queryActivityHealthRange callable', () => {
 
     it('uses 512 MiB for its bounded Health-range read', () => {
         expect(hoisted.callableOptions).toContainEqual(expect.objectContaining({
-            region: 'europe-west2',
+            region: 'europe-west3',
             memory: '512MiB',
             timeoutSeconds: 30,
             maxInstances: 100,

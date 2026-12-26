@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
@@ -8,7 +9,7 @@ import {
   UserDeletionGuardReadError,
 } from '../shared/user-deletion-guard';
 
-const REGION = 'europe-west2';
+const REGION = FUNCTIONS_REGION;
 
 type RouteCleanupFailurePhase = 'quota' | 'metadata' | 'storage';
 

@@ -89,7 +89,7 @@ describe('AppFitUploadService', () => {
     expect(authMock.currentUser.getIdToken).toHaveBeenCalledWith();
     expect(appCheckReadinessMock.getToken).toHaveBeenCalledWith();
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:5001/quantified-self-io/europe-west2/uploadActivity',
+      'http://localhost:5001/quantified-self-io/europe-west3/uploadActivity',
       expect.objectContaining({
         method: 'POST',
         body: payload,
@@ -527,7 +527,7 @@ describe('AppFitUploadService', () => {
     await service.uploadActivityFile(new Uint8Array([1, 2, 3]).buffer, 'fit');
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://europe-west2-quantified-self-io.cloudfunctions.net/uploadActivity',
+      'https://europe-west3-quantified-self-io.cloudfunctions.net/uploadActivity',
       expect.any(Object),
     );
   });

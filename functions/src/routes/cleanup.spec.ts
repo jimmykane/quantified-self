@@ -138,7 +138,7 @@ describe('cleanupRouteFiles', () => {
   it('configures the route cleanup trigger as retryable', () => {
     expect(hoisted.capturedOnDocumentDeletedOptions.value).toMatchObject({
       document: 'users/{userId}/routes/{routeId}',
-      region: 'europe-west2',
+      region: 'europe-west3',
       retry: true,
     });
   });

@@ -204,11 +204,6 @@ vi.mock('../reparse/sports-lib-reparse.service', () => ({
   sportsLibVersionToCode: (...args: unknown[]) => hoisted.mockSportsLibVersionToCode(...args),
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: {
-    uploadRoute: { name: 'uploadRoute', region: 'europe-west2' },
-  },
-}));
 
 import { uploadRoute } from './upload-route';
 
@@ -385,7 +380,7 @@ describe('uploadRoute', () => {
 
   it('configures the route upload function with route processing runtime options', () => {
     expect(hoisted.capturedOnRequestOptions.value).toMatchObject({
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '4GiB',
       cpu: 2,
       concurrency: 1,

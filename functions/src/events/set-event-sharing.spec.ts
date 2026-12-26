@@ -116,7 +116,7 @@ describe('setEventSharing', () => {
 
   it('registers in the manifest region', () => {
     expect(hoisted.getOnCallOptions()).toMatchObject({
-      region: 'europe-west2',
+      region: 'europe-west3',
       cors: ['https://example.com'],
       memory: '512MiB',
     });

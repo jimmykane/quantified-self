@@ -835,7 +835,7 @@ Missing `metaData/processing` docs are not visible to the global processing quer
 - Function: `scheduleSportsLibReparseScan`
 - File: `functions/src/schedule/sports-lib-reparse.ts`
 - Frequency: `every 10 minutes`
-- Region: `europe-west2`
+- Region: `europe-west3`
 - Queue: `processSportsLibReparseTask`
 
 Responsibilities:

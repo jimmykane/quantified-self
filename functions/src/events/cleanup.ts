@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { isPrivateWorkout, privateWorkoutPrefix } from '../../../shared/private-workout';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import * as admin from 'firebase-admin';
@@ -567,7 +568,7 @@ async function deleteSourceFilesForDeletedEventSnapshot(
 
 export const cleanupEventFile = onDocumentDeleted({
     document: 'users/{userId}/events/{eventId}',
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
     memory: '512MiB',
     maxInstances: 10,
     concurrency: 5,

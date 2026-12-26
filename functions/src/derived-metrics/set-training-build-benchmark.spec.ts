@@ -53,9 +53,7 @@ vi.mock('firebase-admin', () => ({ firestore: hoisted.firestore }));
 vi.mock('firebase-admin/firestore', () => ({
     FieldValue: { delete: vi.fn(() => ({ __delete__: true })) },
 }));
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: { setTrainingBuildBenchmark: { region: 'europe-west2' } },
-}));
+
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
 vi.mock('../shared/user-deletion-guard', () => ({
     getUserDeletionGuardState: hoisted.getUserDeletionGuardState,

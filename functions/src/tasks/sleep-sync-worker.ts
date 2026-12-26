@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
 import { performance } from 'node:perf_hooks';
 import * as logger from 'firebase-functions/logger';
@@ -70,7 +71,7 @@ export const processSleepSyncTask = onTaskDispatched({
     secrets: FUNCTION_SECRET_BINDINGS.processSleepSyncTask,
     memory: '1GiB',
     timeoutSeconds: 540,
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
 }, async (request) => {
     const startedAtMs = performance.now();
     let queueItem: SleepSyncQueueItemInterface | undefined;

@@ -177,7 +177,7 @@ describe('Wahoo route uploads', () => {
 
   it('uses the shared high-memory route-processing runtime', () => {
     expect(mocks.getOnCallOptions()).toMatchObject({
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '4GiB',
       cpu: 2,
       concurrency: 1,

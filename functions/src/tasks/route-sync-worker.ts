@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
@@ -23,7 +24,7 @@ export const processRouteSyncTask = onTaskDispatched({
     secrets: FUNCTION_SECRET_BINDINGS.processRouteSyncTask,
     memory: '512MiB',
     timeoutSeconds: 540,
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
 }, async (request) => {
     const startedAt = Date.now();
     let observedItem: unknown;

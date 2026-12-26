@@ -13,9 +13,7 @@ vi.mock('firebase-functions/v2/https', () => ({
   },
   onCall: (_options: unknown, handler: unknown) => handler,
 }));
-vi.mock('../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: { getSuuntoHealthSyncAvailability: { region: 'europe-west2' } },
-}));
+
 vi.mock('../utils', () => ({
   ALLOWED_CORS_ORIGINS: true,
   enforceAppCheck: hoisted.enforceAppCheck,

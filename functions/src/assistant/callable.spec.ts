@@ -148,7 +148,7 @@ describe('Assistant callable', () => {
     await expect(runCancelAssistantChat(request, context, store)).resolves.toEqual({ status: 'stopped' });
     expect(store.cancelTurn).toHaveBeenCalledWith('user-1', { requestId: REQUEST_ID, conversationId: 'conversation-1' });
     expect(CANCEL_ASSISTANT_CHAT_OPTIONS).toMatchObject({
-      region: 'europe-west2', enforceAppCheck: true, memory: '512MiB', timeoutSeconds: 15,
+      region: 'europe-west3', enforceAppCheck: true, memory: '512MiB', timeoutSeconds: 15,
     });
   });
 

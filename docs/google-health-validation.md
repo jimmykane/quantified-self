@@ -78,7 +78,7 @@ Neither linking an account nor deploying code registers a subscriber.
 
 1. For a future approved pilot, use one [automatic exercise subscriber](https://developers.google.com/health/webhooks).
    The production receiver uses `https://webhooks.quantified-self.io/google-health/exercise` through the
-   dedicated [webhook Hosting target](provider-webhook-hosting.md). Deploy the receiver and route before registration.
+   dedicated [webhook Hosting target](provider-webhook-hosting.md). Deploy the Frankfurt receiver and route before registration.
    Use separate Google Health projects for development and production so exercise notifications follow each project's OAuth grants.
    For subscriber management, use a separate service account with short-lived credentials on the Health project.
    [Google Health API Editor](https://docs.cloud.google.com/iam/docs/roles-permissions/health) includes

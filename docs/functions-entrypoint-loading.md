@@ -1,9 +1,11 @@
 # Firebase Functions target-aware entrypoint loading
 
+The current target region for every exported Function is Frankfurt (`europe-west3`). See the [backend region migration runbook](backend-region-migration.md) for deployment ordering and the London retirement. The complete entrypoint check asserts the region of every export. Historical rollout evidence records the region used at the time.
+
 The Functions package runtime main is `functions/src/index.ts`; the complete deployed-function registry lives in
 `functions/src/full-entrypoint.ts`. Google sets `FUNCTION_TARGET` to the exported handler name when it starts a deployed
 function container. The runtime main uses that value to load the requested handler without evaluating the complete backend
-registry. All 188 deployed exports have an isolated loader; none relies on the full-backend fallback during normal runtime startup.
+registry. Every source-defined export has an isolated loader. None relies on the full-backend fallback during normal runtime startup.
 
 ## Loading paths
 
@@ -43,7 +45,7 @@ has since been retired and is excluded from discovery. Targets absent from the m
 
 `sendHistoryImportNotification` loads directly from `web-push/history` and is the 193rd discovery export.
 Its Gen 2 Firestore written trigger observes `connectionHistoryImports/{runId}` with retry enabled, 256 MiB,
-30 seconds, concurrency 20, maximum two instances, zero minimum instances and `europe-west2`. This sender, the activity-sync sender
+30 seconds, concurrency 20, maximum two instances, zero minimum instances and `europe-west3`. This sender, the activity-sync sender
 and the existing self-test sender bind `WEB_PUSH_VAPID_KEYPAIR`; admission callables/workers do not bind it.
 The compiled check verifies exact descriptor equality with full discovery and these resource/trigger options.
 
@@ -55,7 +57,7 @@ for durable at-most-once attempts, lifecycle fences, monitoring and separately a
 ## Activity-sync notification isolation
 
 `sendActivitySyncNotifications` is the 194th discovery export and loads directly from `web-push/activity`.
-It is a Gen 2 UTC minute scheduler in `europe-west2`, 256 MiB, timeout 120 seconds, concurrency one,
+It is a Gen 2 UTC minute scheduler in `europe-west3`, 256 MiB, timeout 120 seconds, concurrency one,
 maximum one instance, zero minimum instances, Scheduler retry count zero and only `WEB_PUSH_VAPID_KEYPAIR`.
 The compiled check compares its full-discovery descriptor and resource/trigger options. It queries bounded private
 pending batches; provider imports call the admission helper without loading the sender or binding a signing secret.
@@ -67,7 +69,7 @@ requires separately authorized deployment, index readiness, monitor activation/r
 ## Activity-delivery notification isolation
 
 `queueActivitySendNotification` and `queueAutomaticDeliveryNotification` load from `web-push/delivery-admission`.
-Both are retry-enabled Firestore write triggers in europe-west2 with 256 MiB, a 60-second timeout, concurrency ten,
+Both are retry-enabled Firestore write triggers in europe-west3 with 256 MiB, a 60-second timeout, concurrency ten,
 max two and min zero. The manual trigger binds the VAPID key to deliver the result directly. The automatic trigger
 groups failures for `sendActivitySyncNotifications`, the shared worker in `web-push/activity`.
 The compiled descriptor check covers isolated equivalence; the [delivery runbook](web-push-notifications.md#delivery-rollout-and-rollback)
@@ -76,7 +78,7 @@ requires separately authorized deployment, index readiness, monitor activation/r
 ## Derived-metrics observer isolation
 
 `observeDerivedMetricsHealth` loads directly from `derived-metrics/monitoring-schedule`. This new Gen 2 read-only
-observer uses 512 MiB, 60 seconds, maximum one instance, `europe-west2`, and `*/15 * * * *` UTC, with no secrets or
+observer uses 512 MiB, 60 seconds, maximum one instance, `europe-west3`, and `*/15 * * * *` UTC, with no secrets or
 minimum warm instances. Its lightweight canonical-kind dependency excludes Sports Lib, derived builders, Cloud Tasks,
 the complete entrypoint, MCP, AI and admin handlers. Full discovery includes the new target; the compiled check
 compares its isolated Firebase descriptor against fresh discovery and verifies its explicit runtime/schedule options.
@@ -107,7 +109,7 @@ import measurements, not production latency or billing savings. After a separate
 production startup latency, billable CPU, memory, invocation counts and errors over matched complete days.
 
 `mcpApi` loads directly from `mcp/server`, without the full entrypoint, Genkit, BigQuery or unrelated admin handlers.
-Its existing Gen 2 HTTP endpoint remains in `europe-west2` with 1 GiB memory, a 120-second timeout, concurrency 4,
+Its existing Gen 2 HTTP endpoint remains in `europe-west3` with 1 GiB memory, a 120-second timeout, concurrency 4,
 unchanged instance settings and only `MAPBOX_ACCESS_TOKEN` / `SUUNTOAPP_GUIDE_OWNER` secrets. This isolates startup;
 it does not change MCP/OAuth behavior or keep a paid instance warm. Production deployment remains separately approved.
 
@@ -122,7 +124,7 @@ The loader also routes these existing Gen 2 functions directly to their owner mo
 | `uploadActivity` | `events/upload-activity` | 4 GiB, 2 CPUs, 3,600 seconds, HTTP, concurrency 1, max instances 20 |
 | `fanOutSuuntoHealthWebhookIngress` | `suunto/health-webhook-ingress` | 512 MiB, 120 seconds, Firestore document created, concurrency 1, max instances 50 |
 
-All four retain `europe-west2`, their original Firebase handler objects and their secret bindings. Both task workers
+All four retain `europe-west3`, their original Firebase handler objects and their secret bindings. Both task workers
 retain 10 attempts, 4 doublings, 900–14,400-second backoff, and unspecified task rate limits. The fan-out trigger retains
 `suuntoHealthWebhookIngress/{ingressID}` and retries. Authentication, provider requests, correction/reconciliation
 coverage, queue processing, writes and telemetry continue through the existing handlers.
@@ -140,7 +142,7 @@ Health/Sleep functions have target-aware loading:
 | `processGarminHealthBackfillTask` | `tasks/garmin-health-backfill-worker` | Gen 2, 512 MiB, 1,800 seconds, Cloud Tasks |
 | `dispatchSleepSyncQueue` | `sleep/dispatcher` | Gen 1, 256 MiB, 300 seconds, maximum one instance, `*/30 * * * *` |
 
-Both retain `europe-west2` and the original Firebase handler objects. The backfill worker keeps its Garmin client
+Both retain `europe-west3` and the original Firebase handler objects. The backfill worker keeps its Garmin client
 ID/secret bindings, 10 attempts, 4 doublings, 900–14,400-second backoff, one concurrent dispatch and one dispatch
 per second. The dispatcher keeps no secrets and its default time-zone/retry settings. Neither gains explicit CPU,
 minimum-instance or concurrency settings. This is startup isolation, not a Gen 2 migration of the scheduler or
@@ -158,7 +160,7 @@ Deployment and #830 monitoring activation/readback remain separately approved op
 
 `dispatchActivitySyncQueue` loads directly from `activity-sync/dispatcher`, alongside
 the already isolated `processActivitySyncTask` worker. The dispatcher remains Gen 1
-in `europe-west2`, 256 MiB, 300 seconds, maximum one instance, no secrets and
+in `europe-west3`, 256 MiB, 300 seconds, maximum one instance, no secrets and
 `*/30 * * * *` with unchanged default time-zone/retry settings. The original Firebase
 handler object is preserved; full discovery still exposes 168 endpoints. This is not
 a scheduler generation migration or a memory increase.
@@ -191,7 +193,7 @@ the requested original Firebase handler. They remain Gen 1 scheduled functions, 
 | `parseCOROSAPIWorkoutQueue` | 256 MiB | 300 seconds |
 | `parseWahooAPIWorkoutQueue` | 1 GiB | 540 seconds |
 
-All four retain `europe-west2`, maximum one instance, `*/30 * * * *`, default time-zone/retry settings and no secret
+All four retain `europe-west3`, maximum one instance, `*/30 * * * *`, default time-zone/retry settings and no secret
 bindings. Minimum instances, CPU and concurrency remain unspecified. The shared dispatch implementation and its
 provider-processing dependencies remain in `queue`; this isolates the full application registry without introducing
 a competing dispatch path or claiming a dependency-free scheduler. The original capacity limit, task spreading,
@@ -214,7 +216,7 @@ Four existing Gen 2 scheduled functions load directly from their owner modules:
 | `redriveRejectedRouteOriginalCleanup` | `routes/rejected-original-cleanup` | 512 MiB, 540 seconds, max instances 1 |
 | `retryPendingServiceDisconnects` | `schedule/retry-pending-service-disconnects` | 512 MiB, 300 seconds |
 
-All four retain `europe-west2`, their original Firebase handler objects, the `every 30 minutes` schedule and existing
+All four retain `europe-west3`, their original Firebase handler objects, the `every 30 minutes` schedule and existing
 time-zone and retry defaults. CPU, concurrency and minimum-instance options remain unspecified. Only the disconnect
 retry job binds secrets: the existing client ID and client secret for COROS, Garmin, Suunto and Wahoo. Polling windows,
 cursor progression, correction/reconciliation coverage, cleanup and disconnect recovery continue through the same
@@ -230,7 +232,7 @@ Three more existing functions load directly from their owner modules:
 | `projectGarminConnectionOnTokenWrite` | `service-connection-account-projection` | Gen 2, 512 MiB, Firestore document written, concurrency 10, max instances 20 |
 | `receiveGarminAPIHealthData` | `sleep/webhooks` | Gen 1, 1 GiB, 60 seconds, HTTP |
 
-All three retain `europe-west2` and their original Firebase handler objects. The token projections retain retries and
+All three retain `europe-west3` and their original Firebase handler objects. The token projections retain retries and
 their respective `suuntoAppAccessTokens/{userID}/tokens/{tokenID}` and `garminAPITokens/{userID}/tokens/{tokenID}` paths.
 Their timeout, CPU and minimum-instance options remain unspecified; neither binds secrets. Projection bounds, revision
 ordering, safe account fields and transaction-owned account-deletion checks continue through the same implementation.
@@ -251,7 +253,7 @@ Three more existing Gen 2 functions load directly from their owner modules:
 | `processRouteSyncTask` | `tasks/route-sync-worker` | 1 GiB, 540 seconds, Cloud Tasks |
 | `cleanupEventFile` | `events/cleanup` | 1 GiB, 300 seconds, Firestore document deleted, concurrency 5, max instances 10 |
 
-All three retain `europe-west2` and their original Firebase handler objects. Both workers retain 10 attempts,
+All three retain `europe-west3` and their original Firebase handler objects. Both workers retain 10 attempts,
 4 doublings and 900–14,400-second backoff. Activity sync uses an explicit global cap of 10 concurrent dispatches and
 250 dispatches per second; route sync keeps unspecified task rate limits. Activity sync binds only its existing COROS,
 Suunto API and Wahoo secrets; route sync binds only its existing Suunto API secrets. CPU and minimum-instance settings
@@ -268,7 +270,7 @@ planning, MCP read/mutation contract or provider integration behavior impact.
 ## Garmin Ping dispatcher isolation
 
 `dispatchGarminPingBatchOnWrite` loads directly from `sleep/garmin-ping-batch-dispatcher`. It retains the original Gen 2
-Firebase handler in `europe-west2`, 512 MiB, concurrency 10, maximum 100 instances and retries on writes to
+Firebase handler in `europe-west3`, 512 MiB, concurrency 10, maximum 100 instances and retries on writes to
 `sleepSyncQueue/{queueItemId}`. CPU, timeout and minimum-instance settings remain unspecified; no secrets are bound.
 The compiled check serializes an unspecified timeout as null, matching Firebase's reset value without assigning a new
 runtime timeout.
@@ -301,7 +303,7 @@ controlled performance comparison. Keep runtime limits unchanged and verify prod
 ## Training owner-unit wake-up (2026-10-29)
 
 `onTrainingDeliveryOwnerUnitsChanged` loads directly from `training-plans/delivery/lifecycle` and watches
-`users/{uid}` (Gen 2, `europe-west2`, 512 MiB, retries, no secrets). Normalized unit changes stage the existing
+`users/{uid}` (Gen 2, `europe-west3`, 512 MiB, retries, no secrets). Normalized unit changes stage the existing
 account coordinator after deletion/enrollment guards. Other profile writes and user deletion return without reads.
 The compiled entrypoint check covers the handler identity, path and resource options. Three fresh local Node 22
 imports measured 405 ms / 136.8 MiB median RSS for this one-export target versus 1,156 ms / 251.2 MiB for full
@@ -310,7 +312,7 @@ discovery (190 exports). These are local startup observations, not production bi
 ## Guide preference wake-up (2026-10-28)
 
 `onTrainingDeliveryGuideSettingsChanged` loads directly from `training-plans/delivery/lifecycle` and watches
-`users/{uid}/config/settings` (Gen 2, `europe-west2`, 512 MiB, retries, no secrets). It only stages existing delivery
+`users/{uid}/config/settings` (Gen 2, `europe-west3`, 512 MiB, retries, no secrets). It only stages existing delivery
 reconciliation when normalized swimming preferences change. The full export/isolated loader inventory is now 189.
 The compiled entrypoint check verifies the original handler identity, event path and resource options.
 Three fresh local Node 22 imports measured a median 384 ms / 136 MiB RSS for the new target (one export),
@@ -381,8 +383,8 @@ The check builds the Functions package and verifies:
 - optimized marketing startup does not import Genkit, BigQuery, MCP or unrelated admin modules;
 - optimized MCP startup avoids the full entrypoint, Genkit, BigQuery and unrelated admin handlers, preserves its
   original HTTP handler object, and retains the region, memory, timeout, concurrency, instance settings and secrets;
-- optimized Suunto OAuth endpoints remain Gen 2 in `europe-west2` with 512 MiB and the same secret bindings;
-- the isolated Suunto 24/7 receiver remains Gen 1 HTTP in `europe-west2`, with 512 MiB, a 60-second timeout,
+- optimized Suunto OAuth endpoints remain Gen 2 in `europe-west3` with 512 MiB and the same secret bindings;
+- the isolated Suunto 24/7 receiver remains Gen 1 HTTP in `europe-west3`, with 512 MiB, a 60-second timeout,
   unchanged instance settings and only the notification secret;
 - optimized marketing endpoints retain their callable, schedule, Firestore or HTTP triggers, existing memory limits,
   region and secret bindings;
@@ -427,7 +429,7 @@ median and maximum import time, RSS, RSS delta, heap usage and CommonJS module c
 
 The #833 telemetry slice isolates two more existing targets:
 `processRouteDeliverySyncTask` loads `tasks/route-delivery-sync-worker`, retaining
-Gen 2, `europe-west2`, 1 GiB, 540 seconds, the same COROS/Suunto/Garmin/Wahoo
+Gen 2, `europe-west3`, 1 GiB, 540 seconds, the same COROS/Suunto/Garmin/Wahoo
 secret bindings and existing task retries. `cleanupRejectedRouteOriginalFile` loads
 `routes/rejected-original-cleanup`, retaining Gen 2, 256 MiB, 60 seconds, concurrency
 one, maximum 20 instances and retryable document-updated trigger at
@@ -456,7 +458,7 @@ the remaining #833 scope and activation boundary.
 ### Route dispatcher follow-up (2026-10-08)
 
 `dispatchRouteDeliverySyncQueue` now loads directly from
-`route-delivery-sync/dispatcher`. It retains Gen 1, `europe-west2`, 256 MiB,
+`route-delivery-sync/dispatcher`. It retains Gen 1, `europe-west3`, 256 MiB,
 300 seconds, maximum one instance, no secrets, the existing 30-minute cron and
 unchanged retry metadata. The bounded import/delivery observations share this
 existing scheduler; no new endpoint or scheduler is introduced. Full discovery

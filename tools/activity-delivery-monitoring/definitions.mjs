@@ -53,7 +53,8 @@ export function buildActivityDeliveryMonitoring(project, channel) {
 
   const sum = (period, fields = ['metric.label.destination']) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: fields });
   const filter = (key, resource = 'cloud_run_revision', extra = '') => `metric.type="${metricType(key)}" resource.type="${resource}" resource.labels.project_id="${project}" ${extra}`.trim();
-  const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id="processActivitySyncTask"`;
+  const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.queue_id="processActivitySyncTask"`;
+
   function threshold(key, resource, count, period, fields = ['metric.label.destination']) {
     return { displayName: key, conditionThreshold: { filter: filter(key, resource), aggregations: [sum(period, fields)], comparison: 'COMPARISON_GT',
       thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } };

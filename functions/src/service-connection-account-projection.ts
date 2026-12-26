@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import { FieldPath } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -240,7 +241,7 @@ function tokenProjectionTrigger(
 ) {
   return onDocumentWritten({
     document,
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
     memory: TOKEN_PROJECTION_MEMORY,
     maxInstances: 20,
     concurrency: 10,

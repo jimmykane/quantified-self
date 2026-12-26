@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -301,7 +302,7 @@ export async function cleanupRejectedRouteOriginalFilesForUser(
 
 export const cleanupRejectedRouteOriginalFile = onDocumentUpdated({
   document: `${REJECTED_ROUTE_ORIGINAL_CLEANUP_COLLECTION_NAME}/{cleanupID}`,
-  region: 'europe-west2',
+  region: FUNCTIONS_REGION,
   timeoutSeconds: 60,
   memory: '256MiB',
   maxInstances: 20,
@@ -317,7 +318,7 @@ export const cleanupRejectedRouteOriginalFile = onDocumentUpdated({
 
 export const redriveRejectedRouteOriginalCleanup = onSchedule({
   schedule: 'every 30 minutes',
-  region: 'europe-west2',
+  region: FUNCTIONS_REGION,
   timeoutSeconds: 540,
   memory: '512MiB',
   maxInstances: 1,

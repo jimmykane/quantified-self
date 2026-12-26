@@ -230,10 +230,11 @@ async function lifecycle() {
     await stripe.subscriptions.update(fixture.subscriptionId, { cancel_at_period_end: true });
     await until(readProjection, value => value?.cancel_at_period_end === true, 'scheduled cancellation');
     const actor = await user('admin'); await app.auth().setCustomUserClaims(actor.uid, { admin: true });
-    const preview = await callable('previewAdminSubscriptionGift', actor, { uid: fixture.uid, months: 1 }, 'europe-west2');
+    const preview = await callable('previewAdminSubscriptionGift', actor, { uid: fixture.uid, months: 1 }, 'europe-west3');
     fixture.giftOperationId ??= randomUUID(); save();
     const result = await callable('grantAdminSubscriptionGift', actor, { uid: fixture.uid, months: 1, reason: 'Synthetic migration test',
-      notifyUser: false, operationId: fixture.giftOperationId, previewVersion: preview.previewVersion }, 'europe-west2');
+      notifyUser: false, operationId: fixture.giftOperationId, previewVersion: preview.previewVersion }, 'europe-west3');
+
     assert.equal(result.status, 'succeeded');
     const sub = await readSub(); assert.equal(sub.cancel_at_period_end, true); assert.equal(sub.items.data[0].price.id, state.prices.monthly.id);
     await until(readProjection, value => value?.trial_end?.seconds === sub.trial_end, 'gift period synchronization');
@@ -252,14 +253,16 @@ async function policy(label) {
   const session = await stripe.checkout.sessions.retrieve(fixture.checkout.sessionId);
   const before = await stripe.subscriptions.retrieve(session.subscription);
   assert.equal(before.billing_mode.type, 'classic');
-  const renewal = await callable('getUpcomingRenewalAmount', fixture, {}, 'europe-west2');
+  const renewal = await callable('getUpcomingRenewalAmount', fixture, {}, 'europe-west3');
   assert.equal(renewal.status, 'ready'); assert.equal(renewal.currency, 'EUR');
   const actor = await user('admin'); await app.auth().setCustomUserClaims(actor.uid, { admin: true });
   fixture.giftOperationId ??= randomUUID(); save();
-  const preview = await callable('previewAdminSubscriptionGift', actor, { uid: fixture.uid, months: 1 }, 'europe-west2');
+  const preview = await callable('previewAdminSubscriptionGift', actor, { uid: fixture.uid, months: 1 }, 'europe-west3');
+
   const gift = await callable('grantAdminSubscriptionGift', actor, { uid: fixture.uid, months: 1,
     reason: 'Synthetic native Checkout compatibility test', notifyUser: true,
-    operationId: fixture.giftOperationId, previewVersion: preview.previewVersion }, 'europe-west2');
+    operationId: fixture.giftOperationId, previewVersion: preview.previewVersion }, 'europe-west3');
+
   assert.equal(gift.status, 'succeeded'); assert.equal(gift.notificationStatus, 'queued');
   const after = await stripe.subscriptions.retrieve(session.subscription);
   assert.equal(after.items.data[0].price.id, before.items.data[0].price.id);

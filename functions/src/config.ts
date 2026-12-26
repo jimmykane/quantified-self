@@ -1,5 +1,5 @@
 import * as admin from 'firebase-admin';
-import { FUNCTIONS_MANIFEST, SPORTS_LIB_REPARSE_HEAVY_TASK_FUNCTION_NAME } from '../../shared/functions-manifest';
+import { FUNCTIONS_REGION, FUNCTIONS_MANIFEST, SPORTS_LIB_REPARSE_HEAVY_TASK_FUNCTION_NAME } from '../../shared/functions-manifest';
 
 interface SuuntoAppConfig {
     readonly application_name: string;
@@ -125,7 +125,7 @@ export const config: AppConfig = {
     get cloudtasks() {
         return {
             projectId: process.env.GCLOUD_PROJECT || admin.instanceId().app.options.projectId,
-            location: 'europe-west2',
+            location: FUNCTIONS_REGION,
             workoutQueue: 'processWorkoutTask',
             routeSyncQueue: 'processRouteSyncTask',
             routeDeliverySyncQueue: 'processRouteDeliverySyncTask',

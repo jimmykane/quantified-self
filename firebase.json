@@ -207,54 +207,54 @@
           "source": "/mcp",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/.well-known/oauth-protected-resource",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/.well-known/oauth-protected-resource/mcp",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/.well-known/oauth-authorization-server",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/oauth/authorize",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/oauth/token",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/oauth/revoke",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/email/unsubscribe",
-          "function": { "functionId": "marketingUnsubscribe", "region": "europe-west2" }
+          "function": { "functionId": "marketingUnsubscribe", "region": "europe-west3" }
         },
         {
           "source": "/login",
@@ -559,7 +559,7 @@
       "rewrites": [
         {
           "source": "/android/provider-callback",
-          "function": { "functionId": "stageAndroidProviderReturn", "region": "europe-west2" }
+          "function": { "functionId": "stageAndroidProviderReturn", "region": "europe-west3" }
         },
         {
           "source": "/android/provider-return",
@@ -573,54 +573,54 @@
           "source": "/mcp",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/.well-known/oauth-protected-resource",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/.well-known/oauth-protected-resource/mcp",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/.well-known/oauth-authorization-server",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/oauth/authorize",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/oauth/token",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/oauth/revoke",
           "function": {
             "functionId": "mcpApi",
-            "region": "europe-west2"
+            "region": "europe-west3"
           }
         },
         {
           "source": "/email/unsubscribe",
-          "function": { "functionId": "marketingUnsubscribe", "region": "europe-west2" }
+          "function": { "functionId": "marketingUnsubscribe", "region": "europe-west3" }
         },
         {
           "source": "/login",

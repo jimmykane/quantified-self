@@ -4580,7 +4580,7 @@ distance. Existing previous-lap, graph, early-Lap, countdown-alert, target and f
 V14–V17 payloads remain frozen for exact recovery; only after proving a started payload can reconciliation update
 an eligible current Guide under its existing identity. Running, cycling and other non-swim serializers are unchanged.
 
-`onTrainingDeliveryGuideSettingsChanged` watches `users/{uid}/config/settings` in `europe-west2` (512 MiB, retries).
+`onTrainingDeliveryGuideSettingsChanged` watches `users/{uid}/config/settings` in `europe-west3` (512 MiB, retries).
 Only effective normalized `suuntoSwimmingGuide` changes wake reconciliation; unrelated/equivalent writes, default-only
 creation and document deletion do not. The existing transaction requires an extant, non-deleting account and positive
 delivery-state revision, then merges the existing per-owner queue marker. The worker reads current preferences,
@@ -10009,7 +10009,7 @@ and alert activation were completed on 19 October 2026; remaining post-activatio
 still tracked by [#831](https://github.com/jimmykane/quantified-self/issues/831).
 
 The existing workers retain their resource/retry settings: ingress is Gen 2, 512 MiB/120 seconds; calculation is
-Gen 2, 2 GiB/540 seconds with concurrency one. Both remain in `europe-west2`. Structured observations distinguish:
+Gen 2, 2 GiB/540 seconds with concurrency one. Both remain in `europe-west3`. Structured observations distinguish:
 
 - Ingress `queued`, `coalesced`, `not_admitted` and invalid admission, not completed calculations. Not admitted
   includes both lifecycle skips and rejected enqueue attempts; only the separate guarded enqueue-failure commit
@@ -10040,7 +10040,7 @@ separately approved monitoring apply; code verification does not establish live 
 #### Bounded pending-generation observation
 
 There is no periodic derived-metrics dispatcher from which to observe a stranded coordinator. The new isolated
-**`observeDerivedMetricsHealth`** runs every 15 minutes (`*/15 * * * *`, UTC), Gen 2 in `europe-west2`, **512 MiB**,
+**`observeDerivedMetricsHealth`** runs every 15 minutes (`*/15 * * * *`, UTC), Gen 2 in `europe-west3`, **512 MiB**,
 60-second runtime limit, maximum one instance, no secrets or minimum warm instances. It does not enqueue, rebuild,
 recover, write or delete anything. Its observation deadline is five seconds; this bounds waiting, not cancellation
 of an already-started Firestore RPC. No further work or late healthy samples follow a deadline.
@@ -10095,7 +10095,7 @@ pricing determine cost, so the bounded design is not a free-service or fixed-pri
 #### Dashboard, policies and response
 
 Six native charts cover the exact `processDerivedMetricsIngressTask` and `processDerivedMetricsTask` queues in
-`europe-west2`: depth, HTTP attempts and dispatch delay. Remaining charts show admission, attempts, whole-task p95,
+`europe-west3`: depth, HTTP attempts and dispatch delay. Remaining charts show admission, attempts, whole-task p95,
 guarded commits, failures, state heartbeats, overdue/unknown/saturated observations and hourly mean sampled lower bounds.
 DELTA distributions retain genuine idle zeroes; sampled means are not instantaneous counts. Cross-resource p95 is a
 maximum of series percentiles, not a pooled global percentile. Empty native queues alone never prove fresh snapshots.
@@ -10279,7 +10279,7 @@ Recovered acceptance and COROS batches do not currently carry comparable worker 
 Cloud Tasks HTTP success can occur after the worker persisted a provider failure; it is not provider acceptance.
 
 The dedicated **QS Training Delivery** Cloud Monitoring dashboard charts these signals plus native queue depth, HTTP
-attempts and dispatch delay for `processTrainingDeliveryTask` in `europe-west2`. Latency percentiles use explicit
+attempts and dispatch delay for `processTrainingDeliveryTask` in `europe-west3`. Latency percentiles use explicit
 buckets and are approximate. Queue charts instead reduce the distributions to mean observations, preserving a true
 zero for idle samples instead of an interpolated bucket percentile; these are not current synced-workout totals.
 Cross-service p95 latency is displayed as the maximum service p95, not claimed as a pooled global percentile.
@@ -10923,7 +10923,7 @@ exact revision+content replay make uncertain browser saves retryable. Account de
 access; recursive owner cleanup covers goals, state and private `trainingGoalProposals`. Proposals expire for Apply
 after 15 minutes and have a 30-day `expireAt` TTL plus index exemptions. No backfill is required.
 
-Weekly progress is computed by `getTrainingGoalsProgress`, authenticated and App Check protected in europe-west2
+Weekly progress is computed by `getTrainingGoalsProgress`, authenticated and App Check protected in europe-west3
 (256 MiB, 30 seconds, max 100 instances). The frontend shares one bounded owner goal listener and one coalesced progress
 request across consumers, caches the current week for 60 seconds, and invalidates through existing calendar activity
 and history-import updates. Unrelated profile changes do not invalidate progress or retrigger calendar activity effects.

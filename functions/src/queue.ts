@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../shared/functions-manifest';
 import { withHistoryQueueExecution, type HistoryExecution } from './connection-history/execution';
 import { notifyNewActivityAfterPersistence } from './web-push/activity-admission';
 import * as functions from 'firebase-functions/v1';
@@ -500,7 +501,7 @@ const TIMEOUT_HIGH = 540;
 const MEMORY_MEDIUM = '512MB';
 const MEMORY_HIGH = '1GB';
 
-export const parseGarminAPIActivityQueue = functions.region('europe-west2').runWith({
+export const parseGarminAPIActivityQueue = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: TIMEOUT_HIGH,
   memory: MEMORY_MEDIUM,
   maxInstances: 1,
@@ -508,7 +509,7 @@ export const parseGarminAPIActivityQueue = functions.region('europe-west2').runW
   await dispatchQueueItemTasks(ServiceNames.GarminAPI);
 });
 
-export const parseCOROSAPIWorkoutQueue = functions.region('europe-west2').runWith({
+export const parseCOROSAPIWorkoutQueue = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: TIMEOUT_DEFAULT,
   memory: MEMORY_DEFAULT,
   maxInstances: 1,
@@ -516,7 +517,7 @@ export const parseCOROSAPIWorkoutQueue = functions.region('europe-west2').runWit
   await dispatchQueueItemTasks(ServiceNames.COROSAPI);
 });
 
-export const parseSuuntoAppActivityQueue = functions.region('europe-west2').runWith({
+export const parseSuuntoAppActivityQueue = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: TIMEOUT_HIGH,
   memory: MEMORY_HIGH,
   maxInstances: 1,
@@ -524,7 +525,7 @@ export const parseSuuntoAppActivityQueue = functions.region('europe-west2').runW
   await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 });
 
-export const parseGoogleHealthAPIWorkoutQueue = functions.region('europe-west2').runWith({
+export const parseGoogleHealthAPIWorkoutQueue = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: TIMEOUT_HIGH,
   memory: MEMORY_MEDIUM,
   maxInstances: 1,
@@ -532,7 +533,7 @@ export const parseGoogleHealthAPIWorkoutQueue = functions.region('europe-west2')
   await dispatchQueueItemTasks(ServiceNames.GoogleHealthAPI);
 });
 
-export const parseWahooAPIWorkoutQueue = functions.region('europe-west2').runWith({
+export const parseWahooAPIWorkoutQueue = functions.region(FUNCTIONS_REGION).runWith({
   timeoutSeconds: TIMEOUT_HIGH,
   memory: MEMORY_MEDIUM,
   maxInstances: 1,

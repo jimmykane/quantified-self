@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
@@ -14,7 +15,7 @@ import { notificationSweepErrorCode } from './sweep-diagnostics';
 
 /** Deferred categories share pushState.dueAt and this one minute worker. */
 export const sendActivitySyncNotifications = onSchedule({
-  schedule: '* * * * *', timeZone: 'UTC', region: 'europe-west2', memory: '256MiB',
+  schedule: '* * * * *', timeZone: 'UTC', region: FUNCTIONS_REGION, memory: '256MiB',
   timeoutSeconds: 120, minInstances: 0, maxInstances: 1, concurrency: 1, retryCount: 0,
   secrets: FUNCTION_SECRET_BINDINGS.sendActivitySyncNotifications,
 }, async () => {

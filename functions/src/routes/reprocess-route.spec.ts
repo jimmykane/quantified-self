@@ -147,11 +147,6 @@ vi.mock('../reparse/sports-lib-reparse.service', () => ({
   sportsLibVersionToCode: (...args: unknown[]) => hoisted.mockSportsLibVersionToCode(...args),
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: {
-    reprocessRoute: { name: 'reprocessRoute', region: 'europe-west2' },
-  },
-}));
 
 vi.mock('../shared/user-deletion-guard', () => {
   class MockUserDeletionGuardReadError extends Error {
@@ -295,7 +290,7 @@ describe('reprocessRoute', () => {
 
   it('registers with route processing runtime limits', () => {
     expect(hoisted.getOnCallOptions()).toMatchObject({
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '4GiB',
       cpu: 2,
       concurrency: 1,

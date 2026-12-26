@@ -285,6 +285,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [Firebase Functions target-aware entrypoint loading](docs/functions-entrypoint-loading.md)
 - [Firebase Function secret management](docs/function-secret-management.md)
 - [Pinned Firebase CLI and deployment commands](docs/firebase-tooling.md)
+- [Backend migration from London to Frankfurt](docs/backend-region-migration.md)
 - [Permanent provider webhook Hosting and rollout](docs/provider-webhook-hosting.md)
 - [Firestore stats index allowlist, query audit and two-phase rollout](docs/firestore-stats-indexes.md)
 - [Queue processing architecture](docs/queue-processing.md)

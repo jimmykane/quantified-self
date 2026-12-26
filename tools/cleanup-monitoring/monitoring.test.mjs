@@ -50,15 +50,15 @@ function matches(filter, entry) {
   const result = expression(); assert.equal(at, tokens.length); return result;
 }
 const entry = (fields = {}, resource = 'cloud_run_revision') => ({ resource: { type: resource, labels: {
-  project_id: project, ...(resource === 'cloud_function' ? { region: 'europe-west2' } : { location: 'europe-west2' }),
+  project_id: project, ...(resource === 'cloud_function' ? { region: 'europe-west3' } : { location: 'europe-west3' }),
 } }, jsonPayload: { message: '[CleanupHealth]', telemetryVersion: 1, event: 'outcome', flow: 'disconnect', provider: 'SuuntoApp', lane: 'explicit', ...fields } });
 const selected = (key, fields, resource) => matches(metric(key).filter, entry(fields, resource));
 
 test('filter fixtures follow Logging OR-before-AND precedence and require grouped runtime branches', () => {
   const log = entry();
   assert.equal(matches('resource.type="cloud_function" OR resource.type="cloud_run_revision" jsonPayload.flow="account"', log), false);
-  assert.equal(matches('resource.type="cloud_function" AND resource.labels.region="europe-west2" OR resource.type="cloud_run_revision" AND resource.labels.location="europe-west2"', log), false);
-  assert.equal(matches('(resource.type="cloud_function" resource.labels.region="europe-west2") OR (resource.type="cloud_run_revision" resource.labels.location="europe-west2")', log), true);
+  assert.equal(matches('resource.type="cloud_function" AND resource.labels.region="europe-west3" OR resource.type="cloud_run_revision" AND resource.labels.location="europe-west3"', log), false);
+  assert.equal(matches('(resource.type="cloud_function" resource.labels.region="europe-west3") OR (resource.type="cloud_run_revision" resource.labels.location="europe-west3")', log), true);
   assert.equal(matches('resource.type="cloud_run_revision" AND (jsonPayload.flow="account" OR jsonPayload.flow="disconnect")', log), true);
 });
 
@@ -77,19 +77,17 @@ test('fixed categories, eighteen owned metrics, twelve policies and mixed runtim
   const foreign = entry({ outcome: 'failed' }); foreign.resource.labels.location = 'us-central1';
   assert.equal(matches(metric('failures').filter, foreign), false);
 });
-test('subscription cleanup includes its existing west3 trigger but not unrelated west3 functions', () => {
+
+test('cleanup telemetry accepts both generations in Frankfurt and excludes London', () => {
   const subscription = entry({ flow: 'recovery', outcome: 'partial', lane: 'queue_release' });
-  subscription.resource.labels.location = 'europe-west3';
   subscription.resource.labels.service_name = 'onsubscriptionupdated';
   assert.equal(matches(metric('failures').filter, subscription), true);
-  subscription.resource.labels.service_name = 'unrelated';
+  subscription.resource.labels.location = 'europe-west2';
   assert.equal(matches(metric('failures').filter, subscription), false);
-  subscription.resource.labels.service_name = 'onsubscriptionupdated';
-  subscription.resource.labels.location = 'us-central1';
-  assert.equal(matches(metric('failures').filter, subscription), false);
-  subscription.resource.type = 'cloud_function';
-  subscription.resource.labels.region = 'europe-west3';
-  assert.equal(matches(metric('failures').filter, subscription), false);
+  const auth = entry({ outcome: 'failed' }, 'cloud_function');
+  assert.equal(matches(metric('failures').filter, auth), true);
+  auth.resource.labels.region = 'europe-west2';
+  assert.equal(matches(metric('failures').filter, auth), false);
 });
 test('expected waits, stale/deleted no-ops, remote limitations and terminal review do not count as failures', () => {
   for (const outcome of ['acknowledged', 'completed', 'started', 'deferred', 'superseded', 'remote_unconfirmed', 'manual_review']) {
@@ -132,7 +130,7 @@ test('policy thresholds are sustained, native abrupt account errors covered, onl
       if (c.conditionPrometheusQueryLanguage) {
         assert.equal(p.userLabels.policy_id, 'inactivity_heartbeat');
         const condition = c.conditionPrometheusQueryLanguage;
-        assert.equal(condition.query, `(sum(sum_over_time({__name__="run.googleapis.com/request_count",monitored_resource="cloud_run_revision",project_id="${project}",location="europe-west2",service_name="processinactiveaccounts",response_code_class="2xx"}[48h])) or vector(0)) < 1`);
+        assert.equal(condition.query, `(sum(sum_over_time({__name__="run.googleapis.com/request_count",monitored_resource="cloud_run_revision",project_id="${project}",location="europe-west3",service_name="processinactiveaccounts",response_code_class="2xx"}[48h])) or vector(0)) < 1`);
         assert.equal(condition.duration, '0s');
         assert.equal(condition.evaluationInterval, '300s');
         continue;

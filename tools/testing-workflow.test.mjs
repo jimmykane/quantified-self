@@ -912,11 +912,11 @@ test('provider webhooks have a dedicated manual Hosting target and exact current
   assert.deepEqual(config.hosting.rewrites, [
     ...protectedGarminFunctions.map(functionId => ({
       regex: `^/${functionId}/[a-f0-9]{64}/API$`,
-      function: { functionId, region: 'europe-west2' },
+      function: { functionId, region: 'europe-west3' },
     })),
     ...Object.entries(routes).map(([source, functionId]) => ({
       source,
-      function: { functionId, region: 'europe-west2' },
+      function: { functionId, region: 'europe-west3' },
     })),
   ]);
   assert.deepEqual(config.hosting.headers, [{

@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { roleWithComplimentaryPro } from '../../../shared/complimentary-pro';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
@@ -35,7 +36,7 @@ const SERVICES_TO_DEAUTHORIZE: ReadonlyArray<ServiceNames> = [
  * Iterates through all connected tokens to ensure strict enforcement.
  */
 export const enforceSubscriptionLimits = onSchedule({
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
     secrets: FUNCTION_SECRET_BINDINGS.enforceSubscriptionLimits,
     schedule: 'every 24 hours',
     memory: '1GiB',

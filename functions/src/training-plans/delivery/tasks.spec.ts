@@ -8,9 +8,7 @@ vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), erro
 vi.mock('firebase-functions/v2/tasks', () => ({ onTaskDispatched: vi.fn((_options: unknown, handler: unknown) => handler) }));
 vi.mock('firebase-functions/v2/firestore', () => ({ onDocumentWritten: mocks.onDocumentWritten }));
 vi.mock('firebase-functions/v2/scheduler', () => ({ onSchedule: vi.fn((_options: unknown, handler: unknown) => handler) }));
-vi.mock('../../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: { processTrainingDeliveryTask: { region: 'europe-west2' } },
-}));
+
 vi.mock('../../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: vi.fn() }));
 vi.mock('../../shared/cloud-tasks', () => ({
   enqueueTrainingDeliveryTask: vi.fn(),
@@ -145,7 +143,7 @@ describe('Training delivery queue trigger', () => {
   it('allocates 512 MiB to bounded enqueue dispatch', () => {
     expect((onTrainingDeliveryQueued as unknown as { options: unknown }).options).toMatchObject({
       document: 'trainingDeliveryQueue/{jobId}',
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '512MiB',
       retry: true,
     });

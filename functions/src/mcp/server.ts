@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { HRV_INTERPRETATION_GUIDANCE } from '../../../shared/readiness';
 import { TEMPLATE_INPUTS, TEMPLATE_READ_TOOLS, TEMPLATE_TOOLS } from './plan-templates.schemas';
 import { GOAL_INPUTS, GOAL_READ_TOOLS, GOAL_TOOLS } from './training-goals.schemas';
@@ -3101,7 +3102,7 @@ export function parseMcpBearerToken(value: unknown): string | null {
 }
 
 export const MCP_API_RUNTIME_OPTIONS = {
-  region: 'europe-west2',
+  region: FUNCTIONS_REGION,
   secrets: FUNCTION_SECRET_BINDINGS.mcpApi,
   cors: false,
   timeoutSeconds: 120,

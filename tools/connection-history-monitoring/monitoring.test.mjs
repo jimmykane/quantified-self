@@ -39,7 +39,7 @@ function matches(filter, entry) {
   const result = expression(); assert.equal(at, tokens.length); return result;
 }
 const entry = (event, fields = {}, service = SERVICES[0]) => ({
-  resource: { type: 'cloud_run_revision', labels: { project_id: project, location: 'europe-west2', service_name: service } },
+  resource: { type: 'cloud_run_revision', labels: { project_id: project, location: 'europe-west3', service_name: service } },
   jsonPayload: { message: '[ConnectionHistory]', telemetryVersion: 1, provider: 'wahoo', event, ...fields },
 });
 const selected = (key, log) => matches(metric(key).filter, log);

@@ -212,11 +212,6 @@ vi.mock('../reparse/sports-lib-reparse.service', () => ({
   sportsLibVersionToCode: (...args: unknown[]) => hoisted.mockSportsLibVersionToCode(...args),
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: {
-    uploadActivity: { name: 'uploadActivity', region: 'europe-west2' },
-  },
-}));
 
 import { uploadActivity } from './upload-activity';
 

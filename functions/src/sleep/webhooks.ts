@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as functions from 'firebase-functions/v1';
 import * as logger from 'firebase-functions/logger';
 import * as crypto from 'crypto';
@@ -564,7 +565,7 @@ async function handleGarminAPIHealthData(
     }
 }
 
-export const receiveGarminAPIHealthData = functions.region('europe-west2').runWith({
+export const receiveGarminAPIHealthData = functions.region(FUNCTIONS_REGION).runWith({
     timeoutSeconds: 60,
     memory: '512MB',
     secrets: FUNCTION_SECRET_BINDINGS.receiveGarminAPIHealthData,
@@ -722,7 +723,7 @@ async function handleSuunto247DataWebhook(
 function createSuunto247DataWebhook(
     secrets: typeof FUNCTION_SECRET_BINDINGS.receiveSuunto247Data,
 ) {
-    return functions.region('europe-west2').runWith({
+    return functions.region(FUNCTIONS_REGION).runWith({
         timeoutSeconds: 60,
         memory: '512MB',
         secrets,

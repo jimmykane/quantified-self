@@ -15,7 +15,7 @@ const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/
 
 export function buildDerivedMetricsMonitoring(project, channel) {
   validateTarget(project, channel);
-  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const base = `${runtime} resource.labels.service_name=${choices(SERVICES)} jsonPayload.message="[DerivedMetrics]" jsonPayload.telemetryVersion=1`;
   const kinds = `jsonPayload.metricKind=${choices([...METRIC_KINDS, 'unknown'])}`;
   const probe = `resource.labels.service_name="observederivedmetricshealth" jsonPayload.state=${choices(states)}`;
@@ -90,7 +90,7 @@ export function buildDerivedMetricsMonitoring(project, channel) {
     filter: filter('queue_samples', `metric.labels.state="${state}"`), aggregations: [sum('900s', ['metric.label.state'])], duration: '3600s', trigger: { count: 1 },
   } })), 'No operational observation for one hour. All three state groups emit while idle. Verify positive post-activation series before claiming absence coverage; an inactive athlete is not an outage.');
 
-  const native = (queue, key) => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id="${queue}"`;
+  const native = (queue, key) => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.queue_id="${queue}"`;
   const chart = (title, queryFilter, aggregation = sum('900s'), unit = '1') => ({ title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: queryFilter, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } });
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Derived snapshots only, not provider delivery. Ingress admission != worker ACK != guarded ready snapshot != settled coordinator. One read-only quarter-hour job samples at most 20 active coordinators, with a five-second observation deadline. No source histories, payloads, queue writes or rebuilds. Idle athletes never create staleness incidents. [Runbook](${runbook})` } },
     ...['processDerivedMetricsIngressTask', 'processDerivedMetricsTask'].flatMap(queue => [

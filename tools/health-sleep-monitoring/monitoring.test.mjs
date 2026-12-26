@@ -24,7 +24,7 @@ function assertDashboardMetricScope(config) {
     assert.ok(logMetricTypes.includes(type) || nativeTaskMetrics.has(type), 'Unexpected dashboard metric type');
     if (nativeTaskMetrics.has(type)) {
       assert.match(query.filter, /resource\.type="cloud_tasks_queue"/);
-      assert.match(query.filter, /resource\.labels\.location="europe-west2"/);
+      assert.match(query.filter, /resource\.labels\.location="europe-west3"/);
       assert.match(query.filter, /resource\.labels\.queue_id=one_of\("processSleepSyncTask", "processGarminHealthBackfillTask"\)/);
     }
   }

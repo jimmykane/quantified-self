@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
@@ -7,7 +8,7 @@ import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 import { getBillingStripe } from '../stripe/client';
 import { runInactivitySweep } from '../users/inactivity';
 
-const runtime = { region: 'europe-west2', memory: '512MiB', timeoutSeconds: 540, concurrency: 1, maxInstances: 1 } as const;
+const runtime = { region: FUNCTIONS_REGION, memory: '512MiB', timeoutSeconds: 540, concurrency: 1, maxInstances: 1 } as const;
 
 async function processBatch(continuationId?: string): Promise<void> {
     try {

@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
@@ -21,7 +22,7 @@ import {
 
 export const checkSubscriptionNotifications = onSchedule({
     schedule: 'every 24 hours',
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
     memory: '512MiB',
 }, async () => {
     const db = admin.firestore();
