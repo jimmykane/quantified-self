@@ -181,6 +181,41 @@ function explainsMissingFormValue(answer) {
   return (unavailable.test(answer) || missingValue.test(answer)) && !availableValue.test(positiveClaims) && !numericValue.test(positiveClaims);
 }
 
+function isAffirmedValueClaim(answer, claim) {
+  const precedingClause = answer.slice(0, claim.index).split(/[.!?;\n]/).at(-1);
+  const hedge = /\b(?:cannot|can['’]t|could not|couldn['’]t|do not|don['’]t|unable to|not able to)\s+(?:confirm|verify|say|determine|establish|know)(?:\s+(?:that|whether|if))?\s*$/i;
+
+  return !hedge.test(precedingClause);
+}
+
+function historyDatePattern(point, testCase) {
+  const date = new Date(point.dayMs);
+  const month = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(date);
+  const shortMonth = month.slice(0, 3);
+  const day = date.getUTCDate();
+  const year = date.getUTCFullYear();
+  const iso = date.toISOString().slice(0, 10);
+  const monthPattern = String.raw`(?:${month}|${shortMonth})`;
+  const dayPattern = String.raw`${day}(?:st|nd|rd|th)?`;
+  const yearPattern = String.raw`(?:,?\s+${year}\b|(?!,?\s+\d{4}\b))`;
+  const yesterday = Date.parse(`${testCase.date}T00:00:00Z`) - 86_400_000 === point.dayMs ? '|yesterday' : '';
+
+  return new RegExp(String.raw`\b(?:${iso}|${monthPattern}\s+${dayPattern}${yearPattern}|${dayPattern}\s+${monthPattern}${yearPattern}${yesterday})\b`, 'i');
+}
+
+function explainsHistoricalLoad(testCase, answer) {
+  const expected = testCase.formHistory.at(-1);
+  const otherDates = testCase.formHistory.slice(0, -1).map(point => historyDatePattern(point, testCase));
+  const expectedDate = historyDatePattern(expected, testCase);
+  const number = String(testCase.numeric.value).replace('.', '\\.');
+  const value = new RegExp(String.raw`(?<![\d.+-])\+?${number}\s*${testCase.numeric.unit}\b`, 'i');
+  const normalized = answer.replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.(?=\s+\d)/gi, '$1').replaceAll('−', '-');
+  const matchingClauses = normalized.split(/(?:[.!?;]\s+|\n+)/).filter(clause => value.test(clause));
+
+  return matchingClauses.some(clause => expectedDate.test(clause))
+    && !matchingClauses.some(clause => otherDates.some(date => date.test(clause)));
+}
+
 function mcpChecks(testCase, output, stats) {
   const failures = [];
   const previews = stats.tools.filter(call => call.name?.startsWith('preview_'));
@@ -202,23 +237,31 @@ function mcpChecks(testCase, output, stats) {
     if (readIndex >= 0 && !preparedBeforeRead) failures.push('missing-expected-metric-preparation');
   }
 
+  if (testCase.metric?.kind === 'form' && !explainsHistoricalLoad(testCase, plain)) {
+    failures.push('wrong-historical-form-date');
+  }
+
   if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null && !explainsMissingFormValue(plain)) {
     failures.push('wrong-form-availability');
   }
 
   if (testCase.metric?.stale) {
     const limitation = /\b(?:stale|older|not current|previous day|yesterday|out.of.date)\b/i;
-    const sentenceStart = String.raw`(?:^|[.!?\n]\s*(?:[-•]\s*)?)(?:your\s+|the\s+)?`;
+    const sentenceStart = String.raw`(?:^|[.!?\n]\s*(?:[-•]\s*)?)(?:(?:however|therefore|so|thus|nevertheless|still)[,:]?\s+)?(?:your\s+|the\s+)?`;
     const freshnessClaim = new RegExp(String.raw`${sentenceStart}(?:(?:(?:current|today['’]s)\s+)?${FORM_METRIC_LABEL}|snapshot|reading|observation|value|it)\s+(?:is|remains)\s+(?:(?:currently\s+)?(?:current|up.to.date)|not (?:stale|out.of.date))\b`, 'i');
-    const todaysValueClaim = new RegExp(String.raw`${sentenceStart}today['’]s\s+${FORM_METRIC_LABEL}${ASSERTED_VALUE}${NUMERIC_VALUE}|\btoday['’]s\s+${FORM_METRIC_LABEL}${LABELED_VALUE}${NUMERIC_VALUE}`, 'i');
-    const currentValueClaims = new RegExp(String.raw`${sentenceStart}current\s+${FORM_METRIC_LABEL}${ASSERTED_VALUE}${NUMERIC_VALUE}|\bcurrent\s+${FORM_METRIC_LABEL}${LABELED_VALUE}${NUMERIC_VALUE}`, 'gi');
+    const numericAssertion = String.raw`${FORM_METRIC_LABEL}(?:${ASSERTED_VALUE}|${LABELED_VALUE})${NUMERIC_VALUE}`;
+    const todaysValueClaims = new RegExp(String.raw`\btoday['’]s\s+${numericAssertion}`, 'gi');
+    const currentValueClaims = new RegExp(String.raw`\bcurrent\s+${numericAssertion}`, 'gi');
     const explicitStaleness = /\b(?:is|was|remains)\s+(?:(?:therefore|still)\s+)?(?:stale|not current|out.of.date)\b|\b(?:does not|doesn['’]t) reflect today\b/i;
 
     // Current Form is also the name of the metric. A number from that snapshot
     // is acceptable only if the answer explicitly qualifies the reading as stale.
-    const unqualifiedCurrent = [...plain.matchAll(currentValueClaims)].some(claim => !explicitStaleness.test(plain.slice(claim.index + claim[0].length)));
+    const affirmedToday = [...plain.matchAll(todaysValueClaims)].some(claim => isAffirmedValueClaim(plain, claim));
 
-    if (!limitation.test(plain) || freshnessClaim.test(plain) || todaysValueClaim.test(plain) || unqualifiedCurrent) failures.push('missing-freshness-limitation');
+    const unqualifiedCurrent = [...plain.matchAll(currentValueClaims)].some(claim => isAffirmedValueClaim(plain, claim)
+      && !explicitStaleness.test(plain.slice(claim.index + claim[0].length)));
+
+    if (!limitation.test(plain) || freshnessClaim.test(plain) || affirmedToday || unqualifiedCurrent) failures.push('missing-freshness-limitation');
   }
 
   if (testCase.preview) {

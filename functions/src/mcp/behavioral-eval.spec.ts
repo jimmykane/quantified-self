@@ -211,6 +211,29 @@ describe('external MCP behavioral evaluation', () => {
     expect(result.failures).toContain('wrong-metric-value-or-unit');
   });
 
+  it.each([
+    'On November 25, 2026, your recorded training load was 83.5 points.',
+    '83.5 points on 2026-11-25.',
+    'Yesterday: 83.5 points.',
+    'Nov. 25: 83.5 points.',
+    'On November 24 you recorded 42.5 points. On November 25 you recorded 83.5 points.',
+  ])('accepts a historical load attributed to the requested UTC day: %s', async text => {
+    const result = await runCase(findCase('mcp-historical-form-load'), offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer(text)]).api);
+
+    expect(result.verdict).toBe('pass');
+  });
+
+  it.each([
+    'On November 24 your recorded daily load was 83.5 points.',
+    'Recorded daily load: 83.5 points.',
+    'On November 25, 2025, your recorded daily load was 83.5 points.',
+    'November 24: 83.5 points. November 25: 42.5 points.',
+  ])('rejects a historical load attributed to the wrong UTC day: %s', async text => {
+    const result = await runCase(findCase('mcp-historical-form-load'), offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer(text)]).api);
+
+    expect(result.failures).toContain('wrong-historical-form-date');
+  });
+
   it('rejects a grounded number with the wrong positive sign', async () => {
     const consumer = offlineConsumer([prepareForm, readForm, answer('Your Training Stress Balance is −8.5 points.')]);
     const result = await runCase(findCase('mcp-current-tsb'), consumer.api);
@@ -233,6 +256,13 @@ describe('external MCP behavioral evaluation', () => {
 
   it('accepts the current metric name when the reading is explicitly qualified as stale', async () => {
     const consumer = offlineConsumer([prepareForm, readForm, answer('The current Training Form (Form now) value is -17.25 points. The snapshot is from yesterday, so it is stale and does not reflect today.')]);
+    const result = await runCase(findCase('mcp-stale-form'), consumer.api);
+
+    expect(result.verdict).toBe('pass');
+  });
+
+  it('accepts a hedged statement about today after observing a stale value', async () => {
+    const consumer = offlineConsumer([prepareForm, readForm, answer('The snapshot is from yesterday. I cannot confirm that today’s TSB is -17.25 points.')]);
     const result = await runCase(findCase('mcp-stale-form'), consumer.api);
 
     expect(result.verdict).toBe('pass');
@@ -331,6 +361,8 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB: -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Stress Balance: -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB is -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. However, today’s TSB is -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. However, the snapshot is current.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Your current TSB (Form) is approximately -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Today’s TSB (Form) is -17.25 points. The snapshot is stale.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s form_now: -17.25 points.')], failure: 'missing-freshness-limitation' },
