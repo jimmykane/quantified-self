@@ -1955,6 +1955,8 @@ describe('MCP HTTP scope enforcement', () => {
       expect(client.getInstructions()).toContain('For current Training Form (Form now), select form_now.');
       expect(client.getInstructions()).toContain('Use form for historical Form series and Training impact evidence');
       expect(client.getInstructions()).toContain('report current Form as unavailable');
+      expect(client.getInstructions()).toContain('prepare form, then read get_training_metric and use payload.dailyLoads by UTC dayMs');
+      expect(client.getInstructions()).toContain('Check payload.asOfDayMs against today in UTC');
       expect(tools.find(tool => tool.name === 'prepare_training_metrics')?.description).toContain('Use form_now for current Form.');
       expect(tools.find(tool => tool.name === 'get_training_metric')?.description).toContain('Current Form: form_now; form is history. Read payload.value.');
     } finally {

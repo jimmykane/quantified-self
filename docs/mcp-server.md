@@ -2400,9 +2400,10 @@ provenance. Clients should use it before deciding that a Training metric is unav
 `get_training_metric` only for a ready kind.
 
 For current Training Form (Form now), discover the `Current Form` catalog entry, prepare `form_now`, and read its
-`payload.value` in points. The historical `form` series serves dated history and Training impact evidence. A ready
-current snapshot with a null value remains unavailable; disclose older observation dates and never substitute the
-historical series for the current value. The external server instructions, preparation/read descriptions, and Training
+`payload.value` in points. The historical `form` series serves dated history and Training impact evidence; discover
+it with `list_training_metrics`, prepare and read `form`, and select the daily load by its UTC `dayMs`. A ready current
+snapshot with a null value remains unavailable. Verify `payload.asOfDayMs` against the current UTC day before reporting
+freshness and never substitute the historical series for the current value. The external server instructions, preparation/read descriptions, and Training
 and cross-domain skills expose this distinction. Existing MCP schemas and permissions are unchanged. The updated server
 metadata requires a backend release and registered-app rescan before promotion, and the bundled skills require local
 plugin sync after validation.

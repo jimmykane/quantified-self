@@ -30,7 +30,7 @@ type McpTrainingMetricPresentation = Omit<
   'metricKind'
 >;
 
-export const MCP_CURRENT_FORM_ROUTING_GUIDANCE = `For current Training Form (Form now), select ${DERIVED_METRIC_KINDS.FormNow}. Call prepare_training_metrics for ${DERIVED_METRIC_KINDS.FormNow}, then when ready call get_training_metric with metricKind ${DERIVED_METRIC_KINDS.FormNow} and read payload.value. Use ${DERIVED_METRIC_KINDS.Form} for historical Form series and Training impact evidence, never as a substitute for the current snapshot. A ready snapshot can still have a null value; report current Form as unavailable and disclose stale dates.`;
+export const MCP_CURRENT_FORM_ROUTING_GUIDANCE = `For current Training Form (Form now), select ${DERIVED_METRIC_KINDS.FormNow}. Call prepare_training_metrics for ${DERIVED_METRIC_KINDS.FormNow}, then when ready call get_training_metric with metricKind ${DERIVED_METRIC_KINDS.FormNow} and read payload.value. Use ${DERIVED_METRIC_KINDS.Form} for historical Form series and Training impact evidence. For its dated daily loads, discover with list_training_metrics, prepare ${DERIVED_METRIC_KINDS.Form}, then read get_training_metric and use payload.dailyLoads by UTC dayMs; activity metric discovery does not return this series. Never substitute history for the current snapshot. A ready snapshot can still have a null value; report current Form as unavailable. Check payload.asOfDayMs against today in UTC using a reliable epoch-millisecond date conversion before calling a value current. If the date is older, report it as stale; if freshness cannot be verified, say the value cannot be confirmed as current.`;
 
 const MCP_TRAINING_METRIC_PRESENTATION = {
   [DERIVED_METRIC_KINDS.Form]: {
