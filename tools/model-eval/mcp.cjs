@@ -188,27 +188,55 @@ function isAffirmedValueClaim(answer, claim) {
   return !hedge.test(precedingClause);
 }
 
-function historyDatePattern(point, testCase) {
-  const date = new Date(point.dayMs);
-  const month = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(date);
-  const shortMonth = month.slice(0, 3);
-  const day = date.getUTCDate();
-  const year = date.getUTCFullYear();
-  const iso = date.toISOString().slice(0, 10);
-  const monthPattern = String.raw`(?:${month}|${shortMonth})`;
-  const dayPattern = String.raw`${day}(?:st|nd|rd|th)?`;
-  const yearPattern = String.raw`(?:,?\s+${year}\b|(?!,?\s+\d{4}\b))`;
-  const daysAgo = (Date.parse(`${testCase.date}T00:00:00Z`) - point.dayMs) / 86_400_000;
-  const relative = ['|today', '|(?<!day before )yesterday', '|day before yesterday'][daysAgo] ?? '';
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_PATTERN = String.raw`(?:${MONTH_NAMES.flatMap(month => [month, month.slice(0, 3)]).join('|')}|Sept)`;
+const DAY_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const DATE_MENTION = new RegExp(String.raw`\b(?:(?<iso>\d{4}[-/]\d{2}[-/]\d{2})|(?<slash>\d{1,2}/\d{1,2}/\d{4})|(?<monthFirst>${MONTH_PATTERN})\s+(?<dayAfter>\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(?<yearAfter>\d{4}))?|(?<dayBefore>\d{1,2})(?:st|nd|rd|th)?\s+(?<monthAfter>${MONTH_PATTERN})(?:,?\s+(?<yearBefore>\d{4}))?|(?<relative>day before yesterday|day after tomorrow|yesterday|today|tomorrow)|(?<daysAgo>\d+|${DAY_WORDS.join('|')})\s+days?\s+ago)\b`, 'gi');
 
-  return new RegExp(String.raw`\b(?:${iso}|${monthPattern}\s+${dayPattern}${yearPattern}|${dayPattern}\s+${monthPattern}${yearPattern}${relative})\b`, 'gi');
+function utcDate(year, month, day) {
+  const timestamp = Date.UTC(year, month - 1, day);
+  const date = new Date(timestamp);
+
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? timestamp : Number.NaN;
+}
+
+function mentionedDay(groups, testCase) {
+  if (groups.iso) {
+    const [year, month, day] = groups.iso.split(/[-/]/).map(Number);
+
+    return utcDate(year, month, day);
+  }
+
+  if (groups.slash) {
+    const [first, second, year] = groups.slash.split('/').map(Number);
+
+    if (first <= 12 && second <= 12 && first !== second) return Number.NaN;
+
+    return first > 12 ? utcDate(year, second, first) : utcDate(year, first, second);
+  }
+
+  if (groups.relative || groups.daysAgo) {
+    const offsets = { 'day before yesterday': -2, yesterday: -1, today: 0, tomorrow: 1, 'day after tomorrow': 2 };
+    const daysAgo = groups.daysAgo && (/^\d+$/.test(groups.daysAgo) ? Number(groups.daysAgo) : DAY_WORDS.indexOf(groups.daysAgo.toLowerCase()));
+    const offset = groups.daysAgo ? -daysAgo : offsets[groups.relative.toLowerCase()];
+
+    return Date.parse(`${testCase.date}T00:00:00Z`) + offset * 86_400_000;
+  }
+
+  const monthName = groups.monthFirst ?? groups.monthAfter;
+  const month = MONTH_NAMES.findIndex(name => name.slice(0, 3).toLowerCase() === monthName.slice(0, 3).toLowerCase()) + 1;
+  const day = Number(groups.dayAfter ?? groups.dayBefore);
+  const year = Number(groups.yearAfter ?? groups.yearBefore ?? testCase.date.slice(0, 4));
+
+  return utcDate(year, month, day);
 }
 
 function explainsHistoricalLoad(testCase, answer) {
   const expected = testCase.formHistory.at(-1);
-  const datePatterns = testCase.formHistory.map(point => ({ point, pattern: historyDatePattern(point, testCase) }));
+  const recordedLoads = new Map(testCase.formHistory.map(point => [point.dayMs, point.load]));
   const valuePattern = new RegExp(String.raw`(?<![\d.+-])(?<value>[-+]?\d+(?:\.\d+)?)\s*${testCase.numeric.unit}\b`, 'gi');
-  const normalized = answer.replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.(?=\s+\d)/gi, '$1').replaceAll('−', '-');
+  const normalized = answer.replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.(?=\s+\d)/gi, '$1').replaceAll('−', '-');
   const clauses = normalized.split(/(?:[.!?;]\s+|\n+)/);
   const matchedDays = new Set();
 
@@ -217,20 +245,24 @@ function explainsHistoricalLoad(testCase, answer) {
 
     if (!values.length) continue;
 
-    const dates = datePatterns.flatMap(({ point, pattern }) => [...clause.matchAll(pattern)].map(match => ({ index: match.index, point })));
+    // Keep every date in the answer, even dates missing from the fixture.
+    const dates = [...clause.matchAll(DATE_MENTION)].map(match => ({ index: match.index, dayMs: mentionedDay(match.groups, testCase) }));
     const mentions = [...values, ...dates].sort((a, b) => a.index - b.index);
-    const distinct = mentions.filter((mention, index) => !mention.point || mentions[index - 1]?.point !== mention.point);
+    const distinct = mentions.filter((mention, index) => mention.dayMs === undefined || mentions[index - 1]?.dayMs !== mention.dayMs);
 
     // Accept either date-first or value-first clauses, including comparisons.
     // Reject ambiguous, unpaired, or incorrect date/value assertions.
     for (let i = 0; i < distinct.length; i += 2) {
       const pair = distinct.slice(i, i + 2);
-      const date = pair.find(mention => mention.point)?.point;
-      const load = pair.find(mention => mention.load !== undefined)?.load;
+      const date = pair.find(mention => mention.dayMs !== undefined);
+      const value = pair.find(mention => mention.load !== undefined);
 
-      if (!date || load !== date.load) return false;
+      if (!date || !value || !recordedLoads.has(date.dayMs) || value.load !== recordedLoads.get(date.dayMs)) return false;
 
       matchedDays.add(date.dayMs);
+
+      // A repeated date around a single value is an equivalent attribution.
+      if (pair[0] === date && distinct[i + 2]?.dayMs === date.dayMs) i++;
     }
   }
 

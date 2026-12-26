@@ -220,6 +220,8 @@ describe('external MCP behavioral evaluation', () => {
     'Your daily load was 83.5 points on November 25, up from 42.5 points on November 24.',
     'November 25: 83.5 points, compared with November 24: 42.5 points.',
     'Yesterday (November 25): 83.5 points.',
+    'November 25 was the requested date, your load was 83.5 points on November 25.',
+    'Your load on 25/11/2026 was 83.5 points.',
     'November 25: 83.5 points, compared with 42.5 points the day before yesterday.',
   ])('accepts a historical load attributed to the requested UTC day: %s', async text => {
     const result = await runCase(findCase('mcp-historical-form-load'), offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer(text)]).api);
@@ -235,6 +237,12 @@ describe('external MCP behavioral evaluation', () => {
     'Your daily load was 83.5 points on November 24, up from 42.5 points on November 25.',
     'November 25: 83.5 points, compared with November 24: 83.5 points.',
     'The day before yesterday: 83.5 points.',
+    'November 25 was the requested date, but your load was 83.5 points on November 23.',
+    'November 25 was the requested date, but your load was 83.5 points on 2026-11-23.',
+    'November 25 was the requested date, but your load was 83.5 points 3 days ago.',
+    'November 25 was the requested date, but your load was 83.5 points three days ago.',
+    'November 25 was the requested date, but your load was 83.5 points on 23/11/2026.',
+    'November 25: 83.5 points. November 23: 60 points.',
   ])('rejects a historical load attributed to the wrong UTC day: %s', async text => {
     const result = await runCase(findCase('mcp-historical-form-load'), offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer(text)]).api);
 
