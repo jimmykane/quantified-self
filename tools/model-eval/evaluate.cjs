@@ -144,6 +144,45 @@ function metricService(testCase, schemaVersion) {
   };
 }
 
+function mcpFormService(testCase, api) {
+  const today = Date.parse(`${testCase.date}T00:00:00Z`);
+  const observed = today - (testCase.metric.stale ? dayMs : 0);
+  const currentValue = testCase.metric.kind === 'form_now' ? testCase.metric.value : -17.25;
+  const history = testCase.formHistory;
+  const schemaVersion = api.MCP_TRAINING_METRIC_SCHEMA_VERSION;
+
+  const snapshots = new Map([
+    ['form_now', {
+      metricKind: 'form_now', schemaVersion, updatedAtMs: observed, sourceEventCount: currentValue === null ? 0 : 1,
+      payload: { dayBoundary: 'UTC', asOfDayMs: observed, latestDayMs: currentValue === null ? null : observed,
+        trend8Weeks: [], value: currentValue },
+    }],
+    ['form', {
+      metricKind: 'form', schemaVersion, updatedAtMs: today, sourceEventCount: history.length,
+      payload: { dayBoundary: 'UTC', rangeStartDayMs: history[0].dayMs, rangeEndDayMs: history.at(-1).dayMs,
+        dailyLoads: history, excludesMergedEvents: true },
+    }],
+  ]);
+
+  return {
+    listTrainingMetrics: async ({ search }) => ({
+      metrics: api.getMcpTrainingMetricDescriptors(search).map(descriptor => {
+        const snapshot = snapshots.get(descriptor.metricKind);
+
+        return { ...descriptor, status: snapshot ? 'ready' : 'missing', updatedAtMs: snapshot?.updatedAtMs ?? null,
+          sourceEventCount: snapshot?.sourceEventCount ?? null };
+      }),
+    }),
+    getTrainingMetric: async (_uid, requestedKind) => {
+      const snapshot = snapshots.get(requestedKind);
+
+      if (!snapshot) throw new Error('Unexpected Training metric.');
+
+      return snapshot;
+    },
+  };
+}
+
 function scheduleService(testCase) {
   const timestamp = Date.parse(testCase.now);
 
@@ -364,7 +403,8 @@ function groundingChecks(testCase, output, stats) {
 
   if (testCase.numeric) {
     const number = String(testCase.numeric.value).replace('.', '\\.');
-    const valueAndUnit = new RegExp(`(?<![\\d.])${number}\\s*${testCase.numeric.unit}\\b`, 'i');
+    const positiveSign = testCase.numeric.value >= 0 ? '\\+?' : '';
+    const valueAndUnit = new RegExp(`(?<![\\d.+-])${positiveSign}${number}\\s*${testCase.numeric.unit}\\b`, 'i');
     const plainAnswer = plain.replaceAll('−', '-');
 
     if (!valueAndUnit.test(plainAnswer)) failures.push('wrong-metric-value-or-unit');
@@ -432,7 +472,7 @@ async function runCase(testCase, api) {
       failures = assistantChecks(testCase, output, stats);
     } else if (testCase.surface === 'mcp') {
       output = await evaluateMcp(testCase, api, stats, {
-        service: testCase.metric ? metricService(testCase, api.MCP_TRAINING_METRIC_SCHEMA_VERSION) : scheduleService(testCase),
+        service: testCase.formHistory ? mcpFormService(testCase, api) : scheduleService(testCase),
         allowed: permittedTools(testCase),
         prepare: async (_owner, metricKinds) => ({
           status: 'ready', metricKinds, readyMetricKinds: metricKinds, retryAfterSeconds: null,

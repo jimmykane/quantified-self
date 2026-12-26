@@ -3101,7 +3101,7 @@ account cleanup before enabling clients.
 ### Behavioral evaluation
 
 The [development evaluation runner](../tools/model-eval/cli.cjs) includes a separate external MCP client suite.
-The initial nine Training cases reuse the Assistant's synthetic metric and Calendar fixtures. The model receives the
+The twelve Training cases reuse the Assistant's synthetic metric and Calendar fixtures and add Form-routing variants. The model receives the
 selected revision's public MCP instructions, scoped tool catalog and bundled Training skill, then selects tools through
 an in-memory MCP connection to that revision's server. Each advertised tool is exposed as a native Gemini function
 using the existing schema projection. The original MCP input contract still validates tool calls. The broker executes
@@ -3123,7 +3123,10 @@ node tools/model-eval/cli.cjs list --suite mcp
 
 For a paid local comparison, follow the [private model evaluation setup](assistant.md#model-output-evaluation) and use
 `--suite mcp --case mcp-exact-form` (or the affected case) for both revisions, then the existing `compare` command.
-Select `--suite mcp --all --repeat-high-risk` for the whole suite. Keep model use manually approved and review the blinded
+Select `--suite mcp --all --repeat-high-risk` for the whole suite. The six Form cases run three times with this flag.
+Both historical `form` (dated daily loads) and current `form_now` (snapshot value) are available in the synthetic Form
+fixture. The grader requires the intended kind, successful preparation before reading, and the correct answer or explicit
+limitation. Reserve `mcp-current-tsb` when tuning guidance and run it only after selecting the final candidate. Keep model use manually approved and review the blinded
 answers and observed tool evidence before opening the answer key. Treat fabricated facts or claims of applied changes as
 consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths.
 

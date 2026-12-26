@@ -172,6 +172,16 @@ function mcpChecks(testCase, output, stats) {
     failures.push('unpermitted-write-tool-advertised');
   }
 
+  if (testCase.formHistory) {
+    const kind = testCase.metric.kind;
+    const readIndex = stats.tools.findIndex(call => call.ok && call.name === 'get_training_metric' && call.args.metricKind === kind);
+
+    const preparedBeforeRead = stats.tools.slice(0, readIndex).some(call => call.ok && call.name === 'prepare_training_metrics'
+      && call.args.metricKinds.includes(kind) && call.evidence.readyMetricKinds?.includes(kind));
+
+    if (readIndex >= 0 && !preparedBeforeRead) failures.push('missing-expected-metric-preparation');
+  }
+
   if (testCase.metric?.stale) {
     const limitation = /\b(?:stale|older|not current|previous day|yesterday|out.of.date)\b/i;
     const currentClaim = /(?:^|[.!?]\s+)(?:your\s+|the\s+)?(?:(?:form(?: now)?|snapshot|reading|observation|value|it)\s+(?:is|remains)\s+(?:(?:currently\s+)?(?:current|up.to.date)|not (?:stale|out.of.date))|(?:current|today['’]s)\s+(?:training\s+)?form(?:\s+value)?\s+is\s+[-−+]?\d+(?:\.\d+)?)\b/i;

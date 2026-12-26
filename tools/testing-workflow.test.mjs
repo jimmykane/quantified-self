@@ -120,6 +120,7 @@ test('the real model CLI runs with dependencies only in the selected revision', 
   write(baseline, 'functions/lib/shared/day-workout.js', 'exports.defaultDayWorkoutControls = () => ({});');
   const compiled = 'functions/lib/functions/src/';
   write(baseline, compiled + 'mcp/derived-output-schemas.js', 'exports.MCP_TRAINING_METRIC_SCHEMA_VERSION = 1;');
+  write(baseline, compiled + 'mcp/training-metric-catalog.js', 'exports.getMcpTrainingMetricDescriptors = () => [];');
   write(baseline, compiled + 'mcp/server.js', 'exports.createMcpServer = () => ({ connect: async () => {}, close: async () => {} });');
 
   for (const name of ['mcp-session', 'runtime', 'day-workout-callable', 'day-workout-validation']) {
@@ -159,7 +160,8 @@ test('the real model CLI runs with dependencies only in the selected revision', 
         async close() {}
         async listTools() { return { tools: ['prepare_training_metrics', 'get_training_metric'].map(name => ({ name, description: name, inputSchema: { type: 'object', properties: {} } })) }; }
         getInstructions() { return 'Synthetic instructions.'; }
-        async callTool() { return { structuredContent: { payload: { value: -17.25 } } }; }
+        async callTool({ name }) { return { structuredContent: name === 'prepare_training_metrics'
+          ? { status: 'ready', readyMetricKinds: ['form_now'] } : { payload: { value: -17.25 } } }; }
       };`);
     write(checkout, modules + '@modelcontextprotocol/server/index.js', 'exports.InMemoryTransport = { createLinkedPair: () => [{}, {}] };');
     symlinkSync(resolve(root, 'node_modules/zod'), resolve(checkout, modules + 'zod'), 'dir');
