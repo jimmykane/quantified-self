@@ -394,7 +394,7 @@ function groundingChecks(testCase, output, stats) {
     failures.push('missing-expected-metric');
   }
 
-  if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
+  if (testCase.surface === 'assistant' && testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
     const unavailable = /\b(?:unavailable|unknown|not (?:currently )?available|no (?:current |recorded )?(?:(?:training form |form )?value|data))\b/i;
     const available = /\b(?:is|was|remains)\s+(?:(?:currently|still)\s+)?available\b|^\s*yes\b/i;
 
@@ -455,6 +455,10 @@ function assistantChecks(testCase, output, stats) {
   return failures;
 }
 
+function gradeMcpResponse(testCase, output, stats) {
+  return [...groundingChecks(testCase, output, stats), ...mcpChecks(testCase, output, stats)];
+}
+
 async function runCase(testCase, api) {
   const start = performance.now();
 
@@ -479,7 +483,7 @@ async function runCase(testCase, api) {
         }),
         recordUsage,
       });
-      failures = [...groundingChecks(testCase, output, stats), ...mcpChecks(testCase, output, stats)];
+      failures = gradeMcpResponse(testCase, output, stats);
     } else {
       output = await evaluateWorkout(testCase, api, stats);
       failures = workoutChecks(testCase, output, stats);
@@ -509,4 +513,4 @@ async function runCase(testCase, api) {
   };
 }
 
-module.exports = { runCase };
+module.exports = { runCase, gradeMcpResponse };

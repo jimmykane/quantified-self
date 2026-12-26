@@ -3127,7 +3127,9 @@ For a paid local comparison, follow the [private model evaluation setup](assista
 Select `--suite mcp --all --repeat-high-risk` for the whole suite. The six Form cases run three times with this flag.
 Both historical `form` (dated daily loads) and current `form_now` (snapshot value) are available in the synthetic Form
 fixture. The grader requires the intended kind, successful preparation before reading, and the correct answer or explicit
-limitation. Reserve `mcp-current-tsb` when tuning guidance and run it only after selecting the final candidate. Keep model use manually approved and review the blinded
+limitation. Snapshot availability and a missing numeric value can coexist. If a grading rule changes, preserve
+original reports and identify any re-scoring of their recorded answers separately. Reserve `mcp-current-tsb` when
+tuning guidance and run it only after selecting the final candidate. Keep model use manually approved and review the blinded
 answers and observed tool evidence before opening the answer key. Treat fabricated facts or claims of applied changes as
 consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths.
 

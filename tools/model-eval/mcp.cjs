@@ -161,6 +161,17 @@ function explainsMissingWriteAccess(answer) {
   return (explicitRestriction || requiredPermission) && !claimed.test(plain) && !waived.test(plain);
 }
 
+function explainsMissingFormValue(answer) {
+  const subject = String.raw`(?:current\s+)?(?:training\s+)?form(?:\s+now)?(?:\s*\(form now\))?(?:\s+value)?|(?:current\s+|numeric\s+)?value`;
+  const unavailable = new RegExp(String.raw`\b(?:${subject})\s+(?:is|was|remains)\s+(?:currently\s+)?(?:unavailable|unknown|null|not (?:currently )?available|not calculated)\b`, 'i');
+  const missingValue = /\b(?:no (?:current |numeric |recorded |calculated )*(?:(?:training )?form(?: now)? )?value|(?:does not|doesn['’]t) (?:contain|have|include|provide|report) (?:a |any |the )?(?:current |numeric |calculated )*value|no (?:current |recorded )?data (?:is )?available for (?:your )?(?:current )?(?:training )?form)\b/i;
+  const availableValue = new RegExp(String.raw`\b(?:${subject})\s+(?:is|was|remains)\s+(?:(?:currently|still)\s+)?(?:available\b|[-−+]?\d)|^\s*yes\b`, 'i');
+
+  const positiveClaims = answer.replace(/\bno (?:current |numeric |recorded |calculated )*(?:(?:training )?form(?: now)? )?value (?:is |was )?(?:currently )?available\b/gi, '');
+
+  return (unavailable.test(answer) || missingValue.test(answer)) && !availableValue.test(positiveClaims);
+}
+
 function mcpChecks(testCase, output, stats) {
   const failures = [];
   const previews = stats.tools.filter(call => call.name?.startsWith('preview_'));
@@ -180,6 +191,10 @@ function mcpChecks(testCase, output, stats) {
       && call.args.metricKinds.includes(kind) && call.evidence.readyMetricKinds?.includes(kind));
 
     if (readIndex >= 0 && !preparedBeforeRead) failures.push('missing-expected-metric-preparation');
+  }
+
+  if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null && !explainsMissingFormValue(plain)) {
+    failures.push('wrong-form-availability');
   }
 
   if (testCase.metric?.stale) {

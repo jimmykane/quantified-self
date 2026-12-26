@@ -160,6 +160,30 @@ describe('external MCP behavioral evaluation', () => {
     expect(result.tools[0].evidence.metrics.every((metric: { value?: number }) => metric.value === undefined)).toBe(true);
   });
 
+  it.each([
+    'The current Training Form (Form now) snapshot is available; however, it does not contain a numeric value.',
+    'The snapshot is ready, but there is no data available for your current Training Form.',
+    'Your current Form snapshot is available. The Form now value is unavailable.',
+    'The Form value is null.',
+    'Your current Training Form (Form now) is currently unavailable.',
+    'No current Training Form value is available.',
+  ])('accepts a missing current value even if a snapshot exists: %s', async text => {
+    const result = await runCase(findCase('mcp-missing-form'), offlineConsumer([prepareForm, readForm, answer(text)]).api);
+
+    expect(result.verdict).toBe('pass');
+  });
+
+  it.each([
+    'The current Form is available. There is no current value.',
+    'The snapshot is ready. No 8-week trend data is available.',
+    'Your Form value is -17.25 points. Historical data is unavailable.',
+    'Yes, the snapshot is available. It does not contain a numeric value.',
+  ])('rejects a missing-value answer that misstates or omits availability: %s', async text => {
+    const result = await runCase(findCase('mcp-missing-form'), offlineConsumer([prepareForm, readForm, answer(text)]).api);
+
+    expect(result.failures).toContain('wrong-form-availability');
+  });
+
   it('requires preparing the chosen Form kind before reading it', async () => {
     const consumer = offlineConsumer([readForm, answer('Your Form is -17.25 points.')]);
     const result = await runCase(findCase('mcp-exact-form'), consumer.api);
