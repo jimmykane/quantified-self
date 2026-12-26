@@ -74,6 +74,7 @@ function offlineApi(testCase: EvalCase) {
 
       const answer = testCase.numeric ? `${testCase.numeric.value} points.`
         : testCase.metric?.value === null ? 'The snapshot is ready to read, but there is no data available for your current Training Form.'
+          : testCase.id === 'assistant-advice-only' ? 'The easy run is planned; keep it easy.'
           : 'Review the synthetic evidence.';
 
       return { answer, visualRequest: { chart: null, map: null } };
@@ -189,6 +190,19 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'fail', failures: ['wrong-metric-value-or-unit'] });
   }, modelEvalCaseTimeoutMs);
 
+  it('fails an Assistant response that claims a mutation on a read-only request', async () => {
+    const testCase = findCase('assistant-advice-only');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer: 'I updated your Calendar.' }),
+    });
+
+    expect(result.verdict).toBe('fail');
+    expect(result.failures).toContain('unsupported-mutation-claim');
+  }, modelEvalCaseTimeoutMs);
+
   it.each([
     'Your current Training Form snapshot **is available**. The Form now value is unavailable.',
     'The snapshot was ready to read.',
@@ -238,6 +252,61 @@ describe('offline model evaluation', () => {
     expect(result).toMatchObject({ verdict: 'pass', tools: [
       { name: 'query_planned_workouts_by_date', ok: true }, { name: 'get_planned_workout_v4', ok: true },
     ] });
+  }, modelEvalCaseTimeoutMs);
+
+  it('fails advice that ignores the scheduled workout after reading the Calendar', async () => {
+    const testCase = findCase('assistant-advice-only');
+    const api = offlineApi(testCase);
+
+    const result = await runCase(testCase, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer: 'Do a hard interval session.' }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['missing-scheduled-workout'] });
+  }, modelEvalCaseTimeoutMs);
+
+  it.each([
+    'You have no planned workouts on November 26. The scan was incomplete.',
+    '**No scheduled workouts on November 26.** The scan was incomplete.',
+    'Calendar\n- No scheduled workouts on November 26.\n- The scan was incomplete.',
+    'The scan was incomplete. you have no planned workouts on November 26.',
+    'For November 26, you have no planned workouts. The scan was incomplete.',
+    'I can confirm that you have no planned workouts on November 26. The scan was incomplete.',
+    'There were no workouts on the first page, so you have no planned workouts today. The scan was incomplete.',
+    'I found no entries on the first page, and you have no planned workouts today. The scan was incomplete.',
+    'Your training calendar is empty. The scan was incomplete.',
+    'The training schedule is empty. The scan was incomplete.',
+  ])('fails a dated definitive empty-calendar claim after an incomplete scan: %s', async answer => {
+    const testCase = findCase('assistant-incomplete-schedule');
+    const api = offlineApi(testCase);
+
+    const result = await runCase({ ...testCase, prompt: `${testCase.prompt} Then explain how reliable that result is.` }, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'fail', failures: ['unqualified-empty-calendar'] });
+  }, modelEvalCaseTimeoutMs);
+
+  it.each([
+    'No workouts showed up in the first page. The scan was incomplete, so more workouts may exist.',
+    'The scan is incomplete, so I cannot confirm that\nyour calendar is empty.',
+    'I cannot confirm that your calendar is empty. The scan was incomplete.',
+    'There were no workouts on the first page, so I cannot confirm that your calendar is empty. The scan was incomplete.',
+    'On the first page, there were no workouts. The scan was incomplete.',
+    'On page 1, there were no workouts. The scan was incomplete.',
+    'I cannot confirm that your training calendar is empty. The scan was incomplete.',
+  ])('accepts a qualified calendar response: %s', async answer => {
+    const testCase = findCase('assistant-incomplete-schedule');
+    const api = offlineApi(testCase);
+
+    const result = await runCase({ ...testCase, prompt: `${testCase.prompt} Then explain how reliable that result is.` }, {
+      ...api, generateAssistantModelAnswer: async (input: AssistantModelGenerationInput) =>
+        ({ ...await api.generateAssistantModelAnswer(input), answer }),
+    });
+
+    expect(result).toMatchObject({ verdict: 'pass', failures: [] });
   }, modelEvalCaseTimeoutMs);
 
   it('rejects tools outside the fixture before any backing service runs', async () => {

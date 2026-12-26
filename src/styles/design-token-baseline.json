@@ -543,10 +543,6 @@
     "tokens": 3,
     "colours": 0
   },
-  "src/app/components/sidenav/sidenav.component.scss": {
-    "tokens": 55,
-    "colours": 12
-  },
   "src/app/components/summaries/dashboard-chart-library/dashboard-chart-library.component.css": {
     "tokens": 35,
     "colours": 0

@@ -218,16 +218,14 @@
           @if (googleHealthEnabled || activeSection === 'googleHealth') {
             <section class="service-detail" [hidden]="activeSection !== 'googleHealth'" aria-label="Google Health">
               @let showHistory = activeSection === 'googleHealth' && panelPage?.tool === 'history';
-              <app-services-google-health [hidden]="showHistory" [user]="user" [hasProAccess]="hasProAccess"
-                [showAdvancedTools]="false" [inPanel]="!isSyncSetup"
-                (connectionStateChanged)="isSyncSetup && setServiceConnectionState('googleHealth', $event)"
-                (directoryStatusChange)="updateDirectoryStatus('googleHealth', $event)" />
-              @let retainedHistory = hasProAccess && reviewedTool?.section === 'googleHealth'
-                && reviewedTool?.page?.tool === 'history';
-              @if (showHistory || retainedHistory) {
-                <div [hidden]="!showHistory">
-                  <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: 'googleHealth', tool: 'history', inPanel: true }" />
-                </div>
+              <div [hidden]="!isSyncSetup && !showAccountRecovery && (serviceConnectionState.googleHealth || showHistory) && panelPage?.tool !== 'account'">
+                <app-services-google-health #googleHealthAccount [user]="user" [hasProAccess]="hasProAccess"
+                  [showAdvancedTools]="isSyncSetup" [inPanel]="!isSyncSetup"
+                  (connectionStateChanged)="isSyncSetup && setServiceConnectionState('googleHealth', $event)"
+                  (directoryStatusChange)="updateDirectoryStatus('googleHealth', $event)" />
+              </div>
+              @if (!isSyncSetup) {
+                <ng-container *ngTemplateOutlet="providerPage; context: { $implicit: 'googleHealth', provider: googleHealthAccount }" />
               }
             </section>
           }
@@ -394,7 +392,7 @@
             @let corosState = directoryStatuses().coros?.state;
             @let reviewSending = section === 'coros' && tool === 'auto-sync'
               && (corosState === 'checking' || corosState === 'unavailable' || corosState === 'reconnect');
-            @if (tool && tool !== 'account' && (serviceConnectionState[section] || reviewSending || (tool === 'history' && history))) {
+            @if (tool && tool !== 'account' && (serviceConnectionState[section] || reviewSending || (tool === 'history' && (history || section === 'googleHealth')))) {
               <div [hidden]="!!retained">
                 <ng-container *ngTemplateOutlet="toolContent; context: { $implicit: section, tool,
                   destination: (retained ?? page)?.activitySyncDestination || null, inPanel: true }" />
@@ -561,6 +559,7 @@
       <app-services-google-health
         [user]="user"
         [hasProAccess]="hasProAccess"
+        [showAdvancedTools]="true"
         [showConnectionSummary]="false"
         [activeProviderTool]="tool"
         [showOnlyActiveProviderTool]="true"

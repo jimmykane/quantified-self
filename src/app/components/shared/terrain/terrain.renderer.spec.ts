@@ -26,7 +26,7 @@ describe('shared terrain renderer lifecycle', () => {
   let stage: HTMLElement;
   let canvas: HTMLCanvasElement;
   let frames: Map<number, FrameRequestCallback>;
-  let resize: ResizeObserverCallback;
+  let notifyResize: () => void;
   let intersect: IntersectionObserverCallback;
   let hidden: boolean;
   let nextFrame: number;
@@ -44,12 +44,13 @@ describe('shared terrain renderer lifecycle', () => {
     stage = document.createElement('div');
     canvas = document.createElement('canvas');
     stage.append(canvas);
-    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      width: 500,
-      height: 800
-    } as DOMRect);
+    vi.stubGlobal('devicePixelRatio', 1);
+    graphics.size.mockImplementation((width: number, height: number) => {
+      canvas.width = width;
+      canvas.height = height;
+    });
+    vi.spyOn(stage, 'getBoundingClientRect');
+    setStageSize(500, 800);
     vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++nextFrame, callback);
@@ -60,9 +61,10 @@ describe('shared terrain renderer lifecycle', () => {
       'ResizeObserver',
       class {
         constructor(callback: ResizeObserverCallback) {
-          resize = callback;
+          notifyResize = () => callback([], this);
         }
         observe() {}
+        unobserve() {}
         disconnect = disconnectResize;
       }
     );
@@ -95,6 +97,11 @@ describe('shared terrain renderer lifecycle', () => {
     controllers.push(controller);
     return controller;
   }
+
+  function setStageSize(width: number, height: number) {
+    vi.mocked(stage.getBoundingClientRect).mockReturnValue(new DOMRect(0, 0, width, height));
+  }
+
   function frame(time = frameTime + 1000 / 60) {
     frameTime = time;
     const callbacks = [...frames.values()];
@@ -108,7 +115,7 @@ describe('shared terrain renderer lifecycle', () => {
     );
   }
 
-  it('renders a still frame, repaints theme and resize changes, then sleeps', () => {
+  it('renders a still frame, repaints theme changes and sleeps through duplicate resize notifications', () => {
     const controller = create();
     frame();
     expect(graphics.render).toHaveBeenCalledTimes(1);
@@ -118,10 +125,63 @@ describe('shared terrain renderer lifecycle', () => {
     frame();
     expect(graphics.render).toHaveBeenCalledTimes(2);
     expect(frames.size).toBe(0);
-    resize([], {} as ResizeObserver);
+    notifyResize();
     frame();
-    expect(graphics.size).toHaveBeenCalledWith(500, 800, false);
-    expect(graphics.render).toHaveBeenCalledTimes(3);
+    expect(graphics.size).toHaveBeenCalledExactlyOnceWith(500, 800, false);
+    expect(graphics.render).toHaveBeenCalledTimes(2);
+    expect(frames.size).toBe(0);
+  });
+
+  it.each([true, false])('coalesces resize notifications and resizes immediately before painting (reduced motion: %s)', (reducedMotion) => {
+    options.reducedMotion = reducedMotion;
+    create();
+    expect(graphics.size).not.toHaveBeenCalled();
+    frame();
+    setStageSize(600, 800);
+    notifyResize();
+    setStageSize(620, 800);
+    notifyResize();
+    expect(graphics.size).toHaveBeenCalledTimes(1);
+    expect(graphics.render).toHaveBeenCalledTimes(1);
+    expect(frames.size).toBe(1);
+    frame();
+    expect(graphics.size).toHaveBeenCalledTimes(2);
+    expect(graphics.size).toHaveBeenLastCalledWith(620, 800, false);
+    expect(graphics.render).toHaveBeenCalledTimes(2);
+    expect(graphics.size.mock.invocationCallOrder[1]).toBeLessThan(
+      graphics.render.mock.invocationCallOrder[1]
+    );
+  });
+
+  it('updates the projection without reallocating an unchanged drawing buffer', () => {
+    create();
+    frame();
+    setStageSize(500.25, 800);
+    notifyResize();
+    frame();
+    expect(graphics.size).toHaveBeenCalledTimes(1);
+    expect(graphics.render).toHaveBeenCalledTimes(2);
+    expect(graphics.render.mock.lastCall![1].aspect).toBe(500.25 / 800);
+  });
+
+  it('smoothly adjusts the field of view around the previous aspect ratio cutoff', () => {
+    create();
+    frame();
+    const camera = graphics.render.mock.lastCall![1];
+    expect(camera.fov).toBe(38);
+    setStageSize(400, 501);
+    notifyResize();
+    frame();
+    const narrow = camera.fov;
+    setStageSize(400, 499);
+    notifyResize();
+    frame();
+    expect(camera.fov).toBeGreaterThan(narrow);
+    expect(camera.fov - narrow).toBeLessThan(0.15);
+    setStageSize(600, 500);
+    notifyResize();
+    frame();
+    expect(camera.fov).toBe(42);
   });
 
   it('defers pending paints in a hidden tab and outside the viewport', () => {
@@ -132,6 +192,10 @@ describe('shared terrain renderer lifecycle', () => {
     hidden = true;
     document.dispatchEvent(new Event('visibilitychange'));
     expect(frames.size).toBe(0);
+    setStageSize(600, 800);
+    notifyResize();
+    expect(graphics.size).toHaveBeenCalledTimes(1);
+    expect(frames.size).toBe(0);
     hidden = false;
     document.dispatchEvent(new Event('visibilitychange'));
     expect(frames.size).toBe(1);
@@ -139,6 +203,9 @@ describe('shared terrain renderer lifecycle', () => {
     expect(frames.size).toBe(0);
     intersection(true);
     expect(frames.size).toBe(1);
+    frame();
+    expect(graphics.size).toHaveBeenLastCalledWith(600, 800, false);
+    expect(graphics.render).toHaveBeenCalledTimes(2);
   });
 
   function move(pointerType = 'mouse') {
@@ -365,6 +432,7 @@ describe('shared terrain renderer lifecycle', () => {
     options.resizeObserver = options.intersectionObserver = false;
     const controller = create();
     frame();
+    setStageSize(600, 800);
     window.dispatchEvent(new Event('resize'));
     frame();
     expect(graphics.render).toHaveBeenCalledTimes(2);

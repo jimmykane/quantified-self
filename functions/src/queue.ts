@@ -39,7 +39,7 @@ import { EventImporterFIT } from '@sports-alliance/sports-lib';
 import { SuuntoAppEventMetaData } from '@sports-alliance/sports-lib';
 import { uploadDebugFile } from './debug-utils';
 import { isActivityIdentityConflict } from './shared/activity-identity-conflict';
-import { authorizeProviderConflictToken, createProviderConflictReview, type ProviderConflictReview } from './queue/provider-conflict-capture';
+import { authorizeIndependentRecording, authorizeProviderConflictToken, createProviderConflictReview, type ProviderConflictReview } from './queue/provider-conflict-capture';
 import type { ProviderWorkoutConflictSource } from './shared/provider-summary-conflict';
 import { getCOROSQueueRevisionIdentity } from './coros/queue-revision';
 import { getActiveRevisionProcessingLease } from './queue/revision-processing-lease';
@@ -61,7 +61,7 @@ import {
   markQueueItemDeletedForUserCleanup,
   QUEUE_CLEANUP_TOMBSTONE_REASONS,
 } from './queue/cleanup-tombstone';
-import { resolveProviderImportEventID, settleProviderImportDuplicateInTransaction, type ProviderImportEventIDRequest } from './queue/provider-event-id';
+import { assertIndependentProviderReservationCurrent, recoverIndependentProviderEventID, resolveProviderImportEventID, settleProviderImportDuplicateInTransaction, type ProviderImportEventIDRequest } from './queue/provider-event-id';
 import { processWahooWorkoutQueueItem } from './wahoo/processor';
 import {
   deferWorkoutQueueItemForTokenRefreshContention,
@@ -1539,13 +1539,31 @@ async function parseHistoryGuardedWorkoutQueueItem(
             serviceName: ServiceNames.SuuntoApp,
             providerEventID: suuntoWorkoutQueueItem.workoutID,
             providerEventIDField: 'serviceWorkoutID',
+            providerAccountID: suuntoWorkoutQueueItem.userName,
           };
-          const deterministicID = await resolveProviderImportEventID(reservationRequest);
+          let retainedDuplicateEventID: string | undefined;
+          let deterministicID = await resolveProviderImportEventID(reservationRequest, id => { retainedDuplicateEventID = id; });
           reservedEventID = deterministicID;
+
+          const authorize = authorizeIndependentRecording({ ...suuntoWorkoutQueueItem }, parentID,
+            authorizeProviderConflictToken(parentID, ServiceNames.SuuntoApp, suuntoWorkoutQueueItem.userName, 'userName', tokenQueryDocumentSnapshot),
+            current => current.userName === suuntoWorkoutQueueItem.userName && current.workoutID === suuntoWorkoutQueueItem.workoutID);
+
+          const authorizeTarget = async (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
+            await authorize(db, tx);
+            await assertIndependentProviderReservationCurrent(db, tx, reservationRequest!, deterministicID);
+          };
 
           const setEventResult = await setEvent(parentID, deterministicID, event, suuntoMetaData,
             { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites,
-            { identityConflictSource: conflictSource });
+            { identityConflictSource: conflictSource, ...(retainedDuplicateEventID && { retainedDuplicateEventID }),
+              authorizeIndependentRecording: authorizeTarget, recoverIndependentRecording: async conflict => {
+              deterministicID = await recoverIndependentProviderEventID({ ...reservationRequest!, assertWriteAuthorizationInTransaction: authorize }, conflict);
+              reservedEventID = deterministicID;
+
+              return { eventID: deterministicID, authorize: authorizeTarget };
+            } });
+
           if (!bulkWriter) await notifyNewActivityAfterPersistence(parentID, ServiceNames.SuuntoApp, suuntoWorkoutQueueItem,
             setEventResult, event.startDate, event.endDate, tokenQueryDocumentSnapshot.data().dateCreated);
           await retainSuuntoGuideCompletions(admin.firestore(), parentID, deterministicID, suuntoWorkoutQueueItem.userName,
@@ -1581,7 +1599,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
         const request = reservationRequest;
         const reserved = reservedEventID;
 
-        const settle = request && reserved && reserved !== e.eventID ? async (tx: admin.firestore.Transaction) => {
+        const settle = request && reserved && (serviceName === ServiceNames.SuuntoApp || reserved !== e.eventID) ? async (tx: admin.firestore.Transaction) => {
           const coros = serviceName === ServiceNames.COROSAPI;
           // SAFETY: this worker only reaches the COROS or Suunto recording branches.
           const providerUserID = coros ? (queueItem as COROSAPIWorkoutQueueItemInterface).openId : (queueItem as SuuntoAppWorkoutQueueItemInterface).userName;

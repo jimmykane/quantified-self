@@ -9,7 +9,7 @@ import { isProviderQueueSkippedWithoutRetryError } from '../queue/provider-queue
 import { deferQueueItemForPendingDisconnect, increaseRetryCountForQueueItem, markQueueItemSkipped, QUEUE_SKIPPED_REASONS, updateToProcessed, moveToDeadLetterQueue, QueueResult } from '../queue-utils';
 
 import { EventImporterFIT } from '@sports-alliance/sports-lib';
-import { EventWriteSkippedForDeletedUserError, setEvent, UsageLimitExceededError, UserNotFoundError } from '../utils';
+import { EventWriteSkippedForDeletedUserError, setEvent, type SetEventWriteOptions, UsageLimitExceededError, UserNotFoundError } from '../utils';
 import * as requestPromise from '../request-helper';
 import {
   GarminAPIActivityQueueItemInterface,
@@ -31,11 +31,11 @@ import { uploadDebugFile } from '../debug-utils';
 import { createParsingOptions } from '../../../shared/parsing-options';
 import { enqueueActivitySyncJobsForImportedEvent } from '../activity-sync/enqueue-imported-event';
 import { shouldSkipQueueWorkForDeletedUser } from '../queue/user-deletion-skip';
-import { resolveProviderImportEventID, settleProviderImportDuplicateInTransaction, type ProviderImportEventIDRequest } from '../queue/provider-event-id';
+import { assertIndependentProviderReservationCurrent, recoverIndependentProviderEventID, resolveProviderImportEventID, settleProviderImportDuplicateInTransaction, type ProviderImportEventIDRequest } from '../queue/provider-event-id';
 import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
 import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
-import { authorizeProviderConflictToken, createProviderConflictReview } from '../queue/provider-conflict-capture';
-import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
+import { authorizeIndependentRecording, authorizeProviderConflictToken, createProviderConflictReview } from '../queue/provider-conflict-capture';
+import { AmbiguousProviderRecordingError, ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import { skipVerifiedProviderFITCopy } from '../shared/provider-fit-copy';
 import {
   deferWorkoutQueueItemForTokenRefreshContention,
@@ -462,6 +462,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
 
 
   let importedEventID: string | undefined;
+  let retainedDuplicateEventID: string | undefined;
   let reservationRequest: ProviderImportEventIDRequest | undefined;
   let conflictSource: ProviderWorkoutConflictSource | undefined;
   let parsedFromFIT = queueItem.activityFileType === 'FIT';
@@ -517,18 +518,44 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       serviceName: ServiceNames.GarminAPI,
       providerEventID: queueItem.activityFileID,
       providerEventIDField: 'serviceActivityFileID',
+      providerAccountID: attemptedQueueItem.userID,
       providerEventSecondaryID: queueItem.activityFileType,
       providerEventSecondaryIDField: 'serviceActivityFileType',
     };
-    const eventID = await resolveProviderImportEventID(reservationRequest);
+    let eventID = await resolveProviderImportEventID(reservationRequest, id => { retainedDuplicateEventID = id; });
     importedEventID = eventID;
     if (await shouldSkipQueueWorkForDeletedUser(firebaseUserID, ServiceNames.GarminAPI, queueItem.id, 'before_event_write')) {
       return markGarminQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
     }
     conflictSource = { bytes: result, format: parsedFromFIT ? 'fit' : queueItem.activityFileType === 'TCX' ? 'tcx' : 'gpx' };
+
+    const authorize = authorizeIndependentRecording(attemptedQueueItem, firebaseUserID,
+      authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI, attemptedQueueItem.userID, 'userID', tokenQuerySnapshots.docs[0]),
+      current => hasSameGarminActivityFilePayload(current, attemptedQueueItem));
+
+    const authorizeTarget = async (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
+      await authorize(db, tx);
+      await assertIndependentProviderReservationCurrent(db, tx, reservationRequest!, eventID);
+    };
+
+    const writeOptions: SetEventWriteOptions = { identityConflictSource: conflictSource };
+
+    if (retainedDuplicateEventID) writeOptions.retainedDuplicateEventID = retainedDuplicateEventID;
+
+    if (parsedFromFIT) {
+      writeOptions.authorizeIndependentRecording = authorizeTarget;
+      writeOptions.recoverIndependentRecording = async conflict => {
+        eventID = await recoverIndependentProviderEventID({ ...reservationRequest!, assertWriteAuthorizationInTransaction: authorize }, conflict);
+        importedEventID = eventID;
+
+        return { eventID, authorize: authorizeTarget };
+      };
+    }
+
     const setEventResult = await setEvent(firebaseUserID, eventID, event, metaData, {
       data: parsedFromFIT ? result : result.toString('utf8'), extension: queueItem.activityFileType.toLowerCase(), startDate: event.startDate,
-    }, bulkWriter, usageCache, pendingWrites, { identityConflictSource: conflictSource });
+    }, bulkWriter, usageCache, pendingWrites, writeOptions);
+
     if (!bulkWriter) await notifyNewActivityAfterPersistence(firebaseUserID, ServiceNames.GarminAPI, queueItem,
       setEventResult, event.startDate, event.endDate, tokenQuerySnapshots.docs[0].data().dateCreated);
     if (parsedFromFIT) {
@@ -574,7 +601,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
       });
       const completion = { resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: e.eventID };
 
-      if (reservationRequest && importedEventID && importedEventID !== e.eventID) {
+      if (reservationRequest && importedEventID) {
         const request = reservationRequest;
         const reserved = importedEventID;
 
@@ -612,9 +639,20 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
           return true;
         });
       }
-      if (importedEventID) {
-        const copy = await skipVerifiedProviderFITCopy(queueItem, firebaseUserID, importedEventID,
-          parsedFromFIT ? result : result.toString('utf8'));
+
+      if (importedEventID && !(e instanceof AmbiguousProviderRecordingError)) {
+        const request = reservationRequest;
+        const reserved = importedEventID;
+
+        const authorize = authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI,
+          attemptedQueueItem.userID, 'userID', tokenQuerySnapshots.docs[0]);
+
+        const copy = await skipVerifiedProviderFITCopy(queueItem, firebaseUserID, retainedDuplicateEventID ?? importedEventID,
+          parsedFromFIT ? result : result.toString('utf8'), request ? async (tx, duplicate) => {
+            if (!(await authorize(tx))) throw new ProviderImportInProgressError();
+            await settleProviderImportDuplicateInTransaction(admin.firestore(), tx, request, reserved, duplicate);
+          } : undefined);
+
         if (copy !== null) return copy;
       }
       return moveToDeadLetterQueue(queueItem, e, bulkWriter, e.code);

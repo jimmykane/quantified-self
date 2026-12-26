@@ -29,6 +29,7 @@ Read this file first. For each area you touch, read any `AGENTS.md` files on the
 | Training planning features, including frontend- and backend-only changes | [Required MCP impact review](docs/training-workspace.md#planning-change-review). |
 | Style or copy fixes to existing Training or Calendar UI that preserve stored data, user actions, and public contracts | Follow the local UI rules and record the MCP no-impact rationale in the verification notes. |
 | Manual Health entries | Independently review the [`measurements:write` contract](docs/mcp-server.md#manual-health-measurement-management) for MCP and the Assistant. Use the [Health implementation guidance](.agent/skills/mcp-metric-surface/references/metrics-health-and-sleep.md). |
+| Assistant answers, workout suggestions, model prompts, evidence, tool routing, or changes to data/actions that the Assistant can use | [Assistant behavioral evaluation](docs/assistant.md#model-output-evaluation). Check the affected behavior and add or update synthetic cases as needed. |
 | MCP tools, responses, scopes, consent, exposed metrics, data contracts, instructions, or plugin metadata, branding, and bundled skills | [MCP surface skill](.agent/skills/mcp-metric-surface/SKILL.md) |
 | Production logs, errors, or health since a deployment | [Production log triage skill](.agent/skills/production-log-triage/SKILL.md) and [triage runbook](docs/production-log-triage.md) |
 | Read-only Sentry queries | [Sentry setup in the triage runbook](docs/production-log-triage.md#read-only-sentry-queries). |
