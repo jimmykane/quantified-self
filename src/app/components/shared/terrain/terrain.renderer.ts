@@ -22,7 +22,9 @@ export function createTerrainRenderer(
   const resources: { dispose(): void }[] = [renderer];
   let cleanup: (() => void) | undefined;
   try {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.6);
+
+    renderer.setPixelRatio(pixelRatio);
     renderer.setClearColor(0x142126, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const scene = new THREE.Scene();
@@ -155,6 +157,8 @@ export function createTerrainRenderer(
     let driftTime = 0;
     let lastTime: number | undefined;
     let lastPaint = -Infinity;
+    let resizePending = false;
+
     let pointerX = 0,
       pointerY = 0,
       currentX = 0,
@@ -172,6 +176,12 @@ export function createTerrainRenderer(
     function draw(time: number) {
       frame = 0;
       if (disposed || !visible || document.hidden) return;
+
+      if (resizePending) {
+        resizePending = false;
+        applyResize();
+      }
+
       const dt = lastTime === undefined ? 0 : Math.max(0, time - lastTime);
       lastTime = time;
       if (!reduced && !paused) {
@@ -218,14 +228,38 @@ export function createTerrainRenderer(
     }
     function resize() {
       if (disposed) return;
+      // Changing the canvas backing size clears it. Apply the resize in the
+      // next draw so the browser cannot present an empty canvas between frames.
+      resizePending = true;
+      schedule();
+    }
+
+    function applyResize() {
       const b = stage.getBoundingClientRect();
       if (!b.width || !b.height) return;
-      renderer.setSize(b.width, b.height, false);
-      camera.aspect = b.width / b.height;
-      camera.fov = camera.aspect > 0.8 ? 42 : 38;
-      camera.updateProjectionMatrix();
-      dirty = true;
-      schedule();
+
+      if (
+        canvas.width !== Math.floor(b.width * pixelRatio) ||
+        canvas.height !== Math.floor(b.height * pixelRatio)
+      ) {
+        renderer.setSize(b.width, b.height, false);
+        dirty = true;
+      }
+
+      const aspect = b.width / b.height;
+
+      const fov = THREE.MathUtils.lerp(
+        38,
+        42,
+        THREE.MathUtils.smoothstep(aspect, 0.7, 0.9)
+      );
+
+      if (camera.aspect !== aspect || camera.fov !== fov) {
+        camera.aspect = aspect;
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+        dirty = true;
+      }
     }
     function setTheme(dark: boolean) {
       if (disposed) return;
