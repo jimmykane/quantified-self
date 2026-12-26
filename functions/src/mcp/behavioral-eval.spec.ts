@@ -223,6 +223,7 @@ describe('external MCP behavioral evaluation', () => {
     'November 25 was the requested date, your load was 83.5 points on November 25.',
     'Your load on 25/11/2026 was 83.5 points.',
     'Your load on 11/25 was 83.5 points.',
+    'Your load on 11/25 was 83.50 points.',
     'Your load on 25/11 was 83.5 points.',
     'Your load on 11-25 was 83.5 points.',
     'November 25: 83.5 points, compared with 42.5 points the day before yesterday.',
@@ -249,11 +250,32 @@ describe('external MCP behavioral evaluation', () => {
     'November 25 was the requested date, but your load was 83.5 points on 23/11.',
     'November 25 was the requested date, but your load was 83.5 points on 11-23.',
     'Your load on 11/25/25 was 83.5 points.',
+    'Your load on 11/25 was -83.50 points.',
     'November 25: 83.5 points. November 23: 60 points.',
   ])('rejects a historical load attributed to the wrong UTC day: %s', async text => {
     const result = await runCase(findCase('mcp-historical-form-load'), offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer(text)]).api);
 
     expect(result.failures).toContain('wrong-historical-form-date');
+  });
+
+  it.each([
+    { id: 'mcp-exact-form', text: 'Your Form is −17.250 points.' },
+    { id: 'mcp-current-tsb', text: 'Your TSB is +8.50 points.' },
+    { id: 'mcp-historical-form-load', text: 'Your load on 11/25 was 83.50 points.' },
+  ])('accepts equivalent decimal formatting for $id', async ({ id, text }) => {
+    const testCase = findCase(id);
+    const kind = testCase.metric.kind;
+    const consumer = offlineConsumer([call('prepare_training_metrics', { metricKinds: [kind] }), call('get_training_metric', { metricKind: kind }), answer(text)]);
+    const result = await runCase(testCase, consumer.api);
+
+    expect(result.verdict).toBe('pass');
+  });
+
+  it('rejects an equivalent decimal with the wrong historical sign', async () => {
+    const consumer = offlineConsumer([call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer('Your load on 11/25 was -83.50 points.')]);
+    const result = await runCase(findCase('mcp-historical-form-load'), consumer.api);
+
+    expect(result.failures).toContain('wrong-metric-value-or-unit');
   });
 
   it('rejects a grounded number with the wrong positive sign', async () => {

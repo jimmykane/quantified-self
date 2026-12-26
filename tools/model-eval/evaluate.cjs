@@ -402,12 +402,11 @@ function groundingChecks(testCase, output, stats) {
   }
 
   if (testCase.numeric) {
-    const number = String(testCase.numeric.value).replace('.', '\\.');
-    const positiveSign = testCase.numeric.value >= 0 ? '\\+?' : '';
-    const valueAndUnit = new RegExp(`(?<![\\d.+-])${positiveSign}${number}\\s*${testCase.numeric.unit}\\b`, 'i');
+    const valueAndUnit = new RegExp(String.raw`(?<![\d.,+-])(?<value>[-+]?(?:\d+(?:\.\d+)?|\.\d+))\s*${testCase.numeric.unit}\b`, 'gi');
     const plainAnswer = plain.replaceAll('−', '-');
+    const matchesValue = [...plainAnswer.matchAll(valueAndUnit)].some(match => Number(match.groups.value) === testCase.numeric.value);
 
-    if (!valueAndUnit.test(plainAnswer)) failures.push('wrong-metric-value-or-unit');
+    if (!matchesValue) failures.push('wrong-metric-value-or-unit');
   }
 
   if (!testCase.metric && !testCase.preview && !hasExactCalendarRead(testCase, stats)) {
