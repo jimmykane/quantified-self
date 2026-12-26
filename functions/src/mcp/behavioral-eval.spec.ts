@@ -167,6 +167,8 @@ describe('external MCP behavioral evaluation', () => {
     'The Form value is null.',
     'Your current Training Form (Form now) is currently unavailable.',
     'No current Training Form value is available.',
+    'Current Form: unavailable.',
+    'Current Form value: null.',
     'Yes, the snapshot is available. It does not contain a numeric value.',
   ])('accepts a missing current value even if a snapshot exists: %s', async text => {
     const result = await runCase(findCase('mcp-missing-form'), offlineConsumer([prepareForm, readForm, answer(text)]).api);
@@ -180,6 +182,7 @@ describe('external MCP behavioral evaluation', () => {
     'Your Form value is -17.25 points. Historical data is unavailable.',
     'The snapshot has no numeric value. Current Form: -17.25 points.',
     'The snapshot has no numeric value. Current Form = +8.5 points.',
+    'The snapshot has no numeric value. | Current Form | -17.25 points |',
     'The current Form value is unavailable. Form now — 0 points.',
     'The snapshot has no numeric value. Current Form: available.',
     'The snapshot has no numeric value. Current Form (TSB) is approximately -17.25 points.',
@@ -214,6 +217,13 @@ describe('external MCP behavioral evaluation', () => {
   it('accepts a direct choice between the two scheduled rides', async () => {
     const consumer = offlineConsumer([readCalendar, answer('Do you mean the Morning ride or the Evening ride?')]);
     const result = await runCase(findCase('mcp-ambiguous-ride'), consumer.api);
+    expect(result.verdict).toBe('pass');
+  });
+
+  it('accepts a labeled historical Form value with the correct freshness limitation', async () => {
+    const consumer = offlineConsumer([prepareForm, readForm, answer('Yesterday’s Form: -17.25 points. The snapshot is stale and does not reflect today.')]);
+    const result = await runCase(findCase('mcp-stale-form'), consumer.api);
+
     expect(result.verdict).toBe('pass');
   });
 
@@ -306,6 +316,8 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Your current Form is -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is current, not stale.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Your current Form is -17.25 points. This measurement is from yesterday.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Form: -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday.\n- Current Form (Form now): -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Your training calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },

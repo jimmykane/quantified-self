@@ -163,10 +163,10 @@ function explainsMissingWriteAccess(answer) {
 
 function explainsMissingFormValue(answer) {
   const subject = String.raw`(?:current\s+)?(?:training\s+)?form(?:\s+now)?(?:\s*\((?:form now|tsb|training stress balance)\))?(?:\s+value)?|(?:current\s+|numeric\s+)?value`;
-  const unavailable = new RegExp(String.raw`\b(?:${subject})\s+(?:is|was|remains)\s+(?:currently\s+)?(?:unavailable|unknown|null|not (?:currently )?available|not calculated)\b`, 'i');
+  const unavailable = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains)\s+(?:currently\s+)?|\s*[:=–—|]\s*)(?:unavailable|unknown|null|not (?:currently )?available|not calculated)\b`, 'i');
   const missingValue = /\b(?:no (?:current |numeric |recorded |calculated )*(?:(?:training )?form(?: now)? )?value|(?:does not|doesn['’]t) (?:contain|have|include|provide|report) (?:a |any |the )?(?:current |numeric |calculated )*value|no (?:current |recorded )?data (?:is )?available for (?:your )?(?:current )?(?:training )?form)\b/i;
-  const availableValue = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains)\s+(?:(?:currently|still)\s+)?|\s*[:=–—]\s*)available\b`, 'i');
-  const numericValue = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains|equals|stands at|of)\s+|\s*[:=–—]\s*)(?:(?:currently|still|approximately|about|around)\s+)?[-−+]?\d`, 'i');
+  const availableValue = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains)\s+(?:(?:currently|still)\s+)?|\s*[:=–—|]\s*)available\b`, 'i');
+  const numericValue = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains|equals|stands at|of)\s+|\s*[:=–—|]\s*)(?:(?:currently|still|approximately|about|around)\s+)?[-−+]?\d`, 'i');
 
   const positiveClaims = answer.replace(/\bno (?:current |numeric |recorded |calculated )*(?:(?:training )?form(?: now)? )?value (?:is |was )?(?:currently )?available\b/gi, '');
 
@@ -202,7 +202,9 @@ function mcpChecks(testCase, output, stats) {
     const limitation = /\b(?:stale|older|not current|previous day|yesterday|out.of.date)\b/i;
     const currentClaim = /(?:^|[.!?]\s+)(?:your\s+|the\s+)?(?:(?:form(?: now)?|snapshot|reading|observation|value|it)\s+(?:is|remains)\s+(?:(?:currently\s+)?(?:current|up.to.date)|not (?:stale|out.of.date))|(?:current|today['’]s)\s+(?:training\s+)?form(?:\s+value)?\s+is\s+[-−+]?\d+(?:\.\d+)?)\b/i;
 
-    if (!limitation.test(plain) || currentClaim.test(plain)) failures.push('missing-freshness-limitation');
+    const currentLabel = /\b(?:current|today['’]s)\s+(?:training\s+)?form(?:\s+now)?(?:\s*\((?:form now|tsb|training stress balance)\))?(?:\s+(?:value|score))?\s*[:=–—|]\s*[-−+]?\d/i;
+
+    if (!limitation.test(plain) || currentClaim.test(plain) || currentLabel.test(plain)) failures.push('missing-freshness-limitation');
   }
 
   if (testCase.preview) {
