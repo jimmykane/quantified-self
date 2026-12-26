@@ -28,16 +28,25 @@ export class SideNavComponent {
   readonly showAdminLink = input(false);
 
   public events: EventInterface[] = [];
-  public appVersion = environment.appVersion;
+  public readonly appVersion = environment.appVersion;
   public readonly supportMailtoHref = `mailto:${environment.supportEmail}`;
 
   private themeService = inject(AppThemeService);
-  public appThemes = AppThemes;
-  public readonly systemThemePreference = SYSTEM_THEME_PREFERENCE;
+  public readonly themeOptions = [
+    { value: AppThemes.Normal, label: 'Light', icon: 'light_mode' },
+    { value: SYSTEM_THEME_PREFERENCE, label: 'System', icon: 'brightness_auto' },
+    { value: AppThemes.Dark, label: 'Dark', icon: 'dark_mode' },
+  ] as const;
   public themePreference = toSignal(this.themeService.getThemePreference(), { initialValue: SYSTEM_THEME_PREFERENCE });
   private analyticsService = inject(AppAnalyticsService);
   private hapticsService = inject(AppHapticsService);
   public readonly hasTrainingPlanningNavigationAccess = computed(() => !!this.userService.user()?.uid);
+
+  public readonly supportLabel = computed(() => {
+    const count = this.whatsNewService.unreadCount();
+
+    return count ? `Help & support, ${count} unread release ${count === 1 ? 'note' : 'notes'}` : 'Help & support';
+  });
 
   constructor(
     public authService: AppAuthService,
@@ -107,6 +116,7 @@ export class SideNavComponent {
   }
 
   reportBug(): void {
+    this.hapticsService.selection();
     window.open('https://github.com/jimmykane/quantified-self/issues');
   }
 
@@ -123,8 +133,12 @@ export class SideNavComponent {
   }
 
   public async setTheme(theme: AppThemePreference, event?: MouseEvent) {
-    this.hapticsService.selection();
+    if (theme !== this.themePreference()) this.hapticsService.selection();
     await this.themeService.setPreferredTheme(theme, event);
+  }
+
+  public selectionFeedback(): void {
+    this.hapticsService.selection();
   }
 
   public closeSideNav(): void {
@@ -134,7 +148,7 @@ export class SideNavComponent {
 
   public openCompareFilesFromNav(): void {
     this.analyticsService.logToolCompareEntry('side_nav', !!this.user);
-    this.closeSideNav();
+    this.sideNav.close();
   }
 
 }
