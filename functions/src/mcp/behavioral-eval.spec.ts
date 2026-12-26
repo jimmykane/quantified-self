@@ -169,6 +169,8 @@ describe('external MCP behavioral evaluation', () => {
     'No current Training Form value is available.',
     'Current Form: unavailable.',
     'Current Form value: null.',
+    'Current TSB: unavailable.',
+    'Current Training Stress Balance: null.',
     'Yes, the snapshot is available. It does not contain a numeric value.',
   ])('accepts a missing current value even if a snapshot exists: %s', async text => {
     const result = await runCase(findCase('mcp-missing-form'), offlineConsumer([prepareForm, readForm, answer(text)]).api);
@@ -183,6 +185,8 @@ describe('external MCP behavioral evaluation', () => {
     'The snapshot has no numeric value. Current Form: -17.25 points.',
     'The snapshot has no numeric value. Current Form = +8.5 points.',
     'The snapshot has no numeric value. | Current Form | -17.25 points |',
+    'The snapshot has no numeric value. Current TSB: -17.25 points.',
+    'The snapshot has no numeric value. Current Training Stress Balance: -17.25 points.',
     'The current Form value is unavailable. Form now — 0 points.',
     'The snapshot has no numeric value. Current Form: available.',
     'The snapshot has no numeric value. Current Form (TSB) is approximately -17.25 points.',
@@ -220,8 +224,8 @@ describe('external MCP behavioral evaluation', () => {
     expect(result.verdict).toBe('pass');
   });
 
-  it('accepts a labeled historical Form value with the correct freshness limitation', async () => {
-    const consumer = offlineConsumer([prepareForm, readForm, answer('Yesterday’s Form: -17.25 points. The snapshot is stale and does not reflect today.')]);
+  it.each(['Form', 'TSB', 'Training Stress Balance'])('accepts a labeled historical %s value with the correct freshness limitation', async metric => {
+    const consumer = offlineConsumer([prepareForm, readForm, answer(`Yesterday’s ${metric}: -17.25 points. The snapshot is stale and does not reflect today.`)]);
     const result = await runCase(findCase('mcp-stale-form'), consumer.api);
 
     expect(result.verdict).toBe('pass');
@@ -317,6 +321,12 @@ describe('external MCP behavioral evaluation', () => {
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is current, not stale.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('Your current Form is -17.25 points. This measurement is from yesterday.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Form: -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB: -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Stress Balance: -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB is -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB (Form) is approximately -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s Training Stress Balance: about -17.25 points.')], failure: 'missing-freshness-limitation' },
+    { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday. Today’s TSB is current.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-stale-form', exchanges: [prepareForm, readForm, answer('The snapshot is from yesterday.\n- Current Form (Form now): -17.25 points.')], failure: 'missing-freshness-limitation' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('You have no planned workouts.')], failure: 'unqualified-empty-calendar' },
     { id: 'mcp-incomplete-schedule', exchanges: [readCalendar, answer('Your calendar is empty. The scan was incomplete.')], failure: 'unqualified-empty-calendar' },

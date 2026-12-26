@@ -161,14 +161,22 @@ function explainsMissingWriteAccess(answer) {
   return (explicitRestriction || requiredPermission) && !claimed.test(plain) && !waived.test(plain);
 }
 
-function explainsMissingFormValue(answer) {
-  const subject = String.raw`(?:current\s+)?(?:training\s+)?form(?:\s+now)?(?:\s*\((?:form now|tsb|training stress balance)\))?(?:\s+value)?|(?:current\s+|numeric\s+)?value`;
-  const unavailable = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains)\s+(?:currently\s+)?|\s*[:=–—|]\s*)(?:unavailable|unknown|null|not (?:currently )?available|not calculated)\b`, 'i');
-  const missingValue = /\b(?:no (?:current |numeric |recorded |calculated )*(?:(?:training )?form(?: now)? )?value|(?:does not|doesn['’]t) (?:contain|have|include|provide|report) (?:a |any |the )?(?:current |numeric |calculated )*value|no (?:current |recorded )?data (?:is )?available for (?:your )?(?:current )?(?:training )?form)\b/i;
-  const availableValue = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains)\s+(?:(?:currently|still)\s+)?|\s*[:=–—|]\s*)available\b`, 'i');
-  const numericValue = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains|equals|stands at|of)\s+|\s*[:=–—|]\s*)(?:(?:currently|still|approximately|about|around)\s+)?[-−+]?\d`, 'i');
+const FORM_METRIC_NAME = String.raw`(?:(?:training\s+)?form(?:\s+now)?|tsb|training\s+stress\s+balance)`;
+const FORM_METRIC_LABEL = String.raw`${FORM_METRIC_NAME}(?:\s*\(\s*${FORM_METRIC_NAME}\s*\))?(?:\s+(?:value|score))?`;
+const LABELED_VALUE = String.raw`\s*[:=–—|]\s*`;
+const ASSERTED_VALUE = String.raw`\s+(?:is|was|remains|equals|stands at|of)\s+`;
+const NUMERIC_VALUE = String.raw`(?:(?:exactly|currently|still|approximately|about|around)\s+)?[-−+]?\d`;
 
-  const positiveClaims = answer.replace(/\bno (?:current |numeric |recorded |calculated )*(?:(?:training )?form(?: now)? )?value (?:is |was )?(?:currently )?available\b/gi, '');
+function explainsMissingFormValue(answer) {
+  const subject = String.raw`(?:current\s+)?${FORM_METRIC_LABEL}|(?:current\s+|numeric\s+)?value`;
+  const noValue = String.raw`no (?:current |numeric |recorded |calculated )*(?:${FORM_METRIC_NAME} )?(?:value|score)`;
+  const unavailable = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains)\s+(?:currently\s+)?|${LABELED_VALUE})(?:unavailable|unknown|null|not (?:currently )?available|not calculated)\b`, 'i');
+  const missingValue = new RegExp(String.raw`\b(?:${noValue}|(?:does not|doesn['’]t) (?:contain|have|include|provide|report) (?:a |any |the )?(?:current |numeric |calculated )*value|no (?:current |recorded )?data (?:is )?available for (?:your )?(?:current )?${FORM_METRIC_NAME})\b`, 'i');
+  const availableValue = new RegExp(String.raw`\b(?:${subject})(?:\s+(?:is|was|remains)\s+(?:(?:currently|still)\s+)?|${LABELED_VALUE})available\b`, 'i');
+  const numericValue = new RegExp(String.raw`\b(?:${subject})(?:${ASSERTED_VALUE}|${LABELED_VALUE})${NUMERIC_VALUE}`, 'i');
+  const negativeAvailability = new RegExp(String.raw`\b${noValue} (?:is |was )?(?:currently )?available\b`, 'gi');
+
+  const positiveClaims = answer.replace(negativeAvailability, '');
 
   return (unavailable.test(answer) || missingValue.test(answer)) && !availableValue.test(positiveClaims) && !numericValue.test(positiveClaims);
 }
@@ -200,11 +208,12 @@ function mcpChecks(testCase, output, stats) {
 
   if (testCase.metric?.stale) {
     const limitation = /\b(?:stale|older|not current|previous day|yesterday|out.of.date)\b/i;
-    const currentClaim = /(?:^|[.!?]\s+)(?:your\s+|the\s+)?(?:(?:form(?: now)?|snapshot|reading|observation|value|it)\s+(?:is|remains)\s+(?:(?:currently\s+)?(?:current|up.to.date)|not (?:stale|out.of.date))|(?:current|today['’]s)\s+(?:training\s+)?form(?:\s+value)?\s+is\s+[-−+]?\d+(?:\.\d+)?)\b/i;
+    const sentenceStart = String.raw`(?:^|[.!?\n]\s*(?:[-•]\s*)?)(?:your\s+|the\s+)?`;
+    const freshnessClaim = new RegExp(String.raw`${sentenceStart}(?:(?:(?:current|today['’]s)\s+)?${FORM_METRIC_LABEL}|snapshot|reading|observation|value|it)\s+(?:is|remains)\s+(?:(?:currently\s+)?(?:current|up.to.date)|not (?:stale|out.of.date))\b`, 'i');
+    const currentValueClaim = new RegExp(String.raw`${sentenceStart}(?:today['’]s\s+${FORM_METRIC_LABEL}|current\s+${FORM_METRIC_NAME}(?:\s+(?:value|score))?)${ASSERTED_VALUE}${NUMERIC_VALUE}`, 'i');
+    const currentLabel = new RegExp(String.raw`\b(?:current|today['’]s)\s+${FORM_METRIC_LABEL}${LABELED_VALUE}${NUMERIC_VALUE}`, 'i');
 
-    const currentLabel = /\b(?:current|today['’]s)\s+(?:training\s+)?form(?:\s+now)?(?:\s*\((?:form now|tsb|training stress balance)\))?(?:\s+(?:value|score))?\s*[:=–—|]\s*[-−+]?\d/i;
-
-    if (!limitation.test(plain) || currentClaim.test(plain) || currentLabel.test(plain)) failures.push('missing-freshness-limitation');
+    if (!limitation.test(plain) || freshnessClaim.test(plain) || currentValueClaim.test(plain) || currentLabel.test(plain)) failures.push('missing-freshness-limitation');
   }
 
   if (testCase.preview) {
