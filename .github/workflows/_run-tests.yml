@@ -147,32 +147,60 @@ jobs:
           cd functions
           npm ci
           npm run lint
-          # Preserve serial files and isolated forks, using the same compact reporter as the MCP hook.
+          # Bound each Vitest process's workload and verify all discovered files ran exactly once.
+          npm exec --offline -- vitest list -c ./vitest.config.ts --filesOnly --json "$RUNNER_TEMP/functions-unit-inventory.json"
           qs_functions_test_status=0
-          npm run test -- --no-file-parallelism --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/functions-unit-tests.json" || qs_functions_test_status=$?
-          node --input-type=module <<'JS'
-          import { existsSync, readFileSync } from 'node:fs';
-          import { join } from 'node:path';
+          for qs_functions_shard in 1 2 3 4; do
+            npm run test -- --no-file-parallelism --maxWorkers=1 --shard="$qs_functions_shard/4" --reporter=json --outputFile="$RUNNER_TEMP/functions-unit-tests-$qs_functions_shard.json" || qs_functions_test_status=$?
+          done
+          qs_functions_report_status=0
+          node --input-type=module <<'JS' || qs_functions_report_status=$?
+          import { readFileSync } from 'node:fs';
+          import { join, resolve } from 'node:path';
 
-          const path = join(process.env.RUNNER_TEMP, 'functions-unit-tests.json');
-          if (existsSync(path)) {
-            const report = JSON.parse(readFileSync(path, 'utf8'));
-            console.log(`Functions unit tests: ${report.numPassedTests}/${report.numTotalTests} passed; ${report.numFailedTests} failed`);
-            const failedSuites = report.testResults.filter(result => result.status !== 'passed');
-            const maxNames = 20;
-            const failedTests = failedSuites.flatMap(suite => (suite.assertionResults ?? [])
-              .filter(assertion => assertion.status === 'failed')
-              .map(assertion => `${suite.name} / ${assertion.fullName ?? assertion.title ?? 'Unnamed test'}`));
-            for (const suite of failedSuites.slice(0, maxNames)) {
-              console.log(`Failed suite: ${suite.name}`);
+          function readReport(filename) {
+            try {
+              return JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, filename), 'utf8'));
+            } catch {
+              console.error(`Missing or invalid Functions report: ${filename}`);
+              process.exitCode = 1;
+              return null;
             }
-            for (const name of failedTests.slice(0, maxNames)) {
-              console.log(`Failed test: ${name.replace(/\s+/g, ' ').slice(0, 500)}`);
-            }
-            if (failedTests.length > maxNames) console.log(`${failedTests.length - maxNames} additional failed tests omitted.`);
           }
+
+          const inventory = readReport('functions-unit-inventory.json');
+          const expected = new Set((inventory ?? []).map(entry => resolve(entry.file)));
+          const reports = [1, 2, 3, 4].map(shard => readReport(`functions-unit-tests-${shard}.json`)).filter(Boolean);
+          const suites = reports.flatMap(report => report.testResults);
+          const executed = new Set(suites.map(suite => resolve(suite.name)));
+          const missing = [...expected].filter(file => !executed.has(file));
+          const unexpected = [...executed].filter(file => !expected.has(file));
+          const duplicates = suites.length - executed.size;
+          if (!expected.size || inventory.length !== expected.size || missing.length || unexpected.length || duplicates) {
+            console.error(`Functions file coverage mismatch: ${missing.length} missing, ${unexpected.length} unexpected, ${duplicates} duplicate executions`);
+            process.exitCode = 1;
+          }
+          if (reports.length !== 4 || reports.some(report => report.success !== true || !report.testResults.length)) {
+            process.exitCode = 1;
+          }
+
+          const total = field => reports.reduce((sum, report) => sum + report[field], 0);
+          console.log(`Functions unit tests: ${total('numPassedTests')}/${total('numTotalTests')} passed; ${total('numFailedTests')} failed across ${executed.size}/${expected.size} files`);
+          const failedSuites = suites.filter(result => result.status !== 'passed');
+          const maxNames = 20;
+          const failedTests = failedSuites.flatMap(suite => (suite.assertionResults ?? [])
+            .filter(assertion => assertion.status === 'failed')
+            .map(assertion => `${suite.name} / ${assertion.fullName ?? assertion.title ?? 'Unnamed test'}`));
+          for (const suite of failedSuites.slice(0, maxNames)) {
+            console.log(`Failed suite: ${suite.name}`);
+          }
+          for (const name of failedTests.slice(0, maxNames)) {
+            console.log(`Failed test: ${name.replace(/\s+/g, ' ').slice(0, 500)}`);
+          }
+          if (failedTests.length > maxNames) console.log(`${failedTests.length - maxNames} additional failed tests omitted.`);
           JS
-          exit "$qs_functions_test_status"
+          if [ "$qs_functions_test_status" -ne 0 ]; then exit "$qs_functions_test_status"; fi
+          exit "$qs_functions_report_status"
 
       # The real Firebase logger fixture needs the Functions SDK installed above.
       - name: Test Web Push monitoring configuration

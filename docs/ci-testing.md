@@ -274,7 +274,9 @@ The MCP pre-push hook builds and checks the contract, then runs both public outp
 one worker and serial files. It uses the JSON reporter to avoid progress-reporting RPC timeouts and writes the
 result to the ignored `tmp/mcp-pre-push-results.json`. Test failures and unhandled runner errors still fail the push;
 the reporter change does not filter tests or alter their timeouts. `npm run test:workflows` protects these requirements. The full Functions
-unit-test CI job uses the same serial JSON reporting approach and publishes compact counts and a bounded list of failed suite and test names.
+unit-test CI job runs four fresh serial Vitest processes with native sharding and JSON reports to bound each process’s workload.
+It compares the reported files with full Vitest discovery, requires every file to run exactly once, and fails if any
+shard or report fails. It publishes compact counts and a bounded list of failed suite and test names.
 
 ## Agent Stop hook
 
