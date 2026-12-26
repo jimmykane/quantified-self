@@ -452,7 +452,7 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Compare files');
+    expect(text).toContain('Compare & benchmark');
     expect(text).toContain('New comparison');
     expect(text).toContain('Loading your account');
     expect(text).toContain('Loading comparisons');
@@ -487,12 +487,19 @@ describe('ToolsComparePageComponent', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Compare files');
+    expect(fixture.nativeElement.textContent).toContain('Compare & benchmark');
     expect(
       fixture.nativeElement.querySelector('.qs-page-header__leading-icon')?.textContent?.trim(),
     ).toBe('compare_arrows');
     expect(fixture.nativeElement.textContent).toContain('New comparison');
     expect(fixture.nativeElement.textContent).toContain('No saved comparisons yet');
+    const page: HTMLElement = fixture.nativeElement;
+    const tabs = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav[mat-tab-nav-bar] a'));
+    expect(tabs.map(tab => [tab.textContent.trim(), tab.getAttribute('href'), tab.getAttribute('aria-selected')])).toEqual([
+      ['New comparison', '/tools/compare', 'true'],
+      ['Saved comparisons', '/tools/compare/saved', 'false'],
+    ]);
+    expect(fixture.nativeElement.querySelector('.comparison-panel').firstElementChild.classList.contains('upload-panel')).toBe(true);
     expect(fixture.nativeElement.textContent).not.toContain('Previous comparisons');
     expect(fixture.nativeElement.textContent).not.toContain('Create one saved benchmark event from multiple source files');
     expect(fixture.nativeElement.querySelector('mat-tab-group')).toBeNull();
@@ -611,7 +618,11 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text.indexOf('No saved comparisons yet')).toBeLessThan(text.indexOf('New comparison'));
+    const panel = fixture.nativeElement.querySelector('.comparison-panel');
+    expect(panel.firstElementChild.classList.contains('saved-panel')).toBe(true);
+    expect(panel.lastElementChild.classList.contains('upload-panel')).toBe(true);
+    expect(fixture.nativeElement.querySelector('a[href="/tools/compare/saved"]').getAttribute('aria-selected')).toBe('true');
+    expect(fixture.nativeElement.querySelector('a[href="/tools/compare"]').getAttribute('aria-selected')).toBe('false');
     expect(text).not.toContain('Previous comparisons');
   });
 

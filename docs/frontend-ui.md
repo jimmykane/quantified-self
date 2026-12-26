@@ -505,13 +505,15 @@ contracts, consent, queries and mutations are unchanged. No backend deployment o
 
 ## Workspace Shells
 
-Signed-in navigation uses ten direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities),
+Signed-in navigation uses eleven direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities, Compare & benchmark),
 **Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
-Below these, **Tools** opens Compare Files and Send activities, and **Help & support** opens the Help, Release Notes,
+Below these, **Tools** opens Send activities, and **Help & support** opens the Help, Release Notes,
 contact, bug-report, policies and GitHub actions, with the installed version for support. A compact account row opens Profile, Connectivity, Settings,
 Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
-Appearance offers Light, System and Dark as radio menu choices. For guests, Tools retains Compare Files and Appearance
-has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
+Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
+after Home, with no Tools menu. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
+The comparison workspace provides New comparison and Saved comparisons links to the existing routes, with the selected
+route first in the content. Both display the existing upload composer and saved list.
 
 Use native Material list links and menu triggers, which expose the current page and support keyboard navigation. The
 app shell owns navigation feedback; opening a menu or selecting a non-routing action has its own selection feedback.
