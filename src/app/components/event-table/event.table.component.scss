@@ -687,6 +687,14 @@ mat-paginator {
   gap: var(--space-1);
 }
 
+.event-table-numeric-column .data-cell {
+  justify-content: flex-end;
+}
+
+.event-table-numeric-column .excluded-icon {
+  order: -1;
+}
+
 .description-cell {
   max-width: 140px;
   min-width: 0;

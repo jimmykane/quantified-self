@@ -1,6 +1,7 @@
 {
   "node": [
     "src/app/components/dashboard/dashboard-refresh.spec.ts",
+    "src/app/components/event-table/event-table.browser.spec.ts",
     "src/app/components/event/chart/event-card-chart.browser.spec.ts",
     "src/app/components/event/chart/event.card.chart.template.spec.ts",
     "src/app/components/shared/compact-row/compact-row.styles.spec.ts",
