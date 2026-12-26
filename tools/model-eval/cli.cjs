@@ -74,6 +74,8 @@ function loadApi(checkout, suite) {
     const { InMemoryTransport } = requireFromFunctions('@modelcontextprotocol/server');
 
     api.mcpZod = requireFromFunctions('zod').z;
+    api.getMcpTrainingMetricDescriptors = mcp('training-metric-catalog').getMcpTrainingMetricDescriptors;
+    api.projectGeminiToolInputSchema = assistant('gemini-tool-schema').projectGeminiToolInputSchema;
     api.createMcpClient = () => new Client({ name: 'quantified-self-external-evaluation', version: '1.0.0' });
     api.createMcpTransportPair = () => InMemoryTransport.createLinkedPair();
     api.mcpSkill = readFileSync(join(checkout, 'plugins', 'quantified-self', 'skills', 'analyze-quantified-self-training', 'SKILL.md'), 'utf8');

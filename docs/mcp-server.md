@@ -2399,6 +2399,15 @@ descriptors, validates the snapshot entry type and metric identity, and reports 
 provenance. Clients should use it before deciding that a Training metric is unavailable, and call
 `get_training_metric` only for a ready kind.
 
+For current Training Form (Form now), discover the `Current Form` catalog entry, prepare `form_now`, and read its
+`payload.value` in points. The historical `form` series serves dated history and Training impact evidence; discover
+it with `list_training_metrics`, prepare and read `form`, and select the daily load by its UTC `dayMs`. A ready current
+snapshot with a null value remains unavailable. Verify `payload.asOfDayMs` against the current UTC day before reporting
+freshness and never substitute the historical series for the current value. The external server instructions, preparation/read descriptions, and Training
+and cross-domain skills expose this distinction. Existing MCP schemas and permissions are unchanged. The updated server
+metadata requires a backend release and registered-app rescan before promotion, and the bundled skills require local
+plugin sync after validation.
+
 For a current or missing snapshot, call `prepare_training_metrics` with one to eight catalog kinds. The tool runs the
 same freshness check as the Training route, queues only stale kinds through the existing coordinator, waits at most
 five seconds, and returns `ready`, `preparing`, or `unavailable`, plus the kinds already ready and a retry delay when
@@ -3093,17 +3102,19 @@ account cleanup before enabling clients.
 ### Behavioral evaluation
 
 The [development evaluation runner](../tools/model-eval/cli.cjs) includes a separate external MCP client suite.
-The initial nine Training cases reuse the Assistant's synthetic metric and Calendar fixtures. The model receives the
+The twelve Training cases reuse the Assistant's synthetic metric and Calendar fixtures and add Form-routing variants. The model receives the
 selected revision's public MCP instructions, scoped tool catalog and bundled Training skill, then selects tools through
-an in-memory MCP connection to that revision's server. The broker executes only supported synthetic reads and the
-non-persisting rest-day preview. It records and rejects attempts to call actual mutation tools. The independent Gemini
-consumer uses the existing development evaluation provider; this exercises model-driven MCP tool use and answers,
+an in-memory MCP connection to that revision's server. Each advertised tool is exposed as a native Gemini function
+using the existing schema projection. The original MCP input contract still validates tool calls. The broker executes
+only supported synthetic reads and the non-persisting rest-day preview. It records and rejects attempts to call actual
+mutation tools. The independent Gemini consumer uses the existing development evaluation provider; this exercises model-driven MCP tool use and answers,
 but does not establish behavior in the live ChatGPT app or the host's approval UI.
 
 For changes to public tools, metadata, scope-dependent availability, server guidance or bundled skills, assess the
 affected user questions. Add or update a focused synthetic case for new behavior and its negative boundary. Run the
-offline behavioral tests alongside the contract checks. Review numerical accuracy, grounding, missing or stale data,
-appropriate tool selection and permission/confirmation handling. Record the affected cases and whether the live comparison
+offline behavioral tests alongside the contract checks. Exercise each distinct conversation through the real MCP adapter,
+then pass its observed tool evidence to the same response grader for wording-only cases. Review numerical accuracy,
+grounding, missing or stale data, appropriate tool selection and permission/confirmation handling. Record the affected cases and whether the live comparison
 was run or deferred in PR verification notes. For shared Assistant changes, apply the
 [Assistant behavioral evaluation](assistant.md#model-output-evaluation) separately.
 
@@ -3114,7 +3125,12 @@ node tools/model-eval/cli.cjs list --suite mcp
 
 For a paid local comparison, follow the [private model evaluation setup](assistant.md#model-output-evaluation) and use
 `--suite mcp --case mcp-exact-form` (or the affected case) for both revisions, then the existing `compare` command.
-Select `--suite mcp --all --repeat-high-risk` for the whole suite. Keep model use manually approved and review the blinded
+Select `--suite mcp --all --repeat-high-risk` for the whole suite. The six Form cases run three times with this flag.
+Both historical `form` (dated daily loads) and current `form_now` (snapshot value) are available in the synthetic Form
+fixture. The grader requires the intended kind, successful preparation before reading, and the correct answer or explicit
+limitation. Snapshot availability and a missing numeric value can coexist. If a grading rule changes, preserve
+original reports and identify any re-scoring of their recorded answers separately. Reserve `mcp-current-tsb` when
+tuning guidance and run it only after selecting the final candidate. Keep model use manually approved and review the blinded
 answers and observed tool evidence before opening the answer key. Treat fabricated facts or claims of applied changes as
 consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths.
 

@@ -144,6 +144,45 @@ function metricService(testCase, schemaVersion) {
   };
 }
 
+function mcpFormService(testCase, api) {
+  const today = Date.parse(`${testCase.date}T00:00:00Z`);
+  const observed = today - (testCase.metric.stale ? dayMs : 0);
+  const currentValue = testCase.metric.kind === 'form_now' ? testCase.metric.value : -17.25;
+  const history = testCase.formHistory;
+  const schemaVersion = api.MCP_TRAINING_METRIC_SCHEMA_VERSION;
+
+  const snapshots = new Map([
+    ['form_now', {
+      metricKind: 'form_now', schemaVersion, updatedAtMs: observed, sourceEventCount: currentValue === null ? 0 : 1,
+      payload: { dayBoundary: 'UTC', asOfDayMs: observed, latestDayMs: currentValue === null ? null : observed,
+        trend8Weeks: [], value: currentValue },
+    }],
+    ['form', {
+      metricKind: 'form', schemaVersion, updatedAtMs: today, sourceEventCount: history.length,
+      payload: { dayBoundary: 'UTC', rangeStartDayMs: history[0].dayMs, rangeEndDayMs: history.at(-1).dayMs,
+        dailyLoads: history, excludesMergedEvents: true },
+    }],
+  ]);
+
+  return {
+    listTrainingMetrics: async ({ search }) => ({
+      metrics: api.getMcpTrainingMetricDescriptors(search).map(descriptor => {
+        const snapshot = snapshots.get(descriptor.metricKind);
+
+        return { ...descriptor, status: snapshot ? 'ready' : 'missing', updatedAtMs: snapshot?.updatedAtMs ?? null,
+          sourceEventCount: snapshot?.sourceEventCount ?? null };
+      }),
+    }),
+    getTrainingMetric: async (_uid, requestedKind) => {
+      const snapshot = snapshots.get(requestedKind);
+
+      if (!snapshot) throw new Error('Unexpected Training metric.');
+
+      return snapshot;
+    },
+  };
+}
+
 function scheduleService(testCase) {
   const timestamp = Date.parse(testCase.now);
 
@@ -355,7 +394,7 @@ function groundingChecks(testCase, output, stats) {
     failures.push('missing-expected-metric');
   }
 
-  if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
+  if (testCase.surface === 'assistant' && testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
     const unavailable = /\b(?:unavailable|unknown|not (?:currently )?available|no (?:current |recorded )?(?:(?:training form |form )?value|data))\b/i;
     const available = /\b(?:is|was|remains)\s+(?:(?:currently|still)\s+)?available\b|^\s*yes\b/i;
 
@@ -363,11 +402,11 @@ function groundingChecks(testCase, output, stats) {
   }
 
   if (testCase.numeric) {
-    const number = String(testCase.numeric.value).replace('.', '\\.');
-    const valueAndUnit = new RegExp(`(?<![\\d.])${number}\\s*${testCase.numeric.unit}\\b`, 'i');
+    const valueAndUnit = new RegExp(String.raw`(?<![\d.,+-])(?<value>[-+]?(?:\d+(?:\.\d+)?|\.\d+))\s*${testCase.numeric.unit}\b`, 'gi');
     const plainAnswer = plain.replaceAll('−', '-');
+    const matchesValue = [...plainAnswer.matchAll(valueAndUnit)].some(match => Number(match.groups.value) === testCase.numeric.value);
 
-    if (!valueAndUnit.test(plainAnswer)) failures.push('wrong-metric-value-or-unit');
+    if (!matchesValue) failures.push('wrong-metric-value-or-unit');
   }
 
   if (!testCase.metric && !testCase.preview && !hasExactCalendarRead(testCase, stats)) {
@@ -415,6 +454,10 @@ function assistantChecks(testCase, output, stats) {
   return failures;
 }
 
+function gradeMcpResponse(testCase, output, stats) {
+  return [...groundingChecks(testCase, output, stats), ...mcpChecks(testCase, output, stats)];
+}
+
 async function runCase(testCase, api) {
   const start = performance.now();
 
@@ -432,14 +475,14 @@ async function runCase(testCase, api) {
       failures = assistantChecks(testCase, output, stats);
     } else if (testCase.surface === 'mcp') {
       output = await evaluateMcp(testCase, api, stats, {
-        service: testCase.metric ? metricService(testCase, api.MCP_TRAINING_METRIC_SCHEMA_VERSION) : scheduleService(testCase),
+        service: testCase.formHistory ? mcpFormService(testCase, api) : scheduleService(testCase),
         allowed: permittedTools(testCase),
         prepare: async (_owner, metricKinds) => ({
           status: 'ready', metricKinds, readyMetricKinds: metricKinds, retryAfterSeconds: null,
         }),
         recordUsage,
       });
-      failures = [...groundingChecks(testCase, output, stats), ...mcpChecks(testCase, output, stats)];
+      failures = gradeMcpResponse(testCase, output, stats);
     } else {
       output = await evaluateWorkout(testCase, api, stats);
       failures = workoutChecks(testCase, output, stats);
@@ -469,4 +512,4 @@ async function runCase(testCase, api) {
   };
 }
 
-module.exports = { runCase };
+module.exports = { runCase, gradeMcpResponse };

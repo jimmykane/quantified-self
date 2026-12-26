@@ -120,6 +120,7 @@ test('the real model CLI runs with dependencies only in the selected revision', 
   write(baseline, 'functions/lib/shared/day-workout.js', 'exports.defaultDayWorkoutControls = () => ({});');
   const compiled = 'functions/lib/functions/src/';
   write(baseline, compiled + 'mcp/derived-output-schemas.js', 'exports.MCP_TRAINING_METRIC_SCHEMA_VERSION = 1;');
+  write(baseline, compiled + 'mcp/training-metric-catalog.js', 'exports.getMcpTrainingMetricDescriptors = () => [];');
   write(baseline, compiled + 'mcp/server.js', 'exports.createMcpServer = () => ({ connect: async () => {}, close: async () => {} });');
 
   for (const name of ['mcp-session', 'runtime', 'day-workout-callable', 'day-workout-validation']) {
@@ -128,16 +129,18 @@ test('the real model CLI runs with dependencies only in the selected revision', 
 
   write(baseline, compiled + 'assistant/daily-workout-suggestion.js',
     'exports.runDailyWorkoutSuggestion = async () => ({ state: "waiting-sleep" });');
+  write(baseline, compiled + 'assistant/gemini-tool-schema.js', 'exports.projectGeminiToolInputSchema = schema => schema;');
   write(baseline, compiled + 'assistant/model.js', `
     exports.ASSISTANT_MODEL_NAME = 'synthetic';
     let round = 0;
     exports.assistantGenkit = {
       dynamicTool: definition => definition,
-      generate: async ({ messages }) => {
+      generate: async ({ messages, tools }) => {
+        if (tools.map(tool => tool.name).join(',') !== 'prepare_training_metrics,get_training_metric') throw new Error('Incorrect native tools.');
         if (++round === 3) return { text: 'Your Training Form is -17.25 points.', toolRequests: [] };
-        const request = { toolRequest: { name: 'call_mcp_tool', ref: String(round), input: round === 1
-          ? { name: 'prepare_training_metrics', argumentsJson: '{"metricKinds":["form_now"]}' }
-          : { name: 'get_training_metric', argumentsJson: '{"metricKind":"form_now"}' } } };
+        const request = { toolRequest: { ref: String(round), ...(round === 1
+          ? { name: 'prepare_training_metrics', input: { metricKinds: ['form_now'] } }
+          : { name: 'get_training_metric', input: { metricKind: 'form_now' } }) } };
         return { messages, toolRequests: [request] };
       },
     };`);
@@ -155,9 +158,10 @@ test('the real model CLI runs with dependencies only in the selected revision', 
       exports.Client = class {
         async connect() {}
         async close() {}
-        async listTools() { return { tools: ['prepare_training_metrics', 'get_training_metric'].map(name => ({ name })) }; }
+        async listTools() { return { tools: ['prepare_training_metrics', 'get_training_metric'].map(name => ({ name, description: name, inputSchema: { type: 'object', properties: {} } })) }; }
         getInstructions() { return 'Synthetic instructions.'; }
-        async callTool() { return { structuredContent: { payload: { value: -17.25 } } }; }
+        async callTool({ name }) { return { structuredContent: name === 'prepare_training_metrics'
+          ? { status: 'ready', readyMetricKinds: ['form_now'] } : { payload: { value: -17.25 } } }; }
       };`);
     write(checkout, modules + '@modelcontextprotocol/server/index.js', 'exports.InMemoryTransport = { createLinkedPair: () => [{}, {}] };');
     symlinkSync(resolve(root, 'node_modules/zod'), resolve(checkout, modules + 'zod'), 'dir');

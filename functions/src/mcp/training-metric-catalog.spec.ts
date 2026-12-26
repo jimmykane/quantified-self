@@ -43,4 +43,16 @@ describe('MCP Training metric catalog', () => {
     )).toEqual([DERIVED_METRIC_KINDS.TrainingSwimPerformance]);
     expect(getMcpTrainingMetricDescriptors('no such metric')).toEqual([]);
   });
+
+  it('finds current Form by its Form now label and keeps historical Form distinct', () => {
+    expect(getMcpTrainingMetricDescriptors('Form now')).toMatchObject([{
+      metricKind: DERIVED_METRIC_KINDS.FormNow,
+      title: 'Current Form',
+      description: expect.stringContaining('null value means unavailable'),
+    }]);
+    expect(getMcpTrainingMetricDescriptors('Form history')).toMatchObject([{
+      metricKind: DERIVED_METRIC_KINDS.Form,
+      description: expect.stringContaining('Historical daily'),
+    }]);
+  });
 });
