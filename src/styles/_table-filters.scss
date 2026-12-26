@@ -3,11 +3,13 @@
   --mat-button-text-label-text-color: var(--mat-sys-on-surface);
   --mat-button-text-state-layer-color: var(--mat-sys-on-surface);
   height: auto;
-  min-height: 32px;
+  min-height: var(--qs-control-height);
   min-width: 0;
   max-width: 100%;
-  padding: 0 6px;
-  font-size: 0.8125rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--radius-sm);
+  font-size: var(--qs-text-caption);
   font-weight: 500;
   white-space: nowrap;
 
@@ -15,7 +17,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
+    gap: var(--space-1);
     min-width: 0;
     max-width: 100%;
     > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; }
@@ -26,9 +28,11 @@
   .table-filter-chevron { color: var(--mat-sys-on-surface-variant); }
 
   &.is-active {
-    --mat-button-text-label-text-color: color-mix(in srgb, var(--mat-sys-on-surface) 70%, var(--mat-sys-primary));
+    --mat-button-text-label-text-color: var(--mat-sys-on-secondary-container);
+    background: var(--mat-sys-secondary-container);
+    border-color: var(--mat-sys-primary);
     .table-filter-chevron { color: inherit; }
   }
 
-  @media (pointer: coarse) { min-height: 44px; }
+  @media (pointer: coarse) { min-height: var(--qs-tap-min); }
 }

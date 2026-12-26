@@ -40,7 +40,7 @@ import {
   resolveEChartsTooltipSurfaceConfig,
   resolveEChartsTooltipTriggerOn
 } from '../../../helpers/echarts-tooltip-interaction.helper';
-import { ECHARTS_GLOBAL_FONT_FAMILY, resolveEChartsThemeName } from '../../../helpers/echarts-theme.helper';
+import { ECHARTS_GLOBAL_FONT_FAMILY, ECHARTS_TOOLTIP_FONT_FAMILY, resolveEChartsThemeName } from '../../../helpers/echarts-theme.helper';
 import {
   buildPowerCurveVisibleDurationLabelSet,
   formatPowerCurveDurationLabel,
@@ -335,7 +335,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
         borderWidth: 1,
         textStyle: {
           color: chartStyle.tooltipTextColor,
-          fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
+          fontFamily: ECHARTS_TOOLTIP_FONT_FAMILY,
         },
         formatter: (params: unknown) => this.formatTooltip(params, !singleActivity),
       },

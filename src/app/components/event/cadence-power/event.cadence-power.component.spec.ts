@@ -217,7 +217,7 @@ describe('EventCadencePowerComponent', () => {
     await waitForChartStabilization();
 
     expect(getLastOption().backgroundColor).toBe('transparent');
-    expect(getLastOption().tooltip.backgroundColor).toBe('rgba(58,62,68,1)');
+    expect(getLastOption().tooltip.backgroundColor).toBe('#22282c');
   });
 
   it('should return empty option when there is no cadence-power data', async () => {

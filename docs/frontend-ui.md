@@ -1015,13 +1015,32 @@ timing remain visible when a performance input is missing. Set summaries also ex
 cadence and efficiency. Importers, persisted numeric metrics, chart timing, Training metrics and MCP read/write
 contracts are unchanged; these are event-view calculations.
 
+## Shared workspace presentation
+
+Workspace page headers use the shared content and action slots, with wrapping context and subtitles at narrow widths.
+The Training scope picker keeps its accessible viewing announcement and saved shortcuts. Visually, the current
+sport and timeframe carry the scope. Activity table date navigation, sport/tag filtering, and compact selectors use
+the same outlined control height with grouped previous/range/next buttons. Numeric activity-table columns are
+end-aligned and use tabular figures.
+
+Training summary, Health highlights and Dashboard Today use shared numeric typography, quieter container surfaces
+and visible labels, values, evidence and source context. Activity-table empty states and deferred detail failures use
+compact status rows. Error rows retain their error indicator and Retry action, with room to wrap on phones. Pending
+detail loading retains the allocated plot space until content arrives. Pass-through errors retain their existing interaction semantics.
+
+Dashboard and Activity Details use the same neutral ECharts chrome palette for axes, gridlines, tooltips, zoom and
+selection. Cartesian summary labels and metadata use the secondary text colour and primary readings retain their
+numeric hierarchy. Dashboard local range controls group visually within their existing reserved header space.
+Saved chart types, order, dimensions, data sources, filters, legends, notes and chart settings remain compatible.
+Existing sport, metric, device, zone and grade colours continue to identify plotted series.
+
 ## Activity details spacing
 
 Activity details use the workspace shell's inline gutters once. The primary summary, Training impact, metadata,
 activity selector, statistics, map, charts, and lap/jump/swim sections align to the same content edges without extra
 section-wide side insets. Section headings omit redundant top padding and retain an 8px gap below. Material controls,
 table cells, chart axes, overlays, and fullscreen/export frames keep their internal spacing.
-Summary metric tabs use `--header-stats-padding: 8px 0 0` so the tab header's 8px offset and the summary's 16px
+Summary metric tabs use `--header-stats-padding: var(--space-2) 0 0` so the tab header's 8px offset and the summary's 16px
 section gap or bottom padding leave equal space above and below the metric cards, including on phones.
 Desktop tab height follows the selected category's intrinsic content, retaining resize/font measurements and the
 small rounding tolerance without reserving blank space for a taller hidden category. Phones retain natural sizing.
@@ -1033,6 +1052,11 @@ Multiple jump-bearing activities retain the existing Material tabs. Table sortin
 scrolling are unchanged, without adding a card or extra inline padding.
 The shared summary's `--summary-primary-info-padding-inline` and section header's `--event-section-header-padding`
 hooks are set only by activity details; saved-route summaries and headers retain their default spacing.
+The Event Details summary uses a single outlined, padded hero-metric surface via the inherited
+`--qs-hero-metrics-*` variables, neutral metadata, and the same readable numeric typography in summary cards.
+Map and chart section headings retain their icons and have visible titles. Layers, Visible charts and Options
+are labeled menu actions on wider screens and compact icon actions with the same accessible names on phones.
+Summary tabs preserve scrolling, category selection and touch targets.
 At tablet widths, activity details set `--summary-primary-info-metrics-order` to keep summary actions beside the
 identity and place the hero metrics below them, rather than creating a third header row.
 Saved benchmark comparisons with multiple recordings use device rows in the existing summary tabs. Each row

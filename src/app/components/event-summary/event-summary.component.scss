@@ -18,6 +18,9 @@ app-summary-primary-info {
   --summary-primary-info-padding-top: 0;
   --summary-primary-info-padding-inline: 0;
   --summary-primary-info-metrics-order: 1;
+  --qs-hero-metrics-padding: var(--space-3);
+  --qs-hero-metrics-background: var(--mat-sys-surface-container-low);
+  --qs-hero-metrics-border: 1px solid var(--mat-sys-outline-variant);
 }
 
 app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
@@ -143,7 +146,7 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   box-sizing: border-box;
   padding: 0;
   border-top: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-lowest);
+  background: transparent;
 }
 
 .device-info-banner {
@@ -155,7 +158,7 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   max-width: 100%;
   padding-block: var(--space-2);
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.82rem;
+  font-size: var(--qs-text-caption);
 }
 
 .event-tags-banner {

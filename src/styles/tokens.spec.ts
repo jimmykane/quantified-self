@@ -38,6 +38,7 @@ describe('shared design tokens', () => {
       '--qs-safe-bottom': 'env(safe-area-inset-bottom, 0px)',
       '--qs-safe-left': 'env(safe-area-inset-left, 0px)',
       '--qs-tap-min': '48px',
+      '--qs-control-height': '40px',
       '--qs-page-width-focused': '800px',
       '--qs-header-card-shadow': '0 4px 20px rgba(0, 0, 0, 0.05)',
       '--qs-font-numeric': "'Barlow Condensed', sans-serif",

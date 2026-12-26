@@ -158,7 +158,9 @@
           <th mat-header-cell *matHeaderCellDef aria-label="Activity actions"></th>
           }
           @if ((!(isFirst && canManageEvents) && !(isLast && showRowActions))) {
-          <th mat-header-cell *matHeaderCellDef mat-sort-header [disabled]="!isColumnHeaderSortable(column)">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header [disabled]="!isColumnHeaderSortable(column)"
+            [class.event-table-numeric-column]="numericStatColumns.has(column)"
+            [arrowPosition]="numericStatColumns.has(column) ? 'before' : 'after'">
             <span class="event-table-column-heading">
               <app-data-type-icon [dataType]="column" size="18px" aria-hidden="true"></app-data-type-icon>
               <span [matTooltip]="column" [matTooltipDisabled]="!columnLabels[column]">{{ isLibraryPresentation && column === 'Name' ? 'Activity' : columnLabels[column] || column }}</span>
@@ -167,7 +169,8 @@
           }
           <td mat-cell *matCellDef="let row" (click)="onCellClick($event, row, column)"
             [class.activity-total-fallback-cell]="!!row?.['Sport Total'] && column === 'Start Date' && totalSportColumn === column"
-            [class.event-activity-cell]="isLibraryPresentation && column === 'Name'">
+            [class.event-activity-cell]="isLibraryPresentation && column === 'Name'"
+            [class.event-table-numeric-column]="numericStatColumns.has(column)">
             @if (row?.['Sport Total']; as total) {
               @if (row['Overall Total'] && column === 'Start Date') {
                 <span class="activity-total-label">

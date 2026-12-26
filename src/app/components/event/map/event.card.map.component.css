@@ -43,8 +43,10 @@ app-map-layers-actions {
 }
 
 .map-tracks-trigger {
-  min-height: 44px;
-  padding-inline: 11px;
+  min-height: var(--qs-control-height);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-md);
 }
 
 .map-tracks-trigger-content, .map-track-dots, .map-track-item {

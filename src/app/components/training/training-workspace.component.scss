@@ -22,15 +22,15 @@
 .training-page-header:has(+ .training-update-details:not([hidden])) { margin-bottom: var(--space-2); }
 .training-page-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .training-page-actions mat-icon { margin-right: var(--space-1); }
-.training-destination-navigation { display: grid; gap: var(--space-2); margin: 0; padding-bottom: 18px; border-bottom: 1px solid var(--mat-sys-outline-variant); }
-.training-destination-desktop { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.training-destination-navigation { display: grid; gap: var(--space-2); margin: 0; padding-bottom: var(--space-4); border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.training-destination-desktop { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .training-destination-shortcuts { flex: 0 1 auto; width: fit-content; max-width: 100%; min-width: 0; }
 .training-destination-shortcuts mat-button-toggle { min-width: 0; }
 .training-destination-shortcuts mat-icon,
 .training-destination-shortcuts app-activity-type-icon { width: 18px; height: 18px; margin-right: 6px; vertical-align: middle; }
-.training-all-sports-selector { flex: 0 0 auto; margin-left: auto; }
+.training-all-sports-selector { flex: 0 0 auto; border: 1px solid var(--mat-sys-outline); border-radius: var(--radius-sm); }
 .training-destination-current-option { color: var(--mat-sys-on-secondary-container); background: var(--mat-sys-secondary-container); }
-.training-destination-desktop > .training-sport-visibility-action { flex: 0 0 auto; }
+.training-destination-desktop > .training-sport-visibility-action { flex: 0 0 auto; margin-inline-start: auto; }
 .training-destination-mobile { display: none; }
 .training-destination-scope { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 20px; color: var(--mat-sys-on-surface-variant); font-size: var(--training-inter-caption-font-size); }
 .training-destination-scope strong { color: var(--mat-sys-on-surface); }
@@ -50,7 +50,7 @@
 .training-update-toggle { color: var(--mat-sys-primary); }
 .training-update-toggle.warning { color: var(--mat-sys-error); }
 .training-update-spinning { animation: training-update-spin 1.6s linear infinite; }
-.training-update-details { margin: 0 0 var(--space-3); font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
+.training-update-details { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--radius-md); background: var(--mat-sys-surface-container-low); font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .training-update-details strong { color: var(--mat-sys-on-surface); }
 .training-update-details p { margin: var(--space-1) 0 0; }
 @keyframes training-update-spin { to { transform: rotate(360deg); } }
@@ -328,7 +328,7 @@ dd { margin: 5px 0 0; font-size: var(--training-card-stat-font-size); font-weigh
 @media (min-width: 801px) and (max-width: 1100px) {
   .training-destination-desktop { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .training-destination-shortcuts { grid-column: 1 / -1; justify-self: start; }
-  .training-all-sports-selector { grid-column: 1; justify-self: end; margin-left: 0; }
+  .training-all-sports-selector { grid-column: 1; justify-self: start; }
   .training-destination-desktop > .training-sport-visibility-action { grid-column: 2; }
 }
 @media (max-width: 960px) { .training-current-context-grid, .training-load-grid, .training-performance-grid, .training-readiness-overview { grid-template-columns: 1fr; } .training-readiness-history { padding: var(--space-4) 0 0; border-top: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant)); border-left: 0; } .training-readiness-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .training-readiness-metrics > div:nth-child(odd) { padding-left: 0; border-left: 0; } .training-readiness-metrics > div:nth-child(even) { padding-left: 10px; border-left: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant)); } .training-chart-panel-wide { grid-row: auto; min-height: 360px; } .training-power-systems-trends { grid-template-columns: 1fr; } .training-intensity-chart, .training-swim-performance-panel, .training-durability-panel { grid-column: auto; } }

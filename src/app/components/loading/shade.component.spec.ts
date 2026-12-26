@@ -61,7 +61,7 @@ describe('ShadeComponent', () => {
     expect(styles).toContain('-webkit-backdrop-filter: blur(var(--loading-shade-error-blur, 0px));');
     expect(styles).toContain('box-shadow: var(--loading-shade-error-shadow, none);');
     expect(styles).toContain('.loading-shade.pass-through .error-copy {');
-    expect(styles).toContain('display: contents;');
+    expect(styles).toContain('overflow-wrap: anywhere;');
     expect(styles).toContain('.loading-shade.pass-through .error-copy .hint {');
     expect(styles).toContain('color: var(--mat-sys-on-surface-variant);');
   });

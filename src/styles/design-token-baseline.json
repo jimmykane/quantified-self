@@ -295,10 +295,6 @@
     "tokens": 3,
     "colours": 0
   },
-  "src/app/components/loading/detail-load-status.component.scss": {
-    "tokens": 3,
-    "colours": 0
-  },
   "src/app/components/loading/loading-overlay/loading-overlay.component.css": {
     "tokens": 2,
     "colours": 0
@@ -504,7 +500,7 @@
     "colours": 0
   },
   "src/app/components/shared/page-header/page-header.component.scss": {
-    "tokens": 4,
+    "tokens": 1,
     "colours": 0
   },
   "src/app/components/shared/peek-panel/peek-panel.component.css": {
@@ -524,11 +520,11 @@
     "colours": 0
   },
   "src/app/components/shared/summary-primary-info/summary-primary-info.component.scss": {
-    "tokens": 48,
+    "tokens": 46,
     "colours": 1
   },
   "src/app/components/shared/table-date-filter/table-date-filter.component.scss": {
-    "tokens": 4,
+    "tokens": 3,
     "colours": 0
   },
   "src/app/components/shared/terrain/terrain.component.scss": {
@@ -560,7 +556,7 @@
     "colours": 0
   },
   "src/app/components/summaries/today/dashboard-today.component.css": {
-    "tokens": 4,
+    "tokens": 3,
     "colours": 0
   },
   "src/app/components/tile/actions/tile.actions.abstract.css": {

@@ -5,7 +5,7 @@
 
 .detail-load-status {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 h2 {
@@ -14,24 +14,47 @@ h2 {
 }
 
 .detail-load-panel {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   box-sizing: border-box;
   min-block-size: var(--qs-detail-load-size, 56vh);
-  padding: 16px;
-  border-radius: var(--mat-sys-corner-medium);
+  padding: var(--space-3);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-md);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface-variant);
-  text-align: center;
 }
 
 .detail-load-panel--compact {
-  min-block-size: 128px;
+  justify-content: flex-start;
+  min-block-size: var(--qs-tap-min);
+}
+
+.detail-load-panel--failed {
+  justify-content: flex-start;
+  min-block-size: var(--qs-tap-min);
+  border-inline-start: var(--space-0-5) solid var(--mat-sys-error);
+}
+
+.detail-load-panel--failed mat-icon {
+  color: var(--mat-sys-error);
+}
+
+.detail-load-panel--failed button {
+  margin-inline-start: auto;
+}
+
+mat-icon {
+  flex: 0 0 auto;
 }
 
 p {
   margin: 0;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   font: var(--mat-sys-body-medium);
 }

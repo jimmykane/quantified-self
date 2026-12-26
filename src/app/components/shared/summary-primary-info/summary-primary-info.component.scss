@@ -237,10 +237,10 @@ app-hero-metrics {
 .summary-primary-info--force-mobile app-hero-metrics {
   width: 100%;
   justify-content: space-evenly;
-  padding: 12px;
-  padding-inline: var(--summary-primary-info-padding-inline, 12px);
-  padding-bottom: var(--summary-primary-info-metrics-padding-bottom, 12px);
-  border-radius: 16px;
+  padding: var(--qs-hero-metrics-padding, 12px);
+  padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 12px));
+  padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, 12px));
+  border-radius: var(--radius-md);
   gap: 16px;
   margin: 0;
 }
@@ -255,8 +255,8 @@ app-hero-metrics {
 @include bp.max-900 {
   app-hero-metrics {
     gap: 16px;
-    padding: 0 10px;
-    padding-inline: var(--summary-primary-info-padding-inline, 10px);
+    padding: var(--qs-hero-metrics-padding, 0 10px);
+    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 10px));
   }
 }
 
@@ -319,10 +319,10 @@ app-hero-metrics {
   .summary-primary-info app-hero-metrics {
     width: 100%;
     justify-content: space-evenly;
-    padding: 16px;
-    padding-inline: var(--summary-primary-info-padding-inline, 16px);
-    padding-bottom: var(--summary-primary-info-metrics-padding-bottom, 16px);
-    border-radius: 16px;
+    padding: var(--qs-hero-metrics-padding, 16px);
+    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 16px));
+    padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, 16px));
+    border-radius: var(--radius-md);
     gap: 20px;
     margin: 0;
   }
@@ -349,9 +349,9 @@ app-hero-metrics {
   }
 
   .summary-primary-info app-hero-metrics {
-    padding: 12px;
-    padding-inline: var(--summary-primary-info-padding-inline, 12px);
-    padding-bottom: var(--summary-primary-info-metrics-padding-bottom, 12px);
+    padding: var(--qs-hero-metrics-padding, 12px);
+    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 12px));
+    padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, 12px));
     gap: 16px;
   }
 }

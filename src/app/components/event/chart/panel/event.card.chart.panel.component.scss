@@ -24,8 +24,7 @@
 }
 
 .event-chart-panel__header {
-  margin-bottom: 6px;
-  font-family: 'Barlow Condensed', sans-serif;
+  margin-bottom: var(--space-2);
 }
 
 .event-chart-panel__heading {
@@ -64,15 +63,14 @@
 
 .event-chart-panel__header h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font: var(--mat-sys-title-medium);
   font-weight: 600;
-  line-height: 1;
 }
 
 .event-chart-panel__title > span {
-  font-size: 0.88rem;
-  opacity: 0.75;
-  line-height: 1;
+  font-size: var(--qs-text-caption);
+  color: var(--mat-sys-on-surface-variant);
+  line-height: 1.2;
 }
 
 .event-chart-panel__actions {
@@ -293,10 +291,8 @@
 
 .event-chart-panel__stats-chip-label {
   font-family: 'Barlow Condensed', sans-serif;
-  font-size: 0.72rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  opacity: 0.7;
+  font-size: var(--qs-text-micro);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .event-chart-panel__stats-chip-value {

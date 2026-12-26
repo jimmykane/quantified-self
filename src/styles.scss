@@ -864,6 +864,41 @@ tr.mat-row:focus,
   margin-right: var(--space-1);
 }
 
+/* Labeled menu actions share the compact control height and adapt to phone widths. */
+.qs-labeled-action-menu-trigger {
+  --mat-button-outlined-container-height: var(--qs-control-height);
+  --mat-button-outlined-container-shape: var(--radius-md);
+  --mat-button-outlined-outline-color: var(--mat-sys-outline-variant);
+  --mat-button-outlined-label-text-color: var(--mat-sys-on-surface);
+  --mat-button-outlined-horizontal-padding: var(--space-3);
+  min-width: var(--qs-control-height);
+}
+
+.qs-labeled-action-menu-trigger .mat-icon {
+  margin-inline: 0 var(--space-2);
+}
+
+@media (max-width: 900px) {
+  .qs-labeled-action-menu-label {
+    display: none;
+  }
+
+  .qs-labeled-action-menu-trigger {
+    --mat-button-outlined-horizontal-padding: var(--space-2);
+  }
+
+  .qs-labeled-action-menu-trigger .mat-icon {
+    margin: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .qs-labeled-action-menu-trigger {
+    min-height: var(--qs-tap-min);
+    min-width: var(--qs-tap-min);
+  }
+}
+
 .qs-action-menu-icon-button {
   color: var(--mat-sys-on-surface);
   width: 40px;
