@@ -1050,8 +1050,10 @@
     </ng-template>
 
     <nav mat-tab-nav-bar [tabPanel]="comparisonPanel" [mat-stretch-tabs]="false" aria-label="Comparison sections">
-      <a mat-tab-link routerLink="/tools/compare" [active]="!showSavedComparisonsFirst">New comparison</a>
-      <a mat-tab-link routerLink="/tools/compare/saved" [active]="showSavedComparisonsFirst">Saved comparisons</a>
+      <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare'" [disabled]="isCreating()"
+        [active]="!showSavedComparisonsFirst">New comparison</a>
+      <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare/saved'" [disabled]="isCreating()"
+        [active]="showSavedComparisonsFirst">Saved comparisons</a>
     </nav>
     <mat-tab-nav-panel #comparisonPanel class="comparison-panel">
       @if (showSavedComparisonsFirst) {

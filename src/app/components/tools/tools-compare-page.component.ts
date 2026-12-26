@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, OnInit, signal, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, OnDestroy, OnInit, signal, TemplateRef } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { SelectionModel } from '@angular/cdk/collections';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -83,6 +83,7 @@ import { AppProcessingService } from '../../services/app.processing.service';
 import { BenchmarkReviewService } from '../../services/benchmark-review.service';
 import { AppEventSharingService } from '../../services/app.event-sharing.service';
 import type { DeviceColorPreferenceDialogDevice } from './device-color-preferences-dialog.component';
+import { ComparisonUploadDraftService } from './comparison-upload-draft.service';
 import {
   resolveBenchmarkStreamMeanDeviation,
   resolveBenchmarkStreamMetrics,
@@ -262,7 +263,7 @@ const PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover: none)
   styleUrls: ['./tools-compare-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ToolsComparePageComponent implements OnInit {
+export class ToolsComparePageComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
   private breakpointObserver = inject(BreakpointObserver);
   private route = inject(ActivatedRoute);
@@ -274,6 +275,7 @@ export class ToolsComparePageComponent implements OnInit {
   private analyticsService = inject(AppAnalyticsService);
   private eventService = inject(AppEventService);
   private comparisonService = inject(AppToolsComparisonService);
+  private readonly uploadDraft = inject(ComparisonUploadDraftService);
   private eventColorService = inject(AppEventColorService);
   private deviceColorPreferenceService = inject(AppDeviceColorPreferenceService);
   private benchmarkFlowService = inject(AppBenchmarkFlowService);
@@ -598,10 +600,26 @@ export class ToolsComparePageComponent implements OnInit {
           this.selectedFiles.set([]);
           this.comparisonTitle.set('');
         }
+
+        if (user && authScopeChanged) {
+          const draft = this.uploadDraft.take(user.uid);
+
+          if (draft) {
+            this.selectedFiles.set(draft.files);
+            this.comparisonTitle.set(draft.title);
+          }
+        }
+
         if (user && (authScopeChanged || this.comparisons().length === 0)) {
           void this.loadInitialComparisonPage(user);
         }
       });
+  }
+
+  ngOnDestroy(): void {
+    if (!this.isCreating()) {
+      this.uploadDraft.preserveForNavigation(this.currentUser()?.uid ?? null, this.selectedFiles(), this.comparisonTitle());
+    }
   }
 
   toggleSample(): void {

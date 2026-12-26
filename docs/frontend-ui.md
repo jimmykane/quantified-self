@@ -512,8 +512,10 @@ contact, bug-report, policies and GitHub actions, with the installed version for
 Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
 Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
 after Home, with no Tools menu. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
-The comparison workspace provides New comparison and Saved comparisons links to the existing routes, with the selected
-route first in the content. Both display the existing upload composer and saved list.
+The comparison page provides New comparison and Saved comparisons links to the existing routes, with the selected
+route first in the content. Both display the existing upload composer and saved list. Staged files and the draft title
+stay in memory when switching between the two routes for the same signed-in account. Leaving the comparison page or
+changing accounts discards the draft. The section links are disabled while a comparison is being created.
 
 Use native Material list links and menu triggers, which expose the current page and support keyboard navigation. The
 app shell owns navigation feedback; opening a menu or selecting a non-routing action has its own selection feedback.
