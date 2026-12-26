@@ -13,7 +13,9 @@
   // Size to visible content rather than stretching a short column selection.
   table.mat-mdc-table { width: max-content; min-width: 0; }
 }
-.event-table-column-heading { display: flex; align-items: center; gap: 6px; }
+.event-table-column-heading { display: flex; align-items: center; gap: var(--space-1); }
+.event-table-numeric-column { text-align: end; font-variant-numeric: tabular-nums; }
+.event-table-numeric-column .event-table-column-heading { justify-content: flex-end; flex: 1; }
 .event-table-column-heading app-data-type-icon { display: flex; flex-shrink: 0; color: var(--mat-sys-on-surface); }
 .activity-total-row { background: var(--mat-sys-surface-container); cursor: default; }
 .activity-total-row[hidden] { display: none; }
@@ -46,12 +48,12 @@
 }
 
 .table-toolbar {
-  --qs-table-filter-height: 36px;
-  --qs-table-filter-text-size: 0.8125rem;
+  --qs-table-filter-height: var(--qs-control-height);
+  --qs-table-filter-text-size: var(--qs-text-caption);
   --qs-table-filter-padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
   padding: var(--space-3);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   background: color-mix(in srgb, var(--mat-sys-surface-container-low), transparent 12%);
@@ -61,7 +63,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -93,7 +95,7 @@
   min-width: 0;
   min-height: 0;
   overflow: visible;
-  gap: 10px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 

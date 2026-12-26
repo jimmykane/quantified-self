@@ -504,7 +504,7 @@
     "colours": 0
   },
   "src/app/components/shared/page-header/page-header.component.scss": {
-    "tokens": 4,
+    "tokens": 1,
     "colours": 0
   },
   "src/app/components/shared/peek-panel/peek-panel.component.css": {
@@ -528,7 +528,7 @@
     "colours": 1
   },
   "src/app/components/shared/table-date-filter/table-date-filter.component.scss": {
-    "tokens": 4,
+    "tokens": 3,
     "colours": 0
   },
   "src/app/components/shared/terrain/terrain.component.scss": {
