@@ -72,7 +72,7 @@ it('shows the web mark only during startup and reserves its layout even when the
     await send('Network.setCacheDisabled', { cacheDisabled: true });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 
-    for (const [width, height, dark] of [[360, 804, true], [390, 844, false], [804, 360, false], [1280, 800, true]] as const) {
+    for (const [width, height, dark] of [[360, 804, true], [390, 844, false], [804, 360, false], [700, 240, true], [1280, 800, true]] as const) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, mobile: width < 1000, deviceScaleFactor: 1 });
       await send('Page.navigate', { url: `${url}?web=${width}` });
       await waitFor(() => evaluate(`location.search === '?web=${width}' && document.documentElement.dataset.startupLayoutFixture === 'ready'`), 'fresh web fixture');
@@ -95,7 +95,7 @@ it('shows the web mark only during startup and reserves its layout even when the
       assert.ok(layout.width > 0 && Math.abs(layout.height - layout.width * 0.56) <= 1, 'The trimmed mark reserves its full space');
       assert.match(layout.background, /\/assets\/logos\/app\/logo-mark\.png/);
       assert.ok(Math.abs(layout.center - layout.viewportWidth / 2) <= 1, 'The web mark is centered');
-      assert.ok(layout.top >= 0 && layout.bottom <= layout.viewportHeight, 'The composition fits the viewport');
+      assert.ok(layout.top >= 0 && layout.bottom <= layout.viewportHeight, `The ${width}×${height} composition fits the viewport (bottom ${layout.bottom}px)`);
       assert.ok(layout.markBottom < layout.brandTop && layout.brandBottom < layout.metricsTop, 'Startup content remains separated');
     }
 
@@ -119,6 +119,6 @@ it('shows the web mark only during startup and reserves its layout even when the
     assert.equal(pending.publicVisibility, 'hidden');
     await waitFor(() => evaluate(`!document.getElementById('qs-home-startup') && getComputedStyle(document.querySelector('app-root')).visibility === 'visible'`), 'independent home startup deadline', 4000);
     assert.equal(await evaluate(`getComputedStyle(document.querySelector('.qs-startup-metrics')).display`), 'none');
-    console.log(`${version} verified web startup in four viewports and home recovery with the logo blocked`);
+    console.log(`${version} verified web startup in five viewports and home recovery with the logo blocked`);
   });
 }, 90_000);

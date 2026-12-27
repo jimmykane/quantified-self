@@ -23,8 +23,13 @@
   --qs-startup-mark-size: clamp(72px, 24dvh, 168px);
   --qs-startup-mark-block: calc(var(--qs-startup-mark-size) * 0.56);
   --qs-startup-mark-offset: calc(var(--qs-startup-mark-block) + var(--space-2));
-  --qs-startup-brand-top: max(var(--space-6), calc(50vh - 7rem - var(--qs-startup-mark-offset) / 2));
-  --qs-startup-brand-top: max(var(--space-6), calc(50dvh - 7rem - var(--qs-startup-mark-offset) / 2));
+  --qs-startup-metrics-offset: 6rem;
+  --qs-startup-brand-top: max(var(--space-6), calc(50vh - 4rem - (var(--qs-startup-mark-offset) + var(--qs-startup-metrics-offset)) / 2));
+  --qs-startup-brand-top: max(var(--space-6), calc(50dvh - 4rem - (var(--qs-startup-mark-offset) + var(--qs-startup-metrics-offset)) / 2));
+}
+
+@media (max-height: 320px) {
+  :root { --qs-startup-metrics-offset: 3rem; }
 }
 
 .qs-app-boot-screen--pending,
@@ -161,7 +166,7 @@
   position: fixed;
   z-index: 1201;
   inset-inline: 0;
-  inset-block-start: calc(var(--qs-startup-brand-top) + var(--qs-startup-mark-offset) + 6rem);
+  inset-block-start: calc(var(--qs-startup-brand-top) + var(--qs-startup-mark-offset) + var(--qs-startup-metrics-offset));
   inline-size: min(15rem, calc(100% - 32px));
   margin-inline: auto;
   grid-template-columns: repeat(2, minmax(0, 1fr));
