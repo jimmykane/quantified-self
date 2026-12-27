@@ -19,6 +19,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { FocusTrap, FocusTrapFactory } from '@angular/cdk/a11y';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { DomPortal } from '@angular/cdk/portal';
 import { throttleTime } from 'rxjs/operators';
 import {
   ActivityInterface,
@@ -66,6 +69,7 @@ import { isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
 import { isValidTrackMapPosition } from '../../../services/map/track-map.manager';
 import { getBenchmarkRRLabels } from '../../../helpers/benchmark-rr.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { BrowserCompatibilityService } from '../../../services/browser.compatibility.service';
 
 interface MapTrackOption {
   id: string;
@@ -78,6 +82,7 @@ interface MapTrackOption {
   templateUrl: './event.card.map.component.html',
   styleUrls: ['./event.card.map.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[style.min-height.px]': 'expandedPlaceholderHeight()' },
   standalone: false
 })
 export class EventCardMapComponent extends MapAbstractDirective implements OnChanges, OnInit, OnDestroy, AfterViewInit {
@@ -88,6 +93,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
   private static readonly JUMP_POPUP_HEIGHT_ESTIMATE_PX = 220;
 
   @ViewChild('mapWrapper', { static: true }) private mapWrapper!: ElementRef<HTMLDivElement>;
+  @ViewChild('fullscreenButton', { read: ElementRef }) private fullscreenButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('mapDiv', { static: false }) mapDiv!: ElementRef<HTMLDivElement>;
   @ViewChild('jumpPopupAnchor', { static: false }) jumpPopupAnchor?: ElementRef<HTMLDivElement>;
   @Input() event!: EventInterface;
@@ -161,6 +167,16 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
   protected readonly visibleMapTrackIds = computed(() => new Set(this.visibleMapTracks().map(track => track.id)));
   private mapTracksEvent?: string | EventInterface;
   private readonly haptics = inject(AppHapticsService);
+  private readonly overlay = inject(Overlay);
+  private readonly focusTrapFactory = inject(FocusTrapFactory);
+  protected readonly fullscreen = signal(false);
+  protected readonly fullscreenPending = signal(false);
+  protected readonly fullscreenError = signal('');
+  protected readonly expandedPlaceholderHeight = signal<number | null>(null);
+  private expandedOverlay?: OverlayRef;
+  private expandedFocusTrap?: FocusTrap;
+  private fullscreenResizePending = false;
+  private destroyed = false;
 
   public openedJumpMarkerInfoWindow: DataJumpEvent | undefined;
   public jumpPopupScreenPosition = signal<{ x: number; y: number } | null>(null);
@@ -487,13 +503,142 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     };
   }
 
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange(): void {
+    if (this.destroyed || this.expandedOverlay) return;
+    const wrapper = this.mapWrapper.nativeElement;
+    const fullscreen = wrapper.ownerDocument.fullscreenElement === wrapper;
+
+    if (this.fullscreen() === fullscreen) return;
+    this.fullscreen.set(fullscreen);
+    this.resizeFullscreenMap();
+  }
+
+  protected async toggleFullscreen(): Promise<void> {
+    if (this.fullscreenPending()) return;
+    const wrapper = this.mapWrapper.nativeElement;
+    const document = wrapper.ownerDocument;
+    this.fullscreenPending.set(true);
+    this.fullscreenError.set('');
+
+    try {
+      if (this.expandedOverlay) {
+        this.closeExpandedMap();
+      } else if (document.fullscreenElement === wrapper) {
+        await document.exitFullscreen();
+        this.onFullscreenChange();
+      } else {
+        if (BrowserCompatibilityService.checkFullscreenSupport(wrapper) && document.fullscreenEnabled !== false
+          && wrapper.requestFullscreen) {
+          try {
+            await wrapper.requestFullscreen();
+          } catch (error) {
+            // Some embedded browsers expose the API but reject fullscreen requests.
+            this.logger.warn('[EventCardMap] Native fullscreen unavailable', error);
+          }
+        }
+
+        if (this.destroyed) {
+          if (document.fullscreenElement === wrapper) await document.exitFullscreen();
+
+          return;
+        }
+
+        if (document.fullscreenElement === wrapper) {
+          this.onFullscreenChange();
+        } else {
+          this.openExpandedMap(wrapper);
+        }
+      }
+
+      if (!this.destroyed) this.haptics.selection();
+    } catch (error) {
+      if (!this.destroyed) {
+        this.fullscreenError.set('Fullscreen could not be changed. Please try again.');
+        this.logger.error('[EventCardMap] Unable to change fullscreen', error);
+        this.haptics.error();
+      }
+    } finally {
+      this.fullscreenPending.set(false);
+    }
+  }
+
+  private openExpandedMap(wrapper: HTMLDivElement): void {
+    const embeddedHeight = wrapper.getBoundingClientRect().height;
+
+    const overlayRef = this.overlay.create({
+      positionStrategy: this.overlay.position().global().top('0').left('0'),
+      width: '100%',
+      height: '100%',
+      scrollStrategy: this.overlay.scrollStrategies.block(),
+    });
+
+    this.expandedOverlay = overlayRef;
+
+    try {
+      this.expandedPlaceholderHeight.set(embeddedHeight);
+      // Moving the existing DOM keeps the live map, camera, tracks and menus intact.
+      wrapper.classList.add('map-component-wrapper--expanded');
+      wrapper.setAttribute('role', 'dialog');
+      wrapper.setAttribute('aria-modal', 'true');
+      overlayRef.attach(new DomPortal(wrapper));
+      this.expandedFocusTrap = this.focusTrapFactory.create(wrapper);
+      this.fullscreen.set(true);
+      overlayRef.keydownEvents().subscribe(event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          void this.toggleFullscreen();
+        }
+      });
+      this.resizeFullscreenMap();
+    } catch (error) {
+      this.closeExpandedMap();
+      throw error;
+    }
+  }
+
+  private closeExpandedMap(): void {
+    if (!this.expandedOverlay) return;
+    const wrapper = this.mapWrapper.nativeElement;
+    this.expandedFocusTrap?.destroy();
+    this.expandedFocusTrap = undefined;
+    this.expandedOverlay.dispose();
+    this.expandedOverlay = undefined;
+    wrapper.classList.remove('map-component-wrapper--expanded');
+    wrapper.setAttribute('role', 'region');
+    wrapper.removeAttribute('aria-modal');
+    this.expandedPlaceholderHeight.set(null);
+    this.fullscreen.set(false);
+
+    if (!this.destroyed) this.resizeFullscreenMap();
+  }
+
+  private resizeFullscreenMap(): void {
+    this.fullscreenResizePending = true;
+    requestAnimationFrame(() => {
+      if (this.destroyed) return;
+      this.fullscreenResizePending = false;
+      this.mapInstance()?.resize();
+      this.updateJumpPopupPosition();
+      this.fullscreenButton?.nativeElement.focus({ preventScroll: true });
+    });
+  }
+
   @HostListener('window:resize')
   onResize() {
-    this.fitBoundsToActivities();
+    if (!this.fullscreen() && !this.fullscreenPending() && !this.fullscreenResizePending) this.fitBoundsToActivities();
     this.updateJumpPopupPosition();
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.closeExpandedMap();
+    const wrapper = this.mapWrapper?.nativeElement;
+
+    if (wrapper && wrapper.ownerDocument.fullscreenElement === wrapper) {
+      void wrapper.ownerDocument.exitFullscreen().catch(error => this.logger.warn('[EventCardMap] Fullscreen exit failed', error));
+    }
+
     this.unSubscribeFromAll();
 
     if (this.pendingFitBoundsTimeout) {
@@ -562,7 +707,6 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
         this.zone.run(() => this.openJumpMarkerInfoWindow(jump, latitudeDegrees, longitudeDegrees));
       });
 
-      map.addControl(new mapboxgl.FullscreenControl({ container: this.mapWrapper.nativeElement }), 'bottom-right');
       map.addControl(new mapboxgl.NavigationControl({
         visualizePitch: true,
         showCompass: true,

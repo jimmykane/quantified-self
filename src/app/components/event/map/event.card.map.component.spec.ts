@@ -17,6 +17,8 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 describe('EventCardMapComponent', () => {
@@ -27,7 +29,7 @@ describe('EventCardMapComponent', () => {
   let mockMapStyleService: any;
   let mockSettingsQuery: any;
   let mockActivityCursorService: { cursors: Subject<any[]> };
-  let mockHaptics: { selection: ReturnType<typeof vi.fn> };
+  const mockHaptics = { selection: vi.fn(), error: vi.fn() };
 
   const makeStat = (value: string, unit = '') => ({
     getDisplayValue: () => value,
@@ -54,6 +56,7 @@ describe('EventCardMapComponent', () => {
       on: vi.fn(),
       off: vi.fn(),
       remove: vi.fn(),
+      resize: vi.fn(),
       panTo: vi.fn(),
       getSource: vi.fn().mockReturnValue(null),
       addSource: vi.fn(),
@@ -76,7 +79,6 @@ describe('EventCardMapComponent', () => {
           addTo() { return this; }
           remove() { return this; }
         },
-        FullscreenControl: class { },
         NavigationControl: class { },
         ScaleControl: class { },
         LngLatBounds: class {
@@ -102,10 +104,11 @@ describe('EventCardMapComponent', () => {
     mockActivityCursorService = {
       cursors: new Subject<any[]>(),
     };
-    mockHaptics = { selection: vi.fn() };
+    mockHaptics.selection.mockClear();
+    mockHaptics.error.mockClear();
 
     await TestBed.configureTestingModule({
-      imports: [MatButtonModule, MatIconModule, MatMenuModule, NoopAnimationsModule],
+      imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, MatProgressSpinnerModule, NoopAnimationsModule],
       declarations: [EventCardMapComponent],
       providers: [
         { provide: MapboxLoaderService, useValue: mockMapboxLoader },
@@ -176,6 +179,120 @@ describe('EventCardMapComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  function showMapWithTrack(): HTMLElement {
+    const activities = [makeActivity('a', 'Synthetic recording')];
+    fixture.componentRef.setInput('event', { getID: () => 'fullscreen-event', getActivities: () => activities });
+    fixture.componentRef.setInput('selectedActivities', activities);
+    fixture.detectChanges();
+    mockMap.isStyleLoaded = vi.fn().mockReturnValue(true);
+    emitMapEvent('style.load');
+    fixture.detectChanges();
+
+    return fixture.nativeElement;
+  }
+
+  it('expands the existing map when native fullscreen is unavailable and restores it on Escape', async () => {
+    const host = showMapWithTrack();
+    const map = host.querySelector('.mapbox-map');
+    const wrapper = host.querySelector('.map-component-wrapper');
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="Open map fullscreen"]')!;
+    const parent = wrapper.parentElement;
+    const initializations = mockMapboxLoader.createMap.mock.calls.length;
+    button.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBe(wrapper);
+    expect(wrapper.querySelector('.mapbox-map')).toBe(map);
+    expect(button.getAttribute('aria-label')).toBe('Exit map fullscreen');
+    expect(mockMapboxLoader.createMap).toHaveBeenCalledTimes(initializations);
+    expect(mockMap.remove).not.toHaveBeenCalled();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(mockMap.resize).toHaveBeenCalled();
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    fixture.detectChanges();
+    expect(wrapper.parentElement).toBe(parent);
+    expect(host.querySelector('.mapbox-map')).toBe(map);
+    expect(button.getAttribute('aria-label')).toBe('Open map fullscreen');
+    expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
+    expect(mockHaptics.selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the native fullscreen API when supported and exits the same map', async () => {
+    const host = showMapWithTrack();
+    const wrapper = host.querySelector<HTMLElement>('.map-component-wrapper')!;
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="Open map fullscreen"]')!;
+    const descriptors = new Map<string, PropertyDescriptor | undefined>();
+    let fullscreenElement: Element | null = null;
+
+    const define = (name: string, value: PropertyDescriptor) => {
+      descriptors.set(name, Object.getOwnPropertyDescriptor(document, name));
+      Object.defineProperty(document, name, { configurable: true, ...value });
+    };
+
+    const changeFullscreen = (element: Element | null) => {
+      fullscreenElement = element;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    };
+
+    const request = vi.fn(async () => changeFullscreen(wrapper));
+    const exit = vi.fn(async () => changeFullscreen(null));
+    define('fullscreenEnabled', { value: true });
+    define('fullscreenElement', { get: () => fullscreenElement });
+    define('exitFullscreen', { value: exit });
+    Object.defineProperty(wrapper, 'requestFullscreen', { configurable: true, value: request });
+
+    try {
+      button.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(request).toHaveBeenCalledOnce();
+      expect(document.fullscreenElement).toBe(wrapper);
+      expect(button.getAttribute('aria-label')).toBe('Exit map fullscreen');
+      expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
+      button.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(exit).toHaveBeenCalledOnce();
+      expect(document.fullscreenElement).toBeNull();
+      expect(button.getAttribute('aria-label')).toBe('Open map fullscreen');
+    } finally {
+      for (const [name, descriptor] of descriptors) {
+        if (descriptor) Object.defineProperty(document, name, descriptor);
+        else Reflect.deleteProperty(document, name);
+      }
+    }
+  });
+
+  it('falls back after native fullscreen rejects and disposes the overlay on destruction', async () => {
+    const host = showMapWithTrack();
+    const wrapper = host.querySelector<HTMLElement>('.map-component-wrapper')!;
+    const nativeSupport = Object.getOwnPropertyDescriptor(document, 'fullscreenEnabled');
+    const nativeExit = Object.getOwnPropertyDescriptor(document, 'exitFullscreen');
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: vi.fn() });
+    const request = vi.fn().mockRejectedValue(new Error('WebView denied fullscreen'));
+    Object.defineProperty(wrapper, 'requestFullscreen', { configurable: true, value: request });
+
+    try {
+      host.querySelector<HTMLButtonElement>('[aria-label="Open map fullscreen"]')!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(request).toHaveBeenCalledOnce();
+      expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBe(wrapper);
+      fixture.destroy();
+      expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
+      expect(mockMap.remove).toHaveBeenCalledOnce();
+    } finally {
+      if (nativeSupport) Object.defineProperty(document, 'fullscreenEnabled', nativeSupport);
+      else Reflect.deleteProperty(document, 'fullscreenEnabled');
+
+      if (nativeExit) Object.defineProperty(document, 'exitFullscreen', nativeExit);
+      else Reflect.deleteProperty(document, 'exitFullscreen');
+    }
   });
 
   it('uses the toolbar menu to toggle only mapped tracks and keeps at least one visible', () => {

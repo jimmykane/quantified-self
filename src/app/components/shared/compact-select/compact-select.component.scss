@@ -2,7 +2,12 @@
 
 :host { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .compact-select-label { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
-.compact-select-button { @include filters.text-button; }
+.compact-select-button {
+  @include filters.text-button;
+  border-color: var(--compact-select-border-color, var(--mat-sys-outline));
+  font-size: var(--compact-select-font-size, var(--qs-text-caption));
+  padding-inline: var(--compact-select-padding-inline, var(--space-2));
+}
 .compact-select-button.is-open { background: color-mix(in srgb, var(--mat-sys-primary) 9%, transparent); }
 .compact-select-option { min-height: 44px; }
 .compact-select-option.is-selected { background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent); }

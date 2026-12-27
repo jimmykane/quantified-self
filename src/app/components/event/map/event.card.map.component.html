@@ -1,4 +1,4 @@
-<div #mapWrapper class="map-component-wrapper">
+<div #mapWrapper class="map-component-wrapper" role="region" aria-label="Activity map">
   <app-event-section-header icon="map" title="Map">
     @if (apiLoaded() && mapTracks().length > 1) {
       @let visibleTracks = visibleMapTracks();
@@ -45,7 +45,23 @@
       (is3DChange)="onShow3DChange($event)"
       (mapStyleChange)="onMapStyleChange($event)">
     </app-map-layers-actions>
+    @if (fullscreen() || (apiLoaded() && !noMapData)) {
+      <button #fullscreenButton mat-icon-button type="button" class="qs-action-menu-icon-button map-fullscreen-button"
+        [attr.aria-label]="fullscreen() ? 'Exit map fullscreen' : 'Open map fullscreen'"
+        [matTooltip]="fullscreen() ? 'Exit fullscreen' : 'Fullscreen'" [disabled]="fullscreenPending()"
+        [disabledInteractive]="true" [attr.aria-busy]="fullscreenPending()"
+        (click)="toggleFullscreen()">
+        @if (fullscreenPending()) {
+          <mat-spinner diameter="24" aria-label="Changing fullscreen"></mat-spinner>
+        } @else {
+          <mat-icon>{{ fullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
+        }
+      </button>
+    }
   </app-event-section-header>
+  @if (fullscreenError()) {
+    <p class="map-fullscreen-error" role="status">{{ fullscreenError() }}</p>
+  }
 
   <app-loading-overlay
     [isLoading]="isLoading || !apiLoaded()"
