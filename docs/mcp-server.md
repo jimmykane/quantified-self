@@ -2674,6 +2674,12 @@ use `get_sleep_trend` for trend questions.
 `metrics:read` and `sleep:read`, accepts one explicit IANA timezone, and preserves the same local-day-context versus
 UTC-readiness-boundary distinction as `get_current_readiness`.
 
+The current Readiness formula and Daily Report can interpret a timezone-less completed COROS night using the request's
+IANA timezone for the current provider date, when the stored nominal timestamps, original local session key and receipt
+support that interpretation. A bounded lookahead of 18 hours captures nominally future records; explicit or unresolved
+future evidence is excluded before evaluation. Internal timing evidence is field-masked and never exposed in the response.
+Historical Sleep queries and the registered legacy readiness calculation retain their existing contract.
+
 The report reuses the live readiness loader, Form/ramp source selection, deterministic same-provider/date sleep grouping,
 and shared readiness evaluator rather than chaining public tool calls or defining another score. One projected 60-day
 sleep query supplies both the report and readiness. It reads at most 257 documents to enforce an at-most-256-session

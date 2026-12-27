@@ -495,6 +495,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   });
   private sleepSessions: SleepSession[] = [];
   private readinessSleepSessions: SleepSession[] = [];
+  private nativeReadinessSleepSessions: readonly SleepSession[] | null = null;
   private readinessSleepStatus: 'loading' | 'ready' | 'error' = 'loading';
   private sleepTrendWindow: DashboardSleepTrendWindow | null = null;
   private derivedFormPoints: DashboardFormPoint[] | null = null;
@@ -1294,13 +1295,22 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const onError = () => {
       // Do not carry a previously loaded night forward as if it were still current.
       this.readinessSleepSessions = [];
+      this.nativeReadinessSleepSessions = null;
       this.dailyWorkoutSuggestionSleepKey = 'unavailable';
       this.dailyWorkoutSuggestionSleepRevision++;
       this.readinessSleepStatus = 'error';
       this.updateReadinessSleepRefreshTimer();
       this.tileRebuild.request();
     };
-    this.readinessSleepSubscription = this.watchDashboardSleep(uid, window.startMs, window.endMs, 'Today', onError).subscribe({
+
+    const onNativeSessions = (sessions: readonly SleepSession[]) => {
+      if (this.readinessSleepListenerKey !== listenerKey || this.readinessSleepStatus !== 'loading'
+        || equal(this.nativeReadinessSleepSessions, sessions)) return;
+      this.nativeReadinessSleepSessions = sessions;
+      this.tileRebuild.request();
+    };
+
+    this.readinessSleepSubscription = this.watchDashboardSleep(uid, window.startMs, window.endMs, 'Today', onError, onNativeSessions).subscribe({
       next: (sessions) => {
         const wasReady = this.readinessSleepStatus === 'ready';
         this.readinessSleepStatus = 'ready';
@@ -1319,13 +1329,22 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     });
   }
 
-  private watchDashboardSleep(uid: string, startMs: number, endMs: number, area: 'Today' | 'Tiles', onError: (error: unknown) => void) {
-    const live$ = defer(() => this.sleepService.watchForDashboard(uid, startMs, endMs));
+  private watchDashboardSleep(uid: string, startMs: number, endMs: number, area: 'Today' | 'Tiles', onError: (error: Error) => void,
+    onNativeSessions?: (sessions: readonly SleepSession[]) => void) {
+    const options = area === 'Today' ? { heartRateScope: 'readiness' as const } : undefined;
+
+    const live$ = defer(() => options ? this.sleepService.watchForDashboard(uid, startMs, endMs, { ...options, onNativeSessions })
+      : this.sleepService.watchForDashboard(uid, startMs, endMs));
+
     if (!this.dashboardRefresh || !this.isOwnerDashboard) return live$;
     return watchDashboardRead(this.dashboardRefresh, uid, area, live$,
-      attempt => freshDashboardRead(attempt, ['sleep', uid, startMs, endMs], () =>
-        this.sleepService.watchForDashboard(uid, startMs, endMs, { serverRead: true, confirmFreshness: true })),
-      error => { onError(error); return undefined; }, () => area === 'Today' || this.refreshableTiles()
+      attempt => freshDashboardRead(attempt, ['sleep', uid, startMs, endMs, options?.heartRateScope], () =>
+        this.sleepService.watchForDashboard(uid, startMs, endMs, { ...options, serverRead: true, confirmFreshness: true })),
+      error => {
+        onError(error instanceof Error ? error : new Error('Sleep read failed.'));
+
+        return undefined;
+      }, () => area === 'Today' || this.refreshableTiles()
         .some(tile => tile.type === TileTypes.Chart && isDashboardSleepBackedChartType((tile as TileChartSettingsInterface).chartType)));
   }
 
@@ -1336,6 +1355,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     }
     this.readinessSleepListenerKey = null;
     this.readinessSleepSessions = [];
+    this.nativeReadinessSleepSessions = null;
     this.readinessSleepStatus = 'loading';
     this.dailyWorkoutSuggestionSleepKey = null;
     this.clearReadinessSleepRefreshTimer();
@@ -2243,7 +2263,20 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const needed = dashboardTodayDependencies(this.todaySettings);
     if (uid && ((needed.load && (!this.derivedMetricsHydrated || !this.derivedMetricsUserUID?.startsWith(`${uid}:`)))
       || (needed.sleep && (this.readinessSleepListenerKey !== `${uid}:current-readiness` || this.readinessSleepStatus === 'loading')))) {
-      return createEmptyDashboardTodayReadinessViewModel(true);
+      const pending = createEmptyDashboardTodayReadinessViewModel(true);
+
+      if (!this.nativeReadinessSleepSessions) return pending;
+      const nowMs = Date.now();
+      const context = buildDashboardReadinessSignalsContext({ sleepTrend: buildDashboardSleepTrendContext(this.nativeReadinessSleepSessions), nowMs });
+
+      if (!context?.latestSleepAtMs) return { ...pending, sleepContextText: 'No eligible night' };
+
+      const duration = context.sleepDurationSeconds != null ? formatCanonicalSleepMetricSportsLibValue(SLEEP_SPORTS_LIB_METRIC_FIELDS.Duration,
+        context.sleepDurationSeconds, this.user?.settings?.unitSettings, { compactDuration: true }) : null;
+
+      return { ...pending, sleepText: context.sleepScore === null ? '--' : `${this.formatDashboardTodayMetric(context.sleepScore)}/100`,
+        sleepScore: context.sleepScore, sleepDurationText: duration ? [duration.value, duration.unit].filter(Boolean).join(' ') : null,
+        sleepContextText: buildDashboardTodaySleepStatus(context.latestSleepAtMs, { nowMs, locale: this.locale }).contextText };
     }
     const warningText = needed.sleep && this.readinessSleepStatus === 'error'
       ? 'Sleep could not be loaded. Showing available current signals.'

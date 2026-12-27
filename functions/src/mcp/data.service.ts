@@ -1,3 +1,5 @@
+import { parseCorosSleepTiming } from '../sleep/coros-sleep-time';
+import { COROS_SLEEP_TIME_LOOKAHEAD_MS, resolveCurrentCorosSleepSession } from '../../../shared/coros-sleep-time';
 import { isPrivateWorkout } from '../../../shared/private-workout';
 import type { EventStatAggregationEvent } from '../../../shared/event-stat-aggregation.types';
 import type { DataInterface } from '@sports-alliance/sports-lib/metrics';
@@ -913,6 +915,8 @@ const defaultDependencies: McpDataServiceDependencies = {
       .select(
         new FieldPath('source', 'provider'),
         new FieldPath('source', 'providerUserId'),
+        new FieldPath('source', 'sourceSessionKey'),
+        new FieldPath('source', 'receivedAtMs'),
         'sleepDate',
         'startTimeMs',
         'endTimeMs',
@@ -4868,18 +4872,21 @@ async function loadTodayReadiness(
     timeZone,
     nowTimeMs,
   );
+
+  const sleepQueryEndMs = options.currentFormula ? nowTimeMs + COROS_SLEEP_TIME_LOOKAHEAD_MS : nowTimeMs;
+
   const sleepDocumentsPromise = options.includeDailyReportFields
     ? dependencies.fetchReadinessSleepDocuments(
         input.uid,
         nowTimeMs - (options.currentFormula ? CURRENT_READINESS_LOOKBACK_MS : READINESS_SLEEP_LOOKBACK_MS),
-        nowTimeMs,
+        sleepQueryEndMs,
         MAX_LIVE_READINESS_SLEEP_DOCUMENTS + 1,
         true,
       )
     : dependencies.fetchReadinessSleepDocuments(
         input.uid,
         nowTimeMs - (options.currentFormula ? CURRENT_READINESS_LOOKBACK_MS : READINESS_SLEEP_LOOKBACK_MS),
-        nowTimeMs,
+        sleepQueryEndMs,
         MAX_LIVE_READINESS_SLEEP_DOCUMENTS + 1,
       );
   const [
@@ -4914,7 +4921,19 @@ async function loadTodayReadiness(
     rampRateSnapshot,
     nowTimeMs,
   );
-  const sleepNights = buildTodayReadinessSleepNights(await supplementAuthorizedSleep(dependencies, input, sleepDocuments, options.currentFormula === true));
+
+  const completedDocuments = options.currentFormula ? sleepDocuments.flatMap(doc => {
+    const timing = parseCorosSleepTiming(doc.data);
+    const resolved = timing ? resolveCurrentCorosSleepSession(timing, nowTimeMs, timeZone) : null;
+    const endTimeMs = resolved?.endTimeMs ?? asSafeOperationalTimestampMs(doc.data.endTimeMs);
+
+    if (endTimeMs === null || endTimeMs > nowTimeMs) return [];
+
+    return [resolved ? { ...doc, data: { ...doc.data, startTimeMs: resolved.startTimeMs, endTimeMs } } : doc];
+  }) : sleepDocuments;
+
+  const sleepNights = buildTodayReadinessSleepNights(await supplementAuthorizedSleep(dependencies, input, completedDocuments, options.currentFormula === true));
+
   const evaluation = buildReadinessEvaluation({
     form: load.form,
     rampRate: load.rampRate,

@@ -1,3 +1,4 @@
+import { hasUnresolvedCorosSleepTime, resolveCorosSleepWallClock, resolveCurrentCorosSleepSession } from '../../../shared/coros-sleep-time';
 import { describe, expect, it } from 'vitest';
 import { SLEEP_PROVIDERS, SLEEP_STAGES } from '../../../shared/sleep';
 import {
@@ -221,5 +222,53 @@ describe('sleep provider mappers', () => {
             sleepStartTime: '2025-04-27 22:15:00',
             sleepEndTime: '2025-04-28 06:45:00',
         }, 'coros-open-id', 3000)).toBeNull();
+    });
+});
+
+
+describe('COROS timezone-less sleep', () => {
+    const received = Date.parse('2026-05-17T04:10:00Z');
+    const now = Date.parse('2026-05-17T04:40:00Z');
+    const row = { happenDay: 20260517, sleepStartTime: '2026-05-16 22:30:00', sleepEndTime: '2026-05-17 05:45:00' };
+
+    function session(input = row, receivedAtMs = received) {
+        return mapCorosDailySleep(input, 'account', receivedAtMs)!.session;
+    }
+
+    it('recognizes a completed current night in a supplied local zone without asserting a provider offset', () => {
+        const stored = session();
+        expect(hasUnresolvedCorosSleepTime(stored)).toBe(true);
+        expect(stored.endTimeMs).toBeGreaterThan(now);
+        const projected = resolveCurrentCorosSleepSession(stored, now, 'Africa/Johannesburg');
+        expect(projected).toMatchObject({ startTimeMs: Date.parse('2026-05-16T20:30:00Z'),
+            endTimeMs: Date.parse('2026-05-17T03:45:00Z'), timezoneOffsetSeconds: null,
+            durationSeconds: stored.durationSeconds, sleepDate: '2026-05-17' });
+        expect(stored.endTimeMs).toBe(Date.parse('2026-05-17T05:45:00Z'));
+        expect(resolveCurrentCorosSleepSession(stored, now + 86400000, 'Africa/Johannesburg')).toBe(stored);
+        expect(resolveCurrentCorosSleepSession(stored, now, 'America/New_York')).toBe(stored);
+        expect(resolveCurrentCorosSleepSession(stored, received - 1, 'Africa/Johannesburg')).toBe(stored);
+    });
+
+    it('retains explicit provider offsets and rejects mismatched nominal timestamps', () => {
+        const explicit = mapCorosDailySleep({ ...row, startTimezone: 8, endTimezone: 8 }, 'account', received)!.session;
+        expect(resolveCurrentCorosSleepSession(explicit, now, 'Africa/Johannesburg')).toBe(explicit);
+        expect(hasUnresolvedCorosSleepTime({ ...session(), endTimeMs: now })).toBe(false);
+
+        const legacyExplicit = { ...explicit, timezoneOffsetSeconds: null, source: { ...explicit.source,
+            sourceSessionKey: '20260517:2026-05-16T22:30:00+02:00:2026-05-17T05:45:00+02:00' } };
+
+        expect(hasUnresolvedCorosSleepTime(legacyExplicit)).toBe(false);
+    });
+
+    it('leaves DST overlaps, gaps and changing offsets unresolved', () => {
+        for (const [day, start, end] of [
+            [20261101, '2026-10-31 22:00:00', '2026-11-01 01:30:00'],
+            [20260308, '2026-03-07 22:00:00', '2026-03-08 02:30:00'],
+            [20260308, '2026-03-07 22:00:00', '2026-03-08 06:00:00'],
+        ] as const) {
+            expect(resolveCorosSleepWallClock(session({ happenDay: day, sleepStartTime: start, sleepEndTime: end }), 'America/New_York')).toBeNull();
+        }
+
+        expect(resolveCorosSleepWallClock(session(), 'Invalid/Zone')).toBeNull();
     });
 });

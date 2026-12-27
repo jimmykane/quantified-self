@@ -1,3 +1,4 @@
+import { COROS_SLEEP_TIME_LOOKAHEAD_MS } from '../../../shared/coros-sleep-time';
 import { ActivitySampleCache } from './activity-sample-cache';
 import { supplementNightlyHrvSleepDocuments } from '../sleep/nightly-hrv';
 import { nightlyHealthAccountKey, type NightlyHrvRecord } from '../../../shared/nightly-hrv';
@@ -6433,6 +6434,32 @@ describe('MCP data service', () => {
     }).get_daily_report.safeParse(result).success).toBe(true);
   });
 
+  it('uses a current timezone-less COROS night without admitting explicit future sleep or exposing source keys', async () => {
+    const now = Date.parse('2026-05-17T04:40:00Z');
+    vi.mocked(dependencies.now).mockReturnValue(now);
+    const end = Date.parse('2026-05-17T05:45:00Z');
+
+    const coros = sleepDocument({ source: { provider: SLEEP_PROVIDERS.COROSAPI, providerUserId: 'private-account',
+      sourceSessionKey: '20260517:2026-05-16 22:30:00:2026-05-17 05:45:00', receivedAtMs: Date.parse('2026-05-17T04:10:00Z') },
+      sleepDate: '2026-05-17', startTimeMs: Date.parse('2026-05-16T22:30:00Z'), endTimeMs: end,
+      durationSeconds: 26100, timezoneOffsetSeconds: null, score: null, vitals: { overnightHrvMs: 42, averageHeartRateBpm: 56 } });
+
+    const future = sleepDocument({ source: { provider: SLEEP_PROVIDERS.GarminAPI }, sleepDate: '2026-05-17',
+      startTimeMs: end - 28800000, endTimeMs: end, durationSeconds: 28800, score: { value: 12 }, timezoneOffsetSeconds: 0 });
+
+    const old = sleepDocument({ source: { provider: SLEEP_PROVIDERS.GarminAPI }, sleepDate: '2026-05-16',
+      startTimeMs: end - 86400000 - 28800000, endTimeMs: end - 86400000, durationSeconds: 28800, score: { value: 99 } });
+
+    vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue([{ ...coros, id: 'coros' }, { ...future, id: 'future' }, { ...old, id: 'old' }]);
+    const service = createMcpDataService(dependencies);
+    const current = await service.getCurrentReadiness({ uid: 'user-1', timeZone: 'Africa/Johannesburg' });
+    expect(current.drivers.sleep).toMatchObject({ status: 'available', latestSleepAtMs: Date.parse('2026-05-17T03:45:00Z') });
+    const report = await service.getDailyReport({ uid: 'user-1', timeZone: 'Africa/Johannesburg' });
+    expect(report.sleep.latestSession).toMatchObject({ sleepDate: '2026-05-17', endTimeMs: Date.parse('2026-05-17T03:45:00Z') });
+    expect(JSON.stringify(report)).not.toContain('private-account');
+    expect(JSON.stringify(report)).not.toContain('20260517:');
+  });
+
   it('uses the normalized Suunto offset for live-readiness sleep-date grouping', async () => {
     const endTimeMs = Date.parse('2026-07-26T23:30:00.000Z');
     vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue([{
@@ -6537,7 +6564,7 @@ describe('MCP data service', () => {
     expect(report.readiness).toEqual(current);
     expect(legacy.formulaVersion).toBe(3);
     expect(legacy.drivers.hrv).toMatchObject({ latestMs: 32, baselineMedianMs: 31, baselineNightCount: 14 });
-    expect(dependencies.fetchReadinessSleepDocuments).toHaveBeenNthCalledWith(1, 'user-1', now - 60 * day, now, 257);
+    expect(dependencies.fetchReadinessSleepDocuments).toHaveBeenNthCalledWith(1, 'user-1', now - 60 * day, now + COROS_SLEEP_TIME_LOOKAHEAD_MS, 257);
     expect(dependencies.fetchReadinessSleepDocuments).toHaveBeenLastCalledWith('user-1', now - 30 * day, now, 257);
     const payload = buildTrainingReadinessMetricPayload([], 0, documents.map(doc => ({ id: doc.id, data: () => doc.data })) as never, now).payload;
     vi.mocked(dependencies.fetchDerivedSnapshot).mockResolvedValue({ status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, payload });
@@ -6810,7 +6837,7 @@ describe('MCP data service', () => {
     expect(dependencies.fetchReadinessSleepDocuments).toHaveBeenCalledWith(
       'user-1',
       nowTimeMs - 60 * 24 * 60 * 60 * 1000,
-      nowTimeMs,
+      nowTimeMs + COROS_SLEEP_TIME_LOOKAHEAD_MS,
       257,
       true,
     );
