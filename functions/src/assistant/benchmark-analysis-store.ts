@@ -4,7 +4,7 @@ import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import {
-  BENCHMARK_ANALYSIS_LEASE_MS, BENCHMARK_ANALYSIS_MAX_BYTES, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
+  BENCHMARK_ANALYSIS_LEASE_MS, BENCHMARK_ANALYSIS_MAX_BYTES, BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
 } from '../../../shared/benchmark-analysis';
 import { isBenchmarkAnalysisEvent } from '../../../shared/event-classification';
 import { DataDistance, DataGNSSDistance, DataRRRMSSD } from '@sports-alliance/sports-lib/metrics';
@@ -113,7 +113,8 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
           throw new HttpsError('aborted', 'Analysis is still generating. Retry the same request shortly.');
         }
 
-        throw new HttpsError('failed-precondition', 'This request cannot be replayed. Generate again for a new analysis.');
+        throw new HttpsError('failed-precondition', 'This request cannot be replayed. Generate again for a new analysis.',
+          { reason: BENCHMARK_TERMINAL_RECEIPT_REASON });
       }
 
       if (state.pending && state.pending.sourceRevision === request.sourceRevision && now - state.pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS) throw new HttpsError('aborted', 'Another analysis is generating.');

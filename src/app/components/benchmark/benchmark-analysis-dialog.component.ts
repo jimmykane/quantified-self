@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppThemes, ChartCursorBehaviours, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import type { AppEventInterface } from '@shared/app-event.interface';
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
-import { BENCHMARK_TOTAL_METRICS, type BenchmarkAnalysisRequest, type BenchmarkFindingKind, type BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
+import { BENCHMARK_TOTAL_METRICS, benchmarkTerminalReceiptErrorSchema, type BenchmarkAnalysisRequest, type BenchmarkFindingKind, type BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 import type { BenchmarkRecording } from '@shared/benchmark-group-evidence';
 import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 import { MaterialModule } from '../../modules/material.module';
@@ -249,7 +249,14 @@ export class BenchmarkAnalysisDialogComponent {
       this.request = null; this.preparedRecordings = null; this.tab.set(0); this.haptics.success();
     } catch (error) {
       if (this.current) {
-        this.error.set(error instanceof Error ? error.message : 'Analysis could not finish.');
+        if (benchmarkTerminalReceiptErrorSchema.safeParse(error).success) {
+          this.request = null;
+          this.preparedRecordings = null;
+          this.error.set('The previous analysis could not be recovered.');
+        } else {
+          this.error.set(error instanceof Error ? error.message : 'Analysis could not finish.');
+        }
+
         this.haptics.error();
       }
     } finally {
@@ -289,6 +296,11 @@ export class BenchmarkAnalysisDialogComponent {
     }
 
     if (value === 1 || value === 2) void this.ensureChart();
+  }
+  viewAllFindings(): void {
+    const first = this.findings()[0];
+
+    if (first) this.selectFinding(first, true);
   }
   selectFinding(item: BenchmarkFindingDisplay, navigate = false): void {
     this.activeId.set(item.finding.id); this.metricType.set(item.finding.type);

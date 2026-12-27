@@ -79,7 +79,7 @@ The existing numerical ordered-pair reports are still independent of this group 
 relative consistency; accuracy requires independent ground truth. The screen uses the existing chart panel on the same
 clock, with links to related findings and a copyable report. The analysis shows separate loading states for the saved result,
 measurement preparation, model generation and synchronized recordings. A failed generation can check the same request
-using its existing receipt without requesting a new analysis.
+using its existing receipt without requesting a new analysis. A terminal receipt allows an explicit new one-credit generation.
 
 `generateBenchmarkAnalysis` is an authenticated App Check callable using `assistantGenkit`, the existing privacy/legal
 checks and Assistant quota reservation, finalization and release. It sends a bounded, coordinate-free numeric projection

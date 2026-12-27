@@ -19,6 +19,13 @@ export const BENCHMARK_ANALYSIS_MAX_REQUEST_BYTES = 192 * 1024;
 export const BENCHMARK_MODEL_EVIDENCE_MAX_BYTES = 24 * 1024;
 export const BENCHMARK_ANALYSIS_MAX_FINDINGS = 40;
 export const BENCHMARK_ANALYSIS_LEASE_MS = 4 * 60_000;
+export const BENCHMARK_TERMINAL_RECEIPT_REASON = 'benchmark_receipt_terminal';
+
+export const benchmarkTerminalReceiptErrorSchema = z.object({
+  code: z.enum(['failed-precondition', 'functions/failed-precondition']),
+  details: z.object({ reason: z.literal(BENCHMARK_TERMINAL_RECEIPT_REASON) }),
+});
+
 export const BENCHMARK_ALIGNMENT_STATES = ['anchor', 'disabled', 'aligned', 'recorded', 'unavailable'] as const;
 
 export type BenchmarkAlignment = typeof BENCHMARK_ALIGNMENT_STATES[number];

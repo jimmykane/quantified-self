@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { Firestore } from 'firebase-admin/firestore';
 import { randomUUID } from 'node:crypto';
 import { analyzeBenchmarkGroup } from '../../../shared/benchmark-group-evidence';
-import { validateBenchmarkRequest, type BenchmarkAnalysisRequest } from '../../../shared/benchmark-analysis';
+import { BENCHMARK_TERMINAL_RECEIPT_REASON, validateBenchmarkRequest, type BenchmarkAnalysisRequest } from '../../../shared/benchmark-analysis';
 import fixtures from '../../../tools/model-eval/benchmark.cjs';
 import { createBenchmarkAnalysisStore } from './benchmark-analysis-store';
 import { runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
@@ -52,6 +52,14 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       expect(await runGenerateBenchmarkAnalysis(input, auth, deps)).toEqual(first);
       expect(quota.finalize).toHaveBeenCalledOnce();
       expect((await metadata.get()).get('result.requestId')).toBe(input.requestId);
+      const failedRequest = { ...input, requestId: randomUUID() };
+      const failed = await store.begin(uid, failedRequest);
+
+      if (!('token' in failed)) throw new Error('Expected a new receipt.');
+      await store.finish(uid, failedRequest, failed.token, null);
+      await expect(store.begin(uid, failedRequest)).rejects.toMatchObject({
+        code: 'failed-precondition', details: { reason: BENCHMARK_TERMINAL_RECEIPT_REASON },
+      });
       const second = { ...input, requestId: randomUUID() };
       generation.reached = false;
       const secondGate = new Promise<void>(resolve => { generation.release = resolve; });

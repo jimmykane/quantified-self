@@ -85,6 +85,8 @@ h3 { font: var(--mat-sys-title-medium); margin-block: var(--space-2); overflow-w
   .analysis-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .analysis-controls mat-form-field, .analysis-controls mat-checkbox { grid-column: 1 / -1; }
   .generation-line { flex-direction: column; align-items: stretch; }
+  .inline-status { align-items: flex-start; }
+  .inline-status > button { flex: 0 0 100%; }
   .findings-layout { grid-template-columns: minmax(0, 1fr); }
   .findings-library { border-inline-end: 0; padding-inline-end: 0; border-bottom: 1px solid var(--mat-sys-outline-variant); padding-block-end: var(--space-2); }
   .library-scroll { max-height: 180px; }

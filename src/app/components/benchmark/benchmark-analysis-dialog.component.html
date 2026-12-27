@@ -53,9 +53,11 @@
             @else { <span class="secondary">Credit balance unavailable. <button mat-button [disabled]="generating()" (click)="load()">Reload</button></span> }
             <p class="secondary">Gemini receives comparison measurements and relative intervals without raw files or GPS coordinates.</p>
           </div>
-          <button mat-flat-button class="qs-mat-primary" [disabled]="!canGenerate()" (click)="generate()">
-            <mat-icon>auto_awesome</mat-icon>{{ result() ? 'Regenerate · 1 credit' : 'Generate AI analysis · 1 credit' }}
-          </button>
+          @if (!error() || canRetry) {
+            <button mat-flat-button class="qs-mat-primary" [disabled]="!canGenerate()" (click)="generate()">
+              <mat-icon>auto_awesome</mat-icon>{{ result() ? 'Regenerate · 1 credit' : 'Generate AI analysis · 1 credit' }}
+            </button>
+          }
         </div>
       </app-compact-row>
     }
@@ -66,7 +68,7 @@
       <div class="inline-status qs-overlay-section" role="alert">
         <mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ error() }}</span>
         @if (canRetry) { <button mat-button [disabled]="generating()" (click)="generate(true)">Check same request</button> }
-        @else { <button mat-button [disabled]="!canGenerate()" (click)="generate()">Try again</button> }
+        @else { <button mat-button [disabled]="!canGenerate()" (click)="generate()">Generate again · 1 credit</button> }
       </div>
     }
     @if (pendingSource()) {
@@ -87,7 +89,7 @@
                   <ng-container [ngTemplateOutlet]="findingLink" [ngTemplateOutletContext]="{ item, description: item.interpretation }" />
                 } @empty { <p class="secondary">No findings are available.</p> }
               </div>
-              @if (findings().length > 5) { <button mat-button class="all-findings" (click)="selectTab(1)">View all {{ findings().length }} findings<mat-icon iconPositionEnd>arrow_forward</mat-icon></button> }
+              @if (findings().length > 5) { <button mat-button class="all-findings" (click)="viewAllFindings()">View all {{ findings().length }} findings<mat-icon iconPositionEnd>arrow_forward</mat-icon></button> }
             </app-compact-row>
           </div>
         </mat-tab>

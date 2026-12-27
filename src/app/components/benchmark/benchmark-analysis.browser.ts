@@ -31,7 +31,7 @@ import { LoggerService } from '../../services/logger.service';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
 import { analyzeBenchmarkGroup } from '@shared/benchmark-group-evidence';
-import { benchmarkInterpretationSchema, type BenchmarkAnalysisRequest } from '@shared/benchmark-analysis';
+import { BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkInterpretationSchema, type BenchmarkAnalysisRequest } from '@shared/benchmark-analysis';
 import { getBenchmarkPairKey, type AppEventInterface, type BenchmarkResult } from '@shared/app-event.interface';
 import type { BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 
@@ -69,19 +69,29 @@ event.getActivities().forEach((activity, i) => {
 
 const user = { uid: 'synthetic-owner', settings: { unitSettings: getDefaultUserUnitSettings() } } as User;
 let generated = 0;
+let modelGenerations = 0;
+const terminalReceipts = new Set<string>();
 let saved: BenchmarkSavedAnalysis | null = null;
 const savedStatus$ = new BehaviorSubject(false);
 
-async function waitForFixture(stage: string): Promise<void> {
+type FixtureOutcome = 'ok' | 'error' | 'lost-response' | 'terminal';
+
+async function waitForFixture(stage: string): Promise<FixtureOutcome> {
   document.body.dataset['analysisStage'] = stage;
 
-  const failed = await new Promise<boolean>(resolve => {
-    document.addEventListener('benchmark-fixture-continue', event => resolve(event instanceof CustomEvent && event.detail === true), { once: true });
+  const outcome = await new Promise<FixtureOutcome>(resolve => {
+    document.addEventListener('benchmark-fixture-continue', event => {
+      const detail = event instanceof CustomEvent ? event.detail : null;
+
+      resolve(detail === 'error' || detail === 'lost-response' || detail === 'terminal' ? detail : 'ok');
+    }, { once: true });
   });
 
   delete document.body.dataset['analysisStage'];
 
-  if (failed) throw new Error('Temporary comparison failure.');
+  if (outcome === 'error') throw new Error('Temporary comparison failure.');
+
+  return outcome;
 }
 
 const service = {
@@ -110,7 +120,24 @@ const service = {
     generated++;
     document.body.dataset['generations'] = String(generated);
     document.body.dataset['benchmarkRequestId'] = request.requestId;
-    await waitForFixture('generate');
+    const outcome = await waitForFixture('generate');
+
+    if (saved?.requestId === request.requestId) return saved;
+
+    if (terminalReceipts.has(request.requestId)) {
+      throw Object.assign(new Error('This request cannot be replayed. Generate again for a new analysis.'), {
+        code: 'functions/failed-precondition', details: { reason: BENCHMARK_TERMINAL_RECEIPT_REASON },
+      });
+    }
+
+    modelGenerations++;
+    document.body.dataset['modelGenerations'] = String(modelGenerations);
+
+    if (outcome === 'terminal') {
+      terminalReceipts.add(request.requestId);
+      throw Object.assign(new Error('AI analysis could not finish.'), { code: 'functions/unavailable' });
+    }
+
     const window = request.evidence.findings.find(item => item.type === 'GNSS separation' && item.fact === 'window');
     const ordered = window ? [window, ...request.evidence.findings.filter(item => item !== window)] : request.evidence.findings;
 
@@ -122,6 +149,11 @@ const service = {
         findings: ordered.map(item => ({ id: item.id, interpretation: 'Inspect the measured differences and relevant coverage.' })),
       }) };
     savedStatus$.next(true);
+    document.body.dataset['savedRequestId'] = saved.requestId;
+
+    if (outcome === 'lost-response') {
+      throw Object.assign(new Error('The saved analysis response was lost.'), { code: 'functions/unavailable' });
+    }
 
     return saved;
   },
@@ -156,7 +188,7 @@ bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(
   { provide: AppDeviceColorPreferenceService, useValue: { deviceColorByName: signal({}) } },
   { provide: AppEventColorService, useValue: { getActivityColor: (_activities: unknown[], activity: { getID(): string }) => colors[Number(activity.getID().split('-')[1]) - 1], getColorForActivityTypeByActivityTypeGroup: () => colors[0], getDifferenceColor: () => colors[0] } },
   { provide: BenchmarkAnalysisService, useValue: service },
-  { provide: AssistantQuotaService, useValue: { loadQuotaStatus: async () => ({ remainingCount: 20 - generated }) } },
+  { provide: AssistantQuotaService, useValue: { loadQuotaStatus: async () => ({ remainingCount: 20 - modelGenerations }) } },
   { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
   { provide: AppHapticsService, useValue: { selection() {}, success() {}, error() {} } },
 
