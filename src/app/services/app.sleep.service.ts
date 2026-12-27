@@ -14,8 +14,8 @@ import {
   startAfter,
 } from 'app/firebase/firestore';
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
-import { Observable, of, from, combineLatest, defer, throwError, distinctUntilChanged, finalize, shareReplay } from 'rxjs';
-import { map, switchMap, catchError, mergeMap, toArray, tap } from 'rxjs/operators';
+import { Observable, EMPTY, of, from, combineLatest, defer, throwError, distinctUntilChanged, finalize, shareReplay } from 'rxjs';
+import { map, switchMap, catchError, concatMap, mergeMap, toArray, tap } from 'rxjs/operators';
 import { enrichSleepWithNightlyHrv, nightlyHrvDateRange } from '@shared/nightly-hrv';
 import { HrvHistoryService } from './hrv-history.service';
 import {
@@ -120,12 +120,18 @@ export class AppSleepService {
 
       // Small live windows retain direct sample updates. Larger reads refresh on committed Garmin Health syncs,
       // and use finite pages so the concurrency limit does not strand later windows behind long-lived listeners.
+      let latestRefresh = 0;
+
       const ranges$ = options?.serverRead ? load$() : queries.length <= 4
         ? combineLatest(queries.map(query => this.health.watchRange(uid, query)))
         : this.health.watchSyncStates(uid).pipe(
           map(states => states.find(state => state.provider === SLEEP_PROVIDERS.GarminAPI)),
           map(state => JSON.stringify([state?.lastSyncedAtMs, state?.lastObservedAtMs, state?.status])),
-          distinctUntilChanged(), catchError(() => of(null)), switchMap(() => load$().pipe(catchError(() => of([])))),
+          distinctUntilChanged(), catchError(() => of(null)),
+          // Server promises keep running after unsubscription. Finish the active batch and coalesce
+          // any intervening sync states into a single refresh with the latest state.
+          map(() => ++latestRefresh),
+          concatMap(refresh => refresh === latestRefresh ? load$().pipe(catchError(() => of([]))) : EMPTY),
         );
 
       const shared$ = ranges$.pipe(finalize(() => this.heartRateRequests.delete(key)), shareReplay({ bufferSize: 1, refCount: true }));

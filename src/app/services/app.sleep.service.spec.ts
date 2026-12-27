@@ -1,6 +1,6 @@
 import { BrowserCompatibilityService } from './browser.compatibility.service';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of, BehaviorSubject, Subject, throwError } from 'rxjs';
+import { firstValueFrom, from, of, BehaviorSubject, Subject, throwError } from 'rxjs';
 import { nightlyHealthAccountKey } from '@shared/nightly-hrv';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -125,14 +125,14 @@ describe('AppSleepService', () => {
     const states = new BehaviorSubject<HealthSyncState[]>([{ provider: 'GarminAPI', lastSyncedAtMs: 1, updatedAtMs: 1, status: 'ready' }]);
     vi.mocked(health.watchSyncStates).mockReturnValue(states);
     const empty = projectHealthRange([], [], { startDate: '2026-05-16', endDate: '2026-05-17', includeSamples: true });
-    const replies: Subject<typeof empty>[] = [];
-    vi.mocked(health.watchRange).mockImplementation(() => {
-      const reply = new Subject<typeof empty>();
-
-      replies.push(reply);
-
-      return reply;
-    });
+    const replies: Array<() => void> = [];
+    let inFlight = 0;
+    let peakInFlight = 0;
+    vi.mocked(health.watchRange).mockImplementation(() => from(new Promise<typeof empty>(resolve => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      replies.push(() => { inFlight--; resolve(empty); });
+    })));
     vi.mocked(collectionData).mockReturnValue(of(nights));
     const values: unknown[] = [];
 
@@ -142,30 +142,36 @@ describe('AppSleepService', () => {
     try {
       await vi.waitFor(() => expect(replies).toHaveLength(4));
       expect(health.watchSyncStates).toHaveBeenCalledOnce();
+      expect(health.watchRange).toHaveBeenCalledWith('user-1', expect.anything(), { serverRead: true, confirmFreshness: undefined });
 
-      for (let index = 0; index < replies.length; index++) {
-        expect(replies.filter(reply => reply.observed).length).toBeLessThanOrEqual(4);
-        replies[index].next(empty); replies[index].complete();
+      // Server reads cannot be cancelled by unsubscribing. Coalesce newer sync states while they settle.
+      states.next([{ provider: 'GarminAPI', lastSyncedAtMs: 2, updatedAtMs: 2, status: 'ready' }]);
+      states.next([{ provider: 'GarminAPI', lastSyncedAtMs: 3, updatedAtMs: 3, status: 'ready' }]);
+      expect(replies).toHaveLength(4);
+
+      for (let index = 0; index < 18; index++) {
+        await vi.waitFor(() => expect(replies.length).toBeGreaterThan(index));
+        expect(replies.length).toBeLessThanOrEqual(18);
+        replies[index]();
       }
 
       await vi.waitFor(() => expect(values).toEqual([60, 60]));
-      expect(replies).toHaveLength(18);
-      expect(health.watchRange).toHaveBeenCalledWith('user-1', expect.anything(), { serverRead: true, confirmFreshness: undefined });
-      states.next([{ provider: 'GarminAPI', lastSyncedAtMs: 2, updatedAtMs: 2, status: 'ready' }]);
       await vi.waitFor(() => expect(replies).toHaveLength(22));
 
-      for (let index = 18; index < replies.length; index++) {
-        expect(replies.filter(reply => reply.observed).length).toBeLessThanOrEqual(4);
-        replies[index].next(empty); replies[index].complete();
+      for (let index = 18; index < 36; index++) {
+        await vi.waitFor(() => expect(replies.length).toBeGreaterThan(index));
+        replies[index]();
       }
 
       await vi.waitFor(() => expect(values).toEqual([60, 60, 60, 60]));
+      expect(replies).toHaveLength(36);
+      expect(peakInFlight).toBe(4);
+      expect(inFlight).toBe(0);
     } finally {
       subscriptions.forEach(sub => sub.unsubscribe()); dateNow.mockRestore();
     }
 
     expect(states.observed).toBe(false);
-    expect(replies.every(reply => !reply.observed)).toBe(true);
   });
 
   it('updates calculated overnight HR when stored Garmin samples arrive, and clears it if coverage disappears', async () => {
