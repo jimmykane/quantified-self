@@ -2,6 +2,7 @@
 
 :host { display: block; }
 mat-tab-nav-panel { display: block; padding-block: var(--space-3); min-width: 0; }
+mat-tab-nav-panel[hidden] { display: none; }
 .workspace-loading {
   display: flex;
   align-items: center;

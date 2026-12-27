@@ -5,18 +5,23 @@
     </a>
     @if (analysisView()) { <span pageHeaderTitleActions class="benchmark-beta-label">Beta</span> }
   </app-page-header>
-  @if (ready(); as comparison) {
+  @if (ready()) {
     <nav mat-tab-nav-bar [tabPanel]="reportsPanel" aria-label="Comparison reports" [hidden]="!canBenchmark() && !results().length && !canAnalyse()">
         <a mat-tab-link [routerLink]="reportLink()" [queryParams]="pairQuery()" [active]="!analysisView()" (click)="navigateFeedback(false)">Benchmark</a>
         @if (canAnalyse()) {
           <a mat-tab-link [routerLink]="analysisLink()" [queryParams]="pairQuery()" [active]="analysisView()" (click)="navigateFeedback(true)">AI analysis @if (!analysisView()) { <span class="benchmark-beta-label">Beta</span> }</a>
         }
     </nav>
-    <mat-tab-nav-panel #reportsPanel>
+  }
+  <mat-tab-nav-panel #reportsPanel [hidden]="!ready()">
+    @if (analysisContext(); as comparison) {
+      <div [hidden]="!analysisView() || !canAnalyse()">
+        <app-benchmark-analysis [data]="comparison" />
+      </div>
+    }
+    @if (ready()) {
       @if (analysisView()) {
-        @if (canAnalyse()) {
-          <app-benchmark-analysis [data]="comparison" />
-        } @else {
+        @if (!canAnalyse()) {
           <app-detail-load-status heading="AI analysis unavailable" message="Choose a comparison of at least two recordings of the same session." icon="analytics" [compact]="true" />
         }
       } @else if (canBenchmark() || results().length) {
@@ -37,12 +42,13 @@
       } @else {
         <app-detail-load-status heading="Benchmark unavailable" message="At least two recordings are needed for a benchmark." icon="analytics" [compact]="true" />
       }
-    </mat-tab-nav-panel>
-  } @else if (state().kind === 'loading') {
+    }
+  </mat-tab-nav-panel>
+  @if (state().kind === 'loading') {
     <div class="workspace-loading" role="status"><mat-spinner diameter="24" aria-hidden="true" />Loading comparison…</div>
   } @else if (state().kind === 'error') {
     <app-detail-load-status heading="Comparison unavailable" message="Could not load the saved comparison." [failed]="true" [compact]="true" (retry)="retry()" />
-  } @else {
+  } @else if (!ready()) {
     <app-detail-load-status heading="Comparison unavailable" message="Open a comparison from your own account." icon="analytics" [compact]="true" />
   }
 </main>

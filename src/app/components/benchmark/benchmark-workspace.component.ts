@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -22,8 +22,9 @@ import { PageHeaderComponent } from '../shared/page-header/page-header.component
 import { BenchmarkAnalysisComponent } from './benchmark-analysis.component';
 import type { BenchmarkReportData } from './benchmark-bottom-sheet.component';
 
-type WorkspaceState = { kind: 'loading' | 'unavailable' | 'error' }
-  | { kind: 'ready'; user: User; event: AppEventInterface };
+type ReadyComparison = { kind: 'ready'; user: User; event: AppEventInterface };
+
+type WorkspaceState = { kind: 'loading' | 'unavailable' | 'error' } | ReadyComparison;
 
 const LOADING: WorkspaceState = { kind: 'loading' };
 
@@ -99,6 +100,21 @@ export class BenchmarkWorkspaceComponent {
     const event = this.ready()?.event;
 
     return !!event && isBenchmarkAnalysisEvent(event);
+  });
+  readonly analysisContext = linkedSignal<{
+    ownerID: string; eventID: string; allowed: boolean; comparison: ReadyComparison | null; open: boolean;
+  }, ReadyComparison | null>({
+    source: () => ({ ...this.location(), allowed: this.viewer().uid === this.location().ownerID,
+      comparison: this.canAnalyse() ? this.ready() : null, open: this.analysisView() }),
+    computation: (source, previous) => {
+      if (!source.allowed) return null;
+
+      const retained = previous?.source.ownerID === source.ownerID && previous.source.eventID === source.eventID
+        ? previous.value : null;
+
+      // Keep the paid request and its recovery state alive across tabs and pair-report refreshes.
+      return source.open || retained ? source.comparison ?? retained : null;
+    },
   });
   readonly results = computed(() => {
     const event = this.ready()?.event;
