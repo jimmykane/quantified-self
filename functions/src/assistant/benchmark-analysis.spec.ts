@@ -1,0 +1,127 @@
+import { describe, expect, it, vi } from 'vitest';
+import { benchmarkInterpretationSchema, benchmarkRequestSchema, validateBenchmarkRequest, validateBenchmarkInterpretation,
+  type BenchmarkAnalysisRequest, type BenchmarkInterpretation } from '../../../shared/benchmark-analysis';
+import { analyzeBenchmarkGroup, benchmarkChartSamples } from '../../../shared/benchmark-group-evidence';
+import fixtures from '../../../tools/model-eval/benchmark.cjs';
+import evaluator from '../../../tools/model-eval/evaluate.cjs';
+import { benchmarkModelProjection, type BenchmarkModelUsage } from './benchmark-analysis-model';
+import { runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
+import { HttpsError } from 'firebase-functions/v2/https';
+
+const api = { analyzeBenchmarkGroup, validateBenchmarkRequest, validateBenchmarkInterpretation, benchmarkModelProjection };
+const cases = fixtures.benchmarkCases;
+const request = () => benchmarkRequestSchema.parse(fixtures.benchmarkRequest(cases[1], api));
+
+const interpretationFor = (input: BenchmarkAnalysisRequest): BenchmarkInterpretation => benchmarkInterpretationSchema.parse({
+  summary: 'Measured agreement varies across the devices.',
+  metrics: input.evidence.metrics.map(metric => ({ type: metric.type, evidenceIds: [input.evidence.findings.find(item => item.type === metric.type)!.id], interpretation: 'Compare the measured values and coverage.' })),
+  findings: input.evidence.findings.map(item => ({ id: item.id, interpretation: 'Inspect the measured evidence.' })),
+});
+
+function deps() {
+  return {
+    store: { begin: vi.fn().mockResolvedValue({ token: 'lease', eventCreatedAt: 123, fingerprint: 'a'.repeat(64) }), assertActive: vi.fn().mockResolvedValue(undefined), finish: vi.fn().mockResolvedValue(undefined) },
+    legal: vi.fn().mockResolvedValue(undefined), now: () => 1_800_000_000_000,
+    reserve: vi.fn().mockResolvedValue({ reservationID: 'reservation' }), finalize: vi.fn().mockResolvedValue(undefined), release: vi.fn().mockResolvedValue(undefined),
+    generate: vi.fn(async (input: BenchmarkAnalysisRequest, _projection: string, usage?: (value: BenchmarkModelUsage) => void) => {
+      usage?.({ available: true, inputTokens: 100, outputTokens: 60, thoughtsTokens: 20 });
+
+      return interpretationFor(input);
+    }),
+  };
+}
+
+const auth = { auth: { uid: 'synthetic-owner' }, app: { appId: 'synthetic-app-check' } };
+
+describe('group benchmark evidence', () => {
+  it.each(cases)('builds bounded evidence and exercises the production validator for $id', async testCase => {
+    const input = fixtures.benchmarkRequest(testCase, api);
+    expect(benchmarkRequestSchema.safeParse(input).success).toBe(true);
+    expect(input.activityIds).toHaveLength(testCase.devices);
+    expect(Buffer.byteLength(benchmarkModelProjection(input))).toBeLessThanOrEqual(24 * 1024);
+
+    const row = await evaluator.runCase(testCase, { ...api,
+      generateBenchmarkInterpretation: async (req: BenchmarkAnalysisRequest) => interpretationFor(req),
+    });
+
+    expect(row.verdict).toBe('pass');
+  });
+  it('uses all six pairs on the common clock and focuses the same GNSS interval in the chart', () => {
+    const input = request(), gps = input.evidence.metrics.find(metric => metric.type === 'GNSS separation')!;
+    expect(gps.pairs).toHaveLength(6);
+    const finding = input.evidence.findings.find(item => item.type === 'GNSS separation' && item.fact === 'window')!;
+    expect(finding.devices).toContain(2);
+    expect(finding.from).toBe(240);
+    const chart = benchmarkChartSamples(fixtures.recordingsFor(cases[1]), input.evidence, 'GNSS separation', finding.from!, finding.to!);
+    expect(chart.every(series => series.points[0].x === finding.from)).toBe(true);
+    expect(chart.some(series => series.points.some(point => (point.y ?? 0) > 400))).toBe(true);
+    expect(gps.counts[2]).toBeLessThan(input.evidence.expectedSamples);
+  });
+  it('represents all 45 pairs for ten recordings and excludes missing HR samples', () => {
+    const input = fixtures.benchmarkRequest(cases[4], api);
+    const altitude = input.evidence.metrics.find(metric => metric.type === 'Altitude')!;
+    const hr = input.evidence.metrics.find(metric => metric.type === 'Heart Rate')!;
+    expect(altitude.pairs).toHaveLength(45);
+    expect(hr.counts[0]).toBe(input.evidence.expectedSamples);
+    expect(hr.counts[9]).toBeLessThan(hr.counts[0]);
+  });
+  it('keeps constant correlation unavailable and prevents analysis of nonoverlapping recordings', () => {
+    const recordings = fixtures.recordingsFor(cases[5]);
+    const evidence = analyzeBenchmarkGroup(recordings, null, true);
+    expect(evidence.offsets).toEqual([0, 0, 0, 0]);
+    expect(evidence.metrics.find(metric => metric.type === 'Altitude')?.pairs.every(pair => pair.correlation === null)).toBe(true);
+    expect(() => analyzeBenchmarkGroup([recordings[0], { ...recordings[1], startMs: recordings[0].endMs + 5000 }], null, false)).toThrow('overlap');
+  });
+  it('omits private IDs and absolute start from the model projection and rejects incorrect references', () => {
+    const input = request(), projection = benchmarkModelProjection(input);
+    expect(projection).not.toContain(input.eventId);
+    expect(projection).not.toContain(String(input.evidence.startMs));
+    expect(projection).not.toContain(input.activityIds[0]);
+    const invalid = interpretationFor(input);
+    invalid.findings[0].id = 'F99';
+    expect(() => validateBenchmarkInterpretation(invalid, input.evidence)).toThrow('evidence references');
+    expect(() => validateBenchmarkRequest({ ...input, activityIds: ['duplicate', 'duplicate'] })).toThrow();
+  });
+});
+
+describe('private benchmark generation and shared allowance', () => {
+  it('charges once before model generation and saves measured evidence', async () => {
+    const input = request(), dependencies = deps();
+    const result = await runGenerateBenchmarkAnalysis(input, auth, dependencies);
+    expect(dependencies.reserve).toHaveBeenCalledOnce();
+    expect(dependencies.finalize).toHaveBeenCalledBefore(dependencies.generate);
+    expect(dependencies.generate).toHaveBeenCalledOnce();
+    expect(result.evidence).toEqual(input.evidence);
+    expect(dependencies.store.finish).toHaveBeenCalledWith(auth.auth.uid, input, 'lease', result);
+    dependencies.store.begin.mockResolvedValueOnce({ response: result });
+    expect(await runGenerateBenchmarkAnalysis(input, auth, dependencies)).toEqual(result);
+    expect(dependencies.generate).toHaveBeenCalledOnce();
+  });
+  it('requires authentication and App Check, validates evidence before quota, and respects legal access', async () => {
+    const dependencies = deps(), input = request();
+    await expect(runGenerateBenchmarkAnalysis(input, {}, dependencies)).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(runGenerateBenchmarkAnalysis(input, { auth: auth.auth }, dependencies)).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(runGenerateBenchmarkAnalysis({ ...input, reference: 9 }, auth, dependencies)).rejects.toMatchObject({ code: 'invalid-argument' });
+    dependencies.legal.mockRejectedValueOnce(new HttpsError('permission-denied', 'Policy approval required'));
+    await expect(runGenerateBenchmarkAnalysis(input, auth, dependencies)).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(dependencies.reserve).not.toHaveBeenCalled();
+    expect(dependencies.generate).not.toHaveBeenCalled();
+  });
+  it('releases pre-model reservation on a stale source and never bills a replay', async () => {
+    const dependencies = deps(), input = request();
+    dependencies.store.assertActive.mockRejectedValueOnce(new HttpsError('failed-precondition', 'Changed source'));
+    await expect(runGenerateBenchmarkAnalysis(input, auth, dependencies)).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(dependencies.release).toHaveBeenCalledOnce();
+    expect(dependencies.finalize).not.toHaveBeenCalled();
+    expect(dependencies.generate).not.toHaveBeenCalled();
+  });
+  it('makes at most one recovery attempt for a single credit and retains the prior result on failure', async () => {
+    const dependencies = deps(), input = request();
+    dependencies.generate.mockRejectedValue(new Error('Invalid model result'));
+    await expect(runGenerateBenchmarkAnalysis(input, auth, dependencies)).rejects.toMatchObject({ code: 'unavailable' });
+    expect(dependencies.generate).toHaveBeenCalledTimes(2);
+    expect(dependencies.finalize).toHaveBeenCalledOnce();
+    expect(dependencies.release).not.toHaveBeenCalled();
+    expect(dependencies.store.finish).toHaveBeenCalledWith(auth.auth.uid, input, 'lease', null);
+  });
+});

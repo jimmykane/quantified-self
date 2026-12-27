@@ -228,6 +228,8 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   addGoogleHealthAPIHistoryToQueue: loadGoogleHealthAuth,
   addWahooAPIHistoryToQueue: () => module.require('./wahoo/history-to-queue') as FunctionModule,
   generateDayWorkout: () => module.require('./assistant/day-workout-callable') as FunctionModule,
+  // SAFETY: this owner module exports the callable target registered in the function manifest.
+  generateBenchmarkAnalysis: () => module.require('./assistant/benchmark-analysis-callable') as FunctionModule,
   assistantChat: () => module.require('./assistant/callable') as FunctionModule,
   cancelAssistantChat: () => module.require('./assistant/callable') as FunctionModule,
   backfillActivitySyncRoute: () => module.require('./activity-sync/backfill') as FunctionModule,

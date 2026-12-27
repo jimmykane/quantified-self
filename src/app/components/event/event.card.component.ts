@@ -904,13 +904,20 @@ export class EventCardComponent implements OnInit {
       user: User;
       initialSelection?: ActivityInterface[];
       comparisonOwnerUid?: string;
+      analysisOwnerUid?: string;
       hydrateStreamsForGeneration: boolean;
     } = {
       event,
       user,
       hydrateStreamsForGeneration: true,
     };
-    if (this.isOwner() && event.toolSource === 'tools/compare') benchmarkConfig.comparisonOwnerUid = this.targetUserID();
+
+    if (this.isOwner()) {
+      benchmarkConfig.analysisOwnerUid = this.targetUserID();
+
+      if (event.toolSource === 'tools/compare') benchmarkConfig.comparisonOwnerUid = this.targetUserID();
+    }
+
     if (initialSelection) {
       benchmarkConfig.initialSelection = initialSelection;
     }

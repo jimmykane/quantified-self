@@ -1,0 +1,52 @@
+import { expect, it } from 'vitest';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
+
+it('opens the four-device analysis through the benchmark flow and navigates to measured evidence', async () => {
+  await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
+    async function click(text: string, selector = 'button') {
+      const target = await waitFor(() => evaluate(`(() => { const button = [...document.querySelectorAll(${JSON.stringify(selector)})].find(el => el.textContent.includes(${JSON.stringify(text)}) && !el.disabled && el.getBoundingClientRect().width > 0);
+        if (!button) return null; button.scrollIntoView({ block: 'center' }); const bounds = button.getBoundingClientRect(); return {x: bounds.x + bounds.width/2, y: bounds.y + bounds.height/2}; })()`), `control ${text}`);
+
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...target, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', clickCount: 1 });
+    }
+
+    async function screenshot(name: string) {
+      await delay(500); // Capture the settled Material tab layout.
+      const directory = process.env.QS_BENCHMARK_EVIDENCE_DIRECTORY;
+
+      if (!directory) return;
+      const image = await send('Page.captureScreenshot', { format: 'png' });
+      await writeFile(join(directory, name + '.png'), Buffer.from(image.data, 'base64'));
+    }
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url });
+    await click('Open benchmark');
+    await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-selection-dialog')`), 'benchmark selection');
+    await screenshot('01-existing-benchmark-entry');
+    await click('AI analysis');
+    await waitFor(() => evaluate(`document.body.innerText.includes('4 recordings')`), 'four selected devices');
+    await click('Generate AI analysis');
+    await waitFor(() => evaluate(`document.body.innerText.includes('Overall interpretation')`), 'AI analysis result');
+    await screenshot('02-overview');
+    await click('Findings', '[role="tab"]');
+    await waitFor(() => evaluate(`document.body.innerText.includes('Measured evidence') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'linked finding chart');
+    expect(await evaluate(`ng.getComponent(document.querySelector('app-benchmark-analysis-dialog')).chartDomain()`)).toEqual({ start: 240, end: 300 });
+    await screenshot('03-findings');
+    await click('Metrics', '[role="tab"]');
+    await waitFor(() => evaluate(`document.body.innerText.includes('Findings for')`), 'per-metric analysis');
+    await screenshot('04-metrics');
+    await click('Report', '[role="tab"]');
+    await click('Copy report');
+    expect(await evaluate(`document.body.dataset.copied.includes('Measurement') || document.body.dataset.copied.includes('Measurements')`)).toBe(true);
+    expect(await evaluate(`document.body.dataset.generations`)).toBe('1');
+    await screenshot('05-report');
+    await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
+    await waitFor(() => evaluate(`document.documentElement.scrollWidth <= 360`), 'mobile width');
+    await screenshot('06-mobile');
+  });
+}, 120_000);

@@ -1,5 +1,6 @@
 {
   "node": [
+    "src/app/components/benchmark/benchmark-analysis.browser.spec.ts",
     "src/app/components/dashboard/dashboard-refresh.spec.ts",
     "src/app/components/event/chart/event-card-chart.browser.spec.ts",
     "src/app/components/event/chart/event.card.chart.template.spec.ts",

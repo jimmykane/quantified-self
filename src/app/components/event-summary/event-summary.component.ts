@@ -49,6 +49,7 @@ export class EventSummaryComponent implements OnChanges {
   @Input() showIcon = false;
   @Input() isOwner = false;
   @Input() comparisonOwnerUid?: string;
+  @Input() analysisOwnerUid?: string;
   @Input() selectedActivities: ActivityInterface[] = [];
   @Input() unitSettings!: UserUnitSettingsInterface;
   @Input() statsToShow: string[] = [];
@@ -228,6 +229,7 @@ export class EventSummaryComponent implements OnChanges {
     await this.benchmarkFlow.openBenchmarkEntry({
       event: targetEvent,
       comparisonOwnerUid: this.comparisonOwnerUid,
+      analysisOwnerUid: this.analysisOwnerUid,
       hydrateStreamsForGeneration: true,
       user: this.user,
       initialSelection: this.selectedActivities,
@@ -246,6 +248,7 @@ export class EventSummaryComponent implements OnChanges {
     this.benchmarkFlow.openBenchmarkSelectionDialog({
       event: targetEvent,
       comparisonOwnerUid: this.comparisonOwnerUid,
+      analysisOwnerUid: this.analysisOwnerUid,
       hydrateStreamsForGeneration: true,
       user: this.user,
       initialSelection: this.selectedActivities,

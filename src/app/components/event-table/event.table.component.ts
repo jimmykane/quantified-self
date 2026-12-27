@@ -655,6 +655,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.benchmarkFlow.openBenchmarkReport({
         event: appEvent,
         comparisonOwnerUid,
+        analysisOwnerUid: ownerID === viewerID ? ownerID : undefined,
         hydrateStreamsForGeneration: true,
         persistEvent: appEvent,
         user,
@@ -665,6 +666,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.benchmarkFlow.openBenchmarkSelectionDialog({
         event: appEvent,
         comparisonOwnerUid,
+        analysisOwnerUid: ownerID === viewerID ? ownerID : undefined,
         hydrateStreamsForGeneration: true,
         persistEvent: appEvent,
         user,

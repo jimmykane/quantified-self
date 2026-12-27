@@ -10,6 +10,7 @@ import { EventInterface, User, UserSummariesSettingsInterface, UserUnitSettingsI
 import { AppShareService } from '../../services/app.share.service';
 import { environment } from '../../../environments/environment';
 import { saveAs } from 'file-saver';
+import { AppHapticsService } from '../../services/app.haptics.service';
 import { BenchmarkReviewService } from '../../services/benchmark-review.service';
 import { BenchmarkReviewTagsDialogComponent } from './benchmark-review-tags-dialog.component';
 
@@ -41,6 +42,9 @@ type NativeShareStatus = 'shared' | 'unsupported' | 'cancelled' | 'failed';
                 <span>Save image</span>
               </button>
             </mat-menu>
+            @if (data.allowAnalysis) {
+              <button mat-icon-button matTooltip="AI analysis" aria-label="AI analysis" (click)="openAnalysis()"><mat-icon>auto_awesome</mat-icon></button>
+            }
             <button *ngIf="data.allowRerun !== false" mat-icon-button matTooltip="Re-run with different activities" (click)="rerun()">
                 <mat-icon>refresh</mat-icon>
             </button>
@@ -79,6 +83,7 @@ export class BenchmarkBottomSheetComponent {
 
   private datePipe = inject(DatePipe);
   private dialog = inject(MatDialog);
+  private haptics = inject(AppHapticsService);
 
   constructor(
     @Inject(MAT_BOTTOM_SHEET_DATA) public data: {
@@ -92,6 +97,7 @@ export class BenchmarkBottomSheetComponent {
       summariesSettings?: UserSummariesSettingsInterface;
       brandText?: string | null;
       allowRerun?: boolean;
+      allowAnalysis?: boolean;
     },
     private bottomSheetRef: MatBottomSheetRef<BenchmarkBottomSheetComponent>,
     private eventColorService: AppEventColorService,
@@ -121,6 +127,12 @@ export class BenchmarkBottomSheetComponent {
 
   close() {
     this.bottomSheetRef.dismiss();
+  }
+
+  openAnalysis(): void {
+    if (!this.data.allowAnalysis) return;
+    this.haptics.selection();
+    this.bottomSheetRef.dismiss({ analysis: true });
   }
 
   rerun() {

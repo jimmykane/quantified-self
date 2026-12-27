@@ -34,6 +34,7 @@ interface BenchmarkFlowConfig {
   allowRerun?: boolean;
   /** Set only by a private comparison entry point with a known owner. */
   comparisonOwnerUid?: string;
+  analysisOwnerUid?: string;
 }
 
 export type BenchmarkGenerationFailureReason = 'no_overlap' | 'streams_unavailable' | 'no_shared_data' | 'unknown';
@@ -88,6 +89,7 @@ export class AppBenchmarkFlowService {
         summariesSettings: nextConfig.user?.settings?.summariesSettings,
         brandText: (nextConfig.user as any)?.brandText ?? null,
         allowRerun: nextConfig.allowRerun !== false,
+        allowAnalysis: this.canOpenAnalysis(nextConfig),
       },
       autoFocus: 'dialog',
       scrollStrategy: this.overlay.scrollStrategies.noop()
@@ -96,7 +98,14 @@ export class AppBenchmarkFlowService {
     if (config.comparisonOwnerUid && config.comparisonOwnerUid === config.user?.uid && !config.result.requiresRegeneration) {
       this.analyticsService.logOwnedResultView(config.comparisonOwnerUid, 'comparison_result_opened');
     }
-    sheetRef.afterDismissed().subscribe((res: { rerun?: boolean } | undefined) => {
+
+    sheetRef.afterDismissed().subscribe((res: { rerun?: boolean; analysis?: boolean } | undefined) => {
+      if (res?.analysis && this.canOpenAnalysis(nextConfig)) {
+        void this.openAnalysis(nextConfig);
+
+        return;
+      }
+
       if (res?.rerun && nextConfig.allowRerun !== false) {
         void this.openBenchmarkSelectionDialog(nextConfig).catch((error: unknown) => {
           this.logger.error('[AppBenchmarkFlowService] Failed to reopen benchmark selection', error);
@@ -120,7 +129,8 @@ export class AppBenchmarkFlowService {
       data: {
         activities: seededActivities,
         initialSelection,
-        isLoading: seededActivities.length === 0
+        isLoading: seededActivities.length === 0,
+        allowAnalysis: this.canOpenAnalysis(config)
       }
     });
 
@@ -130,7 +140,14 @@ export class AppBenchmarkFlowService {
     afterClosed$.subscribe(() => {
       closed = true;
     });
-    const dialogClosed = firstValueFrom(afterClosed$).then(async (result: { activities: ActivityInterface[]; options: BenchmarkOptions } | undefined) => {
+
+    const dialogClosed = firstValueFrom(afterClosed$).then(async (result: { activities?: ActivityInterface[]; options: BenchmarkOptions; analysis?: boolean } | undefined) => {
+      if (result?.analysis && this.canOpenAnalysis(config)) {
+        await this.openAnalysis({ ...config, event: resolvedEvent });
+
+        return;
+      }
+
       if (result && result.activities?.length === 2) {
         await this.generateAndOpenReport({
           ...config,
@@ -164,6 +181,24 @@ export class AppBenchmarkFlowService {
     }
 
     await dialogClosed;
+  }
+
+  private canOpenAnalysis(config: BenchmarkFlowConfig): boolean {
+    return config.allowRerun !== false && !!config.user?.uid && !!config.event.getID?.()
+      && (config.analysisOwnerUid === config.user.uid || config.comparisonOwnerUid === config.user.uid);
+  }
+
+  private async openAnalysis(config: BenchmarkFlowConfig): Promise<void> {
+    if (!this.canOpenAnalysis(config) || !config.user) return;
+
+    try {
+      const [{ BenchmarkAnalysisDialogComponent }, event] = await Promise.all([
+        import('../components/benchmark/benchmark-analysis-dialog.component'), this.resolveEventWithActivitiesOnly(config),
+      ]);
+
+      if ((event.getActivities?.() ?? []).length < 2) throw new Error('Recordings are unavailable.');
+      this.dialog.open(BenchmarkAnalysisDialogComponent, { width: '1200px', maxWidth: '96vw', data: { event, user: config.user } });
+    } catch { this.snackBar.open('Could not open AI benchmark analysis.', 'Close'); }
   }
 
   async openBenchmarkEntry(config: BenchmarkFlowConfig): Promise<void> {
