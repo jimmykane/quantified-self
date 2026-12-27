@@ -293,10 +293,25 @@ describe('EventIntensityZonesComponent', () => {
     expect(haptics.selection).toHaveBeenCalledTimes(2);
   });
 
+  it('reserves the same label space when a recorded metric is hidden', async () => {
+    mockedConvert.mockReturnValue(multiMetricData);
+    component.allowMetricSelection = true;
+    fixture.detectChanges();
+    await waitForChartStabilization();
+    fixture.detectChanges();
+    const plot = fixture.nativeElement.querySelector('.intensity-zones-plot');
+    const reservedHeight = plot.style.minHeight;
+    expect(reservedHeight).toBe('88px');
+    component.toggleMetric('Heart Rate');
+    fixture.detectChanges();
+    expect(plot.style.minHeight).toBe(reservedHeight);
+  });
+
   it('leaves existing non-selectable chart surfaces unchanged', async () => {
     fixture.detectChanges();
     await waitForChartStabilization();
     expect(fixture.nativeElement.querySelector('.intensity-metrics-trigger')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.intensity-zones-plot').style.minHeight).toBe('');
     component.toggleMetric('Heart Rate');
     expect(getLastOption().series).toHaveLength(1);
     expect(chartSettings.setHiddenIntensityZoneMetrics).not.toHaveBeenCalled();

@@ -1,3 +1,16 @@
+.chart-intro {
+  text-align: var(--performance-chart-header-alignment, right);
+  justify-content: var(--performance-chart-header-justify, flex-end);
+}
+
+.chart-intro-copy {
+  text-align: var(--performance-chart-header-alignment, right);
+}
+
+.chart-title-row {
+  justify-content: var(--performance-chart-header-justify, flex-end);
+}
+
 .chart-intro.chart-intro-with-actions {
   display: flex;
   flex-wrap: wrap;
@@ -14,4 +27,13 @@
 
 .chart-intro-with-actions .chart-title-row {
   justify-content: flex-start;
+}
+
+.chart-title {
+  font: var(--performance-chart-title-font, 600 12px/1.1 'Barlow Condensed', sans-serif);
+}
+
+.chart-description {
+  font: var(--performance-chart-description-font, 10px/1.1 'Barlow Condensed', sans-serif);
+  color: var(--performance-chart-description-color, inherit);
 }

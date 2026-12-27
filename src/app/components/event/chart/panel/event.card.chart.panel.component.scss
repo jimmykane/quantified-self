@@ -38,15 +38,7 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.event-chart-panel__title-row--power {
   flex-wrap: wrap;
-}
-
-.event-chart-panel__title-row--export .event-chart-panel__title {
-  flex-wrap: wrap;
-  row-gap: var(--space-0-5);
 }
 
 .event-chart-panel__power-view {
@@ -56,9 +48,10 @@
 .event-chart-panel__title {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-0-5) 6px;
   min-width: 0;
   flex: 1 1 auto;
+  flex-wrap: wrap;
 }
 
 .event-chart-panel__header h3 {
@@ -78,7 +71,16 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-0-5);
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (pointer: coarse) {
+  .event-chart-panel__actions {
+    --qs-icon-action-size: var(--qs-tap-min);
+  }
 }
 
 .event-chart-panel__overlay-button,

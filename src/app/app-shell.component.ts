@@ -42,7 +42,7 @@ import { AppUserInterface } from './models/app-user.interface';
 import { AppUserAccess } from './helpers/user-access.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
 import { markErrorForExplicitRecovery } from './services/global-error-handler.service';
-import { isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
+import { handleAndroidBackOverlay, hasAndroidBackOverlay, isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
 import { ANDROID_SHELL_STARTUP, ANDROID_STARTUP_SCREEN_ID, showAndroidStartupRecovery } from './helpers/android-startup-screen';
 import {
   hasAngularServerContext,
@@ -55,7 +55,6 @@ export const APP_SHELL_HEADER_HEIGHT_PX = 64;
 const APP_SHELL_BANNER_HEIGHT_WOBBLE_TOLERANCE_PX = 2;
 const APP_SHELL_HEADER_VISIBILITY_TOGGLE_DELTA_PX = 24;
 const APP_STARTUP_TIMEOUT_MS = 15_000;
-const ANDROID_BACK_OVERLAY = '.cdk-overlay-pane :is(mat-dialog-container, mat-bottom-sheet-container, [role="menu"], [role="listbox"], [role="dialog"])';
 
 @Component({
   selector: 'app-shell',
@@ -329,7 +328,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
       const overlays = inject(OverlayContainer);
       let lastOverlayOpen: boolean | undefined;
       const update = (refreshHistory = false) => {
-        const overlayOpen = this.sidenavOpen() || !!this.documentRef.querySelector(ANDROID_BACK_OVERLAY);
+        const overlayOpen = this.sidenavOpen() || hasAndroidBackOverlay(this.documentRef);
+
         if (overlayOpen === lastOverlayOpen && !refreshHistory) return;
         lastOverlayOpen = overlayOpen;
         updateAndroidWebBack(window, overlayOpen);
@@ -551,14 +551,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   onAndroidBack(event: Event): void {
     if (!isAndroidWebView(this.documentRef.defaultView)) return;
 
-    // Let CDK deliver Escape to the top overlay, including overlays with an explicit close guard.
-    if (this.documentRef.querySelector(ANDROID_BACK_OVERLAY)) {
-      event.preventDefault();
-      this.documentRef.body.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true,
-      }));
-      return;
-    }
+    if (handleAndroidBackOverlay(this.documentRef, event)) return;
 
     if (this.sideNavService.closeIfOpen()) event.preventDefault();
   }
