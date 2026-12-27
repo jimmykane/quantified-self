@@ -9,7 +9,7 @@ import { ActivitySyncQueueItemInterface } from '../queue/queue-item.interface';
 import { ProviderOperationError } from '../shared/provider-operation-error';
 import { PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
 import { createCOROSActivityFITFixture } from '../../test-utils/coros-activity-fit';
-import { createCOROSGenericRetryFIT, prepareCOROSActivityFITUpload } from '../coros/activity-fit';
+import { createCOROSGenericRetryFIT, prepareCOROSActivityFITUpload, readCOROSActivityFITCategory } from '../coros/activity-fit';
 import { sessionlessFixture } from '../../test-utils/fit-activity-session';
 
 type MockActivitySyncQueueItemRef = NonNullable<ActivitySyncQueueItemInterface['ref']>;
@@ -2342,6 +2342,297 @@ describe('activity-sync/process-queue-item', () => {
       expect(item.destinationRestartProviderUserID).toBe(account);
       expect(item.dispatchedToCloudTask).toBeGreaterThan(Date.now());
       expect(mockIncreaseRetryCountIfCurrentParams.mock.calls.at(-1)?.[0]).not.toHaveProperty('additionalRetryData');
+    });
+  });
+
+  describe('historical COROS Generic fallback', () => {
+    const racket = createCOROSActivityFITFixture({ sport: 64, withGPS: false });
+    const digest = createHash('sha256').update(racket).digest('hex');
+    const account = 'coros-user-1';
+    const originalID = '9223372036854775806';
+    const genericID = '9223372036854775807';
+
+    const batchItem = (overrides: Partial<ActivitySyncQueueItemInterface> = {}): ActivitySyncQueueItemInterface => ({
+      ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI,
+      sourceServiceName: ServiceNames.SuuntoApp, destinationServiceName: ServiceNames.COROSAPI,
+      manual: true, deliveryMode: 'historical', sendBatchID: 'batch', sendRowID: 'row',
+      destinationPinnedProviderUserID: account, originalFile: { ...baseQueueItem.originalFile, generation: '42' },
+      ...overrides,
+    });
+
+    const acceptedOriginal = () => batchItem({ corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest,
+      destinationUploadID: originalID, destinationProviderUserID: account });
+
+    const selectedGeneric = () => batchItem({ corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: digest,
+      destinationRestartProviderUserID: account });
+
+    const failure = (overrides: Partial<ConstructorParameters<typeof ProviderOperationError>[0]> = {}) =>
+      new ProviderOperationError({ serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_status',
+        disposition: 'retryable', retryMode: 'restart', code: 'provider-processing-failed', message: 'Synthetic rejection',
+        providerStatus: -1, providerUserId: account, providerOperationId: originalID,
+        dlqContext: 'COROS_ACTIVITY_UPLOAD_FAILED', ...overrides });
+
+    const closeWindow = (stopped: boolean) => mockActivitySendGet.mockResolvedValue({
+      exists: true, data: () => ({ state: 'confirmed', stopped, expiresAt: stopped ? Date.now() + 60_000 : 1 }),
+    });
+
+    beforeEach(() => {
+      mockDownload.mockResolvedValue([racket]);
+      mockFileMetadata.mockResolvedValue([{ generation: '42', size: `${racket.length}` }]);
+    });
+
+    it.each(['provider', 'saved manual FIT.gz'])('delivers Racket Sport after a confirmed rejection of a %s original', async source => {
+      const item = batchItem();
+
+      if (source === 'saved manual FIT.gz') {
+        item.sourceServiceName = 'manualUpload';
+        item.routeId = HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS.COROSAPI;
+        item.originalFile = { path: `${item.originalFile.path}.gz`, extension: 'fit.gz', generation: '42' };
+        mockHistoricalEventGet.mockResolvedValue({ exists: true, data: () => ({ originalFiles: [item.originalFile] }) });
+        mockDownload.mockResolvedValue([gzipSync(racket)]);
+      }
+
+      mockGetServiceConnectionMeta.mockImplementation((_uid, service) => service === ServiceNames.SuuntoApp
+        ? { connectionState: 'disconnect_pending' } : null);
+      expect(readCOROSActivityFITCategory(racket)).toMatchObject({ sport: 64 });
+      expect(prepareCOROSActivityFITUpload(racket)).toBe(racket);
+      expect(createCOROSGenericRetryFIT(racket)).toBeInstanceOf(Buffer);
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.ProviderStatusPending);
+      expect(mockUploadActivityFileToCOROS).toHaveBeenLastCalledWith('user-1', racket, { expectedProviderUserId: account });
+      expect(item).toMatchObject({ corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest });
+      mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.RetryIncremented);
+      expect(mockGetCOROSActivityUploadStatus).toHaveBeenLastCalledWith('user-1', originalID, account,
+        expect.objectContaining({ requireUniqueStatusResult: true }));
+      expect(item).toMatchObject({ corosUploadVariant: 'generic_v1', destinationUploadID: null,
+        destinationProviderUserID: null, destinationRestartProviderUserID: account });
+      expect(item.dispatchedToCloudTask).toBeGreaterThan(Date.now());
+      expect(mockIncreaseRetryCountIfCurrentParams.mock.calls.at(-1)?.[0]).toMatchObject({
+        additionalRetryData: { corosUploadVariant: 'generic_v1', destinationUploadID: null,
+          destinationProviderUserID: null, destinationRestartProviderUserID: account },
+      });
+      // SAFETY: The callback reads only the document snapshot data supplied by this test.
+      vi.mocked(item.ref!.get).mockImplementation(async () => ({ exists: true, data: () => ({ ...item }) }) as never);
+      mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
+        await options.beforeProviderRequest();
+
+        return { status: 'pending', uploadId: genericID, providerUserId: account };
+      });
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.ProviderStatusPending);
+      expect(mockUploadActivityFileToCOROS).toHaveBeenLastCalledWith('user-1', createCOROSGenericRetryFIT(racket),
+        expect.objectContaining({ expectedProviderUserId: account, reconcileUncertainPost: true }));
+      expect(mockRecordActivitySyncOutboundFingerprint).toHaveBeenLastCalledWith(expect.objectContaining({
+        fileBuffer: createCOROSGenericRetryFIT(racket),
+      }));
+      // Stop after COROS accepted the replacement. Its receipt remains pollable.
+      closeWindow(true);
+      mockGetCOROSActivityUploadStatus.mockResolvedValueOnce({ status: 'success', uploadId: genericID, providerUserId: account });
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(mockGetCOROSActivityUploadStatus).toHaveBeenLastCalledWith('user-1', genericID, account,
+        expect.objectContaining({ requireUniqueStatusResult: true }));
+      expect(mockUploadActivityFileToCOROS).toHaveBeenCalledTimes(2);
+      expect(mockGetServiceConnectionMeta).not.toHaveBeenCalledWith('user-1', ServiceNames.SuuntoApp);
+      expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+        resultStatus: 'success', destinationUploadID: genericID, destinationProviderUserID: account,
+      }) }));
+    });
+
+    it.each([true, false])('keeps the rejected original when the send is already closed (stopped=%s)', async stopped => {
+      const item = acceptedOriginal();
+      closeWindow(stopped);
+      mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(item.destinationUploadID).toBe(originalID);
+      expect(mockDownload).not.toHaveBeenCalled();
+      expect(mockIncreaseRetryCountIfCurrentParams).not.toHaveBeenCalled();
+      expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+        resultStatus: 'skipped', sendConfirmedFailure: true,
+      }) }));
+    });
+
+    it('rechecks the window before selecting after slow original storage I/O', async () => {
+      const item = acceptedOriginal();
+      mockDownload.mockImplementationOnce(async () => {
+        closeWindow(true);
+
+        return [racket];
+      });
+      mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(item.destinationUploadID).toBe(originalID);
+      expect(mockIncreaseRetryCountIfCurrentParams).not.toHaveBeenCalled();
+    });
+
+    it('does not clear the failed receipt when Stop wins the retry transaction', async () => {
+      const item = acceptedOriginal();
+      mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
+      mockIncreaseRetryCountForQueueItem.mockImplementationOnce(async () => {
+        closeWindow(true);
+        const guard = mockIncreaseRetryCountIfCurrentParams.mock.calls.at(-1)?.[0].isAuthorizedInTransaction;
+        const doc = vi.fn(() => 'operation-ref');
+        const get = vi.fn(async () => ({ data: () => ({ state: 'confirmed', stopped: true, expiresAt: Date.now() + 60_000 }) }));
+        expect(await guard({ doc }, { get })).toBe(false);
+        expect(doc).toHaveBeenCalledWith('users/user-1/activitySendOperations/batch');
+
+        return QueueResult.Processed;
+      });
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(item).toMatchObject({ destinationUploadID: originalID, corosUploadVariant: 'original_v1' });
+      expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+        resultStatus: 'skipped', sendConfirmedFailure: true,
+      }) }));
+    });
+
+    it.each([true, false])('does not send a scheduled replacement after its window closed (stopped=%s)', async stopped => {
+      const item = selectedGeneric();
+      closeWindow(stopped);
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(mockUploadActivityFileToCOROS).not.toHaveBeenCalled();
+      expect(mockDownload).not.toHaveBeenCalled();
+      expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+        resultStatus: 'skipped', skippedReason: stopped ? 'send_stopped' : 'send_source_expired',
+      }) }));
+    });
+
+    it.each([true, false])('checks historical authority again after claiming the replacement (stopped=%s)', async stopped => {
+      const item = selectedGeneric();
+      // SAFETY: The callback reads only the document snapshot data supplied by this test.
+      vi.mocked(item.ref!.get).mockImplementation(async () => ({ exists: true, data: () => ({ ...item }) }) as never);
+      const providerPost = vi.fn();
+      mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
+        closeWindow(stopped);
+        await options.beforeProviderRequest();
+        providerPost();
+      });
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(providerPost).not.toHaveBeenCalled();
+      expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+        resultStatus: 'skipped', skippedReason: stopped ? 'send_stopped' : 'send_source_expired', providerOperationStartedAt: null,
+      }) }));
+    });
+
+    it('does not POST when another historical send replaces the Generic claim', async () => {
+      const item = selectedGeneric();
+      const providerPost = vi.fn();
+      mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
+        // SAFETY: The worker reads only snapshot existence and data from this stub.
+        vi.mocked(item.ref!.get).mockResolvedValue({ exists: true, data: () => ({ ...item, sendBatchID: 'new-batch' }) } as never);
+        await options.beforeProviderRequest();
+        providerPost();
+      });
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.AcknowledgedStale);
+      expect(providerPost).not.toHaveBeenCalled();
+      expect(mockIncreaseRetryCountIfCurrentParams).not.toHaveBeenCalled();
+      expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();
+    });
+
+    it('keeps a terminal Generic rejection as an explicit workspace retry with the exact receipt', async () => {
+      const item = selectedGeneric();
+      item.destinationUploadID = genericID;
+      item.destinationProviderUserID = account;
+      mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure({ providerOperationId: genericID }));
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(item.destinationUploadID).toBe(genericID);
+      expect(mockUploadActivityFileToCOROS).not.toHaveBeenCalled();
+      expect(mockIncreaseRetryCountIfCurrentParams).not.toHaveBeenCalled();
+      expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+        resultStatus: 'skipped', sendConfirmedFailure: true,
+      }) }));
+      expect(mockSetActivitySyncFailedMetadata).toHaveBeenCalledWith(expect.objectContaining({ requireEventExists: true }));
+      expect(logger.info).toHaveBeenCalledWith('[COROSActivityUpload] Generic fallback.', expect.objectContaining({ result: 'rejected' }));
+    });
+
+    it.each([{ providerOperationId: 'other' }, { providerUserId: 'other-account' }, { providerStatus: 1 }])(
+      'does not authorize an automatic or explicit retry on mismatched COROS evidence: %j', async overrides => {
+        const item = acceptedOriginal();
+        mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure(overrides));
+        expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+        expect(item.destinationUploadID).toBe(originalID);
+        expect(mockDownload).not.toHaveBeenCalled();
+        expect(mockIncreaseRetryCountIfCurrentParams).not.toHaveBeenCalled();
+        expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+          resultStatus: 'manual_reconciliation_required', sendConfirmedFailure: false,
+        }) }));
+      },
+    );
+
+    it.each(['unclaimed', 'direct', 'no account pin', 'exhausted', 'predefined mapping', 'changed retained bytes', 'changed provenance'])('keeps explicit workspace failure handling for %s', async reason => {
+      const item = acceptedOriginal();
+
+      if (reason === 'unclaimed') delete item.corosUploadVariant;
+
+      if (reason === 'direct') item.deliveryMode = 'direct';
+
+      if (reason === 'no account pin') delete item.destinationPinnedProviderUserID;
+
+      if (reason === 'exhausted') item.retryCount = PROVIDER_MAX_RETRY_COUNT - 1;
+
+      if (reason === 'predefined mapping') {
+        const mapped = createCOROSActivityFITFixture({ sport: 53 });
+        item.corosOriginalFITSHA256 = createHash('sha256').update(mapped).digest('hex');
+        mockDownload.mockResolvedValue([mapped]);
+      }
+
+      if (reason === 'changed retained bytes') mockDownload.mockResolvedValue([createCOROSActivityFITFixture({ sport: 1 })]);
+
+      if (reason === 'changed provenance') mockHistoricalEventGet.mockResolvedValue({ exists: false, data: () => undefined });
+      mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(item.destinationUploadID).toBe(originalID);
+      expect(mockIncreaseRetryCountIfCurrentParams).not.toHaveBeenCalled();
+      expect(mockUploadActivityFileToCOROS).not.toHaveBeenCalled();
+      expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+        resultStatus: 'skipped', sendConfirmedFailure: true,
+      }) }));
+    });
+
+    it('keeps a pending original status-only and never selects a Generic copy on 5096', async () => {
+      const item = batchItem();
+      mockUploadActivityFileToCOROS.mockRejectedValueOnce(failure({ operation: 'activity_upload_init', disposition: 'permanent',
+        retryMode: 'none', providerOperationId: undefined, providerStatus: undefined, providerCode: '5096', code: 'invalid-argument' }));
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.MovedToDLQ);
+      expect(item.corosUploadVariant).toBe('original_v1');
+      expect(mockIncreaseRetryCountIfCurrentParams).not.toHaveBeenCalled();
+      const pending = acceptedOriginal();
+      mockGetCOROSActivityUploadStatus.mockResolvedValueOnce({ status: 'pending', uploadId: originalID, providerUserId: account });
+      expect(await processActivitySyncQueueItem(pending)).toBe(QueueResult.ProviderStatusPending);
+      expect(pending.corosUploadVariant).toBe('original_v1');
+      expect(pending.destinationUploadID).toBe(originalID);
+      expect(mockUploadActivityFileToCOROS).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses the same selected variant for a definitive quota rejection', async () => {
+      const item = selectedGeneric();
+      mockUploadActivityFileToCOROS.mockRejectedValueOnce(failure({ operation: 'activity_upload_init',
+        providerOperationId: undefined, providerStatus: undefined, statusCode: 429, code: 'resource-exhausted' }));
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.RetryIncremented);
+      expect(item).toMatchObject({ corosUploadVariant: 'generic_v1', destinationRestartProviderUserID: account });
+      expect(item.dispatchedToCloudTask).toBeGreaterThan(Date.now());
+      expect(mockIncreaseRetryCountIfCurrentParams.mock.calls.at(-1)?.[0]).not.toHaveProperty('additionalRetryData');
+    });
+
+    it('keeps an uncertain Generic POST in reconciliation without another upload', async () => {
+      const item = selectedGeneric();
+      mockUploadActivityFileToCOROS.mockRejectedValueOnce(failure({ operation: 'activity_upload_init', disposition: 'permanent',
+        retryMode: 'none', providerOperationId: undefined, providerStatus: undefined, code: 'provider-outcome-unknown',
+        dlqContext: 'DESTINATION_PROVIDER_OUTCOME_UNKNOWN' }));
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.MovedToDLQ);
+      expect(mockMoveToDeadLetterQueueIfCurrentParams).toHaveBeenCalledWith(expect.objectContaining({
+        context: 'DESTINATION_PROVIDER_OUTCOME_UNKNOWN', manualReconciliation: expect.anything(),
+      }));
+      expect(mockIncreaseRetryCountIfCurrentParams).not.toHaveBeenCalled();
+      expect(mockUploadActivityFileToCOROS).toHaveBeenCalledTimes(1);
+    });
+
+    it('honors a duplicate response for the replacement without starting a third attempt', async () => {
+      const item = selectedGeneric();
+      mockUploadActivityFileToCOROS.mockResolvedValueOnce({ status: 'duplicate', code: 'ALREADY_EXISTS', providerUserId: account });
+      expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
+      expect(mockUploadActivityFileToCOROS).toHaveBeenCalledTimes(1);
+      expect(mockGetCOROSActivityUploadStatus).not.toHaveBeenCalled();
+      expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({
+        resultStatus: 'success', destinationInfoCode: 'ALREADY_EXISTS',
+      }) }));
     });
   });
 

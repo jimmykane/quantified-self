@@ -974,6 +974,56 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     expect(retried).not.toHaveProperty('destinationExpectedWorkoutTypeID');
     expect(state.enqueue).toHaveBeenCalledOnce();
   });
+  it('restarts an explicitly retried saved COROS failure from its original and retains a selected Generic on a safe resume', async () => {
+    const eventId = 'saved-racket-retry';
+    const path = await savedOriginal(eventId, createCOROSActivityFITFixture({ sport: 64 }));
+    await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
+    const reviewed = await runSendCommand(uid, { version: 1, action: 'prepare', batchId: id, eventIds: [eventId], sources: [ServiceNames.GarminAPI] });
+    await runSendCommand(uid, { version: 1, action: 'confirm', batchId: id, revision: reviewed.revision });
+    await admitSendRows(uid, id);
+    const queue = (await db.collection('activitySyncQueue').get()).docs[0];
+
+    const selected = { corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: 'synthetic-digest',
+      corosSourceFIT: { sport: 64, subSport: null }, destinationRestartProviderUserID: 'reviewed-account' };
+
+    await queue.ref.update({ ...selected, processed: true, resultStatus: 'skipped', sendConfirmedFailure: true,
+      destinationUploadID: 'rejected-generic', destinationProviderUserID: 'reviewed-account', providerOperationStartedAt: 1 });
+    await projectSendDelivery(queue.ref);
+    expect((await batchRef(uid, id).collection('rows').doc(eventId).get()).data()).toMatchObject({ status: 'needs_action', recovery: 'retry_send' });
+    await runSendCommand(uid, { version: 1, action: 'retry', batchId: id, rowId: eventId });
+    const restarted = (await queue.ref.get()).data()!;
+    expect(restarted).toMatchObject({ processed: false, destinationUploadID: null, destinationProviderUserID: null,
+      destinationPinnedProviderUserID: 'reviewed-account', originalFile: { path, generation: '1' }, retryCount: 0 });
+
+    for (const field of Object.keys(selected)) expect(restarted).not.toHaveProperty(field);
+
+    await queue.ref.update({ ...selected, processed: true, resultStatus: 'skipped', skippedReason: 'no_pro_access', retryCount: 2 });
+    await runSendCommand(uid, { version: 1, action: 'retry', batchId: id, rowId: eventId });
+    expect((await queue.ref.get()).data()).toMatchObject({ ...selected, processed: false,
+      destinationPinnedProviderUserID: 'reviewed-account', originalFile: { path, generation: '1' } });
+    expect(state.files.has(path)).toBe(true);
+  });
+
+  it('stops a selected but unclaimed saved COROS replacement without deleting the archive or permitting retry', async () => {
+    const eventId = 'saved-racket-stop';
+    const path = await savedOriginal(eventId, createCOROSActivityFITFixture({ sport: 64 }));
+    await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
+    const reviewed = await runSendCommand(uid, { version: 1, action: 'prepare', batchId: id, eventIds: [eventId], sources: [ServiceNames.GarminAPI] });
+    await runSendCommand(uid, { version: 1, action: 'confirm', batchId: id, revision: reviewed.revision });
+    await admitSendRows(uid, id);
+    const queue = (await db.collection('activitySyncQueue').get()).docs[0];
+    await queue.ref.update({ corosUploadVariant: 'generic_v1', destinationRestartProviderUserID: 'reviewed-account',
+      destinationUploadID: null, destinationProviderUserID: null, providerOperationStartedAt: null, retryCount: 2,
+      dispatchedToCloudTask: Date.now() + 60_000 });
+    await projectSendDelivery(queue.ref);
+    expect((await batchRef(uid, id).collection('rows').doc(eventId).get()).data()).toMatchObject({ status: 'retrying', recovery: 'none' });
+    await runSendCommand(uid, { version: 1, action: 'stop', batchId: id });
+    expect((await queue.ref.get()).data()).toMatchObject({ processed: true, resultStatus: 'skipped', skippedReason: 'send_stopped', destinationUploadID: null });
+    expect((await batchRef(uid, id).collection('rows').doc(eventId).get()).data()).toMatchObject({ status: 'stopped', recovery: 'none' });
+    await expect(runSendCommand(uid, { version: 1, action: 'retry', batchId: id, rowId: eventId })).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(state.files.has(path)).toBe(true);
+  });
+
   it('publishes a stopped sending window and refuses to confirm a stopped draft', async () => {
     const reviewed = await prepare();
     const before = (await batchRef(uid, id).get()).data()!;
