@@ -1,4 +1,5 @@
-<div #mapWrapper class="map-component-wrapper" role="region" aria-label="Activity map">
+<div #mapWrapper class="map-component-wrapper" [class.map-component-wrapper--fullscreen]="fullscreen()"
+  role="region" aria-label="Activity map">
   <app-event-section-header icon="map" title="Map">
     @if (apiLoaded() && mapTracks().length > 1) {
       @let visibleTracks = visibleMapTracks();

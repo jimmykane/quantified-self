@@ -221,7 +221,7 @@ describe('EventCardMapComponent', () => {
     expect(mockHaptics.selection).toHaveBeenCalledTimes(2);
   });
 
-  it('uses the native fullscreen API when supported and exits the same map', async () => {
+  it.each([false, true])('uses native fullscreen and exits the same map (WebKit: %s)', async legacy => {
     const host = showMapWithTrack();
     const wrapper = host.querySelector<HTMLElement>('.map-component-wrapper')!;
     const button = host.querySelector<HTMLButtonElement>('[aria-label="Open map fullscreen"]')!;
@@ -235,30 +235,54 @@ describe('EventCardMapComponent', () => {
 
     const changeFullscreen = (element: Element | null) => {
       fullscreenElement = element;
-      document.dispatchEvent(new Event('fullscreenchange'));
+      document.dispatchEvent(new Event(legacy ? 'webkitfullscreenchange' : 'fullscreenchange'));
     };
 
-    const request = vi.fn(async () => changeFullscreen(wrapper));
-    const exit = vi.fn(async () => changeFullscreen(null));
-    define('fullscreenEnabled', { value: true });
-    define('fullscreenElement', { get: () => fullscreenElement });
-    define('exitFullscreen', { value: exit });
-    Object.defineProperty(wrapper, 'requestFullscreen', { configurable: true, value: request });
+    // Legacy WebKit returns void and changes document state on a later event.
+    const request = legacy ? vi.fn() : vi.fn(async () => changeFullscreen(wrapper));
+    const exit = legacy ? vi.fn() : vi.fn(async () => changeFullscreen(null));
+    define('fullscreenEnabled', { value: !legacy });
+    define('fullscreenElement', { get: () => legacy ? null : fullscreenElement });
+    define('exitFullscreen', { value: legacy ? undefined : exit });
+    define('webkitFullscreenEnabled', { value: legacy });
+    define('webkitFullscreenElement', { get: () => legacy ? fullscreenElement : null });
+    define('webkitExitFullscreen', { value: legacy ? exit : undefined });
+    Object.defineProperty(wrapper, 'requestFullscreen', { configurable: true, value: legacy ? undefined : request });
+    Object.defineProperty(wrapper, 'webkitRequestFullscreen', { configurable: true, value: legacy ? request : undefined });
 
     try {
       button.click();
-      await fixture.whenStable();
       fixture.detectChanges();
       expect(request).toHaveBeenCalledOnce();
-      expect(document.fullscreenElement).toBe(wrapper);
+
+      if (legacy) {
+        expect(button.getAttribute('aria-busy')).toBe('true');
+        expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
+        changeFullscreen(wrapper);
+      }
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fullscreenElement).toBe(wrapper);
+      expect(wrapper.classList.contains('map-component-wrapper--fullscreen')).toBe(true);
       expect(button.getAttribute('aria-label')).toBe('Exit map fullscreen');
       expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
       button.click();
-      await fixture.whenStable();
       fixture.detectChanges();
       expect(exit).toHaveBeenCalledOnce();
-      expect(document.fullscreenElement).toBeNull();
+
+      if (legacy) {
+        expect(button.getAttribute('aria-busy')).toBe('true');
+        changeFullscreen(null);
+      }
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fullscreenElement).toBeNull();
+      expect(wrapper.classList.contains('map-component-wrapper--fullscreen')).toBe(false);
       expect(button.getAttribute('aria-label')).toBe('Open map fullscreen');
+      expect(host.querySelector('.mapbox-map')).toBe(wrapper.querySelector('.mapbox-map'));
+      expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
     } finally {
       for (const [name, descriptor] of descriptors) {
         if (descriptor) Object.defineProperty(document, name, descriptor);
@@ -267,31 +291,44 @@ describe('EventCardMapComponent', () => {
     }
   });
 
-  it('falls back after native fullscreen rejects and disposes the overlay on destruction', async () => {
+  it.each([false, true])('falls back after native fullscreen fails and disposes the overlay on destruction (WebKit: %s)', async legacy => {
     const host = showMapWithTrack();
     const wrapper = host.querySelector<HTMLElement>('.map-component-wrapper')!;
-    const nativeSupport = Object.getOwnPropertyDescriptor(document, 'fullscreenEnabled');
-    const nativeExit = Object.getOwnPropertyDescriptor(document, 'exitFullscreen');
-    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
-    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: vi.fn() });
-    const request = vi.fn().mockRejectedValue(new Error('WebView denied fullscreen'));
-    Object.defineProperty(wrapper, 'requestFullscreen', { configurable: true, value: request });
+    const descriptors = new Map<string, PropertyDescriptor | undefined>();
+
+    const define = (name: string, value: PropertyDescriptor) => {
+      descriptors.set(name, Object.getOwnPropertyDescriptor(document, name));
+      Object.defineProperty(document, name, { configurable: true, ...value });
+    };
+
+    const request = legacy ? vi.fn() : vi.fn().mockRejectedValue(new Error('WebView denied fullscreen'));
+    define('fullscreenEnabled', { value: !legacy });
+    define('exitFullscreen', { value: legacy ? undefined : vi.fn() });
+    define('webkitFullscreenEnabled', { value: legacy });
+    define('webkitExitFullscreen', { value: legacy ? vi.fn() : undefined });
+    Object.defineProperty(wrapper, 'requestFullscreen', { configurable: true, value: legacy ? undefined : request });
+    Object.defineProperty(wrapper, 'webkitRequestFullscreen', { configurable: true, value: legacy ? request : undefined });
 
     try {
       host.querySelector<HTMLButtonElement>('[aria-label="Open map fullscreen"]')!.click();
+      expect(request).toHaveBeenCalledOnce();
+
+      if (legacy) {
+        expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
+        document.dispatchEvent(new Event('webkitfullscreenerror'));
+      }
+
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(request).toHaveBeenCalledOnce();
       expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBe(wrapper);
       fixture.destroy();
       expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
       expect(mockMap.remove).toHaveBeenCalledOnce();
     } finally {
-      if (nativeSupport) Object.defineProperty(document, 'fullscreenEnabled', nativeSupport);
-      else Reflect.deleteProperty(document, 'fullscreenEnabled');
-
-      if (nativeExit) Object.defineProperty(document, 'exitFullscreen', nativeExit);
-      else Reflect.deleteProperty(document, 'exitFullscreen');
+      for (const [name, descriptor] of descriptors) {
+        if (descriptor) Object.defineProperty(document, name, descriptor);
+        else Reflect.deleteProperty(document, name);
+      }
     }
   });
 

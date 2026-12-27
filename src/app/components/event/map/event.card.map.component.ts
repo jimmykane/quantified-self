@@ -71,6 +71,17 @@ import { getBenchmarkRRLabels } from '../../../helpers/benchmark-rr.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { BrowserCompatibilityService } from '../../../services/browser.compatibility.service';
 
+interface MapFullscreenDocument extends Document {
+  webkitFullscreenEnabled?: boolean;
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+}
+
+interface MapFullscreenElement extends HTMLDivElement {
+  readonly ownerDocument: MapFullscreenDocument;
+  webkitRequestFullscreen?: () => Promise<void> | void;
+}
+
 interface MapTrackOption {
   id: string;
   label: string;
@@ -91,8 +102,9 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
   private static readonly JUMP_POPUP_MARGIN_PX = 12;
   private static readonly JUMP_POPUP_WIDTH_ESTIMATE_PX = 260;
   private static readonly JUMP_POPUP_HEIGHT_ESTIMATE_PX = 220;
+  private static readonly WEBKIT_FULLSCREEN_TIMEOUT_MS = 2000;
 
-  @ViewChild('mapWrapper', { static: true }) private mapWrapper!: ElementRef<HTMLDivElement>;
+  @ViewChild('mapWrapper', { static: true }) private mapWrapper!: ElementRef<MapFullscreenElement>;
   @ViewChild('fullscreenButton', { read: ElementRef }) private fullscreenButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('mapDiv', { static: false }) mapDiv!: ElementRef<HTMLDivElement>;
   @ViewChild('jumpPopupAnchor', { static: false }) jumpPopupAnchor?: ElementRef<HTMLDivElement>;
@@ -503,11 +515,25 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     };
   }
 
+  private get nativeFullscreenElement(): Element | null {
+    const document = this.mapWrapper?.nativeElement.ownerDocument;
+
+    return document?.fullscreenElement ?? document?.webkitFullscreenElement ?? null;
+  }
+
   @HostListener('document:fullscreenchange')
+  @HostListener('document:webkitfullscreenchange')
   onFullscreenChange(): void {
-    if (this.destroyed || this.expandedOverlay) return;
+    if (this.destroyed || !this.mapWrapper) return;
     const wrapper = this.mapWrapper.nativeElement;
-    const fullscreen = wrapper.ownerDocument.fullscreenElement === wrapper;
+    const fullscreen = this.nativeFullscreenElement === wrapper;
+
+    if (this.expandedOverlay) {
+      // The legacy request may complete after the fallback has already opened.
+      if (fullscreen) void this.exitNativeFullscreen().catch(error => this.logger.warn('[EventCardMap] Late fullscreen exit failed', error));
+
+      return;
+    }
 
     if (this.fullscreen() === fullscreen) return;
     this.fullscreen.set(fullscreen);
@@ -517,21 +543,19 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
   protected async toggleFullscreen(): Promise<void> {
     if (this.fullscreenPending()) return;
     const wrapper = this.mapWrapper.nativeElement;
-    const document = wrapper.ownerDocument;
     this.fullscreenPending.set(true);
     this.fullscreenError.set('');
 
     try {
       if (this.expandedOverlay) {
         this.closeExpandedMap();
-      } else if (document.fullscreenElement === wrapper) {
-        await document.exitFullscreen();
+      } else if (this.nativeFullscreenElement === wrapper) {
+        await this.exitNativeFullscreen();
         this.onFullscreenChange();
       } else {
-        if (BrowserCompatibilityService.checkFullscreenSupport(wrapper) && document.fullscreenEnabled !== false
-          && wrapper.requestFullscreen) {
+        if (BrowserCompatibilityService.checkFullscreenSupport(wrapper)) {
           try {
-            await wrapper.requestFullscreen();
+            await this.enterNativeFullscreen(wrapper);
           } catch (error) {
             // Some embedded browsers expose the API but reject fullscreen requests.
             this.logger.warn('[EventCardMap] Native fullscreen unavailable', error);
@@ -539,12 +563,12 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
         }
 
         if (this.destroyed) {
-          if (document.fullscreenElement === wrapper) await document.exitFullscreen();
+          if (this.nativeFullscreenElement === wrapper) await this.exitNativeFullscreen();
 
           return;
         }
 
-        if (document.fullscreenElement === wrapper) {
+        if (this.nativeFullscreenElement === wrapper) {
           this.onFullscreenChange();
         } else {
           this.openExpandedMap(wrapper);
@@ -563,6 +587,69 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     }
   }
 
+  private async enterNativeFullscreen(wrapper: MapFullscreenElement): Promise<void> {
+    const document = wrapper.ownerDocument;
+
+    if (document.fullscreenEnabled !== false && wrapper.requestFullscreen && document.exitFullscreen) {
+      await wrapper.requestFullscreen();
+
+      return;
+    }
+
+    if (document.webkitFullscreenEnabled !== false && wrapper.webkitRequestFullscreen && document.webkitExitFullscreen) {
+      await this.waitForWebkitFullscreenChange(wrapper.webkitRequestFullscreen.bind(wrapper), true);
+    }
+  }
+
+  private async exitNativeFullscreen(): Promise<void> {
+    const wrapper = this.mapWrapper.nativeElement;
+    const document = wrapper.ownerDocument;
+
+    if (document.fullscreenElement === wrapper && document.exitFullscreen) {
+      await document.exitFullscreen();
+    } else if (document.webkitFullscreenElement === wrapper && document.webkitExitFullscreen) {
+      await this.waitForWebkitFullscreenChange(document.webkitExitFullscreen.bind(document), false);
+    }
+  }
+
+  private waitForWebkitFullscreenChange(operation: () => Promise<void> | void, entering: boolean): Promise<void> {
+    const wrapper = this.mapWrapper.nativeElement;
+    const document = wrapper.ownerDocument;
+
+    // Older WebKit returns void and reports completion asynchronously through its prefixed events.
+    return new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
+        clearTimeout(timeout);
+        document.removeEventListener('webkitfullscreenchange', onChange);
+        document.removeEventListener('webkitfullscreenerror', onError);
+      };
+
+      const onChange = () => {
+        if ((this.nativeFullscreenElement === wrapper) !== entering) return;
+        cleanup();
+        resolve();
+      };
+
+      const onError = () => {
+        cleanup();
+        reject(new Error('WebKit fullscreen could not complete'));
+      };
+
+      const timeout = setTimeout(onError, EventCardMapComponent.WEBKIT_FULLSCREEN_TIMEOUT_MS);
+
+      document.addEventListener('webkitfullscreenchange', onChange);
+      document.addEventListener('webkitfullscreenerror', onError);
+
+      try {
+        void Promise.resolve(operation()).then(onChange, onError);
+        onChange();
+      } catch (error) {
+        cleanup();
+        reject(error);
+      }
+    });
+  }
+
   private openExpandedMap(wrapper: HTMLDivElement): void {
     const embeddedHeight = wrapper.getBoundingClientRect().height;
 
@@ -578,7 +665,6 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     try {
       this.expandedPlaceholderHeight.set(embeddedHeight);
       // Moving the existing DOM keeps the live map, camera, tracks and menus intact.
-      wrapper.classList.add('map-component-wrapper--expanded');
       wrapper.setAttribute('role', 'dialog');
       wrapper.setAttribute('aria-modal', 'true');
       overlayRef.attach(new DomPortal(wrapper));
@@ -604,7 +690,6 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     this.expandedFocusTrap = undefined;
     this.expandedOverlay.dispose();
     this.expandedOverlay = undefined;
-    wrapper.classList.remove('map-component-wrapper--expanded');
     wrapper.setAttribute('role', 'region');
     wrapper.removeAttribute('aria-modal');
     this.expandedPlaceholderHeight.set(null);
@@ -635,8 +720,8 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     this.closeExpandedMap();
     const wrapper = this.mapWrapper?.nativeElement;
 
-    if (wrapper && wrapper.ownerDocument.fullscreenElement === wrapper) {
-      void wrapper.ownerDocument.exitFullscreen().catch(error => this.logger.warn('[EventCardMap] Fullscreen exit failed', error));
+    if (wrapper && this.nativeFullscreenElement === wrapper) {
+      void this.exitNativeFullscreen().catch(error => this.logger.warn('[EventCardMap] Fullscreen exit failed', error));
     }
 
     this.unSubscribeFromAll();

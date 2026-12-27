@@ -26,8 +26,7 @@ section.placeholder {
   min-height: 45vh;
 }
 
-.map-component-wrapper:fullscreen,
-.map-component-wrapper--expanded {
+.map-component-wrapper--fullscreen {
   --event-map-height: 100%;
   --event-section-header-padding: 0;
   background: var(--mat-sys-surface);
@@ -37,15 +36,13 @@ section.placeholder {
   padding: var(--qs-safe-top, 0px) var(--qs-safe-right, 0px) var(--qs-safe-bottom, 0px) var(--qs-safe-left, 0px);
 }
 
-.map-component-wrapper:fullscreen > app-event-section-header,
-.map-component-wrapper--expanded > app-event-section-header {
+.map-component-wrapper--fullscreen > app-event-section-header {
   flex: none;
   box-sizing: border-box;
   padding: var(--space-2) var(--space-3);
 }
 
-.map-component-wrapper:fullscreen > app-loading-overlay,
-.map-component-wrapper--expanded > app-loading-overlay {
+.map-component-wrapper--fullscreen > app-loading-overlay {
   flex: 1 1 0;
   min-height: 0;
 }
