@@ -270,8 +270,12 @@ nav button.hamburger-link {
 
 @include bp.handset-or-tablet-portrait {
   .custom-header {
-    flex-wrap: wrap;
+    height: calc(64px + var(--qs-safe-top));
     gap: var(--space-1);
+  }
+
+  :host-context(.has-banner) .custom-header {
+    height: 64px;
   }
 
   .has-route-context .brand-link, .brand-wordmark, .route-parents-desktop {
@@ -279,7 +283,8 @@ nav button.hamburger-link {
   }
 
   .route-context {
-    flex: 1 1 8rem;
+    flex: 1 1 0;
+    container-type: inline-size;
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
@@ -295,6 +300,31 @@ nav button.hamburger-link {
 
   .route-title {
     max-width: 100%;
+  }
+
+  // Use the available title width, so background activity never increases the toolbar height.
+  @container (max-width: 160px) {
+    .route-parents-mobile {
+      line-height: 1.1;
+    }
+
+    .route-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font: var(--mat-sys-body-medium);
+      font-size: var(--qs-text-body);
+      font-weight: 700;
+      line-height: 1.15;
+    }
+  }
+
+  @container (max-width: 100px) {
+    .route-parents-mobile {
+      display: none;
+    }
   }
 
   .header-actions {

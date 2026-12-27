@@ -17,11 +17,12 @@ Existing action handlers retain ownership of navigation and haptic feedback.
 
 Provider history uses a lazy authenticated icon action and the same live cards on the owner's Dashboard and in its
 Material panel/bottom sheet. The status uses a compact 40 px action with a provider count badge when applicable and
-a tooltip for the full status. Phone action gaps
-are tighter. When concurrent import, processing and account actions crowd the route title, the action group wraps below
-the title while keeping its controls reachable. `AppShellHeaderComponent`
-reports the measured header height so shell content,
-navigation offsets and scroll hiding remain aligned. The default remains 64 px. No additional provider work starts
+a tooltip for the full status. Phone action gaps are tighter. The toolbar remains one row at 64 px, with additional top
+safe-area space when the grace-period banner is absent. A narrow location uses a compact two-line title within that row
+when concurrent import, processing and account actions reduce its available width. At the smallest location widths,
+the full parent path is available in the accessible label and tooltip. The grace-period banner provides its
+own measured height and top safe-area space above the toolbar. `AppShellHeaderComponent` reports its measured header
+height so shell content, navigation offsets and scroll hiding remain aligned. No additional provider work starts
 when the header, cards or details panel render. See [history progress](connection-history-import.md#shared-header-and-dashboard-progress).
 
 ## Homepage example loading

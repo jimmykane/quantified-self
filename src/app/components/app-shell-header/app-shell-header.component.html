@@ -13,7 +13,7 @@
   </button>
 
   @if (context(); as location) {
-    <div class="route-context" role="group" aria-label="Current location" [matTooltip]="contextLabel()">
+    <div class="route-context" role="group" [attr.aria-label]="'Current location: ' + contextLabel()" [matTooltip]="contextLabel()">
       @if (location.parents.length) {
         <span class="route-parents-desktop">
           @for (parent of location.parents; track $index) {

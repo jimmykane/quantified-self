@@ -88,7 +88,7 @@ export class AppShellHeaderComponent {
       measure();
       if (!BrowserCompatibilityService.checkResizeObserverSupport()) return;
       const observer = new ResizeObserver(measure);
-      observer.observe(this.header.nativeElement);
+      observer.observe(this.header.nativeElement, { box: 'border-box' });
       this.destroyRef.onDestroy(() => observer.disconnect());
     });
   }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
 
-it('keeps the route context and existing navigation actions usable at phone and desktop widths', async () => {
+it('keeps the route context, navigation actions and grace-period banner usable without growing the toolbar', async () => {
   const root = 'app-shell-header-layout-browser';
   await withAngularBrowser(new URL('./app-shell-header-layout.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
     for (const [width, dark] of [[320, true], [390, false], [960, true], [1280, false]] as const) {
@@ -20,8 +20,9 @@ it('keeps the route context and existing navigation actions usable at phone and 
         const visible = element => !!element && rect(element).width > 0 && rect(element).height > 0;
         return {
           height: rect(toolbar).height,
-          titleFits: title.scrollWidth <= title.clientWidth + 1,
+          titleFits: title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1,
           title: title.textContent.trim(),
+          accessibleLocation: document.querySelector('.route-context').getAttribute('aria-label'),
           parent: document.querySelector('.route-parents-mobile').textContent.trim(),
           desktopTrail: visible(document.querySelector('.route-parents-desktop')),
           mobileParent: visible(document.querySelector('.route-parents-mobile')),
@@ -35,7 +36,9 @@ it('keeps the route context and existing navigation actions usable at phone and 
       })()`);
 
       const initial = await layout();
+      assert.equal(initial.height, 64);
       assert.equal(initial.title, 'Saved comparisons');
+      assert.equal(initial.accessibleLocation, 'Current location: Tools / Compare / Saved comparisons');
       assert.equal(initial.parent, 'Tools / Compare');
       assert.equal(initial.desktopTrail, !mobile);
       assert.equal(initial.mobileParent, mobile);
@@ -54,9 +57,56 @@ it('keeps the route context and existing navigation actions usable at phone and 
       const busy = await layout();
 
       assert.ok(busy.buttonsFit && busy.pageFits, `All status and navigation actions fit at ${width}px`);
+      assert.equal(busy.height, initial.height, 'Background activity must not increase the toolbar height');
+      assert.ok(busy.titleFits, `The complete route title fits at ${width}px`);
 
-      if (width === 320) assert.ok(busy.height > initial.height && busy.titleFits, 'The busy phone toolbar wraps while retaining the complete route title');
-      console.log(`${version} verified the Context header at ${width}px (${initial.height}px idle, ${busy.height}px busy)`);
+      if (mobile) {
+        await evaluate('document.querySelector(".fixture-shell").style.setProperty("--qs-safe-top", "20px")');
+        await waitFor(() => evaluate('document.querySelector(".custom-header").getBoundingClientRect().height === 84'), 'toolbar clears the top safe area');
+      }
+
+      await evaluate('document.querySelector("#show-grace-period").click()');
+      await waitFor(() => evaluate(`(() => {
+        const banner = document.querySelector('.grace-period-banner');
+        const toolbar = document.querySelector('.custom-header').getBoundingClientRect();
+        const offset = parseFloat(document.querySelector('${root} main').style.paddingTop);
+        return !!banner && Math.abs(toolbar.top - banner.getBoundingClientRect().bottom) <= 1 &&
+          toolbar.height === 64 && offset === Math.ceil(banner.getBoundingClientRect().height) + Math.ceil(toolbar.height);
+      })()`), 'banner and toolbar offsets settle');
+
+      const withBanner = await layout();
+      assert.ok(withBanner.buttonsFit && withBanner.pageFits && withBanner.titleFits, 'The banner does not crowd route context or toolbar actions');
+      assert.ok(await evaluate(`(() => {
+        const banner = document.querySelector('.grace-period-banner');
+        const link = banner.querySelector('a[href="/subscriptions"]');
+        const dismiss = banner.querySelector('button[aria-label="Dismiss notification"]');
+        const inset = parseFloat(getComputedStyle(banner).paddingTop);
+        return !!link && !!dismiss && link.getBoundingClientRect().width > 0 && dismiss.getBoundingClientRect().width > 0 &&
+          banner.textContent.includes('Your grace period ends on') && banner.textContent.includes('existing activities stay in your account') &&
+          inset >= ${mobile ? 20 : 0};
+      })()`), 'The complete grace-period notice, upgrade link and dismiss action remain visible with the safe area');
+
+      if (mobile) {
+        const bannerHeight = await evaluate('document.querySelector(".grace-period-banner").getBoundingClientRect().height');
+        await evaluate('document.querySelector(".fixture-shell").style.setProperty("--qs-safe-top", "28px")');
+        await waitFor(() => evaluate(`(() => {
+          const banner = document.querySelector('.grace-period-banner').getBoundingClientRect();
+          const toolbar = document.querySelector('.custom-header').getBoundingClientRect();
+          const offset = parseFloat(document.querySelector('${root} main').style.paddingTop);
+          return Math.abs(banner.height - (${bannerHeight} + 8)) <= 1 && Math.abs(toolbar.top - banner.bottom) <= 1 &&
+            toolbar.height === 64 && offset === Math.ceil(banner.height) + Math.ceil(toolbar.height);
+        })()`), 'safe-area change remeasures the visible banner without increasing toolbar height');
+      }
+
+      await evaluate('document.querySelector(".grace-period-banner .banner-close-btn").click()');
+      await waitFor(() => evaluate(`(() => {
+        const toolbar = document.querySelector('.custom-header').getBoundingClientRect();
+        const offset = parseFloat(document.querySelector('${root} main').style.paddingTop);
+        return !document.querySelector('.grace-period-banner') && Math.abs(toolbar.top) <= 1 &&
+          toolbar.height === ${mobile ? 92 : 64} && offset === Math.ceil(toolbar.height);
+      })()`), 'dismissal restores the correct toolbar and safe-area offset');
+
+      console.log(`${version} verified the 64px Context header at ${width}px, including concurrent status actions and a measured grace banner`);
     }
   });
 }, 120_000);
