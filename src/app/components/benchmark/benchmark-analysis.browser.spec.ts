@@ -7,8 +7,29 @@ import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-t
 it('opens the four-device analysis through the benchmark flow and navigates to measured evidence', async () => {
   await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
     async function click(text: string, selector = 'button') {
-      const target = await waitFor(() => evaluate(`(() => { const button = [...document.querySelectorAll(${JSON.stringify(selector)})].find(el => el.textContent.includes(${JSON.stringify(text)}) && !el.disabled && el.getBoundingClientRect().width > 0);
-        if (!button) return null; button.scrollIntoView({ block: 'center' }); const bounds = button.getBoundingClientRect(); return {x: bounds.x + bounds.width/2, y: bounds.y + bounds.height/2}; })()`), `control ${text}`);
+      const target = await waitFor(async () => {
+        const document = await send('Runtime.evaluate', { expression: 'document' });
+        const objectId = document.result.objectId;
+
+        if (!objectId) return null;
+
+        try {
+          const response = await send('Runtime.callFunctionOn', {
+            objectId, arguments: [{ value: text }, { value: selector }], returnByValue: true,
+            functionDeclaration: `function(text, selector) {
+              const button = [...this.querySelectorAll(selector)].find(el => el.textContent?.includes(text) && !el.disabled && el.getBoundingClientRect().width > 0);
+              if (!button) return null;
+              button.scrollIntoView({ block: 'center' });
+              const bounds = button.getBoundingClientRect();
+              return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+            }`,
+          });
+
+          return response.result.value;
+        } finally {
+          await send('Runtime.releaseObject', { objectId }).catch(() => undefined);
+        }
+      }, `control ${text}`);
 
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...target, button: 'left', clickCount: 1 });
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', clickCount: 1 });
