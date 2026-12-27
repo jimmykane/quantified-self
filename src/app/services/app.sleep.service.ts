@@ -14,8 +14,8 @@ import {
   startAfter,
 } from 'app/firebase/firestore';
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
-import { Observable, EMPTY, of, from, combineLatest, defer, throwError, distinctUntilChanged, finalize, shareReplay } from 'rxjs';
-import { map, switchMap, catchError, concatMap, mergeMap, toArray, tap } from 'rxjs/operators';
+import { Observable, BehaviorSubject, ReplaySubject, EMPTY, of, from, combineLatest, defer, throwError, distinctUntilChanged, finalize, share, shareReplay } from 'rxjs';
+import { map, switchMap, catchError, concatMap, filter, mergeMap, take, toArray, tap } from 'rxjs/operators';
 import { enrichSleepWithNightlyHrv, nightlyHrvDateRange } from '@shared/nightly-hrv';
 import { HrvHistoryService } from './hrv-history.service';
 import {
@@ -58,6 +58,8 @@ export class AppSleepService {
   private hrvHistory = inject(HrvHistoryService);
   private health = inject(AppHealthService);
   private readonly heartRateRequests = new Map<string, Observable<HealthRangeResult[]>>();
+  private readonly inFlightHeartRateRanges = new Map<string, Observable<HealthRangeResult>>();
+  private readonly heartRateRangeSettled = new BehaviorSubject<void>(undefined);
 
   watchHasAnySleepSession(userID: string | null | undefined): Observable<boolean> {
     const uid = `${userID || ''}`.trim();
@@ -115,8 +117,8 @@ export class AppSleepService {
 
       if (existing) return existing;
 
-      const load$ = () => from(queries).pipe(
-        mergeMap(query => this.health.watchRange(uid, query, { serverRead: true, confirmFreshness: options?.confirmFreshness }), 4), toArray());
+      const load$ = (syncState?: string | null) => from(queries).pipe(
+        mergeMap(query => this.watchServerHeartRateRange(uid, query, options?.confirmFreshness, syncState), 4), toArray());
 
       // Small live windows retain direct sample updates. Larger reads refresh on committed Garmin Health syncs,
       // and use finite pages so the concurrency limit does not strand later windows behind long-lived listeners.
@@ -130,8 +132,8 @@ export class AppSleepService {
           distinctUntilChanged(), catchError(() => of(null)),
           // Server promises keep running after unsubscription. Finish the active batch and coalesce
           // any intervening sync states into a single refresh with the latest state.
-          map(() => ++latestRefresh),
-          concatMap(refresh => refresh === latestRefresh ? load$().pipe(catchError(() => of([]))) : EMPTY),
+          map(syncState => ({ syncState, refresh: ++latestRefresh })),
+          concatMap(({ syncState, refresh }) => refresh === latestRefresh ? load$(syncState).pipe(catchError(() => of([]))) : EMPTY),
         );
 
       const shared$ = ranges$.pipe(finalize(() => this.heartRateRequests.delete(key)), shareReplay({ bufferSize: 1, refCount: true }));
@@ -139,6 +141,35 @@ export class AppSleepService {
 
       return shared$;
     });
+  }
+
+  private watchServerHeartRateRange(uid: string, query: HealthRangeQuery, confirmFreshness?: boolean,
+    syncState?: string | null): Observable<HealthRangeResult> {
+    const key = JSON.stringify([uid, query, !!confirmFreshness, syncState]);
+
+    return this.heartRateRangeSettled.pipe(
+      filter(() => this.inFlightHeartRateRanges.has(key) || this.inFlightHeartRateRanges.size < 4),
+      take(1),
+      switchMap(() => {
+        const existing = this.inFlightHeartRateRanges.get(key);
+
+        if (existing) return existing;
+
+        const forget = () => this.inFlightHeartRateRanges.delete(key);
+
+        // Retain started server reads until they settle. Waiting callers can unsubscribe without starting work.
+        const request$ = defer(() => this.health.watchRange(uid, query, { serverRead: true, confirmFreshness })).pipe(
+          tap({ complete: forget, error: forget }),
+          finalize(() => this.heartRateRangeSettled.next()),
+          share({ connector: () => new ReplaySubject<HealthRangeResult>(1), resetOnError: false,
+            resetOnComplete: false, resetOnRefCountZero: false }),
+        );
+
+        this.inFlightHeartRateRanges.set(key, request$);
+
+        return request$;
+      }),
+    );
   }
 
   private resolveViewerSleepSession(session: SleepSession, nowMs: number, timeZone: string): SleepSession {

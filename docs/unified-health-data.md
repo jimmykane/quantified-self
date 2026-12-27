@@ -529,9 +529,12 @@ One-shot Sleep range requests use a single server query for native sessions befo
 That server-read mode also covers optional HRV pages and heart-rate source/sample pages, so a one-shot Sleep result waits for enrichment rather than unsubscribing on an empty cached emission. HRV requests share by read mode as well as owner and dates; a cache-first live subscription cannot satisfy a server-confirmed request. Health chart scalar and sample pagination likewise requires server results instead of accepting the SDK's offline cache fallback as complete. Existing page sizes, range limits, safety budgets, native-Sleep fallback on optional enrichment errors, and the 60-second shared chart cache remain unchanged. Live dashboard HRV, Sleep, activity, route and derived-metric subscriptions continue receiving later updates.
 
 One-shot overnight-HR enrichment runs at most four daily queries concurrently. It waits for all required days before projecting the result, and an error stops the remaining queued queries while preserving native Sleep readings. This bounds request bursts without changing the queried dates or adding reads. Live ranges of more than four daily windows use the same bounded
-server-read path and refresh on committed Garmin Health sync-state changes. Concurrent subscribers to the same owner,
-query windows and freshness mode share the in-flight and latest active result. Small live ranges retain direct sample
-updates. Current Readiness requests select the eligible current source and its preceding 14-night same-source baseline;
+server-read path and refresh on committed Garmin Health sync-state changes, coalescing changes during an active batch.
+The four-range limit applies across all active finite overnight-HR reads. Identical owner, window, freshness mode and
+Garmin sync-state requests share an in-flight range until both its source and sample pages settle, including on failure.
+Replacing a Sleep snapshot or closing a dashboard cancels waiting reads with no remaining subscriber. Started server
+reads retain their slots until settlement. Concurrent subscribers to an identical query set also share the latest active
+batch result. Small live ranges retain direct sample updates. Current Readiness requests select the eligible current source and its preceding 14-night same-source baseline;
 Health overview requests only the latest night per source. Historical chart/detail ranges retain full-window enrichment
 when opened. Dashboard Today and the Health overview can display native keyed Sleep summaries during enrichment;
 Readiness waits for the remaining evidence before presenting its score. A current COROS night needs no historical Garmin

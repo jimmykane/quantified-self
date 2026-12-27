@@ -174,6 +174,54 @@ describe('AppSleepService', () => {
     expect(states.observed).toBe(false);
   });
 
+  it.each([false, true])('bounds pending ranges when a replacement Sleep snapshot changes the date range: %s', async dateRangeChanged => {
+    const start = Date.parse('2026-09-01T22:00:00Z');
+
+    const nights = Array.from({ length: 10 }, (_, index) => ({ id: `night-${index}`, userID: 'user-1',
+      source: { provider: 'GarminAPI', providerUserId: 'account' }, sleepDate: `2026-09-${String(index + 2).padStart(2, '0')}`,
+      startTimeMs: start + index * 86_400_000, endTimeMs: start + index * 86_400_000 + 28_800_000,
+      durationSeconds: 28_800, isNap: false, score: { value: 80 }, vitals: { averageHrvMs: 44 } }));
+
+    const sleep$ = new BehaviorSubject(nights);
+    vi.mocked(collectionData).mockReturnValue(sleep$);
+    vi.spyOn(TestBed.inject(HrvHistoryService), 'watch').mockReturnValue(of([]));
+    const health = TestBed.inject(AppHealthService);
+    const empty = projectHealthRange([], [], { startDate: '2026-09-01', endDate: '2026-09-01', includeSamples: true });
+    const replies: Array<() => void> = [];
+    let inFlight = 0;
+    let peakInFlight = 0;
+    vi.mocked(health.watchRange).mockImplementation(() => from(new Promise<typeof empty>(resolve => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      replies.push(() => { inFlight--; resolve(empty); });
+    })));
+    const scores: Array<number | undefined> = [];
+
+    const subscription = service.watchForDashboard('user-1', start - 30 * 86_400_000, nights.at(-1)!.endTimeMs)
+      .subscribe(sessions => scores.push(sessions[0].score?.value));
+
+    try {
+      await vi.waitFor(() => expect(replies).toHaveLength(4));
+      const shift = dateRangeChanged ? 30 * 86_400_000 : 0;
+      sleep$.next(nights.map(night => ({ ...night, score: { value: 91 }, startTimeMs: night.startTimeMs - shift,
+        endTimeMs: night.endTimeMs - shift, sleepDate: new Date(night.endTimeMs - shift).toISOString().slice(0, 10) })));
+      expect(replies).toHaveLength(4);
+      const expectedReads = dateRangeChanged ? 17 : 13;
+
+      for (let index = 0; index < expectedReads; index++) {
+        await vi.waitFor(() => expect(replies.length).toBeGreaterThan(index));
+        replies[index]();
+      }
+
+      await vi.waitFor(() => expect(scores).toEqual([91]));
+      expect(health.watchRange).toHaveBeenCalledTimes(expectedReads);
+      expect(peakInFlight).toBe(4);
+      expect(inFlight).toBe(0);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
   it('updates calculated overnight HR when stored Garmin samples arrive, and clears it if coverage disappears', async () => {
     const start = Date.parse('2026-10-14T22:00:00Z'), end = start + 28_800_000;
     const accountKey = await nightlyHealthAccountKey('user-1', 'GarminAPI', 'provider-account');
@@ -376,6 +424,10 @@ describe('AppSleepService', () => {
     if (readFails) {
       replies[0].error(new Error('offline'));
       expect(await result).toHaveLength(10);
+      expect(health.watchRange).toHaveBeenCalledTimes(4);
+      // Started requests keep their slots until they settle; unstarted requests are cancelled.
+      expect(replies.slice(1).every(reply => reply.observed)).toBe(true);
+      replies.slice(1).forEach(reply => { reply.next(empty); reply.complete(); });
       expect(health.watchRange).toHaveBeenCalledTimes(4);
       expect(replies.every(reply => !reply.observed)).toBe(true);
       return;
