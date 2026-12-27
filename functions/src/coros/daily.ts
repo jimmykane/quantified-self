@@ -184,7 +184,8 @@ function parseDateMs(value: unknown, timezoneOffsetSeconds?: number | null): num
     const normalized = stringValue.includes('T') ? stringValue : stringValue.replace(' ', 'T');
     const explicitTimezoneMatch = EXPLICIT_TIME_ZONE_PATTERN.exec(normalized);
     if (!explicitTimezoneMatch) {
-        return parseLocalDateTimeComponentsMs(normalized, timezoneOffsetSeconds || 0);
+        // With no provider offset this is a nominal wall-clock value, not a confirmed UTC instant.
+        return parseLocalDateTimeComponentsMs(normalized, timezoneOffsetSeconds ?? 0);
     }
     if (!/^z$/i.test(explicitTimezoneMatch[0])
         && parseTimezoneOffsetLabelSeconds(explicitTimezoneMatch[0]) === null) {

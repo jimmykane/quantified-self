@@ -2674,10 +2674,20 @@ use `get_sleep_trend` for trend questions.
 `metrics:read` and `sleep:read`, accepts one explicit IANA timezone, and preserves the same local-day-context versus
 UTC-readiness-boundary distinction as `get_current_readiness`.
 
+The current Readiness formula and Daily Report can interpret a timezone-less completed COROS night using the request's
+IANA timezone for the current provider date, when the stored nominal timestamps, original local session key and receipt
+support that interpretation. A separate bounded query uses the existing COROS provider/date index for the current local
+calendar date. It scans at most 513 documents to enforce a 512-candidate limit, including any overlap with the completed
+window. Only nominally future candidates within 18 hours that resolve as complete enter the evaluation. The merged
+completed evidence is deduplicated by document identity and remains capped at 256 sessions. Explicit and unresolved
+future candidates do not consume that completed-session budget. Internal timing evidence is field-masked and never exposed
+in the response. Historical Sleep queries and the registered legacy readiness calculation retain their existing contract.
+
 The report reuses the live readiness loader, Form/ramp source selection, deterministic same-provider/date sleep grouping,
-and shared readiness evaluator rather than chaining public tool calls or defining another score. One projected 60-day
-sleep query supplies both the report and readiness. It reads at most 257 documents to enforce an at-most-256-session
-bound and selects only provider grouping, sleep date, start/end/duration, in-bed duration, normalized timezone offset,
+and shared readiness evaluator rather than chaining public tool calls or defining another score. A projected 60-day
+completed-sleep query and the bounded current-date COROS candidate query supply both the report and readiness. The main
+query reads at most 257 documents to enforce an at-most-256-session bound. Both select the same fields for provider
+grouping and internal timing evidence, sleep date, start/end/duration, in-bed duration, normalized timezone offset,
 nap state, score value/qualifier, aggregate average/overnight HRV, and aggregate average/minimum sleep HR. Provider
 identity is used only for internal grouping and never enters the response.
 

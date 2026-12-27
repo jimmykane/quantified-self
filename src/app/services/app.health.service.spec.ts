@@ -363,6 +363,38 @@ describe('AppHealthService', () => {
         expect(getDocs).not.toHaveBeenCalled();
     });
 
+    it.each(['source', 'samples'])('waits for the other server range read when the %s page fails', async failedPage => {
+        const failure = new Error('offline');
+        let settlePending!: () => void;
+
+        const pending = new Promise<never>(resolve => {
+            settlePending = () => {
+                // SAFETY: the mocked Firestore query needs only the empty docs array consumed by watchCollection.
+                resolve({ docs: [] } as never);
+            };
+        });
+
+        if (failedPage === 'source') {
+            vi.mocked(getDocsFromServer).mockRejectedValueOnce(failure).mockReturnValueOnce(pending);
+        } else {
+            vi.mocked(getDocsFromServer).mockReturnValueOnce(pending).mockRejectedValueOnce(failure);
+        }
+
+        const failed = vi.fn();
+
+        const read = firstValueFrom(service.watchRange('user-1', {
+            startDate: '2026-01-01', endDate: '2026-01-01', metricIds: [HEALTH_METRIC_IDS.HeartRate], includeSamples: true,
+        }, { serverRead: true })).catch(failed);
+
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(getDocsFromServer).toHaveBeenCalledTimes(2);
+        expect(failed).not.toHaveBeenCalled();
+        settlePending();
+        await read;
+        expect(failed).toHaveBeenCalledExactlyOnceWith(failure);
+        expect(collectionData).not.toHaveBeenCalled();
+    });
+
     it.each(['source', 'samples'])('rejects a failed %s page instead of caching offline data as complete', async failedPage => {
         if (failedPage === 'samples') {
             const record = { ...healthSourceRecord(), metrics: [], metricIds: [HEALTH_METRIC_IDS.HeartRate], sampleChunkIds: ['chunk-0'] };

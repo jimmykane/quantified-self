@@ -497,6 +497,13 @@ The combined feature uses matching beta/production `allScript` caps of 14.80 MB:
 develop's 14.77 MB cap. The initial 1474 kB and warning budgets are unchanged. The editor stays lazy. This records
 bundle accounting only, not a device runtime speed claim.
 
+The native Sleep tile can render its recorded duration, score and date while the initial readiness evidence is loading.
+It uses the same eligible completed-night selection and suppresses the readiness score until the full required read settles.
+The current read limits Garmin sample enrichment to the current source and its comparison baseline, with finite batches and
+active read sharing as described in [Health reads](unified-health-data.md). For an imported current-day COROS session with
+missing timezone information, the viewer's timezone can resolve a consistent completed wall-clock night; ambiguous historical
+or DST timestamps keep their original representation.
+
 Today distinguishes calculation evidence from same-day presentation. Once both initial reads settle, it withholds the
 Readiness score, confidence and signal indicators until the latest eligible completed main night ends on the current
 browser-local date. It says **Awaiting today’s sleep**, retaining the independent TSS-only Training state, eligible
@@ -509,13 +516,17 @@ contracts, consent, queries and mutations are unchanged. No backend deployment o
 
 ## Workspace Shells
 
-Signed-in navigation uses ten direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities),
+Signed-in navigation uses eleven direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities, Compare & benchmark),
 **Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
-Below these, **Tools** opens Compare Files and Send activities, and **Help & support** opens the Help, Release Notes,
+Below these, **Tools** opens Send activities, and **Help & support** opens the Help, Release Notes,
 contact, bug-report, policies and GitHub actions, with the installed version for support. A compact account row opens Profile, Connectivity, Settings,
 Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
-Appearance offers Light, System and Dark as radio menu choices. For guests, Tools retains Compare Files and Appearance
-has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
+Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
+after Home, with no Tools menu. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
+The comparison page provides New comparison and Saved comparisons links to the existing routes, with the selected
+route first in the content. Both display the existing upload composer and saved list. Staged files and the draft title
+stay in memory when switching between the two routes for the same signed-in account. Leaving the comparison page or
+changing accounts discards the draft. The section links are disabled while a comparison is being created.
 
 Use native Material list links and menu triggers, which expose the current page and support keyboard navigation. The
 app shell owns navigation feedback; opening a menu or selecting a non-routing action has its own selection feedback.
