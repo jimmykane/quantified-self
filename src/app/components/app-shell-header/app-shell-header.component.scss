@@ -278,7 +278,7 @@ nav button.hamburger-link {
     height: 64px;
   }
 
-  .has-route-context .brand-link, .brand-wordmark, .route-parents-desktop {
+  .has-route-context.is-authenticated .brand-link, .brand-wordmark, .route-parents-desktop {
     display: none;
   }
 

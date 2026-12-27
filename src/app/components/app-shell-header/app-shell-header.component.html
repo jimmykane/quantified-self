@@ -1,4 +1,4 @@
-<nav #header class="custom-header mat-typography" [class.has-route-context]="!!context()" [style.top.px]="bannerHeight">
+<nav #header class="custom-header mat-typography" [class.has-route-context]="!!context()" [class.is-authenticated]="authState === true" [style.top.px]="bannerHeight">
   <button mat-icon-button (click)="toggleSidenav.emit()" class="hamburger-link"
     aria-label="Main navigation" aria-controls="app-navigation" [attr.aria-expanded]="sidenavOpen()">
     <mat-icon class="larger_icon" aria-hidden="true">menu</mat-icon>

@@ -27,6 +27,7 @@ it('keeps the route context, navigation actions and grace-period banner usable w
           desktopTrail: visible(document.querySelector('.route-parents-desktop')),
           mobileParent: visible(document.querySelector('.route-parents-mobile')),
           brand: visible(document.querySelector('.brand-wordmark')),
+          brandControl: visible(document.querySelector('.brand-link')),
           buttonsFit: [...toolbar.querySelectorAll('button')].filter(visible).every(button => {
             const bounds = rect(button);
             return bounds.left >= rect(toolbar).left - 1 && bounds.right <= rect(toolbar).right + 1 && bounds.bottom <= rect(toolbar).bottom + 1;
@@ -43,6 +44,7 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       assert.equal(initial.desktopTrail, !mobile);
       assert.equal(initial.mobileParent, mobile);
       assert.equal(initial.brand, !mobile);
+      assert.equal(initial.brandControl, !mobile);
       assert.ok(initial.titleFits && initial.buttonsFit && initial.pageFits, `Idle toolbar fits at ${width}px`);
 
       await evaluate('document.querySelector(".hamburger-link").click()');
@@ -108,5 +110,37 @@ it('keeps the route context, navigation actions and grace-period banner usable w
 
       console.log(`${version} verified the 64px Context header at ${width}px, including concurrent status actions and a measured grace banner`);
     }
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, mobile: true, deviceScaleFactor: 1 });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await send('Page.navigate', { url });
+    await waitFor(() => evaluate('!!document.querySelector("#show-guest-help")'), 'signed-out fixture control');
+    await evaluate('document.querySelector("#show-guest-help").click()');
+    await waitFor(() => evaluate('location.pathname === "/help" && document.querySelector(".route-title").textContent.trim() === "Help & support"'), 'guest Help route and context');
+    await evaluate('document.fonts.ready.then(() => true)');
+
+    const home = await evaluate(`(() => {
+      const button = document.querySelector('button[aria-label="Quantified Self home"]');
+      const title = document.querySelector('.route-title');
+      const toolbar = document.querySelector('.custom-header').getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2;
+      const y = bounds.top + bounds.height / 2;
+      return {
+        x, y,
+        fits: bounds.width > 0 && bounds.height > 0 && bounds.left >= toolbar.left && bounds.right <= toolbar.right,
+        hit: button.contains(document.elementFromPoint(x, y)),
+        titleFits: title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1,
+        height: toolbar.height,
+        pageFits: document.documentElement.scrollWidth <= innerWidth + 1,
+      };
+    })()`);
+
+    assert.ok(home.fits && home.hit && home.titleFits && home.pageFits, 'Guest Home and Help title both fit at 320px and the Home tap reaches its control');
+    assert.equal(home.height, 64);
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: home.x, y: home.y }] });
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await waitFor(() => evaluate('location.pathname === "/" && document.querySelector(".route-title").textContent.trim() === "Home"'), 'Home shortcut navigates from Help to the home route');
+    console.log(`${version} verified the signed-out 320px Home shortcut and one-tap navigation from Help`);
   });
 }, 120_000);
