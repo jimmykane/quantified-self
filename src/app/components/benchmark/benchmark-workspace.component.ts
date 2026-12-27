@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { z } from 'zod';
-import { type AppEventInterface, type BenchmarkResult, getBenchmarkPairKey } from '@shared/app-event.interface';
+import { type AppEventInterface, getBenchmarkPairKey } from '@shared/app-event.interface';
 import { isBenchmarkAnalysisEvent } from '@shared/event-classification';
 import { type User } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
