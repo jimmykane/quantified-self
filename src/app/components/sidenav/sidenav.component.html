@@ -172,13 +172,17 @@
   <button mat-list-item type="button" class="sidenav-menu-trigger sidenav-profile" [class.active]="accountActive.isActive"
     [matMenuTriggerFor]="accountMenu" #accountTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()"
     [attr.aria-label]="'Account: ' + (currentUser.displayName || 'Welcome!') + (currentUser.email ? ', ' + currentUser.email : '')">
-    <div matListItemAvatar class="sidenav-avatar" [style.backgroundImage]="profileAvatarBackground" aria-hidden="true">
-      @if (androidBeta && !currentUser.photoURL) { <mat-icon>person</mat-icon> }
-    </div>
-    <span matListItemTitle class="sidenav-user-name">{{ currentUser.displayName || 'Welcome!' }}</span>
-    <span matListItemLine>
-      Personal account
-      @if (isProUser) { <span class="sidenav-pro-badge"> · PRO</span> }
+    <span matListItemIcon class="sidenav-avatar-slot" aria-hidden="true">
+      <span class="sidenav-avatar" [style.backgroundImage]="profileAvatarBackground">
+        @if (androidBeta && !currentUser.photoURL) { <mat-icon>person</mat-icon> }
+      </span>
+    </span>
+    <span matListItemTitle class="sidenav-profile-copy">
+      <span class="sidenav-user-name">{{ currentUser.displayName || 'Welcome!' }}</span>
+      <span class="sidenav-profile-subtitle">
+        Personal account
+        @if (isProUser) { <span class="sidenav-pro-badge"> · PRO</span> }
+      </span>
     </span>
     <span matListItemMeta class="sidenav-menu-chevron" aria-hidden="true"><mat-icon>{{ accountTrigger.menuOpen ? 'expand_less' : 'expand_more' }}</mat-icon></span>
   </button>

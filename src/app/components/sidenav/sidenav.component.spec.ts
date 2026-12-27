@@ -716,8 +716,10 @@ describe('SideNavComponent', () => {
         ]);
         const utilities: HTMLElement = fixture.nativeElement.querySelector('.sidenav-utilities');
         expect(utilities.previousElementSibling).toBe(navigation);
-        expect([...utilities.querySelectorAll(':scope > button[mat-list-item]')].map(item => item.querySelector('[matListItemTitle]')?.textContent?.trim()))
+        expect([...utilities.querySelectorAll(':scope > button[mat-list-item]')].map(item =>
+            (item.querySelector('.sidenav-user-name') || item.querySelector('[matListItemTitle]'))?.textContent?.trim()))
             .toEqual(['Tools', 'Help & support', 'Athlete']);
+        expect(utilities.querySelector('.sidenav-profile-subtitle')?.textContent?.trim()).toBe('Personal account');
         const menu = await openMenu('Tools');
         const sendItem = menu.querySelector<HTMLAnchorElement>('a[href="/send-activities"]')!;
         expect(sendItem.textContent).toContain('Send activities');
