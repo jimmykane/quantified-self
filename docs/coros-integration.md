@@ -124,8 +124,10 @@ can interpret a completed same-day record in the viewer's explicit IANA timezone
 the stored nominal values and the interpreted end precedes the provider receipt. Ambiguous DST times, intervals crossing
 an offset transition, future explicit-offset sessions and historical records retain their original timing. The read-time
 projection is not a provider-confirmed offset and is never written back. `shared/coros-sleep-time.ts` owns this policy;
-current MCP Readiness and Daily Report include a bounded 18-hour lookahead to find affected current-day records, then
-exclude still-future records before evaluating readiness.
+current MCP Readiness and Daily Report query COROS records for the current provider date through the existing provider/date
+index, independently of the completed-sleep window. Up to 512 candidate documents can be scanned with a final lookahead
+row to detect overflow. Nominally future candidates within 18 hours are interpreted, and only those that resolve as
+completed enter the deduplicated 256-session evidence budget.
 
 For an explicitly confirmed owner, provider date and timezone, preview a historical correction using the read-only command:
 

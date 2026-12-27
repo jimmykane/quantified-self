@@ -1,5 +1,6 @@
 import { parseCorosSleepTiming } from '../sleep/coros-sleep-time';
 import { COROS_SLEEP_TIME_LOOKAHEAD_MS, resolveCurrentCorosSleepSession } from '../../../shared/coros-sleep-time';
+import { dayWorkoutLocalDate } from '../../../shared/day-workout';
 import { isPrivateWorkout } from '../../../shared/private-workout';
 import type { EventStatAggregationEvent } from '../../../shared/event-stat-aggregation.types';
 import type { DataInterface } from '@sports-alliance/sports-lib/metrics';
@@ -279,6 +280,9 @@ const MAX_DAILY_BRIEFING_BASELINE_NIGHTS = 7;
 const MIN_DAILY_BRIEFING_BASELINE_NIGHTS = 3;
 const MAX_DAILY_BRIEFING_RESPONSE_BYTES = 16 * 1024;
 const MAX_LIVE_READINESS_SLEEP_DOCUMENTS = 256;
+
+// The current provider-date query can overlap the completed window. Bound its raw scan independently.
+const MAX_COROS_READINESS_CANDIDATE_DOCUMENTS = 512;
 const MAX_TODAY_READINESS_RESPONSE_BYTES = 16 * 1024;
 const MAX_DAILY_REPORT_BASELINE_NIGHTS = 14;
 const MIN_DAILY_REPORT_BASELINE_NIGHTS = 3;
@@ -599,6 +603,12 @@ export interface McpDataServiceDependencies {
     limit: number,
     includeDailyReportFields?: boolean,
   ) => Promise<RawDocument[]>;
+  fetchCorosReadinessSleepCandidates: (
+    uid: string,
+    sleepDate: string,
+    limit: number,
+    includeDailyReportFields?: boolean,
+  ) => Promise<RawDocument[]>;
   fetchActivityDocuments: (
     uid: string,
     startTimeMs: number | undefined,
@@ -739,6 +749,46 @@ async function readStorageFileWithinLimit(
       }
     });
   });
+}
+
+function readinessSleepDocumentFields(includeDailyReportFields: boolean): Array<string | FieldPath> {
+  return [
+    new FieldPath('source', 'provider'),
+    new FieldPath('source', 'providerUserId'),
+    new FieldPath('source', 'sourceSessionKey'),
+    new FieldPath('source', 'receivedAtMs'),
+    'sleepDate',
+    'startTimeMs',
+    'endTimeMs',
+    'durationSeconds',
+    new FieldPath('sportsLibData', 'schemaVersion'),
+    new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.Duration),
+    new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.Score),
+    new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHrv),
+    new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.OvernightHrv),
+    new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.HrvSampleCount),
+    new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHeartRate),
+    new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.MinimumHeartRate),
+    ...MCP_SLEEP_CANONICAL_TIME_FIELDS,
+    'isNap',
+    new FieldPath('score', 'value'),
+    new FieldPath('vitals', 'averageHrvMs'),
+    new FieldPath('vitals', 'overnightHrvMs'),
+    new FieldPath('vitals', 'hrvSampleCount'),
+    new FieldPath('vitals', 'averageHeartRateBpm'),
+    new FieldPath('vitals', 'minimumHeartRateBpm'),
+    ...(includeDailyReportFields
+      ? [
+          'inBedDurationSeconds',
+          new FieldPath(
+            'sportsLibData',
+            'metrics',
+            SLEEP_SPORTS_LIB_METRIC_FIELDS.InBedDuration,
+          ),
+          new FieldPath('score', 'qualifier'),
+        ]
+      : []),
+  ];
 }
 
 const defaultDependencies: McpDataServiceDependencies = {
@@ -912,48 +962,28 @@ const defaultDependencies: McpDataServiceDependencies = {
       .orderBy('endTimeMs', 'desc')
       .orderBy(FieldPath.documentId(), 'desc')
       .limit(limit)
-      .select(
-        new FieldPath('source', 'provider'),
-        new FieldPath('source', 'providerUserId'),
-        new FieldPath('source', 'sourceSessionKey'),
-        new FieldPath('source', 'receivedAtMs'),
-        'sleepDate',
-        'startTimeMs',
-        'endTimeMs',
-        'durationSeconds',
-        new FieldPath('sportsLibData', 'schemaVersion'),
-        new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.Duration),
-        new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.Score),
-        new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHrv),
-        new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.OvernightHrv),
-        new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.HrvSampleCount),
-        new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHeartRate),
-        new FieldPath('sportsLibData', 'metrics', SLEEP_SPORTS_LIB_METRIC_FIELDS.MinimumHeartRate),
-        ...MCP_SLEEP_CANONICAL_TIME_FIELDS,
-        'isNap',
-        new FieldPath('score', 'value'),
-        new FieldPath('vitals', 'averageHrvMs'),
-        new FieldPath('vitals', 'overnightHrvMs'),
-        new FieldPath('vitals', 'hrvSampleCount'),
-        new FieldPath('vitals', 'averageHeartRateBpm'),
-        new FieldPath('vitals', 'minimumHeartRateBpm'),
-        ...(includeDailyReportFields
-          ? [
-              'inBedDurationSeconds',
-              new FieldPath(
-                'sportsLibData',
-                'metrics',
-                SLEEP_SPORTS_LIB_METRIC_FIELDS.InBedDuration,
-              ),
-              new FieldPath('score', 'qualifier'),
-            ]
-          : []),
-      )
+      .select(...readinessSleepDocumentFields(includeDailyReportFields))
       .get();
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
     }));
+  },
+  fetchCorosReadinessSleepCandidates: async (uid, sleepDate, limit, includeDailyReportFields = false) => {
+    // The existing source.provider + sleepDate index matches the provider-local date, even if the stored end is nominally future.
+    const snapshot = await admin.firestore()
+      .collection('users')
+      .doc(uid)
+      .collection('sleepSessions')
+      .where('source.provider', '==', SLEEP_PROVIDERS.COROSAPI)
+      .where('sleepDate', '==', sleepDate)
+      .orderBy('sleepDate', 'asc')
+      .orderBy(FieldPath.documentId(), 'asc')
+      .limit(limit)
+      .select(...readinessSleepDocumentFields(includeDailyReportFields))
+      .get();
+
+    return snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }));
   },
   fetchActivityDocuments: async (
     uid,
@@ -4857,6 +4887,40 @@ interface LoadedTodayReadiness {
   sleepNights: DailyReportSleepNight[];
 }
 
+function mergeCompletedReadinessSleepDocuments(
+  documents: readonly RawDocument[], corosCandidates: readonly RawDocument[], nowTimeMs: number, timeZone: string,
+): RawDocument[] {
+  if (corosCandidates.length > MAX_COROS_READINESS_CANDIDATE_DOCUMENTS) {
+    throw new McpDataError('query_too_large', 'The current-day COROS sleep candidate read exceeds its separate limit.');
+  }
+
+  const completed = new Map<string, RawDocument>();
+
+  for (const doc of documents) {
+    const timing = parseCorosSleepTiming(doc.data);
+    const resolved = timing ? resolveCurrentCorosSleepSession(timing, nowTimeMs, timeZone) : null;
+    const endTimeMs = resolved?.endTimeMs ?? asSafeOperationalTimestampMs(doc.data.endTimeMs);
+
+    if (endTimeMs === null || endTimeMs > nowTimeMs) continue;
+
+    completed.set(doc.id, resolved ? { ...doc, data: { ...doc.data, startTimeMs: resolved.startTimeMs, endTimeMs } } : doc);
+  }
+
+  for (const doc of corosCandidates) {
+    if (completed.has(doc.id)) continue;
+    const timing = parseCorosSleepTiming(doc.data);
+
+    if (!timing || timing.endTimeMs <= nowTimeMs || timing.endTimeMs > nowTimeMs + COROS_SLEEP_TIME_LOOKAHEAD_MS) continue;
+    const resolved = resolveCurrentCorosSleepSession(timing, nowTimeMs, timeZone);
+
+    if (resolved.endTimeMs > nowTimeMs) continue;
+
+    completed.set(doc.id, { ...doc, data: { ...doc.data, startTimeMs: resolved.startTimeMs, endTimeMs: resolved.endTimeMs } });
+  }
+
+  return [...completed.values()];
+}
+
 async function loadTodayReadiness(
   dependencies: McpDataServiceDependencies,
   input: GetTodayReadinessInput,
@@ -4873,29 +4937,21 @@ async function loadTodayReadiness(
     nowTimeMs,
   );
 
-  const sleepQueryEndMs = options.currentFormula ? nowTimeMs + COROS_SLEEP_TIME_LOOKAHEAD_MS : nowTimeMs;
+  const reportFields = options.includeDailyReportFields ? [true] as const : [];
+  const sleepStartTimeMs = nowTimeMs - (options.currentFormula ? CURRENT_READINESS_LOOKBACK_MS : READINESS_SLEEP_LOOKBACK_MS);
 
-  const sleepDocumentsPromise = options.includeDailyReportFields
-    ? dependencies.fetchReadinessSleepDocuments(
-        input.uid,
-        nowTimeMs - (options.currentFormula ? CURRENT_READINESS_LOOKBACK_MS : READINESS_SLEEP_LOOKBACK_MS),
-        sleepQueryEndMs,
-        MAX_LIVE_READINESS_SLEEP_DOCUMENTS + 1,
-        true,
-      )
-    : dependencies.fetchReadinessSleepDocuments(
-        input.uid,
-        nowTimeMs - (options.currentFormula ? CURRENT_READINESS_LOOKBACK_MS : READINESS_SLEEP_LOOKBACK_MS),
-        sleepQueryEndMs,
-        MAX_LIVE_READINESS_SLEEP_DOCUMENTS + 1,
-      );
   const [
     sleepDocuments,
+    corosCandidates,
     formSnapshot,
     formNowSnapshot,
     rampRateSnapshot,
   ] = await Promise.all([
-    sleepDocumentsPromise,
+    dependencies.fetchReadinessSleepDocuments(input.uid, sleepStartTimeMs, nowTimeMs, MAX_LIVE_READINESS_SLEEP_DOCUMENTS + 1, ...reportFields),
+    options.currentFormula
+      ? dependencies.fetchCorosReadinessSleepCandidates(input.uid, dayWorkoutLocalDate(new Date(nowTimeMs), timeZone),
+        MAX_COROS_READINESS_CANDIDATE_DOCUMENTS + 1, ...reportFields)
+      : Promise.resolve([]),
     dependencies.fetchDerivedSnapshot(
       input.uid,
       DERIVED_METRIC_KINDS.Form,
@@ -4922,15 +4978,16 @@ async function loadTodayReadiness(
     nowTimeMs,
   );
 
-  const completedDocuments = options.currentFormula ? sleepDocuments.flatMap(doc => {
-    const timing = parseCorosSleepTiming(doc.data);
-    const resolved = timing ? resolveCurrentCorosSleepSession(timing, nowTimeMs, timeZone) : null;
-    const endTimeMs = resolved?.endTimeMs ?? asSafeOperationalTimestampMs(doc.data.endTimeMs);
+  const completedDocuments = options.currentFormula
+    ? mergeCompletedReadinessSleepDocuments(sleepDocuments, corosCandidates, nowTimeMs, timeZone)
+    : sleepDocuments;
 
-    if (endTimeMs === null || endTimeMs > nowTimeMs) return [];
-
-    return [resolved ? { ...doc, data: { ...doc.data, startTimeMs: resolved.startTimeMs, endTimeMs } } : doc];
-  }) : sleepDocuments;
+  if (completedDocuments.length > MAX_LIVE_READINESS_SLEEP_DOCUMENTS) {
+    throw new McpDataError(
+      'query_too_large',
+      `The readiness query matches more than ${MAX_LIVE_READINESS_SLEEP_DOCUMENTS} sleep sessions.`,
+    );
+  }
 
   const sleepNights = buildTodayReadinessSleepNights(await supplementAuthorizedSleep(dependencies, input, completedDocuments, options.currentFormula === true));
 
