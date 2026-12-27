@@ -57,7 +57,7 @@ it('aligns the account content with navigation rows and keeps the account menu r
       if (touch) {
         await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [layout.point] });
         await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await waitFor(() => evaluate(`!!document.querySelector('[role=menu] a[href="/settings?section=profile"]')`), 'account menu opens on touch');
+        await waitFor(() => evaluate(`!!document.querySelector('[role=menu] a[href="/settings"]')`), 'account menu opens on touch');
       }
 
       console.log(`${version} verified account alignment at ${width}px`);

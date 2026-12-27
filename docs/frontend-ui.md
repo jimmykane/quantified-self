@@ -520,7 +520,7 @@ Signed-in navigation uses eleven direct links in flat, labelled sections: **Over
 **Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
 Below these, **Tools** opens Send activities, and **Help & support** opens the Help, Release Notes,
 contact, bug-report, policies and GitHub actions. The installed version appears beside the app name in the drawer header.
-A compact account row opens Profile, Connectivity, Settings,
+A compact account row opens Account & settings, Connectivity,
 Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
 Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
 after Home, with no Tools menu. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
@@ -587,13 +587,14 @@ owns the 1440 px maximum page width, border-box sizing, and common responsive in
 app use 12 px of top and inline padding at widths up to 720 px and in landscape viewports under 960 px wide and up to
 480 px tall. Android applies its system-bar and cutout insets around the WebView. Apply the shell on the route root
 alongside the route-specific class and keep outer spacing in the shared stylesheet.
-Settings uses a centered 800 px overview, with **Preferences** followed by **Privacy & account** in one column
-on desktop and phones. Theme is directly editable above eight sections: Units & formatting, Dashboard, Training load,
-Charts, Maps, Privacy & emails, Account, and Data management. Each section uses a surface-free Material button disclosure with
+Settings uses a centered 800 px overview in one column on desktop and phones. The profile summary at the top shows the
+account identity and plan, with an **Edit profile** disclosure for the name field and copying the user ID. Theme is directly editable below the
+profile summary, above **Preferences** and **Privacy & data**. The remaining disclosures are Units & formatting, Dashboard,
+Training load, Workout power, Charts, Maps, Notifications, Privacy & emails, and Data management. Each section uses a surface-free Material button disclosure with
 `aria-expanded` and `aria-controls`; all form panels remain mounted while collapsed. At most one section is open.
 An absent or invalid `section` query parameter shows the collapsed overview, and valid section links open their
 panel; legacy `profile` links open Account, `delete-account` opens Data management, and `app` shows the inline Theme control. Closing a panel removes the section parameter.
-Account contains profile details. Data management is the final section and contains the account-deletion action;
+The Account disclosure edits the profile name. Data management is the final section and contains the account-deletion action;
 its controls stay hidden when Account or the profile shortcut is open. Deletion uses a flat subsection with an
 explicit button and the existing confirmation dialog, without a Danger Zone card. Direct links use `section=data-management`.
 The group/disclosure/subsection heading levels are H2/H3/H4. Theme applies immediately through the theme service
@@ -609,7 +610,7 @@ Long statuses wrap above the action when they need more space. The desktop foote
 The settings write merges edited fields to preserve other preferences saved concurrently. Presets edit their full unit bundle,
 and coupled fields such as event chart line continuity are saved together.
 Pristine implicit submits are ignored. Section summaries follow staged form values (including disabled consent fields),
-and untouched consent summaries refresh with the user input. Profile details and name live in Account, watermark
+and untouched consent summaries refresh with the user input. Profile details and the name editor are at the top of Settings, watermark
 text lives in Charts, and week start lives in Units & formatting. Customize units is a second Material disclosure;
 its fields remain mounted and preserve edits while hidden. A unit preset is selected only when distance, speed,
 pace, swim pace, and vertical speed all match it; mixed choices show Custom unit choices and allow reapplying
