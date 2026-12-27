@@ -1089,6 +1089,15 @@ mat-paginator {
     font-size: 1.85rem;
   }
 
+  .comparison-section-tabs a[mat-tab-link] {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--qs-tap-min);
+    height: auto;
+    padding-inline: var(--space-1);
+    white-space: normal;
+  }
+
   .upload-composer,
   .comparison-table-controls {
     grid-template-columns: minmax(0, 1fr);

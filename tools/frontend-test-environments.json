@@ -11,6 +11,7 @@
     "src/app/components/shared/terrain/terrain.geometry.spec.ts",
     "src/app/components/shared/workspace-consistency.browser.spec.ts",
     "src/app/components/sidenav/sidenav-profile-layout.browser.spec.ts",
+    "src/app/components/tools/comparison-navigation-layout.browser.spec.ts",
     "src/app/components/user-settings/account-settings-layout.browser.spec.ts",
     "src/app/firebase/android-beta.spec.ts",
     "src/app/helpers/account-startup-diagnostics.helper.spec.ts",
