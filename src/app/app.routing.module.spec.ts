@@ -61,6 +61,27 @@ async function resolvedRouteData(route: Route | undefined): Promise<Record<strin
 }
 
 describe('AppRoutingModule routes', () => {
+  it('defines a compact toolbar location for every concrete application route', () => {
+    for (const route of routes.filter(item => item.redirectTo === undefined)) {
+      expect(route.data?.['shellHeader'], route.path).toBeInstanceOf(Array);
+      expect(route.data?.['shellHeader'].length, route.path).toBeGreaterThan(0);
+    }
+  });
+
+  it.each([
+    ['dashboard', ['Dashboard']],
+    ['calendar/day/:date', ['Calendar', 'Calendar day']],
+    ['training/plans', ['Training', 'Plans']],
+    ['training/plans/library/new', ['Plans', 'Workout library', 'Save a workout']],
+    ['health/compare', ['Health', 'Timeline notes']],
+    ['tools/compare', ['Tools', 'Compare & benchmark']],
+    ['tools/compare/saved', ['Tools', 'Compare', 'Saved comparisons']],
+    ['services', ['Connectivity']],
+    ['user/:userID/event/:eventID', ['Activities', 'Activity details']],
+  ])('uses the approved context for /%s', (path, header) => {
+    expect(routes.find(route => route.path === path)?.data?.['shellHeader']).toEqual(header);
+  });
+
   it.each([
     { workspace: 'activities', detailSegment: 'event', list: { search: 'hill', pageIndex: 2, period: 'week' } },
     { workspace: 'routes', detailSegment: 'route', list: { search: 'loop', fileType: 'gpx' } },

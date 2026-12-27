@@ -142,11 +142,6 @@ export class SideNavComponent {
     this.hapticsService.selection();
   }
 
-  public closeSideNav(): void {
-    this.hapticsService.selection();
-    this.sideNav.close();
-  }
-
   public openAccountSettings(alreadyActive: boolean): void {
     if (alreadyActive) {
       this.injector.get(ShellNavigationEffectsService).scrollToTop();

@@ -1,5 +1,6 @@
 {
   "node": [
+    "src/app/components/app-shell-header/app-shell-header-layout.browser.spec.ts",
     "src/app/components/benchmark/benchmark-analysis.browser.spec.ts",
     "src/app/components/dashboard/dashboard-refresh.spec.ts",
     "src/app/components/event-table/event-table.browser.spec.ts",
@@ -193,6 +194,7 @@
     "src/app/helpers/sentry-oauth-url.helper.spec.ts",
     "src/app/helpers/service-connection-accounts.helper.spec.ts",
     "src/app/helpers/service-setup-redirect.helper.spec.ts",
+    "src/app/helpers/shell-header-context.helper.spec.ts",
     "src/app/helpers/sports-lib-metric-semantics.spec.ts",
     "src/app/helpers/stat-label.helper.spec.ts",
     "src/app/helpers/stats-diff.helper.spec.ts",

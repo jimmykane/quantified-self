@@ -81,13 +81,13 @@ export class GracePeriodBannerComponent implements OnInit, AfterViewInit, OnDest
             this.resizeObserver = new ResizeObserver(() => {
                 this.updateHeight();
             });
-            this.resizeObserver.observe(this.bannerElement.nativeElement);
+            this.resizeObserver.observe(this.bannerElement.nativeElement, { box: 'border-box' });
         }
     }
 
     private updateHeight(): void {
         if (this._bannerElement && !this.isDismissed) {
-            const height = this._bannerElement.nativeElement.offsetHeight;
+            const height = Math.ceil(this._bannerElement.nativeElement.getBoundingClientRect().height);
             this.logger.info('[GracePeriodBanner] updateHeight - emitting height:', height);
             this.heightChanged.emit(height);
         } else {

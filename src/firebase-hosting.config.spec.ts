@@ -444,7 +444,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    // Getting Started puts Send activities in Overview and explains Help & support and Account navigation.
+    // Getting Started puts Send activities in Overview and the installed version in Help & support.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
   });
 
@@ -617,7 +617,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    // Getting Started puts Send activities in Overview and explains Help & support and Account navigation.
+    // Getting Started puts Send activities in Overview and the installed version in Help & support.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
@@ -718,7 +718,7 @@ describe('Firebase Hosting configuration', () => {
     // Settings help covers immediate theme saves and editing while the shared progress bar runs.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    // Getting Started puts Send activities in Overview and explains Help & support and Account navigation.
+    // Getting Started puts Send activities in Overview and the installed version in Help & support.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');
