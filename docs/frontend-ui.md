@@ -1081,7 +1081,12 @@ The Event Details summary uses a single outlined, padded hero-metric surface via
 `--qs-hero-metrics-*` variables, neutral metadata, and the same readable numeric typography in summary cards. Summary-card
 labels and composite readings wrap when needed so the values remain visible within the phone grid.
 Map and chart section headings retain their icons and have visible titles. Layers, Visible charts and Options
-are labeled menu actions on wider screens and compact icon actions with the same accessible names on phones.
+are labeled menu actions on wider screens and square, surface-free icon actions with the same accessible names on phones.
+The header keeps action groups aligned to the inline end, wrapping together when necessary. Map fullscreen is available
+from the header even in embedded browsers that deny native fullscreen. The fallback moves the live map into a full-window
+CDK overlay, preserving its camera and track controls, and restores the map on exit or Escape. Performance chart headers
+use readable Material title and body typography in Event Details while dashboard cards retain their compact treatment.
+Multi-metric intensity plots reserve enough height for recorded percentage badges and retain that height when metrics are hidden.
 Summary tabs preserve scrolling, category selection and touch targets.
 At tablet widths, activity details set `--summary-primary-info-metrics-order` to keep summary actions beside the
 identity and place the hero metrics below them, rather than creating a third header row.

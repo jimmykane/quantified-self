@@ -196,11 +196,11 @@
     "colours": 0
   },
   "src/app/components/event/map/event.card.map.component.css": {
-    "tokens": 5,
+    "tokens": 4,
     "colours": 0
   },
   "src/app/components/event/performance-charts/event.performance-charts.component.css": {
-    "tokens": 7,
+    "tokens": 6,
     "colours": 0
   },
   "src/app/components/event/performance-charts/performance-chart-header.css": {
