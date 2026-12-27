@@ -4,6 +4,7 @@ import {
   sign as signJwt,
 } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AccessTokenRecord,
@@ -574,6 +575,52 @@ function clientAssertionParams(assertion: string) {
 }
 
 describe('MCP OAuth service', () => {
+  it('accepts the public ChatGPT plugin authorization scopes and retains explicit user consent', async () => {
+    const submission = JSON.parse(readFileSync(
+      new URL('../../../plugins/quantified-self/mcp.submission.json', import.meta.url),
+      'utf8',
+    ));
+
+    const server = submission.mcpServers['quantified-self'];
+    const auth = server.extensions['com.openai'].auth;
+    const requestedScopes = [...auth.baseScopes, ...auth.defaultScopes];
+
+    expect(server).toMatchObject({ type: 'streamable-http', url: 'https://quantified-self.io/mcp' });
+    expect(auth).toMatchObject({
+      type: 'oauth',
+      authorizationUrl: 'https://quantified-self.io/oauth/authorize',
+      tokenUrl: 'https://quantified-self.io/oauth/token',
+      client: { mode: 'cimd' },
+      resource: server.url,
+      baseScopes: [MCP_OAUTH_SCOPES.MetricsRead],
+    });
+    expect(requestedScopes.slice().sort()).toEqual(Object.values(MCP_OAUTH_SCOPES).sort());
+
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => privateClientMetadata(),
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    const params = privateAuthorizationParams('v'.repeat(43));
+    await expect(service.startAuthorization({ ...params, scope: undefined }, 'https://quantified-self.io'))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+
+    const started = await service.startAuthorization({
+      ...params,
+      scope: requestedScopes.join(' '),
+      resource: auth.resource,
+    }, 'https://quantified-self.io');
+
+    expect(started.consentUrl).toContain('/mcp/authorize?request_id=');
+    expect(store.requests.get(started.requestId)).toMatchObject({ scopes: requestedScopes, status: 'pending' });
+    expect(store.connections.size).toBe(0);
+    expect(store.accessTokens.size).toBe(0);
+  });
+
   it.each(['authorization_code', 'refresh_token'])('retains safe rejection reasons for the %s token grant', async grantType => {
     const service = createMcpOAuthService({
       store: createMemoryStore(), now: () => 1000,

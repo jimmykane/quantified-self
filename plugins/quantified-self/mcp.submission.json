@@ -1,0 +1,45 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "quantified-self": {
+      "type": "streamable-http",
+      "url": "https://quantified-self.io/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://quantified-self.io/oauth/authorize",
+            "tokenUrl": "https://quantified-self.io/oauth/token",
+            "client": {
+              "mode": "cimd"
+            },
+            "resource": "https://quantified-self.io/mcp",
+            "baseScopes": [
+              "metrics:read"
+            ],
+            "defaultScopes": [
+              "health:read",
+              "timeline-notes:read",
+              "timeline-notes:write",
+              "private-plan-templates:read",
+              "training-plans:read",
+              "training-plans:write",
+              "training-delivery:write",
+              "measurements:read",
+              "measurements:write",
+              "training-thresholds:read",
+              "training-thresholds:write",
+              "sleep:read",
+              "activity-details:read",
+              "events:write",
+              "activity-descriptions:read",
+              "activity-location:read",
+              "routes:read",
+              "route-location:read"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
