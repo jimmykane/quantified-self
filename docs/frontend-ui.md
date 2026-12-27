@@ -1,13 +1,30 @@
 # Frontend UI Composition
 
+## App header navigation
+
+The app's location labels come from static `shellHeader` arrays on the activated routes. The last label is the current
+page; preceding labels provide the parent context. Empty-path lazy children inherit the nearest configured location.
+Settings can append an allowlisted `shellHeaderSections` label for its selected section. Route labels are independent
+of SEO titles and never expose resource IDs, arbitrary query values or resolved user data. The shell updates this
+context on successful navigation, including redirects and query-only changes.
+
+Desktop shows the hamburger, Quantified Self brand, horizontal location and existing toolbar actions. At the shared
+handset breakpoint, signed-in users see the compact brand mark beside the current location. When the available
+width is especially narrow, the mark sits above the page title. Parent labels appear above the title when space permits.
+Signed-out and auth-pending users retain the compact Home brand beside their location. The hamburger continues
+to open the existing navigation drawer. If context is unavailable, the brand remains accessible at every width.
+Existing action handlers retain ownership of navigation and haptic feedback.
+
 ## App header progress
 
-Provider history uses a lazy authenticated text action and the same live cards on the owner's Dashboard and in its
-Material panel/bottom sheet. The status uses a compact 40 px action, a 12 px icon and a single-line label. Under crowding,
-only its label truncates; the provider count remains visible and hover/focus reveals the full status. Phone action gaps
-are tighter so import status, local processing and account actions share one row at 320 px. `AppShellHeaderComponent`
-reports the measured header height so shell content,
-navigation offsets and scroll hiding remain aligned. The default remains 64 px. No additional provider work starts
+Provider history uses a lazy authenticated icon action and the same live cards on the owner's Dashboard and in its
+Material panel/bottom sheet. The status uses a compact 40 px action with a provider count badge when applicable and
+a tooltip for the full status. Phone action gaps are tighter. The toolbar remains one row at 64 px, with additional top
+safe-area space when the grace-period banner is absent. A narrow location uses a compact two-line title within that row
+when concurrent import, processing and account actions reduce its available width. At the smallest location widths,
+the full parent path is available in the accessible label and tooltip. The grace-period banner provides its
+own measured height and top safe-area space above the toolbar. `AppShellHeaderComponent` reports its measured header
+height so shell content, navigation offsets and scroll hiding remain aligned. No additional provider work starts
 when the header, cards or details panel render. See [history progress](connection-history-import.md#shared-header-and-dashboard-progress).
 
 ## Homepage example loading
@@ -519,7 +536,7 @@ contracts, consent, queries and mutations are unchanged. No backend deployment o
 Signed-in navigation uses twelve direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities, Compare & benchmark, Send activities),
 **Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
 Below these, **Help & support** opens the Help, Release Notes,
-contact, bug-report, policies and GitHub actions. The installed version appears beside the app name in the drawer header.
+contact, bug-report, policies and GitHub actions. The installed version appears below those actions in the support menu.
 A compact account row opens Account & settings, Connectivity,
 Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
 Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row

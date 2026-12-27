@@ -96,6 +96,7 @@ const TRAINING_PLANS_ROUTE_DATA: Data = {
 function trainingPlansRoute(
   path: string,
   mode: 'browse' | 'create' | 'edit' | 'library-browse' | 'library-create' | 'library-edit',
+  shellHeader: readonly string[],
   scope: 'plans' | 'standalone' = 'plans',
   preload = false,
 ): Route {
@@ -103,7 +104,7 @@ function trainingPlansRoute(
     path,
     loadComponent: () => import('./components/plans/plans-workspace.component')
       .then(module => module.PlansWorkspaceComponent),
-    data: { ...TRAINING_PLANS_ROUTE_DATA, trainingPlansMode: mode, trainingPlansScope: scope, preload },
+    data: { ...TRAINING_PLANS_ROUTE_DATA, shellHeader, trainingPlansMode: mode, trainingPlansScope: scope, preload },
     canMatch: [authGuard, onboardingGuard],
   };
 }
@@ -154,6 +155,7 @@ const topLevelRoutes: Routes = [
     path: 'login',
     loadChildren: () => import('./modules/login.module').then(module => module.LoginModule),
     data: {
+      shellHeader: ['Login'],
       title: 'Login',
       description: 'Login to your Quantified Self account to access your dashboard and activity data.',
       robots: 'noindex, nofollow',
@@ -163,13 +165,13 @@ const topLevelRoutes: Routes = [
     path: 'onboarding',
     loadComponent: () => import('./components/onboarding/onboarding.component').then(m => m.OnboardingComponent),
     canMatch: [authGuard],
-    data: { title: 'Welcome' }
+    data: { shellHeader: ['Welcome'], title: 'Welcome' }
   },
   {
     path: 'admin',
     loadChildren: () => import('./modules/admin.module').then(m => m.AdminModule),
     canMatch: [authGuard, adminGuard],
-    data: { title: 'Admin Dashboard' }
+    data: { shellHeader: ['Admin'], title: 'Admin Dashboard' }
   },
   {
     path: 'pricing',
@@ -180,6 +182,7 @@ const topLevelRoutes: Routes = [
       jsonLd: lazyPublicPricingJsonLdResolver,
     },
     data: {
+      shellHeader: ['Plans & pricing'],
       title: 'Plans & Pricing',
       preload: true,
       description: 'Support the development of Quantified Self. Unlock unlimited activity history and seamless sync for Garmin, Suunto, COROS, and Wahoo while helping keep the project independent.',
@@ -191,6 +194,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/pricing/pricing.component').then(m => m.PricingComponent),
     canMatch: [authGuard],
     data: {
+      shellHeader: ['Subscription'],
       title: 'Subscription',
       preload: true
     }
@@ -200,12 +204,13 @@ const topLevelRoutes: Routes = [
     resolve: { analyzeSetup: lazyAnalyzeSetupResolver },
     loadComponent: () => import('./components/payment-success/payment-success.component').then(m => m.PaymentSuccessComponent),
     canMatch: [authGuard],
-    data: { title: 'Payment Success' }
+    data: { shellHeader: ['Payment success'], title: 'Payment Success' }
   },
   {
     path: 'help',
     loadComponent: () => import('./components/help/help-page.component').then(m => m.HelpPageComponent),
     data: {
+      shellHeader: ['Help & support'],
       title: 'Help & Support',
       preload: true,
       description: 'Get help with Training analysis, provider imports and sync, Wahoo activity and route delivery, MCP client setup, uploads, billing, privacy, and troubleshooting.',
@@ -250,6 +255,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/integrations/integrations-hub-page.component').then(m => m.IntegrationsHubPageComponent),
     resolve: integrationHubRouteData(),
     data: {
+      shellHeader: ['Integrations'],
       preload: true,
     },
   },
@@ -258,6 +264,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/integrations/provider-integration-page.component').then(m => m.ProviderIntegrationPageComponent),
     resolve: providerIntegrationRouteData('garmin'),
     data: {
+      shellHeader: ['Integrations', 'Garmin'],
       preload: true,
       integrationProvider: 'garmin',
     },
@@ -267,6 +274,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/integrations/provider-integration-page.component').then(m => m.ProviderIntegrationPageComponent),
     resolve: providerIntegrationRouteData('suunto'),
     data: {
+      shellHeader: ['Integrations', 'Suunto'],
       preload: true,
       integrationProvider: 'suunto',
     },
@@ -276,6 +284,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/integrations/provider-integration-page.component').then(m => m.ProviderIntegrationPageComponent),
     resolve: providerIntegrationRouteData('coros'),
     data: {
+      shellHeader: ['Integrations', 'COROS'],
       preload: true,
       integrationProvider: 'coros',
     },
@@ -285,6 +294,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/integrations/provider-integration-page.component').then(m => m.ProviderIntegrationPageComponent),
     resolve: providerIntegrationRouteData('wahoo'),
     data: {
+      shellHeader: ['Integrations', 'Wahoo'],
       preload: true,
       integrationProvider: 'wahoo',
     },
@@ -293,6 +303,7 @@ const topLevelRoutes: Routes = [
     path: 'tools',
     loadComponent: () => import('./components/tools/tools-hub-page.component').then(m => m.ToolsHubPageComponent),
     data: {
+      shellHeader: ['Tools'],
       title: 'Workout Data Tools',
       preload: true,
       description: 'Use Quantified Self tools to compare FIT, GPX, TCX, JSON, and SML files, create saved benchmark reports, and review device test results in one training dashboard.',
@@ -313,6 +324,7 @@ const topLevelRoutes: Routes = [
       toolsCompareAuth: toolsCompareAuthResolver,
     },
     data: {
+      shellHeader: ['Tools', 'Compare & benchmark'],
       title: 'Compare GPX Files Online | FIT & TCX',
       preload: true,
       description: 'Compare two GPX tracks on one map and review distance and elevation. FIT and TCX work too. Sign in with a free account to compare your files.',
@@ -346,6 +358,7 @@ const topLevelRoutes: Routes = [
       toolsCompareAuth: toolsCompareAuthResolver,
     },
     data: {
+      shellHeader: ['Tools', 'Compare', 'Saved comparisons'],
       title: 'Saved File Comparisons',
       preload: true,
       defaultTab: 'saved',
@@ -358,6 +371,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/features/workout-data-comparison-page.component').then(m => m.WorkoutDataComparisonPageComponent),
     resolve: workoutDataComparisonRouteData(),
     data: {
+      shellHeader: ['Features', 'Workout data comparison'],
       preload: true,
     },
   },
@@ -366,6 +380,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/features/supported-activities-page.component').then(m => m.SupportedActivitiesPageComponent),
     resolve: supportedActivitiesRouteData(),
     data: {
+      shellHeader: ['Features', 'Supported activities'],
       preload: true,
     },
   },
@@ -374,6 +389,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('featuresHub'),
     data: {
+      shellHeader: ['Features'],
       preload: true,
     },
     pathMatch: 'full'
@@ -383,6 +399,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('activityCalendar'),
     data: {
+      shellHeader: ['Features', 'Activity calendar'],
       preload: true,
     },
   },
@@ -391,6 +408,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('trainingAnalysis'),
     data: {
+      shellHeader: ['Features', 'Training analysis'],
       preload: true,
     },
   },
@@ -399,6 +417,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('trainingPlans'),
     data: {
+      shellHeader: ['Features', 'Training plans'],
       preload: true,
     },
   },
@@ -407,6 +426,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('trainingDashboard'),
     data: {
+      shellHeader: ['Features', 'Training dashboard'],
       preload: true,
     },
   },
@@ -414,13 +434,14 @@ const topLevelRoutes: Routes = [
     path: PUBLIC_FEATURE_PATHS.health,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('health'),
-    data: { preload: true },
+    data: { shellHeader: ['Features', 'Health'], preload: true },
   },
   {
     path: PUBLIC_FEATURE_PATHS.activityMap,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('activityMap'),
     data: {
+      shellHeader: ['Features', 'Activity map'],
       preload: true,
     },
   },
@@ -429,6 +450,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('mcpServer'),
     data: {
+      shellHeader: ['Features', 'MCP server'],
       preload: true,
     },
   },
@@ -437,6 +459,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('assistant'),
     data: {
+      shellHeader: ['Features', 'Assistant'],
       preload: true,
     },
   },
@@ -445,6 +468,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('fitGpxTcxFileAnalyzer'),
     data: {
+      shellHeader: ['Features', 'File analyzer'],
       preload: true,
     },
   },
@@ -453,6 +477,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('routeFiles'),
     data: {
+      shellHeader: ['Features', 'Route files'],
       preload: true,
     },
   },
@@ -461,6 +486,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('guidesHub'),
     data: {
+      shellHeader: ['Guides'],
       preload: true,
     },
     pathMatch: 'full'
@@ -469,31 +495,32 @@ const topLevelRoutes: Routes = [
     path: PUBLIC_GUIDE_PATHS.importStravaToSuunto,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importStravaToSuunto'),
-    data: { preload: true },
+    data: { shellHeader: ['Guides', 'Strava to Suunto'], preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.importStravaToGarmin,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importStravaToGarmin'),
-    data: { preload: true },
+    data: { shellHeader: ['Guides', 'Strava to Garmin'], preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.importStravaToWahoo,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importStravaToWahoo'),
-    data: { preload: true },
+    data: { shellHeader: ['Guides', 'Strava to Wahoo'], preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.importStravaToCoros,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importStravaToCoros'),
-    data: { preload: true },
+    data: { shellHeader: ['Guides', 'Strava to COROS'], preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.syncGarminToSuunto,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('syncGarminToSuunto'),
     data: {
+      shellHeader: ['Guides', 'Garmin to Suunto'],
       preload: true,
     },
   },
@@ -502,6 +529,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('syncGarminToWahoo'),
     data: {
+      shellHeader: ['Guides', 'Garmin to Wahoo'],
       preload: true,
     },
   },
@@ -510,6 +538,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('syncCorosToSuunto'),
     data: {
+      shellHeader: ['Guides', 'COROS to Suunto'],
       preload: true,
     },
   },
@@ -518,6 +547,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('syncWahooToSuunto'),
     data: {
+      shellHeader: ['Guides', 'Wahoo to Suunto'],
       preload: true,
     },
   },
@@ -526,6 +556,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('wahooGarminTrainingData'),
     data: {
+      shellHeader: ['Guides', 'Wahoo and Garmin training data'],
       preload: true,
     },
   },
@@ -533,13 +564,14 @@ const topLevelRoutes: Routes = [
     path: PUBLIC_GUIDE_PATHS.compareGarminSuunto,
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('compareGarminSuunto'),
-    data: { preload: true },
+    data: { shellHeader: ['Guides', 'Compare Garmin and Suunto GPS'], preload: true },
   },
   {
     path: PUBLIC_GUIDE_PATHS.garminChatgpt,
     loadComponent: () => import('./components/public-seo/garmin-chatgpt-guide.component').then(m => m.GarminChatgptGuideComponent),
     resolve: publicSeoRouteData('garminChatgpt'),
     data: {
+      shellHeader: ['Guides', 'Garmin data in ChatGPT'],
       preload: true,
     },
   },
@@ -548,6 +580,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importActivitiesToSuunto'),
     data: {
+      shellHeader: ['Guides', 'Import activities to Suunto'],
       preload: true,
     },
   },
@@ -556,6 +589,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('importActivitiesToWahoo'),
     data: {
+      shellHeader: ['Guides', 'Import activities to Wahoo'],
       preload: true,
     },
   },
@@ -564,6 +598,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('syncSuuntoRoutesToGarmin'),
     data: {
+      shellHeader: ['Guides', 'Suunto routes to Garmin'],
       preload: true,
     },
   },
@@ -572,6 +607,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/public-seo/public-seo-page.component').then(m => m.PublicSeoPageComponent),
     resolve: publicSeoRouteData('centralizeWorkoutData'),
     data: {
+      shellHeader: ['Guides', 'Centralize workout data'],
       preload: true,
     },
   },
@@ -580,6 +616,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/assistant/assistant-page.component').then(m => m.AssistantPageComponent),
     canMatch: [authGuard, onboardingGuard, assistantGuard],
     data: {
+      shellHeader: ['Assistant'],
       title: 'Assistant',
       preload: true,
       description: 'Chat with the built-in Assistant grounded in read-only Quantified Self tools for sleep, readiness, Training, measurements, and activities.',
@@ -590,6 +627,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/whats-new/whats-new-page.component').then(m => m.WhatsNewPageComponent),
     resolve: { releases: releasesResolver },
     data: {
+      shellHeader: ['Release notes'],
       title: 'Release Notes',
       preload: true,
       description: 'Stay up to date with the latest features, improvements, and bug fixes in Quantified Self.',
@@ -607,31 +645,31 @@ const topLevelRoutes: Routes = [
     resolve: { analyzeSetup: lazyAnalyzeSetupResolver },
     loadComponent: () => import('./components/payment-cancel/payment-cancel.component').then(m => m.PaymentCancelComponent),
     canMatch: [authGuard, onboardingGuard],
-    data: { title: 'Payment Cancelled' }
+    data: { shellHeader: ['Payment cancelled'], title: 'Payment Cancelled' }
   },
   {
     path: 'send-activities/:provider',
     loadComponent: () => import('./components/activity-send/activity-send-page.component').then(module => module.ActivitySendPageComponent),
     canMatch: [authGuard, onboardingGuard],
-    data: { title: 'Send activities', robots: 'noindex, follow' },
+    data: { shellHeader: ['Send activities', 'Send to provider'], title: 'Send activities', robots: 'noindex, follow' },
   },
   {
     path: 'send-activities',
     loadComponent: () => import('./components/activity-send/activity-send-page.component').then(module => module.ActivitySendPageComponent),
     canMatch: [authGuard, onboardingGuard],
-    data: { title: 'Send activities', robots: 'noindex, follow' },
+    data: { shellHeader: ['Send activities'], title: 'Send activities', robots: 'noindex, follow' },
   },
   {
     path: 'services',
     resolve: { analyzeSetup: lazyAnalyzeSetupResolver },
     loadChildren: () => import('./modules/services.module').then(module => module.ServicesModule),
-    data: { title: 'Services', preload: true },
+    data: { shellHeader: ['Connectivity'], title: 'Services', preload: true },
     canMatch: [authGuard, onboardingGuard]
   },
   {
     path: 'dashboard',
     loadChildren: loadDashboard,
-    data: { title: 'Dashboard', preload: true },
+    data: { shellHeader: ['Dashboard'], title: 'Dashboard', preload: true },
     canMatch: [authGuard, onboardingGuard],
     canActivate: [androidWorkspaceRestoreGuard],
   },
@@ -640,14 +678,14 @@ const topLevelRoutes: Routes = [
     pathMatch: 'full',
     loadComponent: () => import('./components/timeline-notes/timeline-note-comparisons-page.component')
       .then(module => module.TimelineNoteComparisonsPageComponent),
-    data: { title: 'Note comparisons', robots: 'noindex, nofollow' },
+    data: { shellHeader: ['Health', 'Timeline notes'], title: 'Note comparisons', robots: 'noindex, nofollow' },
     canMatch: [authGuard, onboardingGuard]
   },
   {
     path: 'health/compare/:noteId',
     loadComponent: () => import('./components/timeline-notes/timeline-note-comparison-page.component')
       .then(module => module.TimelineNoteComparisonPageComponent),
-    data: { title: 'Note comparison', robots: 'noindex, nofollow' },
+    data: { shellHeader: ['Health', 'Timeline notes', 'Note comparison'], title: 'Note comparison', robots: 'noindex, nofollow' },
     canMatch: [authGuard, onboardingGuard]
   },
   {
@@ -655,6 +693,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/health/health-workspace.component')
       .then(module => module.HealthWorkspaceComponent),
     data: {
+      shellHeader: ['Health'],
       title: 'Health',
       preload: true,
       description: 'Cross-service Sleep, heart rate, HRV, and health metric history with source-separated comparisons.',
@@ -666,6 +705,7 @@ const topLevelRoutes: Routes = [
     path: 'activities',
     loadComponent: () => import('./components/activities/activities-page.component').then(module => module.ActivitiesPageComponent),
     data: {
+      shellHeader: ['Activities'],
       title: 'Activities', preload: true,
       description: 'Explore your activity history with search, tags, date range and sport filters.',
       robots: 'noindex, follow',
@@ -679,6 +719,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/calendar/calendar-page/calendar-page.component')
       .then(module => module.CalendarPageComponent),
     data: {
+      shellHeader: ['Calendar', 'Calendar day'],
       title: 'Calendar day',
       calendarMode: 'day',
       description: 'Activities, health, Timeline notes, and planned workouts for a selected day.',
@@ -691,6 +732,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/calendar/calendar-page/calendar-page.component')
       .then(module => module.CalendarPageComponent),
     data: {
+      shellHeader: ['Calendar'],
       title: 'Calendar',
       preload: true,
       description: 'Week, Month, and Year activity calendar with duration-scaled activity groups and period totals.',
@@ -699,21 +741,22 @@ const topLevelRoutes: Routes = [
     canMatch: [authGuard, onboardingGuard]
   },
   { path: 'training/plans/catalog', loadComponent: () => import('./components/plans/plan-catalog.component').then(m => m.PlanCatalogComponent),
-    data: { ...TRAINING_PLANS_ROUTE_DATA, title: 'Training plan library' }, canMatch: [authGuard, onboardingGuard] },
-  trainingPlansRoute('training/plans/workout/:workoutId', 'edit'),
-  trainingPlansRoute('training/plans/library/new', 'library-create'),
-  trainingPlansRoute('training/plans/library/:itemId', 'library-edit'),
-  trainingPlansRoute('training/plans/library', 'library-browse'),
-  trainingPlansRoute('training/plans/standalone/new', 'create', 'standalone'),
-  trainingPlansRoute('training/plans/plan/:planId/new', 'create'),
-  trainingPlansRoute('training/plans/new', 'create'),
-  trainingPlansRoute('training/plans/standalone', 'browse', 'standalone'),
-  trainingPlansRoute('training/plans/plan/:planId', 'browse'),
-  trainingPlansRoute('training/plans', 'browse', 'plans', true),
+    data: { shellHeader: ['Training', 'Plans', 'Training plan library'], ...TRAINING_PLANS_ROUTE_DATA, title: 'Training plan library' }, canMatch: [authGuard, onboardingGuard] },
+  trainingPlansRoute('training/plans/workout/:workoutId', 'edit', ['Training', 'Plans', 'Edit workout']),
+  trainingPlansRoute('training/plans/library/new', 'library-create', ['Plans', 'Workout library', 'Save a workout']),
+  trainingPlansRoute('training/plans/library/:itemId', 'library-edit', ['Plans', 'Workout library', 'Edit saved workout']),
+  trainingPlansRoute('training/plans/library', 'library-browse', ['Training', 'Plans', 'Workout library']),
+  trainingPlansRoute('training/plans/standalone/new', 'create', ['Plans', 'Standalone workouts', 'Add workout'], 'standalone'),
+  trainingPlansRoute('training/plans/plan/:planId/new', 'create', ['Training', 'Plans', 'Add workout']),
+  trainingPlansRoute('training/plans/new', 'create', ['Training', 'Plans', 'New plan']),
+  trainingPlansRoute('training/plans/standalone', 'browse', ['Training', 'Plans', 'Standalone workouts'], 'standalone'),
+  trainingPlansRoute('training/plans/plan/:planId', 'browse', ['Training', 'Plans', 'Plan details']),
+  trainingPlansRoute('training/plans', 'browse', ['Training', 'Plans'], 'plans', true),
   {
     path: 'training',
     loadChildren: () => import('./modules/training.module').then(module => module.TrainingModule),
     data: {
+      shellHeader: ['Training'],
       title: 'Training',
       preload: true,
       description: 'Training analysis for readiness, load trends, intensity, durability, sleep context, and historical build comparisons.',
@@ -725,6 +768,7 @@ const topLevelRoutes: Routes = [
     path: 'mytracks',
     loadChildren: () => import('./modules/my-tracks.module').then(module => module.MyTracksModule),
     data: {
+      shellHeader: ['My Tracks'],
       title: 'My Tracks',
       description: 'Explore your recorded GPS activities, detected trips and destinations on your activity map.',
       robots: 'noindex, nofollow',
@@ -735,14 +779,23 @@ const topLevelRoutes: Routes = [
   {
     path: 'routes',
     loadComponent: () => import('./components/routes/routes-page.component').then(module => module.RoutesPageComponent),
-    data: { title: 'Routes', preload: true, robots: 'noindex, follow' },
+    data: { shellHeader: ['Routes'], title: 'Routes', preload: true, robots: 'noindex, follow' },
     canMatch: [authGuard, onboardingGuard],
     canActivate: [androidWorkspaceRestoreTargetGuard],
   },
   {
     path: 'settings',
     loadChildren: () => import('./modules/user.module').then(module => module.UserModule),
-    data: { title: 'Settings', preload: true },
+    data: {
+      shellHeader: ['Settings'],
+      shellHeaderSections: {
+        account: 'Profile', profile: 'Profile', units: 'Units & formatting', dashboard: 'Dashboard',
+        training: 'Training load', 'workout-power': 'Workout power', charts: 'Charts', map: 'Maps',
+        notifications: 'Notifications', privacy: 'Privacy & emails', 'data-management': 'Data management',
+        'delete-account': 'Data management',
+      },
+      title: 'Settings', preload: true,
+    },
     canMatch: [authGuard, onboardingGuard],
   },
   {
@@ -750,6 +803,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/mcp-authorization/mcp-authorization.component')
       .then(module => module.McpAuthorizationComponent),
     data: {
+      shellHeader: ['Authorize MCP connection'],
       title: 'Authorize MCP connection',
       robots: 'noindex, nofollow',
     },
@@ -759,6 +813,7 @@ const topLevelRoutes: Routes = [
     path: 'share/event/:userID/:eventID',
     loadChildren: () => import('./modules/event.module').then(module => module.EventModule),
     data: {
+      shellHeader: ['Shared activity'],
       title: 'Shared Event',
       publicShare: true,
       shareKind: 'event',
@@ -769,6 +824,7 @@ const topLevelRoutes: Routes = [
     path: 'share/comparison/:userID/:eventID',
     loadChildren: () => import('./modules/event.module').then(module => module.EventModule),
     data: {
+      shellHeader: ['Shared comparison'],
       title: 'Shared Comparison',
       publicShare: true,
       shareKind: 'comparison',
@@ -779,14 +835,14 @@ const topLevelRoutes: Routes = [
   {
     path: 'user/:userID/event/:eventID',
     loadChildren: () => import('./modules/event.module').then(module => module.EventModule),
-    data: { title: 'Event Details', progressiveDetails: true },
+    data: { shellHeader: ['Activities', 'Activity details'], title: 'Event Details', progressiveDetails: true },
     canMatch: [authGuard, onboardingGuard],
     canActivate: [androidWorkspaceRestoreTargetGuard],
   },
   {
     path: 'user/:userID/route/:routeID',
     loadComponent: () => import('./components/routes/route-detail/route-detail.component').then(module => module.RouteDetailComponent),
-    data: { title: 'Route Details' },
+    data: { shellHeader: ['Routes', 'Route details'], title: 'Route Details' },
     canMatch: [authGuard, onboardingGuard],
     canActivate: [androidWorkspaceRestoreTargetGuard],
   },
@@ -794,6 +850,7 @@ const topLevelRoutes: Routes = [
     path: 'privacy',
     loadChildren: () => import('./modules/policies.module').then(module => module.PoliciesModule),
     data: {
+      shellHeader: ['Policies', 'Privacy policy'],
       title: 'Privacy Policy',
       preload: true,
       policyPage: 'privacy',
@@ -811,6 +868,7 @@ const topLevelRoutes: Routes = [
     path: 'terms',
     loadChildren: () => import('./modules/policies.module').then(module => module.PoliciesModule),
     data: {
+      shellHeader: ['Policies', 'Terms of service'],
       title: 'Terms of Service',
       preload: true,
       policyPage: 'terms',
@@ -828,6 +886,7 @@ const topLevelRoutes: Routes = [
     path: 'policies',
     loadChildren: () => import('./modules/policies.module').then(module => module.PoliciesModule),
     data: {
+      shellHeader: ['Policies'],
       title: 'Privacy Policy & Terms',
       preload: true,
       policyPage: 'all',
@@ -845,6 +904,7 @@ const topLevelRoutes: Routes = [
     path: '',
     loadComponent: () => import('./components/home/home.component').then(component => component.HomeComponent),
     data: {
+      shellHeader: ['Home'],
       title: HOME_SEO_TITLE,
       description: HOME_SEO_DESCRIPTION,
       jsonLd: HOME_SEO_JSON_LD,
@@ -855,6 +915,7 @@ const topLevelRoutes: Routes = [
     path: '**',
     loadComponent: () => import('./components/not-found/not-found.component').then(m => m.NotFoundComponent),
     data: {
+      shellHeader: ['Page not found'],
       title: 'Page Not Found',
       description: 'The Quantified Self page you requested could not be found.',
       robots: 'noindex, follow',
