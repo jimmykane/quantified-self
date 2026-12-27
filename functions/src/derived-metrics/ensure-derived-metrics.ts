@@ -300,7 +300,7 @@ export interface DerivedMetricsProbe {
     scheduledMetricKinds: DerivedMetricKind[];
 }
 
-async function readDerivedMetricsProbe(uid: string, metricKinds: DerivedMetricKind[]): Promise<DerivedMetricsProbe> {
+export async function readDerivedMetricsProbe(uid: string, metricKinds: DerivedMetricKind[]): Promise<DerivedMetricsProbe> {
     const coordinatorRef = admin.firestore().doc(
         `users/${uid}/${DERIVED_METRICS_COLLECTION_ID}/${DERIVED_METRICS_COORDINATOR_DOC_ID}`,
     );

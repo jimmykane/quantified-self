@@ -5930,6 +5930,7 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
         // Foreground preparation can expedite this exact queued generation without invalidating inputs.
         expediteGeneration?: number;
     },
+    dispatch = queueDerivedMetricsTask,
 ): Promise<EnsureDerivedMetricsResponse> {
     const metricKinds = normalizeDerivedMetricKinds(requestedMetricKinds);
     if (!isDerivedMetricsUidAllowed(uid)) {
@@ -6139,7 +6140,7 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
 
     if (shouldEnqueue && generationToQueue !== null) {
         try {
-            await queueDerivedMetricsTask(uid, generationToQueue, notBeforeMs);
+            await dispatch(uid, generationToQueue, notBeforeMs);
         } catch (error) {
             logger.error('[derived-metrics] Failed to enqueue derived metrics task', {
                 uid,

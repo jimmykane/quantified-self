@@ -1,0 +1,160 @@
+# Synthetic athlete accounts
+
+Use this operator workflow for local product checks and partner integration rehearsals. It accepts only the disposable
+`demo-qs-mobile` emulators. Never point the runner at real Auth, Firestore, Storage, provider accounts or billing.
+All recordings and observations are fictional. The local account represents Alex, a recreational runner and cyclist.
+No personal exports or partner credentials are needed.
+
+## Run the complete rehearsal
+
+Use the repository Node version, both dependency installs, the [pinned Firebase CLI](firebase-tooling.md), Java and
+Chrome as for [browser checks](ci-testing.md). From the root run one of these commands.
+
+```bash
+npm run test:demo-account
+npm run test:demo-account -- --core
+```
+
+The first command also builds Angular and opens a disposable browser profile. Set
+`QS_WEB_E2E_EVIDENCE_DIRECTORY` to an absolute directory outside the checkout for screenshots.
+The second command skips Angular and Chrome. Both compile Functions, start isolated Auth, Firestore, Storage and
+Functions, and verify two owners, interruption recovery, repeated reads, a real upload request and local MCP.
+The runner also checks rejection of an occupied owner. It discards the emulators on exit. The web build has no Mapbox
+token, so the Routes check covers the saved routes and the offline state. It cannot verify external tiles.
+
+## Provision another tester locally
+
+1. Keep `npm run demo:session` running in one terminal. Wait for the emulator ready message. This builds the
+   local CLI and stages only the demo Functions. It refuses to attach to occupied ports.
+2. In another terminal at the root, run `npm run --silent demo:account -- enroll`. Copy the printed
+   `DEMO_UID=...` assignment into the shell. Enrollment always creates a fresh throwaway identity. It takes no UID.
+3. Preview the account. The default action is `plan`. Read the counts, UTC dates, limits, original bytes and
+   expected daily coverage. Copy the full `run` digest. The preview makes no writes.
+4. Only after checking that exact UID and preview, supply the matching confirmation and digest.
+   Use the same optional profile, seed, anchor and expiry on both calls. Pin dates if working across midnight.
+
+```bash
+demo_account() {
+  npm run --silent demo:account -- "$@" --project demo-qs-mobile --uid "$DEMO_UID"
+}
+
+demo_account plan
+DEMO_RUN='<run from the preview>'
+demo_account apply --confirm-uid "$DEMO_UID" --plan-digest "$DEMO_RUN"
+demo_account status
+demo_account verify
+```
+
+Use `--profile partner-112 --seed alex-v1 --timezone UTC` for the defaults. The anchor defaults to today at
+00:00 UTC and marks the first day without recordings. The expiry defaults to 30 days after the anchor.
+`--anchor YYYY-MM-DD` and `--expires YYYY-MM-DD` accept explicit UTC dates. A future anchor, an expired window,
+or more than 30 days of evaluation is rejected. Each account owns a separate approval, digest, files and grants.
+
+For an interrupted run, read `status` and use the original run ID. A caught failure releases the lease. A process
+that disappeared without releasing it can be resumed after its last five-minute lease expires.
+
+```bash
+demo_account resume --confirm-uid "$DEMO_UID" --run "$DEMO_RUN"
+demo_account verify
+```
+
+A successful repeat of the same apply verifies the existing sources. A changed or missing verified source,
+a different seed, or an incompatible generator version stops the run. Use a fresh enrollment for a clean reset.
+For the next tester repeat steps 2–4 with their new UID and digest. Stop the session with Ctrl+C to discard the
+local project. There is no hosted reset or delete command.
+
+## What to expect
+
+| Source | Version 1 |
+| --- | --- |
+| 112 complete UTC days | 76 private workouts, including indoor rides, intervals and recovery weeks |
+| Retained originals | 68 FIT, eight TCX and four saved GPX routes in a public park |
+| Sleep | 106 primary nights, six naps, stage sequences, gaps and recovery signals |
+| Health | 112 daily summaries, 48 heart-rate samples per day, 24 manual measurements |
+| Training | One active plan with seven upcoming workouts, spanning 14 days |
+| Last 14 complete UTC days | Nine daily distance totals, 13 primary sleep summaries, 22 combined keys |
+
+The generated FIT profiles carry independent heart-rate calibration. The normal Training pipeline calculates
+load from streams. TCX files intentionally omit calibration and may contribute distance without contributing
+Form. Expect 68 positive Form days for this version. The dashboard can show that today's sleep is pending.
+The `expected` section in each preview gives the exact reconciliation dates and counts for that run.
+
+The sleep and daily Health records use a simulated Garmin format with fictional source identities because the
+normalized models require a provider. The app can show a provider label. No device is connected. Activity
+originals use manual import. No real provider tokens, bindings, sync state, callbacks, deliveries or receipts
+are created. The schedule writer requests one internal training delivery reconciliation per account. The rehearsal
+checks its kind and generation, and starts no provider worker. Only the local disposable identity helper simulates completed onboarding and policy acceptance.
+
+## Local baseline
+
+In a two-owner run with the default seed and a 2026-12-27 UTC anchor, each profile retained 2,233,594 original
+bytes. One ready user subtree contained 904 documents, including checkpoints and metadata, plus a separate
+reconciliation job. Repeated writes and retries require separate accounting. The following wall times include
+starting the CLI for each command. They exclude the initial build and emulator startup. Other tests ran concurrently.
+
+| Operator command | First owner | Second owner |
+| --- | ---: | ---: |
+| Enroll | 2.4 s | 1.3 s |
+| Plan | 1.5 s | 1.8 s |
+| Apply | 27.9 s | 38.7 s |
+| Verify | 5.4 s | 3.8 s |
+| Repeat apply | 7.4 s | 3.3 s |
+
+Measure real queue delay, database operations, indexes, egress and compute separately before quoting hosted costs or times.
+
+## SaveSlot integration rehearsal
+
+Use [the MCP guide](mcp-server.md) and [the executable example](../tools/test-demo-mcp.mjs).
+The example exercises the OAuth service with Firestore, a synthetic HTTPS client metadata response,
+PKCE S256 and a public client. It connects a real MCP client and server through paired in-memory transports.
+It does not exercise hosted discovery, the browser consent redirect, external client metadata retrieval or a deployed build.
+
+For a separately authorized pilot, the tester registers their own dedicated Starter identity, chooses their own
+policies and completes onboarding. The operator verifies the exact UID and confirms the synthetic profile.
+The tester connects SaveSlot through [QS MCP](https://quantified-self.io/mcp) with `metrics:read` and
+`sleep:read`. Use the exact registered redirect, advertised resource and supported OAuth metadata. Confirm
+the deployed inventory with `tools/list` and `list_metrics` before relying on any metric. No write permission,
+Health permission, permanent activity ID, delta API or pending catalog addition is needed for daily totals.
+
+1. Freeze both endpoints for the last 7–14 completed UTC dates. Use ISO timestamps through the final
+   millisecond of the last day. Request `query_metric` with `Distance`, `total`, `date`, `daily` and `UTC`.
+   Use the metric's returned units. Read each `aggregation.buckets[].bucketKey` and `aggregateValue`.
+2. Call `get_sleep_trend` with the same range, `groupBy=day`, `includeNaps=false` and `timeZone=UTC`.
+   Use `bucketStartMs`, duration in seconds, available score and vitals. A missing vital stays missing.
+   Optional Form uses `get_training_metric` with `metricKind=form` and `payload.dailyLoads[].dayMs` in UTC.
+   Filter those loads to the requested dates and retain their distinct modeled meaning.
+3. Upsert by the partner's persistent linked account, reporting zone, local calendar date and complete series
+   selection including aggregation, filters and nap policy. Keep secrets, grant IDs and encrypted activity
+   references out of persistent entity keys. Use calendar boundaries for local time, including 23- and 25-hour days.
+4. Stage all pages and validate the complete response before reconciling just that successful series and window.
+   Preserve explicit zeros. Remove a previously imported value only when a complete successful reread shows it
+   absent. Retain the prior data on errors, partial pages, unavailable snapshots or expired access.
+5. Repeat unchanged, then correct a night, upload a recording on a rest day and remove it. Only the relevant
+   keys change. Check the other owner stays independent. Serialize refresh and atomically replace rotated tokens.
+   Replay invalidates the grant. After revocation in Connections → MCP, stop syncing and require consent again.
+   Revocation cannot erase partner-held copies. Agree retention and deletion separately before a live test.
+
+## Operator and maintenance boundaries
+
+- [Target and manifest](../functions/src/demo/target.ts) bind a verified synthetic UID, Auth creation time,
+  dataset version, seed, dates, source payloads and original hashes. The local project uses Auth 19099,
+  Firestore 28081, Storage 19199, Functions 15001 and hub 14400 on loopback. Personal profiles are excluded.
+- [Provisioning](../functions/src/demo/provisioning.ts) stores its private journal under
+  `users/{uid}/demoProvisioning/current` with per-original checkpoints beneath it. Ordinary clients cannot
+  approve or edit this state. Import transactions check the lease and account deletion fence. Uploads use
+  create-only Storage writes and verify existing bytes on retry. The source writers retain their quota,
+  validation, stable identity, idempotency, metadata and sanitization rules.
+- The isolated Functions set omits automatic source triggers. The CLI coalesces one generation and runs the
+  actual derived worker locally. [Verification](../functions/src/demo/verification.ts) compares source update
+  times, child ownership, file generations and bytes, reparses originals, checks snapshot freshness and rejects
+  an empty Form series. Measure elapsed time and bytes per run. Emulator timings exclude production trigger,
+  queue, network, index, billing and external service costs.
+- The pilot uses existing Training planning operations and read projections. It adds no MCP tools, schemas,
+  scope changes, Assistant behavior, delivery actions or public settings. Keep production HTTP authentication
+  and App Check in the existing endpoints. Never expose the local operator helper as a callable.
+- Expiry blocks local provisioning and verification. It is not a hosted access control. Before hosting, separately
+  review eligibility and side effects, ensure visible provenance, control registration mail, marketing, analytics,
+  spending, billing, provider connections and delivery. Define grant revocation and reauthorization blocking,
+  Auth session handling, retention and recursive cleanup with the account deletion tombstone. Deployed triggers,
+  concurrent edits and recovery from stale snapshots require hosted-specific review. Use separate approvals for
+  publication, deployment, each cloud operation, account disabling or deletion, partner contact and live OAuth.

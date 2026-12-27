@@ -1,3 +1,4 @@
+import type { ManualImportGuard } from '../shared/manual-import-guard';
 import { onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
@@ -250,7 +251,7 @@ function buildOriginalRouteFileMetadata(
   routeID: string,
   originalFile: OriginalRouteFile,
   bucketName?: string,
-  uploadAttemptID = randomUUID(),
+  uploadAttemptID: string = randomUUID(),
 ): OriginalRouteFileMetaData {
   const metadata: OriginalRouteFileMetaData = {
     path: `users/${userID}/routes/${routeID}/uploads/${uploadAttemptID}/original.${originalFile.extension}`,
@@ -272,10 +273,16 @@ async function uploadOriginalRouteFile(
   userID: string,
   routeID: string,
   originalFile: OriginalRouteFile,
+  guard?: ManualImportGuard,
 ): Promise<OriginalRouteFileMetaData> {
   const bucket = admin.storage().bucket();
-  const metadata = buildOriginalRouteFileMetadata(userID, routeID, originalFile, bucket.name);
-  await saveChecksummedStorageFile(bucket.file(metadata.path), originalFile.data as Buffer);
+  const metadata = buildOriginalRouteFileMetadata(userID, routeID, originalFile, bucket.name, guard?.attemptId);
+
+  if (!Buffer.isBuffer(originalFile.data)) throw new Error('Expected binary route upload.');
+
+  if (guard) metadata.generation = await guard.retain(metadata.path, originalFile.data);
+  else await saveChecksummedStorageFile(bucket.file(metadata.path), originalFile.data);
+
   return metadata;
 }
 
@@ -447,6 +454,7 @@ async function writeRouteWithQuotaReservation(
   uploadLimit: number | null,
   sourceMetadata: ReturnType<typeof buildManualRouteSourceMetadata>,
   initialReconciliation: RouteQuotaReconciliation | null = null,
+  guard?: ManualImportGuard,
 ): Promise<RouteQuotaWriteResult> {
   const routeID = routeFile.getID();
   if (!routeID) {
@@ -472,6 +480,7 @@ async function writeRouteWithQuotaReservation(
     try {
       return await db.runTransaction(async (transaction) => {
         await assertRouteUploadUserActiveInTransaction(db, transaction, userID, 'route_upload_write');
+        await guard?.authorize(db, transaction);
 
         const [routeSnapshot, counterSnapshot] = await Promise.all([
           transaction.get(routeRef),
@@ -593,114 +602,17 @@ export const uploadRoute = onRequest({
       originalFilename,
     );
 
-    const rawBody = request.rawBody;
-    if (!rawBody || rawBody.length === 0) {
-      throw new HttpStatusError(400, 'Route file payload is empty.');
-    }
-
-    if (rawBody.length > MAX_ROUTE_UPLOAD_BYTES) {
-      throw new HttpStatusError(400, `Route file is too large (${(rawBody.length / 1024 / 1024).toFixed(1)}MB). Maximum size is 20MB.`);
-    }
-
-    await assertRouteUploadUserActive(userID, 'route_upload_before_decompression');
-    const uploadLimit = await resolveUploadLimitForUser(userID);
-    const preExpansionPreflight = await preflightRouteQuotaBeforeExpansion(
-      userID,
-      rawBody,
-      resolvedExtension,
-      uploadLimit,
-    );
-    const payloadForParsing = maybeDecompressPayloadForParsing(rawBody, resolvedExtension);
-    const routeID = preExpansionPreflight.routeID || generateUploadRouteID(userID, payloadForParsing, resolvedExtension);
-    const duplicateRouteUpload = await preflightDuplicateRouteUpload(userID, routeID);
-    if (duplicateRouteUpload) {
-      response.status(200).json({
-        routeId: routeID,
-        routesCount: duplicateRouteUpload.routesCount,
-        routeCount: duplicateRouteUpload.routesCount,
-        duplicate: true,
-        uploadLimit,
-        uploadCountAfterWrite: duplicateRouteUpload.routeCountAfterWrite,
-      });
-      return;
-    }
-    const preflightReconciliation = preExpansionPreflight.routeID
-      ? preExpansionPreflight.reconciliation
-      : await preflightRouteQuotaReservation(userID, routeID, uploadLimit);
-
-    let routeFile: AppRouteInterface;
-    try {
-      routeFile = await parseRoutePayload(payloadForParsing, resolvedExtension);
-    } catch (error) {
-      if (error instanceof HttpStatusError) {
-        throw error;
-      }
-      logger.warn('[uploadRoute] Route parsing failed', error);
-      throw new HttpStatusError(400, getRouteParsingFailureMessage(error, resolvedExtension));
-    }
-
-    if (!routeFile.hasRoutes()) {
-      throw new HttpStatusError(400, 'No routes were found in the uploaded file.');
-    }
-
-    routeFile.setID(routeID);
-    const resolvedRouteName = resolveRouteNameFromHeader(originalFilename);
-    if (resolvedRouteName) {
-      routeFile.name = resolvedRouteName;
-    }
-    if (!routeFile.createdAt) {
-      routeFile.createdAt = new Date();
-    }
-    assignRouteSegmentIDs(routeFile, routeID);
-
-    const originalFile: OriginalRouteFile = {
-      data: rawBody,
-      extension: resolveStoredExtension(resolvedExtension, rawBody),
-      startDate: routeFile.createdAt || new Date(),
-      originalFilename,
-    };
-
-    const originalFileMetadata = await uploadOriginalRouteFile(userID, routeID, originalFile);
-    const sourceMetadata = buildManualRouteSourceMetadata({
-      routeName: routeFile.name,
-      originalFile: originalFileMetadata,
-      importedAt: new Date(),
-      modifiedAt: routeFile.createdAt || null,
-    });
-    let quotaWriteResult: RouteQuotaWriteResult;
-    try {
-      quotaWriteResult = await writeRouteWithQuotaReservation(
-        userID,
-        routeFile,
-        originalFileMetadata,
-        uploadLimit,
-        sourceMetadata,
-        preflightReconciliation,
-      );
-    } catch (error) {
-      await deleteUploadedOriginalRouteFile(originalFileMetadata);
-      throw error;
-    }
-    if (quotaWriteResult.duplicate) {
-      await deleteUploadedOriginalRouteFile(originalFileMetadata);
-    }
-
-    response.status(200).json({
-      routeId: routeID,
-      routesCount: quotaWriteResult.routesCount,
-      routeCount: quotaWriteResult.routesCount,
-      duplicate: quotaWriteResult.duplicate,
-      uploadLimit,
-      uploadCountAfterWrite: quotaWriteResult.routeCountAfterWrite,
-    });
+    response.status(200).json(await importManualRoute(userID, request.rawBody, resolvedExtension, originalFilename));
   } catch (error) {
     if (error instanceof HttpStatusError) {
       response.status(error.status).json({ error: error.message });
+
       return;
     }
 
     if (error instanceof UserDeletionGuardReadError) {
       response.status(error.statusCode).json({ error: 'Could not verify account state. Please retry.' });
+
       return;
     }
 
@@ -708,3 +620,121 @@ export const uploadRoute = onRequest({
     response.status(500).json({ error: 'Could not upload route.' });
   }
 });
+
+/** A guarded retry owns a journaled file. Only ordinary random upload attempts own disposable files. */
+export async function importManualRoute(
+  userID: string, rawBody: Buffer, resolvedExtension: string, originalFilename?: string, guard?: ManualImportGuard,
+) {
+  if (!rawBody || rawBody.length === 0) {
+    throw new HttpStatusError(400, 'Route file payload is empty.');
+  }
+
+  if (rawBody.length > MAX_ROUTE_UPLOAD_BYTES) {
+    throw new HttpStatusError(400, `Route file is too large (${(rawBody.length / 1024 / 1024).toFixed(1)}MB). Maximum size is 20MB.`);
+  }
+
+  await assertRouteUploadUserActive(userID, 'route_upload_before_decompression');
+  const uploadLimit = await resolveUploadLimitForUser(userID);
+
+  const preExpansionPreflight = await preflightRouteQuotaBeforeExpansion(
+    userID,
+    rawBody,
+    resolvedExtension,
+    uploadLimit,
+  );
+
+  const payloadForParsing = maybeDecompressPayloadForParsing(rawBody, resolvedExtension);
+  const routeID = preExpansionPreflight.routeID || generateUploadRouteID(userID, payloadForParsing, resolvedExtension);
+  const duplicateRouteUpload = await preflightDuplicateRouteUpload(userID, routeID);
+
+  if (duplicateRouteUpload) {
+    return {
+      routeId: routeID,
+      routesCount: duplicateRouteUpload.routesCount,
+      routeCount: duplicateRouteUpload.routesCount,
+      duplicate: true,
+      uploadLimit,
+      uploadCountAfterWrite: duplicateRouteUpload.routeCountAfterWrite,
+    };
+  }
+
+  const preflightReconciliation = preExpansionPreflight.routeID
+    ? preExpansionPreflight.reconciliation
+    : await preflightRouteQuotaReservation(userID, routeID, uploadLimit);
+
+  let routeFile: AppRouteInterface;
+
+  try {
+    routeFile = await parseRoutePayload(payloadForParsing, resolvedExtension);
+  } catch (error) {
+    if (error instanceof HttpStatusError) {
+      throw error;
+    }
+
+    logger.warn('[uploadRoute] Route parsing failed', error);
+    throw new HttpStatusError(400, getRouteParsingFailureMessage(error, resolvedExtension));
+  }
+
+  if (!routeFile.hasRoutes()) {
+    throw new HttpStatusError(400, 'No routes were found in the uploaded file.');
+  }
+
+  routeFile.setID(routeID);
+  const resolvedRouteName = resolveRouteNameFromHeader(originalFilename);
+
+  if (resolvedRouteName) {
+    routeFile.name = resolvedRouteName;
+  }
+
+  if (!routeFile.createdAt) {
+    routeFile.createdAt = new Date();
+  }
+
+  assignRouteSegmentIDs(routeFile, routeID);
+
+  const originalFile: OriginalRouteFile = {
+    data: rawBody,
+    extension: resolveStoredExtension(resolvedExtension, rawBody),
+    startDate: routeFile.createdAt || new Date(),
+    originalFilename,
+  };
+
+  const originalFileMetadata = await uploadOriginalRouteFile(userID, routeID, originalFile, guard);
+
+  const sourceMetadata = buildManualRouteSourceMetadata({
+    routeName: routeFile.name,
+    originalFile: originalFileMetadata,
+    importedAt: new Date(),
+    modifiedAt: routeFile.createdAt || null,
+  });
+
+  let quotaWriteResult: RouteQuotaWriteResult;
+
+  try {
+    quotaWriteResult = await writeRouteWithQuotaReservation(
+      userID,
+      routeFile,
+      originalFileMetadata,
+      uploadLimit,
+      sourceMetadata,
+      preflightReconciliation,
+      guard,
+    );
+  } catch (error) {
+    if (!guard) await deleteUploadedOriginalRouteFile(originalFileMetadata);
+    throw error;
+  }
+
+  if (quotaWriteResult.duplicate) {
+    if (!guard) await deleteUploadedOriginalRouteFile(originalFileMetadata);
+  }
+
+  return {
+    routeId: routeID,
+    routesCount: quotaWriteResult.routesCount,
+    routeCount: quotaWriteResult.routesCount,
+    duplicate: quotaWriteResult.duplicate,
+    uploadLimit,
+    uploadCountAfterWrite: quotaWriteResult.routeCountAfterWrite,
+  };
+}

@@ -15,6 +15,10 @@ Before changing Training, read the [product contract](#product-contract), [owner
 
 Use the [extension checklist](#extending-training-safely), [testing and verification](#testing-and-verification), and [local diagnostics](#local-development-and-diagnostics) for the applicable change. Review [release order](#release-order) for rollout preparation.
 
+The [synthetic athlete rehearsal](demo-accounts.md) exercises the existing schedule writer and Training worker
+against real parsed recordings in isolated emulators. It verifies source coverage and Form through the current
+read contract. The local dispatcher does not change the hosted trigger or queue lifecycle.
+
 ## Planning change review
 
 Assess MCP impact for every Training planning feature, including frontend-only and backend-only work. Use the

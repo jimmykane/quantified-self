@@ -297,6 +297,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [Benchmark comparison generation and reparse preservation](docs/benchmark-comparisons.md)
 - [Reusable event tag catalog and backfill](docs/event-tag-catalog.md)
 - [Admin dashboard aggregate user history](docs/admin-dashboard-history.md)
+- [Synthetic athlete accounts and local MCP rehearsal](docs/demo-accounts.md)
 - [Unified health data foundation](docs/unified-health-data.md)
 - [Private Timeline notes](docs/timeline-notes.md)
 - [Training workspace architecture and maintenance](docs/training-workspace.md)
