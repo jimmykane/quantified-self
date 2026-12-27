@@ -1,3 +1,4 @@
+@use '@angular/material' as mat;
 @use './benchmark-beta-label';
 
 :host { display: block; }
@@ -49,11 +50,14 @@ p { overflow-wrap: anywhere; }
   .analysis-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .generation-line { flex-direction: column; align-items: stretch; }
   .findings-layout { grid-template-columns: minmax(0, 1fr); }
-  .findings-library { border-inline-end: 0; padding-inline-end: 0; max-height: 320px; overflow-y: auto; }
+  .findings-library { border-inline-end: 0; padding-inline-end: 0; padding-block-start: var(--space-2); max-height: 320px; overflow-y: auto; }
   .related-grid { grid-template-columns: minmax(0, 1fr); }
   .metric-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
 }
 @media (max-width: 420px) {
   .analysis-title h2 { font-size: var(--mat-sys-title-large-size); }
-  .analysis-controls { grid-template-columns: minmax(0, 1fr); }
+  .analysis-controls, .filters { grid-template-columns: minmax(0, 1fr); }
+  .generation-line .qs-mat-primary {
+    @include mat.button-overrides((filled-horizontal-padding: var(--space-2)));
+  }
 }

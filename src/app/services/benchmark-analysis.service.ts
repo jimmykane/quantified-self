@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Auth, authState } from 'app/firebase/auth';
 import { Firestore, doc, getDocFromServer } from 'app/firebase/firestore';
 import { DataDistance, DataGNSSDistance, DataHeartRate, DataRRRMSSD, type ActivityInterface, type User } from '@sports-alliance/sports-lib';
-import { firstValueFrom, map } from 'rxjs';
+import { catchError, distinctUntilChanged, firstValueFrom, map, of, switchMap } from 'rxjs';
 import {
   benchmarkSavedAnalysisSchema, benchmarkRequestSchema, validateBenchmarkRequest, validateBenchmarkInterpretation,
   type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
@@ -25,6 +25,17 @@ export class BenchmarkAnalysisService {
   isOwner(uid: string): boolean { return !!uid && this.auth.currentUser?.uid === uid; }
 
   ownerChanges(uid: string) { return authState(this.auth).pipe(map(user => user?.uid === uid)); }
+
+  observeSavedAnalysis(uid: string, eventId: string) {
+    return this.ownerChanges(uid).pipe(
+      distinctUntilChanged(),
+      switchMap(owner => owner ? this.events.observeSavedBenchmarkAnalysis(uid, eventId).pipe(
+        map(saved => this.isOwner(uid) && saved),
+        catchError(() => of(false)),
+      ) : of(false)),
+      distinctUntilChanged(),
+    );
+  }
 
   private requireOwner(uid: string): void {
     if (!this.isOwner(uid)) throw new Error('Sign in to your comparison account.');

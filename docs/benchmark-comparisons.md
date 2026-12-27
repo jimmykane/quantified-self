@@ -72,8 +72,8 @@ surface, consent, provider delivery, FIT decoding, deployment or automatic repar
 
 ## AI analysis
 
-Owners can open AI analysis from the same benchmark selection or report and choose two to ten recordings,
-optional reference, alignment, and English or Slovenian report language. `shared/benchmark-group-evidence.ts` samples a
+Owners can open AI analysis directly from the event details or from the benchmark selection or report and choose two to ten recordings,
+optional reference, alignment, and English or Slovenian report language. The compact event-details action shows whether a saved analysis is available using one owner-scoped metadata listener; reopening a saved analysis consumes no credit. `shared/benchmark-group-evidence.ts` samples a
 bounded common clock, retaining whole-recording totals, coverage, paired statistics and meaningful interval evidence.
 The existing numerical ordered-pair reports are still independent of this group calculation. Recorded agreement describes
 relative consistency; accuracy requires independent ground truth. The screen uses the existing chart panel on the same

@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import { Overlay } from '@angular/cdk/overlay';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
@@ -9,7 +9,7 @@ import { BENCHMARK_NO_OVERLAP_MESSAGE, BenchmarkNoOverlapError, BenchmarkNoShare
 import { AppEventService } from './app.event.service';
 import { LoggerService } from './logger.service';
 import { AppAnalyticsService } from './app.analytics.service';
-import { firstValueFrom, take } from 'rxjs';
+import { catchError, firstValueFrom, from, of, switchMap, take } from 'rxjs';
 import { AppUserUtilities } from '../utils/app.user.utilities';
 import { AppHapticsService } from './app.haptics.service';
 
@@ -44,6 +44,7 @@ export type BenchmarkGenerationFailureReason = 'no_overlap' | 'streams_unavailab
 })
 export class AppBenchmarkFlowService {
   private readonly haptics = inject(AppHapticsService);
+  private readonly injector = inject(Injector);
   constructor(
     private bottomSheet: MatBottomSheet,
     private overlay: Overlay,
@@ -188,13 +189,22 @@ export class AppBenchmarkFlowService {
       && (config.analysisOwnerUid === config.user.uid || config.comparisonOwnerUid === config.user.uid);
   }
 
-  private async openAnalysis(config: BenchmarkFlowConfig): Promise<void> {
+  observeSavedAnalysis(uid: string, eventId: string) {
+    return from(import('./benchmark-analysis.service')).pipe(
+      switchMap(({ BenchmarkAnalysisService }) => this.injector.get(BenchmarkAnalysisService).observeSavedAnalysis(uid, eventId)),
+      catchError(() => of(false)),
+    );
+  }
+
+  async openAnalysis(config: BenchmarkFlowConfig, isCurrent: () => boolean = () => true): Promise<void> {
     if (!this.canOpenAnalysis(config) || !config.user) return;
 
     try {
       const [{ BenchmarkAnalysisDialogComponent }, event] = await Promise.all([
         import('../components/benchmark/benchmark-analysis-dialog.component'), this.resolveEventWithActivitiesOnly(config),
       ]);
+
+      if (!isCurrent()) return;
 
       if ((event.getActivities?.() ?? []).length < 2) throw new Error('Recordings are unavailable.');
       this.dialog.open(BenchmarkAnalysisDialogComponent, { width: '1200px', maxWidth: '96vw', data: { event, user: config.user } });

@@ -1,5 +1,5 @@
 import { TrainingLoadDialogComponent } from '../training-load/training-load-dialog.component';
-import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, ChangeDetectorRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, ChangeDetectorRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppEventInterface } from '@shared/app-event.interface';
 import type { EventRead } from '@shared/event-read';
@@ -25,7 +25,7 @@ import { resolvePreferredSpeedDerivedAverageTypeForActivity, shouldHideDefaultSp
 import { SummaryPrimaryInfoMetric } from '../shared/summary-primary-info/summary-primary-info.component';
 import { EventDevicesService } from '../../services/event-devices.service';
 import { MatDialog } from '@angular/material/dialog';
-import { firstValueFrom, take } from 'rxjs';
+import { distinctUntilChanged, firstValueFrom, of, Subject, switchMap, take } from 'rxjs';
 import { EventTagService } from '../../services/event-tag.service';
 import { EventTagsDialogComponent } from '../event-tags/event-tags-dialog.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
@@ -81,6 +81,9 @@ export class EventSummaryComponent implements OnChanges {
   private eventTagsValue: string[] = [];
   private readonly hapticsService = inject(AppHapticsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly analysisTarget$ = new Subject<{ uid: string; eventId: string } | null>();
+  readonly hasSavedAnalysis = signal(false);
+  readonly openingAnalysis = signal(false);
 
   constructor(
     private cd: ChangeDetectorRef,
@@ -90,11 +93,48 @@ export class EventSummaryComponent implements OnChanges {
     private dialog: MatDialog,
     private eventTagService: EventTagService,
   ) {
+    this.analysisTarget$.pipe(
+      distinctUntilChanged((previous, current) => previous?.uid === current?.uid && previous?.eventId === current?.eventId),
+      switchMap(target => {
+        this.hasSavedAnalysis.set(false);
+
+        return target ? this.benchmarkFlow.observeSavedAnalysis(target.uid, target.eventId) : of(false);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(saved => this.hasSavedAnalysis.set(saved));
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['event'] || changes['preview'] || changes['selectedActivities'] || changes['unitSettings']) {
       this.rebuildTemplateState();
+    }
+
+    const eventId = this.analysisEventId;
+    this.analysisTarget$.next(eventId ? { uid: this.user.uid, eventId } : null);
+  }
+
+  private get analysisEventId(): string | null {
+    return this.isOwner && !this.detailsPending && this.event && (this.event.isMerge || isBenchmarkEvent(this.event))
+      && this.user?.uid && this.analysisOwnerUid === this.user.uid ? this.event.getID() ?? null : null;
+  }
+
+  get canOpenAIAnalysis(): boolean {
+    return !!this.analysisEventId && this.eventActivitiesCount >= 2;
+  }
+
+  async openAIAnalysis(): Promise<void> {
+    if (!this.canOpenAIAnalysis || !this.event || this.openingAnalysis()) return;
+    const event = this.event;
+    const eventId = event.getID();
+    const user = this.user;
+    this.openingAnalysis.set(true);
+    this.hapticsService.selection();
+
+    try {
+      await this.benchmarkFlow.openAnalysis({ event, user, analysisOwnerUid: user.uid },
+        () => !this.destroyRef.destroyed && this.canOpenAIAnalysis && this.user.uid === user.uid && this.event?.getID() === eventId);
+    } finally {
+      this.openingAnalysis.set(false);
     }
   }
 

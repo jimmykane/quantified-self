@@ -117,6 +117,17 @@ describe('AppBenchmarkFlowService', () => {
     expect(analyticsService.logOwnedResultView).toHaveBeenCalledExactlyOnceWith('owner', 'comparison_result_opened');
   });
 
+  it('opens AI analysis directly only for the owner and current event', async () => {
+    const event = createEvent();
+    // SAFETY: this fixture supplies the UID consumed by the opening flow.
+    const user = { uid: 'owner' } as User;
+    await service.openAnalysis({ event, user, analysisOwnerUid: 'other' });
+    await service.openAnalysis({ event, user, analysisOwnerUid: user.uid }, () => false);
+    expect(dialog.open).not.toHaveBeenCalled();
+    await service.openAnalysis({ event, user, analysisOwnerUid: user.uid });
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(expect.any(Function), expect.objectContaining({ data: { event, user } }));
+  });
+
   it('opens read-only reports without allowing rerun generation', async () => {
     const event = createEvent();
     const result = createResult();

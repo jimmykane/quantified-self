@@ -263,6 +263,10 @@
     "environment": "angular",
     "reason": "Uses TestBed injection, Angular effects and DestroyRef to verify owner-isolated device subscriptions, browser permissions, key rotation and Auth cleanup with mocked Firebase boundaries."
   },
+  "src/app/services/benchmark-analysis.service.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses TestBed with injected Auth and the event metadata reader to verify owner-scoped saved-analysis status, account changes and listener cancellation."
+  },
   "src/app/services/benchmark-rr-analysis.service.spec.ts": {
     "environment": "angular",
     "reason": "Exercises worker completion, cancellation, timeout and provider teardown through the browser compatibility service, whose runtime dependency graph imports Angular Material dialog components. Component-scoped injection and destruction are covered in the R\u2013R panel fixture suite."

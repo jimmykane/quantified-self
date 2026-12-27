@@ -39,6 +39,9 @@
           </mat-icon>
         </button>
         }
+        @if (canOpenAIAnalysis) {
+        <div class="event-ai-analysis-desktop"><ng-container [ngTemplateOutlet]="aiAnalysisAction" /></div>
+        }
         @if (canEditTrainingLoad) {
         <button mat-icon-button type="button" (click)="openTrainingLoad()" matTooltip="Training load" aria-label="Edit Training load">
           <mat-icon>monitor_heart</mat-icon>
@@ -66,6 +69,9 @@
   }
   @if (event) {
   <div class="summary-primary-extension"><ng-content select="[after-summary]"></ng-content></div>
+  @if (canOpenAIAnalysis) {
+  <div class="event-ai-analysis-mobile"><ng-container [ngTemplateOutlet]="aiAnalysisAction" /></div>
+  }
   @if (showDeviceChip || eventTags.length > 0 || isOwner) {
   <div class="event-metadata-row">
     @if (showDeviceChip) {
@@ -126,3 +132,9 @@
   }
   <ng-content select="[summary-bottom]"></ng-content>
 </div>
+
+<ng-template #aiAnalysisAction>
+  <button mat-stroked-button type="button" class="event-ai-analysis-button" [disabled]="openingAnalysis()" (click)="openAIAnalysis()">
+    <mat-icon>auto_awesome</mat-icon>{{ hasSavedAnalysis() ? 'View AI analysis' : 'AI analysis' }} <span class="benchmark-beta-label">Beta</span>
+  </button>
+</ng-template>
