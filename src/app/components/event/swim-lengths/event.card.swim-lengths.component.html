@@ -125,7 +125,8 @@
             <mat-header-cell *matHeaderCellDef [class.swim-length-index-cell]="column.name === '#'"
               [class.swim-length-lap-cell]="column.name === 'Lap'"
               [class.swim-length-split-cell]="column.name === 'Split'"
-              [class.swim-length-swolf-cell]="column.name === 'Normalized SWOLF'">
+              [class.swim-length-swolf-cell]="column.name === 'Normalized SWOLF'"
+              [class.swim-length-reading]="column.numeric && column.name !== '#' && column.name !== 'Lap'">
               @if (column.name === 'Normalized SWOLF') {
               <span class="swim-swolf-heading" tabindex="0" [matTooltip]="columnTooltips[column.name]" [attr.aria-label]="swolfColumnLabel + '. ' + columnTooltips[column.name]">{{ swolfColumnLabel }}</span>
               } @else if (column.name !== '#') {
@@ -135,7 +136,8 @@
             <mat-cell *matCellDef="let row" [class.swim-length-index-cell]="column.name === '#'"
               [class.swim-length-lap-cell]="column.name === 'Lap'"
               [class.swim-length-split-cell]="column.name === 'Split'"
-              [class.swim-length-swolf-cell]="column.name === 'Normalized SWOLF'">
+              [class.swim-length-swolf-cell]="column.name === 'Normalized SWOLF'"
+              [class.swim-length-reading]="column.numeric && column.name !== '#' && column.name !== 'Lap'">
               <span class="swim-length-table-value" [class.swim-length-number]="column.numeric">
                 {{ row[column.name] }}
               </span>

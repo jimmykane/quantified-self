@@ -3,6 +3,11 @@
   width: 100%;
   --performance-chart-height: 23.1vh;
   --performance-chart-min-height: 0px;
+  --performance-chart-header-alignment: start;
+  --performance-chart-header-justify: flex-start;
+  --performance-chart-title-font: var(--mat-sys-title-small);
+  --performance-chart-description-font: var(--mat-sys-body-small);
+  --performance-chart-description-color: var(--mat-sys-on-surface-variant);
 }
 
 .performance-charts-container {
@@ -11,7 +16,7 @@
 }
 
 .performance-disclosure { max-width: 100%; height: auto; min-height: 48px; }
-.performance-disclosure-compact { flex-shrink: 0; min-height: 44px; }
+.performance-disclosure-compact { flex-shrink: 0; min-height: var(--qs-tap-min); padding-inline: var(--space-2); }
 .performance-disclosure-content { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 24px; }
 .performance-disclosure-content > mat-icon { flex-shrink: 0; }
 .performance-disclosure-label { white-space: normal; text-align: left; }
@@ -20,8 +25,9 @@
 .performance-charts-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
+  margin-bottom: var(--space-2);
 }
 
 .performance-charts-tabs {
@@ -31,7 +37,13 @@
   min-width: 0;
 }
 .performance-chart-tab { padding-inline: 8px; }
-.performance-mobile-chart-picker { flex: 1 1 auto; min-width: 0; }
+.performance-mobile-chart-picker {
+  flex: 1 1 auto;
+  min-width: 0;
+  --compact-select-border-color: transparent;
+  --compact-select-font-size: var(--mat-sys-title-medium-size);
+  --compact-select-padding-inline: var(--space-1);
+}
 
 .performance-durability-notice {
   display: flex;

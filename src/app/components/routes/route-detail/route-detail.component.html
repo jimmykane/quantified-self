@@ -1,17 +1,11 @@
 <main class="route-detail-page qs-workspace-page">
-  <header class="route-detail-header" aria-labelledby="route-detail-title">
-    <div class="route-detail-title-block">
-      <a mat-button routerLink="/routes" class="route-back-link">
-        <mat-icon aria-hidden="true">arrow_back</mat-icon>
-        <span>Routes</span>
-      </a>
-      <p class="eyebrow">Routes / Detail</p>
-      <h1 id="route-detail-title">{{ routeDocument() ? routeName() : 'Route details' }}</h1>
-      @if (routeDocument()) {
-      <p class="route-detail-subtitle">{{ sourceFilename() }}</p>
-      }
-    </div>
-  </header>
+  <app-page-header [title]="routeDocument() ? routeName() : 'Route details'" titleId="route-detail-title"
+    [subtitle]="routeDocument() ? sourceFilename() : null">
+    <a pageHeaderContext mat-button routerLink="/routes" class="route-back-link">
+      <mat-icon aria-hidden="true">arrow_back</mat-icon>
+      <span>Routes</span>
+    </a>
+  </app-page-header>
 
   @if (loadState() === 'unavailable') {
   <p role="status">This route is unavailable.</p>

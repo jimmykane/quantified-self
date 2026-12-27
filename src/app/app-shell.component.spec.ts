@@ -218,11 +218,14 @@ describe('AppShellComponent', () => {
 
     });
 
-    it('sends Escape to Material before attempting to close the drawer on Android Back', () => {
+    it.each(['mat-bottom-sheet-container', 'dialog'])('sends Escape to %s before attempting to close the drawer on Android Back', kind => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         const overlay = document.createElement('div');
         overlay.className = 'cdk-overlay-pane';
-        overlay.append(document.createElement('mat-bottom-sheet-container'));
+        const content = document.createElement(kind === 'dialog' ? 'div' : kind);
+
+        if (kind === 'dialog') content.setAttribute('role', 'dialog');
+        overlay.append(content);
         const escape = vi.fn();
         document.body.append(overlay);
         document.body.addEventListener('keydown', escape);

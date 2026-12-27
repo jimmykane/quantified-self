@@ -7,7 +7,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
 import { readFileSync } from 'node:fs';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, RouteReuseStrategy, Router } from '@angular/router';
 import { RouterTestingHarness, RouterTestingModule } from '@angular/router/testing';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,6 +28,7 @@ import { AppEventService } from '../../services/app.event.service';
 import { AppToolsComparisonService } from '../../services/app.tools-comparison.service';
 import { LoggerService } from '../../services/logger.service';
 import { ToolsComparePageComponent } from './tools-compare-page.component';
+import { ComparisonRouteReuseStrategy } from '../../resolvers/comparison-route-reuse.strategy';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppColors } from '../../services/color/app.colors';
 import { AppDeviceColorPreferenceService } from '../../services/color/app-device-color-preference.service';
@@ -375,7 +376,8 @@ describe('ToolsComparePageComponent', () => {
           init: vi.fn().mockResolvedValue(null), dispose: vi.fn(), subscribeToViewportResize: () => () => undefined,
         } },
         { provide: BreakpointObserver, useValue: breakpointObserverMock },
-        { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, data: of({}) } },
+        { provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy },
       ],
     }).compileComponents();
 
@@ -425,7 +427,7 @@ describe('ToolsComparePageComponent', () => {
       .toContain('Comparison overview and sample');
     expect(fixture.nativeElement.querySelector('a[href="/guides/compare-garmin-suunto-gps"]')?.textContent)
       .toContain('Compare Garmin and Suunto GPS tracks');
-    expect(component.guestSignInRedirectUrl).toBe('/tools/compare');
+    expect(component.guestSignInRedirectUrl()).toBe('/tools/compare');
     expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
   });
 
@@ -609,10 +611,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('renders the saved comparisons panel before upload controls when the saved route is focused', async () => {
-    Object.defineProperty(component, 'showSavedComparisonsFirst', {
-      configurable: true,
-      value: true,
-    });
+    component.showSavedComparisonsFirst.set(true);
     userSubject.next(new User('user-1'));
     await Promise.resolve();
     fixture.detectChanges();
@@ -668,10 +667,24 @@ describe('ToolsComparePageComponent', () => {
 
     stageDraft();
     expectDraft();
+    const workspace = harness.routeDebugElement!.componentInstance;
+    const originalTabs = harness.routeNativeElement!.querySelector('nav[mat-tab-nav-bar]');
+    const originalUpload = harness.routeNativeElement!.querySelector('.upload-panel');
+    const originalSaved = harness.routeNativeElement!.querySelector('.saved-panel');
+    const initialRequestCount = comparisonServiceMock.getBenchmarkComparisonPage.mock.calls.length;
     await clickSection('/tools/compare/saved');
     expectDraft();
+    expect(harness.routeDebugElement!.componentInstance).toBe(workspace);
+    expect(harness.routeNativeElement!.querySelector('.comparison-panel')?.firstElementChild).toBe(originalSaved);
+    expect(harness.routeNativeElement!.querySelector('nav[mat-tab-nav-bar]')).toBe(originalTabs);
+    expect(comparisonServiceMock.getBenchmarkComparisonPage).toHaveBeenCalledTimes(initialRequestCount);
     await clickSection('/tools/compare');
     expectDraft();
+    expect(harness.routeDebugElement!.componentInstance).toBe(workspace);
+    expect(harness.routeNativeElement!.querySelector('.comparison-panel')?.firstElementChild).toBe(originalUpload);
+    expect(harness.routeNativeElement!.querySelector('nav[mat-tab-nav-bar]')).toBe(originalTabs);
+    expect(comparisonServiceMock.getBenchmarkComparisonPage).toHaveBeenCalledTimes(initialRequestCount);
+    expect(analyticsServiceMock.logToolCompareView).toHaveBeenLastCalledWith('new', true);
 
     await harness.navigateByUrl('/elsewhere');
     const reopened = await harness.navigateByUrl('/tools/compare', ToolsComparePageComponent);
@@ -859,7 +872,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it.each([false, true])('preserves the comparison destination during account setup (saved first: %s)', async savedFirst => {
-    Object.defineProperty(component, 'showSavedComparisonsFirst', { value: savedFirst });
+    component.showSavedComparisonsFirst.set(savedFirst);
     profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: false });
     userSubject.next(new User('user-1'));
     fixture.detectChanges();

@@ -3,12 +3,12 @@
 }
 
 .health-source-table-panel {
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
 }
 
 .health-source-table-panel mat-expansion-panel-header {
-  height: 42px;
-  padding-inline: 0.75rem;
+  height: var(--qs-control-height);
+  padding-inline: var(--space-3);
 }
 
 .health-source-table-title {
@@ -17,7 +17,8 @@
 }
 
 .health-source-table-scroll {
-  margin-top: 0.35rem;
+  margin-top: var(--space-2);
+  container-type: inline-size;
   overflow-x: auto;
 }
 
@@ -30,15 +31,18 @@ table {
 
 caption {
   color: var(--mat-sys-on-surface-variant);
-  padding: 0 0 0.4rem;
-  text-align: left;
+  box-sizing: border-box;
+  width: 100cqi;
+  padding-block-end: var(--space-2);
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 th,
 td {
   border-bottom: 1px solid var(--mat-sys-outline-variant);
-  padding: 0.45rem;
-  text-align: left;
+  padding: var(--space-2);
+  text-align: start;
   vertical-align: top;
 }
 
@@ -47,10 +51,16 @@ th {
   font: var(--mat-sys-label-medium);
 }
 
-td:nth-child(1),
-td:nth-child(4) {
-  font-family: 'Barlow Condensed', sans-serif;
+th.health-reading,
+td.health-reading {
+  text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+td.health-reading {
+  font-family: var(--qs-font-numeric);
+  font-size: var(--qs-text-body);
+  white-space: nowrap;
 }
 
 .health-source-row-conflict {
@@ -61,12 +71,12 @@ td:nth-child(4) {
 .health-table-note {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
-  margin: 0.35rem 0 0;
+  margin: var(--space-2) 0 0;
 }
 
 .health-source-table-actions {
   display: flex;
-  gap: 2px;
+  gap: var(--space-0-5);
   white-space: nowrap;
 }
 
@@ -84,6 +94,6 @@ td:nth-child(4) {
 
 @media (max-width: 720px) {
   .health-source-table-panel mat-expansion-panel-header {
-    height: 48px;
+    height: var(--qs-tap-min);
   }
 }

@@ -1,8 +1,7 @@
 <main #assistantPage class="assistant-page">
-  <header class="assistant-header">
-    <div class="assistant-header-row">
-      <h1>Assistant</h1>
-      <div class="assistant-header-actions">
+  <div class="assistant-header">
+    <app-page-header title="Assistant" variant="compact">
+      <div pageHeaderActions class="assistant-header-actions">
         <a mat-icon-button routerLink="/help" fragment="ai-insights" aria-label="Assistant help" matTooltip="Assistant help">
           <mat-icon>help_outline</mat-icon>
         </a>
@@ -14,7 +13,7 @@
           @if (resetting()) { <mat-spinner diameter="20" aria-hidden="true"></mat-spinner> }
         </span>
       </div>
-    </div>
+    </app-page-header>
     <button class="assistant-explore-trigger" mat-button type="button"
       [disabled]="loadingConversation() || !!conversationLoadError() || sending() || resetting() || proposalActionInProgress()" (click)="openExploreSheet()">
       <mat-icon>auto_awesome</mat-icon>
@@ -38,7 +37,7 @@
         </span>
       }
     </button>
-  </header>
+  </div>
 
   @if (planRequest(); as request) {
     <section class="assistant-plan-request" aria-labelledby="plan-request-title">

@@ -5,8 +5,15 @@ mat-icon {
 }
 
 :host {
-  --qs-event-search-control-height: 46px;
-  --qs-event-search-toggle-height: 34px;
+  --qs-event-search-control-height: var(--qs-control-height);
+  --qs-event-search-field-padding: var(--space-2);
+}
+
+@media (pointer: coarse) {
+  :host {
+    --qs-event-search-control-height: var(--qs-tap-min);
+    --qs-event-search-field-padding: var(--space-3);
+  }
 }
 
 .big {
@@ -47,76 +54,20 @@ app-loading-overlay.search-overlay {
   margin-top: 0;
 }
 
-/* Premium Segmented Buttons Style */
+/* Keep the map's direct date shortcuts in the same outlined, neutral control family. */
 mat-button-toggle-group {
-  border: 1px solid var(--mat-sys-outline-variant) !important;
-  background: var(--mat-sys-surface-container-low) !important;
-  border-radius: var(--radius-lg) !important;
-  padding: var(--space-1) !important;
-  /* overflow: hidden; Removed to allow scale transform to be fully visible */
-  height: auto !important;
-  gap: var(--space-1);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  --mat-button-toggle-height: var(--qs-event-search-control-height);
+  --mat-button-toggle-shape: var(--radius-sm);
+  --mat-button-toggle-text-color: var(--mat-sys-on-surface);
+  --mat-button-toggle-selected-state-text-color: var(--mat-sys-on-secondary-container);
+  --mat-button-toggle-selected-state-background-color: var(--mat-sys-secondary-container);
+  --mat-button-toggle-divider-color: var(--mat-sys-outline-variant);
+  height: auto;
+  max-width: 100%;
 }
 
 mat-button-toggle {
-  border: none !important;
-  border-radius: var(--radius-md) !important;
-  background: transparent !important;
-  color: var(--mat-sys-on-surface-variant) !important;
-  transition: all 0.3s var(--motion-easing-standard) !important;
-  min-width: 80px;
-}
-
-/* Hide the native Material selection indicator focus ring */
-::ng-deep .mat-button-toggle-focus-overlay {
-  display: none !important;
-}
-
-/* Reactive Hover State */
-mat-button-toggle:hover:not(.mat-button-toggle-checked) {
-  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent) !important;
-  color: var(--mat-sys-primary) !important;
-}
-
-/* Ensure internal button is transparent so host background shows through */
-::ng-deep mat-button-toggle .mat-button-toggle-button {
-  background-color: transparent !important;
-}
-
-/* Keep ripple/state layers rounded to match our custom toggle radius. */
-::ng-deep mat-button-toggle .mat-button-toggle-ripple {
-  border-radius: inherit !important;
-  overflow: hidden;
-}
-
-::ng-deep mat-button-toggle .mat-ripple-element,
-::ng-deep mat-button-toggle .mat-button-toggle-focus-overlay {
-  border-radius: inherit !important;
-}
-
-/* Premium Active State */
-mat-button-toggle.mat-button-toggle-checked {
-  background-color: var(--mat-sys-primary) !important;
-  color: var(--mat-sys-on-primary) !important;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--mat-sys-primary) 30%, transparent) !important;
-  transform: scale(1.02);
-  z-index: 1;
-  /* Subtle pop for the active item */
-}
-
-/* Haptic-like Reactive Click */
-mat-button-toggle:active {
-  transform: scale(0.95) !important;
-  transition: transform 0.1s ease !important;
-}
-
-/* Ensure label content is centered and clean */
-::ng-deep .mat-button-toggle-label-content {
-  line-height: 36px !important;
-  padding: 0 var(--space-4) !important;
-  font-size: 0.9rem !important;
-  font-weight: 500 !important;
+  min-width: 0;
 }
 
 .filters-row {
@@ -182,8 +133,9 @@ mat-button-toggle:active {
 }
 
 :host(.compact-filter-layout) .date-range-field {
-  flex: 0 0 224px;
+  flex: 0 1 224px;
   width: 224px;
+  max-width: 100%;
 }
 
 :host(.compact-filter-layout) .activity-filter-field {
@@ -194,9 +146,11 @@ mat-button-toggle:active {
 }
 
 :host(.compact-filter-layout) .date-range-field {
+  --mat-icon-button-state-layer-size: var(--qs-event-search-control-height);
+  --mat-icon-button-touch-target-size: var(--qs-event-search-control-height);
   --mat-form-field-container-height: var(--qs-event-search-control-height);
-  --mat-form-field-container-vertical-padding: 10px;
-  --mat-form-field-container-text-size: 0.9rem;
+  --mat-form-field-container-vertical-padding: var(--qs-event-search-field-padding);
+  --mat-form-field-container-text-size: var(--qs-text-body);
   --mat-form-field-outlined-label-text-size: 0.76rem;
 }
 
@@ -207,26 +161,19 @@ mat-button-toggle:active {
   min-width: 0;
   max-width: 100%;
   justify-content: flex-start;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 :host(.compact-filter-layout) mat-button-toggle-group {
   flex: 0 1 auto;
   max-width: 100%;
-  border-radius: 10px !important;
-  box-shadow: none;
-  gap: var(--space-0-5);
-  padding: var(--space-0-5) !important;
+  border-radius: var(--radius-sm);
 }
 
 :host(.compact-filter-layout) mat-button-toggle {
   min-width: 0;
 }
 
-:host(.compact-filter-layout) mat-button-toggle.mat-button-toggle-checked,
-:host(.compact-filter-layout) mat-button-toggle:active {
-  transform: none !important;
-}
 
 :host(.compact-filter-layout) mat-icon {
   font-size: 20px;
@@ -235,14 +182,13 @@ mat-button-toggle:active {
 /* Scoped density exception: Material date-range/autocomplete internals do not fully honor public height tokens. */
 :host(.compact-filter-layout) ::ng-deep .filters-row .mat-mdc-form-field-infix {
   min-height: var(--qs-event-search-control-height);
-  padding-top: 10px !important;
-  padding-bottom: 10px !important;
+  padding-block: var(--qs-event-search-field-padding) !important;
 }
 
 :host(.compact-filter-layout) ::ng-deep .filters-row .mat-mdc-icon-button {
-  width: 38px;
-  height: 38px;
-  padding: 7px;
+  width: var(--qs-event-search-control-height);
+  height: var(--qs-event-search-control-height);
+  padding: var(--space-2);
 }
 
 :host(.compact-filter-layout) ::ng-deep .filters-row .mat-mdc-form-field-flex {
@@ -255,9 +201,9 @@ mat-button-toggle:active {
 }
 
 :host(.compact-filter-layout) ::ng-deep .mat-button-toggle-label-content {
-  line-height: var(--qs-event-search-toggle-height) !important;
-  padding: 0 10px !important;
-  font-size: 0.8rem !important;
+  line-height: var(--qs-event-search-control-height) !important;
+  padding-inline: var(--space-2) !important;
+  font-size: var(--qs-text-caption) !important;
 }
 
 /* Tablet: Reduce gap and padding to prevent overflow */
@@ -266,10 +212,6 @@ mat-button-toggle:active {
     gap: var(--space-3);
   }
 
-  mat-button-toggle-group {
-    padding: 3px !important;
-    gap: 3px;
-  }
 }
 
 /* Mobile: Ensure filters stay on one row or wrap gracefully */
@@ -329,7 +271,7 @@ mat-button-toggle:active {
   :host(.compact-filter-layout) .button-groups {
     align-items: stretch;
     flex: 0 0 auto;
-    gap: 6px;
+    gap: var(--space-2);
   }
 
   :host(.compact-filter-layout) mat-button-toggle-group {
@@ -337,8 +279,12 @@ mat-button-toggle:active {
     width: 100%;
   }
 
+  :host(.compact-filter-layout) mat-button-toggle {
+    flex: 1 1 0;
+  }
+
 }
 
-.toolbar-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.toolbar-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
 // Flatten only the table presentation so projected filters retain one native tab order.
 :host(.table-toolbar-layout), :host(.table-toolbar-layout) .toolbar-controls { display: contents; }

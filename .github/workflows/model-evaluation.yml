@@ -38,6 +38,7 @@ on:
           - develop-push-hosting
           - production-since-deploy
           - release-draft
+          - review-ticket-promotion
           - feature-plan-for-review
           - approved-feature-new-dependency
           - retired-workout-reflection
