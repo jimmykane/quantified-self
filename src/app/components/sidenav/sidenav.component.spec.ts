@@ -329,8 +329,10 @@ describe('SideNavComponent', () => {
             });
 
             expect(actions).toEqual(['Help', 'Release Notes', 'Contact Support', 'Report a Bug', 'Policies', 'Star on GitHub']);
-            expect(menu.querySelector('.sidenav-menu-detail')?.textContent?.trim()).toBe(`Version ${component.appVersion}`);
-            expect(fixture.nativeElement.querySelector('.sidenav-brand').textContent).not.toContain(component.appVersion);
+            expect(menu.querySelector('.sidenav-menu-detail')).toBeNull();
+            const brand = fixture.nativeElement.querySelector('.sidenav-brand');
+            expect(brand.querySelector('.sidenav-brand-version').textContent.trim()).toBe(component.appVersion);
+            expect(brand.getAttribute('aria-label')).toBe(`Quantified Self, version ${component.appVersion}, close navigation`);
             await closeMenu('Help & support');
         }
     });

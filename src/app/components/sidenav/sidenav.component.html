@@ -1,6 +1,10 @@
-<button mat-button type="button" class="sidenav-brand" aria-label="Quantified Self, close navigation" (click)="closeSideNav()">
+<button mat-button type="button" class="sidenav-brand"
+  [attr.aria-label]="'Quantified Self, version ' + appVersion + ', close navigation'" (click)="closeSideNav()">
   <mat-icon class="app-icon" svgIcon="logo" aria-hidden="true"></mat-icon>
-  Quantified Self
+  <span class="sidenav-brand-copy">
+    <span>Quantified Self</span>
+    <span class="sidenav-brand-version">{{ appVersion }}</span>
+  </span>
 </button>
 
 <mat-nav-list aria-label="Main navigation">
@@ -162,8 +166,6 @@
     <button mat-menu-item type="button" (click)="gitHubStar()">
       <mat-icon aria-hidden="true">star</mat-icon>Star on GitHub
     </button>
-    <mat-divider></mat-divider>
-    <div class="sidenav-menu-detail">Version {{ appVersion }}</div>
   </mat-menu>
 
   @if (user; as currentUser) {

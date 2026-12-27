@@ -26,6 +26,21 @@
   margin-inline-end: var(--space-3);
 }
 
+.sidenav-brand-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.sidenav-brand-version {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 mat-nav-list,
 mat-action-list {
   width: 100%;

@@ -502,7 +502,7 @@ describe('help.content', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
     expect(copy).toContain('**Tools** for Compare Files and, when signed in, Send activities');
     expect(copy).toContain('**Help & support** for Help, Release Notes');
-    expect(copy).toContain('the installed app version');
+    expect(copy).toContain('the installed app version beside the app name at the top of Main navigation');
     expect(copy).toContain('**Profile**, **Connectivity**, **Settings**, **Subscription**, **Appearance**');
     expect(copy).toContain('When signed out, **Appearance** has its own row.');
   });
