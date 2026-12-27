@@ -627,7 +627,7 @@ The sync guides' **Start Setup** action opens Connections. If sign-in or onboard
 
 ## Where things live
 
-- Open **Main navigation** to reach your daily workspaces in **Overview**, **Training & health**, and **Explore**. Choose **Compare & benchmark** in Overview when signed in, or directly from the guest navigation. Open **Tools** for Send activities when signed in. Open **Help & support** for Help, Release Notes, contact and feedback options, policies, and the GitHub project. Find the installed app version beside the app name at the top of Main navigation.
+- Open **Main navigation** to reach your daily workspaces in **Overview**, **Training & health**, and **Explore**. Choose **Compare & benchmark** in Overview when signed in, or directly from the guest navigation. Choose **Send activities** in Overview when signed in. Open **Help & support** for Help, Release Notes, contact and feedback options, policies, and the GitHub project. Find the installed app version beside the app name at the top of Main navigation.
 - Select your account row at the bottom of the drawer for **Account & settings**, **Connectivity**, **Subscription**, **Appearance** (Light, System or Dark), and **Sign out**. When signed out, **Appearance** has its own row.
 - **Dashboard** is your main activity overview.
 - On Android or a mobile browser, pull down from the top of your Dashboard and release to refresh it. You can also use **Dashboard options → Refresh Dashboard** without a gesture. This checks saved data for Today, your tiles, and the selected activity range without resetting your layout, filters, or table position. It does not start a provider import or rebuild metrics. If you’re offline or some data cannot be confirmed, previous results may stay visible; select **Retry** to check again.
@@ -1579,7 +1579,7 @@ During the sync onboarding choice and on the plan-selection page, **Check what y
 
 ## Send activities once
 
-[Send activities](/send-activities) supports **Suunto, COROS, and Wahoo**. It is a separate workspace from automatic sync and route/course uploads. Anyone signed in can view the page and their retained results; preparing and starting a send requires **Pro**. Connect the destination in **Connections**, choose local files or saved activities, review the selected recordings and warnings, then explicitly confirm **Send**.
+Open [Send activities](/send-activities) from **Overview** to send recordings to **Suunto, COROS, and Wahoo**. It is a separate workspace from automatic sync and route/course uploads. Anyone signed in can view the page and their retained results; preparing and starting a send requires **Pro**. Connect the destination in **Connections**, choose local files or saved activities, review the selected recordings and warnings, then explicitly confirm **Send**.
 
 For a saved workout, open **Activity actions → Delivery status** to check each recorded transfer. **Delivered** means the destination confirmed receipt. A queued transfer is waiting to send. **Waiting to retry** means QS will try again. If the status asks you to reconnect, open Connections. Use **Refresh** to check again. Temporary FIT files sent directly to a service have their receipts under **Recent sends** on the Send activities page.
 
