@@ -66,6 +66,8 @@ event.mergeType = 'benchmark';
 
 event.toolSource = 'tools/compare';
 
+event.benchmarkSourceRevision = Number(sessionStorage.getItem('benchmark-fixture-source-revision') || '0');
+
 event.getActivities().forEach((activity, i) => {
   activity.setID(`device-${i + 1}`);
   activity.addStream(new Stream(XAxisTypes.Time, Array.from({ length: duration + 1 }, (_, index) => startMs + index * 1000)));
@@ -119,20 +121,20 @@ const service = {
   load: async () => {
     await waitForFixture('load');
 
-    return { result: saved, stale: false, pending: false };
+    return { result: saved, sourceRevision: event.benchmarkSourceRevision ?? 0, pending: event.benchmarkSourceWritePending === true };
   },
   prepare: async (_user: User, input: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'evidence'>) => {
     await waitForFixture('prepare');
     const selected = input.activityIds.map(id => recordings[Number(id.split('-')[1]) - 1]);
 
-    return { request: { ...input, sourceRevision: 0, evidence: analyzeBenchmarkGroup(selected, input.reference, input.autoAlignTime) }, recordings: selected };
+    return { request: { ...input, sourceRevision: event.benchmarkSourceRevision ?? 0, evidence: analyzeBenchmarkGroup(selected, input.reference, input.autoAlignTime) }, recordings: selected };
   },
   recordings: async (_user: User, _eventId: string, ids: string[]) => {
     await waitForFixture('chart');
 
     return {
       activities: event.getActivities().filter(activity => ids.includes(activity.getID())),
-      recordings: ids.map(id => recordings[Number(id.split('-')[1]) - 1]), sourceRevision: 0,
+      recordings: ids.map(id => recordings[Number(id.split('-')[1]) - 1]), sourceRevision: event.benchmarkSourceRevision ?? 0,
     };
   },
   generate: async (_user: User, request: BenchmarkAnalysisRequest) => {
@@ -162,7 +164,7 @@ const service = {
     const window = request.evidence.findings.find(item => item.type === 'GNSS separation' && item.fact === 'window');
     const ordered = window ? [window, ...request.evidence.findings.filter(item => item !== window)] : request.evidence.findings;
 
-    saved = { version: 1, requestId: request.requestId, signature: 'a'.repeat(64), sourceRevision: 0, eventCreatedAt: startMs,
+    saved = { version: 1, requestId: request.requestId, signature: 'a'.repeat(64), sourceRevision: request.sourceRevision, eventCreatedAt: startMs,
       activityIds: request.activityIds, reference: request.reference, autoAlignTime: request.autoAlignTime, language: request.language,
       generatedAtMs: startMs, evidence: request.evidence, interpretation: benchmarkInterpretationSchema.parse({
         summary: 'Three recordings stay close while D3 diverges during a sustained interval. Compare sensor agreement and the recorded distance totals.',
@@ -208,6 +210,13 @@ bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(
       document.body.dataset['reportEventReads'] = String(Number(document.body.dataset['reportEventReads'] || '0') + 1);
 
       if (owner.uid !== user.uid || id !== event.getID()) return of(null);
+
+      if (document.body.dataset['advanceSourceRevision'] === 'true') {
+        delete document.body.dataset['advanceSourceRevision'];
+        event.benchmarkSourceRevision = (event.benchmarkSourceRevision ?? 0) + 1;
+        event.benchmarkSourceWritePending = false;
+        sessionStorage.setItem('benchmark-fixture-source-revision', String(event.benchmarkSourceRevision));
+      }
 
       if (new URLSearchParams(location.search).get('missing') === '1') {
         for (const activity of event.getActivities().slice(1)) event.removeActivity(activity);

@@ -41,7 +41,7 @@ export class BenchmarkAnalysisService {
     if (!this.isOwner(uid)) throw new Error('Sign in to your comparison account.');
   }
 
-  async load(user: User, eventId: string): Promise<{ result: BenchmarkSavedAnalysis | null; stale: boolean; pending: boolean }> {
+  async load(user: User, eventId: string): Promise<{ result: BenchmarkSavedAnalysis | null; sourceRevision: number; pending: boolean }> {
     this.requireOwner(user.uid);
     const path = ['users', user.uid, 'events', eventId] as const;
 
@@ -63,9 +63,9 @@ export class BenchmarkAnalysisService {
       validateBenchmarkInterpretation(result.interpretation, result.evidence);
     }
 
-    const stale = !!result && (source['benchmarkSourceWritePending'] === true || (source['benchmarkSourceRevision'] ?? 0) !== result.sourceRevision);
+    const sourceRevision = z.number().int().nonnegative().parse(source['benchmarkSourceRevision'] ?? 0);
 
-    return { result, stale, pending: source['benchmarkSourceWritePending'] === true };
+    return { result, sourceRevision, pending: source['benchmarkSourceWritePending'] === true };
   }
 
   private requestFromSaved(eventId: string, saved: BenchmarkSavedAnalysis): BenchmarkAnalysisRequest {

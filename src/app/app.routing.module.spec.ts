@@ -500,15 +500,15 @@ describe('AppRoutingModule routes', () => {
   });
 
   it('defines authenticated and noindexed routes for both private benchmark reports', () => {
-    for (const [path, benchmarkView] of [
-      ['user/:userID/event/:eventID/benchmark', 'report'],
-      ['user/:userID/event/:eventID/benchmark/analysis', 'analysis'],
+    for (const [path, benchmarkView, title] of [
+      ['user/:userID/event/:eventID/benchmark', 'report', 'Benchmark'],
+      ['user/:userID/event/:eventID/benchmark/analysis', 'analysis', 'AI analysis'],
     ]) {
       const route = routes.find(candidate => candidate.path === path);
 
       expect(route?.canMatch).toEqual([authGuard, onboardingGuard]);
       expect(route?.loadComponent).toBeTypeOf('function');
-      expect(route?.data).toMatchObject({ benchmarkView, robots: 'noindex, nofollow' });
+      expect(route?.data).toMatchObject({ benchmarkView, robots: 'noindex, nofollow', shellHeader: ['Activities', 'Activity details', title] });
       expect(routes.findIndex(candidate => candidate.path === path)).toBeLessThan(routes.findIndex(candidate => candidate.path === 'user/:userID/event/:eventID'));
     }
   });

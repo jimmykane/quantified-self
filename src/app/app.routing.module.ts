@@ -780,14 +780,14 @@ const topLevelRoutes: Routes = [
   {
     path: BENCHMARK_ANALYSIS_PATH,
     loadComponent: () => import('./components/benchmark/benchmark-workspace.component').then(module => module.BenchmarkWorkspaceComponent),
-    data: { title: 'AI benchmark analysis', benchmarkView: 'analysis', robots: 'noindex, nofollow' },
+    data: { shellHeader: ['Activities', 'Activity details', 'AI analysis'], title: 'AI benchmark analysis', benchmarkView: 'analysis', robots: 'noindex, nofollow' },
     canMatch: [authGuard, onboardingGuard],
     canActivate: [androidWorkspaceRestoreTargetGuard],
   },
   {
     path: BENCHMARK_REPORT_PATH,
     loadComponent: () => import('./components/benchmark/benchmark-workspace.component').then(module => module.BenchmarkWorkspaceComponent),
-    data: { title: 'Benchmark report', benchmarkView: 'report', robots: 'noindex, nofollow' },
+    data: { shellHeader: ['Activities', 'Activity details', 'Benchmark'], title: 'Benchmark report', benchmarkView: 'report', robots: 'noindex, nofollow' },
     canMatch: [authGuard, onboardingGuard],
     canActivate: [androidWorkspaceRestoreTargetGuard],
   },

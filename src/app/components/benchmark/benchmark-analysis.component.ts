@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { AppThemes, ChartCursorBehaviours, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import type { AppEventInterface } from '@shared/app-event.interface';
@@ -70,9 +70,23 @@ export class BenchmarkAnalysisComponent implements OnInit {
   readonly loadingChart = signal(false);
   readonly chartError = signal(false);
   readonly error = signal('');
-  readonly stale = signal(false);
-  readonly pendingSource = signal(false);
+  private readonly sourceStatus = linkedSignal<BenchmarkAnalysisData, { revision: number; pending: boolean }>({
+    source: this.data,
+    computation: (data, previous) => {
+      const revision = data.event.benchmarkSourceRevision ?? 0;
+
+      return previous && previous.value.revision > revision
+        ? previous.value : { revision, pending: data.event.benchmarkSourceWritePending === true };
+    },
+  });
+  readonly pendingSource = computed(() => this.sourceStatus().pending);
   readonly result = signal<BenchmarkSavedAnalysis | null>(null);
+  readonly stale = computed(() => {
+    const result = this.result();
+
+    return !!result && (this.pendingSource() || this.sourceStatus().revision !== result.sourceRevision
+      || result.activityIds.some(id => !this.choices().some(choice => choice.id === id)));
+  });
   readonly tab = signal(0);
   readonly kindFilter = signal<BenchmarkFindingKind | 'all'>('all');
   readonly metricFilter = signal('all');
@@ -98,7 +112,8 @@ export class BenchmarkAnalysisComponent implements OnInit {
     { value: 'difference', label: 'Differences' }, { value: 'quality', label: 'Data quality' },
   ];
   readonly canGenerate = computed(() => !this.loadError() && !this.loading() && !this.generating() && !this.pendingSource()
-    && this.selectedIds().length >= 2 && this.selectedIds().length <= 10 && (this.quota()?.remainingCount ?? 0) > 0);
+    && this.selectedIds().length >= 2 && this.selectedIds().length <= 10 && this.selectedChoices().length === this.selectedIds().length
+    && (this.quota()?.remainingCount ?? 0) > 0);
   readonly resultDevices = computed(() => (this.result()?.activityIds ?? []).map((id, i) => this.choices().find(choice => choice.id === id)
     ?? { id, label: `Recording ${i + 1}`, color: 'var(--mat-sys-outline)' }));
   readonly findings = computed(() => {
@@ -179,12 +194,18 @@ export class BenchmarkAnalysisComponent implements OnInit {
 
   async load(): Promise<void> {
     this.loading.set(true); this.loadError.set(false); this.error.set('');
+    const comparison = this.data();
 
     try {
       const [saved, quota] = await Promise.all([this.service.load(this.data().user, this.eventId), this.quotaService.loadQuotaStatus()]);
 
       if (!this.current) return;
-      this.quota.set(quota); this.pendingSource.set(saved.pending); this.stale.set(saved.stale);
+      this.quota.set(quota);
+
+      if (saved.sourceRevision > this.sourceStatus().revision
+        || (comparison === this.data() && saved.sourceRevision === this.sourceStatus().revision)) {
+        this.sourceStatus.set({ revision: saved.sourceRevision, pending: saved.pending });
+      }
 
       if (saved.result) {
         this.setResult(saved.result);
@@ -194,7 +215,7 @@ export class BenchmarkAnalysisComponent implements OnInit {
           this.selectedIds.set(saved.result.activityIds);
           this.referenceId.set(saved.result.reference === null ? null : saved.result.activityIds[saved.result.reference]);
           this.language.set(saved.result.language); this.autoAlignTime.set(saved.result.autoAlignTime);
-        } else this.stale.set(true);
+        }
       }
     } catch { if (this.current) this.loadError.set(true); }
     finally { if (this.current) this.loading.set(false); }
@@ -242,7 +263,9 @@ export class BenchmarkAnalysisComponent implements OnInit {
       const result = await this.service.generate(this.data().user, this.request);
 
       if (!this.current) return;
-      this.setResult(result); this.stale.set(false); this.chartRecordings.set(this.preparedRecordings);
+
+      if (result.sourceRevision > this.sourceStatus().revision) this.sourceStatus.set({ revision: result.sourceRevision, pending: false });
+      this.setResult(result); this.chartRecordings.set(this.preparedRecordings);
       this.request = null; this.preparedRecordings = null; this.tab.set(0); this.haptics.success();
     } catch (error) {
       if (this.current) {
