@@ -1,6 +1,6 @@
 import { DataAltitude, DataDuration, type UserUnitSettingsInterface } from '@sports-alliance/sports-lib';
 import { formatUnitAwareDataValue } from '@shared/unit-aware-display';
-import { BENCHMARK_GPS_METRIC, type BenchmarkFinding, type BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
+import { BENCHMARK_GPS_METRIC, BENCHMARK_TOTAL_METRICS, type BenchmarkFinding, type BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 import { benchmarkChartSamples, type BenchmarkRecording } from '@shared/benchmark-group-evidence';
 import type { EventChartPanelModel } from '../../helpers/event-echarts-data.helper';
 import { hasEventChartValueDependentUnit } from '../../helpers/event-echarts-style.helper';
@@ -57,6 +57,11 @@ export function buildBenchmarkFindingDisplays(result: BenchmarkSavedAnalysis, de
 
       return [`${names[i]}: ${formatted}`];
     });
+
+    if (finding.fact === 'coverage' && result.reference !== null && !BENCHMARK_TOTAL_METRICS.includes(finding.type)
+      && !evidence.metrics.find(metric => metric.type === finding.type)?.pairs.some(pair => pair.a === result.reference || pair.b === result.reference)) {
+      details.unshift(`${devices[result.reference]?.label ?? 'Reference'} has no valid paired samples for this metric`);
+    }
 
     if (finding.mae !== null) details.push(`${finding.type === BENCHMARK_GPS_METRIC ? 'Mean separation' : 'Mean absolute difference'} ${benchmarkNumber(finding.type, finding.mae, units)}`);
 

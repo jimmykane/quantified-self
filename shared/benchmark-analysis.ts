@@ -12,6 +12,7 @@ export const BENCHMARK_METRIC_TYPES = [
 ] as const;
 
 export const BENCHMARK_GPS_METRIC = 'GNSS separation';
+export const BENCHMARK_TOTAL_METRICS = [DataDistance.type, DataGNSSDistance.type, DataRRRMSSD.type] as const;
 export const BENCHMARK_ANALYSIS_MAX_DEVICES = 10;
 export const BENCHMARK_ANALYSIS_MAX_BYTES = 256 * 1024;
 export const BENCHMARK_ANALYSIS_MAX_REQUEST_BYTES = 192 * 1024;

@@ -57,6 +57,34 @@ describe('group benchmark evidence', () => {
     expect(chart.some(series => series.points.some(point => (point.y ?? 0) > 400))).toBe(true);
     expect(gps.counts[2]).toBeLessThan(input.evidence.expectedSamples);
   });
+  it('retains a qualifying localized divergence when a different pair has a larger steady difference', () => {
+    const recordings = fixtures.recordingsFor({ ...cases[0], devices: 3 });
+    const hr = recordings[0].streams['Heart Rate'];
+
+    const inputs = recordings.map((recording, index) => ({ ...recording, streams: { ...recording.streams,
+      'Heart Rate': hr.map((value, i) => value + (index === 1 ? 40 : index === 2 && i >= 120 && i < 180 ? 20 : 0)) } }));
+
+    const evidence = analyzeBenchmarkGroup(inputs, null, false);
+    const divergence = evidence.findings.find(item => item.type === 'Heart Rate' && item.fact === 'window');
+    expect(divergence).toMatchObject({ devices: [0, 2], from: 120, to: 180, mae: 20 });
+  });
+  it('reports absent reference coverage while preserving a matching non-reference pair', () => {
+    const recordings = fixtures.recordingsFor({ ...cases[0], devices: 3 });
+    const hr = recordings[0].streams['Heart Rate'];
+
+    const inputs = [{ ...recordings[0], streams: { Power: recordings[0].streams.Power } },
+      ...recordings.slice(1).map(recording => ({ ...recording, streams: { ...recording.streams, 'Heart Rate': hr } }))];
+
+    const evidence = analyzeBenchmarkGroup(inputs, 0, false);
+    const metric = evidence.metrics.find(item => item.type === 'Heart Rate');
+    expect(metric?.pairs).toMatchObject([{ a: 1, b: 2, mae: 0 }]);
+    const findings = evidence.findings.filter(item => item.type === 'Heart Rate');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ fact: 'coverage', kind: 'quality', values: [0, evidence.expectedSamples, evidence.expectedSamples] });
+    const input = validateBenchmarkRequest(benchmarkRequestSchema.parse({ ...request(), activityIds: ['device-1', 'device-2', 'device-3'], reference: 0, evidence }));
+    const projected = JSON.parse(benchmarkModelProjection(input));
+    expect(projected.metrics.find((item: { type: string }) => item.type === 'Heart Rate').referencePaired).toBe(false);
+  });
   it('represents all 45 pairs for ten recordings and excludes missing HR samples', () => {
     const input = fixtures.benchmarkRequest(cases[4], api);
     const altitude = input.evidence.metrics.find(metric => metric.type === 'Altitude')!;
@@ -86,12 +114,13 @@ describe('group benchmark evidence', () => {
     wrongAlias.findings.find(item => item.id === window.id)!.interpretation = 'D2 and D0 drift apart.';
     expect(() => validateBenchmarkInterpretation(wrongAlias, input.evidence)).toThrow('device alias');
     const wrongPair = interpretationFor(input);
-    wrongPair.findings.find(item => item.id === window.id)!.interpretation = 'D2 and D4 drift apart.';
+    const unrelated = input.activityIds.findIndex((_, index) => !window.devices.includes(index));
+    wrongPair.findings.find(item => item.id === window.id)!.interpretation = `D${unrelated + 1} and D${window.devices[0] + 1} drift apart.`;
     expect(() => validateBenchmarkInterpretation(wrongPair, input.evidence)).toThrow('device alias');
     const omitted = interpretationFor(input);
     omitted.findings = omitted.findings.filter(item => item.id !== window.id);
     expect(() => validateBenchmarkInterpretation(omitted, input.evidence)).toThrow('required interval');
-    expect(JSON.parse(projection).findings.find((finding: { id: string }) => finding.id === window.id).readings.map((reading: { device: string }) => reading.device)).toEqual(['D1', 'D3']);
+    expect(JSON.parse(projection).findings.find((finding: { id: string }) => finding.id === window.id).readings.map((reading: { device: string }) => reading.device)).toEqual(window.devices.map(device => `D${device + 1}`));
 
     expect(() => validateBenchmarkRequest({ ...input, activityIds: ['duplicate', 'duplicate'] })).toThrow();
   });

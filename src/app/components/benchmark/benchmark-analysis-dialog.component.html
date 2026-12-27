@@ -139,6 +139,7 @@
           </mat-form-field>
           @if (metric(); as selectedMetric) {
             <h3>{{ selectedMetric.type }}</h3><p>{{ metricInterpretation() }}</p>
+            @if (missingReference()) { <p class="notice">The selected reference has no valid paired samples for this metric. @if (selectedMetric.pairs.length) { Available peer comparisons are shown below. } @else { No pairwise measurement is available. }</p> }
             <div class="metric-grid">
               @for (row of metricRows(); track row.id) {
                 <div class="metric-device"><span><span class="device-dot" [style.background]="row.color"></span>{{ row.label }}</span>

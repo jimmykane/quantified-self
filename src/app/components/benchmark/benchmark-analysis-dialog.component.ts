@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AppThemes, ChartCursorBehaviours, DataDistance, DataGNSSDistance, DataRRRMSSD, XAxisTypes, type User } from '@sports-alliance/sports-lib';
+import { AppThemes, ChartCursorBehaviours, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import type { AppEventInterface } from '@shared/app-event.interface';
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
-import { type BenchmarkAnalysisRequest, type BenchmarkFindingKind, type BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
+import { BENCHMARK_TOTAL_METRICS, type BenchmarkAnalysisRequest, type BenchmarkFindingKind, type BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 import type { BenchmarkRecording } from '@shared/benchmark-group-evidence';
 import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 import { MaterialModule } from '../../modules/material.module';
@@ -90,6 +90,12 @@ export class BenchmarkAnalysisDialogComponent {
   readonly related = computed(() => this.active() ? relatedBenchmarkFindings(this.active()!.finding, this.findings()) : []);
   readonly metrics = computed(() => this.result()?.evidence.metrics ?? []);
   readonly metric = computed(() => this.metrics().find(item => item.type === this.metricType()) ?? this.metrics()[0] ?? null);
+  readonly missingReference = computed(() => {
+    const metric = this.metric(), reference = this.result()?.reference;
+
+    return !!metric && reference !== null && reference !== undefined && !BENCHMARK_TOTAL_METRICS.includes(metric.type)
+      && !metric.pairs.some(pair => pair.a === reference || pair.b === reference);
+  });
   readonly metricFindings = computed(() => this.findings().filter(item => item.finding.type === this.metric()?.type));
   readonly overall = computed(() => this.result() ? replaceBenchmarkAliases(this.result()!.interpretation.summary, this.resultDevices()) : '');
   readonly metricInterpretation = computed(() => {
@@ -101,7 +107,7 @@ export class BenchmarkAnalysisDialogComponent {
     const metric = this.metric(), evidence = this.result()?.evidence;
 
     return metric && evidence ? this.resultDevices().map((device, i) => ({ ...device, value: benchmarkNumber(metric.type, metric.values[i], this.units),
-      coverage: ![DataDistance.type, DataGNSSDistance.type, DataRRRMSSD.type].includes(metric.type) ? `${(metric.counts[i] / evidence.expectedSamples * 100).toFixed(1)}%` : '—' })) : [];
+      coverage: !BENCHMARK_TOTAL_METRICS.includes(metric.type) ? `${(metric.counts[i] / evidence.expectedSamples * 100).toFixed(1)}%` : '—' })) : [];
   });
   readonly matrix = computed(() => {
     const metric = this.metric();

@@ -1,6 +1,6 @@
-import { DataAltitude, DataDistance, DataGNSSDistance, DataLatitudeDegrees, DataLongitudeDegrees, DataRRRMSSD, DataSpeed } from '@sports-alliance/sports-lib/metrics';
+import { DataAltitude, DataLatitudeDegrees, DataLongitudeDegrees, DataSpeed } from '@sports-alliance/sports-lib/metrics';
 import {
-  BENCHMARK_ANALYSIS_MAX_DEVICES, BENCHMARK_ANALYSIS_MAX_FINDINGS, BENCHMARK_GPS_METRIC, BENCHMARK_METRIC_TYPES,
+  BENCHMARK_ANALYSIS_MAX_DEVICES, BENCHMARK_ANALYSIS_MAX_FINDINGS, BENCHMARK_GPS_METRIC, BENCHMARK_METRIC_TYPES, BENCHMARK_TOTAL_METRICS,
   type BenchmarkEvidence, type BenchmarkFinding, type BenchmarkMetric, type BenchmarkPair, type BenchmarkAlignment,
 } from './benchmark-analysis';
 
@@ -16,7 +16,7 @@ export interface BenchmarkRecording {
 type Finding = Omit<BenchmarkFinding, 'id'>;
 
 const MAX_SAMPLE_COUNT = 50_000;
-const TOTAL_TYPES = new Set([DataDistance.type, DataGNSSDistance.type, DataRRRMSSD.type]);
+const TOTAL_TYPES = new Set(BENCHMARK_TOTAL_METRICS);
 
 function finite(value: number | null | undefined): number | null {
   return value !== undefined && value !== null && Number.isFinite(value) ? value : null;
@@ -204,7 +204,7 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
     const pairs = pairAccumulators(recordings.length);
     let window = pairAccumulators(recordings.length), commonCount = 0;
     const windowSize = Math.max(Math.ceil(60 / stepSeconds), Math.ceil(expectedSamples / 120), 2);
-    let strongestWindow: { pair: PairedSamples; from: number; to: number } | null = null;
+    const strongestWindowByPair = new Map<number, { pair: PairedSamples; from: number; to: number }>();
 
     for (let i = 0; i < expectedSamples; i++) {
       const positions = gps ? recordings.map((recording, device) => position(recording, indices[device][i])) : [];
@@ -232,11 +232,13 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
         const from = Math.floor(i / windowSize) * windowSize * stepSeconds;
         const to = Math.min(duration, (i + 1) * stepSeconds);
 
-        for (const pair of window) {
+        for (const [index, pair] of window.entries()) {
           if (reference !== null && pair.a !== reference && pair.b !== reference) continue;
 
+          const previous = strongestWindowByPair.get(index);
+
           if (pair.count >= Math.max(2, Math.ceil((to - from) / stepSeconds / 2)) && to > from
-            && (!strongestWindow || pair.mae > strongestWindow.pair.mae)) strongestWindow = { pair, from, to };
+            && (!previous || pair.mae > previous.pair.mae)) strongestWindowByPair.set(index, { pair, from, to });
         }
 
         window = pairAccumulators(recordings.length);
@@ -262,11 +264,11 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
     const primaryKind = worst && (gps ? worst.mae <= 10 : isAgreement(worst, worst.meanA, worst.meanB)) ? 'agreement' : 'difference';
     const singlePair = worst && validPairs.length === 1;
     summaries.push(singlePair ? pairFinding(type, worst, [worst.meanA, worst.meanB], primaryKind)
-      : finding(type, validPairs.length ? primaryKind : 'quality', validPairs.length ? 'summary' : 'coverage', allDevices,
-        validPairs.length ? values : counts, { count: commonCount }));
+      : finding(type, relevantPairs.length ? primaryKind : 'quality', relevantPairs.length ? 'summary' : 'coverage', allDevices,
+        relevantPairs.length ? values : counts, { count: commonCount }));
     const additional: Finding[] = [];
 
-    if (counts.some(count => count < expectedSamples * 0.95) && validPairs.length) {
+    if (counts.some(count => count < expectedSamples * 0.95) && relevantPairs.length) {
       additional.push(finding(type, 'quality', 'coverage', allDevices, counts, { count: commonCount }));
     }
 
@@ -276,15 +278,18 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
       additional.push(pairFinding(type, best, [best.meanA, best.meanB], (gps ? best.mae <= 10 : isAgreement(best, best.meanA, best.meanB)) ? 'agreement' : 'difference'));
     }
 
+    // A large steady difference cannot displace a qualifying localized difference on another pair.
+    const strongestWindow = [...strongestWindowByPair.values()].flatMap(candidate => {
+      const overall = validPairs.find(item => item.a === candidate.pair.a && item.b === candidate.pair.b);
+
+      return overall && candidate.pair.mae > overall.mae * 1.5 ? [{ ...candidate, excess: candidate.pair.mae - overall.mae }] : [];
+    }).sort((a, b) => b.excess - a.excess)[0];
+
     if (strongestWindow) {
       const { pair, from, to } = strongestWindow;
-      const overall = validPairs.find(item => item.a === pair.a && item.b === pair.b);
-
-      if (overall && pair.mae > Math.max(0, overall.mae * 1.5)) {
-        const detail = pair.result(gps)!;
-        additional.unshift(pairFinding(type, { ...detail, mae: round(detail.mae)!, correlation: round(detail.correlation) },
-          gps ? [null, null] : [round(pair.meanA), round(pair.meanB)], 'difference', { fact: 'window', from, to }));
-      }
+      const detail = pair.result(gps)!;
+      additional.unshift(pairFinding(type, { ...detail, mae: round(detail.mae)!, correlation: round(detail.correlation) },
+        gps ? [null, null] : [round(pair.meanA), round(pair.meanB)], 'difference', { fact: 'window', from, to }));
     }
 
     const quality = recordings.flatMap((recording, device) => recording.quality.filter(issue => issue.type === type).map(issue => ({ ...issue, device })))
