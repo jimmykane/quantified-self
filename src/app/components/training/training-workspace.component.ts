@@ -1828,7 +1828,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     const window = buildDashboardReadinessSleepQueryWindow();
     this.readinessSleepLoading = true;
     this.readinessSleepFailed = false;
-    this.dataSubscriptions.add(this.sleepService.watchForDashboard(uid, window.startMs, window.endMs).subscribe({
+    this.dataSubscriptions.add(this.sleepService.watchForDashboard(uid, window.startMs, window.endMs, { heartRateScope: 'readiness' }).subscribe({
       next: (sessions) => {
         this.readinessSleepSessions = sessions;
         this.readinessSleepLoading = false;

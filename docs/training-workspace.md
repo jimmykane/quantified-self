@@ -8721,6 +8721,13 @@ service-worker/public startup output, endpoint loading, secret bindings and isol
 186 Calendar/help tests cover the recorded-versus-modeled label. Offline corpus replay found no new regression in
 regeneration, native round trips or routes; source files and detailed evidence remain outside the repositories.
 
+For the live Training readiness panel and Dashboard Today, the Sleep reader selects the eligible current source and
+up to 14 preceding same-source nights for Garmin overnight-HR enrichment; HRV retains its full 60-day baseline.
+Larger read windows use finite batches with at most four requests in flight, refreshed on committed Garmin Health syncs.
+Current-day COROS wall-clock times can be interpreted in the viewer's zone only when the received completed record
+supports it; the persisted UTC-day history retains its original evidence and can be reconciled after a confirmed historical
+timezone repair. See [COROS timezone handling](coros-integration.md#daily-health-and-sleep-ingestion).
+
 The follow-up review against develop `95cd0b7de` preserves Garmin overnight-HR source invalidation alongside Training
 load cache coordination, plus the newer activity-send limits and retry handling. The combined MCP candidate retains
 scope-gated calculated sleep-HR guidance and additive endurance reads without changing the registered contract.

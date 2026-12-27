@@ -142,6 +142,10 @@ A 4.5-second camera glide introduces depth on first display and when entering th
 into a gentle continuous camera orbit with a `24000 / 1.1` millisecond cycle. Entering the intro replays the glide on the
 existing renderer so time spent on the starting-point screen cannot consume the intro's movement.
 Passive animation paints at up to 30 fps; pointer panning, theme and size changes can repaint immediately.
+Resize notifications coalesce into the next animation frame. The renderer updates the canvas backing size and
+paints in that frame to prevent an empty canvas from flashing during layout changes. The backing buffer is
+resized only when its pixel dimensions change, and the camera field of view transitions smoothly between
+38° and 42° as the aspect ratio passes through 0.7 to 0.9.
 The homepage binds its existing hero animation control to the shared `motionPaused` input, pausing both the
 provider connection effects and the terrain. Pausing freezes the current camera and resuming does not advance
 paused time or override reduced motion. Onboarding does not add a playback control. Touch input disables pointer panning; reduced-motion preferences disable
@@ -493,6 +497,13 @@ The combined feature uses matching beta/production `allScript` caps of 14.80 MB:
 develop's 14.77 MB cap. The initial 1474 kB and warning budgets are unchanged. The editor stays lazy. This records
 bundle accounting only, not a device runtime speed claim.
 
+The native Sleep tile can render its recorded duration, score and date while the initial readiness evidence is loading.
+It uses the same eligible completed-night selection and suppresses the readiness score until the full required read settles.
+The current read limits Garmin sample enrichment to the current source and its comparison baseline, with finite batches and
+active read sharing as described in [Health reads](unified-health-data.md). For an imported current-day COROS session with
+missing timezone information, the viewer's timezone can resolve a consistent completed wall-clock night; ambiguous historical
+or DST timestamps keep their original representation.
+
 Today distinguishes calculation evidence from same-day presentation. Once both initial reads settle, it withholds the
 Readiness score, confidence and signal indicators until the latest eligible completed main night ends on the current
 browser-local date. It says **Awaiting today’s sleep**, retaining the independent TSS-only Training state, eligible
@@ -505,11 +516,24 @@ contracts, consent, queries and mutations are unchanged. No backend deployment o
 
 ## Workspace Shells
 
-Signed-in navigation uses flat, labelled sections: **Overview** (Dashboard, Calendar), **Training & health**
-(Training, Plans, Health, Timeline notes, Assistant), **Explore** (Routes, My Tracks), then the existing **Tools**,
-**Account**, and **Preferences**. Reuse the existing section heading and full-level row styling; no expansion controls
-or nested guide rails. Guest navigation keeps its existing destinations without empty signed-in section headings.
-**Timeline notes** retains the existing `event_note` icon.
+Signed-in navigation uses eleven direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities, Compare & benchmark),
+**Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
+Below these, **Tools** opens Send activities, and **Help & support** opens the Help, Release Notes,
+contact, bug-report, policies and GitHub actions, with the installed version for support. A compact account row opens Profile, Connectivity, Settings,
+Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
+Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
+after Home, with no Tools menu. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
+The comparison page provides New comparison and Saved comparisons links to the existing routes, with the selected
+route first in the content. Both display the existing upload composer and saved list. Staged files and the draft title
+stay in memory when switching between the two routes for the same signed-in account. Leaving the comparison page or
+changing accounts discards the draft. The section links are disabled while a comparison is being created.
+
+Use native Material list links and menu triggers, which expose the current page and support keyboard navigation. The
+app shell owns navigation feedback; opening a menu or selecting a non-routing action has its own selection feedback.
+The utility rows are at the bottom of the drawer when space allows. The entire drawer scrolls at short heights,
+with the existing safe-area padding and touch target minimum. Keep the primary routes grouped without nested navigation.
+This changes the navigation presentation only; Training, planning, Health and MCP contracts remain the same.
+**Timeline notes** retains the existing `edit_note` icon.
 Its native Material list link closes the drawer and navigates to `/health/compare`, where saved-note rows open their
 existing comparison charts. **Manage notes** separately opens the existing editor/manager; navigation never launches a
 creation dialog. The lazy landing page reuses the owner-scoped paginated note service, appearance helpers and shared page

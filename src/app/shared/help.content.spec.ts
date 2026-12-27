@@ -498,6 +498,15 @@ describe('help.content', () => {
     expect(copy).toContain('Tap the range button to open a menu with full labels and a checked selection.');
   });
 
+  it('explains how to find tools, account controls and support in the drawer', () => {
+    const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+    expect(copy).toContain('**Compare & benchmark** in Overview when signed in, or directly from the guest navigation');
+    expect(copy).toContain('**Help & support** for Help, Release Notes');
+    expect(copy).toContain('the installed app version');
+    expect(copy).toContain('**Profile**, **Connectivity**, **Settings**, **Subscription**, **Appearance**');
+    expect(copy).toContain('When signed out, **Appearance** has its own row.');
+  });
+
   it('explains the activity explorer, full shared table, partial history and saved filters', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
     for (const phrase of ['[Activities](/activities)', '**Overview** section of the sidenav', 'same full events table as Calendar', '**Search activities**',
@@ -2547,7 +2556,7 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('**Complete account setup**');
     expect(gettingStartedSection?.content).toContain('accept the required policies before selecting files');
     expect(gettingStartedSection?.content).toContain('**Continue to Compare** finishes free account setup');
-    expect(gettingStartedSection?.content).toContain('[Tools -> Compare](/tools/compare/saved)');
+    expect(gettingStartedSection?.content).toContain('[Compare & benchmark → Saved comparisons](/tools/compare/saved)');
     expect(gettingStartedSection?.content).toContain('**Distinct line patterns** is in **Settings -> Charts**, below **Line Width**');
     expect(gettingStartedSection?.content).toContain('It is off by default');
     expect(gettingStartedSection?.content).toContain('Primary and overlay lines keep their normal stroke widths');
@@ -3017,7 +3026,7 @@ describe('help.content', () => {
       target: '/features/workout-data-comparison',
     });
     expect(serviceConnectionsSection?.links).toContainEqual({
-      label: 'Compare Files Tool',
+      label: 'Compare & benchmark',
       icon: 'compare_arrows',
       kind: 'route',
       target: '/tools/compare',
