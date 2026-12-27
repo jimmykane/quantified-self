@@ -118,7 +118,7 @@ describe('AppBenchmarkFlowService', () => {
   });
 
   it('opens AI analysis directly only for the owner and current event', async () => {
-    const event = createEvent();
+    const event = { ...createEvent(), isMerge: true };
     // SAFETY: this fixture supplies the UID consumed by the opening flow.
     const user = { uid: 'owner' } as User;
     await service.openAnalysis({ event, user, analysisOwnerUid: 'other' });
@@ -126,6 +126,19 @@ describe('AppBenchmarkFlowService', () => {
     expect(dialog.open).not.toHaveBeenCalled();
     await service.openAnalysis({ event, user, analysisOwnerUid: user.uid });
     expect(dialog.open).toHaveBeenCalledExactlyOnceWith(expect.any(Function), expect.objectContaining({ data: { event, user } }));
+  });
+
+  it('does not expose AI analysis in any entry point for sequential merges', async () => {
+    const event = { ...createEvent(), isMerge: true, mergeType: 'multi' as const };
+    // SAFETY: this fixture supplies the UID consumed by the opening flow.
+    const user = { uid: 'owner' } as User;
+    const config = { event, user, analysisOwnerUid: user.uid };
+    await service.openAnalysis(config);
+    expect(dialog.open).not.toHaveBeenCalled();
+    await service.openBenchmarkSelectionDialog(config);
+    expect(dialog.open).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ data: expect.objectContaining({ allowAnalysis: false }) }));
+    await service.openBenchmarkReport({ ...config, result: createResult() });
+    expect(bottomSheet.open).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ data: expect.objectContaining({ allowAnalysis: false }) }));
   });
 
   it('opens read-only reports without allowing rerun generation', async () => {

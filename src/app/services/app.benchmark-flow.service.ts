@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivityInterface, User } from '@sports-alliance/sports-lib';
 import { AppEventInterface, BenchmarkOptions, BenchmarkResult, BenchmarkSourceChangedError, getBenchmarkPairKey } from '@shared/app-event.interface';
+import { isBenchmarkAnalysisEvent } from '@shared/event-classification';
 import { BENCHMARK_NO_OVERLAP_MESSAGE, BenchmarkNoOverlapError, BenchmarkNoSharedDataError, AppBenchmarkService } from './app.benchmark.service';
 import { AppEventService } from './app.event.service';
 import { LoggerService } from './logger.service';
@@ -185,7 +186,7 @@ export class AppBenchmarkFlowService {
   }
 
   private canOpenAnalysis(config: BenchmarkFlowConfig): boolean {
-    return config.allowRerun !== false && !!config.user?.uid && !!config.event.getID?.()
+    return config.allowRerun !== false && isBenchmarkAnalysisEvent(config.event) && !!config.user?.uid && !!config.event.getID?.()
       && (config.analysisOwnerUid === config.user.uid || config.comparisonOwnerUid === config.user.uid);
   }
 

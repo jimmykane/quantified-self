@@ -6,6 +6,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import {
   BENCHMARK_ANALYSIS_LEASE_MS, BENCHMARK_ANALYSIS_MAX_BYTES, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
 } from '../../../shared/benchmark-analysis';
+import { isBenchmarkAnalysisEvent } from '../../../shared/event-classification';
 import { DataDistance, DataGNSSDistance, DataRRRMSSD } from '@sports-alliance/sports-lib/metrics';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 
@@ -69,7 +70,7 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
       const source = eventSnapshot.data();
       const eventCreatedAt = eventSnapshot.createTime?.toMillis();
 
-      if (!source || eventCreatedAt === undefined || (source.mergeType !== 'benchmark' && !(source.isMerge === true && !source.mergeType))
+      if (!source || eventCreatedAt === undefined || !isBenchmarkAnalysisEvent(source)
         || source.benchmarkSourceWritePending === true || (source.benchmarkSourceRevision ?? 0) !== request.sourceRevision
         || activities.some(snapshot => !snapshot.exists || snapshot.data()?.eventID !== request.eventId)) {
         throw new HttpsError('failed-precondition', 'The selected comparison changed or is unavailable. Reload the recordings.');

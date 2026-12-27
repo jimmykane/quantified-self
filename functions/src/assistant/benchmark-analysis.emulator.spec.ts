@@ -38,8 +38,12 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
 
     try {
       await user.set({});
-      await event.set({ mergeType: 'benchmark', benchmarkSourceRevision: 0 });
+      await event.set({ isMerge: true, mergeType: 'multi', benchmarkSourceRevision: 0 });
       await Promise.all(input.activityIds.map(id => user.collection('activities').doc(id).set({ eventID: input.eventId })));
+      await expect(runGenerateBenchmarkAnalysis(input, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
+      expect(quota.reserve).not.toHaveBeenCalled();
+      expect(deps.generate).not.toHaveBeenCalled();
+      await event.update({ mergeType: 'benchmark' });
       inFlight = runGenerateBenchmarkAnalysis(input, auth, deps);
       await vi.waitFor(() => expect(generation.reached).toBe(true), { timeout: 5000 });
       await expect(runGenerateBenchmarkAnalysis(input, auth, deps)).rejects.toMatchObject({ code: 'aborted' });

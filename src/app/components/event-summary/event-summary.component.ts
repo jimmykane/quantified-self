@@ -29,7 +29,7 @@ import { distinctUntilChanged, firstValueFrom, of, Subject, switchMap, take } fr
 import { EventTagService } from '../../services/event-tag.service';
 import { EventTagsDialogComponent } from '../event-tags/event-tags-dialog.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
-import { isBenchmarkEvent, isBenchmarkEventForTrainingMetrics } from '@shared/event-classification';
+import { isBenchmarkAnalysisEvent, isBenchmarkEvent, isBenchmarkEventForTrainingMetrics } from '@shared/event-classification';
 import { resolveUnitAwareDisplayFromValue } from '@shared/unit-aware-display';
 
 @Component({
@@ -114,7 +114,7 @@ export class EventSummaryComponent implements OnChanges {
   }
 
   private get analysisEventId(): string | null {
-    return this.isOwner && !this.detailsPending && this.event && (this.event.isMerge || isBenchmarkEvent(this.event))
+    return this.isOwner && !this.detailsPending && this.event && isBenchmarkAnalysisEvent(this.event)
       && this.user?.uid && this.analysisOwnerUid === this.user.uid ? this.event.getID() ?? null : null;
   }
 

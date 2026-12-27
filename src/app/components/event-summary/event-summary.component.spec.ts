@@ -264,6 +264,19 @@ describe('EventSummaryComponent', () => {
         expect(mockBenchmarkFlowService.openAnalysis).toHaveBeenCalledTimes(1);
     });
 
+    it('does not offer AI analysis or read its metadata for an owned sequential merge', async () => {
+        fixture.componentRef.setInput('event', { ...mockEvent, isMerge: true, mergeType: 'multi',
+            getActivities: () => [{ type: ActivityTypes.Running }, { type: ActivityTypes.Running }] });
+        fixture.componentRef.setInput('isOwner', true);
+        fixture.componentRef.setInput('analysisOwnerUid', mockUser.uid);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.event-ai-analysis-button')).toBeNull();
+        expect(mockBenchmarkFlowService.observeSavedAnalysis).not.toHaveBeenCalled();
+        await component.openAIAnalysis();
+        expect(mockBenchmarkFlowService.openAnalysis).not.toHaveBeenCalled();
+        expect(mockHaptics.selection).not.toHaveBeenCalled();
+    });
+
     it.each([
         { value: 0, settings: {} },
         { value: 0.5, settings: { distanceUnits: [DistanceUnits.Miles] } },
