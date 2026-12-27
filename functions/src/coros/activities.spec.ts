@@ -8,6 +8,8 @@ import { COROS_API_REQUEST_TIMEOUT_MS } from './constants';
 import { createCOROSActivityFITFixture } from '../../test-utils/coros-activity-fit';
 import { prepareCOROSActivityFITUpload } from './activity-fit';
 import { sessionlessFixture } from '../../test-utils/fit-activity-session';
+import { isSendWindowOpen } from '../activity-send/policy';
+import { ProviderOperationError } from '../shared/provider-operation-error';
 
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
@@ -515,11 +517,61 @@ describe('COROS asynchronous activity uploads', () => {
     const beforeProviderRequest = vi.fn(async () => {
       mocks.getActiveCOROSTokenSnapshot.mockResolvedValue(snapshot('changed-generation'));
     });
+
+    const beforeProviderDispatch = vi.fn();
     await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
-      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderRequest,
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderRequest, beforeProviderDispatch,
     })).rejects.toMatchObject({ disposition: 'auth_required', providerUserId: 'open-id-1' });
     expect(beforeProviderRequest).toHaveBeenCalledTimes(1);
+    expect(beforeProviderDispatch).not.toHaveBeenCalled();
     expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it.each(['stop', 'expiry'])('rechecks the Send window after the post-callback credential lookup (%s)', async closure => {
+    const operation = { state: 'confirmed', stopped: false, expiresAt: Date.now() + 60_000 };
+    const closedCode = closure === 'stop' ? 'send_stopped' : 'send_source_expired';
+
+    const assertSendOpen = vi.fn(async () => {
+      if (!isSendWindowOpen(operation)) {
+        throw new ProviderOperationError({ serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init',
+          disposition: 'permanent', code: closedCode, message: 'Send window closed.' });
+      }
+    });
+
+    const beforeProviderRequest = vi.fn(async () => {
+      await assertSendOpen();
+      mocks.getActiveCOROSTokenSnapshot.mockImplementationOnce(async () => {
+        if (closure === 'stop') operation.stopped = true;
+        else operation.expiresAt = Date.now() - 1;
+
+        return tokenSnapshot();
+      });
+    });
+
+    const beforeProviderDispatch = vi.fn(assertSendOpen);
+    await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderRequest, beforeProviderDispatch,
+    })).rejects.toMatchObject({ disposition: 'permanent', code: closedCode });
+    expect(mocks.getActiveCOROSTokenSnapshot).toHaveBeenCalledTimes(4);
+    expect(beforeProviderRequest).toHaveBeenCalledOnce();
+    expect(beforeProviderDispatch).toHaveBeenCalledOnce();
+    expect(assertSendOpen).toHaveBeenCalledTimes(2);
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it('runs the final dispatch guard after every definitive token refresh before another POST', async () => {
+    const beforeProviderDispatch = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ProviderOperationError({
+      serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init', disposition: 'permanent',
+      code: 'send_stopped', message: 'Send window closed.',
+    }));
+
+    mocks.post.mockResolvedValueOnce(JSON.stringify({ result: '5006', message: 'Invalid authorization' }));
+    await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderDispatch,
+    })).rejects.toMatchObject({ code: 'send_stopped' });
+    expect(beforeProviderDispatch).toHaveBeenCalledTimes(2);
+    expect(mocks.getTokenData).toHaveBeenCalledTimes(2);
+    expect(mocks.post).toHaveBeenCalledTimes(1);
   });
 
   it('retains the upload operation when COROS returns an unknown status', async () => {

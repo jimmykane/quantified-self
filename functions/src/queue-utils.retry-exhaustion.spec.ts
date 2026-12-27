@@ -107,6 +107,28 @@ describe('guarded terminal queue transitions', () => {
     expect(hoisted.transaction.delete).not.toHaveBeenCalled();
   });
 
+  it('keeps the existing receipt and retry budget when replacement authority closes in the transaction', async () => {
+    const current = { revision: 'expected', retryCount: 2, totalRetryCount: 2, destinationUploadID: 'failed-upload' };
+    hoisted.transaction.get.mockResolvedValue({ exists: true, data: () => current });
+
+    // SAFETY: The stub supplies the queue identity and fields read by the guarded transition.
+    const queueItem = {
+      id: 'confirmed-provider-failure', ref: { parent: { id: 'activitySyncQueue' }, id: 'confirmed-provider-failure' }, ...current,
+    } as Parameters<typeof increaseRetryCountIfCurrentUserActive>[0]['queueItem'];
+
+    const isAuthorizedInTransaction = vi.fn().mockResolvedValue(false);
+    expect(await increaseRetryCountIfCurrentUserActive({
+      queueItem, error: new Error('Rejected'), userID: 'user-1', phase: 'provider_retry', logPrefix: 'ProviderQueue',
+      isCurrent: row => row.revision === 'expected', isAuthorizedInTransaction,
+      additionalRetryData: { destinationUploadID: null, corosUploadVariant: 'generic_v1' },
+    })).toBe(QueueResult.Processed);
+    expect(isAuthorizedInTransaction).toHaveBeenCalledWith(expect.anything(), hoisted.transaction);
+    expect(hoisted.transaction.update).not.toHaveBeenCalled();
+    expect(hoisted.transaction.set).not.toHaveBeenCalled();
+    expect(hoisted.transaction.delete).not.toHaveBeenCalled();
+    expect(queueItem).toMatchObject(current);
+  });
+
   it('commits provider terminal state in the retry-exhausted DLQ transaction', async () => {
     const queueItem = {
       id: 'guarded-retry-terminal-state',
