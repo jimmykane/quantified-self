@@ -1036,8 +1036,8 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
-    expect(option.tooltip.backgroundColor).toBe('rgba(58,62,68,1)');
-    expect(option.textStyle.color).toBe('rgba(223,223,225,1)');
+    expect(option.tooltip.backgroundColor).toBe('#22282c');
+    expect(option.textStyle.color).toBe('#eef1f3');
   });
 
   it('should ignore ngOnChanges before chart initialization', () => {

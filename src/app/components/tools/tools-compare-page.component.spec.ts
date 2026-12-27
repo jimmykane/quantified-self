@@ -7,8 +7,8 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
 import { readFileSync } from 'node:fs';
-import { ActivatedRoute, Router } from '@angular/router';
-import { RouterTestingModule } from '@angular/router/testing';
+import { ActivatedRoute, RouteReuseStrategy, Router } from '@angular/router';
+import { RouterTestingHarness, RouterTestingModule } from '@angular/router/testing';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppThemes, ActivityTypes, DataActivityTypes, DataAltitude, DataAscent, DataDescent, DataDistance, DataHeartRate, DataRRRMSSD, DataRRSDNN, DataRRCoverage, DataRRArtifactPercentage, DataRRArtifactCount, DataRRLongestGap, DistanceUnits, DynamicDataLoader, User } from '@sports-alliance/sports-lib';
@@ -28,6 +28,7 @@ import { AppEventService } from '../../services/app.event.service';
 import { AppToolsComparisonService } from '../../services/app.tools-comparison.service';
 import { LoggerService } from '../../services/logger.service';
 import { ToolsComparePageComponent } from './tools-compare-page.component';
+import { ComparisonRouteReuseStrategy } from '../../resolvers/comparison-route-reuse.strategy';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppColors } from '../../services/color/app.colors';
 import { AppDeviceColorPreferenceService } from '../../services/color/app-device-color-preference.service';
@@ -375,7 +376,8 @@ describe('ToolsComparePageComponent', () => {
           init: vi.fn().mockResolvedValue(null), dispose: vi.fn(), subscribeToViewportResize: () => () => undefined,
         } },
         { provide: BreakpointObserver, useValue: breakpointObserverMock },
-        { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: {} }, data: of({}) } },
+        { provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy },
       ],
     }).compileComponents();
 
@@ -425,7 +427,7 @@ describe('ToolsComparePageComponent', () => {
       .toContain('Comparison overview and sample');
     expect(fixture.nativeElement.querySelector('a[href="/guides/compare-garmin-suunto-gps"]')?.textContent)
       .toContain('Compare Garmin and Suunto GPS tracks');
-    expect(component.guestSignInRedirectUrl).toBe('/tools/compare');
+    expect(component.guestSignInRedirectUrl()).toBe('/tools/compare');
     expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
   });
 
@@ -452,7 +454,7 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Compare files');
+    expect(text).toContain('Compare & benchmark');
     expect(text).toContain('New comparison');
     expect(text).toContain('Loading your account');
     expect(text).toContain('Loading comparisons');
@@ -487,12 +489,19 @@ describe('ToolsComparePageComponent', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Compare files');
+    expect(fixture.nativeElement.textContent).toContain('Compare & benchmark');
     expect(
       fixture.nativeElement.querySelector('.qs-page-header__leading-icon')?.textContent?.trim(),
     ).toBe('compare_arrows');
     expect(fixture.nativeElement.textContent).toContain('New comparison');
     expect(fixture.nativeElement.textContent).toContain('No saved comparisons yet');
+    const page: HTMLElement = fixture.nativeElement;
+    const tabs = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav[mat-tab-nav-bar] a'));
+    expect(tabs.map(tab => [tab.textContent.trim(), tab.getAttribute('href'), tab.getAttribute('aria-selected')])).toEqual([
+      ['New comparison', '/tools/compare', 'true'],
+      ['Saved comparisons', '/tools/compare/saved', 'false'],
+    ]);
+    expect(fixture.nativeElement.querySelector('.comparison-panel').firstElementChild.classList.contains('upload-panel')).toBe(true);
     expect(fixture.nativeElement.textContent).not.toContain('Previous comparisons');
     expect(fixture.nativeElement.textContent).not.toContain('Create one saved benchmark event from multiple source files');
     expect(fixture.nativeElement.querySelector('mat-tab-group')).toBeNull();
@@ -602,17 +611,95 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('renders the saved comparisons panel before upload controls when the saved route is focused', async () => {
-    Object.defineProperty(component, 'showSavedComparisonsFirst', {
-      configurable: true,
-      value: true,
-    });
+    component.showSavedComparisonsFirst.set(true);
     userSubject.next(new User('user-1'));
     await Promise.resolve();
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text.indexOf('No saved comparisons yet')).toBeLessThan(text.indexOf('New comparison'));
+    const panel = fixture.nativeElement.querySelector('.comparison-panel');
+    expect(panel.firstElementChild.classList.contains('saved-panel')).toBe(true);
+    expect(panel.lastElementChild.classList.contains('upload-panel')).toBe(true);
+    expect(fixture.nativeElement.querySelector('a[href="/tools/compare/saved"]').getAttribute('aria-selected')).toBe('true');
+    expect(fixture.nativeElement.querySelector('a[href="/tools/compare"]').getAttribute('aria-selected')).toBe('false');
     expect(text).not.toContain('Previous comparisons');
+  });
+
+  it('preserves selected recordings and their title across comparison route links for the same account', async () => {
+    fixture.destroy();
+    const router = TestBed.inject(Router);
+    router.resetConfig([
+      { path: 'tools/compare', component: ToolsComparePageComponent },
+      { path: 'tools/compare/saved', component: ToolsComparePageComponent, data: { defaultTab: 'saved' } },
+      { path: 'elsewhere', children: [] },
+    ]);
+    userSubject.next(new User('user-1'));
+    const harness = await RouterTestingHarness.create('/tools/compare');
+    const files = [new File(['reference'], 'reference.fit'), new File(['watch'], 'watch.gpx')];
+    const title = 'Firmware comparison';
+
+    const stageDraft = () => {
+      const page = harness.routeNativeElement!;
+      const fileInput = page.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const titleInput = page.querySelector<HTMLInputElement>('input[aria-label="Comparison title"]')!;
+      Object.defineProperty(fileInput, 'files', { value: files, configurable: true });
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      titleInput.value = title;
+      titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+      harness.detectChanges();
+    };
+
+    const clickSection = async (path: string) => {
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>(`nav a[href="${path}"]`)!.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(router.url).toBe(path);
+    };
+
+    const expectDraft = () => {
+      const page = harness.routeNativeElement!;
+      const current: ToolsComparePageComponent = harness.routeDebugElement!.componentInstance;
+      expect(current.selectedFiles()).toEqual(files);
+      expect(page.querySelector<HTMLInputElement>('input[aria-label="Comparison title"]')?.value).toBe(title);
+      expect(page.querySelector('.selected-files')?.textContent).toContain('reference.fit');
+      expect(page.querySelector('.selected-files')?.textContent).toContain('watch.gpx');
+    };
+
+    stageDraft();
+    expectDraft();
+    const workspace = harness.routeDebugElement!.componentInstance;
+    const originalTabs = harness.routeNativeElement!.querySelector('nav[mat-tab-nav-bar]');
+    const originalUpload = harness.routeNativeElement!.querySelector('.upload-panel');
+    const originalSaved = harness.routeNativeElement!.querySelector('.saved-panel');
+    const initialRequestCount = comparisonServiceMock.getBenchmarkComparisonPage.mock.calls.length;
+    await clickSection('/tools/compare/saved');
+    expectDraft();
+    expect(harness.routeDebugElement!.componentInstance).toBe(workspace);
+    expect(harness.routeNativeElement!.querySelector('.comparison-panel')?.firstElementChild).toBe(originalSaved);
+    expect(harness.routeNativeElement!.querySelector('nav[mat-tab-nav-bar]')).toBe(originalTabs);
+    expect(comparisonServiceMock.getBenchmarkComparisonPage).toHaveBeenCalledTimes(initialRequestCount);
+    await clickSection('/tools/compare');
+    expectDraft();
+    expect(harness.routeDebugElement!.componentInstance).toBe(workspace);
+    expect(harness.routeNativeElement!.querySelector('.comparison-panel')?.firstElementChild).toBe(originalUpload);
+    expect(harness.routeNativeElement!.querySelector('nav[mat-tab-nav-bar]')).toBe(originalTabs);
+    expect(comparisonServiceMock.getBenchmarkComparisonPage).toHaveBeenCalledTimes(initialRequestCount);
+    expect(analyticsServiceMock.logToolCompareView).toHaveBeenLastCalledWith('new', true);
+
+    await harness.navigateByUrl('/elsewhere');
+    const reopened = await harness.navigateByUrl('/tools/compare', ToolsComparePageComponent);
+    expect(reopened.selectedFiles()).toEqual([]);
+    expect(reopened.comparisonTitle()).toBe('');
+
+    stageDraft();
+    await clickSection('/tools/compare/saved');
+    expectDraft();
+    userSubject.next(new User('user-2'));
+    harness.detectChanges();
+    await clickSection('/tools/compare');
+    const otherAccount: ToolsComparePageComponent = harness.routeDebugElement!.componentInstance;
+    expect(otherAccount.selectedFiles()).toEqual([]);
+    expect(otherAccount.comparisonTitle()).toBe('');
   });
 
   it('clears the saved comparisons loading state after the first page resolves', async () => {
@@ -785,7 +872,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it.each([false, true])('preserves the comparison destination during account setup (saved first: %s)', async savedFirst => {
-    Object.defineProperty(component, 'showSavedComparisonsFirst', { value: savedFirst });
+    component.showSavedComparisonsFirst.set(savedFirst);
     profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: false });
     userSubject.next(new User('user-1'));
     fixture.detectChanges();
@@ -988,6 +1075,17 @@ describe('ToolsComparePageComponent', () => {
 
     expect(component.selectedFiles()).toEqual([initialFile]);
     expect(component.comparisonTitle()).toBe('Locked title');
+  });
+
+  it('disables section navigation while an upload is in progress', () => {
+    userSubject.next(new User('user-1'));
+    component.isCreating.set(true);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav[mat-tab-nav-bar] a'));
+    expect(links).toHaveLength(2);
+    expect(links.map(link => link.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+    expect(links.map(link => link.getAttribute('href'))).toEqual([null, null]);
   });
 
   it('does not start a second comparison while creation is already in progress', async () => {

@@ -7828,6 +7828,13 @@ pairing and remain eligible for the file's sport. Conflicting evidence cannot tr
 ID binding changes only IDs and source associations; it does not rebuild recorded statistics. Correction handling owns
 its stricter validation and runs the additional match only when saved elevation corrections exist.
 
+When a Garmin/Suunto import proves that an occupied provider start bucket contains a different independently recorded
+FIT, the provider reservation selects a separate event and regenerates provisional activity IDs before Training source
+preparation can commit. Each recording retains its own load controls and source identity. The existing stored completion
+link remains associated with its original event. See [provider recording identity](provider-integration-guide.md#2-choose-the-right-architecture)
+for the collision proof and reservation safeguards. Grouping independent recordings for load or statistics is tracked in
+[#1038](https://github.com/jimmykane/quantified-self/issues/1038).
+
 The reservation passes verified IDs in memory to Training finalization. This preserves zero overrides, exclusions and
 saved policies across sport revisions without trusting arbitrary reused IDs. Source-write IDs, full source fingerprints,
 latest controls, account guards and deletion fences remain authoritative. Guarded document transactions preserve live
@@ -8713,6 +8720,13 @@ merged pending digest; local coverage included 9,814 frontend tests and all 21 c
 service-worker/public startup output, endpoint loading, secret bindings and isolated plugin validation pass. A further
 186 Calendar/help tests cover the recorded-versus-modeled label. Offline corpus replay found no new regression in
 regeneration, native round trips or routes; source files and detailed evidence remain outside the repositories.
+
+For the live Training readiness panel and Dashboard Today, the Sleep reader selects the eligible current source and
+up to 14 preceding same-source nights for Garmin overnight-HR enrichment; HRV retains its full 60-day baseline.
+Larger read windows use finite batches with at most four requests in flight, refreshed on committed Garmin Health syncs.
+Current-day COROS wall-clock times can be interpreted in the viewer's zone only when the received completed record
+supports it; the persisted UTC-day history retains its original evidence and can be reconciled after a confirmed historical
+timezone repair. See [COROS timezone handling](coros-integration.md#daily-health-and-sleep-ingestion).
 
 The follow-up review against develop `95cd0b7de` preserves Garmin overnight-HR source invalidation alongside Training
 load cache coordination, plus the newer activity-send limits and retry handling. The combined MCP candidate retains

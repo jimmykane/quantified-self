@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { enrichSleepWithNightlyHeartRate, loadNightlyHeartRate, nightlyHeartRateQueries } from '../../../shared/nightly-heart-rate';
+import { enrichSleepWithNightlyHeartRate, loadNightlyHeartRate, nightlyHeartRateQueries, selectNightlyHeartRateSessions } from '../../../shared/nightly-heart-rate';
 import { projectHealthRange } from '../../../shared/health-query';
 import type { HealthRangeResult, HealthSampleChunk } from '../../../shared/health';
 import { encodeSleepSessionSportsLibData } from '../../../shared/sports-lib-health-data';
@@ -194,5 +194,30 @@ describe('QS-calculated Garmin sleep heart rate', () => {
     expect((await loadNightlyHeartRate(uid, [sleep()], read))[0].vitals?.minimumHeartRateBpm).toBe(50);
     expect(read).toHaveBeenCalledTimes(4);
     await expect(loadNightlyHeartRate(uid, [sleep()], vi.fn().mockRejectedValue(new Error('offline')))).rejects.toThrow('offline');
+  });
+});
+
+
+describe('Nightly heart-rate read scope', () => {
+  it('uses the normalized sleep date for older records with no persisted date', () => {
+    const older = { ...sleep(), sleepDate: '', id: 'legacy' };
+    const duplicate = { ...sleep(), id: 'current' };
+
+    expect(selectNightlyHeartRateSessions([older, duplicate], 'readiness', end + 1000)).toEqual(expect.arrayContaining([older, duplicate]));
+  });
+
+  it('retains the current and upcoming sources as their future nights become eligible', () => {
+    const now = end + 3600000;
+    const earlier = { ...sleep(), id: 'previous-garmin' };
+    const coros = { ...sleep(), id: 'current-coros', endTimeMs: now, source: { ...sleep().source, provider: 'COROSAPI' as const } };
+
+    const future = [2, 4].map((hours, index) => ({ ...sleep(), id: `upcoming-${index}`, endTimeMs: now + hours * 3600000,
+      source: { ...sleep().source, providerUserId: `future-account-${index}` } }));
+
+    const sessions = [earlier, coros, ...future];
+
+    expect(selectNightlyHeartRateSessions(sessions, 'readiness', now)).toEqual(expect.arrayContaining(future));
+    expect(selectNightlyHeartRateSessions([earlier, coros], 'readiness', now)).toEqual([]);
+    expect(selectNightlyHeartRateSessions([earlier, coros], 'latest-source', now)).toEqual([earlier]);
   });
 });

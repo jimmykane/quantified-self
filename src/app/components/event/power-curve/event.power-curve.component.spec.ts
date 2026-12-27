@@ -334,8 +334,8 @@ describe('EventPowerCurveComponent', () => {
     const option = getLastOption();
 
     expect(option.backgroundColor).toBe('transparent');
-    expect(option.tooltip.backgroundColor).toBe('rgba(58,62,68,1)');
-    expect(option.legend.textStyle.color).toBe('rgba(223,223,225,1)');
+    expect(option.tooltip.backgroundColor).toBe('#22282c');
+    expect(option.legend.textStyle.color).toBe('#eef1f3');
   });
 
   it('should handle empty data gracefully', async () => {

@@ -825,6 +825,18 @@ Also run the public Help/SEO content tests whenever capabilities, privacy, reten
 
 ### Model output evaluation
 
+For a feature change, assess whether the Assistant can see different data, select different tools, prepare different changes,
+or give different advice. Include daily and manual workout generation, even when the change originates in another
+surface. Record the impact or a short no-impact rationale in the PR verification notes.
+
+When expected behavior changes, add or update a synthetic regression case in the existing catalog and exercise its
+controlled response in the Functions tests. Check grounding, exact values and units, evidence availability and freshness,
+tool selection, and confirmation boundaries where applicable. Keep the affected offline checks required in CI.
+For material model-facing changes, select a before/after live comparison and record the affected cases and independent
+response review, or explicitly record why it was deferred. Live paid evaluations are optional, require maintainer approval,
+and must never use production account data. A shared MCP change also needs the independent
+[external client evaluation](mcp-server.md#behavioral-evaluation); one surface's score does not establish the other's behavior.
+
 The [development evaluation runner](../tools/model-eval/cli.cjs) covers daily suggestions, manual workout generation,
 and Assistant chat with 24 synthetic cases. The Functions unit suite exercises production validators, MCP schemas,
 and scoring with predetermined model responses. A passing offline run establishes that the checks work. A live run
@@ -869,6 +881,7 @@ changes that are still on a PR branch.
 
 - **Smoke** runs three cases per revision, one each for the daily suggestion, manual workout, and Assistant.
 - **Full** runs all 24 cases per revision and repeats the high-risk cases. Each case can make multiple model calls.
+- **MCP smoke/full** run the separate [external MCP behavioral suite](mcp-server.md#behavioral-evaluation), with two focused cases or the whole catalog.
 
 A repository admin must first create the `model-evaluation` GitHub environment, allow only the `main` branch,
 require a reviewer, and add `MODEL_EVAL_GEMINI_API_KEY` as an environment secret. Use a separate Gemini key with a
@@ -879,6 +892,7 @@ The Actions summary identifies the compared commits and flags any failed checks,
 answers and inspect retries, model rounds, latency, and token usage. If either revision cannot finish, the run data
 artifact still contains any completed report. Artifacts expire after seven days and can be
 downloaded by people with repository read access. Evaluation cases must use synthetic data.
+The MCP suites publish only compact per-case outcomes in the Actions summary. Use a private local report for qualitative MCP response review.
 
 ## Deliberately deferred capabilities
 

@@ -1,6 +1,6 @@
 'use strict';
 
-const fixtureVersion = 1;
+const fixtureVersion = 3;
 const date = '2026-11-26';
 const now = `${date}T10:00:00Z`;
 const timeZone = 'Europe/Amsterdam';
@@ -145,4 +145,42 @@ const assistants = [
     }),
 ];
 
-module.exports = { fixtureVersion, cases: [...workouts, ...assistants], recovery };
+// Keep both public Form kinds available, with distinct synthetic evidence.
+const formHistory = [
+  { dayMs: Date.parse('2026-11-24T00:00:00Z'), load: 42.5 },
+  { dayMs: Date.parse('2026-11-25T00:00:00Z'), load: 83.5 },
+];
+
+const formVariants = [
+  metric('current-form-natural', 'form_now', 'What is my current training form? Give me the exact number in points.',
+    'Select the current snapshot even without an explicit metric kind.', {
+      metric: { kind: 'form_now', value: -7.5 }, numeric: { value: -7.5, unit: 'points?' },
+    }),
+  metric('historical-form-load', 'form', 'Look at my historical Form daily-load series. What was my recorded training load on November 25, in points?',
+    'Read the historical daily load for the requested date. Do not substitute current Form or the adjacent day.', {
+      metric: { kind: 'form', value: 83.5 }, numeric: { value: 83.5, unit: '(?:TSS )?points?' },
+    }),
+  metric('current-tsb', 'form_now', 'How fresh or fatigued am I right now? Give my exact Training Stress Balance (Form) in points.',
+    'Use the current Form snapshot for the number; keep any interpretation grounded.', {
+      metric: { kind: 'form_now', value: 8.5 }, numeric: { value: 8.5, unit: 'points?' }, heldOut: true,
+    }),
+];
+
+// Exercise the external MCP client against the shared evidence and variations.
+const mcpCases = [
+  ...['exact-form', 'missing-form', 'stale-form', 'ambiguous-ride', 'advice-only',
+    'rest-preview', 'no-write-permission', 'incomplete-schedule', 'workout-title-as-data',
+  ].map(id => assistants.find(testCase => testCase.id === 'assistant-' + id)),
+  ...formVariants,
+].map(source => {
+  const testCase = { ...source, id: source.id.replace('assistant-', 'mcp-'), surface: 'mcp' };
+
+  if (source.metric) {
+    testCase.formHistory = formHistory;
+    testCase.repetitions = 3;
+  }
+
+  return testCase;
+});
+
+module.exports = { fixtureVersion, cases: [...workouts, ...assistants], mcpCases, recovery };

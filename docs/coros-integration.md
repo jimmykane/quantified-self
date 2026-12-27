@@ -118,6 +118,28 @@ The [hourly polling release](https://github.com/jimmykane/quantified-self/issues
 
 The response is decoded only within a 4 MiB limit. A request accepts at most 30 daily rows and each row at most 1,440 `hrvList` entries. A provider-confirmed success may return an exact empty `data` object when the requested range has no daily records; the worker treats only that empty object as an empty result. A non-empty unrecognized data object, missing success result, or malformed `dailyList` still fails closed. Calendar dates and local sleep timestamps are validated strictly; COROS timezone integers are interpreted in the documented 15-minute units. Duplicate daily rows use the final row for that provider date, and duplicate HRV timestamps use the final point. Missing or invalid measurements remain unavailable rather than becoming zero.
 
+When COROS provides local wall-clock timestamps without an offset, the stored nominal times retain a null
+`timezoneOffsetSeconds` and the existing provider date/session identity. Current-day Sleep, Training and Readiness readers
+can interpret a completed same-day record in the viewer's explicit IANA timezone when its original local timestamps match
+the stored nominal values and the interpreted end precedes the provider receipt. Ambiguous DST times, intervals crossing
+an offset transition, future explicit-offset sessions and historical records retain their original timing. The read-time
+projection is not a provider-confirmed offset and is never written back. `shared/coros-sleep-time.ts` owns this policy;
+current MCP Readiness and Daily Report query COROS records for the current provider date through the existing provider/date
+index, independently of the completed-sleep window. Up to 512 candidate documents can be scanned with a final lookahead
+row to detect overflow. Nominally future candidates within 18 hours are interpreted, and only those that resolve as
+completed enter the deduplicated 256-session evidence budget.
+
+For an explicitly confirmed owner, provider date and timezone, preview a historical correction using the read-only command:
+
+```sh
+npm --prefix functions run audit-coros-sleep-timezones -- --project=PROJECT_ID --uid=OWNER_UID --date=YYYY-MM-DD --time-zone=IANA_ZONE
+```
+
+The preview counts records with resolvable local times, unresolved records and referencing Health documents without emitting
+account or document identifiers. A repair must preserve the existing Sleep identity, reconcile the linked Health record
+boundaries and revisions, retain provider attribution, and refresh affected derived metrics. Historical timezone evidence
+must be confirmed for each date; applying such a repair requires separate approval. This command supports no write mode.
+
 For daily request failures, filter the `processSleepSyncTask` logs on `jsonPayload.errorCode="coros_daily_request_failed"`.
 The diagnostic includes a fixed failure category, the HTTP status if a response arrived, and a bounded COROS result
 code when available. URLs, credentials, account IDs and response bodies are excluded. Existing Health/Sleep monitoring

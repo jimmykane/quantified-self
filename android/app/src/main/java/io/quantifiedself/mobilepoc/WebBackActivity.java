@@ -22,6 +22,7 @@ public abstract class WebBackActivity extends BridgeActivity {
     private WorkspaceLaunchSource workspaceLaunch;
     private final Handler splashTimer = new Handler(Looper.getMainLooper());
     private boolean keepSplash = true;
+    private boolean splashExited;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -37,8 +38,13 @@ public abstract class WebBackActivity extends BridgeActivity {
         registerPlugin(WebBackPlugin.class);
         registerPlugin(WindowAppearancePlugin.class);
         // Before super.onCreate: the splash reads the launch theme, which Capacitor then replaces.
-        SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(() -> keepSplash);
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
+        splashScreen.setKeepOnScreenCondition(() -> keepSplash);
         super.onCreate(savedInstanceState);
+        splashScreen.setOnExitAnimationListener(splash -> {
+            splash.remove();
+            finishSplashExit();
+        });
         holdSplashUntilBootScreen();
         workspaceLaunch.finishActivityCreation();
         EdgeToEdge.enable(this);
@@ -82,7 +88,8 @@ public abstract class WebBackActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
-        releaseSplash();
+        keepSplash = false;
+        splashTimer.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
 
@@ -96,6 +103,7 @@ public abstract class WebBackActivity extends BridgeActivity {
         bridge.addWebViewListener(new WebViewListener() {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
+                if (splashExited) notifySplashExited(view);
                 if (!keepSplash) return;
                 // Measure the WebView's gaps in the window rather than reading insets: Capacitor may pad it for
                 // system bars and cutouts, or pass the insets through and draw it full screen.
@@ -125,9 +133,21 @@ public abstract class WebBackActivity extends BridgeActivity {
         });
     }
 
+    private void notifySplashExited(WebView view) {
+        if (isFinishing() || isDestroyed() || !isAppUrl(view.getUrl())) return;
+        view.evaluateJavascript(SplashHandoff.releasedScript(), null);
+    }
+
+    private void finishSplashExit() {
+        if (splashExited || isFinishing() || isDestroyed()) return;
+        splashExited = true;
+        if (bridge != null) notifySplashExited(bridge.getWebView());
+    }
+
     private void releaseSplash() {
         keepSplash = false;
         splashTimer.removeCallbacksAndMessages(null);
+        if (!splashExited) splashTimer.postDelayed(this::finishSplashExit, SplashHandoff.EXIT_SIGNAL_FALLBACK_MS);
     }
 
     @Override

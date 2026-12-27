@@ -1228,6 +1228,73 @@ describe('ServicesComponent', () => {
         expect(mockDialog.open).not.toHaveBeenCalled();
     });
 
+    it('keeps the connected Google Health inline history tools available when selecting it from sync setup', async () => {
+        const serviceName = ServiceNames.GoogleHealthAPI;
+        const route = new BehaviorSubject(convertToParamMap({ setup: 'sync' }));
+        mockActivatedRoute.queryParamMap = route;
+        component.processUser(new User('owner'), true);
+        fixture.detectChanges();
+        component.setServiceConnectionState('googleHealth', true);
+        fixture.detectChanges();
+        fixture.nativeElement.querySelector('.provider-selector a[aria-label="Google Health"]').click();
+        expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { serviceName, setup: 'sync' } }));
+        route.next(convertToParamMap({ serviceName, setup: 'sync' }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const section = fixture.nativeElement.querySelector('.service-detail[aria-label="Google Health"]');
+        const account = section.querySelector('app-services-google-health');
+        expect(section.hidden).toBe(false);
+        expect(account.closest('[hidden]')).toBeNull();
+        expect(account.hasProAccess).toBe(true);
+        expect(account.showAdvancedTools).toBe(true);
+        expect(account.inPanel).toBe(false);
+        expect(section.querySelector('.management-account, .management-tools')).toBeNull();
+    });
+
+    it('opens the connected Google Health overview with separate account and history tools', async () => {
+        const serviceName = ServiceNames.GoogleHealthAPI;
+        const route = new BehaviorSubject(convertToParamMap({ serviceName }));
+        mockActivatedRoute.queryParamMap = route;
+        component.processUser(new User('owner'), true);
+        component.updateDirectoryStatus('googleHealth', { state: 'connected' });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const section = fixture.nativeElement.querySelector('.service-detail[aria-label="Google Health"]');
+        const account = section.querySelector('app-services-google-health');
+        const history = section.querySelector('button[data-tool="history"]');
+        expect(section.querySelector('.management-account').textContent).toContain('Connected');
+        expect(section.querySelectorAll('button[data-tool]')).toHaveLength(1);
+        expect(account.closest('[hidden]')).toBeTruthy();
+        expect(section.querySelectorAll('app-services-google-health')).toHaveLength(1);
+        expect(section.textContent).toContain('Disconnect Google Health');
+
+        const body = fixture.nativeElement.querySelector('.management-body');
+        body.scrollTop = 300;
+        route.next(convertToParamMap({}));
+        fixture.detectChanges();
+        route.next(convertToParamMap({ serviceName }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(body.scrollTop).toBe(0);
+
+        history.click();
+        expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { serviceName, panel: 'history' } }));
+        route.next(convertToParamMap({ serviceName, panel: 'history' }));
+        fixture.detectChanges();
+        const tool = section.querySelectorAll('app-services-google-health')[1];
+        expect(tool.showConnectionSummary).toBe(false);
+        expect(tool.showAdvancedTools).toBe(true);
+        expect(tool.inPanel).toBe(true);
+        expect(tool.closest('[hidden]')).toBeNull();
+        expect(account.closest('[hidden]')).toBeTruthy();
+
+        route.next(convertToParamMap({ serviceName, panel: 'account' }));
+        fixture.detectChanges();
+        expect(account.closest('[hidden]')).toBeNull();
+        expect(account.showAdvancedTools).toBe(false);
+        expect(section.querySelectorAll('app-services-google-health')).toHaveLength(1);
+    });
+
     it('shows Google Health history links in the panel and leaves account controls with their owner', async () => {
         Object.assign(component, { googleHealthEnabled: true });
         const routes = new BehaviorSubject(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, tool: 'history'}));
@@ -1242,7 +1309,7 @@ describe('ServicesComponent', () => {
         expect(fixture.nativeElement.querySelector('.management-hint')).toBeNull();
         const views = fixture.nativeElement.querySelectorAll('.connection-panel app-services-google-health');
         expect(views).toHaveLength(2);
-        expect(views[0].hidden).toBe(true);
+        expect(views[0].closest('[hidden]')).toBeTruthy();
         expect(views[1].showConnectionSummary).toBe(false);
         expect(views[1].activeProviderTool).toBe('history');
         expect(views[1].inPanel).toBe(true);
@@ -1252,7 +1319,7 @@ describe('ServicesComponent', () => {
         expect(mockDialog.open).not.toHaveBeenCalled();
         routes.next(convertToParamMap({serviceName: ServiceNames.GoogleHealthAPI, reconnect: '1', panel: 'history'}));
         fixture.detectChanges();
-        expect(views[0].hidden).toBe(false);
+        expect(views[0].closest('[hidden]')).toBeNull();
         expect(views[1].isConnected).toBe(false);
     });
 
@@ -1279,12 +1346,12 @@ describe('ServicesComponent', () => {
         expect(views).toHaveLength(2);
         expect(views[1].showConnectionSummary).toBe(false);
         expect(views[1].activeProviderTool).toBe('history');
-        expect(views[0].hidden).toBe(true);
+        expect(views[0].closest('[hidden]')).toBeTruthy();
 
-        routes.next(convertToParamMap({serviceName}));
+        routes.next(convertToParamMap({serviceName, panel: 'account'}));
         fixture.detectChanges();
         expect(component.activeSection).toBe('googleHealth');
-        expect(views[0].hidden).toBe(false);
+        expect(views[0].closest('[hidden]')).toBeNull();
         expect(mockDialog.open).not.toHaveBeenCalled();
         expect(component.dataFlowSummary.connectedServiceCount).toBe(1);
     });

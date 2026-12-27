@@ -11,18 +11,25 @@ describe('event-echarts-common.helper', () => {
 
     expect(tokens.darkTheme).toBe(true);
     expect(tokens.axisLabelFontSize).toBe(11);
-    expect(tokens.textColor).toBe('rgba(223,223,225,1)');
-    expect(tokens.axisColor).toBe('#B9B8CE');
+    expect(tokens.textColor).toBe('#eef1f3');
+    expect(tokens.axisColor).toBe('#85959e');
     expect(tokens.tooltipExtraCssText.length).toBeGreaterThan(0);
-    expect(tokens.tooltipBackgroundColor).toBe('rgba(58,62,68,1)');
+    expect(tokens.tooltipBackgroundColor).toBe('#22282c');
+    expect(tokens.gridColor).toBe('#343b40');
+    expect(tokens.tooltipTextColor).toBe('#edf1f3');
+    expect(tokens.dataZoomHandleColor).toBe('#8ac8e5');
+    expect(tokens.brushBorderColor).toBe('rgba(138,200,229,0.72)');
   });
 
   it('should build light visual tokens from official theme colors', () => {
     const tokens = buildEventEChartsVisualTokens(false, false);
     expect(tokens.darkTheme).toBe(false);
     expect(tokens.axisLabelFontSize).toBe(12);
-    expect(tokens.textColor).toBe('#3c3c41');
+    expect(tokens.textColor).toBe('#28363e');
     expect(tokens.tooltipBackgroundColor).toBe('#ffffff');
+    expect(tokens.gridColor).toBe('#e0e5e8');
+    expect(tokens.dataZoomHandleColor).toBe('#197ba6');
+    expect(tokens.brushBorderColor).toBe('rgba(25,123,166,0.68)');
   });
 
   it('should compute padded axis ranges with min floor', () => {

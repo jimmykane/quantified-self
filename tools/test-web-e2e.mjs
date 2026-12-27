@@ -199,6 +199,91 @@ async function checkActivityPagePagination({ db, uid, send, url, awaitUi }) {
   await send('Emulation.clearDeviceMetricsOverride');
 }
 
+async function checkCorosSleepSwitch({ db, uid, send, evaluate, url, awaitUi, visibleText }) {
+  const now = Date.now();
+  const day = 86_400_000;
+  // Use a real fixed-offset geographic zone with enough elapsed local time for both nights.
+  const offset = (new Date(now + 2 * 3600000).getUTCHours() < 2 ? 5.5 : 2) * 3600000;
+  const timeZone = offset === 2 * 3600000 ? 'Africa/Johannesburg' : 'Asia/Kolkata';
+  await send('Emulation.setTimezoneOverride', { timezoneId: timeZone });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 900, mobile: false, deviceScaleFactor: 1 });
+  const batch = db.batch();
+  const start = now - 75 * 60000;
+
+  for (let index = 0; index < 61; index++) {
+    const endTimeMs = start - index * day;
+    const sleepDate = new Date(endTimeMs + offset).toISOString().slice(0, 10);
+    batch.set(db.doc(`users/${uid}/sleepSessions/synthetic-garmin-${sleepDate}`), {
+      userID: uid, source: { provider: 'GarminAPI', providerUserId: 'demo-garmin', sourceSessionKey: sleepDate },
+      sleepDate, startTimeMs: endTimeMs - 28800000, endTimeMs, durationSeconds: 28800,
+      timezoneOffsetSeconds: offset / 1000, isNap: false, stages: [], stageDurationsSeconds: {},
+      score: { value: 80 }, createdAtMs: endTimeMs, updatedAtMs: endTimeMs,
+    });
+  }
+
+  await batch.commit();
+
+  async function measure(label, score) {
+    const before = await evaluate('performance.timeOrigin');
+    const started = Date.now();
+
+    if (await evaluate('location.pathname === "/dashboard"')) await send('Page.reload', { ignoreCache: false });
+    else await send('Page.navigate', { url: new URL('dashboard', url).href });
+    await awaitUi(`performance.timeOrigin !== ${before} && location.pathname === "/dashboard"`, label + ' loaded Dashboard');
+    await awaitUi(visibleText('.dashboard-today-sleep-value', score), label + ' sleep summary');
+    const nativeMs = Date.now() - started;
+    await awaitUi(`(() => {
+      const sleep = document.querySelector('.dashboard-today-sleep small');
+      const readiness = document.querySelector('.dashboard-readiness-primary-value');
+      return sleep?.textContent.trim() === 'Today' && /\\d+\\s*\\/100/.test(readiness?.textContent ?? '') && !document.querySelector('[aria-label="Loading readiness"]');
+    })()`, label + ' complete current readiness');
+    console.log(`${label}: sleep ${nativeMs} ms, readiness ${Date.now() - started} ms`);
+  }
+
+  await measure('Garmin first navigation', '80/100');
+  await measure('Garmin repeat navigation', '80/100');
+
+  const actualEnd = Math.floor((now - 35 * 60000) / 1000) * 1000;
+  const nominalEnd = actualEnd + offset;
+  const durationSeconds = 27000;
+  const nominalStart = nominalEnd - durationSeconds * 1000;
+  const wallClock = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ');
+  const sleepDate = new Date(nominalEnd).toISOString().slice(0, 10);
+  const received = now - 5 * 60000;
+  assert.ok(nominalEnd > now && actualEnd < received);
+  const switched = db.batch();
+  const garminDate = new Date(start + offset).toISOString().slice(0, 10);
+  switched.delete(db.doc(`users/${uid}/sleepSessions/synthetic-garmin-${garminDate}`));
+  switched.set(db.doc(`users/${uid}/sleepSessions/synthetic-current-coros`), {
+    userID: uid, source: { provider: 'COROSAPI', providerUserId: 'demo-new-coros',
+      sourceSessionKey: `${sleepDate.replaceAll('-', '')}:${wallClock(nominalStart)}:${wallClock(nominalEnd)}`, receivedAtMs: received },
+    sleepDate, startTimeMs: nominalStart, endTimeMs: nominalEnd, durationSeconds,
+    timezoneOffsetSeconds: null, isNap: false, stages: [], stageDurationsSeconds: { unknown: durationSeconds },
+    vitals: { overnightHrvMs: 42, averageHeartRateBpm: 56 }, createdAtMs: received, updatedAtMs: received,
+  });
+  await switched.commit();
+  await measure('COROS switch first navigation', '90/100');
+  await measure('COROS switch repeat navigation', '90/100');
+
+  if (process.env.QS_WEB_E2E_EVIDENCE_DIRECTORY) {
+    const directory = process.env.QS_WEB_E2E_EVIDENCE_DIRECTORY;
+    await mkdir(directory, { recursive: true });
+    const capture = await send('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(directory, 'coros-today-after.png'), Buffer.from(capture.data, 'base64'));
+  }
+
+  const startedHealth = Date.now();
+  await send('Page.navigate', { url: new URL('health', url).href });
+  await awaitUi(`(() => {
+    const card = document.querySelector('section[aria-labelledby="health-priority-card-sleep"]');
+    const tab = card?.querySelector('[role=tab][aria-selected="true"]');
+    return tab?.innerText.includes('COROS') && card?.innerText.includes('Sleep stages were not provided');
+  })()`, 'COROS current Health sleep highlight');
+  console.log(`COROS switch Health navigation: ${Date.now() - startedHealth} ms`);
+  await send('Emulation.clearDeviceMetricsOverride');
+  await send('Emulation.setTimezoneOverride', { timezoneId: '' });
+}
+
 async function runBrowser(directory, account, fixture, signal, onboarding, starterDb) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
@@ -272,6 +357,7 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       await click('button[aria-label="Show older Health data"]', 'the previous HRV window');
       await awaitUi(visibleText('app-health-metric-chart', '30-day stability 0,0% · 10 of 30 nights'), 'an older HRV window with steady readings');
       await send('Emulation.clearDeviceMetricsOverride');
+      await checkCorosSleepSwitch({ db: starterDb, uid: account.userId, send, evaluate, url, awaitUi, visibleText });
 
       await send('Page.navigate', { url: new URL('activities', url).href });
       await awaitUi(visibleText('app-activities-page', 'No activities'), 'the empty Activities list');

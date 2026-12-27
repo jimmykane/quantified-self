@@ -1,13 +1,30 @@
 # Frontend UI Composition
 
+## App header navigation
+
+The app's location labels come from static `shellHeader` arrays on the activated routes. The last label is the current
+page; preceding labels provide the parent context. Empty-path lazy children inherit the nearest configured location.
+Settings can append an allowlisted `shellHeaderSections` label for its selected section. Route labels are independent
+of SEO titles and never expose resource IDs, arbitrary query values or resolved user data. The shell updates this
+context on successful navigation, including redirects and query-only changes.
+
+Desktop shows the hamburger, Quantified Self brand, horizontal location and existing toolbar actions. At the shared
+handset breakpoint, signed-in users see the compact brand mark beside the current location. When the available
+width is especially narrow, the mark sits above the page title. Parent labels appear above the title when space permits.
+Signed-out and auth-pending users retain the compact Home brand beside their location. The hamburger continues
+to open the existing navigation drawer. If context is unavailable, the brand remains accessible at every width.
+Existing action handlers retain ownership of navigation and haptic feedback.
+
 ## App header progress
 
-Provider history uses a lazy authenticated text action and the same live cards on the owner's Dashboard and in its
-Material panel/bottom sheet. The status uses a compact 40 px action, a 12 px icon and a single-line label. Under crowding,
-only its label truncates; the provider count remains visible and hover/focus reveals the full status. Phone action gaps
-are tighter so import status, local processing and account actions share one row at 320 px. `AppShellHeaderComponent`
-reports the measured header height so shell content,
-navigation offsets and scroll hiding remain aligned. The default remains 64 px. No additional provider work starts
+Provider history uses a lazy authenticated icon action and the same live cards on the owner's Dashboard and in its
+Material panel/bottom sheet. The status uses a compact 40 px action with a provider count badge when applicable and
+a tooltip for the full status. Phone action gaps are tighter. The toolbar remains one row at 64 px, with additional top
+safe-area space when the grace-period banner is absent. A narrow location uses a compact two-line title within that row
+when concurrent import, processing and account actions reduce its available width. At the smallest location widths,
+the full parent path is available in the accessible label and tooltip. The grace-period banner provides its
+own measured height and top safe-area space above the toolbar. `AppShellHeaderComponent` reports its measured header
+height so shell content, navigation offsets and scroll hiding remain aligned. No additional provider work starts
 when the header, cards or details panel render. See [history progress](connection-history-import.md#shared-header-and-dashboard-progress).
 
 ## Homepage example loading
@@ -142,6 +159,10 @@ A 4.5-second camera glide introduces depth on first display and when entering th
 into a gentle continuous camera orbit with a `24000 / 1.1` millisecond cycle. Entering the intro replays the glide on the
 existing renderer so time spent on the starting-point screen cannot consume the intro's movement.
 Passive animation paints at up to 30 fps; pointer panning, theme and size changes can repaint immediately.
+Resize notifications coalesce into the next animation frame. The renderer updates the canvas backing size and
+paints in that frame to prevent an empty canvas from flashing during layout changes. The backing buffer is
+resized only when its pixel dimensions change, and the camera field of view transitions smoothly between
+38° and 42° as the aspect ratio passes through 0.7 to 0.9.
 The homepage binds its existing hero animation control to the shared `motionPaused` input, pausing both the
 provider connection effects and the terrain. Pausing freezes the current camera and resuming does not advance
 paused time or override reduced motion. Onboarding does not add a playback control. Touch input disables pointer panning; reduced-motion preferences disable
@@ -493,6 +514,13 @@ The combined feature uses matching beta/production `allScript` caps of 14.80 MB:
 develop's 14.77 MB cap. The initial 1474 kB and warning budgets are unchanged. The editor stays lazy. This records
 bundle accounting only, not a device runtime speed claim.
 
+The native Sleep tile can render its recorded duration, score and date while the initial readiness evidence is loading.
+It uses the same eligible completed-night selection and suppresses the readiness score until the full required read settles.
+The current read limits Garmin sample enrichment to the current source and its comparison baseline, with finite batches and
+active read sharing as described in [Health reads](unified-health-data.md). For an imported current-day COROS session with
+missing timezone information, the viewer's timezone can resolve a consistent completed wall-clock night; ambiguous historical
+or DST timestamps keep their original representation.
+
 Today distinguishes calculation evidence from same-day presentation. Once both initial reads settle, it withholds the
 Readiness score, confidence and signal indicators until the latest eligible completed main night ends on the current
 browser-local date. It says **Awaiting today’s sleep**, retaining the independent TSS-only Training state, eligible
@@ -505,11 +533,26 @@ contracts, consent, queries and mutations are unchanged. No backend deployment o
 
 ## Workspace Shells
 
-Signed-in navigation uses flat, labelled sections: **Overview** (Dashboard, Calendar), **Training & health**
-(Training, Plans, Health, Timeline notes, Assistant), **Explore** (Routes, My Tracks), then the existing **Tools**,
-**Account**, and **Preferences**. Reuse the existing section heading and full-level row styling; no expansion controls
-or nested guide rails. Guest navigation keeps its existing destinations without empty signed-in section headings.
-**Timeline notes** retains the existing `event_note` icon.
+Signed-in navigation uses twelve direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities, Compare & benchmark, Send activities),
+**Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
+Below these, **Help & support** opens the Help, Release Notes,
+contact, bug-report, policies and GitHub actions. The installed version appears below those actions in the support menu.
+A compact account row opens Account & settings, Connectivity,
+Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
+Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
+after Home. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
+The comparison page provides New comparison and Saved comparisons links to the existing routes, with the selected
+section first in the content. A route-specific reuse strategy keeps the same workspace, tab strip, loaded comparison data,
+filters, pagination, upload draft and panel views alive when switching between those URLs. The active section follows the
+route data, including direct links and Back/Forward. Leaving the comparison page or changing accounts discards the draft.
+The section links are disabled while a comparison is being created.
+
+Use native Material list links and menu triggers, which expose the current page and support keyboard navigation. The
+app shell owns navigation feedback; opening a menu or selecting a non-routing action has its own selection feedback.
+The utility rows are at the bottom of the drawer when space allows. The entire drawer scrolls at short heights,
+with the existing safe-area padding and touch target minimum. Keep the primary routes grouped without nested navigation.
+This changes the navigation presentation only; Training, planning, Health and MCP contracts remain the same.
+**Timeline notes** retains the existing `edit_note` icon.
 Its native Material list link closes the drawer and navigates to `/health/compare`, where saved-note rows open their
 existing comparison charts. **Manage notes** separately opens the existing editor/manager; navigation never launches a
 creation dialog. The lazy landing page reuses the owner-scoped paginated note service, appearance helpers and shared page
@@ -562,13 +605,14 @@ owns the 1440 px maximum page width, border-box sizing, and common responsive in
 app use 12 px of top and inline padding at widths up to 720 px and in landscape viewports under 960 px wide and up to
 480 px tall. Android applies its system-bar and cutout insets around the WebView. Apply the shell on the route root
 alongside the route-specific class and keep outer spacing in the shared stylesheet.
-Settings uses a centered 800 px overview, with **Preferences** followed by **Privacy & account** in one column
-on desktop and phones. Theme is directly editable above eight sections: Units & formatting, Dashboard, Training load,
-Charts, Maps, Privacy & emails, Account, and Data management. Each section uses a surface-free Material button disclosure with
+Settings uses a centered 800 px overview in one column on desktop and phones. The profile summary at the top shows the
+account identity and plan, with an **Edit profile** disclosure for the name field and copying the user ID. Theme is directly editable below the
+profile summary, above **Preferences** and **Privacy & data**. The remaining disclosures are Units & formatting, Dashboard,
+Training load, Workout power, Charts, Maps, Notifications, Privacy & emails, and Data management. Each section uses a surface-free Material button disclosure with
 `aria-expanded` and `aria-controls`; all form panels remain mounted while collapsed. At most one section is open.
 An absent or invalid `section` query parameter shows the collapsed overview, and valid section links open their
 panel; legacy `profile` links open Account, `delete-account` opens Data management, and `app` shows the inline Theme control. Closing a panel removes the section parameter.
-Account contains profile details. Data management is the final section and contains the account-deletion action;
+The Account disclosure edits the profile name. Data management is the final section and contains the account-deletion action;
 its controls stay hidden when Account or the profile shortcut is open. Deletion uses a flat subsection with an
 explicit button and the existing confirmation dialog, without a Danger Zone card. Direct links use `section=data-management`.
 The group/disclosure/subsection heading levels are H2/H3/H4. Theme applies immediately through the theme service
@@ -584,7 +628,7 @@ Long statuses wrap above the action when they need more space. The desktop foote
 The settings write merges edited fields to preserve other preferences saved concurrently. Presets edit their full unit bundle,
 and coupled fields such as event chart line continuity are saved together.
 Pristine implicit submits are ignored. Section summaries follow staged form values (including disabled consent fields),
-and untouched consent summaries refresh with the user input. Profile details and name live in Account, watermark
+and untouched consent summaries refresh with the user input. Profile details and the name editor are at the top of Settings, watermark
 text lives in Charts, and week start lives in Units & formatting. Customize units is a second Material disclosure;
 its fields remain mounted and preserve edits while hidden. A unit preset is selected only when distance, speed,
 pace, swim pace, and vertical speed all match it; mixed choices show Custom unit choices and allow reapplying
@@ -1002,13 +1046,43 @@ timing remain visible when a performance input is missing. Set summaries also ex
 cadence and efficiency. Importers, persisted numeric metrics, chart timing, Training metrics and MCP read/write
 contracts are unchanged; these are event-view calculations.
 
+## Shared workspace presentation
+
+Workspace page headers use the shared content and action slots, with wrapping context and subtitles at narrow widths.
+The Training scope picker keeps its accessible viewing announcement and saved shortcuts. Visually, the current
+sport and timeframe carry the scope. Activity table date navigation, sport/tag filtering, and compact selectors use
+the same outlined control height with grouped previous/range/next buttons. My Tracks keeps its direct date shortcuts
+and date range form, with 40px fine-pointer and 48px coarse-pointer targets and Material selected-state colours.
+Connections, Assistant, the Training plan library and saved-route detail use the shared page header.
+Material table headings use the secondary text colour and sentence case. Numeric activity, lap, swim-length, jump,
+dive, comparison, route and recorded Health readings are end-aligned with tabular figures. Identifier, source,
+text and control columns retain their own alignment. Sortable metric headings align with their readings and keep the
+sort indicator before the label. Wide tables retain their bounded native scroll areas and
+sticky identifier cells. Health table captions wrap inside their scroll viewport.
+
+Training summary, Health highlights and Dashboard Today use shared numeric typography, quieter container surfaces
+and visible labels, values, evidence and source context. At narrow widths, metric qualifiers wrap below the reading
+when necessary. Three Health highlights use two columns at tablet widths, and source evidence can wrap in all
+layouts. Activity-table empty states and deferred detail failures use compact status rows. The status icon stays
+with its message, and Retry moves beneath the message on phones. Pending detail loading retains the allocated plot
+space until content arrives. Pass-through errors retain their existing interaction semantics. Shared status notices
+use quiet outlined surfaces with semantic accents, and deferred load failures keep the explanation and explicit
+reload action together. Material dialogs use a shared title and content spacing scale. Bottom-sheet titles wrap
+beside their actions, including long generated titles, and coarse-pointer actions retain 48px targets.
+
+Dashboard and Activity Details use the same neutral ECharts chrome palette for axes, gridlines, tooltips, zoom and
+selection. Cartesian summary labels and metadata use the secondary text colour and primary readings retain their
+numeric hierarchy. Dashboard local range controls group visually within their existing reserved header space.
+Saved chart types, order, dimensions, data sources, filters, legends, notes and chart settings remain compatible.
+Existing sport, metric, device, zone and grade colours continue to identify plotted series.
+
 ## Activity details spacing
 
 Activity details use the workspace shell's inline gutters once. The primary summary, Training impact, metadata,
 activity selector, statistics, map, charts, and lap/jump/swim sections align to the same content edges without extra
 section-wide side insets. Section headings omit redundant top padding and retain an 8px gap below. Material controls,
 table cells, chart axes, overlays, and fullscreen/export frames keep their internal spacing.
-Summary metric tabs use `--header-stats-padding: 8px 0 0` so the tab header's 8px offset and the summary's 16px
+Summary metric tabs use `--header-stats-padding: var(--space-2) 0 0` so the tab header's 8px offset and the summary's 16px
 section gap or bottom padding leave equal space above and below the metric cards, including on phones.
 Desktop tab height follows the selected category's intrinsic content, retaining resize/font measurements and the
 small rounding tolerance without reserving blank space for a taller hidden category. Phones retain natural sizing.
@@ -1020,6 +1094,17 @@ Multiple jump-bearing activities retain the existing Material tabs. Table sortin
 scrolling are unchanged, without adding a card or extra inline padding.
 The shared summary's `--summary-primary-info-padding-inline` and section header's `--event-section-header-padding`
 hooks are set only by activity details; saved-route summaries and headers retain their default spacing.
+The Event Details summary uses a single outlined, padded hero-metric surface via the inherited
+`--qs-hero-metrics-*` variables, neutral metadata, and the same readable numeric typography in summary cards. Summary-card
+labels and composite readings wrap when needed so the values remain visible within the phone grid.
+Map and chart section headings retain their icons and have visible titles. Layers, Visible charts and Options
+are labeled menu actions on wider screens and square, surface-free icon actions with the same accessible names on phones.
+The header keeps action groups aligned to the inline end, wrapping together when necessary. Map fullscreen is available
+from the header even in embedded browsers that deny native fullscreen. The fallback moves the live map into a full-window
+CDK overlay, preserving its camera and track controls, and restores the map on exit or Escape. Performance chart headers
+use readable Material title and body typography in Event Details while dashboard cards retain their compact treatment.
+Multi-metric intensity plots reserve enough height for recorded percentage badges and retain that height when metrics are hidden.
+Summary tabs preserve scrolling, category selection and touch targets.
 At tablet widths, activity details set `--summary-primary-info-metrics-order` to keep summary actions beside the
 identity and place the hero metrics below them, rather than creating a third header row.
 Saved benchmark comparisons with multiple recordings use device rows in the existing summary tabs. Each row

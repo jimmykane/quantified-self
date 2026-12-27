@@ -43,7 +43,7 @@
     <mat-table [dataSource]="data">
       @for (column of columns; track column) {
       <ng-container [matColumnDef]="column">
-        <mat-header-cell *matHeaderCellDef [ngStyle]="{'color': getColumnHeaderColor(column)}"
+        <mat-header-cell *matHeaderCellDef [class.stats-reading]="column !== 'Name'" [ngStyle]="{'color': getColumnHeaderColor(column)}"
           [attr.aria-label]="getColumnHeaderName(column)">
           @if (column !== 'Difference') {
           <span>
@@ -60,7 +60,7 @@
           </span>
           }
         </mat-header-cell>
-        <mat-cell *matCellDef="let row">
+        <mat-cell *matCellDef="let row" [class.stats-reading]="column !== 'Name'">
           @if (column === 'Difference' && row[column]) {
           <span>
             {{ row[column].display }}

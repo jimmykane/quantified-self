@@ -1,6 +1,7 @@
 <main class="qs-workspace-page">
-  <a mat-button routerLink="/training/plans">← My plans</a>
-  <h1>Training plan library</h1>
+  <app-page-header title="Training plan library">
+    <a pageHeaderActions mat-button routerLink="/training/plans">← My plans</a>
+  </app-page-header>
   <nav aria-label="Plan collections">
     <button mat-button [attr.aria-pressed]="source() === 'catalog'" (click)="openSource('catalog')" [disabled]="busy()">Free plans</button>
     <button mat-button [attr.aria-pressed]="source() === 'private'" (click)="openSource('private')" [disabled]="busy()">My templates</button>

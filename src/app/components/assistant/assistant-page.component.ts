@@ -39,6 +39,7 @@ import {
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { ASSISTANT_CREATE_PLAN_PROMPT } from '@shared/assistant.prompts';
 import { MaterialModule } from '../../modules/material.module';
+import { PageHeaderComponent } from '../shared/page-header/page-header.component';
 import { AssistantQuotaService, hasSameAssistantQuotaWindow, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
@@ -168,6 +169,7 @@ function contentProposalDetails(proposal: AssistantContentProposalPreview): stri
     ReactiveFormsModule,
     RouterModule,
     MaterialModule,
+    PageHeaderComponent,
     TextFieldModule,
     AssistantVisualChartComponent,
     AssistantVisualMapComponent,

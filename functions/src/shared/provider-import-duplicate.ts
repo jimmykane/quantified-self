@@ -1,6 +1,8 @@
 import { ActivityTypeGroups, ActivityTypes, ActivityTypesHelper } from '@sports-alliance/sports-lib';
 import { readActivitySourceIdentity } from '../../../shared/activity-source-identity';
 import { getActivitySourceWindow, type ActivityIdentityLike } from './activity-identity-matcher';
+import type { ServiceNames } from '@sports-alliance/sports-lib';
+import { ActivityIdentityConflictError } from './activity-identity-conflict';
 
 /** Aborts source preparation before any event, original-file or load write. */
 export class ProviderImportDuplicateError extends Error {
@@ -15,6 +17,19 @@ export class ProviderImportInProgressError extends Error {
   readonly name = 'ProviderImportInProgressError';
   constructor() { super('Another provider is still importing this workout.'); }
 }
+
+/** A completed different recording occupies the selected primary ID. No source binding was applied. */
+export class IndependentProviderRecordingError extends Error {
+  readonly name = 'IndependentProviderRecordingError';
+  constructor(readonly eventID: string, readonly retainedEventVersion: string,
+    readonly retainedService: ServiceNames, readonly retainedProviderVersion: string,
+    readonly loadVersion: string | undefined) {
+    super('Another independently recorded workout occupies the selected event ID.');
+  }
+}
+
+/** Positive but conflicting original-file evidence must not enter another copy shortcut. */
+export class AmbiguousProviderRecordingError extends ActivityIdentityConflictError {}
 
 function finiteStat(activity: ActivityIdentityLike, type: string): number | null {
   const value = activity.getStat?.(type)?.getValue?.();

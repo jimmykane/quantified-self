@@ -14,6 +14,7 @@ import { PUBLIC_ENTRY_REDIRECTS } from './app/shared/public-entry-redirects';
 interface FirebaseHostingTarget {
   target: string;
   public: string;
+  ignore: string[];
   headers?: Array<{
     source?: string;
     regex?: string;
@@ -207,6 +208,37 @@ function findHtmlFiles(directory: string): string[] {
 
 // Help places Hide beside chart tabs or the single-chart title, with a Show row only while collapsed (2026-11-11).
 describe('Firebase Hosting configuration', () => {
+  it('publishes the plain-text OpenAI domain verification challenge only on production Hosting', () => {
+    const challenge = readFileSync(resolve(__dirname, 'openai-apps-challenge'), 'utf8');
+    const assets = angularConfig.projects['track-tools'].architect.build.options.assets;
+    const production = firebaseConfig.hosting.find(target => target.target === 'production');
+    const beta = firebaseConfig.hosting.find(target => target.target === 'beta');
+
+    expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(assets).toContainEqual({
+      glob: 'openai-apps-challenge',
+      input: 'src',
+      output: '/.well-known',
+    });
+    expect(production.ignore).toEqual([
+      'firebase.json',
+      '**/.!(well-known)',
+      '.well-known/!(openai-apps-challenge)',
+      '.well-known/!(openai-apps-challenge)/**',
+      '.well-known/openai-apps-challenge/**/*',
+      '*/**/.well-known/**',
+      '**/node_modules/**',
+    ]);
+    expect(production.headers).toContainEqual({
+      source: '/.well-known/openai-apps-challenge',
+      headers: [
+        { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
+        { key: 'Cache-Control', value: 'no-store' },
+      ],
+    });
+    expect(beta.ignore).toContain('**/.well-known/!(assetlinks.json)');
+  });
+
   it('associates the hosted Android beta and distribution signers with beta App Links', () => {
     const association = JSON.parse(readFileSync(resolve(__dirname, '../tools/android/beta-hosting/assetlinks.json'), 'utf8'));
     expect(association).toEqual([
@@ -412,7 +444,8 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-22');
+    // Getting Started puts Send activities in Overview and the installed version in Help & support.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -581,7 +614,8 @@ describe('Firebase Hosting configuration', () => {
     // Help describes progressive detail loading and restoring lists on Back.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-22');
+    // Getting Started puts Send activities in Overview and the installed version in Help & support.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
@@ -681,7 +715,8 @@ describe('Firebase Hosting configuration', () => {
     // Settings help covers immediate theme saves and editing while the shared progress bar runs.
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-22');
+    // Getting Started puts Send activities in Overview and the installed version in Help & support.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');
     // Retention copy identifies protected paid access without naming plans.

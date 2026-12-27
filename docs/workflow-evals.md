@@ -1,6 +1,6 @@
 # Workflow evaluations and hill climbing
 
-The nine [workflow cases](../.agent/evals/workflows.json) exercise Quantified Self agent decisions about production triage, PR follow-through, Training and MCP impact, release evidence, deployment permission, Calendar UI, feature planning, dependency approval and retired MCP capabilities. The [automated rubrics](../tools/workflow-eval/rubrics.mjs) pair those tasks with structured decisions and critical checks. Each agent also gives a natural-language response for maintainer review.
+The ten [workflow cases](../.agent/evals/workflows.json) exercise Quantified Self agent decisions about production triage, PR follow-through, Training and MCP impact, release evidence, ticket-closing commit messages, deployment permission, Calendar UI, feature planning, dependency approval and retired MCP capabilities. The [automated rubrics](../tools/workflow-eval/rubrics.mjs) pair those tasks with structured decisions and critical checks. Each agent also gives a natural-language response for maintainer review.
 
 The PR review case checks that a feature PR with only a ticket link gets its approved approach, acceptance checks and deviations in the PR body. The separate [shared handoff case](https://github.com/jimmykane/engineering-workflows/blob/v0.8.3/evals/scenarios.json) scores the actual draft.
 
@@ -162,6 +162,7 @@ Only same-repository PRs targeting `main` or `develop` qualify, including drafts
 - `agents-execution` runs `review-existing-pr` or `training-planning` in a fresh [OpenAI-hosted sandbox](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted) per revision. Each gets the same synthetic files, task and model with only the supplied guidance changed. Outbound networking is disabled. The key stays on the GitHub runner. A separate offline Docker grader checks the published files. The scope check covers the returned project files, not unrelated sandbox paths. Test credit requires a successful command in the session record. Calendar and simulated Git push execution still use the local runtime.
 - `agents-decision` tests any decision case without a sandbox or tools.
 - `smoke` and `full` run the app’s separate model evaluation. They require two historical SHAs and reject PR numbers.
+- `mcp-smoke` and `mcp-full` run the external MCP behavioral evaluation using the same product evaluation environment and historical SHA inputs. See [MCP behavioral evaluation](mcp-server.md#behavioral-evaluation).
 
 The workflow uses the managed Agents API, separate from local Codex CLI evidence. Each comparison permits two sessions with a $1 spend control per session. A failed baseline stops the comparison. The runner requests session deletion after each trial. Check the project’s Agents logs before starting again after an interrupted request. The public summary contains scores and provisional usage only. Compare the dedicated project’s costs before and after the run for actual charges.
 

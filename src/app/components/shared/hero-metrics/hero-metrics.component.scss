@@ -8,7 +8,10 @@
     row-gap: 10px;
     max-width: 100%;
     min-width: 0;
-    padding: 0;
+    padding: var(--qs-hero-metrics-padding, 0);
+    background: var(--qs-hero-metrics-background, transparent);
+    border: var(--qs-hero-metrics-border, 0);
+    border-radius: var(--radius-md);
     box-sizing: border-box;
     font-family: 'Inter', sans-serif;
 }
@@ -33,30 +36,28 @@
     min-width: 0;
     overflow: hidden;
     font-size: 1.8rem;
-    font-weight: 300;
+    font-weight: 600;
     color: var(--mat-sys-on-surface);
     line-height: 1.1;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: var(--qs-font-numeric);
+    font-variant-numeric: tabular-nums;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .metric-item .sub-value {
     font-size: 1rem;
-    font-weight: 300;
+    font-weight: 600;
     color: var(--mat-sys-on-surface-variant);
-    opacity: 0.75;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: var(--qs-font-numeric);
+    font-variant-numeric: tabular-nums;
 }
 
 .metric-item .unit {
     max-width: 100%;
     overflow: hidden;
-    font-size: 0.75rem;
-    text-transform: uppercase;
+    font-size: var(--qs-text-micro);
     color: var(--mat-sys-on-surface-variant);
-    opacity: 0.8;
-    letter-spacing: 0.05em;
     line-height: 1.1;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -99,7 +100,7 @@
 @include bp.max-900 {
     :host {
         gap: 16px;
-        padding: 0 10px;
+        padding: var(--qs-hero-metrics-padding, 0 10px);
     }
 }
 
@@ -107,7 +108,7 @@
 // individual metric layout is unchanged below 768 px.
 @include bp.max-480 {
     :host {
-        padding: 12px;
+        padding: var(--qs-hero-metrics-padding, 12px);
         gap: 16px;
     }
 
@@ -120,6 +121,6 @@
     }
 
     .metric-item .unit {
-        font-size: 0.65rem;
+        font-size: var(--qs-text-fine);
     }
 }

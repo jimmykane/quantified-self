@@ -12,8 +12,26 @@ import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-c
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { doesOAuthCredentialGenerationAuthorizeToken } from '../token-refresh-coordinator';
 import type { QueueItemInterface } from './queue-item.interface';
+import { ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 
 type CaptureAuthorization = (transaction: admin.firestore.Transaction) => Promise<boolean>;
+
+/** Additional authorization solely for writes that reroute an independently recorded workout. */
+export function authorizeIndependentRecording(queue: QueueItemInterface, uid: string, authorize: CaptureAuthorization,
+  samePayload: (current: admin.firestore.DocumentData) => boolean) {
+  return async (_db: admin.firestore.Firestore, tx: admin.firestore.Transaction): Promise<void> => {
+    if (!queue.ref) throw new ProviderImportInProgressError();
+    const snapshot = await tx.get(queue.ref);
+    const current = snapshot.data();
+
+    if (!current || current.processed !== false || current.duplicateEventID !== undefined || current.dateCreated !== queue.dateCreated
+      || current.queueRevision !== queue.queueRevision || current.dispatchRecoveryGeneration !== queue.dispatchRecoveryGeneration
+      || current.firebaseUserID !== queue.firebaseUserID || (current.firebaseUserID && current.firebaseUserID !== uid)
+      || current.processingOwner !== queue.processingOwner || current.processingRevision !== queue.processingRevision
+      || (current.processingOwner && !(Number(current.processingLeaseExpiresAt) > Date.now()))
+      || !samePayload(current) || !(await authorize(tx))) throw new ProviderImportInProgressError();
+  };
+}
 
 export interface ProviderConflictReview {
   uid: string;

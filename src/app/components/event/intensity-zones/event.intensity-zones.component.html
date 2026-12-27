@@ -37,7 +37,7 @@
     </button>
     }
   </mat-menu>
-  <div class="intensity-zones-plot">
+  <div class="intensity-zones-plot" [style.min-height.px]="selectablePlotMinimumHeight">
   <div class="intensity-zones-chart" data-dashboard-chart-plot #chartDiv role="img"
     [style.visibility]="allowMetricSelection && !selectedMetricCount ? 'hidden' : null"
     [attr.aria-hidden]="allowMetricSelection && !selectedMetricCount ? true : null"

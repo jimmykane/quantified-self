@@ -47,7 +47,7 @@ import { AppUserUtilities } from '../../utils/app.user.utilities';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { ActivityTypes, ActivityTypesHelper } from '@sports-alliance/sports-lib';
-import { DataDeviceNames } from '@sports-alliance/sports-lib';
+import { DataDeviceNames, DataFeeling } from '@sports-alliance/sports-lib';
 import { DataTableAbstractDirective, StatRowElement, EVENT_TABLE_STAT_TYPES } from '../data-table/data-table-abstract.directive';
 import { EventsExportFormComponent } from '../events-export-form/events-export.form.component';
 import { MatDialog } from '@angular/material/dialog';
@@ -150,6 +150,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   selection = new SelectionModel(true, []);
 
   selectedColumns = AppUserUtilities.getDefaultSelectedTableColumns();
+  readonly numericStatColumns = new Set(EVENT_TABLE_STAT_TYPES.filter(type => type !== DataFeeling.type));
   readonly eventColumnChoices = [...AppUserUtilities.getDefaultSelectedTableColumns().filter(type => type !== 'Description'), DataGradeAdjustedPaceAvg.type];
   readonly columnsSaving = signal(false);
   readonly columnSaveError = signal<string | null>(null);

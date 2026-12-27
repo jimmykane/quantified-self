@@ -78,6 +78,29 @@ describe('MCP Health Firestore adapter', () => {
     expect(JSON.stringify(result)).not.toContain('endTimeMs');
   });
 
+  it('constructs independently bounded completed and current-provider-date readiness queries', async () => {
+    const db = new Firestore({ projectId: 'demo-readiness-date-queries' });
+    firestoreMock.mockReturnValue(db);
+    const now = Date.parse('2026-05-16T23:30:00Z');
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    const where = vi.spyOn(Query.prototype, 'where');
+    const limit = vi.spyOn(Query.prototype, 'limit');
+    const select = vi.spyOn(Query.prototype, 'select');
+    vi.spyOn(DocumentReference.prototype, 'get').mockResolvedValue(factory.fromObject(db.doc('users/owner/derivedMetrics/form'), {}));
+    // SAFETY: the tested adapter consumes only the returned snapshot's docs array.
+    const get = vi.spyOn(Query.prototype, 'get').mockResolvedValue({ docs: [] } as Awaited<ReturnType<Query['get']>>);
+
+    await createMcpDataService().getCurrentReadiness({ uid: 'owner', timeZone: 'Africa/Johannesburg' });
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(where.mock.calls).toEqual([
+      ['endTimeMs', '>=', now - 60 * 86400000], ['endTimeMs', '<=', now],
+      ['source.provider', '==', 'COROSAPI'], ['sleepDate', '==', '2026-05-17'],
+    ]);
+    expect(limit.mock.calls).toEqual([[257], [513]]);
+    expect(select.mock.calls[0]).toEqual(select.mock.calls[1]);
+  });
+
   it('constructs a bounded metric-first sample query with SDK snapshot pagination', async () => {
     const db = new Firestore({ projectId: 'demo-health-chunk-pagination' });
     firestoreMock.mockReturnValue(db);

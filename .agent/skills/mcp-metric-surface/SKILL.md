@@ -15,3 +15,5 @@ Use the relevant [MCP server contract](../../../docs/mcp-server.md) and the [sha
 | OAuth consent UI, server instructions, plugin metadata or bundled skills | [OAuth consent and plugin](references/consent-and-plugin.md) |
 
 A new stored field needs an exposure decision and explicit projection. Preserve scope isolation, privacy, and the registered contract. Training planning changes require MCP impact review even when the code is only in the frontend or Functions. For a Sports Lib version or parser change, also follow the [Sports Lib upgrade and reparse skill](../sports-lib-upgrade-and-reparse/SKILL.md).
+
+For changes that affect tool selection, response interpretation or approval behavior, follow the [MCP behavioral evaluation](../../../docs/mcp-server.md#behavioral-evaluation). Review the [Assistant evaluation](../../../docs/assistant.md#model-output-evaluation) independently when the same feature affects the built-in Assistant.

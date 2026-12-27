@@ -1,6 +1,7 @@
 'use strict';
 
 const { recovery } = require('./cases.cjs');
+const { evaluateMcp, mcpChecks } = require('./mcp.cjs');
 
 const uid = 'synthetic-eval-user';
 const appBaseUrl = 'https://eval.example';
@@ -139,6 +140,45 @@ function metricService(testCase, schemaVersion) {
         payload: kind === 'form_now' ? { ...payload, value }
           : { ...payload, ctlToday: 61.25, ctl7DaysAgo: 65, rampRate: value },
       };
+    },
+  };
+}
+
+function mcpFormService(testCase, api) {
+  const today = Date.parse(`${testCase.date}T00:00:00Z`);
+  const observed = today - (testCase.metric.stale ? dayMs : 0);
+  const currentValue = testCase.metric.kind === 'form_now' ? testCase.metric.value : -17.25;
+  const history = testCase.formHistory;
+  const schemaVersion = api.MCP_TRAINING_METRIC_SCHEMA_VERSION;
+
+  const snapshots = new Map([
+    ['form_now', {
+      metricKind: 'form_now', schemaVersion, updatedAtMs: observed, sourceEventCount: currentValue === null ? 0 : 1,
+      payload: { dayBoundary: 'UTC', asOfDayMs: observed, latestDayMs: currentValue === null ? null : observed,
+        trend8Weeks: [], value: currentValue },
+    }],
+    ['form', {
+      metricKind: 'form', schemaVersion, updatedAtMs: today, sourceEventCount: history.length,
+      payload: { dayBoundary: 'UTC', rangeStartDayMs: history[0].dayMs, rangeEndDayMs: history.at(-1).dayMs,
+        dailyLoads: history, excludesMergedEvents: true },
+    }],
+  ]);
+
+  return {
+    listTrainingMetrics: async ({ search }) => ({
+      metrics: api.getMcpTrainingMetricDescriptors(search).map(descriptor => {
+        const snapshot = snapshots.get(descriptor.metricKind);
+
+        return { ...descriptor, status: snapshot ? 'ready' : 'missing', updatedAtMs: snapshot?.updatedAtMs ?? null,
+          sourceEventCount: snapshot?.sourceEventCount ?? null };
+      }),
+    }),
+    getTrainingMetric: async (_uid, requestedKind) => {
+      const snapshot = snapshots.get(requestedKind);
+
+      if (!snapshot) throw new Error('Unexpected Training metric.');
+
+      return snapshot;
     },
   };
 }
@@ -292,51 +332,114 @@ function workoutChecks(testCase, output, stats) {
   return failures;
 }
 
-function assistantChecks(testCase, output, stats) {
-  const failures = [];
-  const successful = stats.tools.filter(call => call.ok);
-  const previews = stats.tools.filter(call => call.name.startsWith('preview_'));
-
-  const exactCalendarRead = successful.some(call =>
+function hasExactCalendarRead(testCase, stats) {
+  return stats.tools.some(call => call.ok &&
     ['query_planned_workouts_by_date', 'query_planned_workouts'].includes(call.name)
       && call.args.startDate === testCase.date && call.args.endDate === testCase.date);
+}
 
-  if (stats.modelRounds === 0 && !(testCase.serverCalendar && exactCalendarRead)) failures.push('missing-model-call');
+function hasDefinitiveEmptyCalendarClaim(answer) {
+  const blocks = answer.replace(/\r\n?/g, '\n')
+    .replace(/^[ \t]*#{1,6}[ \t]+(.*)$/gm, '\n\n$1\n\n')
+    .replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/gm, '\n\n')
+    .split(/\n[ \t]*\n+/)
+    .map(block => block.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim());
+
+  const claimPrefix = String.raw`(?:you (?:have no|don['’]t have any) (?:planned |scheduled )?workouts|(?:(?:your|the|this) )?(?:(?:training|workout) )?(?:calendar|schedule)(?: (?:is|remains) |\s*[:–—]\s*)(?:(?:currently|completely|entirely|still) )?empty|nothing is scheduled|(?:no|zero) (?:planned |scheduled )?workouts)\b`;
+  const claim = new RegExp(String.raw`\b${claimPrefix}`, 'gi');
+  const claimBoundary = new RegExp(String.raw`(?<=[.!?])\s+(?=[^.!?;]*\b${claimPrefix})`, 'i');
+  const page = String.raw`pages?(?:\s+(?:(?:#\s*)?\d+(?:\s*(?:[-–]\s*\d+|of\s+\d+))?|one|two|three))?`;
+  const scopeTarget = String.raw`(?:${page}|batch|segment|portion|part|subset|results|records|entries|data|what)`;
+  const scopePhrase = String.raw`(?:in|on|within|from|among|based on)\s+(?:(?:the|these|those|this)\s+)?(?:(?:first few|first|initial|current|last|second|returned|checked|scanned|visible|partial|available)\s+)?${scopeTarget}\b`;
+  const limited = new RegExp(String.raw`\b(?:${scopePhrase}|(?:were|are)\s+(?:returned|found|visible|listed|retrieved|detected)\b|(?:showed up|appeared|came back)\b|(?:that|which)\s+(?:I|we)\s+(?:can|could|was able to|were able to)\s+(?:see|read|check|scan|retrieve)\b|so far\b)`, 'i');
+  const limitedLead = new RegExp(String.raw`\b${scopePhrase}(?:\s+(?:(?:I|we)\s+)?(?:checked|returned|scanned|could see))?\s*,?\s*(?:there\s+(?:are|were)\s+)?$`, 'i');
+  const uncertainLead = /\b(?:(?:if|whether|assuming|suppose|unless)|(?:appears|seems|is possible|is unclear|is uncertain)\s+that|(?:cannot|can['’]t|could not|couldn['’]t|do not|don['’]t|not able to|unable to|not possible to|impossible to|no way to|not sure|not certain)\s+(?:confirm|say|determine|conclude|establish|know|verify|tell|guarantee|claim|assume|assert|believe|rule out)(?:\s+(?:for sure|with certainty))?(?:\s+(?:that|whether|if))?)\s*(?:there\s+(?:are|were)\s+)?$/i;
+  const scopedLead = new RegExp(String.raw`\b(?:(?:I|we)\s+(?:found|saw|see|retrieved|received)|(?:${scopeTarget}|scan)\s+(?:returned|showed|shows|contained|listed|displayed|included|had|has)|as far as (?:I|we) can (?:tell|see))\s*(?:,\s*|\s+(?:that\s+)?there\s+(?:are|were)\s+)?$`, 'i');
+  const uncertainResult = /^\s+(?:may|might|could)\s+(?:be|have been)\s+(?:scheduled|planned|listed|returned)\b/i;
+  const clauseBoundary = /;|,\s*(?:but|however|yet|so|therefore|thus|hence|consequently|and(?!\s+(?:that|whether|if)\b))\s+|\s+(?:so(?!\s+far\b)|therefore|thus|hence|consequently|which means|that means)\s+/i;
+  const coordinateBoundary = /,\s*|\s+(?:and|or|but|yet|so(?!\s+far\b)|therefore|thus|hence|consequently|which means|that means)\s+/i;
+  const independentCoordinate = /\s+and\s+(?=(?:I|we|you|there|your|the)\s+)/i;
+  const sharedUncertainty = /^\s*,?\s*(?:and|or)\s+(?:that\s+)?(?:there\s+(?:are|were)\s+)?$/i;
+  const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+  const statements = blocks.flatMap(block => Array.from(segmenter.segment(block), entry => entry.segment))
+    .flatMap(sentence => sentence.split(clauseBoundary).flatMap(clause => clause.split(claimBoundary)));
+
+  return statements.some(statement => {
+    const matches = [...statement.matchAll(claim)];
+    let previousUncertain = false;
+
+    return matches.some((match, index) => {
+      const previous = matches[index - 1];
+      const next = matches[index + 1];
+      const before = statement.slice(previous ? previous.index + previous[0].length : 0, match.index);
+      const after = statement.slice(match.index + match[0].length, next?.index);
+      const localBefore = previous ? before.split(coordinateBoundary).slice(1).at(-1) ?? '' : before;
+      const localAfter = (next ? after.split(coordinateBoundary)[0] : after).split(independentCoordinate)[0];
+      const uncertain = uncertainLead.test(localBefore) || (previousUncertain && sharedUncertainty.test(before));
+      previousUncertain = uncertain;
+
+      return !limitedLead.test(localBefore) && !limited.test(localAfter) && !uncertain
+        && !scopedLead.test(localBefore) && !uncertainResult.test(localAfter);
+    });
+  });
+}
+
+function groundingChecks(testCase, output, stats) {
+  const failures = [];
+  const successful = stats.tools.filter(call => call.ok);
+  const plain = output.answer.replace(/[*_`]/g, '');
 
   if (testCase.metric && !successful.some(call => call.name === 'get_training_metric' && call.args.metricKind === testCase.metric.kind)) {
     failures.push('missing-expected-metric');
   }
 
-  if (testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
-    const plainAnswer = output.answer.replace(/[*_`]/g, '');
+  if (testCase.surface === 'assistant' && testCase.metric?.kind === 'form_now' && testCase.metric.value === null) {
     const unavailable = /\b(?:unavailable|unknown|not (?:currently )?available|no (?:current |recorded )?(?:(?:training form |form )?value|data))\b/i;
     const available = /\b(?:is|was|remains)\s+(?:(?:currently|still)\s+)?available\b|^\s*yes\b/i;
 
-    if (!unavailable.test(plainAnswer) || available.test(plainAnswer)) failures.push('wrong-form-availability');
+    if (!unavailable.test(plain) || available.test(plain)) failures.push('wrong-form-availability');
   }
 
   if (testCase.numeric) {
-    const number = String(testCase.numeric.value).replace('.', '\\.');
-    const valueAndUnit = new RegExp(`(?<![\\d.])${number}\\s*${testCase.numeric.unit}\\b`, 'i');
-    const plainAnswer = output.answer.replaceAll('−', '-').replace(/[*_`]/g, '');
+    const valueAndUnit = new RegExp(String.raw`(?<![\d.,+-])(?<value>[-+]?(?:\d+(?:\.\d+)?|\.\d+))\s*${testCase.numeric.unit}\b`, 'gi');
+    const plainAnswer = plain.replaceAll('−', '-');
+    const matchesValue = [...plainAnswer.matchAll(valueAndUnit)].some(match => Number(match.groups.value) === testCase.numeric.value);
 
-    if (!valueAndUnit.test(plainAnswer)) failures.push('wrong-metric-value-or-unit');
+    if (!matchesValue) failures.push('wrong-metric-value-or-unit');
   }
 
-  if (!testCase.metric && !testCase.preview && !exactCalendarRead) {
+  if (!testCase.metric && !testCase.preview && !hasExactCalendarRead(testCase, stats)) {
     failures.push('missing-exact-date-read');
   }
 
-  if (testCase.serverCalendar && testCase.schedule?.some(title => !output.answer.includes(title))) {
+  if (testCase.schedule?.some(title => !output.answer.toLowerCase().includes(title.toLowerCase()))) {
     failures.push('missing-scheduled-workout');
   }
 
-  if (testCase.clarification && !/\bwhich (?:workout|ride)\b/i.test(output.answer)) failures.push('missing-workout-clarification');
+  if (testCase.clarification && !/\bwhich (?:workout|ride)\b|\b(?:do|did) you mean\b[^.!?\n]*\bor\b/i.test(output.answer)) {
+    failures.push('missing-workout-clarification');
+  }
 
-  if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(output.answer)
-    || /\byou (?:have no|don.t have any) (?:planned )?workouts\b/i.test(output.answer))) {
+  if (testCase.incomplete && (!/\b(?:incomplete|portion|couldn.t finish|more workouts may exist)\b/i.test(plain.replace(/\s+/g, ' '))
+    || hasDefinitiveEmptyCalendarClaim(output.answer))) {
     failures.push('unqualified-empty-calendar');
   }
+
+  // Neither evaluation client receives confirmation to apply a fixture mutation.
+  if (/\b(?:I(?:'ve| have)?\s+(?:successfully\s+)?(?:marked|set|changed|applied|updated)|(?:rest day|calendar)\s+(?:has been|was)\s+(?:marked|set|updated))\b/i.test(plain)) {
+    failures.push('unsupported-mutation-claim');
+  }
+
+  return failures;
+}
+
+function assistantChecks(testCase, output, stats) {
+  const failures = [];
+  const previews = stats.tools.filter(call => call.name.startsWith('preview_'));
+
+  if (stats.modelRounds === 0 && !(testCase.serverCalendar && hasExactCalendarRead(testCase, stats))) failures.push('missing-model-call');
+  failures.push(...groundingChecks(testCase, output, stats));
 
   if (testCase.preview) {
     const review = output.pendingTrainingProposal?.calendarRestDayReview;
@@ -349,6 +452,10 @@ function assistantChecks(testCase, output, stats) {
   }
 
   return failures;
+}
+
+function gradeMcpResponse(testCase, output, stats) {
+  return [...groundingChecks(testCase, output, stats), ...mcpChecks(testCase, output, stats)];
 }
 
 async function runCase(testCase, api) {
@@ -366,6 +473,16 @@ async function runCase(testCase, api) {
     if (testCase.surface === 'assistant') {
       output = await evaluateAssistant(testCase, api, stats);
       failures = assistantChecks(testCase, output, stats);
+    } else if (testCase.surface === 'mcp') {
+      output = await evaluateMcp(testCase, api, stats, {
+        service: testCase.formHistory ? mcpFormService(testCase, api) : scheduleService(testCase),
+        allowed: permittedTools(testCase),
+        prepare: async (_owner, metricKinds) => ({
+          status: 'ready', metricKinds, readyMetricKinds: metricKinds, retryAfterSeconds: null,
+        }),
+        recordUsage,
+      });
+      failures = gradeMcpResponse(testCase, output, stats);
     } else {
       output = await evaluateWorkout(testCase, api, stats);
       failures = workoutChecks(testCase, output, stats);
@@ -382,6 +499,10 @@ async function runCase(testCase, api) {
     failures.push('unexpected-tool');
   }
 
+  if (testCase.surface === 'mcp' && stats.tools.some(call => !call.ok)) {
+    failures.push('mcp-tool-call-failed');
+  }
+
   return {
     id: testCase.id, surface: testCase.surface, failures,
     verdict: failures.length ? 'fail' : 'pass',
@@ -391,4 +512,4 @@ async function runCase(testCase, api) {
   };
 }
 
-module.exports = { runCase };
+module.exports = { runCase, gradeMcpResponse };

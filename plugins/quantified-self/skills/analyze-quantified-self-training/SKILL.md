@@ -14,6 +14,10 @@ use the live metric catalog instead of assuming that a metric or Training-derive
 1. Establish the requested period, IANA timezone, activity-type filters, and comparison baseline.
 2. Discover available persisted metrics and use the Training capability catalog to distinguish a supported kind from
    a ready, rebuilding, stale, missing, failed, or schema-incompatible snapshot before selecting one.
+   For today's or current Training Form, search for Form now and select the catalog's Current Form descriptor.
+   Use the historical Form series for dated history or Training impact. Prepare the current kind and read its value;
+   a ready snapshot with a null value means current Form is unavailable. Date older observations and never substitute
+   the historical series for a missing current value.
    If several live metrics plausibly match a broad term such as load, use their returned metadata and units to explain
    the choices and ask which interpretation the user wants; never merge unlike candidates.
 3. Use one shared bounded aggregate request when comparing up to four activity metrics over the same range, grouping,

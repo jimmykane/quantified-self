@@ -25,8 +25,10 @@ describe('buildDashboardEChartsStyleTokens', () => {
       cardPadding: '10px 12px 9px',
       maxWidthPx: 240,
     });
-    expect(tokens.textColor).toBe('#3c3c41');
-    expect(tokens.axisColor).toBe('#54555a');
+    expect(tokens.textColor).toBe('#28363e');
+    expect(tokens.axisColor).toBe('#667782');
+    expect(tokens.gridColor).toBe('#e0e5e8');
+    expect(tokens.tooltipTextColor).toBe('#28363e');
     expect(tokens.errorColor).toBe('#ba1a1a');
   });
 
@@ -42,9 +44,11 @@ describe('buildDashboardEChartsStyleTokens', () => {
     expect(tokens.tooltipTypography.titleFontSize).toBe(13);
     expect(tokens.tooltipTypography.cardPadding).toBe('11px 13px 10px');
     expect(tokens.tooltipTypography.maxWidthPx).toBe(260);
-    expect(tokens.textColor).toBe('rgba(223,223,225,1)');
-    expect(tokens.tooltipBackgroundColor).toBe('rgba(58,62,68,1)');
-    expect(tokens.tooltipBorderColor).toBe('rgba(91,94,100,1)');
+    expect(tokens.textColor).toBe('#eef1f3');
+    expect(tokens.tooltipBackgroundColor).toBe('#22282c');
+    expect(tokens.tooltipBorderColor).toBe('#50616a');
+    expect(tokens.gridColor).toBe('#343b40');
+    expect(tokens.tooltipTextColor).toBe('#edf1f3');
     expect(tokens.errorColor).toBe('#ffb4ab');
   });
 
@@ -53,7 +57,7 @@ describe('buildDashboardEChartsStyleTokens', () => {
 
     expect(buildDashboardEChartsTooltipTextStyle(tokens)).toEqual({
       color: tokens.tooltipTextColor,
-      fontFamily: "'Barlow Condensed', sans-serif",
+      fontFamily: "'Inter', sans-serif",
       fontSize: tokens.tooltipTypography.bodyFontSize,
     });
   });

@@ -42,7 +42,12 @@
 }
 
 .dive-source-record-table mat-cell {
-  font-family: 'Barlow Condensed', 'Inter', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.dive-source-record-table :is(.mat-column-oxygenContent, .mat-column-heliumContent, .mat-column-startPressure, .mat-column-endPressure, .mat-column-volumeUsed, .mat-column-pressure) {
+  justify-content: flex-end;
+  text-align: end;
 }

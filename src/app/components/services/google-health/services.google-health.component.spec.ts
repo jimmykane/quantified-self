@@ -126,7 +126,7 @@ describe('ServicesGoogleHealthComponent', () => {
 
     const root: HTMLElement = fixture.nativeElement;
     const historyReconnect = () => root.querySelector<HTMLButtonElement>('.history-actions button[mat-button]');
-    expect(root.querySelector('app-connection-history-status')?.textContent).toContain('History import');
+    expect(root.querySelector('app-connection-history-status')?.textContent).toContain(showConnectionSummary ? 'History import' : 'Finished with issues');
     expect(root.querySelector('.history-actions button[mat-stroked-button]')?.textContent).toContain('Retry failed imports');
     expect(historyReconnect()).toBeNull();
     expect(root.querySelector('.tool-actions button')).toBeNull();
@@ -228,6 +228,29 @@ describe('ServicesGoogleHealthComponent', () => {
     expect(rendered('app-connection-history-option')).toBe(!connected);
     expect(rendered('app-connection-history-status')).toBe(connected);
     expect(rendered('app-history-import-form')).toBe(connected);
+  });
+
+  it('keeps the connected account summary free of history tools and opens a compact import form in the dedicated panel', () => {
+    metadata.mockReturnValue(of({ connectionState: 'connected' }));
+    fixture.componentRef.setInput('user', { uid: pilotUid, settings: {} });
+    fixture.componentRef.setInput('hasProAccess', true);
+    fixture.componentRef.setInput('inPanel', true);
+    fixture.componentRef.setInput('showAdvancedTools', false);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('app-service-connection-status')?.textContent).toContain('can remove the matching QS copy');
+    expect(root.querySelector('app-connection-history-status, app-history-import-form')).toBeNull();
+    expect(root.textContent).toContain('Disconnect');
+
+    fixture.componentRef.setInput('showConnectionSummary', false);
+    fixture.componentRef.setInput('showAdvancedTools', true);
+    fixture.detectChanges();
+    expect(root.querySelector('app-service-connection-status')).toBeNull();
+    expect(root.querySelector('app-history-import-form')).toBeTruthy();
+    expect(fixture.debugElement.query(By.css('app-history-import-form')).nativeElement.inPanel).toBe(true);
+    expect(root.textContent).not.toContain('Disconnect');
+    expect(root.textContent).not.toContain('No Google Health import history is available');
+    expect(exchange).not.toHaveBeenCalled();
   });
 
   it('shows only the current history details in the dialog and leaves OAuth to the main card', () => {
@@ -465,7 +488,7 @@ describe('ServicesGoogleHealthComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.tool-actions button')).toBeNull();
     expect(fixture.nativeElement.querySelector('app-history-import-form')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('button').textContent.trim()).toBe('Disconnect');
+    expect(fixture.nativeElement.querySelector('button').textContent.trim()).toBe('link_off Disconnect');
     component.reconnectRequested = true;
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-history-import-form')).toBeTruthy();
@@ -485,7 +508,7 @@ describe('ServicesGoogleHealthComponent', () => {
     const status = fixture.nativeElement.querySelector('app-service-connection-status');
     expect(status.automaticImports).toBe(true);
     expect(status.textContent).toContain('can remove the matching QS copy and your edits');
-    expect(status.querySelector('button').textContent.trim()).toBe('Disconnect');
+    expect(status.querySelector('button').textContent.trim()).toBe('link_off Disconnect');
     expect(status.querySelector('app-connection-history-option')).toBeNull();
   });
 
@@ -566,8 +589,8 @@ describe('ServicesGoogleHealthComponent', () => {
   });
 
   it.each([
-    ['connected', true, 'Disconnect'],
-    ['reconnect_required', false, 'Disconnect'],
+    ['connected', true, 'link_off Disconnect'],
+    ['reconnect_required', false, 'link_off Disconnect'],
     ['disconnect_pending', false, ''],
     ['disconnected', false, ''],
   ] as const)('exposes only safe actions during rollback for %s', (connectionState, connected, actions) => {

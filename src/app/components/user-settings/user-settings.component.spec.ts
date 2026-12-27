@@ -319,14 +319,15 @@ describe('UserSettingsComponent', () => {
     });
 
     it('refreshes untouched remote consent summaries without losing local edits', async () => {
-        await createSettings();
+        await renderSettings();
         const name = component.userSettingsFormGroup.get('displayName');
         name.setValue('Local name'); name.markAsDirty();
         component.user = { ...component.user, acceptedMarketingPolicy: true };
         component.ngOnChanges();
         expect(name.value).toBe('Local name');
         expect(component.sectionSummaries().privacy).toContain('Marketing on');
-        expect(component.sectionSummaries().account).toContain('Local name');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('#settings-profile-name').textContent).toContain('Local name');
         expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
     });
 
@@ -627,7 +628,6 @@ describe('UserSettingsComponent', () => {
 
     it('shows email in the Account identity strip when available', async () => {
         await renderSettings();
-        component.activeSection = 'account';
         component.user = { ...(component.user as any), email: 'runner@example.com' } as any;
         component.ngOnChanges();
         fixture.detectChanges();
@@ -639,7 +639,6 @@ describe('UserSettingsComponent', () => {
 
     it('hides the Account identity strip email when unavailable', async () => {
         await renderSettings();
-        component.activeSection = 'account';
         component.user = { ...(component.user as any), email: null } as any;
         component.ngOnChanges();
         fixture.detectChanges();
@@ -648,7 +647,7 @@ describe('UserSettingsComponent', () => {
         expect(emailLine).toBeNull();
     });
 
-    it('copies the Account user ID to the clipboard', async () => {
+    it('copies the Account user ID to the clipboard from the profile editor', async () => {
         await renderSettings();
         component.activeSection = 'account';
         fixture.detectChanges();
@@ -660,19 +659,33 @@ describe('UserSettingsComponent', () => {
         expect(snackBarMock.open).toHaveBeenCalledWith('User ID copied.', undefined, { duration: 2000 });
     });
 
-    it('shows the profile identity strip only while Account is active', async () => {
+    it('keeps the profile summary above Theme while editing or browsing other sections', async () => {
         await renderSettings();
-        component.activeSection = 'account';
-        fixture.detectChanges();
-
-        const profilePanel = fixture.nativeElement.querySelector('[aria-labelledby="settings-account-title"]');
-        expect(profilePanel.querySelector('.settings-panel-body .user-profile-header')).toBeTruthy();
-        expect(profilePanel.hidden).toBe(false);
-
-        component.activeSection = 'units';
-        fixture.detectChanges();
-
+        const overview: HTMLElement = fixture.nativeElement.querySelector('.settings-overview');
+        const summary = overview.querySelector<HTMLElement>('.settings-profile-shell')!;
+        const profilePanel = summary.querySelector<HTMLElement>('#settings-account-content')!;
+        const edit = summary.querySelector<HTMLButtonElement>('#settings-account-title')!;
+        expect(overview.firstElementChild).toBe(summary);
+        expect(summary.nextElementSibling.classList.contains('settings-theme-control')).toBe(true);
+        expect(summary.querySelector('.user-profile-header')).toBeTruthy();
+        expect(edit.textContent).toContain('Edit profile');
+        expect(edit.getAttribute('aria-expanded')).toBe('false');
         expect(profilePanel.hidden).toBe(true);
+        expect(summary.querySelector('.settings-plan-label')?.textContent).toContain('Starter');
+
+        edit.click();
+        await fixture.whenStable(); fixture.detectChanges();
+        expect(edit.getAttribute('aria-expanded')).toBe('true');
+        expect(profilePanel.hidden).toBe(false);
+        expect(overview.querySelector<HTMLElement>('#settings-data-management-content')!.hidden).toBe(true);
+        component.userSettingsFormGroup.get('displayName').setValue('Draft name');
+        component.userSettingsFormGroup.get('displayName').markAsDirty();
+        await component.selectSettingsSection('units');
+        fixture.detectChanges();
+        expect(profilePanel.hidden).toBe(true);
+        expect(summary.querySelector('#settings-profile-name').textContent).toContain('Draft name');
+        expect(overview.firstElementChild).toBe(summary);
+        expect(fixture.nativeElement.querySelector('.settings-save-bar button')).toBeTruthy();
     });
 
     it('does not expose the About You profile description in user settings', async () => {
@@ -710,7 +723,6 @@ describe('UserSettingsComponent', () => {
             'map',
             'notifications',
             'privacy',
-            'account',
             'data-management',
         ]);
     });
@@ -720,10 +732,10 @@ describe('UserSettingsComponent', () => {
         const groups = fixture.nativeElement.querySelectorAll('.settings-group');
         expect(groups).toHaveLength(2);
         expect(groups[0].querySelector('.settings-group-title').textContent).toBe('Preferences');
-        expect(groups[1].querySelector('.settings-group-title').textContent).toBe('Privacy & account');
+        expect(groups[1].querySelector('.settings-group-title').textContent).toBe('Privacy & data');
         const triggers = Array.from(fixture.nativeElement.querySelectorAll('.settings-section-trigger')) as HTMLButtonElement[];
         expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
-            'Units & formatting', 'Dashboard', 'Training load', 'Workout power', 'Charts', 'Maps', 'Notifications', 'Privacy & emails', 'Account', 'Data management',
+            'Units & formatting', 'Dashboard', 'Training load', 'Workout power', 'Charts', 'Maps', 'Notifications', 'Privacy & emails', 'Data management',
         ]);
         expect(triggers.every(button => button.classList.contains('mat-mdc-button'))).toBe(true);
         expect(triggers.every(button => button.type === 'button')).toBe(true);
@@ -745,7 +757,8 @@ describe('UserSettingsComponent', () => {
 
     it('expands and collapses a section through its button without discarding edits', async () => {
         await renderSettings();
-        const trigger = fixture.nativeElement.querySelector('button[aria-label="Account"]') as HTMLButtonElement;
+        const root: HTMLElement = fixture.nativeElement;
+        const trigger = root.querySelector<HTMLButtonElement>('#settings-account-title')!;
         trigger.click();
         await fixture.whenStable(); fixture.detectChanges();
         expect(component.activeSection).toBe('account');
@@ -905,11 +918,12 @@ describe('UserSettingsComponent', () => {
         }
     });
 
-    it('places Data management last, after Privacy and Account', async () => {
+    it('places Data management last while Account remains a direct section at the top', async () => {
         await createSettings();
         const sectionIds = component.settingsSectionOptions.map(section => section.id);
 
-        expect(sectionIds.slice(-3)).toEqual(['privacy', 'account', 'data-management']);
+        expect(sectionIds.slice(-2)).toEqual(['privacy', 'data-management']);
+        expect(component.sectionOrder).toEqual(['account', ...sectionIds]);
         expect(component.settingsGroups.flatMap(group => group.sections.map(section => section.id))).toEqual(sectionIds);
     });
 

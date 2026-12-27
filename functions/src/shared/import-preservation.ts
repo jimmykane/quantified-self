@@ -9,11 +9,11 @@ import { readActivitySourceIdentity } from '../../../shared/activity-source-iden
 import { prepareActivitySourceBindings, savedActivityIdentity, type SavedActivitySource, type ActivityBindingPlan } from './activity-source-binding';
 import { ActivityIdentityConflictError, isActivityIdentityConflict, POSSIBLE_DUPLICATE_SUMMARY } from './activity-identity-conflict';
 import { readProviderSummaryStart, type ProviderWorkoutConflictSource } from './provider-summary-conflict';
-import { isSameProviderRecording, providerRecordingService } from './provider-recording-identity';
+import { compareRecordingFITs, isSameProviderRecording, providerRecordingService, readPinnedRecordingFIT } from './provider-recording-identity';
 import { retainedSourceReferences, retainedSourceRevision } from './retained-activity-source';
 import { EVENT_DUPLICATE_THRESHOLD_MS } from './id-generator';
 import { isPrivateWorkout, privateWorkoutPrefix } from '../../../shared/private-workout';
-import { isExactRecordingCopy, isCrossProviderRunCopy, isGarminActivityCopy, ProviderImportDuplicateError, ProviderImportInProgressError } from './provider-import-duplicate';
+import { AmbiguousProviderRecordingError, IndependentProviderRecordingError, isExactRecordingCopy, isCrossProviderRunCopy, isGarminActivityCopy, ProviderImportDuplicateError, ProviderImportInProgressError } from './provider-import-duplicate';
 import { getContentAddressedOriginalPath } from './storage-file-save';
 import { InvalidGoogleRecording, parseGoogleRecording } from '../google-health/workout';
 import { MAX_ACTIVITY_UPLOAD_BYTES } from './activity-processing-config';
@@ -221,6 +221,9 @@ export async function prepareImportedEventWrite(
   conflictSource?: ProviderWorkoutConflictSource,
   googleExactCopySport?: ActivityTypes,
   lookupCrossProviderCopies = false,
+  authorizeIndependence?: (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => Promise<void>,
+  independentProof?: IndependentProviderRecordingError,
+  retainedDuplicateEventID?: string,
 ): Promise<PreparedTrainingLoadWrite> {
   let prepared = false;
   let applyIdentities: () => void = () => undefined;
@@ -228,9 +231,18 @@ export async function prepareImportedEventWrite(
   const finish = await prepareTrainingLoadMetadata(uid, event, async (db, transaction) => {
     await authorize?.(db, transaction);
     if (!prepared) {
-      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource, googleExactCopySport, lookupCrossProviderCopies);
+      // An existing settlement may only be re-verified against its recorded target.
+      const alternate = retainedDuplicateEventID !== event.getID() ? retainedDuplicateEventID : undefined;
+
+      const result = await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource,
+        googleExactCopySport, lookupCrossProviderCopies, authorizeIndependence, independentProof, alternate, retainedDuplicateEventID);
 
       if (!result) throw new ActivityIdentityConflictError();
+
+      // Replaying an acknowledged alias may prove another skip, but cannot create or
+      // rewrite a recording just because its retained source no longer matches the bucket lookup.
+      if (retainedDuplicateEventID) throw new ProviderImportInProgressError();
+
       applyIdentities = result.apply;
       verifiedActivityIds = result.verifiedActivityIds;
     }
@@ -249,12 +261,24 @@ async function prepareImportedActivityIdentities(
   conflictSource: ProviderWorkoutConflictSource | undefined,
   googleExactCopySport: ActivityTypes | undefined,
   lookupCrossProviderCopies: boolean,
+  authorizeIndependence?: (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => Promise<void>,
+  independentProof?: IndependentProviderRecordingError,
   alternateEventId?: string,
+  retainedDuplicateEventID?: string,
 ): Promise<ReturnType<typeof prepareActivitySourceBindings> | null> {
   const eventId = alternateEventId ?? event.getID();
 
   if (!eventId) throw new Error('Import requires an event identity.');
   const parent = await transaction.get(db.doc(`users/${uid}/events/${eventId}`));
+
+  if (retainedDuplicateEventID) {
+    const retainedStart = z.number().safeParse(parent.data()?.startDate).data;
+
+    if (!parent.exists || eventId !== retainedDuplicateEventID || retainedStart === undefined
+      || Math.floor(retainedStart / EVENT_DUPLICATE_THRESHOLD_MS) !== Math.floor(+event.startDate / EVENT_DUPLICATE_THRESHOLD_MS))
+      throw new ProviderImportInProgressError();
+  }
+
   const metadata = await transaction.get(db.doc(`users/${uid}/events/${eventId}/metaData/trainingLoad`));
   const snapshot = await transaction.get(db.collection(`users/${uid}/activities`).where('eventID', '==', eventId)
     .select('startDate', 'endDate', 'type', 'sourceActivityKey', 'sourceIdentity', 'stats.Duration', 'stats.Distance', 'ascentCorrection', 'descentCorrection').limit(101));
@@ -286,6 +310,66 @@ async function prepareImportedActivityIdentities(
   const privateSource = isPrivateWorkout(parent.data() ?? {});
   const google = service === ServiceNames.GoogleHealthAPI;
 
+  // Before any exact/approximate copy shortcut or activity binding, verify a possible
+  // Garmin/Suunto collision from the pinned original. Known native reimports never enter here.
+  const opposite = service === ServiceNames.GarminAPI ? ServiceNames.SuuntoApp
+    : service === ServiceNames.SuuntoApp ? ServiceNames.GarminAPI : null;
+
+  if (lookupCrossProviderCopies && opposite && parent.exists && !alternateEventId && !verifiedProvider) {
+    if (provider?.exists) throw new ActivityIdentityConflictError();
+
+    if ((metadata.data()?.sourceWritePending || parent.data()?.benchmarkSourceWritePending)
+      && (await readProvenance(opposite)).exists) throw new ProviderImportInProgressError();
+  }
+
+  let differentProviderRecording = false;
+
+  if (lookupCrossProviderCopies && opposite && parent.exists && !provider?.exists && !privateSource
+    && conflictSource?.format === 'fit' && providerMetadata
+    && (service !== ServiceNames.GarminAPI || `${providerMetadata.serviceActivityFileType || ''}`.toLowerCase() === 'fit')
+    && isSameProviderRecording(providerMetadata, providerMetadata)) {
+    const retainedProvider = await readProvenance(opposite);
+    const source = retainedProvider.data();
+    differentProviderRecording = retainedProvider.exists;
+
+    const verifiedRetainedProvider = isSameProviderRecording(source, { ...source, serviceName: opposite })
+      && (opposite !== ServiceNames.GarminAPI || `${source?.serviceActivityFileType || ''}`.toLowerCase() === 'fit');
+
+    const parentVersion = parent.updateTime?.valueOf(), providerVersion = retainedProvider.updateTime?.valueOf();
+
+    if (canCheckCopy && original?.generation && !parent.data()?.isMerge && verifiedRetainedProvider && parentVersion && providerVersion) {
+      const savedStart = getActivitySourceWindow(savedActivityIdentity(documents[0]))?.startMs;
+
+      if (savedStart !== undefined) {
+        const sameProof = independentProof?.eventID === eventId && independentProof.retainedEventVersion === parentVersion
+          && independentProof.retainedProviderVersion === providerVersion && independentProof.retainedService === opposite
+          && independentProof.loadVersion === metadata.updateTime?.valueOf();
+
+        const bytes = sameProof ? null : await readPinnedRecordingFIT(`users/${uid}/events/${eventId}/`, original, conflictSource.bytes);
+
+        const evidence = sameProof ? 'independent'
+          : bytes && await compareRecordingFITs(bytes, conflictSource.bytes, savedStart, +event.getActivities()[0].startDate);
+
+        if (evidence === 'ambiguous') throw new AmbiguousProviderRecordingError();
+
+        if (evidence === 'independent') {
+          const otherProvenance = await Promise.all([ServiceNames.COROSAPI, ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI].map(readProvenance));
+
+          if (otherProvenance.some(snapshot => snapshot.exists)) throw new AmbiguousProviderRecordingError();
+
+          if (alternateEventId) {
+            if (!authorizeIndependence) throw new ActivityIdentityConflictError();
+            await authorizeIndependence(db, transaction);
+
+            return null;
+          }
+
+          throw new IndependentProviderRecordingError(eventId, parentVersion, opposite, providerVersion, metadata.updateTime?.valueOf());
+        }
+      }
+    }
+  }
+
   if (lookupCrossProviderCopies && !alternateEventId && !parent.exists && service && event.getActivities().length === 1) {
     const floor = Math.floor(+event.startDate / EVENT_DUPLICATE_THRESHOLD_MS) * EVENT_DUPLICATE_THRESHOLD_MS;
 
@@ -301,7 +385,7 @@ async function prepareImportedActivityIdentities(
 
       try {
         await prepareImportedActivityIdentities(uid, event, db, transaction, providerMetadata, conflictSource,
-          googleExactCopySport, true, candidate.id);
+          googleExactCopySport, true, authorizeIndependence, independentProof, candidate.id);
       } catch (error) {
         if (!(error instanceof ProviderImportDuplicateError)) throw error;
         copies.push(error);
@@ -319,7 +403,12 @@ async function prepareImportedActivityIdentities(
       throw new ProviderImportInProgressError();
     }
 
-    if (!parent.exists || !service || provider?.exists || documents.length !== 1 || event.getActivities().length !== 1) return null;
+    if (!parent.exists || !service || provider?.exists || documents.length !== 1 || event.getActivities().length !== 1) {
+      if (differentProviderRecording) throw new ActivityIdentityConflictError();
+
+      return null;
+    }
+
     const saved = savedActivityIdentity(documents[0]);
     // SAFETY: the matcher accepts a missing stat from the Sports Lib activity.
     const incoming = event.getActivities()[0] as ActivityIdentityLike;
@@ -327,7 +416,11 @@ async function prepareImportedActivityIdentities(
     const importedType = readActivitySourceIdentity(saved.sourceIdentity, saved.getID?.())?.importedType ?? saved.type;
 
     if (!storedWindow || !incomingWindow || storedWindow.startMs !== incomingWindow.startMs || storedWindow.endMs !== incomingWindow.endMs
-      || (!privateSource && importedType !== incoming.type && importedType !== googleExactCopySport)) return null;
+      || (!privateSource && importedType !== incoming.type && importedType !== googleExactCopySport)) {
+      if (differentProviderRecording) throw new ActivityIdentityConflictError();
+
+      return null;
+    }
 
     const otherProviders = [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI]
       .filter(name => name !== service);
@@ -412,6 +505,7 @@ async function prepareImportedActivityIdentities(
   }
   let plan: ActivityBindingPlan;
   try {
+    if (differentProviderRecording) throw new ActivityIdentityConflictError();
     plan = prepareActivitySourceBindings(event, documents, { allowSourceWindowMatch: verifiedProvider,
       allowNewActivities: firstImport || !documents.length });
   } catch (error) {

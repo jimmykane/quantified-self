@@ -44,7 +44,7 @@ import {
   resolveEChartsTooltipSurfaceConfig,
   resolveEChartsTooltipTriggerOn
 } from '../../../helpers/echarts-tooltip-interaction.helper';
-import { ECHARTS_GLOBAL_FONT_FAMILY, resolveEChartsThemeName } from '../../../helpers/echarts-theme.helper';
+import { ECHARTS_GLOBAL_FONT_FAMILY, ECHARTS_TOOLTIP_FONT_FAMILY, resolveEChartsThemeName } from '../../../helpers/echarts-theme.helper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -81,6 +81,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
   private chartSettings: AppChartSettingsLocalStorageService | null = null;
   metricOptions: { type: string; label: string; color: string; selected: boolean }[] = [];
   selectedMetricCount = 0;
+  selectablePlotMinimumHeight: number | null = null;
   readonly metricPreferenceSaveFailed = signal(false);
 
   protected get canChooseMetrics(): boolean {
@@ -191,6 +192,10 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
       selected: !applyMetricPreferences || !this.hiddenMetricTypes.has(series.type),
     }));
     this.selectedMetricCount = this.metricOptions.filter(metric => metric.selected).length;
+    // Reserve room for every recorded metric badge, even when some metrics are temporarily hidden.
+    this.selectablePlotMinimumHeight = this.allowMetricSelection && this.orientation === 'horizontal' && this.metricOptions.length > 1
+      ? this.chartData.zones.length * (this.metricOptions.length * 18 + 8)
+      : null;
     this.changeDetector.markForCheck();
   }
 
@@ -366,7 +371,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
         borderColor: chartStyle.tooltipBorderColor,
         textStyle: {
           color: chartStyle.tooltipTextColor,
-          fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
+          fontFamily: ECHARTS_TOOLTIP_FONT_FAMILY,
         },
         formatter: (params: { dataIndex: number; seriesIndex: number; marker: string }) => {
           const dataIndex = params.dataIndex;
@@ -453,7 +458,8 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     lineHeight: number;
     padding: number[];
   }> {
-    const bulletLineHeight = this.isMobile ? 14 : 16;
+    const compactBadge = this.allowMetricSelection && this.orientation === 'horizontal';
+    const bulletLineHeight = compactBadge ? 12 : this.isMobile ? 14 : 16;
 
     return zones.reduce((styles, zone, zoneIndex) => {
       styles[`zone_${zoneIndex}`] = {
@@ -464,7 +470,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
         align: 'center',
         verticalAlign: 'middle',
         lineHeight: bulletLineHeight,
-        padding: [2, 6, 2, 6],
+        padding: compactBadge ? [1, 4, 1, 4] : [2, 6, 2, 6],
       };
       return styles;
     }, {} as Record<string, {

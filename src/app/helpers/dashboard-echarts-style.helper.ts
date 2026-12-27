@@ -1,4 +1,4 @@
-import { buildOfficialEChartsThemeTokens, ECHARTS_GLOBAL_FONT_FAMILY } from './echarts-theme.helper';
+import { buildOfficialEChartsThemeTokens, ECHARTS_GLOBAL_FONT_FAMILY, ECHARTS_TOOLTIP_FONT_FAMILY } from './echarts-theme.helper';
 
 export interface DashboardEChartsStyleTokens {
   darkTheme: boolean;
@@ -126,7 +126,7 @@ export function buildDashboardEChartsTooltipTextStyle(
 ): DashboardEChartsTooltipTextStyle {
   return {
     color: styleTokens.tooltipTextColor,
-    fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
+    fontFamily: ECHARTS_TOOLTIP_FONT_FAMILY,
     fontSize: styleTokens.tooltipTypography.bodyFontSize,
   };
 }
@@ -162,12 +162,12 @@ export function renderDashboardEChartsTooltipCard(
 
   const headerHtml = hasHeader
     ? (
-      `<div style="display:flex;${options.stackHeader ? 'flex-direction:column;align-items:flex-start;gap:3px;' : 'align-items:center;justify-content:flex-start;gap:12px;'}min-width:0;">`
+      `<div style="display:flex;${options.stackHeader ? 'flex-direction:column;align-items:flex-start;gap:3px;' : 'align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px 12px;'}min-width:0;">`
       + (title.length > 0
-        ? `<div style="font-size:${typography.titleFontSize}px;line-height:${typography.textLineHeight};font-weight:700;color:${escapeDashboardEChartsTooltipHtml(options.titleColor || styleTokens.tooltipTextColor)};${options.stackHeader ? 'white-space:normal;overflow-wrap:anywhere;' : 'white-space:nowrap;'}">${escapeDashboardEChartsTooltipHtml(title)}</div>`
+        ? `<div style="font-size:${typography.titleFontSize}px;line-height:${typography.textLineHeight};font-weight:700;color:${escapeDashboardEChartsTooltipHtml(options.titleColor || styleTokens.tooltipTextColor)};white-space:normal;overflow-wrap:anywhere;">${escapeDashboardEChartsTooltipHtml(title)}</div>`
         : '')
       + (subtitle.length > 0
-        ? `<div style="font-size:${typography.dateFontSize}px;line-height:${typography.textLineHeight};color:${styleTokens.secondaryTextColor};${options.stackHeader ? 'white-space:normal;overflow-wrap:anywhere;' : 'white-space:nowrap;'}">${escapeDashboardEChartsTooltipHtml(subtitle)}</div>`
+        ? `<div style="font-size:${typography.dateFontSize}px;line-height:${typography.textLineHeight};color:${styleTokens.secondaryTextColor};white-space:normal;overflow-wrap:anywhere;">${escapeDashboardEChartsTooltipHtml(subtitle)}</div>`
         : '')
       + `</div>`
     )
@@ -190,7 +190,7 @@ export function renderDashboardEChartsTooltipCard(
     ? (
       `<div style="display:flex;flex-direction:column;gap:4px;margin-top:${rows.length > 0 ? 8 : 0}px;">`
       + notes.map(note => (
-        `<div style="font-size:${typography.labelFontSize}px;line-height:${typography.textLineHeight};color:${styleTokens.secondaryTextColor};white-space:nowrap;">${escapeDashboardEChartsTooltipHtml(note)}</div>`
+        `<div style="font-size:${typography.labelFontSize}px;line-height:${typography.textLineHeight};color:${styleTokens.secondaryTextColor};white-space:normal;overflow-wrap:anywhere;">${escapeDashboardEChartsTooltipHtml(note)}</div>`
       )).join('')
       + `</div>`
     )
@@ -199,7 +199,7 @@ export function renderDashboardEChartsTooltipCard(
   return (
     `<div class="qs-dashboard-echarts-tooltip-card" style="${useBoundedWidth ? `width:min(${maxWidthPx}px, calc(100vw - 32px));` : 'width:max-content;'}`
     + `box-sizing:border-box;min-width:0;max-width:min(${maxWidthPx}px, calc(100vw - 32px));`
-    + `padding:${typography.cardPadding};font-family:${ECHARTS_GLOBAL_FONT_FAMILY};">`
+    + `padding:${typography.cardPadding};font-family:${ECHARTS_TOOLTIP_FONT_FAMILY};">`
     + headerHtml
     + dividerHtml
     + rowsHtml

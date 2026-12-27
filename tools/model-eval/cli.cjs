@@ -3,9 +3,10 @@
 
 const { execFileSync } = require('node:child_process');
 const { existsSync, readFileSync, realpathSync, writeFileSync } = require('node:fs');
+const { createRequire } = require('node:module');
 const { basename, dirname, isAbsolute, join, relative, resolve } = require('node:path');
 const { parseArgs } = require('node:util');
-const { cases, fixtureVersion } = require('./cases.cjs');
+const { cases, mcpCases, fixtureVersion } = require('./cases.cjs');
 const { runCase } = require('./evaluate.cjs');
 const { compareReports, evaluationDigest, fixtureDigest } = require('./report.cjs');
 
@@ -47,12 +48,12 @@ function cleanRevision(checkout) {
   return git(checkout, ['rev-parse', 'HEAD']);
 }
 
-function loadApi(checkout) {
+function loadApi(checkout, suite) {
   const compiled = join(checkout, 'functions', 'lib');
   const assistant = name => require(join(compiled, 'functions', 'src', 'assistant', `${name}.js`));
   const mcp = name => require(join(compiled, 'functions', 'src', 'mcp', `${name}.js`));
 
-  return {
+  const api = {
     defaultDayWorkoutControls: require(join(compiled, 'shared', 'day-workout.js')).defaultDayWorkoutControls,
     MCP_TRAINING_METRIC_SCHEMA_VERSION: mcp('derived-output-schemas').MCP_TRAINING_METRIC_SCHEMA_VERSION,
     createMcpServer: mcp('server').createMcpServer,
@@ -66,6 +67,29 @@ function loadApi(checkout) {
     assistantGenkit: assistant('model').assistantGenkit,
     model: assistant('model').ASSISTANT_MODEL_NAME,
   };
+
+  if (suite === 'mcp') {
+    const requireFromFunctions = createRequire(join(checkout, 'functions', 'package.json'));
+    const { Client } = requireFromFunctions('@modelcontextprotocol/client');
+    const { InMemoryTransport } = requireFromFunctions('@modelcontextprotocol/server');
+
+    api.mcpZod = requireFromFunctions('zod').z;
+    api.getMcpTrainingMetricDescriptors = mcp('training-metric-catalog').getMcpTrainingMetricDescriptors;
+    api.projectGeminiToolInputSchema = assistant('gemini-tool-schema').projectGeminiToolInputSchema;
+    api.createMcpClient = () => new Client({ name: 'quantified-self-external-evaluation', version: '1.0.0' });
+    api.createMcpTransportPair = () => InMemoryTransport.createLinkedPair();
+    api.mcpSkill = readFileSync(join(checkout, 'plugins', 'quantified-self', 'skills', 'analyze-quantified-self-training', 'SKILL.md'), 'utf8');
+  }
+
+  return api;
+}
+
+function catalog(suite = 'app') {
+  if (suite === 'app') return cases;
+
+  if (suite === 'mcp') return mcpCases;
+
+  throw new Error('Choose --suite app or --suite mcp.');
 }
 
 function validateRunEnvironment(githubActions) {
@@ -90,6 +114,7 @@ function validateRunEnvironment(githubActions) {
 async function run(args) {
   const { values } = parseArgs({ args, options: {
     live: { type: 'boolean' }, all: { type: 'boolean' }, case: { type: 'string', multiple: true },
+    suite: { type: 'string' },
     checkout: { type: 'string' }, out: { type: 'string' }, 'repeat-high-risk': { type: 'boolean' },
     'github-actions': { type: 'boolean' },
   } });
@@ -99,9 +124,10 @@ async function run(args) {
   }
 
   const ids = new Set(values.case);
-  const selected = values.all ? cases : cases.filter(testCase => ids.has(testCase.id));
+  const available = catalog(values.suite);
+  const selected = values.all ? available : available.filter(testCase => ids.has(testCase.id));
 
-  if (!values.all && selected.length !== ids.size) throw new Error('Unknown evaluation case. Use list to find case IDs.');
+  if (!values.all && selected.length !== ids.size) throw new Error('Unknown evaluation case. Use list with the selected suite to find case IDs.');
 
   validateRunEnvironment(values['github-actions']);
 
@@ -126,7 +152,7 @@ async function run(args) {
 
   for (const key of geminiKeyVariables) process.env[key] = developmentKey;
 
-  const api = loadApi(checkout);
+  const api = loadApi(checkout, values.suite);
   const startedAt = new Date().toISOString();
   const rows = [];
 
@@ -148,6 +174,7 @@ async function run(args) {
 function compare(args) {
   const { values } = parseArgs({ args, options: {
     base: { type: 'string' }, candidate: { type: 'string' }, out: { type: 'string' }, 'key-out': { type: 'string' },
+    summary: { type: 'boolean' },
   } });
 
   if (!values.base || !values.candidate || !values.out || !values['key-out']) {
@@ -162,12 +189,18 @@ function compare(args) {
   saveReport(outputPath, results.markdown);
   saveReport(keyPath, `${JSON.stringify(results.answerKey, null, 2)}\n`);
 
+  if (values.summary) {
+    process.stdout.write(results.summary);
+  }
+
   return results.answerKey.regressions.length ? 1 : 0;
 }
 
 async function main([command, ...args]) {
-  if (command === 'list' && args.length === 0) {
-    for (const testCase of cases) process.stdout.write(`${testCase.id}\n`);
+  if (command === 'list') {
+    const { values } = parseArgs({ args, options: { suite: { type: 'string' } } });
+
+    for (const testCase of catalog(values.suite)) process.stdout.write(`${testCase.id}\n`);
 
     return 0;
   }

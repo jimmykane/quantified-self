@@ -153,6 +153,13 @@ h2 {
   gap: 0.5rem;
 }
 
+.comparison-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
 .workspace-panel {
   min-width: 0;
 }
@@ -1080,6 +1087,15 @@ mat-paginator {
 
   h2 {
     font-size: 1.85rem;
+  }
+
+  .comparison-section-tabs a[mat-tab-link] {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--qs-tap-min);
+    height: auto;
+    padding-inline: var(--space-1);
+    white-space: normal;
   }
 
   .upload-composer,

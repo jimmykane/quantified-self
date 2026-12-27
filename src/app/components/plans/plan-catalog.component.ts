@@ -7,6 +7,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import dayjs, { type Dayjs } from 'dayjs';
+import { PageHeaderComponent } from '../shared/page-header/page-header.component';
 import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
 import { TrainingCalendarDateAdapter } from '../../shared/adapters/training-calendar-date-adapter';
 import { MAT_DAYJS_DATE_FORMATS } from '../../shared/adapters/mat-dayjs-date.module';
@@ -35,7 +36,7 @@ const today = () => {
 @Component({
   selector: 'app-plan-catalog', standalone: true, imports: [
     FormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatDatepickerModule,
-    DatePipe, CompactSelectComponent, WorkoutProfileComponent, PlanAttributionComponent,
+    DatePipe, CompactSelectComponent, PageHeaderComponent, WorkoutProfileComponent, PlanAttributionComponent,
   ],
   providers: [
     { provide: DateAdapter, useFactory: (locale: string, users: AppUserService) => new TrainingCalendarDateAdapter(locale, users),

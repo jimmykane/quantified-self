@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnChanges, PLATFORM_ID, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { deferredLoadLabel, type DeferredLoadArea } from '../../../helpers/deferred-load.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppWindowService } from '../../../services/app.window.service';
@@ -9,7 +10,7 @@ import { DeferredLoadDiagnosticsService } from '../../../services/deferred-load-
 @Component({
   selector: 'app-deferred-load-error',
   standalone: true,
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, MatIconModule],
   templateUrl: './deferred-load-error.component.html',
   styleUrls: ['./deferred-load-error.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

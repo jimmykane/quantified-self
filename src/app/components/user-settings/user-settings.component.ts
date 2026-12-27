@@ -69,7 +69,7 @@ import {
 type SettingsSectionId = 'notifications' | 'workout-power' | 'training' | 'privacy' | 'dashboard' | 'map' | 'charts' | 'units' | 'account' | 'data-management';
 
 interface SettingsSectionOption {
-  id: SettingsSectionId;
+  id: Exclude<SettingsSectionId, 'account'>;
   label: string;
   description: string;
   icon: string;
@@ -106,6 +106,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   public readonly customUnitsExpanded = signal(false);
   public readonly sectionSummaries = signal<Partial<Record<SettingsSectionId, string>>>({});
   public readonly sectionOrder: SettingsSectionId[] = [
+    'account',
     'units',
     'dashboard',
     'training',
@@ -114,7 +115,6 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     'map',
     'notifications',
     'privacy',
-    'account',
     'data-management',
   ];
   public readonly settingsSectionOptions: SettingsSectionOption[] = [
@@ -157,12 +157,6 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       icon: 'privacy_tip',
     },
     {
-      id: 'account',
-      label: 'Account',
-      description: 'Profile details and plan',
-      icon: 'account_circle',
-    },
-    {
       id: 'data-management',
       label: 'Data management',
       description: 'Delete your account and associated data',
@@ -171,7 +165,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   ];
   public readonly settingsGroups = [
     { id: 'preferences', label: 'Preferences', sections: this.settingsSectionOptions.slice(0, 6) },
-    { id: 'privacy-account', label: 'Privacy & account', sections: this.settingsSectionOptions.slice(6) },
+    { id: 'privacy-account', label: 'Privacy & data', sections: this.settingsSectionOptions.slice(6) },
   ];
   public readonly brandTextMaxLength = 60;
 
@@ -911,7 +905,6 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     const weight = this.weightUnitOptions.find(option => option.value === value.weightUnitsToUse)?.label;
     const metrics = Array.isArray(value.dataTypesToUse) ? value.dataTypesToUse.length : 0;
     const map = Object.entries(this.mapTypes).find(([, type]) => type === value.mapType)?.[0]?.replace(/([a-z])([A-Z])/g, '$1 $2');
-    const plan = this.isProUser ? 'Pro plan' : 'Starter plan';
     this.selectedUnitPreset = resolveUnitSetupPreset({
       distanceUnits: value.distanceUnitsToUse,
       elevationUnits: value.elevationUnitsToUse,
@@ -926,7 +919,6 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       charts: `${metrics} default ${metrics === 1 ? 'metric' : 'metrics'} · ${value.xAxisType} axis`,
       map: [map, value.showMapArrows ? 'Direction arrows on' : 'Direction arrows off'].filter(Boolean).join(' · '),
       privacy: `Analytics ${value.acceptedTrackingPolicy === true ? 'on' : 'off'} · Marketing ${value.acceptedMarketingPolicy === true ? 'on' : 'off'}`,
-      account: [value.displayName?.trim() || this.user.email, plan].filter(Boolean).join(' · '),
     });
   }
 

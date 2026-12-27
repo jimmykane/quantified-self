@@ -4,7 +4,7 @@ import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePaylo
 import { preserveEventTagsOnRewrite } from '../../../shared/event-tags';
 import { readActivitySourceIdentity } from '../../../shared/activity-source-identity';
 import { isActivityIdentityConflict } from './activity-identity-conflict';
-import { ProviderImportDuplicateError } from './provider-import-duplicate';
+import { IndependentProviderRecordingError, ProviderImportDuplicateError, ProviderImportInProgressError } from './provider-import-duplicate';
 import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, readAscentCorrection, type AscentCorrectedActivity } from '../../../shared/activity-ascent';
 
 /**
@@ -110,7 +110,8 @@ function isFirestoreUndefinedValueError(error: Error): boolean {
 }
 
 function isControlFlowWriteAbort(error: Error): boolean {
-    return isActivityIdentityConflict(error) || error instanceof ProviderImportDuplicateError
+    return isActivityIdentityConflict(error) || error instanceof ProviderImportDuplicateError || error instanceof IndependentProviderRecordingError
+        || error instanceof ProviderImportInProgressError
         || error.name === 'EventWriteSkippedForDeletedUserError'
         || error.name === 'EventWriteSkippedForDeletedEventError'
         || error.name === 'UserDeletionGuardReadError'
