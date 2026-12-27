@@ -1,3 +1,5 @@
+@use './benchmark-beta-label';
+
 :host { display: block; }
 .analysis-title, .configuration-summary, .generation-line, .report-heading, .chart-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .analysis-title { padding-inline: var(--space-4); }
@@ -51,4 +53,7 @@ p { overflow-wrap: anywhere; }
   .related-grid { grid-template-columns: minmax(0, 1fr); }
   .metric-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
 }
-@media (max-width: 420px) { .analysis-controls { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 420px) {
+  .analysis-title h2 { font-size: var(--mat-sys-title-large-size); }
+  .analysis-controls { grid-template-columns: minmax(0, 1fr); }
+}

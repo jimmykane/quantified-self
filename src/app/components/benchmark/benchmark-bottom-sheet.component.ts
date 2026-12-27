@@ -43,7 +43,7 @@ type NativeShareStatus = 'shared' | 'unsupported' | 'cancelled' | 'failed';
               </button>
             </mat-menu>
             @if (data.allowAnalysis) {
-              <button mat-icon-button matTooltip="AI analysis" aria-label="AI analysis" (click)="openAnalysis()"><mat-icon>auto_awesome</mat-icon></button>
+              <button mat-icon-button matTooltip="AI analysis (Beta)" aria-label="AI analysis (Beta)" (click)="openAnalysis()"><mat-icon>auto_awesome</mat-icon></button>
             }
             <button *ngIf="data.allowRerun !== false" mat-icon-button matTooltip="Re-run with different activities" (click)="rerun()">
                 <mat-icon>refresh</mat-icon>

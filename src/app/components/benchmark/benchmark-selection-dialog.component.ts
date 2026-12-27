@@ -96,7 +96,9 @@ export interface BenchmarkSelectionData {
     <mat-dialog-actions align="end">
       <button mat-button type="button" (click)="cancel()">Cancel</button>
       @if (data.allowAnalysis) {
-        <button mat-stroked-button [disabled]="isLoading || activities.length < 2" (click)="openAnalysis()"><mat-icon>auto_awesome</mat-icon>AI analysis</button>
+        <button mat-stroked-button [disabled]="isLoading || activities.length < 2" (click)="openAnalysis()">
+          <mat-icon>auto_awesome</mat-icon>AI analysis <span class="benchmark-beta-label">Beta</span>
+        </button>
       }
       <button mat-flat-button class="qs-mat-primary" 
               [disabled]="isLoading || selectedActivities.length !== 2"

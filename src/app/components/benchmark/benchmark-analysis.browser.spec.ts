@@ -44,13 +44,34 @@ it('opens the four-device analysis through the benchmark flow and navigates to m
       await writeFile(join(directory, name + '.png'), Buffer.from(image.data, 'base64'));
     }
 
+    async function expectBetaLabel() {
+      expect(await evaluate(`(() => {
+        const badge = document.querySelector('.benchmark-beta-label');
+        const owner = badge?.closest('button, h2');
+        if (!badge || !owner) return false;
+        const bounds = badge.getBoundingClientRect();
+        const ownerBounds = owner.getBoundingClientRect();
+        return badge.textContent.trim() === 'Beta' && bounds.width > 0 && bounds.height > 0
+          && bounds.left >= ownerBounds.left && bounds.right <= ownerBounds.right
+          && bounds.top >= ownerBounds.top && bounds.bottom <= ownerBounds.bottom
+          && bounds.left >= 0 && bounds.right <= window.innerWidth;
+      })()`)).toBe(true);
+    }
+
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url });
     await click('Open benchmark');
     await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-selection-dialog')`), 'benchmark selection');
+    await expectBetaLabel();
     await screenshot('01-existing-benchmark-entry');
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
+    await waitFor(() => evaluate(`document.documentElement.scrollWidth <= 320`), 'mobile benchmark selection width');
+    await expectBetaLabel();
+    await screenshot('07-beta-entry-mobile');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     await click('AI analysis');
     await waitFor(() => evaluate(`document.body.innerText.includes('4 recordings')`), 'four selected devices');
+    await expectBetaLabel();
     await click('Generate AI analysis');
     await waitFor(() => evaluate(`document.body.innerText.includes('Overall interpretation')`), 'AI analysis result');
     await screenshot('02-overview');
@@ -68,6 +89,14 @@ it('opens the four-device analysis through the benchmark flow and navigates to m
     await screenshot('05-report');
     await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
     await waitFor(() => evaluate(`document.documentElement.scrollWidth <= 360`), 'mobile width');
+    await expectBetaLabel();
     await screenshot('06-mobile');
+    await click('Overview', '[role="tab"]');
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
+    await waitFor(() => evaluate(`document.documentElement.scrollWidth <= 320`), 'compact mobile width');
+    await expectBetaLabel();
+    await evaluate(`document.body.classList.add('dark-theme')`);
+    await screenshot('08-beta-mobile-dark');
+    await expectBetaLabel();
   });
 }, 120_000);
