@@ -142,6 +142,10 @@ A 4.5-second camera glide introduces depth on first display and when entering th
 into a gentle continuous camera orbit with a `24000 / 1.1` millisecond cycle. Entering the intro replays the glide on the
 existing renderer so time spent on the starting-point screen cannot consume the intro's movement.
 Passive animation paints at up to 30 fps; pointer panning, theme and size changes can repaint immediately.
+Resize notifications coalesce into the next animation frame. The renderer updates the canvas backing size and
+paints in that frame to prevent an empty canvas from flashing during layout changes. The backing buffer is
+resized only when its pixel dimensions change, and the camera field of view transitions smoothly between
+38° and 42° as the aspect ratio passes through 0.7 to 0.9.
 The homepage binds its existing hero animation control to the shared `motionPaused` input, pausing both the
 provider connection effects and the terrain. Pausing freezes the current camera and resuming does not advance
 paused time or override reduced motion. Onboarding does not add a playback control. Touch input disables pointer panning; reduced-motion preferences disable
