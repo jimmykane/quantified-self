@@ -138,6 +138,31 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       return logo.width > 0 && logo.height > 0 && logo.right <= title.left && toolbar.height === 64;
     })()`), 'Dashboard shows the logo and flat page title within 64px');
 
+    const flatCenters = () => evaluate(`(() => {
+      const center = selector => {
+        const bounds = document.querySelector(selector).getBoundingClientRect();
+        return bounds.top + bounds.height / 2;
+      };
+      const hamburger = center('.hamburger-link');
+      return {
+        logoOffset: center('.mobile-context-logo') - hamburger,
+        titleOffset: center('.route-title') - hamburger,
+        notificationOffset: center('button[aria-label^="View updates"]') - hamburger,
+      };
+    })()`);
+
+    for (const width of [320, 390]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 800, mobile: true, deviceScaleFactor: 1 });
+      await waitFor(() => evaluate(`innerWidth === ${width}`), 'Dashboard viewport settles');
+      const offsets = await flatCenters();
+      assert.ok(Math.abs(offsets.logoOffset) <= 1, `Logo center offset at ${width}px: ${offsets.logoOffset}px`);
+      assert.ok(Math.abs(offsets.titleOffset) <= 1, `Title center offset at ${width}px: ${offsets.titleOffset}px`);
+      assert.ok(Math.abs(offsets.notificationOffset) <= 1, `Notification center offset at ${width}px: ${offsets.notificationOffset}px`);
+    }
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, mobile: true, deviceScaleFactor: 1 });
+    await waitFor(() => evaluate('innerWidth === 320'), 'Guest viewport settles');
+
     await evaluate('document.querySelector("#show-guest-help").click()');
     await waitFor(() => evaluate('location.pathname === "/help" && document.querySelector(".route-title").textContent.trim() === "Help & support"'), 'guest Help route and context');
     await evaluate('document.fonts.ready.then(() => true)');

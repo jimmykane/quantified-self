@@ -348,6 +348,14 @@ nav button.hamburger-link {
     }
   }
 
+  @container (width > 120px) {
+    .route-context:not(:has(.route-parents-mobile)) {
+      .mobile-context-logo, .route-title {
+        grid-row: 1;
+      }
+    }
+  }
+
   @container (max-width: 120px) {
     .mobile-context-logo {
       grid-row: 1;
