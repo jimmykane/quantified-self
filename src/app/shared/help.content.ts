@@ -627,7 +627,7 @@ The sync guides' **Start Setup** action opens Connections. If sign-in or onboard
 
 ## Where things live
 
-- Open **Main navigation** to reach your daily workspaces in **Overview**, **Training & health**, and **Explore**. Choose **Tools** for Compare Files and, when signed in, Send activities. Open **Help & support** for Help, Release Notes, contact and feedback options, policies, the GitHub project, and the installed app version.
+- Open **Main navigation** to reach your daily workspaces in **Overview**, **Training & health**, and **Explore**. Choose **Compare & benchmark** in Overview when signed in, or directly from the guest navigation. Open **Tools** for Send activities when signed in. Open **Help & support** for Help, Release Notes, contact and feedback options, policies, the GitHub project, and the installed app version.
 - Select your account row at the bottom of the drawer for **Profile**, **Connectivity**, **Settings**, **Subscription**, **Appearance** (Light, System or Dark), and **Sign out**. When signed out, **Appearance** has its own row.
 - **Dashboard** is your main activity overview.
 - On Android or a mobile browser, pull down from the top of your Dashboard and release to refresh it. You can also use **Dashboard options → Refresh Dashboard** without a gesture. This checks saved data for Today, your tiles, and the selected activity range without resetting your layout, filters, or table position. It does not start a provider import or rebuild metrics. If you’re offline or some data cannot be confirmed, previous results may stay visible; select **Retry** to check again.
@@ -892,7 +892,7 @@ HRV and Sleep each have their own date range and older/newer navigation. While a
 - Reimporting or regenerating a comparison keeps its title, tags and previous reports. Those reports show **Regeneration required** until you rerun them against the updated recordings. If the previous pair cannot be matched safely, choose the reference and test recordings again. Shared reports and copied summaries also identify retained reports as needing regeneration.
 - Choose **Show sample comparison** on the [File Comparison Tool](/tools/compare) to explore example recordings before signing in. The [Garmin and Suunto GPS comparison guide](/guides/compare-garmin-suunto-gps) explains how to check timestamps and find where two tracks diverge.
 - The [File Comparison Tool](/tools/compare) requires sign-in before file selection. New users select **Complete account setup** and accept the required policies before selecting files. A paid plan is not required; **Continue to Compare** finishes free account setup and returns to the tool. The tool then creates one saved benchmark event from multiple FIT, GPX, TCX, JSON, or SML files and opens event details with the benchmark report flow.
-- Saved file comparisons are listed from [Tools -> Compare](/tools/compare/saved) in a sortable, filterable, paginated table with device, activity type, and review tag filters, selected-row bulk delete, distance, ascent, descent, visible benchmark pairs, GNSS/heart-rate/altitude benchmark error metrics colored by low/moderate/high error, clickable draft metric cells that open the benchmark flow, quick description notes, and custom reviewer tags for labeling firmware, sensor, route, or publication workflow groups.
+- Saved file comparisons are listed from [Compare & benchmark → Saved comparisons](/tools/compare/saved) in a sortable, filterable, paginated table with device, activity type, and review tag filters, selected-row bulk delete, distance, ascent, descent, visible benchmark pairs, GNSS/heart-rate/altitude benchmark error metrics colored by low/moderate/high error, clickable draft metric cells that open the benchmark flow, quick description notes, and custom reviewer tags for labeling firmware, sensor, route, or publication workflow groups.
 - Benchmark reports show an **At a Glance** reviewer summary with the key pair, overall agreement, GNSS, heart-rate, altitude, quality, and saved tags. The report share menu can copy that summary for review notes.
 - Reviewers can assign account-level device color preferences from saved file comparisons; colors are keyed by the base device name rather than firmware/software version and carry through activity toggles, event tables, benchmark dialogs, charts, and maps.
 - Open **Device colors** or select a device's colored dot to choose named swatches or a custom color. **Standard** is selected by default and also offers dark gray and tan. **Use Okabe–Ito preset** assigns up to eight listed devices the published palette by color-blind researchers [Masataka Okabe and Kei Ito](https://jfly.uni-koeln.de/color/index.html#pallet), starting with vermillion (red-orange), blue, black, and reddish purple. Changes stay in the dialog until **Apply**; **Cancel** discards them and **Reset to Automatic** removes the selected device's saved preference.
@@ -1463,7 +1463,7 @@ From an activity action menu you can also:
 If an older activity was created from a daily monitoring file or a route/course, reprocessing skips it and keeps the saved activity and original. For a route/course, download the original and upload it from **Routes**. Mixed source files need review; reprocessing does not silently discard any part of the activity. These skips do not automatically delete activities or move monitoring data into Health.`,
     links: [
       { label: 'Workout Data Comparison', icon: 'compare_arrows', kind: 'route', target: '/features/workout-data-comparison' },
-      { label: 'Compare Files Tool', icon: 'compare_arrows', kind: 'route', target: '/tools/compare' },
+      { label: 'Compare & benchmark', icon: 'compare_arrows', kind: 'route', target: '/tools/compare' },
       { label: 'Workout File Analyzer', icon: 'analytics', kind: 'route', target: '/features/fit-gpx-tcx-file-analyzer' },
       { label: 'FIT and GPX Route Files', icon: 'route', kind: 'route', target: '/features/fit-gpx-route-files' },
       { label: 'Subscription', icon: 'credit_card', kind: 'route', target: '/subscriptions' },
@@ -1813,7 +1813,7 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
       { label: 'Features', icon: 'dashboard_customize', kind: 'route', target: '/features' },
       { label: 'Training Guides', icon: 'menu_book', kind: 'route', target: '/guides' },
       { label: 'Workout Data Comparison', icon: 'compare_arrows', kind: 'route', target: '/features/workout-data-comparison' },
-      { label: 'Compare Files Tool', icon: 'compare_arrows', kind: 'route', target: '/tools/compare' },
+      { label: 'Compare & benchmark', icon: 'compare_arrows', kind: 'route', target: '/tools/compare' },
       { label: 'Workout File Analyzer', icon: 'analytics', kind: 'route', target: '/features/fit-gpx-tcx-file-analyzer' },
       { label: 'FIT and GPX Route Files', icon: 'route', kind: 'route', target: '/features/fit-gpx-route-files' },
       { label: 'Import Activities to Suunto', icon: 'upload_file', kind: 'route', target: '/guides/import-activities-to-suunto' },
