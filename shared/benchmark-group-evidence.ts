@@ -260,15 +260,17 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
     const relevantPairs = roundedPairs.filter(pair => reference === null || pair.a === reference || pair.b === reference).sort((a, b) => b.mae - a.mae);
     const worst = relevantPairs[0], best = relevantPairs[relevantPairs.length - 1];
     const primaryKind = worst && (gps ? worst.mae <= 10 : isAgreement(worst, worst.meanA, worst.meanB)) ? 'agreement' : 'difference';
-    summaries.push(finding(type, validPairs.length ? primaryKind : 'quality', validPairs.length ? 'summary' : 'coverage', allDevices,
-      validPairs.length ? values : counts, { count: commonCount }));
+    const singlePair = worst && validPairs.length === 1;
+    summaries.push(singlePair ? pairFinding(type, worst, [worst.meanA, worst.meanB], primaryKind)
+      : finding(type, validPairs.length ? primaryKind : 'quality', validPairs.length ? 'summary' : 'coverage', allDevices,
+        validPairs.length ? values : counts, { count: commonCount }));
     const additional: Finding[] = [];
 
     if (counts.some(count => count < expectedSamples * 0.95) && validPairs.length) {
       additional.push(finding(type, 'quality', 'coverage', allDevices, counts, { count: commonCount }));
     }
 
-    if (worst) additional.push(pairFinding(type, worst, [worst.meanA, worst.meanB], primaryKind));
+    if (worst && !singlePair) additional.push(pairFinding(type, worst, [worst.meanA, worst.meanB], primaryKind));
 
     if (best && best !== worst && (best.mae < (worst?.mae ?? 0) / 2)) {
       additional.push(pairFinding(type, best, [best.meanA, best.meanB], (gps ? best.mae <= 10 : isAgreement(best, best.meanA, best.meanB)) ? 'agreement' : 'difference'));

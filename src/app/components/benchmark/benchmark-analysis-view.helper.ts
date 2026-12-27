@@ -29,7 +29,7 @@ export function replaceBenchmarkAliases(text: string, devices: readonly Benchmar
 export function buildBenchmarkFindingDisplays(result: BenchmarkSavedAnalysis, devices: readonly BenchmarkDeviceDisplay[], units: UserUnitSettingsInterface): BenchmarkFindingDisplay[] {
   const evidence = result.evidence;
   const explanations = new Map(result.interpretation.findings.map(item => [item.id, item.interpretation]));
-  const ordered = [...result.interpretation.findings.map(item => item.id), ...evidence.findings.map(item => item.id).filter(id => !explanations.has(id))];
+  const ordered = result.interpretation.findings.map(item => item.id);
   const lookup = new Map(evidence.findings.map(finding => [finding.id, finding]));
 
   return ordered.flatMap(id => {
