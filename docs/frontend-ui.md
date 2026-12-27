@@ -9,7 +9,8 @@ of SEO titles and never expose resource IDs, arbitrary query values or resolved 
 context on successful navigation, including redirects and query-only changes.
 
 Desktop shows the hamburger, Quantified Self brand, horizontal location and existing toolbar actions. At the shared
-handset breakpoint, the page title takes the brand's space for signed-in users and parent labels appear above it.
+handset breakpoint, signed-in users see the compact brand mark beside the current location. When the available
+width is especially narrow, the mark sits above the page title. Parent labels appear above the title when space permits.
 Signed-out and auth-pending users retain the compact Home brand beside their location. The hamburger continues
 to open the existing navigation drawer. If context is unavailable, the brand remains accessible at every width.
 Existing action handlers retain ownership of navigation and haptic feedback.

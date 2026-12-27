@@ -14,6 +14,9 @@
 
   @if (context(); as location) {
     <div class="route-context" role="group" [attr.aria-label]="'Current location: ' + contextLabel()" [matTooltip]="contextLabel()">
+      @if (authState === true) {
+        <mat-icon class="mobile-context-logo" svgIcon="logo" aria-hidden="true"></mat-icon>
+      }
       @if (location.parents.length) {
         <span class="route-parents-desktop">
           @for (parent of location.parents; track $index) {

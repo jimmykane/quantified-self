@@ -12,12 +12,15 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       await send('Page.navigate', { url });
       await waitFor(() => evaluate('!!document.querySelector(".route-title")'), 'route context');
       await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
+      await waitFor(() => evaluate('!!document.querySelector(".mobile-context-logo svg")'), 'brand mark loads');
 
       const layout = () => evaluate(`(() => {
         const toolbar = document.querySelector('.custom-header');
         const title = document.querySelector('.route-title');
         const rect = element => element.getBoundingClientRect();
         const visible = element => !!element && rect(element).width > 0 && rect(element).height > 0;
+        const logo = document.querySelector('.mobile-context-logo');
+        const artwork = logo.querySelector('svg');
         return {
           height: rect(toolbar).height,
           titleFits: title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1,
@@ -28,6 +31,12 @@ it('keeps the route context, navigation actions and grace-period banner usable w
           mobileParent: visible(document.querySelector('.route-parents-mobile')),
           brand: visible(document.querySelector('.brand-wordmark')),
           brandControl: visible(document.querySelector('.brand-link')),
+          contextLogo: visible(logo),
+          logoFits: visible(logo) && visible(artwork) && rect(artwork).width >= 28 &&
+            rect(artwork).top >= rect(logo).top - 1 && rect(artwork).bottom <= rect(logo).bottom + 1 &&
+            rect(logo).top >= rect(toolbar).top && rect(logo).bottom <= rect(toolbar).bottom &&
+            rect(logo).left >= rect(toolbar).left && rect(logo).right <= rect(toolbar).right &&
+            (rect(logo).right <= rect(title).left || rect(logo).bottom <= rect(title).top),
           buttonsFit: [...toolbar.querySelectorAll('button')].filter(visible).every(button => {
             const bounds = rect(button);
             return bounds.left >= rect(toolbar).left - 1 && bounds.right <= rect(toolbar).right + 1 && bounds.bottom <= rect(toolbar).bottom + 1;
@@ -45,6 +54,8 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       assert.equal(initial.mobileParent, mobile);
       assert.equal(initial.brand, !mobile);
       assert.equal(initial.brandControl, !mobile);
+      assert.equal(initial.contextLogo, mobile);
+      assert.equal(initial.logoFits, mobile);
       assert.ok(initial.titleFits && initial.buttonsFit && initial.pageFits, `Idle toolbar fits at ${width}px`);
 
       await evaluate('document.querySelector(".hamburger-link").click()');
@@ -60,6 +71,7 @@ it('keeps the route context, navigation actions and grace-period banner usable w
 
       assert.ok(busy.buttonsFit && busy.pageFits, `All status and navigation actions fit at ${width}px`);
       assert.equal(busy.height, initial.height, 'Background activity must not increase the toolbar height');
+      assert.equal(busy.logoFits, mobile, 'The brand mark and title remain visible without overlap');
       assert.ok(busy.titleFits, `The complete route title fits at ${width}px`);
 
       if (mobile) {
@@ -77,6 +89,7 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       })()`), 'banner and toolbar offsets settle');
 
       const withBanner = await layout();
+      assert.equal(withBanner.logoFits, mobile);
       assert.ok(withBanner.buttonsFit && withBanner.pageFits && withBanner.titleFits, 'The banner does not crowd route context or toolbar actions');
       assert.ok(await evaluate(`(() => {
         const banner = document.querySelector('.grace-period-banner');
@@ -115,6 +128,16 @@ it('keeps the route context, navigation actions and grace-period banner usable w
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     await send('Page.navigate', { url });
     await waitFor(() => evaluate('!!document.querySelector("#show-guest-help")'), 'signed-out fixture control');
+    await evaluate('document.querySelector("button[aria-label=Dashboard]").click()');
+    await waitFor(() => evaluate('location.pathname === "/dashboard" && document.querySelector(".route-title").textContent.trim() === "Dashboard"'), 'Dashboard shortcut loads the flat context');
+    await waitFor(() => evaluate('!!document.querySelector(".mobile-context-logo svg")'), 'Dashboard brand mark loads');
+    assert.ok(await evaluate(`(() => {
+      const logo = document.querySelector('.mobile-context-logo').getBoundingClientRect();
+      const title = document.querySelector('.route-title').getBoundingClientRect();
+      const toolbar = document.querySelector('.custom-header').getBoundingClientRect();
+      return logo.width > 0 && logo.height > 0 && logo.right <= title.left && toolbar.height === 64;
+    })()`), 'Dashboard shows the logo and flat page title within 64px');
+
     await evaluate('document.querySelector("#show-guest-help").click()');
     await waitFor(() => evaluate('location.pathname === "/help" && document.querySelector(".route-title").textContent.trim() === "Help & support"'), 'guest Help route and context');
     await evaluate('document.fonts.ready.then(() => true)');

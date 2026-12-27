@@ -34,9 +34,9 @@ class AppShellHeaderFixtureRoute {}
   template: `
     <div class="fixture-shell" [class.has-banner]="bannerHeight() > 0" [style.--qs-banner-height]="bannerHeight() + 'px'">
       <app-grace-period-banner (heightChanged)="bannerHeight.set($event)" />
-      <app-shell-header [authState]="authState()" [context]="context()" [isHandset]="handset()" [sidenavOpen]="drawerOpen()"
+      <app-shell-header [authState]="authState()" [context]="context()" [isHandset]="handset()" [isDashboardRoute]="isDashboardRoute()" [sidenavOpen]="drawerOpen()"
         [bannerHeight]="bannerHeight()" (toggleSidenav)="drawerOpen.set(!drawerOpen())" (heightChanged)="headerHeight.set($event)"
-        (logoClick)="navigateByLogo()" />
+        (logoClick)="navigateByLogo()" (dashboardClick)="navigateByLogo()" />
       <main [style.paddingTop.px]="headerHeight() + bannerHeight()">
         <h1>{{ context()?.title }}</h1>
         <button mat-button id="start-processing" type="button" (click)="startProcessing()">Start processing fixture</button>
@@ -55,7 +55,10 @@ class AppShellHeaderLayoutBrowserFixture {
     filter(event => event instanceof NavigationEnd),
     map(() => readShellHeaderContext(this.router.routerState.snapshot.root)),
   ), { initialValue: readShellHeaderContext(this.router.routerState.snapshot.root) });
-  readonly context = computed(() => this.authState() ? { parents: ['Tools', 'Compare'], title: 'Saved comparisons' } : this.guestContext());
+  readonly isDashboardRoute = computed(() => this.authState() && this.guestContext()?.title === 'Dashboard');
+  readonly context = computed(() => this.authState() && !this.isDashboardRoute()
+    ? { parents: ['Tools', 'Compare'], title: 'Saved comparisons' }
+    : this.guestContext());
   readonly handset = toSignal(inject(BreakpointObserver).observe([Breakpoints.XSmall, Breakpoints.Small])
     .pipe(map(result => result.matches)), { initialValue: false });
   readonly drawerOpen = signal(false);
