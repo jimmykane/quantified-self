@@ -79,13 +79,14 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
 
         const state = await evaluate(`(() => {
           const panel = document.querySelector('.comparison-panel');
-          return { firstPanel: panel.firstElementChild.className, sameUpload: document.querySelector('.upload-panel') === comparisonBaseline.upload,
+          return { firstPanel: panel.firstElementChild.className, uploadVisible: document.querySelector('.upload-panel').getBoundingClientRect().height > 0, sameUpload: document.querySelector('.upload-panel') === comparisonBaseline.upload,
             sameSaved: document.querySelector('.saved-panel') === comparisonBaseline.saved, sameTable: document.querySelector('.comparison-table') === comparisonBaseline.table,
             title: document.querySelector('.upload-title-input').value, filter: document.querySelector('.comparison-table-controls input[type=search]').value,
             requestCount: Number(document.querySelector('output').textContent.trim()) };
         })()`);
 
         assert.ok(state.firstPanel.includes(saved ? 'saved-panel' : 'upload-panel'), 'The chosen section appears first in DOM order');
+        assert.equal(state.uploadVisible, !saved, 'Upload controls are visible on the new comparison route only');
         assert.ok(state.sameUpload && state.sameSaved && state.sameTable, `Both panels and the table remain mounted at ${width}px`);
         assert.equal(state.title, 'Draft comparison');
         assert.equal(state.filter, 'Synthetic');
@@ -116,6 +117,46 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
         const readings = frames.map(frame => frame[key]);
         assert.ok(Math.max(...readings) - Math.min(...readings) <= 1, `Tab strip ${key} stays fixed at ${width}px`);
       }
+
+      await activate('/tools/compare/saved');
+      await assertSection(true);
+
+      const layout = await evaluate(`(() => {
+        const shell = document.querySelector('.comparison-table-shell');
+        shell.scrollIntoView({ block: 'start' });
+        const rect = shell.getBoundingClientRect();
+        return {
+          height: shell.clientHeight, contentHeight: shell.scrollHeight,
+          width: shell.clientWidth, contentWidth: shell.scrollWidth,
+          pageWidth: document.documentElement.scrollWidth,
+          pageTop: document.scrollingElement.scrollTop,
+          x: rect.left + 100, y: rect.top + 180,
+          exploreLink: !!document.querySelector('.explore-qs-link'),
+        };
+      })()`);
+
+      assert.equal(layout.exploreLink, false, 'The explore link is removed');
+      assert.ok(layout.height >= layout.contentHeight - 1, 'All rows are in the page flow');
+      assert.ok(layout.contentWidth > layout.width, 'Horizontal column overflow is available');
+      assert.ok(layout.pageWidth <= width + 1, 'The viewport does not overflow horizontally');
+
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: layout.x, y: layout.y, deltaX: 0, deltaY: 400 });
+      await waitFor(() => evaluate(`document.scrollingElement.scrollTop > ${layout.pageTop}`), 'vertical page movement over comparison rows');
+      assert.equal(await evaluate('document.querySelector(".comparison-table-shell").scrollTop'), 0);
+
+      if (touch) {
+        const pageTop = await evaluate('document.scrollingElement.scrollTop');
+
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: layout.x, y: 650 }] });
+        await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: layout.x, y: 420 }] });
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await waitFor(() => evaluate(`document.scrollingElement.scrollTop > ${pageTop}`), 'vertical touch scrolling over comparison rows');
+      }
+
+      await evaluate('document.querySelector(".comparison-table-shell").focus(); true');
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+      await waitFor(() => evaluate('document.querySelector(".comparison-table-shell").scrollLeft > 0'), 'horizontal keyboard scrolling');
 
       console.log(`${version} verified stable comparison tabs and retained workspace at ${width}px (${frames.length} rendered frames)`);
     }

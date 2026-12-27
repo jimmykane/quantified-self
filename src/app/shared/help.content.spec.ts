@@ -132,7 +132,7 @@ describe('help.content', () => {
     expect(content).toContain('**Open comparison tool**');
     expect(content).toContain('Your existing plan stays the same');
     expect(content).toContain('Opening a Saved comparisons link takes you back to that list after setup');
-    expect(content).toContain('**Explore more of QS**');
+    expect(content).not.toContain('**Explore more of QS**');
     expect(content).toContain('not required account setup');
     expect(content).toContain('optional and start unchecked');
     expect(content).toContain('does not start a payment, upload, or provider connection');

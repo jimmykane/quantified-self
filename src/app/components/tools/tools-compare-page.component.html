@@ -159,7 +159,7 @@
     }
 
     <ng-template #uploadPanelTemplate>
-    <section class="workspace-panel upload-panel" aria-labelledby="new-comparison-title">
+    <section class="workspace-panel upload-panel" [hidden]="showSavedComparisonsFirst()" aria-labelledby="new-comparison-title">
       <mat-card appearance="outlined" class="comparison-tool-card compact-upload-card">
         <mat-card-header class="compact-upload-header">
           <div mat-card-avatar class="tool-avatar">
@@ -264,7 +264,14 @@
 
     <ng-template #savedComparisonsPanelTemplate>
     <section class="workspace-panel saved-panel" aria-label="Saved benchmark comparisons">
-      @if (isSavedComparisonsLoading() && comparisonItems().length === 0) {
+      @if (showSavedComparisonsFirst() && needsAccountSetup()) {
+      <mat-card appearance="outlined" class="comparison-tool-card">
+        <mat-card-content>
+          <p>Finish account setup to access saved comparisons.</p>
+          <button mat-stroked-button type="button" (click)="completeAccountSetup()">Finish account setup</button>
+        </mat-card-content>
+      </mat-card>
+      } @else if (isSavedComparisonsLoading() && comparisonItems().length === 0) {
       <div class="loading-state">
         <mat-progress-spinner diameter="28" mode="indeterminate"></mat-progress-spinner>
         <span>Loading comparisons</span>
@@ -409,7 +416,7 @@
         </mat-card-content>
       </mat-card>
       } @else {
-      <div class="comparison-table-shell">
+      <div class="comparison-table-shell" tabindex="0" role="region" aria-label="Comparison table">
         @if (selectedComparisonCount() > 0) {
         <div class="comparison-selection-toolbar" aria-live="polite">
           <div class="comparison-selection-summary">
@@ -1061,11 +1068,6 @@
       <ng-container *ngTemplateOutlet="panel"></ng-container>
       }
     </mat-tab-nav-panel>
-    @if (comparisonItems().length > 0) {
-    <div class="explore-qs-link">
-      <button mat-button type="button" (click)="exploreQs()">Explore more of QS <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
-    </div>
-    }
   </section>
   }
 </main>
