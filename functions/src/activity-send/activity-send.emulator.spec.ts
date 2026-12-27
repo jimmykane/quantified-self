@@ -986,20 +986,20 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const selected = { corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: 'synthetic-digest',
       corosSourceFIT: { sport: 64, subSport: null }, destinationRestartProviderUserID: 'reviewed-account' };
 
-    await queue.ref.update({ ...selected, processed: true, resultStatus: 'skipped', sendConfirmedFailure: true,
+    await queue.ref.update({ ...selected, outboundFingerprintID: 'generic-fingerprint', processed: true, resultStatus: 'skipped', sendConfirmedFailure: true,
       destinationUploadID: 'rejected-generic', destinationProviderUserID: 'reviewed-account', providerOperationStartedAt: 1 });
     await projectSendDelivery(queue.ref);
     expect((await batchRef(uid, id).collection('rows').doc(eventId).get()).data()).toMatchObject({ status: 'needs_action', recovery: 'retry_send' });
     await runSendCommand(uid, { version: 1, action: 'retry', batchId: id, rowId: eventId });
     const restarted = (await queue.ref.get()).data()!;
     expect(restarted).toMatchObject({ processed: false, destinationUploadID: null, destinationProviderUserID: null,
-      destinationPinnedProviderUserID: 'reviewed-account', originalFile: { path, generation: '1' }, retryCount: 0 });
+      destinationPinnedProviderUserID: 'reviewed-account', originalFile: { path, generation: '1' }, retryCount: 0, outboundFingerprintID: null });
 
     for (const field of Object.keys(selected)) expect(restarted).not.toHaveProperty(field);
 
-    await queue.ref.update({ ...selected, processed: true, resultStatus: 'skipped', skippedReason: 'no_pro_access', retryCount: 2 });
+    await queue.ref.update({ ...selected, outboundFingerprintID: 'generic-fingerprint', processed: true, resultStatus: 'skipped', skippedReason: 'no_pro_access', retryCount: 2 });
     await runSendCommand(uid, { version: 1, action: 'retry', batchId: id, rowId: eventId });
-    expect((await queue.ref.get()).data()).toMatchObject({ ...selected, processed: false,
+    expect((await queue.ref.get()).data()).toMatchObject({ ...selected, processed: false, outboundFingerprintID: 'generic-fingerprint',
       destinationPinnedProviderUserID: 'reviewed-account', originalFile: { path, generation: '1' } });
     expect(state.files.has(path)).toBe(true);
   });

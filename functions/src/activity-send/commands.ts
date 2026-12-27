@@ -150,6 +150,8 @@ export async function runSendCommand(uid: string, request: ActivitySendCommand, 
           Object.assign(queueUpdate, {
             corosUploadVariant: FieldValue.delete(), corosOriginalFITSHA256: FieldValue.delete(),
             corosSourceFIT: FieldValue.delete(), destinationRestartProviderUserID: FieldValue.delete(),
+            // The previous exact marker may describe the Generic copy. Keep the stored echo fingerprint and refresh the queue marker.
+            outboundFingerprintID: null,
           });
         }
       }

@@ -71,7 +71,7 @@ import {
 import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME } from '../wahoo/constants';
 import { isWahooReconnectRequiredError } from '../wahoo/refresh-recovery';
 import { getWahooRateLimitCooldownSeconds, WAHOO_RATE_LIMIT_MAX_RESET_SECONDS } from '../wahoo/rate-limit';
-import { getCOROSActivityUploadStatus, uploadActivityFileToCOROS, type COROSActivityUploadCountOptions } from '../coros/activities';
+import { getCOROSActivityUploadStatus, uploadActivityFileToCOROS, type COROSActivityUploadCountOptions, type COROSActivityUploadOptions } from '../coros/activities';
 import { createCOROSGenericRetryFIT, logCOROSGenericActivityFallback, prepareCOROSActivityFITUpload, readCOROSActivityFITCategory } from '../coros/activity-fit';
 import { getActiveCOROSTokenSnapshot } from '../coros/account';
 import { hasProAccess } from '../utils';
@@ -671,11 +671,20 @@ async function uploadToDestination(
                 throw new Error('COROS activity upload is missing its source file.');
             }
             if (queueItem.corosUploadVariant === 'generic_v1') {
-                return uploadActivityFileToCOROS(queueItem.userID, fileBuffer, {
+                const assertCurrent = () => assertCOROSGenericSendCurrent(queueItem);
+
+                const options: COROSActivityUploadOptions = {
                     expectedProviderUserId: queueItem.destinationRestartProviderUserID,
-                    beforeProviderRequest: () => assertCOROSGenericSendCurrent(queueItem),
+                    beforeProviderRequest: assertCurrent,
                     reconcileUncertainPost: true,
-                });
+                };
+
+                if (isHistoricalCOROSFallbackDelivery(queueItem)) {
+                    // The adapter revalidates the token after the first callback. Recheck Send authority at dispatch.
+                    options.beforeProviderDispatch = assertCurrent;
+                }
+
+                return uploadActivityFileToCOROS(queueItem.userID, fileBuffer, options);
             }
             return (queueItem.destinationRestartProviderUserID || queueItem.destinationPinnedProviderUserID)
                 ? uploadActivityFileToCOROS(queueItem.userID, fileBuffer, {

@@ -2382,7 +2382,7 @@ describe('activity-sync/process-queue-item', () => {
     });
 
     it.each(['provider', 'saved manual FIT.gz'])('delivers Racket Sport after a confirmed rejection of a %s original', async source => {
-      const item = batchItem();
+      const item = batchItem({ outboundFingerprintID: null });
 
       if (source === 'saved manual FIT.gz') {
         item.sourceServiceName = 'manualUpload';
@@ -2399,6 +2399,7 @@ describe('activity-sync/process-queue-item', () => {
       expect(createCOROSGenericRetryFIT(racket)).toBeInstanceOf(Buffer);
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.ProviderStatusPending);
       expect(mockUploadActivityFileToCOROS).toHaveBeenLastCalledWith('user-1', racket, { expectedProviderUserId: account });
+      expect(mockRecordActivitySyncOutboundFingerprint).toHaveBeenLastCalledWith(expect.objectContaining({ fileBuffer: racket }));
       expect(item).toMatchObject({ corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest });
       mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.RetryIncremented);
@@ -2415,6 +2416,7 @@ describe('activity-sync/process-queue-item', () => {
       vi.mocked(item.ref!.get).mockImplementation(async () => ({ exists: true, data: () => ({ ...item }) }) as never);
       mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
         await options.beforeProviderRequest();
+        await options.beforeProviderDispatch();
 
         return { status: 'pending', uploadId: genericID, providerUserId: account };
       });
@@ -2500,8 +2502,10 @@ describe('activity-sync/process-queue-item', () => {
       vi.mocked(item.ref!.get).mockImplementation(async () => ({ exists: true, data: () => ({ ...item }) }) as never);
       const providerPost = vi.fn();
       mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
-        closeWindow(stopped);
         await options.beforeProviderRequest();
+        // Stop/expiry wins while the adapter rechecks the credential after its initial callback.
+        closeWindow(stopped);
+        await options.beforeProviderDispatch();
         providerPost();
       });
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.Processed);
@@ -2514,10 +2518,13 @@ describe('activity-sync/process-queue-item', () => {
     it('does not POST when another historical send replaces the Generic claim', async () => {
       const item = selectedGeneric();
       const providerPost = vi.fn();
+      // SAFETY: The worker reads only snapshot existence and data from this stub.
+      vi.mocked(item.ref!.get).mockImplementation(async () => ({ exists: true, data: () => ({ ...item }) }) as never);
       mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
+        await options.beforeProviderRequest();
         // SAFETY: The worker reads only snapshot existence and data from this stub.
         vi.mocked(item.ref!.get).mockResolvedValue({ exists: true, data: () => ({ ...item, sendBatchID: 'new-batch' }) } as never);
-        await options.beforeProviderRequest();
+        await options.beforeProviderDispatch();
         providerPost();
       });
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.AcknowledgedStale);
