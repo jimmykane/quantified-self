@@ -532,14 +532,14 @@ contracts, consent, queries and mutations are unchanged. No backend deployment o
 
 ## Workspace Shells
 
-Signed-in navigation uses eleven direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities, Compare & benchmark),
+Signed-in navigation uses twelve direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities, Compare & benchmark, Send activities),
 **Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
-Below these, **Tools** opens Send activities, and **Help & support** opens the Help, Release Notes,
+Below these, **Help & support** opens the Help, Release Notes,
 contact, bug-report, policies and GitHub actions. The installed version appears beside the app name in the drawer header.
 A compact account row opens Account & settings, Connectivity,
 Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
 Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
-after Home, with no Tools menu. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
+after Home. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
 The comparison page provides New comparison and Saved comparisons links to the existing routes, with the selected
 section first in the content. A route-specific reuse strategy keeps the same workspace, tab strip, loaded comparison data,
 filters, pagination, upload draft and panel views alive when switching between those URLs. The active section follows the
