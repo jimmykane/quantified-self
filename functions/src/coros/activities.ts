@@ -67,6 +67,8 @@ export interface COROSActivityUploadOptions {
   /** Keep a queued restart on the account that accepted the failed upload. */
   expectedProviderUserId?: string;
   beforeProviderRequest?: () => Promise<void>;
+  /** Final queue/Send authority check after the post-write account and deletion checks. */
+  beforeProviderDispatch?: () => Promise<void>;
   /** After the Generic POST starts, an unknown result cannot authorize another POST. */
   reconcileUncertainPost?: boolean;
 }
@@ -359,6 +361,9 @@ export async function uploadActivityFileToCOROS(
       providerUserId = selectedProviderUserId;
       const openId = getOpenId(token, selectedProviderUserId, 'activity_upload_init');
       const { body, contentType } = buildCOROSActivityMultipartBody(openId, fileBuffer);
+
+      if (options.beforeProviderDispatch) await options.beforeProviderDispatch();
+
       const rawResponse = await requestPromise.post({
         url: `${getCOROSBaseUrl()}/coros/file/upload`,
         headers: { token: token.accessToken, 'Content-Type': contentType },
