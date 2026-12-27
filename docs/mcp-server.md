@@ -1100,6 +1100,17 @@ explicit build generates three ignored files: the cache-busted `.codex-plugin/pl
 must come from `QS_CHATGPT_APP_ID` or the ignored `.local/quantified-self-plugin.json`; it is never committed, placed in
 the manifest template, or printed by the tooling. OAuth tokens and client secrets are not accepted or stored.
 
+For a public ChatGPT plugin submission, use [`mcp.submission.json`](../plugins/quantified-self/mcp.submission.json) as
+`mcp.json` at the root of the upload ZIP. It declares the hosted HTTPS server, CIMD authentication, and explicit OAuth
+scope requests. `baseScopes` requests `metrics:read` on every authorization because the submission portal may omit
+`scope` when no scopes are configured. `defaultScopes` lists the other supported permissions for initial consent.
+The consent screen still allows users to remove independent grants, including location and write permissions, before
+approving. Refreshing existing credentials cannot widen grants. Keep the two scope lists aligned with `MCP_OAUTH_SCOPES`;
+the OAuth service test checks the full set and verifies that the request remains pending until user approval.
+Use the public manifest, skills, icon and review metadata for the submission ZIP and omit the generated account-bound
+`.app.json`. If the public configuration changes, upload the revised ZIP to the existing draft and reconnect for tool
+discovery. The existing server authorization contract and repository-local plugin build remain unchanged.
+
 The bundled skills divide ownership deliberately:
 
 | Skill | Responsibility | Primary permission |
