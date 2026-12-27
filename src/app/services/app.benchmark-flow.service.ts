@@ -208,7 +208,7 @@ export class AppBenchmarkFlowService {
       if (!isCurrent()) return;
 
       if ((event.getActivities?.() ?? []).length < 2) throw new Error('Recordings are unavailable.');
-      this.dialog.open(BenchmarkAnalysisDialogComponent, { width: '1200px', maxWidth: '96vw', data: { event, user: config.user } });
+      this.dialog.open(BenchmarkAnalysisDialogComponent, { width: '1080px', maxWidth: '96vw', data: { event, user: config.user } });
     } catch { this.snackBar.open('Could not open AI benchmark analysis.', 'Close'); }
   }
 

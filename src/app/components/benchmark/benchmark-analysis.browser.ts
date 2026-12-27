@@ -72,22 +72,45 @@ let generated = 0;
 let saved: BenchmarkSavedAnalysis | null = null;
 const savedStatus$ = new BehaviorSubject(false);
 
+async function waitForFixture(stage: string): Promise<void> {
+  document.body.dataset['analysisStage'] = stage;
+
+  const failed = await new Promise<boolean>(resolve => {
+    document.addEventListener('benchmark-fixture-continue', event => resolve(event instanceof CustomEvent && event.detail === true), { once: true });
+  });
+
+  delete document.body.dataset['analysisStage'];
+
+  if (failed) throw new Error('Temporary comparison failure.');
+}
+
 const service = {
   ownerChanges: () => of(true), isOwner: () => true,
   observeSavedAnalysis: () => savedStatus$.asObservable(),
-  load: async () => ({ result: saved, stale: false, pending: false }),
+  load: async () => {
+    await waitForFixture('load');
+
+    return { result: saved, stale: false, pending: false };
+  },
   prepare: async (_user: User, input: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'evidence'>) => {
+    await waitForFixture('prepare');
     const selected = input.activityIds.map(id => recordings[Number(id.split('-')[1]) - 1]);
 
     return { request: { ...input, sourceRevision: 0, evidence: analyzeBenchmarkGroup(selected, input.reference, input.autoAlignTime) }, recordings: selected };
   },
-  recordings: async (_user: User, _eventId: string, ids: string[]) => ({
-    activities: event.getActivities().filter(activity => ids.includes(activity.getID())),
-    recordings: ids.map(id => recordings[Number(id.split('-')[1]) - 1]), sourceRevision: 0,
-  }),
+  recordings: async (_user: User, _eventId: string, ids: string[]) => {
+    await waitForFixture('chart');
+
+    return {
+      activities: event.getActivities().filter(activity => ids.includes(activity.getID())),
+      recordings: ids.map(id => recordings[Number(id.split('-')[1]) - 1]), sourceRevision: 0,
+    };
+  },
   generate: async (_user: User, request: BenchmarkAnalysisRequest) => {
     generated++;
     document.body.dataset['generations'] = String(generated);
+    document.body.dataset['benchmarkRequestId'] = request.requestId;
+    await waitForFixture('generate');
     const window = request.evidence.findings.find(item => item.type === 'GNSS separation' && item.fact === 'window');
     const ordered = window ? [window, ...request.evidence.findings.filter(item => item !== window)] : request.evidence.findings;
 

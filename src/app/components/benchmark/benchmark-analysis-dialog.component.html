@@ -1,191 +1,221 @@
-<div class="analysis-title">
-  <div>
-    <h2 mat-dialog-title>AI benchmark analysis <span class="benchmark-beta-label">Beta</span></h2>
-    <p class="subtitle">Compare the recordings of the same session.</p>
-  </div>
+<header class="analysis-title">
+  <h2 mat-dialog-title>AI benchmark analysis <span class="benchmark-beta-label">Beta</span></h2>
   <button mat-icon-button mat-dialog-close aria-label="Close AI benchmark analysis"><mat-icon>close</mat-icon></button>
-</div>
+</header>
 <mat-dialog-content class="analysis-content">
-  @if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading saved analysis" /> }
-  @if (result()) {
-    <div class="configuration-summary">
-      <span class="secondary">{{ selectedIds().length }} recordings selected @if (quota(); as balance) { · {{ balance.remainingCount }} credits remaining }</span>
-      <button mat-button [attr.aria-expanded]="configurationOpen()" (click)="toggleConfiguration()">{{ configurationOpen() ? 'Hide settings' : 'Analysis settings' }}<mat-icon iconPositionEnd>{{ configurationOpen() ? 'expand_less' : 'expand_more' }}</mat-icon></button>
-    </div>
-  }
-  @if (configurationOpen() || !result()) {
-  <div class="analysis-controls">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Recordings</mat-label>
-      <mat-select multiple [value]="selectedIds()" [disabled]="loading() || generating()" (selectionChange)="selectDevices($event.value)">
-        @for (device of choices; track device.id) {
-          <mat-option [value]="device.id" [disabled]="selectedIds().length >= 10 && !selectedIds().includes(device.id)">
-            <span class="device-dot" [style.background]="device.color"></span>{{ device.label }}
-          </mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Reference device</mat-label>
-      <mat-select [value]="referenceId() ?? ''" [disabled]="loading() || generating()" (selectionChange)="selectReference($event.value || null)">
-        <mat-option value="">No reference</mat-option>
-        @for (device of selectedChoices(); track device.id) { <mat-option [value]="device.id">{{ device.label }}</mat-option> }
-      </mat-select>
-    </mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Report language</mat-label>
-      <mat-select [value]="language()" [disabled]="loading() || generating()" (selectionChange)="selectLanguage($event.value)">
-        <mat-option value="en">English</mat-option><mat-option value="sl">Slovenščina</mat-option>
-      </mat-select>
-    </mat-form-field>
-    <mat-checkbox [checked]="autoAlignTime()" [disabled]="loading() || generating()" (change)="selectAlignment($event.checked)">Auto-align time</mat-checkbox>
-  </div>
-  <div class="generation-line">
-    <div>
-      <strong>{{ selectedIds().length }} recordings</strong>
-      @if (quota(); as balance) { <span class="secondary"> · {{ balance.remainingCount }} Assistant credits remaining</span> }
-      <p class="secondary">Gemini receives compact comparison measurements and relative intervals without raw files or GPS coordinates.</p>
-    </div>
-    <button mat-flat-button class="qs-mat-primary" [disabled]="!canGenerate()" (click)="generate()">
-      <span class="generate-button-content">
-        @if (generating()) { <mat-spinner diameter="20" /> } @else { <mat-icon>auto_awesome</mat-icon> }
-        <span>{{ generating() ? 'Analysing…' : (result() ? 'Regenerate · 1 credit' : 'Generate AI analysis · 1 credit') }}</span>
-      </span>
-    </button>
-  </div>
-  }
-  @if (error()) {
-    <div class="notice" role="alert"><mat-icon>info</mat-icon><span>{{ error() }}</span>
-      @if (canRetry) { <button mat-button [disabled]="generating()" (click)="generate(true)">Check same request</button> }
-      @else { <button mat-button [disabled]="loading()" (click)="load()">Retry loading</button> }
-    </div>
-  }
-  @if (pendingSource()) { <p class="notice" role="status">The recordings are being reprocessed. <button mat-button [disabled]="loading()" (click)="load()">Reload</button></p> }
-  @if (result(); as analysis) {
-    @if (stale()) { <p class="notice" role="status">Historical analysis. The recordings changed; linked charts require regeneration.</p> }
-    <div class="device-legend">
-      @for (device of resultDevices(); track device.id) {
-        <span><span class="device-dot" [style.background]="device.color"></span>{{ device.label }}</span>
-      }
-    </div>
-    <mat-tab-group [selectedIndex]="tab()" (selectedIndexChange)="selectTab($event)" dynamicHeight>
-      <mat-tab label="Overview">
-        <div class="tab-content">
-          <div class="summary-block">
-            <span class="secondary">Overall interpretation</span><p class="summary-text">{{ overall() }}</p>
-            <p class="secondary">{{ analysis.evidence.expectedSamples.toLocaleString() }} common clock samples · {{ findings().length }} findings · {{ metrics().length }} metrics</p>
-          </div>
-          <h3>Key findings</h3>
-          <div class="overview-findings">
-            @for (item of findings().slice(0, 5); track item.finding.id) {
-              <button mat-stroked-button class="finding-link" (click)="selectFinding(item, true)">
-                <span class="finding-link-content"><span><strong>{{ item.title }}</strong><span class="secondary">{{ item.interpretation }}</span></span><mat-icon>chevron_right</mat-icon></span>
-              </button>
-            }
-          </div>
-        </div>
-      </mat-tab>
-      <mat-tab label="Findings ({{ findings().length }})">
-        <div class="tab-content findings-layout">
-          <div class="findings-library">
-            <div class="filters">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Metric</mat-label>
-                <mat-select [value]="metricFilter()" (selectionChange)="filterMetric($event.value)">
-                  <mat-option value="all">All metrics</mat-option>
-                  @for (metric of metrics(); track metric.type) { <mat-option [value]="metric.type">{{ metric.type }}</mat-option> }
-                </mat-select>
-              </mat-form-field>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Finding type</mat-label>
-                <mat-select [value]="kindFilter()" (selectionChange)="filterKind($event.value)">
-                  <mat-option value="all">All findings</mat-option><mat-option value="agreement">Agreement</mat-option>
-                  <mat-option value="difference">Differences</mat-option><mat-option value="quality">Data quality</mat-option>
-                </mat-select>
-              </mat-form-field>
-            </div>
-            <p class="secondary">{{ filteredFindings().length }} findings</p>
-            @for (item of filteredFindings(); track item.finding.id) {
-              <button mat-button class="finding-row" [class.active]="active()?.finding?.id === item.finding.id" [attr.aria-current]="active()?.finding?.id === item.finding.id ? 'true' : null" (click)="selectFinding(item)">
-                <span class="finding-link-content"><span><strong>{{ item.title }}</strong><span class="secondary">{{ item.finding.kind === 'quality' ? 'Data quality' : item.finding.kind }}</span></span><mat-icon>chevron_right</mat-icon></span>
-              </button>
-            } @empty { <p class="secondary">No findings match these filters.</p> }
-          </div>
-          @if (active(); as item) {
-            <section class="finding-detail">
-              <h3>{{ item.title }}</h3>
-              @if (activeInterval()) { <p class="secondary">{{ activeInterval() }}</p> }
-              <div class="evidence-block"><h4>Measured evidence</h4><p>{{ item.detail }}</p></div>
-              <h4>AI interpretation</h4><p>{{ item.interpretation }}</p>
-              @if (related().length) {
-                <h4>Related evidence</h4>
-                <div class="related-grid">
-                  @for (relatedItem of related(); track relatedItem.finding.id) {
-                    <button mat-stroked-button class="finding-link" (click)="selectFinding(relatedItem, true)">
-                      <span class="finding-link-content"><span><strong>{{ relatedItem.title }}</strong><span class="secondary related-detail">{{ relatedItem.detail }}</span></span><mat-icon>chevron_right</mat-icon></span>
-                    </button>
-                  }
-                </div>
-              }
-              <ng-container [ngTemplateOutlet]="evidenceChart" />
-            </section>
+  @if (loading()) {
+    <ng-container [ngTemplateOutlet]="busyStatus" [ngTemplateOutletContext]="{ $implicit: 'Loading saved analysis…' }" />
+  } @else if (loadError()) {
+    <app-detail-load-status heading="Analysis unavailable" message="Could not load the saved analysis." [failed]="true" [compact]="true" (retry)="load()" />
+  } @else {
+    @if (result()) {
+      <div class="configuration-summary">
+        <div class="device-legend">
+          @for (device of resultDevices(); track device.id) {
+            <span><span class="device-dot" [style.background]="device.color"></span>{{ device.label }}</span>
           }
         </div>
-      </mat-tab>
-      <mat-tab label="Metrics">
-        <div class="tab-content">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Metric</mat-label>
-            <mat-select [value]="metric()?.type" (selectionChange)="selectMetric($event.value)">
-              @for (item of metrics(); track item.type) { <mat-option [value]="item.type">{{ item.type }}</mat-option> }
+        <button mat-button [attr.aria-expanded]="configurationOpen()" (click)="toggleConfiguration()">
+          <mat-icon>{{ configurationOpen() ? 'expand_less' : 'settings' }}</mat-icon>{{ configurationOpen() ? 'Hide settings' : 'Analysis settings' }}
+        </button>
+      </div>
+    }
+    @if (configurationOpen() || !result()) {
+      <app-compact-row [title]="result() ? 'Comparison settings' : 'New analysis'" icon="tune" iconTone="neutral" layout="stacked" density="compact">
+        @if (!result()) {
+          <p class="secondary">Compare two to ten recordings. Results are saved privately with this comparison.</p>
+        }
+        <div class="analysis-controls">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Recordings</mat-label>
+            <mat-select multiple [value]="selectedIds()" [disabled]="generating()" (selectionChange)="selectDevices($event.value)">
+              <mat-select-trigger>{{ selectedIds().length }} recordings selected</mat-select-trigger>
+              @for (device of choices; track device.id) {
+                <mat-option [value]="device.id" [disabled]="selectedIds().length >= 10 && !selectedIds().includes(device.id)">
+                  <span class="device-dot" [style.background]="device.color"></span>{{ device.label }}
+                </mat-option>
+              }
             </mat-select>
           </mat-form-field>
-          @if (metric(); as selectedMetric) {
-            <h3>{{ selectedMetric.type }}</h3><p>{{ metricInterpretation() }}</p>
-            @if (missingReference()) { <p class="notice">The selected reference has no valid paired samples for this metric. @if (selectedMetric.pairs.length) { Available peer comparisons are shown below. } @else { No pairwise measurement is available. }</p> }
-            <div class="metric-grid">
-              @for (row of metricRows(); track row.id) {
-                <div class="metric-device"><span><span class="device-dot" [style.background]="row.color"></span>{{ row.label }}</span>
-                  <strong class="metric-value">{{ row.value }}</strong><span class="secondary">Valid coverage {{ row.coverage }}</span></div>
-              }
-            </div>
-            @if (selectedMetric.pairs.length) {
-              <h4>{{ selectedMetric.type === 'GNSS separation' ? 'Mean separation' : 'Pairwise mean absolute difference' }}</h4>
-              <div class="matrix-scroll"><table class="matrix"><thead><tr><th scope="col">Device</th>
-                @for (device of resultDevices(); track device.id) { <th scope="col">{{ device.label }}</th> }
-              </tr></thead><tbody>
-                @for (row of matrix(); track $index) { <tr><th scope="row">{{ row.label }}</th>@for (cell of row.cells; track $index) { <td>{{ cell }}</td> }</tr> }
-              </tbody></table></div>
-            }
-            <ng-container [ngTemplateOutlet]="evidenceChart" />
-            <h4>Findings for {{ selectedMetric.type }}</h4>
-            @for (item of metricFindings(); track item.finding.id) {
-              <button mat-button class="finding-row" (click)="selectFinding(item, true)"><span class="finding-link-content"><span><strong>{{ item.title }}</strong><span class="secondary">{{ item.interpretation }}</span></span><mat-icon>chevron_right</mat-icon></span></button>
-            }
+          <app-compact-select label="Reference device" [value]="referenceId()" [options]="referenceOptions()" [disabled]="generating()" (selectionChange)="selectReference($event)" />
+          <app-compact-select label="Report language" [value]="language()" [options]="languageOptions" [disabled]="generating()" (selectionChange)="selectLanguage($event)" />
+          <mat-checkbox [checked]="autoAlignTime()" [disabled]="generating()" (change)="selectAlignment($event.checked)">Auto-align time</mat-checkbox>
+        </div>
+        @if (selectedIds().length < 2) { <p class="secondary" role="status">Choose at least two recordings.</p> }
+        <div class="device-legend selected-recordings">
+          @for (device of selectedChoices(); track device.id) {
+            <span><span class="device-dot" [style.background]="device.color"></span>{{ device.label }}</span>
           }
         </div>
-      </mat-tab>
-      <mat-tab label="Report">
-        <div class="tab-content report-content">
-          <div class="report-heading"><h3>Comparison report</h3><button mat-stroked-button (click)="copyReport()"><mat-icon>content_copy</mat-icon>{{ copied() ? 'Copied' : 'Copy report' }}</button></div>
-          <p>{{ overall() }}</p>
-          @for (section of reportSections(); track section.type) {
-            <section class="report-section"><h4>{{ section.type }}</h4><p>{{ section.interpretation }}</p>
-              @for (item of section.findings; track item.finding.id) { <button mat-button class="report-evidence" (click)="selectFinding(item, true)"><mat-icon>link</mat-icon>{{ item.title }}</button> }
+        <div class="generation-line">
+          <div>
+            @if (quota(); as balance) { <strong>{{ balance.remainingCount }} Assistant credits remaining</strong> }
+            @else { <span class="secondary">Credit balance unavailable. <button mat-button [disabled]="generating()" (click)="load()">Reload</button></span> }
+            <p class="secondary">Gemini receives comparison measurements and relative intervals without raw files or GPS coordinates.</p>
+          </div>
+          <button mat-flat-button class="qs-mat-primary" [disabled]="!canGenerate()" (click)="generate()">
+            <mat-icon>auto_awesome</mat-icon>{{ result() ? 'Regenerate · 1 credit' : 'Generate AI analysis · 1 credit' }}
+          </button>
+        </div>
+      </app-compact-row>
+    }
+    @if (generating()) {
+      <ng-container [ngTemplateOutlet]="busyStatus" [ngTemplateOutletContext]="{ $implicit: generationMessage() }" />
+    }
+    @if (error()) {
+      <div class="inline-status qs-overlay-section" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ error() }}</span>
+        @if (canRetry) { <button mat-button [disabled]="generating()" (click)="generate(true)">Check same request</button> }
+        @else { <button mat-button [disabled]="!canGenerate()" (click)="generate()">Try again</button> }
+      </div>
+    }
+    @if (pendingSource()) {
+      <div class="inline-status qs-overlay-section" role="status"><mat-icon aria-hidden="true">sync</mat-icon><span>The recordings are being reprocessed.</span><button mat-button [disabled]="generating()" (click)="load()">Reload</button></div>
+    }
+    @if (result(); as analysis) {
+      @if (stale()) { <div class="inline-status qs-overlay-section" role="status"><mat-icon aria-hidden="true">history</mat-icon><span>Historical analysis. The recordings changed; linked charts require regeneration.</span></div> }
+      <mat-tab-group [selectedIndex]="tab()" (selectedIndexChange)="selectTab($event)" dynamicHeight>
+        <mat-tab label="Overview">
+          <div class="tab-content">
+            <app-compact-row title="Overall interpretation" icon="auto_awesome" layout="stacked" density="compact">
+              <p class="body-text">{{ overall() }}</p>
+              <p class="secondary">{{ analysis.evidence.expectedSamples.toLocaleString() }} common clock samples · {{ findings().length }} findings · {{ metrics().length }} metrics</p>
+            </app-compact-row>
+            <app-compact-row title="Key findings" icon="format_list_bulleted" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
+              <div class="finding-list">
+                @for (item of findings().slice(0, 5); track item.finding.id) {
+                  <ng-container [ngTemplateOutlet]="findingLink" [ngTemplateOutletContext]="{ item, description: item.interpretation }" />
+                } @empty { <p class="secondary">No findings are available.</p> }
+              </div>
+              @if (findings().length > 5) { <button mat-button class="all-findings" (click)="selectTab(1)">View all {{ findings().length }} findings<mat-icon iconPositionEnd>arrow_forward</mat-icon></button> }
+            </app-compact-row>
+          </div>
+        </mat-tab>
+        <mat-tab label="Findings">
+          <div class="tab-content findings-layout">
+            <section class="findings-library" aria-label="Filter and select findings">
+              <div class="filters">
+                <app-compact-select label="Metric" [value]="metricFilter()" [options]="metricFilterOptions()" (selectionChange)="filterMetric($event)" />
+                <app-compact-select label="Finding type" [value]="kindFilter()" [options]="findingKinds" (selectionChange)="filterKind($event)" />
+              </div>
+              <p class="secondary findings-count">{{ filteredFindings().length }} findings</p>
+              <div class="finding-list library-scroll">
+                @for (item of filteredFindings(); track item.finding.id) {
+                  <button mat-button class="finding-row" [class.active]="active()?.finding?.id === item.finding.id" [attr.aria-current]="active()?.finding?.id === item.finding.id ? 'true' : null" (click)="selectFinding(item)">
+                    <span class="finding-link-content"><ng-container [ngTemplateOutlet]="findingIcon" [ngTemplateOutletContext]="{ $implicit: item.finding.kind }" />
+                      <span class="finding-text"><strong>{{ item.title }}</strong><span class="secondary">{{ item.finding.kind === 'quality' ? 'Data quality' : (item.finding.kind | titlecase) }}</span></span><mat-icon aria-hidden="true">chevron_right</mat-icon></span>
+                  </button>
+                } @empty { <p class="secondary">No findings match these filters.</p> }
+              </div>
             </section>
-          }
-          <h4>Measurement context</h4><p class="secondary">{{ measurementContext() }}</p><p class="secondary">Whole-recording distances and available saved R-R RMSSD use saved statistics. Other values describe the overlapping recording interval. Missing samples and undefined correlations remain unavailable. Device agreement establishes relative consistency; accuracy requires an independent reference.</p>
-        </div>
-      </mat-tab>
-    </mat-tab-group>
-  } @else if (!loading()) {
-    <div class="empty-state"><mat-icon>analytics</mat-icon><h3>Analyse your comparison</h3><p>Select two to ten recordings to generate findings and metric analysis. The report is saved privately with this comparison.</p></div>
+            @if (active(); as item) {
+              <section class="finding-detail" aria-label="Selected finding">
+                <h3>{{ item.title }}</h3>
+                @if (activeInterval()) { <p class="secondary">{{ activeInterval() }}</p> }
+                <app-compact-row title="Measured evidence" icon="query_stats" iconTone="neutral" layout="stacked" density="compact">
+                  <p class="body-text">{{ item.detail }}</p>
+                </app-compact-row>
+                <app-compact-row title="AI interpretation" icon="auto_awesome" layout="stacked" density="compact">
+                  <p class="body-text">{{ item.interpretation }}</p>
+                </app-compact-row>
+                <ng-container [ngTemplateOutlet]="evidenceChart" />
+                @if (related().length) {
+                  <app-compact-row title="Related evidence" icon="link" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
+                    <div class="finding-list related-grid">
+                      @for (relatedItem of related(); track relatedItem.finding.id) {
+                        <ng-container [ngTemplateOutlet]="findingLink" [ngTemplateOutletContext]="{ item: relatedItem, description: relatedItem.detail }" />
+                      }
+                    </div>
+                  </app-compact-row>
+                }
+              </section>
+            }
+          </div>
+        </mat-tab>
+        <mat-tab label="Metrics">
+          <div class="tab-content">
+            @if (metric(); as selectedMetric) {
+              <app-compact-select label="Metric" [value]="selectedMetric.type" [options]="metricOptions()" (selectionChange)="selectMetric($event)" />
+              <app-compact-row [title]="selectedMetric.type" icon="auto_awesome" layout="stacked" density="compact">
+                <p class="body-text">{{ metricInterpretation() }}</p>
+                @if (missingReference()) { <p class="inline-status qs-overlay-section">The selected reference has no valid paired samples for this metric. @if (selectedMetric.pairs.length) { Available peer comparisons are shown below. } @else { No pairwise measurement is available. }</p> }
+                <table class="device-table">
+                  <thead><tr><th scope="col">Device</th><th scope="col">Value</th><th scope="col">Coverage</th></tr></thead>
+                  <tbody>
+                    @for (row of metricRows(); track row.id) {
+                      <tr><th scope="row"><span class="device-dot" [style.background]="row.color"></span>{{ row.label }}</th><td>{{ row.value }}</td><td>{{ row.coverage }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </app-compact-row>
+              @if (selectedMetric.pairs.length) {
+                <app-compact-row [title]="selectedMetric.type === 'GNSS separation' ? 'Mean separation' : 'Pairwise mean absolute difference'" icon="grid_on" iconTone="neutral" layout="stacked" density="compact">
+                  <div class="matrix-scroll"><table class="matrix"><thead><tr><th scope="col">Device</th>
+                    @for (device of resultDevices(); track device.id) { <th scope="col">{{ device.label }}</th> }
+                  </tr></thead><tbody>
+                    @for (row of matrix(); track $index) { <tr><th scope="row">{{ row.label }}</th>@for (cell of row.cells; track $index) { <td>{{ cell }}</td> }</tr> }
+                  </tbody></table></div>
+                </app-compact-row>
+              }
+              <ng-container [ngTemplateOutlet]="evidenceChart" />
+              <app-compact-row [title]="'Findings for ' + selectedMetric.type" icon="format_list_bulleted" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
+                <div class="finding-list">
+                  @for (item of metricFindings(); track item.finding.id) {
+                    <ng-container [ngTemplateOutlet]="findingLink" [ngTemplateOutletContext]="{ item, description: item.interpretation }" />
+                  } @empty { <p class="secondary">No findings for this metric.</p> }
+                </div>
+              </app-compact-row>
+            } @else { <p class="secondary">No comparable metrics are available.</p> }
+          </div>
+        </mat-tab>
+        <mat-tab label="Report">
+          <div class="tab-content">
+            <app-compact-row title="Comparison report" layout="stacked" density="compact" [mobileActionFullWidth]="true">
+              <button compactRowAction mat-button (click)="copyReport()"><mat-icon>content_copy</mat-icon>{{ copied() ? 'Copied' : 'Copy report' }}</button>
+              <p class="body-text">{{ overall() }}</p>
+            </app-compact-row>
+            @for (section of reportSections(); track section.type) {
+              <app-compact-row [title]="section.type" layout="stacked" density="compact">
+                <p class="body-text">{{ section.interpretation }}</p>
+                <div class="finding-list">
+                  @for (item of section.findings; track item.finding.id) {
+                    <ng-container [ngTemplateOutlet]="findingLink" [ngTemplateOutletContext]="{ item }" />
+                  }
+                </div>
+              </app-compact-row>
+            }
+            <app-compact-row title="Measurement context" icon="info" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
+              <p class="secondary">{{ measurementContext() }}</p><p class="secondary">Whole-recording distances and available saved R-R RMSSD use saved statistics. Other values describe the overlapping recording interval. Missing samples and undefined correlations remain unavailable. Device agreement establishes relative consistency; accuracy requires an independent reference.</p>
+            </app-compact-row>
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+    }
   }
 </mat-dialog-content>
+<ng-template #busyStatus let-message>
+  <div class="busy-status" role="status"><mat-spinner diameter="24" aria-hidden="true" /><span>{{ message }}</span></div>
+</ng-template>
+<ng-template #findingIcon let-kind>
+  <mat-icon class="finding-icon" aria-hidden="true">{{ kind === 'agreement' ? 'check_circle' : (kind === 'quality' ? 'info' : 'compare_arrows') }}</mat-icon>
+</ng-template>
+<ng-template #findingLink let-item="item" let-description="description">
+  <button mat-button class="finding-row" (click)="selectFinding(item, true)">
+    <span class="finding-link-content"><ng-container [ngTemplateOutlet]="findingIcon" [ngTemplateOutletContext]="{ $implicit: item.finding.kind }" />
+      <span class="finding-text"><strong>{{ item.title }}</strong>@if (description) { <span class="secondary">{{ description }}</span> }</span><mat-icon aria-hidden="true">chevron_right</mat-icon></span>
+  </button>
+</ng-template>
 <ng-template #evidenceChart>
   @if (!stale()) {
-    <div class="chart-heading"><h4>Synchronized evidence</h4>@if (focus()) { <button mat-button (click)="resetFocus()">Show whole session</button> }</div>
-    @if (loadingChart()) { <mat-progress-bar mode="indeterminate" aria-label="Loading chart" /> }
-    @else if (chartError()) { <p class="secondary">Chart data is unavailable. <button mat-button (click)="ensureChart()">Retry</button></p> }
-    @else if (chart(); as panel) {
-      <app-event-card-chart-panel [panel]="panel" [xAxisType]="durationAxis" [darkTheme]="darkTheme()" [xDomain]="chartDomain()" [cursorBehaviour]="cursor" [colorAltitudeByGrade]="false" [showLaps]="false" [showSwimLengths]="false" [showActivityNamesInTooltip]="true" [userUnitSettings]="units" />
-    } @else { <p class="secondary">No chart samples for this measurement.</p> }
+    <app-compact-row title="Synchronized evidence" layout="stacked" density="compact" [mobileActionFullWidth]="true">
+      @if (focus()) { <button compactRowAction mat-button (click)="resetFocus()">Show whole session</button> }
+      @if (loadingChart()) {
+        <ng-container [ngTemplateOutlet]="busyStatus" [ngTemplateOutletContext]="{ $implicit: 'Loading synchronized recordings…' }" />
+      } @else if (chartError()) {
+        <app-detail-load-status heading="Chart unavailable" message="The recording samples could not be loaded." [failed]="true" [compact]="true" (retry)="ensureChart()" />
+      } @else if (chart(); as panel) {
+        <app-event-card-chart-panel [panel]="panel" [xAxisType]="durationAxis" [darkTheme]="darkTheme()" [xDomain]="chartDomain()" [cursorBehaviour]="cursor" [colorAltitudeByGrade]="false" [showLaps]="false" [showSwimLengths]="false" [showActivityNamesInTooltip]="true" [userUnitSettings]="units" />
+      } @else { <p class="secondary">No chart samples for this measurement.</p> }
+    </app-compact-row>
   }
 </ng-template>

@@ -11,6 +11,9 @@ import type { BenchmarkRecording } from '@shared/benchmark-group-evidence';
 import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 import { MaterialModule } from '../../modules/material.module';
 import { SharedModule } from '../../modules/shared.module';
+import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
+import { CompactSelectComponent, type CompactSelectOption } from '../shared/compact-select/compact-select.component';
+import { DetailLoadStatusComponent } from '../loading/detail-load-status.component';
 import { BenchmarkAnalysisService } from '../../services/benchmark-analysis.service';
 import { AssistantQuotaService } from '../../services/assistant-quota.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
@@ -24,7 +27,7 @@ export interface BenchmarkAnalysisDialogData { event: AppEventInterface; user: U
 
 @Component({
   selector: 'app-benchmark-analysis-dialog', standalone: true,
-  imports: [CommonModule, MaterialModule, SharedModule],
+  imports: [CommonModule, MaterialModule, SharedModule, CompactRowComponent, CompactSelectComponent, DetailLoadStatusComponent],
   templateUrl: './benchmark-analysis-dialog.component.html', styleUrls: ['./benchmark-analysis-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -55,7 +58,18 @@ export class BenchmarkAnalysisDialogComponent {
   readonly autoAlignTime = signal(true);
   readonly quota = signal<AssistantQuotaStatus | null>(null);
   readonly loading = signal(true);
-  readonly generating = signal(false);
+  readonly generationPhase = signal<'preparing' | 'generating' | 'checking' | 'refreshing' | null>(null);
+  readonly generating = computed(() => this.generationPhase() !== null);
+  readonly generationMessage = computed(() => {
+    switch (this.generationPhase()) {
+      case 'preparing': return 'Preparing comparison measurements…';
+      case 'generating': return 'Generating AI analysis…';
+      case 'checking': return 'Checking previous request…';
+      case 'refreshing': return 'Refreshing credit balance…';
+      default: return '';
+    }
+  });
+  readonly loadError = signal(false);
   readonly loadingChart = signal(false);
   readonly chartError = signal(false);
   readonly error = signal('');
@@ -75,7 +89,18 @@ export class BenchmarkAnalysisDialogComponent {
   readonly durationAxis = XAxisTypes.Duration;
   readonly cursor = ChartCursorBehaviours.ZoomX;
   readonly selectedChoices = computed(() => this.choices.filter(choice => this.selectedIds().includes(choice.id)));
-  readonly canGenerate = computed(() => !this.loading() && !this.generating() && !this.pendingSource()
+  readonly referenceOptions = computed<CompactSelectOption[]>(() => [
+    { value: null, label: 'No reference' },
+    ...this.selectedChoices().map(choice => ({ value: choice.id, label: choice.label })),
+  ]);
+  readonly languageOptions: readonly CompactSelectOption<'en' | 'sl'>[] = [
+    { value: 'en', label: 'English' }, { value: 'sl', label: 'Slovenščina' },
+  ];
+  readonly findingKinds: readonly CompactSelectOption<BenchmarkFindingKind | 'all'>[] = [
+    { value: 'all', label: 'All findings' }, { value: 'agreement', label: 'Agreement' },
+    { value: 'difference', label: 'Differences' }, { value: 'quality', label: 'Data quality' },
+  ];
+  readonly canGenerate = computed(() => !this.loadError() && !this.loading() && !this.generating() && !this.pendingSource()
     && this.selectedIds().length >= 2 && this.selectedIds().length <= 10 && (this.quota()?.remainingCount ?? 0) > 0);
   readonly resultDevices = computed(() => (this.result()?.activityIds ?? []).map((id, i) => this.choices.find(choice => choice.id === id)
     ?? { id, label: `Recording ${i + 1}`, color: 'var(--mat-sys-outline)' }));
@@ -89,6 +114,8 @@ export class BenchmarkAnalysisDialogComponent {
   readonly active = computed(() => this.findings().find(item => item.finding.id === this.activeId()) ?? this.filteredFindings()[0] ?? null);
   readonly related = computed(() => this.active() ? relatedBenchmarkFindings(this.active()!.finding, this.findings()) : []);
   readonly metrics = computed(() => this.result()?.evidence.metrics ?? []);
+  readonly metricOptions = computed(() => this.metrics().map(item => ({ value: item.type, label: item.type })));
+  readonly metricFilterOptions = computed(() => [{ value: 'all', label: 'All metrics' }, ...this.metricOptions()]);
   readonly metric = computed(() => this.metrics().find(item => item.type === this.metricType()) ?? this.metrics()[0] ?? null);
   readonly missingReference = computed(() => {
     const metric = this.metric(), reference = this.result()?.reference;
@@ -154,7 +181,7 @@ export class BenchmarkAnalysisDialogComponent {
   private get current(): boolean { return !this.destroyRef.destroyed && this.service.isOwner(this.data.user.uid); }
 
   async load(): Promise<void> {
-    this.loading.set(true); this.error.set('');
+    this.loading.set(true); this.loadError.set(false); this.error.set('');
 
     try {
       const [saved, quota] = await Promise.all([this.service.load(this.data.user, this.eventId), this.quotaService.loadQuotaStatus()]);
@@ -164,6 +191,7 @@ export class BenchmarkAnalysisDialogComponent {
 
       if (saved.result) {
         this.setResult(saved.result);
+        this.tab.set(0);
 
         if (saved.result.activityIds.every(id => this.choices.some(choice => choice.id === id))) {
           this.selectedIds.set(saved.result.activityIds);
@@ -171,15 +199,17 @@ export class BenchmarkAnalysisDialogComponent {
           this.language.set(saved.result.language); this.autoAlignTime.set(saved.result.autoAlignTime);
         } else this.stale.set(true);
       }
-    } catch { if (this.current) this.error.set('Could not load the saved analysis. Retry.'); }
+    } catch { if (this.current) this.loadError.set(true); }
     finally { if (this.current) this.loading.set(false); }
   }
 
   private setResult(result: BenchmarkSavedAnalysis): void {
     this.chartRecordings.set(null);
+    this.loadingChart.set(false);
     this.configurationOpen.set(false);
     this.result.set(result); this.activeId.set(result.interpretation.findings[0]?.id ?? result.evidence.findings[0]?.id ?? null);
     this.metricType.set(result.evidence.metrics[0]?.type ?? null); this.focus.set(null); this.chartError.set(false);
+    this.kindFilter.set('all'); this.metricFilter.set('all');
   }
 
   selectDevices(ids: string[]): void {
@@ -195,7 +225,7 @@ export class BenchmarkAnalysisDialogComponent {
 
   async generate(retry = false): Promise<void> {
     if (this.generating() || (!retry && !this.canGenerate()) || (retry && !this.request)) return;
-    this.generating.set(true); this.error.set(''); this.haptics.selection();
+    this.generationPhase.set(retry ? 'checking' : 'preparing'); this.error.set(''); this.haptics.selection();
 
     try {
       if (!retry || !this.request) {
@@ -211,6 +241,7 @@ export class BenchmarkAnalysisDialogComponent {
         this.request = prepared.request; this.preparedRecordings = prepared.recordings;
       }
 
+      if (!retry) this.generationPhase.set('generating');
       const result = await this.service.generate(this.data.user, this.request);
 
       if (!this.current) return;
@@ -223,10 +254,13 @@ export class BenchmarkAnalysisDialogComponent {
       }
     } finally {
       if (this.current) {
-        this.generating.set(false);
+        this.generationPhase.set('refreshing');
         const quota = await this.quotaService.loadQuotaStatus();
 
-        if (this.current) this.quota.set(quota);
+        if (this.current) {
+          this.quota.set(quota);
+          this.generationPhase.set(null);
+        }
       }
     }
   }
@@ -243,8 +277,8 @@ export class BenchmarkAnalysisDialogComponent {
       const data = await this.service.recordings(this.data.user, this.eventId, result.activityIds, result.sourceRevision);
 
       if (this.current && result === this.result()) this.chartRecordings.set(data.recordings);
-    } catch { if (this.current) this.chartError.set(true); }
-    finally { if (this.current) this.loadingChart.set(false); }
+    } catch { if (this.current && result === this.result()) this.chartError.set(true); }
+    finally { if (this.current && result === this.result()) this.loadingChart.set(false); }
   }
 
   selectTab(value: number): void {

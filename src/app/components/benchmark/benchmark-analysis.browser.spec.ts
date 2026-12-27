@@ -48,6 +48,18 @@ it('opens and revisits a four-device analysis from event details and navigates t
       await writeFile(join(directory, name + '.png'), Buffer.from(image.data, 'base64'));
     }
 
+    async function finishStage(stage: string, message: string, evidence?: string, fail = false) {
+      await waitFor(async () => {
+        const state = await evaluate(`({ text: document.querySelector('.busy-status')?.textContent?.trim(), stage: document.body.dataset.analysisStage })`);
+
+        return state.text === message && state.stage === stage;
+      }, message);
+      await expectCompactLayout();
+
+      if (evidence) await screenshot(evidence);
+      await evaluate(fail ? `document.dispatchEvent(new CustomEvent('benchmark-fixture-continue', { detail: true }))` : `document.dispatchEvent(new CustomEvent('benchmark-fixture-continue', { detail: false }))`);
+    }
+
     async function expectBetaLabels() {
       await waitFor(() => evaluate(`(() => {
         const badges = [...document.querySelectorAll('.benchmark-beta-label')].filter(badge => badge.getBoundingClientRect().width > 0);
@@ -86,6 +98,7 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-bottom-sheet button[aria-label="AI analysis (Beta)"]')`), 'saved benchmark shortcut');
     await screenshot('03a-pair-report-phone');
     await click('auto_awesome', 'app-benchmark-bottom-sheet button[aria-label="AI analysis (Beta)"]');
+    await finishStage('load', 'Loading saved analysis…', '03b-loading-phone');
     await waitFor(() => evaluate(`document.body.innerText.includes('4 recordings')`), 'AI configuration from report');
     await expectCompactLayout();
     await click('close', 'button[aria-label="Close AI benchmark analysis"]');
@@ -94,6 +107,11 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await waitFor(() => evaluate(`!document.querySelector('mat-snack-bar-container')`), 'benchmark confirmation dismissed');
     await screenshot('04-event-details-phone');
     await click('AI analysis', '.event-ai-analysis-mobile button');
+    await finishStage('load', 'Loading saved analysis…', undefined, true);
+    await waitFor(() => evaluate(`document.body.innerText.includes('Analysis unavailable')`), 'saved analysis load error');
+    await screenshot('04a-load-error-phone');
+    await click('Retry', 'app-detail-load-status button');
+    await finishStage('load', 'Loading saved analysis…');
     await waitFor(() => evaluate(`document.body.innerText.includes('4 recordings')`), 'four default recordings');
     await expectCompactLayout();
     await screenshot('05-configuration-phone');
@@ -106,6 +124,12 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await waitFor(() => evaluate(`!document.querySelector('mat-option')`), 'recording selector closed');
     await click('Generate AI analysis');
+    await finishStage('prepare', 'Preparing comparison measurements…', '05a-preparing-phone', true);
+    await waitFor(() => evaluate(`document.body.innerText.includes('Temporary comparison failure.')`), 'preparation error');
+    await screenshot('05b-preparation-error-phone');
+    await click('Try again');
+    await finishStage('prepare', 'Preparing comparison measurements…');
+    await finishStage('generate', 'Generating AI analysis…', '05c-generating-phone');
     await waitFor(() => evaluate(`document.body.innerText.includes('Overall interpretation')`), 'AI analysis result');
     await expectCompactLayout();
     await screenshot('06-overview-phone');
@@ -142,20 +166,49 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await evaluate(`document.body.classList.add('dark-theme')`);
     await screenshot('10a-saved-dark-event-phone');
     await click('View AI analysis', '.event-ai-analysis-mobile button');
+    await finishStage('load', 'Loading saved analysis…');
     await waitFor(() => evaluate(`document.body.innerText.includes('Overall interpretation')`), 'saved analysis reopened without generation');
     expect(await evaluate(`document.body.dataset.generations`)).toBe('1');
     await expectCompactLayout();
     await screenshot('11-saved-dark-phone');
+    await click('Findings', '[role="tab"]');
+    await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-analysis-dialog .busy-status')`), 'saved chart pending');
+    await delay(350); // Allow the selected tab to finish its Material transition.
+    await evaluate(`document.querySelector('.busy-status').scrollIntoView({ block: 'center' })`);
+    expect(await evaluate(`(() => { const status = document.querySelector('.busy-status'); const bounds = status.getBoundingClientRect(); return status.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)); })()`)).toBe(true);
+    await finishStage('chart', 'Loading synchronized recordings…', '11a-chart-loading-dark-phone', true);
+    await waitFor(() => evaluate(`document.body.innerText.includes('Chart unavailable')`), 'recording load failed');
+    await click('Retry', 'app-detail-load-status button');
+    await finishStage('chart', 'Loading synchronized recordings…');
+    await waitFor(() => evaluate(`!!document.querySelector('app-event-card-chart-panel canvas')`), 'chart retry successful');
+    await click('Overview', '[role="tab"]');
     await click('Analysis settings');
     await waitFor(() => evaluate(`document.body.innerText.includes('Regenerate')`), 'regenerate action');
     await expectCompactLayout();
     await screenshot('12-regenerate-dark-phone');
     await click('Regenerate');
-    await waitFor(() => evaluate(`document.body.dataset.generations === '2' && document.body.innerText.includes('Overall interpretation')`), 'explicit regeneration');
+    await finishStage('prepare', 'Preparing comparison measurements…');
+    await finishStage('generate', 'Generating AI analysis…', undefined, true);
+    await waitFor(() => evaluate(`document.body.innerText.includes('Check same request') && !!document.querySelector('.inline-status')`), 'generation can be checked safely');
+    const requestId = await evaluate(`document.body.dataset.benchmarkRequestId`);
+    await click('Check same request');
+    await finishStage('generate', 'Checking previous request…', '12a-checking-dark-phone');
+    await waitFor(() => evaluate(`document.body.dataset.generations === '3' && document.body.innerText.includes('Overall interpretation') && !document.querySelector('.busy-status')`), 'explicit regeneration recovered');
+    expect(await evaluate(`document.body.dataset.benchmarkRequestId`)).toBe(requestId);
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     await evaluate(`document.body.classList.remove('dark-theme')`);
     await expectCompactLayout();
     await screenshot('13-overview-desktop');
+    await click('Findings', '[role="tab"]');
+    await waitFor(() => evaluate(`!!document.querySelector('app-event-card-chart-panel canvas')`), 'desktop finding chart');
+    await screenshot('13a-findings-desktop');
+    await click('Metrics', '[role="tab"]');
+    await click('Distance', 'app-compact-select button');
+    await click('Heart Rate', '[role="menuitemradio"]');
+    await waitFor(() => evaluate(`document.body.innerText.includes('Findings for Heart Rate') && !!document.querySelector('.matrix-scroll') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'selected desktop heart rate metric');
+    await screenshot('13b-metrics-desktop');
+    await click('Report', '[role="tab"]');
+    await screenshot('13c-report-desktop');
     await click('close', 'button[aria-label="Close AI benchmark analysis"]');
     await waitFor(() => evaluate(`!document.querySelector('app-benchmark-analysis-dialog') && document.querySelector('.event-ai-analysis-desktop button').textContent.includes('View AI analysis')`), 'saved desktop action');
     await expectCompactLayout();
