@@ -20,36 +20,41 @@ export const adminRoutes: Routes = [
     {
         path: 'marketing',
         component: AdminMarketingComponent,
-        canActivate: [adminGuard]
+        canActivate: [adminGuard],
+        data: { shellHeader: ['Admin', 'Marketing'] }
     },
     {
         path: 'billing', component: AdminBillingPolicyComponent, canActivate: [adminGuard],
-        data: { title: 'Billing policy', robots: 'noindex, nofollow' },
+        data: { shellHeader: ['Admin', 'Billing policy'], title: 'Billing policy', robots: 'noindex, nofollow' },
     },
     {
         path: 'inactive-accounts', component: AdminInactiveAccountsComponent, canActivate: [adminGuard],
-        data: { title: 'Inactive accounts', robots: 'noindex, nofollow' }
+        data: { shellHeader: ['Admin', 'Inactive accounts'], title: 'Inactive accounts', robots: 'noindex, nofollow' }
     },
     {
         path: 'maintenance',
         component: AdminMaintenanceComponent,
-        canActivate: [adminGuard]
+        canActivate: [adminGuard],
+        data: { shellHeader: ['Admin', 'Maintenance'] }
     },
     {
         path: 'users',
         component: AdminUserWorkspaceComponent,
-        canActivate: [adminGuard]
+        canActivate: [adminGuard],
+        data: { shellHeader: ['Admin', 'Users'] }
     },
     {
         path: 'changelog',
         component: AdminChangelogComponent,
-        canActivate: [adminGuard]
+        canActivate: [adminGuard],
+        data: { shellHeader: ['Admin', 'Changelog'] }
     },
     {
         path: 'queues/workout',
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
         data: {
+            shellHeader: ['Admin', 'Queues', 'Workouts'],
             queueView: 'workout'
         }
     },
@@ -58,6 +63,7 @@ export const adminRoutes: Routes = [
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
         data: {
+            shellHeader: ['Admin', 'Queues', 'Activity sync'],
             queueView: 'activity-sync'
         }
     },
@@ -65,13 +71,14 @@ export const adminRoutes: Routes = [
         path: 'queues/training-delivery',
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
-        data: { queueView: 'training-delivery' }
+        data: { shellHeader: ['Admin', 'Queues', 'Training delivery'], queueView: 'training-delivery' }
     },
     {
         path: 'queues/route-delivery-sync',
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
         data: {
+            shellHeader: ['Admin', 'Queues', 'Route delivery sync'],
             queueView: 'route-delivery-sync'
         }
     },
@@ -80,6 +87,7 @@ export const adminRoutes: Routes = [
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
         data: {
+            shellHeader: ['Admin', 'Queues', 'Route sync'],
             queueView: 'route-sync'
         }
     },
@@ -88,6 +96,7 @@ export const adminRoutes: Routes = [
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
         data: {
+            shellHeader: ['Admin', 'Queues', 'Sleep sync'],
             queueView: 'sleep-sync'
         }
     },
@@ -96,6 +105,7 @@ export const adminRoutes: Routes = [
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
         data: {
+            shellHeader: ['Admin', 'Queues', 'Activity reparse'],
             queueView: 'reparse'
         }
     },
@@ -104,6 +114,7 @@ export const adminRoutes: Routes = [
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
         data: {
+            shellHeader: ['Admin', 'Queues', 'Route reparse'],
             queueView: 'route-reparse'
         }
     },
@@ -112,6 +123,7 @@ export const adminRoutes: Routes = [
         component: AdminQueueMonitorComponent,
         canActivate: [adminGuard],
         data: {
+            shellHeader: ['Admin', 'Queues', 'Derived metrics'],
             queueView: 'derived'
         }
     }

@@ -1,72 +1,90 @@
-<nav #header class="custom-header mat-typography" [style.top.px]="bannerHeight">
+<nav #header class="custom-header mat-typography" [class.has-route-context]="!!context()" [style.top.px]="bannerHeight">
   <button mat-icon-button (click)="toggleSidenav.emit()" class="hamburger-link"
     aria-label="Main navigation" aria-controls="app-navigation" [attr.aria-expanded]="sidenavOpen()">
     <mat-icon class="larger_icon" aria-hidden="true">menu</mat-icon>
   </button>
 
-  <button mat-icon-button type="button" class="brand-link" (click)="logoClick.emit()"
+  <button mat-button type="button" class="brand-link" (click)="logoClick.emit()"
     [attr.aria-label]="authState === true ? 'Quantified Self Dashboard' : 'Quantified Self home'">
-    <mat-icon class="app-icon header-logo" svgIcon="logo" aria-hidden="true"></mat-icon>
-  </button>
-
-  <span class="fill-space"></span>
-
-  @if (authState === true) {
-  <ng-container *ngComponentOutlet="historyImportComponent()"></ng-container>
-  }
-
-  @if (authState === null && !isDashboardRoute && !isLoginRoute) {
-  <button mat-flat-button class="right qs-mat-accent" disabled>
-    Loading
-  </button>
-  }
-  <app-processing-indicator class="right"></app-processing-indicator>
-
-  @if (authState !== null || isUpdateAvailable()) {
-  <button mat-icon-button class="right" (click)="openUpdates()" matTooltip="Updates"
-    [attr.aria-label]="updatesLabel()">
-    <span class="notification-badges" aria-hidden="true">
-      <mat-icon aria-hidden="true">notifications</mat-icon>
-      <span class="notification-badge app-update-badge qs-app-badge--small" matBadge="1" matBadgeSize="medium"
-        matBadgePosition="above before" [matBadgeHidden]="!isUpdateAvailable()"></span>
-      <span class="notification-badge qs-app-badge qs-app-badge--small" matBadge="1" matBadgeSize="medium"
-        matBadgePosition="above after" [matBadgeHidden]="unreadWhatsNewCount() === 0"></span>
+    <span class="brand-content">
+      <mat-icon class="app-icon header-logo" svgIcon="logo" aria-hidden="true"></mat-icon>
+      <span class="brand-wordmark">Quantified Self</span>
     </span>
   </button>
+
+  @if (context(); as location) {
+    <div class="route-context" role="group" aria-label="Current location" [matTooltip]="contextLabel()">
+      @if (location.parents.length) {
+        <span class="route-parents-desktop">
+          @for (parent of location.parents; track $index) {
+            <span class="route-parent">{{ parent }}</span>
+            <mat-icon class="route-chevron" aria-hidden="true">chevron_right</mat-icon>
+          }
+        </span>
+        <span class="route-parents-mobile">{{ parentContext() }}</span>
+      }
+      <span class="route-title" aria-current="page">{{ location.title }}</span>
+    </div>
   }
 
-  @if (authState === true && !isDashboardRoute) {
-  <button mat-flat-button class="right qs-mat-accent responsive-action-button responsive-action-button--desktop"
-    (click)="dashboardClick.emit()">
-    <span>Dashboard</span>
-  </button>
-  <button mat-mini-fab class="right qs-mat-accent responsive-action-icon-button responsive-action-button--mobile"
-    (click)="dashboardClick.emit()" matTooltip="Dashboard" aria-label="Dashboard">
-    <mat-icon aria-hidden="true">dashboard</mat-icon>
-  </button>
-  }
+  <div class="header-actions">
+    @if (authState === true) {
+    <ng-container *ngComponentOutlet="historyImportComponent()"></ng-container>
+    }
 
-  @if (showUploadActivities && !isHandset) {
-  <ng-container
-    *ngComponentOutlet="dashboardHeaderUploadComponent()">
-  </ng-container>
-  }
+    @if (authState === null && !isDashboardRoute && !isLoginRoute) {
+    <button mat-flat-button class="right qs-mat-accent" disabled>
+      Loading
+    </button>
+    }
+    <app-processing-indicator class="right"></app-processing-indicator>
 
-  @if (authState === true && isAdminUser && !isAdminRoute && !isHandset) {
-  <button mat-icon-button type="button" class="right admin-button" matTooltip="Admin Dashboard" aria-label="Admin Dashboard"
-    (click)="adminClick.emit()">
-    <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
-  </button>
-  }
+    @if (authState !== null || isUpdateAvailable()) {
+    <button mat-icon-button class="right" (click)="openUpdates()" matTooltip="Updates"
+      [attr.aria-label]="updatesLabel()">
+      <span class="notification-badges" aria-hidden="true">
+        <mat-icon aria-hidden="true">notifications</mat-icon>
+        <span class="notification-badge app-update-badge qs-app-badge--small" matBadge="1" matBadgeSize="medium"
+          matBadgePosition="above before" [matBadgeHidden]="!isUpdateAvailable()"></span>
+        <span class="notification-badge qs-app-badge qs-app-badge--small" matBadge="1" matBadgeSize="medium"
+          matBadgePosition="above after" [matBadgeHidden]="unreadWhatsNewCount() === 0"></span>
+      </span>
+    </button>
+    }
 
-  @if (authState === false && !isLoginRoute) {
-  <button mat-flat-button class="right qs-mat-accent responsive-action-button responsive-action-button--desktop"
-    (click)="loginClick.emit()">
-    <span>Login or Register</span>
-  </button>
-  <button mat-mini-fab class="right qs-mat-accent responsive-action-icon-button responsive-action-button--mobile"
-    (click)="loginClick.emit()" matTooltip="Login or Register" aria-label="Login or Register">
-    <mat-icon aria-hidden="true">login</mat-icon>
-  </button>
-  }
+    @if (authState === true && !isDashboardRoute) {
+    <button mat-flat-button class="right qs-mat-accent responsive-action-button responsive-action-button--desktop"
+      (click)="dashboardClick.emit()">
+      <span>Dashboard</span>
+    </button>
+    <button mat-mini-fab class="right qs-mat-accent responsive-action-icon-button responsive-action-button--mobile"
+      (click)="dashboardClick.emit()" matTooltip="Dashboard" aria-label="Dashboard">
+      <mat-icon aria-hidden="true">dashboard</mat-icon>
+    </button>
+    }
+
+    @if (showUploadActivities && !isHandset) {
+    <ng-container
+      *ngComponentOutlet="dashboardHeaderUploadComponent()">
+    </ng-container>
+    }
+
+    @if (authState === true && isAdminUser && !isAdminRoute && !isHandset) {
+    <button mat-icon-button type="button" class="right admin-button" matTooltip="Admin Dashboard" aria-label="Admin Dashboard"
+      (click)="adminClick.emit()">
+      <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
+    </button>
+    }
+
+    @if (authState === false && !isLoginRoute) {
+    <button mat-flat-button class="right qs-mat-accent responsive-action-button responsive-action-button--desktop"
+      (click)="loginClick.emit()">
+      <span>Login or Register</span>
+    </button>
+    <button mat-mini-fab class="right qs-mat-accent responsive-action-icon-button responsive-action-button--mobile"
+      (click)="loginClick.emit()" matTooltip="Login or Register" aria-label="Login or Register">
+      <mat-icon aria-hidden="true">login</mat-icon>
+    </button>
+    }
+  </div>
 </nav>

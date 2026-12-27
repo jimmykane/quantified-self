@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, EventEmitter, Input, Output, ViewChi
 import type { Type } from '@angular/core';
 import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import type { ShellHeaderContext } from '../../helpers/shell-header-context.helper';
 
 @Component({
   selector: 'app-shell-header',
@@ -49,6 +50,13 @@ export class AppShellHeaderComponent {
     }
   }
   @Input() isAdminUser = false;
+  readonly context = input<ShellHeaderContext | null>(null);
+  readonly parentContext = computed(() => this.context()?.parents.join(' / ') ?? '');
+  readonly contextLabel = computed(() => {
+    const context = this.context();
+
+    return context ? [...context.parents, context.title].join(' / ') : '';
+  });
   readonly sidenavOpen = input(false);
   readonly unreadWhatsNewCount = input(0);
   readonly isUpdateAvailable = input(false);

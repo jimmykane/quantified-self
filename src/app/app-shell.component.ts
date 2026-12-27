@@ -21,7 +21,7 @@ import { MatSidenav, MatSidenavContainer } from '@angular/material/sidenav';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Observable, Subscription } from 'rxjs';
 import { filter, finalize, map } from 'rxjs/operators';
-import { NavigationError, Router } from '@angular/router';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 import { AppAuthService } from './authentication/app.auth.service';
 import { AppUserService } from './services/app.user.service';
 import { AppSideNavService } from './services/side-nav/app-side-nav.service';
@@ -40,6 +40,7 @@ import { AppThemes } from '@sports-alliance/sports-lib';
 import { AppHapticsService } from './services/app.haptics.service';
 import { AppUserInterface } from './models/app-user.interface';
 import { AppUserAccess } from './helpers/user-access.helper';
+import { readShellHeaderContext } from './helpers/shell-header-context.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
 import { markErrorForExplicitRecovery } from './services/global-error-handler.service';
 import { handleAndroidBackOverlay, hasAndroidBackOverlay, isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
@@ -131,6 +132,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public authService = inject(AppAuthService);
   private userService = inject(AppUserService);
   public router = inject(Router);
+  readonly headerContext = toSignal(this.router.events.pipe(
+    filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+    map(() => readShellHeaderContext(this.router.routerState?.snapshot.root)),
+  ), { initialValue: readShellHeaderContext(this.router.routerState?.snapshot.root) });
   public sideNavService = inject(AppSideNavService);
   private remoteConfigService = inject(AppRemoteConfigService);
   private logger = inject(LoggerService);

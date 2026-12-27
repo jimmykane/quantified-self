@@ -52,6 +52,30 @@ describe('AppShellHeaderComponent', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('renders the current route and both responsive parent treatments without adding navigation actions', () => {
+    fixture.componentRef.setInput('context', { parents: ['Tools', 'Compare'], title: 'Saved comparisons' });
+    fixture.detectChanges();
+
+    const header = fixture.nativeElement.querySelector('.custom-header');
+    expect(header.classList.contains('has-route-context')).toBe(true);
+    expect(Array.from(header.querySelectorAll('.route-parent'), (parent: Element) => parent.textContent?.trim())).toEqual(['Tools', 'Compare']);
+    expect(header.querySelector('.route-parents-mobile').textContent.trim()).toBe('Tools / Compare');
+    expect(header.querySelector('[aria-current="page"]').textContent.trim()).toBe('Saved comparisons');
+    expect(header.querySelector('.route-context button')).toBeNull();
+
+    fixture.componentRef.setInput('context', { parents: [], title: 'Dashboard' });
+    fixture.detectChanges();
+    expect(header.querySelector('.route-parents-mobile')).toBeNull();
+    expect(header.querySelector('[aria-current="page"]').textContent.trim()).toBe('Dashboard');
+
+    fixture.componentRef.setInput('context', null);
+    fixture.detectChanges();
+    expect(header.querySelector('.route-context')).toBeNull();
+    expect(header.classList.contains('has-route-context')).toBe(false);
+    expect(header.querySelector('.brand-wordmark').textContent.trim()).toBe('Quantified Self');
+    expect(haptics.selection).not.toHaveBeenCalled();
+  });
+
   it('exposes the brand navigation as a named keyboard-focusable control', () => {
     component.authState = false;
     fixture.detectChanges();

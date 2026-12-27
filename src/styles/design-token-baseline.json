@@ -64,7 +64,7 @@
     "colours": 3
   },
   "src/app/components/app-shell-header/app-shell-header.component.scss": {
-    "tokens": 13,
+    "tokens": 8,
     "colours": 0
   },
   "src/app/components/assistant/assistant-explore-bottom-sheet.component.scss": {
