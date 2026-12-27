@@ -7,39 +7,6 @@
   --mat-list-active-indicator-shape: 0;
 }
 
-.sidenav-brand {
-  flex-shrink: 0;
-  width: 100%;
-  min-height: var(--qs-tap-min);
-  justify-content: flex-start;
-  padding-inline: var(--space-4);
-  --mat-button-text-label-text-color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-title-medium);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 0;
-}
-
-.sidenav-brand .app-icon {
-  width: var(--space-6);
-  height: var(--space-6);
-  margin-inline-end: var(--space-3);
-}
-
-.sidenav-brand-copy {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-}
-
-.sidenav-brand-version {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-label-small);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 mat-nav-list,
 mat-action-list {
   width: 100%;

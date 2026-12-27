@@ -291,12 +291,6 @@ describe('SideNavComponent', () => {
         expect(mockThemeService.setPreferredTheme).toHaveBeenCalledWith(SYSTEM_THEME_PREFERENCE, event);
     });
 
-    it('should close sidenav', () => {
-        component.closeSideNav();
-        expect(mockHapticsService.selection).toHaveBeenCalledTimes(1);
-        expect(mockSideNavService.close).toHaveBeenCalled();
-    });
-
     it('should trigger haptics when donating', async () => {
         const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
@@ -317,7 +311,7 @@ describe('SideNavComponent', () => {
         openSpy.mockRestore();
     });
 
-    it('keeps all supported Help & support actions accessible to guests and signed-in users', async () => {
+    it('keeps supported Help & support actions and the version accessible to guests and signed-in users', async () => {
         for (const user of [null, new User('footer-user')]) {
             mockUserService.user.mockReturnValue(user);
             fixture.detectChanges();
@@ -329,10 +323,9 @@ describe('SideNavComponent', () => {
             });
 
             expect(actions).toEqual(['Help', 'Release Notes', 'Contact Support', 'Report a Bug', 'Policies', 'Star on GitHub']);
-            expect(menu.querySelector('.sidenav-menu-detail')).toBeNull();
-            const brand = fixture.nativeElement.querySelector('.sidenav-brand');
-            expect(brand.querySelector('.sidenav-brand-version').textContent.trim()).toBe(component.appVersion);
-            expect(brand.getAttribute('aria-label')).toBe(`Quantified Self, version ${component.appVersion}, close navigation`);
+            expect(menu.querySelector('.sidenav-menu-detail')?.textContent?.trim()).toBe(`App version ${component.appVersion}`);
+            expect(fixture.nativeElement.querySelector('.sidenav-brand')).toBeNull();
+            expect(fixture.nativeElement.firstElementChild?.matches('mat-nav-list')).toBe(true);
             await closeMenu('Help & support');
         }
     });

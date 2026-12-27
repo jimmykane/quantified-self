@@ -503,7 +503,7 @@ describe('help.content', () => {
     expect(copy).toContain('**Compare & benchmark** in Overview when signed in, or directly from the guest navigation');
     expect(copy).toContain('**Send activities** in Overview when signed in');
     expect(copy).toContain('**Help & support** for Help, Release Notes');
-    expect(copy).toContain('the installed app version beside the app name at the top of Main navigation');
+    expect(copy).toContain('the installed app version at the bottom of **Help & support**');
     expect(copy).toContain('**Account & settings**, **Connectivity**, **Subscription**, **Appearance**');
     expect(copy).toContain('When signed out, **Appearance** has its own row.');
   });

@@ -536,7 +536,7 @@ contracts, consent, queries and mutations are unchanged. No backend deployment o
 Signed-in navigation uses twelve direct links in flat, labelled sections: **Overview** (Dashboard, Calendar, Activities, Compare & benchmark, Send activities),
 **Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
 Below these, **Help & support** opens the Help, Release Notes,
-contact, bug-report, policies and GitHub actions. The installed version appears beside the app name in the drawer header.
+contact, bug-report, policies and GitHub actions. The installed version appears below those actions in the support menu.
 A compact account row opens Account & settings, Connectivity,
 Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
 Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
