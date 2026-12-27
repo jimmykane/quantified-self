@@ -77,6 +77,7 @@
     "migrate-health-sleep-sports-lib-data": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/migrate-health-sleep-sports-lib-data.ts",
     "migrate-health-sleep-sports-lib-data-global": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/migrate-health-sleep-sports-lib-data-global.ts",
     "backfill-coros-daily-health": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/backfill-coros-daily-health.ts",
+    "audit-coros-sleep-timezones": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/audit-coros-sleep-timezones.ts",
     "backfill-existing-health": "node lib/functions/src/scripts/backfill-existing-health.js",
     "backfill-event-processing-entity": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/backfill-event-processing-entity.ts",
     "backfill-event-tag-catalog": "ts-node -r ./src/scripts/register-local-env.ts src/scripts/backfill-event-tag-catalog.ts",

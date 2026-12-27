@@ -266,6 +266,7 @@ describe('MCP data service', () => {
       fetchDerivedSnapshotMetadataDocuments: vi.fn().mockResolvedValue([]),
       fetchSleepDocuments: vi.fn().mockResolvedValue([]),
       fetchReadinessSleepDocuments: vi.fn().mockResolvedValue([]),
+      fetchCorosReadinessSleepCandidates: vi.fn().mockResolvedValue([]),
       fetchActivityDocuments: vi.fn().mockResolvedValue([]),
       fetchActivityEventTagDocuments: vi.fn().mockResolvedValue([]),
       fetchNearbyActivityDocuments: vi.fn().mockResolvedValue([]),
@@ -6431,6 +6432,92 @@ describe('MCP data service', () => {
       activityLocation: true,
       routeLocation: true,
     }).get_daily_report.safeParse(result).success).toBe(true);
+  });
+
+  it('uses a current timezone-less COROS night without admitting explicit future sleep or exposing source keys', async () => {
+    const now = Date.parse('2026-05-17T04:40:00Z');
+    vi.mocked(dependencies.now).mockReturnValue(now);
+    const end = Date.parse('2026-05-17T05:45:00Z');
+
+    const coros = sleepDocument({ source: { provider: SLEEP_PROVIDERS.COROSAPI, providerUserId: 'private-account',
+      sourceSessionKey: '20260517:2026-05-16 22:30:00:2026-05-17 05:45:00', receivedAtMs: Date.parse('2026-05-17T04:10:00Z') },
+      sleepDate: '2026-05-17', startTimeMs: Date.parse('2026-05-16T22:30:00Z'), endTimeMs: end,
+      durationSeconds: 26100, timezoneOffsetSeconds: null, score: null, vitals: { overnightHrvMs: 42, averageHeartRateBpm: 56 } });
+
+    const future = sleepDocument({ source: { provider: SLEEP_PROVIDERS.COROSAPI, sourceSessionKey: 'explicit-offset-future' }, sleepDate: '2026-05-17',
+      startTimeMs: end - 28800000, endTimeMs: end, durationSeconds: 28800, score: { value: 12 }, timezoneOffsetSeconds: 0 });
+
+    const old = sleepDocument({ source: { provider: SLEEP_PROVIDERS.GarminAPI }, sleepDate: '2026-05-16',
+      startTimeMs: end - 86400000 - 28800000, endTimeMs: end - 86400000, durationSeconds: 28800, score: { value: 99 } });
+
+    vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue([{ ...old, id: 'old' }]);
+    vi.mocked(dependencies.fetchCorosReadinessSleepCandidates).mockResolvedValue([{ ...coros, id: 'coros' }, { ...future, id: 'future' }, { ...coros, id: 'coros' }]);
+    const service = createMcpDataService(dependencies);
+    const current = await service.getCurrentReadiness({ uid: 'user-1', timeZone: 'Africa/Johannesburg' });
+    expect(current.drivers.sleep).toMatchObject({ status: 'available', latestSleepAtMs: Date.parse('2026-05-17T03:45:00Z') });
+    const report = await service.getDailyReport({ uid: 'user-1', timeZone: 'Africa/Johannesburg' });
+    expect(report.sleep.latestSession).toMatchObject({ sleepDate: '2026-05-17', endTimeMs: Date.parse('2026-05-17T03:45:00Z') });
+    expect(JSON.stringify(report)).not.toContain('private-account');
+    expect(JSON.stringify(report)).not.toContain('20260517:');
+  });
+
+  it('retains the completed-sleep budget when a full window has an excluded explicit future COROS row', async () => {
+    const now = Date.parse('2026-05-17T04:40:00Z');
+    vi.mocked(dependencies.now).mockReturnValue(now);
+
+    const completed = Array.from({ length: 256 }, (_, index) => {
+      const endTimeMs = now - (index + 1) * 14400000;
+
+      return { ...sleepDocument({ source: { provider: SLEEP_PROVIDERS.GarminAPI, providerUserId: `account-${index}` },
+        sleepDate: new Date(endTimeMs).toISOString().slice(0, 10), startTimeMs: endTimeMs - 28800000,
+        endTimeMs, durationSeconds: 28800, score: { value: 80 } }), id: `completed-${index}` };
+    });
+
+    const future = sleepDocument({ source: { provider: SLEEP_PROVIDERS.COROSAPI, sourceSessionKey: 'explicit-offset-future' },
+      sleepDate: '2026-05-17', startTimeMs: now - 7 * 3600000, endTimeMs: now + 3600000,
+      durationSeconds: 28800, timezoneOffsetSeconds: 7200, score: { value: 12 } });
+
+    vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue(completed);
+    vi.mocked(dependencies.fetchCorosReadinessSleepCandidates).mockResolvedValue([{ ...future, id: 'future' }]);
+    const service = createMcpDataService(dependencies);
+    const input = { uid: 'user-1', timeZone: 'Africa/Johannesburg' };
+    const readiness = await service.getCurrentReadiness(input);
+    const report = await service.getDailyReport(input);
+    const latestEnd = now - 14400000;
+
+    expect(readiness.drivers.sleep).toMatchObject({ status: 'available', latestSleepAtMs: latestEnd });
+    expect(report.sleep.latestSession).toMatchObject({ endTimeMs: latestEnd });
+    expect(dependencies.fetchReadinessSleepDocuments).toHaveBeenNthCalledWith(1, 'user-1', now - 60 * 86400000, now, 257);
+    expect(dependencies.fetchCorosReadinessSleepCandidates).toHaveBeenNthCalledWith(1, 'user-1', '2026-05-17', 513);
+    expect(dependencies.fetchCorosReadinessSleepCandidates).toHaveBeenNthCalledWith(2, 'user-1', '2026-05-17', 513, true);
+
+    const coros = sleepDocument({ source: { provider: SLEEP_PROVIDERS.COROSAPI, providerUserId: 'private-account',
+      sourceSessionKey: '20260517:2026-05-16 22:30:00:2026-05-17 05:45:00', receivedAtMs: Date.parse('2026-05-17T04:10:00Z') },
+      sleepDate: '2026-05-17', startTimeMs: Date.parse('2026-05-16T22:30:00Z'), endTimeMs: Date.parse('2026-05-17T05:45:00Z'),
+      durationSeconds: 26100, timezoneOffsetSeconds: null, score: null });
+
+    const candidate = { ...coros, id: 'valid-coros' };
+
+    vi.mocked(dependencies.fetchCorosReadinessSleepCandidates).mockResolvedValue([candidate, candidate]);
+    await expect(service.getCurrentReadiness(input)).rejects.toMatchObject({ code: 'query_too_large' });
+    await expect(service.getDailyReport(input)).rejects.toMatchObject({ code: 'query_too_large' });
+    vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue(completed.slice(0, 255));
+    const merged = await service.getDailyReport(input);
+
+    expect(merged.sleep.latestSession).toMatchObject({ endTimeMs: Date.parse('2026-05-17T03:45:00Z') });
+  });
+
+  it('fails closed on an independently oversized COROS candidate scan without widening the legacy read', async () => {
+    const future = sleepDocument({ source: { provider: SLEEP_PROVIDERS.COROSAPI }, timezoneOffsetSeconds: 7200 });
+    vi.mocked(dependencies.fetchCorosReadinessSleepCandidates).mockResolvedValue(Array.from({ length: 513 }, (_, i) => ({ ...future, id: `candidate-${i}` })));
+    const service = createMcpDataService(dependencies);
+    const input = { uid: 'user-1', timeZone: 'UTC' };
+
+    await expect(service.getCurrentReadiness(input)).rejects.toMatchObject({ code: 'query_too_large' });
+    await expect(service.getDailyReport(input)).rejects.toMatchObject({ code: 'query_too_large' });
+    vi.mocked(dependencies.fetchCorosReadinessSleepCandidates).mockClear();
+    await expect(service.getTodayReadiness(input)).resolves.toMatchObject({ formulaVersion: 3 });
+    expect(dependencies.fetchCorosReadinessSleepCandidates).not.toHaveBeenCalled();
   });
 
   it('uses the normalized Suunto offset for live-readiness sleep-date grouping', async () => {

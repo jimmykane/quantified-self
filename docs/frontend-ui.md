@@ -497,6 +497,13 @@ The combined feature uses matching beta/production `allScript` caps of 14.80 MB:
 develop's 14.77 MB cap. The initial 1474 kB and warning budgets are unchanged. The editor stays lazy. This records
 bundle accounting only, not a device runtime speed claim.
 
+The native Sleep tile can render its recorded duration, score and date while the initial readiness evidence is loading.
+It uses the same eligible completed-night selection and suppresses the readiness score until the full required read settles.
+The current read limits Garmin sample enrichment to the current source and its comparison baseline, with finite batches and
+active read sharing as described in [Health reads](unified-health-data.md). For an imported current-day COROS session with
+missing timezone information, the viewer's timezone can resolve a consistent completed wall-clock night; ambiguous historical
+or DST timestamps keep their original representation.
+
 Today distinguishes calculation evidence from same-day presentation. Once both initial reads settle, it withholds the
 Readiness score, confidence and signal indicators until the latest eligible completed main night ends on the current
 browser-local date. It says **Awaiting today’s sleep**, retaining the independent TSS-only Training state, eligible

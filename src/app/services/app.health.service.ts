@@ -14,7 +14,7 @@ import {
     where,
 } from 'app/firebase/firestore';
 import type { QueryConstraint } from 'firebase/firestore';
-import { Observable, combineLatest, defer, of } from 'rxjs';
+import { Observable, combineLatest, defer, firstValueFrom, of } from 'rxjs';
 import { map, shareReplay } from 'rxjs/operators';
 import {
     HEALTH_SYNC_STATE_COLLECTION_ID,
@@ -152,7 +152,19 @@ export class AppHealthService {
         const chunks$ = plans.chunks
             ? this.watchCollection<HealthSampleChunk>(uid, plans.chunks, options)
             : of([] as HealthSampleChunk[]);
-        return combineLatest([sourceRecords$, chunks$]).pipe(
+
+        // A server range remains in flight until both non-cancellable Firestore reads settle, even if one fails.
+        const recordsAndChunks$ = options?.serverRead ? defer(async () => {
+            const [records, chunks] = await Promise.allSettled([firstValueFrom(sourceRecords$), firstValueFrom(chunks$)]);
+
+            if (records.status === 'rejected') throw records.reason;
+
+            if (chunks.status === 'rejected') throw chunks.reason;
+
+            return [records.value, chunks.value] as const;
+        }) : combineLatest([sourceRecords$, chunks$]);
+
+        return recordsAndChunks$.pipe(
             map(([sourceRecords, chunks]) => projectHealthRange(sourceRecords, chunks, plans.query)),
             shareReplay({ bufferSize: 1, refCount: true }),
         );

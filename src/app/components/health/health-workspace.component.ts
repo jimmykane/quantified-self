@@ -1262,7 +1262,14 @@ export class HealthWorkspaceComponent {
       if (uid) {
         const endMs = (Date.parse(`${this.todayDate}T00:00:00.000Z`) + (24 * 60 * 60 * 1000)) - 1;
         const startMs = endMs - (PRIORITY_HRV_HISTORY_DAYS * DAY_MS) + 1;
-        subscription = this.sleepService.watchForDashboard(uid, startMs, endMs).subscribe({
+        subscription = this.sleepService.watchForDashboard(uid, startMs, endMs, { heartRateScope: 'latest-source',
+          onNativeSessions: sessions => {
+            if (this.prioritySleepStatus() !== 'loading') return;
+            this.rememberProviders(uid, sessions.map(session => session.source.provider));
+            this.prioritySleepSessions.set([...sessions]);
+            this.prioritySleepStatus.set('ready');
+          },
+        }).subscribe({
           next: sessions => {
             this.rememberProviders(uid, sessions.map(session => session.source.provider as HealthProvider));
             this.prioritySleepSessions.set(sessions);
