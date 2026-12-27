@@ -1,18 +1,12 @@
 @use '@angular/material' as mat;
-@use './benchmark-beta-label';
 
 :host { display: block; }
-.analysis-title, .configuration-summary, .generation-line, .inline-status {
+.configuration-summary, .generation-line, .inline-status {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
-.analysis-title { padding: var(--space-2) var(--space-4); }
-.analysis-title h2 { margin: 0; padding: 0; font: var(--mat-sys-title-large); }
-.analysis-title h2::before { display: none; }
-.analysis-title button { flex: none; }
-.analysis-content { max-height: 78dvh; }
 .configuration-summary { padding-block: var(--space-2); }
 .secondary { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .body-text { font: var(--mat-sys-body-medium); }
@@ -92,7 +86,6 @@ h3 { font: var(--mat-sys-title-medium); margin-block: var(--space-2); overflow-w
   .library-scroll { max-height: 180px; }
 }
 @media (max-width: 420px) {
-  .analysis-title h2 { font: var(--mat-sys-title-medium); }
   .generation-line .qs-mat-primary { @include mat.button-overrides((filled-horizontal-padding: var(--space-2))); }
   .device-table th, .device-table td { padding-inline: var(--space-1); }
 }

@@ -19,7 +19,7 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { EventDetailsSummaryBottomSheetComponent } from './event-details-summary-bottom-sheet/event-details-summary-bottom-sheet.component';
 import { EventStatsBottomSheetComponent } from '../event/stats-table/event-stats-bottom-sheet/event-stats-bottom-sheet.component';
 import { EventDevicesBottomSheetComponent } from '../event/devices/event-devices-bottom-sheet/event-devices-bottom-sheet.component';
-import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
+import { AppBenchmarkFlowService, type BenchmarkFlowConfig } from '../../services/app.benchmark-flow.service';
 import { resolvePrimaryUnitAwareDisplayStat, buildHeroMetric } from '../../helpers/summary-display.helper';
 import { resolvePreferredSpeedDerivedAverageTypeForActivity, shouldHideDefaultSpeedSummary } from '../../helpers/summary-stats.helper';
 import { SummaryPrimaryInfoMetric } from '../shared/summary-primary-info/summary-primary-info.component';
@@ -263,42 +263,36 @@ export class EventSummaryComponent implements OnChanges {
     });
   }
 
-  async openBenchmark() {
-    const targetEvent = this.event;
-    const targetEventID = targetEvent.getID();
-    await this.benchmarkFlow.openBenchmarkEntry({
-      event: targetEvent,
-      comparisonOwnerUid: this.comparisonOwnerUid,
-      analysisOwnerUid: this.analysisOwnerUid,
-      hydrateStreamsForGeneration: true,
-      user: this.user,
-      initialSelection: this.selectedActivities,
-      onResult: (result) => {
-        this.benchmarkResult = result;
-        this.rebuildTemplateState();
-        this.cd.detectChanges();
-      },
-      onEventTagsSaved: (tags) => this.applySavedTagsToCurrentEvent(targetEventID, tags),
-    });
+  async openBenchmark(): Promise<void> {
+    await this.benchmarkFlow.openBenchmarkEntry(this.benchmarkFlowConfig());
   }
 
   openBenchmarkDialog(): void {
+    void this.benchmarkFlow.openBenchmarkSelectionDialog(this.benchmarkFlowConfig());
+  }
+
+  private benchmarkFlowConfig(): BenchmarkFlowConfig {
     const targetEvent = this.event;
     const targetEventID = targetEvent.getID();
-    this.benchmarkFlow.openBenchmarkSelectionDialog({
+    const user = this.user;
+    const isCurrent = () => !this.destroyRef.destroyed && this.event?.getID() === targetEventID && this.user?.uid === user?.uid;
+
+    return {
       event: targetEvent,
       comparisonOwnerUid: this.comparisonOwnerUid,
       analysisOwnerUid: this.analysisOwnerUid,
       hydrateStreamsForGeneration: true,
-      user: this.user,
+      user,
       initialSelection: this.selectedActivities,
+      isCurrent,
       onResult: (result) => {
+        if (!isCurrent()) return;
         this.benchmarkResult = result;
         this.rebuildTemplateState();
         this.cd.detectChanges();
       },
       onEventTagsSaved: (tags) => this.applySavedTagsToCurrentEvent(targetEventID, tags),
-    });
+    };
   }
 
   get mainActivityType(): string {

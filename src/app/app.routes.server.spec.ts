@@ -195,6 +195,8 @@ describe('serverRoutes', () => {
     expect(clientRoutes.find(route => route.path === 'share/event/:userID/:eventID')?.status).toBeUndefined();
     expect(clientRoutes.find(route => route.path === 'share/comparison/:userID/:eventID')?.status).toBeUndefined();
     expect(clientRoutes.find(route => route.path === 'user/:userID/event/:eventID')?.status).toBeUndefined();
+    expect(clientRoutes.map(route => route.path)).toContain('user/:userID/event/:eventID/benchmark');
+    expect(clientRoutes.map(route => route.path)).toContain('user/:userID/event/:eventID/benchmark/analysis');
     expect(clientRoutes.find(route => route.path === 'user/:userID/route/:routeID')?.status).toBeUndefined();
   });
 

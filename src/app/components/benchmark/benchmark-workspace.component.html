@@ -1,0 +1,48 @@
+<main class="qs-workspace-page benchmark-workspace">
+  <app-page-header [title]="analysisView() ? 'AI benchmark analysis' : 'Benchmark report'" titleId="benchmark-workspace-title" [subtitle]="eventTitle()">
+    <a pageHeaderContext mat-button [routerLink]="eventLink()" (click)="backFeedback()">
+      <mat-icon aria-hidden="true">arrow_back</mat-icon>Event details
+    </a>
+    @if (analysisView()) { <span pageHeaderTitleActions class="benchmark-beta-label">Beta</span> }
+  </app-page-header>
+  @if (ready(); as comparison) {
+    <nav mat-tab-nav-bar [tabPanel]="reportsPanel" aria-label="Comparison reports" [hidden]="!canBenchmark() && !results().length && !canAnalyse()">
+        <a mat-tab-link [routerLink]="reportLink()" [queryParams]="pairQuery()" [active]="!analysisView()" (click)="navigateFeedback(false)">Benchmark</a>
+        @if (canAnalyse()) {
+          <a mat-tab-link [routerLink]="analysisLink()" [queryParams]="pairQuery()" [active]="analysisView()" (click)="navigateFeedback(true)">AI analysis @if (!analysisView()) { <span class="benchmark-beta-label">Beta</span> }</a>
+        }
+    </nav>
+    <mat-tab-nav-panel #reportsPanel>
+      @if (analysisView()) {
+        @if (canAnalyse()) {
+          <app-benchmark-analysis [data]="comparison" />
+        } @else {
+          <app-detail-load-status heading="AI analysis unavailable" message="Choose a comparison of at least two recordings of the same session." icon="analytics" [compact]="true" />
+        }
+      } @else if (canBenchmark() || results().length) {
+        @if (generatingReport()) {
+          <div class="workspace-loading busy-status" role="status"><mat-spinner diameter="24" aria-hidden="true" />Comparing recordings…</div>
+        }
+        @if (pairOptions().length > 1) {
+          <app-compact-select label="Saved benchmark" [options]="pairOptions()" [value]="selectedPair()" [disabled]="generatingReport()" (selectionChange)="selectPair($event)" />
+        }
+        @if (reportData(); as data) {
+          <app-benchmark-bottom-sheet [reportData]="data" (rerunRequested)="chooseRecordings()" />
+        } @else {
+          <app-detail-load-status heading="No saved report" [message]="canBenchmark() ? 'Choose two recordings to create a benchmark report.' : 'The selected benchmark is unavailable.'" icon="analytics" [compact]="true" />
+          @if (canBenchmark()) {
+            <button mat-flat-button class="qs-mat-primary" [disabled]="generatingReport()" (click)="chooseRecordings()">Choose recordings</button>
+          }
+        }
+      } @else {
+        <app-detail-load-status heading="Benchmark unavailable" message="At least two recordings are needed for a benchmark." icon="analytics" [compact]="true" />
+      }
+    </mat-tab-nav-panel>
+  } @else if (state().kind === 'loading') {
+    <div class="workspace-loading" role="status"><mat-spinner diameter="24" aria-hidden="true" />Loading comparison…</div>
+  } @else if (state().kind === 'error') {
+    <app-detail-load-status heading="Comparison unavailable" message="Could not load the saved comparison." [failed]="true" [compact]="true" (retry)="retry()" />
+  } @else {
+    <app-detail-load-status heading="Comparison unavailable" message="Open a comparison from your own account." icon="analytics" [compact]="true" />
+  }
+</main>

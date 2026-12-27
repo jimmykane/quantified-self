@@ -63,7 +63,7 @@ import { hasVisibleSwimLengths } from '../../helpers/event-swim-length.helper';
 import { getSwimIntervalActivity } from '../../helpers/event-swim-interval.helper';
 import { getBenchmarkRRIntervalSource, hasBenchmarkRRStats } from '../../helpers/benchmark-rr.helper';
 import { getAppNonUnitBasedChartDataTypes } from '../../helpers/app-chart-data-types.helper';
-import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
+import { AppBenchmarkFlowService, type BenchmarkFlowConfig } from '../../services/app.benchmark-flow.service';
 import { AppUserUtilities } from '../../utils/app.user.utilities';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import type { EventRead } from '@shared/event-read';
@@ -899,17 +899,13 @@ export class EventCardComponent implements OnInit {
 
     const selectedActivities = this.selectedActivitiesInstant();
     const initialSelection = selectedActivities.length === 2 ? selectedActivities : undefined;
-    const benchmarkConfig: {
-      event: AppEventInterface;
-      user: User;
-      initialSelection?: ActivityInterface[];
-      comparisonOwnerUid?: string;
-      analysisOwnerUid?: string;
-      hydrateStreamsForGeneration: boolean;
-    } = {
+
+    const benchmarkConfig: BenchmarkFlowConfig = {
       event,
       user,
       hydrateStreamsForGeneration: true,
+      replaceReportNavigation: true,
+      isCurrent: () => !this.destroyRef.destroyed && this.event()?.getID() === eventID && this.currentUser()?.uid === user.uid,
     };
 
     if (this.isOwner()) {

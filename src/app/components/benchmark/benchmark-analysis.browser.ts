@@ -5,7 +5,10 @@ import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { ActivityTypes, AppThemes, EventImporterJSON, FileType, Privacy, Stream, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, of } from 'rxjs';
 import { MaterialModule } from '../../modules/material.module';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouterOutlet, RouteReuseStrategy } from '@angular/router';
+import { ComparisonRouteReuseStrategy } from '../../resolvers/comparison-route-reuse.strategy';
+import { BENCHMARK_ANALYSIS_PATH, BENCHMARK_REPORT_PATH } from '../../helpers/benchmark-report-route.helper';
+import { BenchmarkWorkspaceComponent } from './benchmark-workspace.component';
 import { AppEventSummaryTabsLocalStorageService } from '../../services/storage/app.event-summary-tabs.local.storage.service';
 import { AppEventReprocessService } from '../../services/app.event-reprocess.service';
 import { AppProcessingService } from '../../services/app.processing.service';
@@ -31,7 +34,7 @@ import { LoggerService } from '../../services/logger.service';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
 import { analyzeBenchmarkGroup } from '@shared/benchmark-group-evidence';
-import { BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkInterpretationSchema, type BenchmarkAnalysisRequest } from '@shared/benchmark-analysis';
+import { BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkInterpretationSchema, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest } from '@shared/benchmark-analysis';
 import { getBenchmarkPairKey, type AppEventInterface, type BenchmarkResult } from '@shared/app-event.interface';
 import type { BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 
@@ -61,6 +64,8 @@ const event: AppEventInterface = EventImporterJSON.getEventFromJSON({
 
 event.mergeType = 'benchmark';
 
+event.toolSource = 'tools/compare';
+
 event.getActivities().forEach((activity, i) => {
   activity.setID(`device-${i + 1}`);
   activity.addStream(new Stream(XAxisTypes.Time, Array.from({ length: duration + 1 }, (_, index) => startMs + index * 1000)));
@@ -68,11 +73,25 @@ event.getActivities().forEach((activity, i) => {
 // SAFETY: this fixture supplies the UID and unit settings consumed by the benchmark flow only.
 
 const user = { uid: 'synthetic-owner', settings: { unitSettings: getDefaultUserUnitSettings() } } as User;
-let generated = 0;
-let modelGenerations = 0;
+const storedPairs = sessionStorage.getItem('benchmark-fixture-pairs');
+
+// SAFETY: this fixture exclusively writes its own generated benchmark results to the browser session.
+const previousPairs = storedPairs ? JSON.parse(storedPairs) as Record<string, BenchmarkResult> : {};
+
+for (const result of Object.values(previousPairs)) result.timestamp = new Date(result.timestamp);
+
+event.benchmarkResults = previousPairs;
+
+let generated = Number(sessionStorage.getItem('benchmark-fixture-requests') || '0');
+let modelGenerations = Number(sessionStorage.getItem('benchmark-fixture-credits') || '0');
+
 const terminalReceipts = new Set<string>();
-let saved: BenchmarkSavedAnalysis | null = null;
-const savedStatus$ = new BehaviorSubject(false);
+let saved: BenchmarkSavedAnalysis | null = benchmarkSavedAnalysisSchema.safeParse(JSON.parse(sessionStorage.getItem('benchmark-fixture-analysis') || 'null')).data ?? null;
+const savedStatus$ = new BehaviorSubject(!!saved);
+
+document.body.dataset['generations'] = String(generated);
+
+document.body.dataset['modelGenerations'] = String(modelGenerations);
 
 type FixtureOutcome = 'ok' | 'error' | 'lost-response' | 'terminal';
 
@@ -119,6 +138,7 @@ const service = {
   generate: async (_user: User, request: BenchmarkAnalysisRequest) => {
     generated++;
     document.body.dataset['generations'] = String(generated);
+    sessionStorage.setItem('benchmark-fixture-requests', String(generated));
     document.body.dataset['benchmarkRequestId'] = request.requestId;
     const outcome = await waitForFixture('generate');
 
@@ -132,6 +152,7 @@ const service = {
 
     modelGenerations++;
     document.body.dataset['modelGenerations'] = String(modelGenerations);
+    sessionStorage.setItem('benchmark-fixture-credits', String(modelGenerations));
 
     if (outcome === 'terminal') {
       terminalReceipts.add(request.requestId);
@@ -149,6 +170,7 @@ const service = {
         findings: ordered.map(item => ({ id: item.id, interpretation: 'Inspect the measured differences and relevant coverage.' })),
       }) };
     savedStatus$.next(true);
+    sessionStorage.setItem('benchmark-fixture-analysis', JSON.stringify(saved));
     document.body.dataset['savedRequestId'] = saved.requestId;
 
     if (outcome === 'lost-response') {
@@ -159,20 +181,53 @@ const service = {
   },
 };
 
-@Component({ selector: 'app-benchmark-browser', standalone: true, imports: [MaterialModule, BenchmarkModule, EventModule],
-  template: `<app-event-summary [event]="event" [user]="user" [isOwner]="true" [analysisOwnerUid]="user.uid" [selectedActivities]="event.getActivities()" [unitSettings]="units"></app-event-summary>` })
-class BenchmarkBrowserComponent {
+@Component({ selector: 'app-benchmark-browser-event', standalone: true, imports: [MaterialModule, BenchmarkModule, EventModule],
+  template: `<main class="qs-workspace-page"><app-event-summary [event]="event" [user]="user" [isOwner]="true" [analysisOwnerUid]="user.uid" [comparisonOwnerUid]="user.uid" [selectedActivities]="event.getActivities()" [unitSettings]="units"></app-event-summary></main>` })
+class BenchmarkBrowserEventComponent {
   readonly event = event;
   readonly user = user;
   readonly units = getDefaultUserUnitSettings();
 }
 
-bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(), provideRouter([]),
+@Component({ selector: 'app-benchmark-browser', standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
+class BenchmarkBrowserComponent {}
+
+document.querySelector('app-benchmark-browser')?.parentElement?.classList.remove('qs-workspace-page');
+
+bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(), provideRouter([
+  { path: '', pathMatch: 'full', redirectTo: 'user/synthetic-owner/event/synthetic-comparison' },
+  { path: BENCHMARK_ANALYSIS_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'analysis' } },
+  { path: BENCHMARK_REPORT_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'report' } },
+  { path: 'user/:userID/event/:eventID', component: BenchmarkBrowserEventComponent },
+]), { provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy },
   { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
-  { provide: AppAuthService, useValue: { user$: of(user) } },
+  { provide: AppAuthService, useValue: { user$: of(user), authState$: of({ uid: user.uid }) } },
   { provide: AppEventService, useValue: {
     getEventActivitiesAndAllStreams: () => of(event), getEventAndActivities: () => of(event), getEventMetaDataKeys: () => of([]),
-    saveBenchmarkResult: async (_user: User, _eventId: string, result: BenchmarkResult) => ({ benchmarkResults: { [getBenchmarkPairKey(result.referenceId, result.testId)]: result }, hasBenchmark: true, benchmarkDevices: [result.referenceName, result.testName], benchmarkLatestAt: result.timestamp }),
+    getEventAndActivitiesOnce: (owner: User, id: string) => {
+      document.body.dataset['reportEventReads'] = String(Number(document.body.dataset['reportEventReads'] || '0') + 1);
+
+      if (owner.uid !== user.uid || id !== event.getID()) return of(null);
+
+      if (new URLSearchParams(location.search).get('missing') === '1') {
+        for (const activity of event.getActivities().slice(1)) event.removeActivity(activity);
+
+        for (const result of Object.values(event.benchmarkResults ?? {})) result.requiresRegeneration = true;
+      }
+
+      return of(event);
+    },
+    saveBenchmarkResult: async (_user: User, _eventId: string, result: BenchmarkResult) => {
+      if (document.body.dataset['pausePairSave'] === 'true') {
+        delete document.body.dataset['pausePairSave'];
+        await waitForFixture('pair-save');
+      }
+
+      const benchmarkResults = { ...event.benchmarkResults, [getBenchmarkPairKey(result.referenceId, result.testId)]: result };
+      sessionStorage.setItem('benchmark-fixture-pairs', JSON.stringify(benchmarkResults));
+
+      return { benchmarkResults, hasBenchmark: true, benchmarkDevices: [result.referenceName, result.testName], benchmarkLatestAt: result.timestamp };
+    },
   } },
   { provide: AppEventSummaryTabsLocalStorageService, useValue: { getLastSelectedStatsTabId: () => null, setLastSelectedStatsTabId() {} } },
   { provide: AppEventReprocessService, useValue: {} },
@@ -182,7 +237,11 @@ bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(
   { provide: AppFileService, useValue: {} },
   { provide: AppOriginalFileDownloadService, useValue: {} },
   { provide: EventTagService, useValue: { getTags: () => [], normalizeTags: () => [] } },
-  { provide: AppAnalyticsService, useValue: { logEvent() {}, logOwnedResultView() {} } },
+  { provide: AppAnalyticsService, useValue: { logEvent() {}, logOwnedResultView() {
+    document.body.dataset['reportViews'] = String(Number(document.body.dataset['reportViews'] || '0') + 1);
+
+    return true;
+  } } },
   { provide: AppActivityCursorService, useValue: { setCursor() {} } },
   { provide: AppUserSettingsQueryService, useValue: { unitSettings: signal(getDefaultUserUnitSettings()), chartSettings: signal({}), summariesSettings: signal({}) } },
   { provide: AppDeviceColorPreferenceService, useValue: { deviceColorByName: signal({}) } },

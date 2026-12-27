@@ -3,6 +3,8 @@ import { Overlay } from '@angular/cdk/overlay';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
+import { benchmarkReportCommands } from '../helpers/benchmark-report-route.helper';
 import { ActivityInterface, User } from '@sports-alliance/sports-lib';
 import { AppEventInterface, BenchmarkOptions, BenchmarkResult, BenchmarkSourceChangedError, getBenchmarkPairKey } from '@shared/app-event.interface';
 import { isBenchmarkAnalysisEvent } from '@shared/event-classification';
@@ -20,7 +22,7 @@ class BenchmarkStreamsUnavailableError extends Error {
   }
 }
 
-interface BenchmarkFlowConfig {
+export interface BenchmarkFlowConfig {
   event: AppEventInterface;
   persistEvent?: AppEventInterface;
   user?: User;
@@ -36,6 +38,8 @@ interface BenchmarkFlowConfig {
   /** Set only by a private comparison entry point with a known owner. */
   comparisonOwnerUid?: string;
   analysisOwnerUid?: string;
+  replaceReportNavigation?: boolean;
+  isCurrent?: () => boolean;
 }
 
 export type BenchmarkGenerationFailureReason = 'no_overlap' | 'streams_unavailable' | 'no_shared_data' | 'unknown';
@@ -46,6 +50,7 @@ export type BenchmarkGenerationFailureReason = 'no_overlap' | 'streams_unavailab
 export class AppBenchmarkFlowService {
   private readonly haptics = inject(AppHapticsService);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
   constructor(
     private bottomSheet: MatBottomSheet,
     private overlay: Overlay,
@@ -68,7 +73,14 @@ export class AppBenchmarkFlowService {
   }
 
   async openBenchmarkReport(config: BenchmarkFlowConfig): Promise<void> {
-    if (!config.result) return;
+    if (!config.result || config.isCurrent?.() === false) return;
+
+    if (this.canOpenOwnedReport(config)) {
+      await this.navigateToReport(config, false);
+
+      return;
+    }
+
     const [{ BenchmarkBottomSheetComponent }, activeEvent] = await Promise.all([
       import('../components/benchmark/benchmark-bottom-sheet.component'),
       this.resolveEventWithActivitiesOnly(config),
@@ -144,6 +156,8 @@ export class AppBenchmarkFlowService {
     });
 
     const dialogClosed = firstValueFrom(afterClosed$).then(async (result: { activities?: ActivityInterface[]; options: BenchmarkOptions; analysis?: boolean } | undefined) => {
+      if (config.isCurrent?.() === false) return;
+
       if (result?.analysis && this.canOpenAnalysis(config)) {
         await this.openAnalysis({ ...config, event: resolvedEvent });
 
@@ -185,9 +199,25 @@ export class AppBenchmarkFlowService {
     await dialogClosed;
   }
 
-  private canOpenAnalysis(config: BenchmarkFlowConfig): boolean {
-    return config.allowRerun !== false && isBenchmarkAnalysisEvent(config.event) && !!config.user?.uid && !!config.event.getID?.()
+  private canOpenOwnedReport(config: BenchmarkFlowConfig): boolean {
+    return config.allowRerun !== false && !!config.user?.uid && !!config.event.getID?.()
       && (config.analysisOwnerUid === config.user.uid || config.comparisonOwnerUid === config.user.uid);
+  }
+
+  private canOpenAnalysis(config: BenchmarkFlowConfig): boolean {
+    return this.canOpenOwnedReport(config) && isBenchmarkAnalysisEvent(config.event);
+  }
+
+  private async navigateToReport(config: BenchmarkFlowConfig, analysis: boolean): Promise<void> {
+    const ownerID = config.user?.uid;
+    const eventID = config.event.getID?.();
+
+    if (!ownerID || !eventID || config.isCurrent?.() === false) return;
+    await this.router.navigate(benchmarkReportCommands(ownerID, eventID, analysis), {
+      replaceUrl: config.replaceReportNavigation === true,
+      queryParams: !analysis && config.result ? { reference: config.result.referenceId, test: config.result.testId } : undefined,
+      info: { benchmarkReviewTagSuggestions: config.reviewTagSuggestions, measureOwnedComparison: config.comparisonOwnerUid === ownerID },
+    });
   }
 
   observeSavedAnalysis(uid: string, eventId: string) {
@@ -198,17 +228,10 @@ export class AppBenchmarkFlowService {
   }
 
   async openAnalysis(config: BenchmarkFlowConfig, isCurrent: () => boolean = () => true): Promise<void> {
-    if (!this.canOpenAnalysis(config) || !config.user) return;
+    if (!this.canOpenAnalysis(config) || !isCurrent()) return;
 
     try {
-      const [{ BenchmarkAnalysisDialogComponent }, event] = await Promise.all([
-        import('../components/benchmark/benchmark-analysis-dialog.component'), this.resolveEventWithActivitiesOnly(config),
-      ]);
-
-      if (!isCurrent()) return;
-
-      if ((event.getActivities?.() ?? []).length < 2) throw new Error('Recordings are unavailable.');
-      this.dialog.open(BenchmarkAnalysisDialogComponent, { width: '1080px', maxWidth: '96vw', data: { event, user: config.user } });
+      await this.navigateToReport(config, true);
     } catch { this.snackBar.open('Could not open AI benchmark analysis.', 'Close'); }
   }
 
@@ -286,7 +309,9 @@ export class AppBenchmarkFlowService {
       Object.assign(generationConfig.event, resultPatch);
 
       this.analyticsService.logEvent('benchmark_generate_success');
+
       generationConfig.onResult?.(benchmarkResult);
+
       await this.openBenchmarkReport({ ...generationConfig, result: benchmarkResult });
       this.snackBar.open('Benchmark Generated & Saved!', undefined, { duration: 2000 });
       generationSucceeded = true;

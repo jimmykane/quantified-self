@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
 
-it('opens and revisits a four-device analysis from event details and navigates through every phone-width tab', async () => {
+it('navigates and reopens both benchmark routes, then exercises every four-device analysis tab on phones', async () => {
   await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
     async function click(text: string, selector = 'button') {
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
@@ -44,7 +44,7 @@ it('opens and revisits a four-device analysis from event details and navigates t
     async function expectSettledTab(label: string) {
       await waitFor(async () => {
         const state = await evaluate(`(() => {
-          const group = document.querySelector('app-benchmark-analysis-dialog mat-tab-group');
+          const group = document.querySelector('app-benchmark-analysis mat-tab-group');
           const active = group?.querySelector('[role="tab"][aria-selected="true"]');
           return { label: active?.textContent?.trim(), moving: group?.getAnimations({ subtree: true }).some(animation => animation.pending || animation.playState === 'running') };
         })()`);
@@ -91,7 +91,7 @@ it('opens and revisits a four-device analysis from event details and navigates t
       await waitFor(() => evaluate(`(() => {
         const badges = [...document.querySelectorAll('.benchmark-beta-label')].filter(badge => badge.getBoundingClientRect().width > 0);
         return badges.length > 0 && badges.every(badge => {
-          const owner = badge.closest('button, h2');
+          const owner = badge.closest('button, a, app-page-header');
           const bounds = badge.getBoundingClientRect();
           const ownerBounds = owner.getBoundingClientRect();
           return badge.textContent.trim() === 'Beta' && bounds.height > 0
@@ -104,14 +104,17 @@ it('opens and revisits a four-device analysis from event details and navigates t
 
     async function expectCompactLayout() {
       await waitFor(() => evaluate(`(() => {
-        const dialog = document.querySelector('app-benchmark-analysis-dialog .analysis-content');
-        return document.documentElement.scrollWidth <= window.innerWidth && (!dialog || dialog.scrollWidth <= dialog.clientWidth + 1);
+        const content = document.querySelector('app-benchmark-workspace .benchmark-workspace');
+        return document.documentElement.scrollWidth <= window.innerWidth && (!content || content.scrollWidth <= content.clientWidth + 1);
       })()`), 'no horizontal overflow outside intended scroll containers');
       await expectBetaLabels();
     }
 
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-    await send('Page.navigate', { url });
+    await send('Page.navigate', { url: new URL('user/synthetic-owner/event/synthetic-comparison/benchmark', url).href });
+    await waitFor(() => evaluate(`document.body.innerText.includes('No saved report')`), 'direct benchmark route before a saved report');
+    expect(await evaluate(`document.body.dataset.generations`)).toBe('0');
+    await click('Event details', 'a');
     await waitFor(() => evaluate(`!!document.querySelector('.event-ai-analysis-desktop button')`), 'direct event-details action');
     await expectBetaLabels();
     await screenshot('01-event-details-desktop');
@@ -122,14 +125,49 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await expectCompactLayout();
     await screenshot('03-selection-phone');
     await click('Run Benchmark');
-    await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-bottom-sheet button[aria-label="AI analysis (Beta)"]')`), 'saved benchmark shortcut');
+    await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark') && !!document.querySelector('app-benchmark-workspace app-benchmark-report')`), 'saved benchmark route');
+    const pairURL = await evaluate(`location.href`);
+    expect(await evaluate(`({ reference: new URLSearchParams(location.search).get('reference'), test: new URLSearchParams(location.search).get('test') })`)).toEqual({ reference: 'device-1', test: 'device-2' });
+    await expectCompactLayout();
+    expect(await evaluate(`(() => [...document.querySelectorAll('.at-a-glance-label, .at-a-glance-value, .at-a-glance-detail')].every(el => el.scrollWidth <= el.clientWidth + 1))()`)).toBe(true);
+    expect(await evaluate(`document.body.dataset.reportViews`)).toBe('1');
+    await waitFor(() => evaluate(`!document.querySelector('mat-snack-bar-container')`), 'benchmark confirmation dismissed');
     await screenshot('03a-pair-report-phone');
-    await click('auto_awesome', 'app-benchmark-bottom-sheet button[aria-label="AI analysis (Beta)"]');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
+    await screenshot('03a-pair-report-desktop');
+    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
+    await click('Choose recordings');
+    await click('swap_horiz', 'button[aria-label="Swap reference and test activities"]');
+    await evaluate(`document.body.dataset.pausePairSave = 'true'`);
+    await click('Run Benchmark');
+    await finishStage('pair-save', 'Comparing recordings…', '03b-pair-loading-phone');
+    await waitFor(() => evaluate(`new URLSearchParams(location.search).get('reference') === 'device-2' && !!document.querySelector('app-benchmark-workspace app-benchmark-report')`), 'rerun opens the reversed ordered pair');
+    expect(await evaluate(`new URLSearchParams(location.search).get('test')`)).toBe('device-1');
+    expect(await evaluate(`document.body.dataset.reportViews`)).toBe('2');
+    await click('Device Bravo / Device Alpha', 'app-compact-select button');
+    await click('Device Alpha / Device Bravo', '[role="menuitemradio"]');
+    await waitFor(async () => (await evaluate(`location.href`)) === pairURL, 'selecting an existing report restores the original pair URL');
+    await waitFor(() => evaluate(`document.body.dataset.reportViews === '3'`), 'one view recorded for each selected report');
+    await send('Page.reload');
+    await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-workspace app-benchmark-report')`), 'saved pair after refresh');
+    expect(await evaluate(`location.href`)).toBe(pairURL);
+    const readsBeforeTab = await evaluate(`document.body.dataset.reportEventReads`);
+    expect(await evaluate(`document.body.dataset.reportViews`)).toBe('1');
+    await click('AI analysis', 'a[mat-tab-link]');
+    await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark/analysis')`), 'analysis route');
     await finishStage('load', 'Loading saved analysis…', '03b-loading-phone');
     await waitFor(() => evaluate(`document.body.innerText.includes('4 recordings')`), 'AI configuration from report');
     await expectCompactLayout();
-    await click('close', 'button[aria-label="Close AI benchmark analysis"]');
-    await waitFor(() => evaluate(`!document.querySelector('app-benchmark-analysis-dialog')`), 'closed analysis');
+    expect(await evaluate(`document.body.dataset.reportEventReads`)).toBe(readsBeforeTab);
+    expect(await evaluate(`document.body.dataset.reportViews`)).toBe('1');
+    await evaluate(`history.back()`);
+    await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark') && !!document.querySelector('app-benchmark-report')`), 'browser Back restores benchmark route');
+    expect(await evaluate(`location.href`)).toBe(pairURL);
+    expect(await evaluate(`document.body.dataset.reportEventReads`)).toBe(readsBeforeTab);
+    expect(await evaluate(`document.body.dataset.reportViews`)).toBe('2');
+    await click('Event details', 'a');
+    await waitFor(() => evaluate(`location.pathname.endsWith('/event/synthetic-comparison') && !document.querySelector('app-benchmark-workspace')`), 'event details reopened');
     await expectCompactLayout();
     await waitFor(() => evaluate(`!document.querySelector('mat-snack-bar-container')`), 'benchmark confirmation dismissed');
     await screenshot('04-event-details-phone');
@@ -157,12 +195,12 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await click('Generate again');
     await finishStage('prepare', 'Preparing recordings…');
     await finishStage('generate', 'Generating AI analysis…', '05c-generating-phone');
-    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Summary')`), 'AI analysis result');
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis')?.innerText.includes('Summary')`), 'AI analysis result');
     await expectCompactLayout();
     await screenshot('06-overview-phone');
     await click('Findings', '[role="tab"]');
-    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Measurements') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'linked finding chart');
-    expect(await evaluate(`ng.getComponent(document.querySelector('app-benchmark-analysis-dialog')).chartDomain()`)).toEqual({ start: 240, end: 300 });
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis')?.innerText.includes('Measurements') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'linked finding chart');
+    expect(await evaluate(`ng.getComponent(document.querySelector('app-benchmark-analysis')).chartDomain()`)).toEqual({ start: 240, end: 300 });
     await expectCompactLayout();
     await screenshot('07-findings-phone');
     await click('All metrics', 'app-compact-select button');
@@ -200,8 +238,8 @@ it('opens and revisits a four-device analysis from event details and navigates t
     expect(await evaluate(`document.body.dataset.copied.includes('Measurement') || document.body.dataset.copied.includes('Measurements')`)).toBe(true);
     expect(await evaluate(`document.body.dataset.generations`)).toBe('1');
     await screenshot('09-report-phone');
-    await click('close', 'button[aria-label="Close AI benchmark analysis"]');
-    await waitFor(() => evaluate(`!document.querySelector('app-benchmark-analysis-dialog') && document.querySelector('.event-ai-analysis-mobile button').textContent.includes('View AI analysis')`), 'saved action label');
+    await click('Event details', 'a');
+    await waitFor(() => evaluate(`!document.querySelector('app-benchmark-analysis') && document.querySelector('.event-ai-analysis-mobile button').textContent.includes('View AI analysis')`), 'saved action label');
     await expectCompactLayout();
     await screenshot('10-saved-phone');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -209,12 +247,12 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await screenshot('10a-saved-dark-event-phone');
     await click('View AI analysis', '.event-ai-analysis-mobile button');
     await finishStage('load', 'Loading saved analysis…');
-    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Summary')`), 'saved analysis reopened without generation');
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis')?.innerText.includes('Summary')`), 'saved analysis reopened without generation');
     expect(await evaluate(`document.body.dataset.generations`)).toBe('1');
     await expectCompactLayout();
     await screenshot('11-saved-dark-phone');
     await click('Findings', '[role="tab"]');
-    await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-analysis-dialog .busy-status')`), 'saved chart pending');
+    await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-analysis .busy-status')`), 'saved chart pending');
     await delay(350); // Allow the selected tab to finish its Material transition.
     await evaluate(`document.querySelector('.busy-status').scrollIntoView({ block: 'center' })`);
     expect(await evaluate(`(() => { const status = document.querySelector('.busy-status'); const bounds = status.getBoundingClientRect(); return status.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)); })()`)).toBe(true);
@@ -237,7 +275,7 @@ it('opens and revisits a four-device analysis from event details and navigates t
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('2');
     await click('Check analysis status');
     await finishStage('generate', 'Checking analysis status…', '12a-checking-dark-phone');
-    await waitFor(() => evaluate(`document.body.dataset.generations === '3' && document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Summary') && !document.querySelector('.busy-status')`), 'explicit regeneration recovered');
+    await waitFor(() => evaluate(`document.body.dataset.generations === '3' && document.querySelector('app-benchmark-analysis')?.innerText.includes('Summary') && !document.querySelector('.busy-status')`), 'explicit regeneration recovered');
     expect(await evaluate(`document.body.dataset.benchmarkRequestId`)).toBe(requestId);
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('2');
     await click('Analysis settings');
@@ -257,7 +295,7 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await click('Generate again');
     await finishStage('prepare', 'Preparing recordings…');
     await finishStage('generate', 'Generating AI analysis…');
-    await waitFor(() => evaluate(`document.body.dataset.generations === '6' && document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Summary') && !document.querySelector('.busy-status')`), 'explicit fresh generation completed');
+    await waitFor(() => evaluate(`document.body.dataset.generations === '6' && document.querySelector('app-benchmark-analysis')?.innerText.includes('Summary') && !document.querySelector('.busy-status')`), 'explicit fresh generation completed');
     expect(await evaluate(`document.body.dataset.benchmarkRequestId`)).not.toBe(terminalId);
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('4');
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -266,17 +304,42 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await screenshot('13-overview-desktop');
     await click('Findings', '[role="tab"]');
     await waitFor(() => evaluate(`!!document.querySelector('app-event-card-chart-panel canvas')`), 'desktop finding chart');
+    await evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
     await screenshot('13a-findings-desktop');
     await click('Metrics', '[role="tab"]');
     await click('Distance', 'app-compact-select button');
     await click('Heart Rate', '[role="menuitemradio"]');
     await waitFor(() => evaluate(`document.body.innerText.includes('Findings for Heart Rate') && !!document.querySelector('.matrix-scroll') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'selected desktop heart rate metric');
+    await evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
     await screenshot('13b-metrics-desktop');
     await click('Report', '[role="tab"]');
+    await evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
     await screenshot('13c-report-desktop');
-    await click('close', 'button[aria-label="Close AI benchmark analysis"]');
-    await waitFor(() => evaluate(`!document.querySelector('app-benchmark-analysis-dialog') && document.querySelector('.event-ai-analysis-desktop button').textContent.includes('View AI analysis')`), 'saved desktop action');
+    const savedURL = await evaluate(`location.href`);
+    await send('Page.reload');
+    await finishStage('load', 'Loading saved analysis…');
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis')?.innerText.includes('Summary')`), 'saved analysis after direct reload');
+    expect(await evaluate(`location.href`)).toBe(savedURL);
+    expect(await evaluate(`document.body.dataset.generations`)).toBe('6');
+    expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('4');
+    await click('Event details', 'a');
+    await waitFor(() => evaluate(`!document.querySelector('app-benchmark-analysis') && document.querySelector('.event-ai-analysis-desktop button').textContent.includes('View AI analysis')`), 'saved desktop action');
     await expectCompactLayout();
     await screenshot('14-saved-desktop');
-  });
+    await send('Page.navigate', { url: new URL('user/synthetic-owner/event/synthetic-comparison/benchmark?reference=device-1&test=device-2&missing=1', url).href });
+    await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-report')`), 'saved numeric report remains visible after a recording disappears');
+    expect(await evaluate(`!document.querySelector('.report-actions button:first-child')?.textContent?.includes('Choose recordings')`)).toBe(true);
+    await send('Page.navigate', { url: new URL('user/synthetic-owner/event/synthetic-comparison/benchmark/analysis?missing=1', url).href });
+    await finishStage('load', 'Loading saved analysis…');
+    await waitFor(() => evaluate(`document.body.innerText.includes('The recordings have changed.') && document.querySelector('app-benchmark-analysis')?.innerText.includes('Summary')`), 'saved AI report remains visible when recordings changed');
+    expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('4');
+    await send('Page.navigate', { url: new URL('user/other-owner/event/synthetic-comparison/benchmark/analysis', url).href });
+    await waitFor(() => evaluate(`document.body.innerText.includes('Open a comparison from your own account.')`), 'another owner cannot open AI analysis');
+    expect(await evaluate(`document.body.dataset.reportEventReads ?? null`)).toBeNull();
+    expect(await evaluate(`document.querySelector('app-benchmark-analysis') === null`)).toBe(true);
+    await send('Page.navigate', { url: new URL('user/other-owner/event/synthetic-comparison/benchmark', url).href });
+    await waitFor(() => evaluate(`document.body.innerText.includes('Open a comparison from your own account.')`), 'another owner cannot open benchmark report');
+    expect(await evaluate(`document.body.dataset.reportEventReads ?? null`)).toBeNull();
+    expect(await evaluate(`document.querySelector('app-benchmark-report') === null`)).toBe(true);
+  }, { spaRoutes: true });
 }, 120_000);

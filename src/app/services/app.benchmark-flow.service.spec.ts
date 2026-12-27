@@ -5,6 +5,7 @@ import { Overlay } from '@angular/cdk/overlay';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
 import { ActivityInterface, User } from '@sports-alliance/sports-lib';
 import { AppEventInterface, BenchmarkOptions, BenchmarkResult, BenchmarkSourceChangedError, getBenchmarkPairKey } from '@shared/app-event.interface';
 import { AppBenchmarkFlowService } from './app.benchmark-flow.service';
@@ -16,6 +17,7 @@ import { AppHapticsService } from './app.haptics.service';
 
 describe('AppBenchmarkFlowService', () => {
   let service: AppBenchmarkFlowService;
+  const router = { navigate: vi.fn().mockResolvedValue(true) };
   let bottomSheet: { open: ReturnType<typeof vi.fn> };
   let overlay: { scrollStrategies: { noop: ReturnType<typeof vi.fn> } };
   let dialog: { open: ReturnType<typeof vi.fn> };
@@ -71,6 +73,7 @@ describe('AppBenchmarkFlowService', () => {
     TestBed.configureTestingModule({
       providers: [
         AppBenchmarkFlowService,
+        { provide: Router, useValue: router },
         { provide: AppHapticsService, useValue: haptics },
         { provide: MatBottomSheet, useValue: bottomSheet },
         { provide: Overlay, useValue: overlay },
@@ -105,7 +108,7 @@ describe('AppBenchmarkFlowService', () => {
     expect(analyticsService.logEvent).not.toHaveBeenCalled();
   });
 
-  it('measures a saved comparison only when its report opens from the owner list', async () => {
+  it('routes saved owner reports with the exact ordered pair and keeps other reports in the existing sheet', async () => {
     const event = createEvent();
     const user = { uid: 'owner' } as User;
     await service.openBenchmarkReport({ event, user, comparisonOwnerUid: 'owner' });
@@ -113,8 +116,12 @@ describe('AppBenchmarkFlowService', () => {
     await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'other' });
     await service.openBenchmarkReport({ event, user, result: { ...createResult(), requiresRegeneration: true }, comparisonOwnerUid: 'owner' });
     expect(analyticsService.logOwnedResultView).not.toHaveBeenCalled();
-    await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner' });
-    expect(analyticsService.logOwnedResultView).toHaveBeenCalledExactlyOnceWith('owner', 'comparison_result_opened');
+    await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner', replaceReportNavigation: true });
+    await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner', isCurrent: () => false });
+    expect(router.navigate).toHaveBeenCalledTimes(2);
+    expect(router.navigate).toHaveBeenLastCalledWith(['/user', 'owner', 'event', 'event-1', 'benchmark'], expect.objectContaining({ queryParams: { reference: 'a1', test: 'b1' }, replaceUrl: true, info: expect.objectContaining({ measureOwnedComparison: true }) }));
+    expect(bottomSheet.open).toHaveBeenCalledTimes(2);
+    expect(analyticsService.logOwnedResultView).not.toHaveBeenCalled();
   });
 
   it('opens AI analysis directly only for the owner and current event', async () => {
@@ -123,9 +130,10 @@ describe('AppBenchmarkFlowService', () => {
     const user = { uid: 'owner' } as User;
     await service.openAnalysis({ event, user, analysisOwnerUid: 'other' });
     await service.openAnalysis({ event, user, analysisOwnerUid: user.uid }, () => false);
-    expect(dialog.open).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
     await service.openAnalysis({ event, user, analysisOwnerUid: user.uid });
-    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(expect.any(Function), expect.objectContaining({ data: { event, user } }));
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/user', 'owner', 'event', 'event-1', 'benchmark', 'analysis'], expect.objectContaining({ replaceUrl: false }));
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('does not expose AI analysis in any entry point for sequential merges', async () => {
@@ -134,11 +142,13 @@ describe('AppBenchmarkFlowService', () => {
     const user = { uid: 'owner' } as User;
     const config = { event, user, analysisOwnerUid: user.uid };
     await service.openAnalysis(config);
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(dialog.open).not.toHaveBeenCalled();
     await service.openBenchmarkSelectionDialog(config);
     expect(dialog.open).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ data: expect.objectContaining({ allowAnalysis: false }) }));
     await service.openBenchmarkReport({ ...config, result: createResult() });
-    expect(bottomSheet.open).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ data: expect.objectContaining({ allowAnalysis: false }) }));
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/user', 'owner', 'event', 'event-1', 'benchmark'], expect.objectContaining({ queryParams: { reference: 'a1', test: 'b1' } }));
+    expect(bottomSheet.open).not.toHaveBeenCalled();
   });
 
   it('opens read-only reports without allowing rerun generation', async () => {

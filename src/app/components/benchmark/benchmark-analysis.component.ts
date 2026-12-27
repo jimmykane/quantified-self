@@ -1,8 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppThemes, ChartCursorBehaviours, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import type { AppEventInterface } from '@shared/app-event.interface';
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
@@ -23,17 +21,16 @@ import { BrowserCompatibilityService } from '../../services/browser.compatibilit
 import { buildBenchmarkAnalysisChart, buildBenchmarkFindingDisplays, benchmarkNumber, benchmarkTime, replaceBenchmarkAliases,
   relatedBenchmarkFindings, type BenchmarkFindingDisplay } from './benchmark-analysis-view.helper';
 
-export interface BenchmarkAnalysisDialogData { event: AppEventInterface; user: User; }
+export interface BenchmarkAnalysisData { event: AppEventInterface; user: User; }
 
 @Component({
-  selector: 'app-benchmark-analysis-dialog', standalone: true,
+  selector: 'app-benchmark-analysis', standalone: true,
   imports: [CommonModule, MaterialModule, SharedModule, CompactRowComponent, CompactSelectComponent, DetailLoadStatusComponent],
-  templateUrl: './benchmark-analysis-dialog.component.html', styleUrls: ['./benchmark-analysis-dialog.component.scss'],
+  templateUrl: './benchmark-analysis.component.html', styleUrls: ['./benchmark-analysis.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class BenchmarkAnalysisDialogComponent {
-  private readonly data = inject<BenchmarkAnalysisDialogData>(MAT_DIALOG_DATA);
-  private readonly ref = inject(MatDialogRef<BenchmarkAnalysisDialogComponent>);
+export class BenchmarkAnalysisComponent implements OnInit {
+  readonly data = input.required<BenchmarkAnalysisData>();
   private readonly service = inject(BenchmarkAnalysisService);
   private readonly quotaService = inject(AssistantQuotaService);
   private readonly colors = inject(AppEventColorService);
@@ -46,13 +43,13 @@ export class BenchmarkAnalysisDialogComponent {
   private preparedRecordings: BenchmarkRecording[] | null = null;
   private readonly chartRecordings = signal<BenchmarkRecording[] | null>(null);
 
-  readonly activities = this.data.event.getActivities();
-  readonly choices = this.activities.flatMap(activity => {
+  readonly activities = computed(() => this.data().event.getActivities());
+  readonly choices = computed(() => this.activities().flatMap(activity => {
     const id = activity.getID();
 
-    return id ? [{ id, label: activity.creator?.name || 'Recording', color: this.colors.getActivityColor(this.activities, activity) }] : [];
-  });
-  readonly selectedIds = signal(this.choices.slice(0, 10).map(choice => choice.id));
+    return id ? [{ id, label: activity.creator?.name || 'Recording', color: this.colors.getActivityColor(this.activities(), activity) }] : [];
+  }));
+  readonly selectedIds = signal<string[]>([]);
   readonly referenceId = signal<string | null>(null);
   readonly language = signal<'en' | 'sl'>('en');
   readonly autoAlignTime = signal(true);
@@ -85,10 +82,10 @@ export class BenchmarkAnalysisDialogComponent {
   readonly copied = signal(false);
   readonly configurationOpen = signal(true);
   readonly darkTheme = computed(() => this.theme.appTheme() === AppThemes.Dark);
-  readonly units = normalizeUserUnitSettings(this.data.user.settings?.unitSettings);
+  readonly units = computed(() => normalizeUserUnitSettings(this.data().user.settings?.unitSettings));
   readonly durationAxis = XAxisTypes.Duration;
   readonly cursor = ChartCursorBehaviours.ZoomX;
-  readonly selectedChoices = computed(() => this.choices.filter(choice => this.selectedIds().includes(choice.id)));
+  readonly selectedChoices = computed(() => this.choices().filter(choice => this.selectedIds().includes(choice.id)));
   readonly referenceOptions = computed<CompactSelectOption[]>(() => [
     { value: null, label: 'No reference' },
     ...this.selectedChoices().map(choice => ({ value: choice.id, label: choice.label })),
@@ -102,12 +99,12 @@ export class BenchmarkAnalysisDialogComponent {
   ];
   readonly canGenerate = computed(() => !this.loadError() && !this.loading() && !this.generating() && !this.pendingSource()
     && this.selectedIds().length >= 2 && this.selectedIds().length <= 10 && (this.quota()?.remainingCount ?? 0) > 0);
-  readonly resultDevices = computed(() => (this.result()?.activityIds ?? []).map((id, i) => this.choices.find(choice => choice.id === id)
+  readonly resultDevices = computed(() => (this.result()?.activityIds ?? []).map((id, i) => this.choices().find(choice => choice.id === id)
     ?? { id, label: `Recording ${i + 1}`, color: 'var(--mat-sys-outline)' }));
   readonly findings = computed(() => {
     const result = this.result();
 
-    return result ? buildBenchmarkFindingDisplays(result, this.resultDevices(), this.units) : [];
+    return result ? buildBenchmarkFindingDisplays(result, this.resultDevices(), this.units()) : [];
   });
   readonly filteredFindings = computed(() => this.findings().filter(item => (this.kindFilter() === 'all' || this.kindFilter() === item.finding.kind)
     && (this.metricFilter() === 'all' || this.metricFilter() === item.finding.type)));
@@ -133,7 +130,7 @@ export class BenchmarkAnalysisDialogComponent {
   readonly metricRows = computed(() => {
     const metric = this.metric(), evidence = this.result()?.evidence;
 
-    return metric && evidence ? this.resultDevices().map((device, i) => ({ ...device, value: benchmarkNumber(metric.type, metric.values[i], this.units),
+    return metric && evidence ? this.resultDevices().map((device, i) => ({ ...device, value: benchmarkNumber(metric.type, metric.values[i], this.units()),
       coverage: !BENCHMARK_TOTAL_METRICS.includes(metric.type) ? `${(metric.counts[i] / evidence.expectedSamples * 100).toFixed(1)}%` : '—' })) : [];
   });
   readonly matrix = computed(() => {
@@ -142,21 +139,21 @@ export class BenchmarkAnalysisDialogComponent {
     return metric ? this.resultDevices().map((device, a) => ({ label: device.label, cells: this.resultDevices().map((_, b) => {
       const pair = metric.pairs.find(item => item.a === Math.min(a, b) && item.b === Math.max(a, b));
 
-      return a === b ? '—' : pair ? benchmarkNumber(metric.type, pair.mae, this.units) : 'Unavailable';
+      return a === b ? '—' : pair ? benchmarkNumber(metric.type, pair.mae, this.units()) : 'Unavailable';
     }) })) : [];
   });
   readonly chart = computed(() => {
     const result = this.result(), recordings = this.chartRecordings(), type = this.tab() === 1 ? this.active()?.finding.type : this.metric()?.type;
 
     return result && recordings && type && !this.stale()
-      ? buildBenchmarkAnalysisChart(recordings, result, this.resultDevices(), type, this.units, this.focus()) : null;
+      ? buildBenchmarkAnalysisChart(recordings, result, this.resultDevices(), type, this.units(), this.focus()) : null;
   });
   readonly chartDomain = computed(() => ({ start: this.chart()?.minX ?? 0, end: this.chart()?.maxX ?? 1 }));
   readonly activeInterval = computed(() => {
     const finding = this.active()?.finding;
 
     return finding?.from !== null && finding?.from !== undefined && finding.to !== null
-      ? `${benchmarkTime(finding.from, this.units)} – ${benchmarkTime(finding.to, this.units)}` : '';
+      ? `${benchmarkTime(finding.from, this.units())} – ${benchmarkTime(finding.to, this.units())}` : '';
   });
   readonly measurementContext = computed(() => {
     const result = this.result();
@@ -172,19 +169,19 @@ export class BenchmarkAnalysisDialogComponent {
     interpretation: replaceBenchmarkAliases(this.result()?.interpretation.metrics.find(item => item.type === metric.type)?.interpretation ?? '', this.resultDevices()),
     findings: this.findings().filter(item => item.finding.type === metric.type).slice(0, 3) })));
 
-  constructor() {
-    this.service.ownerChanges(this.data.user.uid).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(owner => { if (!owner) this.ref.close(); });
+  ngOnInit(): void {
+    this.selectedIds.set(this.choices().slice(0, 10).map(choice => choice.id));
     void this.load();
   }
 
-  private get eventId(): string { return this.data.event.getID() ?? ''; }
-  private get current(): boolean { return !this.destroyRef.destroyed && this.service.isOwner(this.data.user.uid); }
+  private get eventId(): string { return this.data().event.getID() ?? ''; }
+  private get current(): boolean { return !this.destroyRef.destroyed && this.service.isOwner(this.data().user.uid); }
 
   async load(): Promise<void> {
     this.loading.set(true); this.loadError.set(false); this.error.set('');
 
     try {
-      const [saved, quota] = await Promise.all([this.service.load(this.data.user, this.eventId), this.quotaService.loadQuotaStatus()]);
+      const [saved, quota] = await Promise.all([this.service.load(this.data().user, this.eventId), this.quotaService.loadQuotaStatus()]);
 
       if (!this.current) return;
       this.quota.set(quota); this.pendingSource.set(saved.pending); this.stale.set(saved.stale);
@@ -193,7 +190,7 @@ export class BenchmarkAnalysisDialogComponent {
         this.setResult(saved.result);
         this.tab.set(0);
 
-        if (saved.result.activityIds.every(id => this.choices.some(choice => choice.id === id))) {
+        if (saved.result.activityIds.every(id => this.choices().some(choice => choice.id === id))) {
           this.selectedIds.set(saved.result.activityIds);
           this.referenceId.set(saved.result.reference === null ? null : saved.result.activityIds[saved.result.reference]);
           this.language.set(saved.result.language); this.autoAlignTime.set(saved.result.autoAlignTime);
@@ -214,7 +211,7 @@ export class BenchmarkAnalysisDialogComponent {
 
   selectDevices(ids: string[]): void {
     if (ids.length > 10) return;
-    this.selectedIds.set(this.choices.filter(choice => ids.includes(choice.id)).map(choice => choice.id));
+    this.selectedIds.set(this.choices().filter(choice => ids.includes(choice.id)).map(choice => choice.id));
 
     if (this.referenceId() && !ids.includes(this.referenceId()!)) this.referenceId.set(null);
     this.request = null; this.haptics.selection();
@@ -234,7 +231,7 @@ export class BenchmarkAnalysisDialogComponent {
         if (!requestId) throw new Error('Secure request IDs are unavailable.');
         const activityIds = [...this.selectedIds()];
 
-        const prepared = await this.service.prepare(this.data.user, { eventId: this.eventId, requestId, activityIds,
+        const prepared = await this.service.prepare(this.data().user, { eventId: this.eventId, requestId, activityIds,
           reference: this.referenceId() ? activityIds.indexOf(this.referenceId()!) : null, autoAlignTime: this.autoAlignTime(), language: this.language() });
 
         if (!this.current) return;
@@ -242,7 +239,7 @@ export class BenchmarkAnalysisDialogComponent {
       }
 
       if (!retry) this.generationPhase.set('generating');
-      const result = await this.service.generate(this.data.user, this.request);
+      const result = await this.service.generate(this.data().user, this.request);
 
       if (!this.current) return;
       this.setResult(result); this.stale.set(false); this.chartRecordings.set(this.preparedRecordings);
@@ -281,7 +278,7 @@ export class BenchmarkAnalysisDialogComponent {
     this.loadingChart.set(true); this.chartError.set(false);
 
     try {
-      const data = await this.service.recordings(this.data.user, this.eventId, result.activityIds, result.sourceRevision);
+      const data = await this.service.recordings(this.data().user, this.eventId, result.activityIds, result.sourceRevision);
 
       if (this.current && result === this.result()) this.chartRecordings.set(data.recordings);
     } catch { if (this.current && result === this.result()) this.chartError.set(true); }

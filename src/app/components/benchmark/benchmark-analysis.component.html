@@ -1,8 +1,4 @@
-<header class="analysis-title">
-  <h2 mat-dialog-title>AI benchmark analysis <span class="benchmark-beta-label">Beta</span></h2>
-  <button mat-icon-button mat-dialog-close aria-label="Close AI benchmark analysis"><mat-icon>close</mat-icon></button>
-</header>
-<mat-dialog-content class="analysis-content">
+<div class="analysis-content">
   @if (loading()) {
     <ng-container [ngTemplateOutlet]="busyStatus" [ngTemplateOutletContext]="{ $implicit: 'Loading saved analysis…' }" />
   } @else if (loadError()) {
@@ -30,7 +26,7 @@
             <mat-label>Recordings</mat-label>
             <mat-select multiple [value]="selectedIds()" [disabled]="generating()" (selectionChange)="selectDevices($event.value)">
               <mat-select-trigger>{{ selectedIds().length }} recordings selected</mat-select-trigger>
-              @for (device of choices; track device.id) {
+              @for (device of choices(); track device.id) {
                 <mat-option [value]="device.id" [disabled]="selectedIds().length >= 10 && !selectedIds().includes(device.id)">
                   <span class="device-dot" [style.background]="device.color"></span>{{ device.label }}
                 </mat-option>
@@ -194,7 +190,7 @@
       </mat-tab-group>
     }
   }
-</mat-dialog-content>
+</div>
 <ng-template #busyStatus let-message>
   <div class="busy-status" role="status"><mat-spinner diameter="24" aria-hidden="true" /><span>{{ message }}</span></div>
 </ng-template>
@@ -216,7 +212,7 @@
       } @else if (chartError()) {
         <app-detail-load-status heading="Chart unavailable" message="The recording data could not be loaded." [failed]="true" [compact]="true" (retry)="ensureChart()" />
       } @else if (chart(); as panel) {
-        <app-event-card-chart-panel [panel]="panel" [xAxisType]="durationAxis" [darkTheme]="darkTheme()" [xDomain]="chartDomain()" [cursorBehaviour]="cursor" [colorAltitudeByGrade]="false" [showLaps]="false" [showSwimLengths]="false" [showActivityNamesInTooltip]="true" [userUnitSettings]="units" />
+        <app-event-card-chart-panel [panel]="panel" [xAxisType]="durationAxis" [darkTheme]="darkTheme()" [xDomain]="chartDomain()" [cursorBehaviour]="cursor" [colorAltitudeByGrade]="false" [showLaps]="false" [showSwimLengths]="false" [showActivityNamesInTooltip]="true" [userUnitSettings]="units()" />
       } @else { <p class="secondary">No chart is available for this metric.</p> }
     </app-compact-row>
   }

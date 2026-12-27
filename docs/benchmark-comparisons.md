@@ -70,6 +70,15 @@ service/preservation specs, Functions build, Angular compiler and Firestore Rule
 Benchmarks remain excluded from Training activity load. This change adds no Training formulas or MCP read/write
 surface, consent, provider delivery, FIT decoding, deployment or automatic reparse campaign.
 
+## Report navigation
+
+Private saved comparisons use two event-level report pages. The conventional report lives at
+`/user/:userID/event/:eventID/benchmark`; its optional `reference` and `test` query parameters identify an ordered
+pair. The group AI report lives at `/user/:userID/event/:eventID/benchmark/analysis` and opens the latest saved
+analysis or its settings. Both pages require the current account to own the event, support direct links and refresh,
+and use the same event context, existing chart and report logic. The public comparison share URL continues to open
+its read-only numerical report. Opening a route does not start generation on its own.
+
 ## AI analysis
 
 Owners can open AI analysis directly from the event details or from the benchmark selection or report and choose two to ten recordings,

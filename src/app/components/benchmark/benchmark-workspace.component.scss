@@ -1,0 +1,12 @@
+@use './benchmark-beta-label';
+
+:host { display: block; }
+mat-tab-nav-panel { display: block; padding-block: var(--space-3); min-width: 0; }
+.workspace-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 100px;
+  color: var(--mat-sys-on-surface-variant);
+}
