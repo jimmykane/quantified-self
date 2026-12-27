@@ -15,6 +15,7 @@ import {
 import {
     cleanupQueueItemAfterUserDeletionGuard,
     QueueItemUserGuardedUpdateResult,
+    type UpdateQueueItemIfUserActiveParams,
 } from './queue/dispatch-marker';
 import {
     clearRevisionProcessingLeaseUpdate,
@@ -397,6 +398,7 @@ interface QueueItemTransitionIfCurrentUserActiveParams {
     actionDescription: string;
     isCurrent: (queueItem: Record<string, unknown>) => boolean;
     cleanupOnDeletedUser?: boolean;
+    isAuthorizedInTransaction?: UpdateQueueItemIfUserActiveParams['isAuthorizedInTransaction'];
 }
 
 async function runQueueItemTransitionIfCurrentUserActive(
@@ -434,6 +436,10 @@ async function runQueueItemTransitionIfCurrentUserActive(
             ? queueItemSnapshot.data() as Record<string, unknown>
             : null;
         if (!currentQueueItem || !params.isCurrent(currentQueueItem)) {
+            return QueueItemUserGuardedUpdateResult.NotCurrent;
+        }
+
+        if (params.isAuthorizedInTransaction && !(await params.isAuthorizedInTransaction(db, transaction))) {
             return QueueItemUserGuardedUpdateResult.NotCurrent;
         }
 
@@ -557,6 +563,8 @@ export interface IncreaseRetryCountIfCurrentUserActiveParams {
     destinationRestartProviderUserID?: string;
     /** Provider state to change atomically on a retry, never on exhaustion. */
     additionalRetryData?: Record<string, unknown>;
+    /** Additional server-owned authority for replacing a confirmed provider operation. */
+    isAuthorizedInTransaction?: UpdateQueueItemIfUserActiveParams['isAuthorizedInTransaction'];
     /** Adds provider-owned state to the same transaction as retry-exhausted DLQ movement. */
     onRetryExhaustedInTransaction?: (
         transaction: admin.firestore.Transaction,
