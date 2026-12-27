@@ -18,7 +18,7 @@ Codex discovers the repository entries in `.agents/skills/`. In Hermes, run `her
 
 ## Feature delivery
 
-Install the shared `engineering-feature-delivery` skill in your Codex, Claude Code, or Antigravity profile using the [Engineering Workflows personal setup](https://github.com/jimmykane/engineering-workflows#install-and-update). Use [v0.8.3](https://github.com/jimmykane/engineering-workflows/releases/tag/v0.8.3) and open a fresh client session after installing. Quantified Self uses the personal install because its repository is public.
+Install the shared `engineering-feature-delivery` skill in your Codex, Claude Code, or Antigravity profile using the [Engineering Workflows personal setup](https://github.com/jimmykane/engineering-workflows#install-and-update). Use the [latest published stable release](https://github.com/jimmykane/engineering-workflows/releases/latest) and open a fresh client session after installing. Quantified Self uses the personal install because its repository is public.
 
 Start with the ticket or an [Engineering Workflows task brief](https://github.com/jimmykane/engineering-workflows/blob/main/templates/task-brief.md). Include the goal, current behavior and sanitized evidence, constraints, and acceptance checks. Use the shared skill with the scoped Quantified Self instructions and apply these repo rules in every case.
 
@@ -36,6 +36,12 @@ If the skill is unavailable, start from the ticket, sanitized evidence, and scop
 - For review-and-fix requests, repair supported findings, rerun verification for the affected behavior, and inspect the resulting diff. Use the [test matrix](../.agent/rules/verify-changes-with-tests.md) and [CI guide](ci-testing.md). For UI changes, exercise the changed interaction and relevant viewport or theme. For delivery or MCP changes, distinguish local contract checks, transport results, and verified durable outcomes.
 - For an existing feature PR, apply the [standing push authorization](../AGENTS.md#commits-prs-and-releases) if it fits. Check that the remote still points to the expected branch before pushing and compare the resulting PR head with the final local commit. Update verification notes when needed and verify the status at that head. Prior evidence can carry forward when its inputs and affected paths still match. When asked to monitor CI, stay with the requested head through the terminal result.
 - If the remote has unexpected commits or the named checkout has overlapping edits, inspect how they relate to the task. Preserve both sets of work and surface any genuine conflict in scope.
+
+## Ticket completion
+
+Quantified Self uses `develop` for feature integration and `main` as the default branch and code-delivery milestone. In a PR targeting `develop`, use an ordinary reference such as `Refs #123` to identify the issue and state whether its acceptance checks are complete. Keep partially completed tickets and parent issues with outstanding work open.
+
+When preparing an authorized promotion PR targeting `main`, include `Closes #123` separately for each issue fully addressed by the promoted changes whose acceptance checks and agreed completion milestone are satisfied. GitHub closes those linked issues on the authorized merge. Check the actual promotion diff and the issue scope before adding each closing link. Use ordinary references for issues awaiting another change, successful production deployment, data migration, or a separately approved activation; a merge alone cannot establish those outcomes. Verify linked issues and their status after the authorized merge, and report any unresolved ticket without directly changing its status unless the owner has authorized that effect.
 
 ## Git and release effects
 
