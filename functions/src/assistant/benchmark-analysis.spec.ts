@@ -69,6 +69,7 @@ describe('group benchmark evidence', () => {
     const recordings = fixtures.recordingsFor(cases[5]);
     const evidence = analyzeBenchmarkGroup(recordings, null, true);
     expect(evidence.offsets).toEqual([0, 0, 0, 0]);
+    expect(evidence.alignment).toEqual(['anchor', 'unavailable', 'unavailable', 'unavailable']);
     expect(evidence.metrics.find(metric => metric.type === 'Altitude')?.pairs.every(pair => pair.correlation === null)).toBe(true);
     expect(() => analyzeBenchmarkGroup([recordings[0], { ...recordings[1], startMs: recordings[0].endMs + 5000 }], null, false)).toThrow('overlap');
   });
@@ -80,6 +81,18 @@ describe('group benchmark evidence', () => {
     const invalid = interpretationFor(input);
     invalid.findings[0].id = 'F99';
     expect(() => validateBenchmarkInterpretation(invalid, input.evidence)).toThrow('evidence references');
+    const window = input.evidence.findings.find(finding => finding.type === 'GNSS separation' && finding.fact === 'window')!;
+    const wrongAlias = interpretationFor(input);
+    wrongAlias.findings.find(item => item.id === window.id)!.interpretation = 'D2 and D0 drift apart.';
+    expect(() => validateBenchmarkInterpretation(wrongAlias, input.evidence)).toThrow('device alias');
+    const wrongPair = interpretationFor(input);
+    wrongPair.findings.find(item => item.id === window.id)!.interpretation = 'D2 and D4 drift apart.';
+    expect(() => validateBenchmarkInterpretation(wrongPair, input.evidence)).toThrow('device alias');
+    const omitted = interpretationFor(input);
+    omitted.findings = omitted.findings.filter(item => item.id !== window.id);
+    expect(() => validateBenchmarkInterpretation(omitted, input.evidence)).toThrow('required interval');
+    expect(JSON.parse(projection).findings.find((finding: { id: string }) => finding.id === window.id).readings.map((reading: { device: string }) => reading.device)).toEqual(['D1', 'D3']);
+
     expect(() => validateBenchmarkRequest({ ...input, activityIds: ['duplicate', 'duplicate'] })).toThrow();
   });
 });

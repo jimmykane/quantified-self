@@ -131,7 +131,7 @@ export class BenchmarkAnalysisDialogComponent {
     if (!result) return '';
     const devices = this.resultDevices();
     const reference = result.reference === null ? 'No selected reference' : `Reference: ${devices[result.reference]?.label}`;
-    const offsets = result.evidence.offsets.map((seconds, index) => `${devices[index]?.label}: ${seconds > 0 ? '+' : ''}${seconds}s`).join(' · ');
+    const offsets = result.evidence.offsets.map((seconds, index) => `${devices[index]?.label}: ${seconds > 0 ? '+' : ''}${seconds}s${result.evidence.alignment[index] === 'unavailable' ? ' (alignment uncertain)' : ''}`).join(' · ');
 
     return `${reference} · ${result.evidence.stepSeconds}s sample spacing · Time offsets: ${offsets}`;
   });

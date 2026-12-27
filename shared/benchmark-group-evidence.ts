@@ -1,7 +1,7 @@
 import { DataAltitude, DataDistance, DataGNSSDistance, DataLatitudeDegrees, DataLongitudeDegrees, DataRRRMSSD, DataSpeed } from '@sports-alliance/sports-lib/metrics';
 import {
   BENCHMARK_ANALYSIS_MAX_DEVICES, BENCHMARK_ANALYSIS_MAX_FINDINGS, BENCHMARK_GPS_METRIC, BENCHMARK_METRIC_TYPES,
-  type BenchmarkEvidence, type BenchmarkFinding, type BenchmarkMetric, type BenchmarkPair,
+  type BenchmarkEvidence, type BenchmarkFinding, type BenchmarkMetric, type BenchmarkPair, type BenchmarkAlignment,
 } from './benchmark-analysis';
 
 export interface BenchmarkRecording {
@@ -77,7 +77,9 @@ class PairedSamples {
   }
 }
 
-function offsetFor(anchor: BenchmarkRecording, recording: BenchmarkRecording): number {
+interface AlignmentDecision { offset: number; status: BenchmarkAlignment; }
+
+function offsetFor(anchor: BenchmarkRecording, recording: BenchmarkRecording): AlignmentDecision {
   const start = Math.max(anchor.startMs, recording.startMs), end = Math.min(anchor.endMs, recording.endMs);
   const sampleStart = Math.max(start, (start + end - 300_000) / 2);
   const sampleEnd = Math.min(end, sampleStart + 300_000);
@@ -107,12 +109,12 @@ function offsetFor(anchor: BenchmarkRecording, recording: BenchmarkRecording): n
     const original = scores.find(score => score.offset === 0);
     const best = scores.sort((a, b) => b.correlation - a.correlation || Math.abs(a.offset) - Math.abs(b.offset))[0];
 
-    if (original && best && best.correlation >= 0.8 && best.correlation - original.correlation >= 0.03) return best.offset;
+    if (original && best && best.correlation >= 0.8 && best.correlation - original.correlation >= 0.03) return { offset: best.offset, status: 'aligned' };
 
-    if (original) return 0;
+    if (original && original.correlation >= 0.8) return { offset: 0, status: 'recorded' };
   }
 
-  return 0;
+  return { offset: 0, status: 'unavailable' };
 }
 
 function pairAccumulators(size: number): PairedSamples[] {
@@ -153,7 +155,16 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
   }
 
   const anchor = recordings[reference ?? 0];
-  const offsets = recordings.map(recording => autoAlignTime && recording !== anchor ? offsetFor(anchor, recording) : 0);
+
+  const alignments = recordings.map((recording, index): AlignmentDecision => {
+    if (!autoAlignTime) return { offset: 0, status: 'disabled' };
+
+    if (index === (reference ?? 0)) return { offset: 0, status: 'anchor' };
+
+    return offsetFor(anchor, recording);
+  });
+
+  const offsets = alignments.map(alignment => alignment.offset);
   const startMs = Math.ceil(Math.max(...recordings.map((recording, i) => recording.startMs + offsets[i] * 1000)));
   const endMs = Math.min(...recordings.map((recording, i) => recording.endMs + offsets[i] * 1000));
   const duration = (endMs - startMs) / 1000;
@@ -304,7 +315,7 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
     for (const items of extras) if (items[i] && candidates.length < BENCHMARK_ANALYSIS_MAX_FINDINGS) candidates.push(items[i]);
   }
 
-  return { startMs, duration, stepSeconds, expectedSamples, offsets, metrics,
+  return { startMs, duration, stepSeconds, expectedSamples, offsets, alignment: alignments.map(item => item.status), metrics,
     findings: candidates.map((candidate, i) => ({ ...candidate, id: `F${i + 1}` })) };
 }
 

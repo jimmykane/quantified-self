@@ -18,6 +18,9 @@ export const BENCHMARK_ANALYSIS_MAX_REQUEST_BYTES = 192 * 1024;
 export const BENCHMARK_MODEL_EVIDENCE_MAX_BYTES = 24 * 1024;
 export const BENCHMARK_ANALYSIS_MAX_FINDINGS = 40;
 export const BENCHMARK_ANALYSIS_LEASE_MS = 4 * 60_000;
+export const BENCHMARK_ALIGNMENT_STATES = ['anchor', 'disabled', 'aligned', 'recorded', 'unavailable'] as const;
+
+export type BenchmarkAlignment = typeof BENCHMARK_ALIGNMENT_STATES[number];
 
 const finite = z.number().finite();
 const metricType = z.enum(BENCHMARK_METRIC_TYPES);
@@ -51,7 +54,7 @@ const findingSchema = z.strictObject({
 
 export const benchmarkEvidenceSchema = z.strictObject({
   startMs: z.number().int().positive(), duration: finite.positive(), stepSeconds: z.number().int().positive(),
-  expectedSamples: sampleCount.min(2), offsets: z.array(z.number().int().min(-15).max(15)).min(2).max(10),
+  expectedSamples: sampleCount.min(2), alignment: z.array(z.enum(BENCHMARK_ALIGNMENT_STATES)).min(2).max(10), offsets: z.array(z.number().int().min(-15).max(15)).min(2).max(10),
   metrics: z.array(metricSchema).min(1).max(BENCHMARK_METRIC_TYPES.length),
   findings: z.array(findingSchema).min(1).max(BENCHMARK_ANALYSIS_MAX_FINDINGS),
 });
@@ -106,10 +109,16 @@ export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): Ben
   const size = activityIds.length;
 
   if (new Set(activityIds).size !== size || (reference !== null && reference >= size)
-    || evidence.offsets.length !== size || (!request.autoAlignTime && evidence.offsets.some(offset => offset !== 0))
+    || evidence.offsets.length !== size || evidence.alignment.length !== size || (!request.autoAlignTime && evidence.offsets.some(offset => offset !== 0))
     || evidence.expectedSamples !== Math.floor(evidence.duration / evidence.stepSeconds) + 1) {
     throw new Error('Invalid comparison domain.');
   }
+
+  if (evidence.alignment.some((state, index) => request.autoAlignTime
+    ? (index === (reference ?? 0) ? state !== 'anchor' : state === 'anchor' || state === 'disabled')
+      || (state === 'aligned') !== (evidence.offsets[index] !== 0)
+    : state !== 'disabled' || evidence.offsets[index] !== 0)) throw new Error('Invalid alignment status.');
+
 
   const types = new Set(evidence.metrics.map(metric => metric.type));
 
@@ -173,6 +182,13 @@ export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): Ben
   return request;
 }
 
+function validInterpretationAliases(text: string, devices: readonly number[]): boolean {
+  const allowed = new Set(devices.map(device => `D${device + 1}`));
+  const aliases = [...text.matchAll(/\bD[0-9]+\b/gi)].map(match => match[0].toUpperCase());
+
+  return aliases.every(alias => allowed.has(alias)) && !/[0-9]/.test(text.replace(/\bD[0-9]+\b/gi, ''));
+}
+
 export function validateBenchmarkInterpretation(interpretation: BenchmarkInterpretation, evidence: BenchmarkEvidence): BenchmarkInterpretation {
   const findings = new Map(evidence.findings.map(finding => [finding.id, finding]));
   const metrics = new Set(evidence.metrics.map(metric => metric.type));
@@ -185,6 +201,22 @@ export function validateBenchmarkInterpretation(interpretation: BenchmarkInterpr
       || metric.evidenceIds.some(id => findings.get(id)?.type !== metric.type))) {
     throw new Error('The model returned unknown or incomplete evidence references.');
   }
+
+  const selected = new Set(interpretation.findings.map(item => item.id));
+  const selectedTypes = new Set(interpretation.findings.map(item => findings.get(item.id)!.type));
+
+  if (selectedTypes.size !== metrics.size || evidence.findings.some(finding =>
+    (finding.fact === 'window' || finding.kind === 'quality') && !selected.has(finding.id))) {
+    throw new Error('The model omitted required interval, quality, or metric evidence.');
+  }
+
+  if (!validInterpretationAliases(interpretation.summary, evidence.offsets.map((_, i) => i))
+    || interpretation.findings.some(item => !validInterpretationAliases(item.interpretation, findings.get(item.id)!.devices))
+    || interpretation.metrics.some(item => !validInterpretationAliases(item.interpretation,
+      item.evidenceIds.flatMap(id => findings.get(id)!.devices)))) {
+    throw new Error('The model returned an unsupported device alias or numeric measurement.');
+  }
+
 
   return interpretation;
 }

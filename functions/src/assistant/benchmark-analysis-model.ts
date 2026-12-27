@@ -13,8 +13,8 @@ export interface BenchmarkModelUsage {
 }
 
 const SYSTEM = `You interpret measurements from a same-session sports-device comparison for a hardware reviewer.
-The JSON evidence was calculated by Quantified Self. All device indices are zero-based; refer to them as D1, D2, etc.
-An optional reference is a comparison baseline only. Agreement among devices cannot establish accuracy. GNSS separation is relative distance between tracks in meters; its device values are mean separation from peers. Distance totals and R-R RMSSD are whole-recording saved statistics; other means and counts refer to the overlapping clock. Coverage values are counts of valid samples, including common count where supplied. Null means unavailable, not zero. Constant streams and cadence-lock or dropout detections are possible signal-quality observations; avoid asserting a sensor cause. Window evidence covers only the supplied interval. Different power algorithms can disagree without establishing which is correct.
+The JSON evidence was calculated by Quantified Self. Device labels are explicit aliases such as D1, D2, D3. Use exactly the alias labels present in the evidence; never infer or renumber a device. Each reading and finding lists the relevant aliases. In a finding interpretation, mention only aliases in that finding; in a metric interpretation, mention only aliases in its cited findings.
+An optional reference is a comparison baseline only. Agreement among devices cannot establish accuracy. GNSS separation is relative distance between tracks in meters; its device values are mean separation from peers. Distance totals and R-R RMSSD are whole-recording saved statistics; their validSamples value of one denotes an available saved statistic. Other means and sample counts refer to the overlapping clock. Coverage values are counts of valid samples, including common count where supplied. Null means unavailable, not zero. Constant streams and cadence-lock or dropout detections are possible signal-quality observations; refrain from speculating about their cause. If any alignment is unavailable, state that the comparison retains original recorded time for it and timing certainty is limited. Window evidence covers only the supplied interval. Different power algorithms can disagree without establishing which is correct.
 Write a short overall summary and exactly one concise qualitative interpretation for EVERY supplied metric, including unavailable metrics. Reference its evidence IDs.
 The findings list is the reviewer's prioritized navigation. FIRST include EVERY supplied finding whose fact is window, coverage, dropout, stuck, or cadence_lock, using its exact ID. Those evidence IDs must appear in findings even when its metric already has a summary. Put the strongest sustained window first. Then for each metric without any included finding, include a representative summary or pair ID, including agreements and unavailable sensors. Verify that every metric is represented and every window and quality evidence ID is present. Add other informative distinct pairs if useful. Each finding interpretation should be one short sentence, about 20 words or fewer. For a window finding, describe the participating devices and interval divergence qualitatively.
 Quantified Self renders exact measurements and chart intervals separately. Use qualitative wording without numerical measurements, percentages, units, or clock times in the summary or interpretations. Device aliases D1, D2, etc. are allowed. Explain uncertainty and relative agreement; do not invent facts, assert causes or rank accuracy. No checklist, action instructions or diagnosis. Use the requested language, preserving evidence IDs and device aliases. Return only structured JSON.`;
@@ -22,12 +22,18 @@ Quantified Self renders exact measurements and chart intervals separately. Use q
 export function benchmarkModelProjection(request: BenchmarkAnalysisRequest): string {
   const { evidence, reference, language, autoAlignTime } = request;
 
+  const alias = (index: number) => `D${index + 1}`;
+
   const projection = {
-    language, reference, autoAlignTime, durationSeconds: evidence.duration, stepSeconds: evidence.stepSeconds,
-    expectedSamples: evidence.expectedSamples, offsetsSeconds: evidence.offsets,
-    devices: evidence.offsets.map((_, i) => `D${i + 1}`),
-    metrics: evidence.metrics.map(metric => ({ type: metric.type, values: metric.values, counts: metric.counts })),
-    findings: evidence.findings,
+    language, reference: reference === null ? null : alias(reference), autoAlignTime, durationSeconds: evidence.duration,
+    stepSeconds: evidence.stepSeconds, expectedSamples: evidence.expectedSamples,
+    devices: evidence.offsets.map((offsetSeconds, i) => ({ alias: alias(i), offsetSeconds, alignment: evidence.alignment[i] })),
+    metrics: evidence.metrics.map(metric => ({ type: metric.type, readings: metric.values.map((value, i) => ({
+      device: alias(i), value, validSamples: metric.counts[i],
+    })) })),
+    findings: evidence.findings.map(({ devices, values, ...finding }) => ({ ...finding,
+      readings: devices.map((device, i) => ({ device: alias(device), value: values[i] })),
+    })),
   };
 
   const payload = JSON.stringify(projection);
@@ -56,7 +62,7 @@ export async function generateBenchmarkInterpretation(request: BenchmarkAnalysis
   };
 
   const response = await assistantGenkit.generate({
-    system: correction ? `${SYSTEM}\nThe previous response was invalid. Include exactly one metric entry per metric, using known evidence IDs.` : SYSTEM,
+    system: correction ? `${SYSTEM}\nThe previous response was invalid. Include every window and quality finding, one metric entry per metric, use exact supplied evidence IDs and aliases, and omit numeric measurements.` : SYSTEM,
     prompt: payload,
     output: { format: 'json', jsonSchema: benchmarkInterpretationJSONSchema() },
     config: { maxOutputTokens: 4096, temperature: 0.2 }, use: [middleware],

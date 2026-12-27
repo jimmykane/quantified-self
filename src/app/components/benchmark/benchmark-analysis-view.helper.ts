@@ -23,7 +23,7 @@ export function benchmarkTime(seconds: number, units: UserUnitSettingsInterface)
 }
 
 export function replaceBenchmarkAliases(text: string, devices: readonly BenchmarkDeviceDisplay[]): string {
-  return text.replace(/\bD(10|[1-9])\b/g, (alias, index: string) => devices[Number(index) - 1]?.label ?? alias);
+  return text.replace(/\bD(10|[1-9])\b/gi, (alias, index: string) => devices[Number(index) - 1]?.label ?? alias);
 }
 
 export function buildBenchmarkFindingDisplays(result: BenchmarkSavedAnalysis, devices: readonly BenchmarkDeviceDisplay[], units: UserUnitSettingsInterface): BenchmarkFindingDisplay[] {
