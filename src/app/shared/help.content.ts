@@ -627,8 +627,8 @@ The sync guides' **Start Setup** action opens Connections. If sign-in or onboard
 
 ## Where things live
 
-- Open **Main navigation** to reach your daily workspaces in **Overview**, **Training & health**, and **Explore**. Choose **Compare & benchmark** in Overview when signed in, or directly from the guest navigation. Open **Tools** for Send activities when signed in. Open **Help & support** for Help, Release Notes, contact and feedback options, policies, the GitHub project, and the installed app version.
-- Select your account row at the bottom of the drawer for **Profile**, **Connectivity**, **Settings**, **Subscription**, **Appearance** (Light, System or Dark), and **Sign out**. When signed out, **Appearance** has its own row.
+- Open **Main navigation** to reach your daily workspaces in **Overview**, **Training & health**, and **Explore**. Choose **Compare & benchmark** in Overview when signed in, or directly from the guest navigation. Open **Tools** for Send activities when signed in. Open **Help & support** for Help, Release Notes, contact and feedback options, policies, and the GitHub project. Find the installed app version beside the app name at the top of Main navigation.
+- Select your account row at the bottom of the drawer for **Account & settings**, **Connectivity**, **Subscription**, **Appearance** (Light, System or Dark), and **Sign out**. When signed out, **Appearance** has its own row.
 - **Dashboard** is your main activity overview.
 - On Android or a mobile browser, pull down from the top of your Dashboard and release to refresh it. You can also use **Dashboard options → Refresh Dashboard** without a gesture. This checks saved data for Today, your tiles, and the selected activity range without resetting your layout, filters, or table position. It does not start a provider import or rebuild metrics. If you’re offline or some data cannot be confirmed, previous results may stay visible; select **Retry** to check again.
 - **Resume on Android:** if Android closes the app in the background, opening it from the launcher within 30 minutes can return you to **Activities**, **Routes**, or the private detail you were viewing. Use **Back** from a restored detail to return to its originating list and position. Sign-out or switching accounts clears this saved place. If it can’t be reopened, the app opens Dashboard once you’re signed in. Tapping a link opens that link instead.
@@ -1026,7 +1026,7 @@ retrying; repeating the upload cannot resolve an ambiguous leg association.
 - When the activity map has multiple GPS tracks, open **Tracks** beside **Layers** above the map to show or hide individual tracks. The button counts the tracks you can see. The choice applies to the open map, and at least one track stays visible.
 - When an activity has multiple recorded zone metrics, use **Metrics** in the **Intensity** chart to show or hide heart rate, power, speed or other available metrics. When only one metric has recorded zones, the chart shows it automatically. Your choices are remembered in this browser across activities. If the browser cannot save a choice, it still applies to the open view and a message explains that it was not saved. Metrics that are absent from an activity keep their saved visibility choice. Hiding a metric changes only the chart display, not its zones, activity statistics or benchmarks. If all available metrics are hidden, open **Metrics** to show one again.
 - **Intensity**, **Power Curve**, **Durability**, and **Cadence vs Power** share a chart selector above the regular activity charts on ordinary activities and sequential multisport events. Only available charts appear. **Hide** sits beside the chart tabs, or beside the chart title when only one chart is available; its tooltip says **Hide performance charts**. It collapses the plot and its tabs into one compact **Show performance charts** row; that row appears only while collapsed. Use it to restore the section. The selected chart is kept when you hide and show it. On phones, the compact chart picker beside **Hide** shows the full chart choices without squeezing the tabs. If only one chart is available, it opens directly without tabs. The map, regular activity charts, Dive Profile, and R–R & HRV keep their own visibility. Your choice is saved to your account and remembered across activities and devices. Charts start visible until you hide them. On an anonymous shared link, the choice applies only to the open view. If saving fails, the previous saved visibility returns and you can try again.
-- **Chart options** shows the current **Line continuity** and **X axis** choices; open either submenu to change it. Fill opacity and display toggles stay in the main menu. Long menus scroll within the screen so every option remains reachable.
+- **Chart options** (labeled **Options** on wider screens) shows the current **Line continuity** and **X axis** choices; open either submenu to change it. Fill opacity and display toggles stay in the main menu. Long menus scroll within the screen so every option remains reachable.
 - In Event details, if **Distance** is selected but any selected activity does not include distance data, the chart uses **Duration** instead.
 - In that case, the **Distance** x-axis option stays visible but is disabled until a compatible activity selection is active.
 - **Pool swimming** defaults to **Duration**, with **Time** also available. **Distance** is disabled even when distance is recorded. A saved Distance choice uses Duration for the swim without changing your preference for other sports. Open-water swimming can still use Distance when recorded.
@@ -1860,7 +1860,7 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
 
 ## Settings you can change yourself
 
-Choose **Theme** at the top of Settings to apply and save it immediately. For other preferences, open a section and
+Your account summary appears at the top of Settings. Choose **Edit profile** to change your name. Choose **Theme** below the profile summary to apply and save it immediately. For other preferences, open a section and
 select **Save changes** when you are ready. A thin bar under the app toolbar shows when a save is in progress.
 You can keep editing and switching sections while it runs. New edits stay in your draft for the next save, and
 failed saves keep your choices for retry. A saved regional format applies once your remaining edits are saved.
@@ -1874,10 +1874,10 @@ Vertical speed keeps its own rate preference.
 **Units & formatting** contains the unit preset, regional format, and start of week. Select **Customize units** to
 change individual preferences such as elevation, weight or swim pace. Mixed choices are labelled **Custom unit choices**.
 Choosing a preset replaces the individual distance, elevation, speed, pace, swim pace, and vertical speed choices; weight,
-week start, and regional format remain independent. Presets require **Save changes**. Your name and identity details are in **Account**;
-custom watermark text is in **Charts**. Account deletion remains separate at the bottom of Account.
+week start, and regional format remain independent. Presets require **Save changes**. Your name and identity details are in the profile summary at the top of Settings;
+custom watermark text is in **Charts**. Account deletion is in **Data management** at the bottom of Settings.
 
-In [Settings → Privacy & emails](/settings?section=privacy), turn **Usage analytics** or **Marketing emails** off, then select **Save changes**. Theme is directly available at the top of Settings. Other Settings sections let you customize charts, maps, units, and regional formatting.
+In [Settings → Privacy & emails](/settings?section=privacy), turn **Usage analytics** or **Marketing emails** off, then select **Save changes**. Theme is directly available below your profile summary. Other Settings sections let you customize charts, maps, units, and regional formatting.
 
 Marketing emails are occasional founder messages about product updates and offers. They go only to accounts that explicitly opt in. Your login provider and email verification state do not change this preference. Every marketing email includes an unsubscribe link: opening it shows a confirmation page, and confirming turns the preference off without signing in. Its **Email preferences** link opens Settings → Privacy & emails. Turning marketing emails off does not stop transactional account or billing messages.
 

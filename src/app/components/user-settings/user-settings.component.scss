@@ -18,27 +18,43 @@
 }
 
 .settings-profile-shell {
-    max-width: 100%;
-    margin: 0;
-    padding: 0;
+    min-width: 0;
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+    .settings-panel-body {
+        padding-bottom: 0;
+    }
+}
+
+.settings-profile-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+}
+
+.settings-profile-edit {
+    min-height: var(--qs-tap-min);
+    flex-shrink: 0;
+    margin-inline-start: auto;
 }
 
 .user-profile-header {
-    display: inline-flex;
-    max-width: min(100%, 560px);
+    flex: 1 1 16rem;
+    min-width: 0;
 
     .header-content {
         display: grid;
-        grid-template-columns: 40px minmax(0, 1fr);
+        grid-template-columns: var(--qs-control-height) minmax(0, 1fr);
         align-items: center;
-        gap: 10px;
-        min-width: 0;
-        padding: 0;
+        gap: var(--space-3);
     }
 
     .header-avatar {
-        width: 40px;
-        height: 40px;
+        width: var(--qs-control-height);
+        height: var(--qs-control-height);
         border-radius: var(--radius-circle);
         background-size: cover;
         background-position: center;
@@ -46,71 +62,33 @@
 
     .header-info {
         display: grid;
-        gap: 1px;
+        gap: var(--space-0-5);
         min-width: 0;
-    }
-
-    .name-row {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        min-width: 0;
-        margin: 0;
     }
 
     .user-display-name-wrapper {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         min-width: 0;
-        gap: 6px;
+        gap: var(--space-1) var(--space-2);
     }
 
     .user-display-name {
-        overflow: hidden;
         margin: 0;
         color: var(--mat-sys-on-surface);
-        font-size: 1rem;
-        line-height: 1.2;
-        font-weight: 650;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .profile-meta-row {
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
-        min-width: 0;
-    }
-
-    .user-id-row {
-        display: flex;
-        align-items: center;
+        font: var(--mat-sys-title-medium);
+        font-weight: 600;
+        overflow-wrap: anywhere;
         min-width: 0;
     }
 
     .user-email,
-    .user-id {
-        overflow: hidden;
-        margin: 0;
+    .settings-plan-label {
         color: var(--mat-sys-on-surface-variant);
-        font-size: 0.78rem;
-        line-height: 1.25;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .user-email {
-        max-width: 320px;
-    }
-
-    .user-id {
-        max-width: 320px;
+        font: var(--mat-sys-body-small);
+        overflow-wrap: anywhere;
         min-width: 0;
-    }
-
-    .user-id-row .user-id {
-        flex: 1 1 auto;
     }
 
     .pro-badge {
@@ -119,17 +97,35 @@
         gap: var(--space-1);
         color: var(--mat-sys-on-primary-container);
         background: var(--mat-sys-primary-container);
-        font-size: 0.65rem;
-        font-weight: 700;
-        padding: 1px 6px;
+        font: var(--mat-sys-label-small);
+        font-weight: 600;
+        padding: var(--space-0-5) var(--space-2);
         border-radius: var(--radius-pill);
-        text-transform: uppercase;
+        white-space: nowrap;
 
         mat-icon {
-            font-size: 13px;
-            width: 13px;
-            height: 13px;
+            font-size: var(--space-4);
+            width: var(--space-4);
+            height: var(--space-4);
         }
+    }
+}
+
+.user-id-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: var(--space-1);
+
+    .user-id {
+        color: var(--mat-sys-on-surface-variant);
+        font: var(--mat-sys-body-small);
+        overflow-wrap: anywhere;
+        min-width: 0;
+    }
+
+    button {
+        flex-shrink: 0;
     }
 }
 
@@ -502,41 +498,17 @@
         padding-bottom: 0;
     }
 
-    .settings-profile-shell {
-        padding: 0;
-    }
-
     .settings-overview {
         gap: var(--space-6);
+    }
+
+    .user-profile-header .header-content {
+        align-items: start;
     }
 
     .settings-section-trigger {
         min-height: var(--qs-tap-min);
         padding-block: 10px;
-    }
-
-    .user-profile-header {
-        max-width: 100%;
-    }
-
-    .user-profile-header .header-content {
-        grid-template-columns: 36px minmax(0, 1fr);
-        align-items: center;
-    }
-
-    .user-profile-header .header-avatar {
-        width: 36px;
-        height: 36px;
-    }
-
-    .user-profile-header .profile-meta-row {
-        flex-direction: column;
-        gap: 1px;
-    }
-
-    .user-profile-header .user-email,
-    .user-profile-header .user-id {
-        max-width: 100%;
     }
 
     .settings-page-header {

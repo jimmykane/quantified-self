@@ -35,22 +35,76 @@
   display: none;
 }
 
-// Packaged Android app: the native splash icon's artwork, size and position, so the handoff is invisible.
-// WebBackActivity sets --qs-android-splash-shift for the system bars around the WebView.
+// Keep the full square logo box aligned with the native icon until Android removes its splash.
+// WebBackActivity sets the shift for any system bars around the WebView.
 .qs-android-app {
+  --qs-android-startup-mark-size: 168px;
+  --qs-android-startup-mark-block: var(--qs-android-startup-mark-size);
+  --qs-android-startup-metrics-offset: calc(var(--qs-android-startup-mark-block) + var(--space-2) + 6rem);
+  --qs-android-startup-value-size: clamp(1.125rem, 6vw, 1.5rem);
+  --qs-android-startup-metric-gap: var(--space-4);
+  --qs-android-startup-metric-height: calc(1rem + var(--space-1) + var(--qs-android-startup-value-size));
+  --qs-android-startup-group-height: calc(var(--qs-android-startup-metrics-offset) + 2 * var(--qs-android-startup-metric-height) + var(--qs-android-startup-metric-gap));
   --qs-startup-brand-top: max(var(--space-6), calc(50vh - 84px + var(--qs-android-splash-shift, 0px)));
   --qs-startup-brand-top: max(var(--space-6), calc(50dvh - 84px + var(--qs-android-splash-shift, 0px)));
 
   .qs-app-boot-mark {
     display: block;
-    inline-size: 168px;
-    block-size: 168px;
+    inline-size: var(--qs-android-startup-mark-size);
+    block-size: var(--qs-android-startup-mark-block);
     margin-block-end: var(--space-2);
-    background: url('/assets/logos/app/logo-mark.png') center / contain no-repeat;
+    background: url('/assets/logos/app/logo-mark.png') center / var(--qs-android-startup-mark-size) no-repeat;
   }
 
   .qs-startup-metrics {
-    inset-block-start: calc(var(--qs-startup-brand-top) + 6rem + 176px);
+    inset-block-start: calc(var(--qs-startup-brand-top) + var(--qs-android-startup-metrics-offset));
+    row-gap: var(--qs-android-startup-metric-gap);
+  }
+
+  .qs-startup-metric { gap: var(--space-1); }
+  .qs-startup-metric-label { line-height: 1rem; }
+  .qs-startup-metric-value { font-size: var(--qs-android-startup-value-size); }
+}
+
+// The mark occupies 54% of the square image height. Once the native splash exits, trim its transparent
+// vertical margins and center the complete logo, wordmark, message and metric grid as one composition.
+.qs-android-splash-released .qs-android-app {
+  --qs-android-startup-mark-block: calc(var(--qs-android-startup-mark-size) * 0.56);
+  --qs-startup-brand-top: max(var(--space-3), calc(50vh + var(--qs-android-splash-shift, 0px) - var(--qs-android-startup-group-height) / 2));
+  --qs-startup-brand-top: max(var(--space-3), calc(50dvh + var(--qs-android-splash-shift, 0px) - var(--qs-android-startup-group-height) / 2));
+
+  .qs-device-startup {
+    align-content: safe center;
+    padding-block: var(--space-6);
+  }
+}
+
+@media (max-height: 480px) {
+  .qs-android-splash-released .qs-android-app {
+    --qs-android-startup-mark-size: clamp(72px, 24dvh, 132px);
+    --qs-android-startup-metrics-offset: calc(var(--qs-android-startup-mark-block) + var(--space-2) + 5.5rem);
+    --qs-android-startup-metric-gap: var(--space-2);
+    --qs-android-startup-value-size: 1.125rem;
+
+    .qs-android-startup-message { margin-block-start: var(--space-2); }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .qs-android-splash-released .qs-android-app {
+    .qs-app-boot-screen--pending {
+      transition: padding-block-start var(--motion-duration-medium) var(--motion-easing-standard);
+    }
+
+    .qs-app-boot-screen--pending .qs-app-boot-mark {
+      transition: block-size var(--motion-duration-medium) var(--motion-easing-standard),
+        inline-size var(--motion-duration-medium) var(--motion-easing-standard),
+        background-size var(--motion-duration-medium) var(--motion-easing-standard);
+    }
+
+    .qs-startup-metrics {
+      transition: inset-block-start var(--motion-duration-medium) var(--motion-easing-standard);
+    }
   }
 }
 

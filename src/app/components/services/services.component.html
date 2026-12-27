@@ -54,9 +54,7 @@
   <app-loading-overlay [isLoading]="isLoading" [showSkeleton]="false" height="auto">
     <main class="services-content" [class.settings-content]="isSyncSetup" [class.qs-workspace-page]="!isSyncSetup">
         @if (isSyncSetup) {
-          <header class="services-page-header">
-            <h1>Sync between services</h1>
-          </header>
+          <app-page-header class="services-page-header" title="Sync between services" />
 
           @if (hasProAccess && firstTransferOptions.length) {
             <section class="service-overview-card first-transfer" aria-labelledby="first-transfer-title">

@@ -29,7 +29,6 @@ section.grid {
   background-color: var(--mat-sys-surface-container-low);
   transition: all var(--motion-duration-medium) var(--motion-easing-standard);
   text-align: left;
-  text-align: left;
   gap: var(--space-3);
 }
 
@@ -74,26 +73,25 @@ section.grid {
 }
 
 .stat-label {
-  font-size: 0.68rem;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: var(--qs-text-micro);
+  font-weight: 500;
   color: var(--mat-sys-on-surface-variant);
-  opacity: 0.8;
   line-height: 1.1;
-  white-space: nowrap;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .stat-value-grid {
   font-size: 1.14rem;
-  font-weight: 400;
+  font-weight: 600;
   color: var(--mat-sys-on-surface);
   line-height: 1.2;
-  white-space: nowrap;
-  font-family: 'Barlow Condensed', sans-serif;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: var(--qs-font-numeric);
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-diff {
@@ -106,7 +104,8 @@ section.grid {
   margin-top: var(--space-0-5);
   opacity: 0.8;
   width: 100%;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-diff-value {
@@ -155,8 +154,10 @@ section.grid {
 }
 
 .stat-values-row {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 1rem;
+  font-weight: 600;
   line-height: 1.12;
   color: var(--mat-sys-on-surface);
   position: relative;
@@ -164,9 +165,8 @@ section.grid {
 
 .stat-value-cell {
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .stat-values-unit-prefix {
@@ -195,11 +195,7 @@ section.grid {
 }
 
 .stat-item--composite .stat-value-cell {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   line-height: 1.15;
-  word-break: normal;
 }
 
 .stat-value-diff {
@@ -210,7 +206,8 @@ section.grid {
   font-size: 0.62rem;
   line-height: 1.05;
   width: 100%;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
+  font-variant-numeric: tabular-nums;
   opacity: 0.8;
 }
 
@@ -240,7 +237,8 @@ section.grid {
   min-width: 0;
   font-size: 0.58rem;
   line-height: 1.05;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -280,7 +278,7 @@ section.condensed {
 @include bp.medium-and-up {
   section.grid {
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    column-gap: 2rem;
+    column-gap: var(--space-3);
     /* More breathing room on desktop */
   }
 }
@@ -294,9 +292,9 @@ section.condensed {
   }
 
   .stat-item {
-    --stat-side-prefix-left: -19px;
-    padding: var(--space-2) 10px;
-    gap: 11px;
+    --stat-side-prefix-left: calc(-1 * var(--space-4));
+    padding: var(--space-2);
+    gap: var(--space-2);
     border-radius: var(--radius-sm);
 
   }
@@ -308,7 +306,7 @@ section.condensed {
   }
 
   .stat-label {
-    font-size: 0.55rem;
+    font-size: var(--qs-text-fine);
   }
 
   .stat-value-grid {
@@ -323,8 +321,9 @@ section.condensed {
     font-size: 0.47rem;
   }
 
-  .stat-values-row {
-    font-size: 0.74rem;
+  .stat-values-row,
+  .stat-item--composite .stat-values-row {
+    font-size: 0.84rem;
   }
 
   .stat-diff-cell {

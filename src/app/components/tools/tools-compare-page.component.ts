@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, OnDestroy, OnInit, signal, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, OnInit, signal, TemplateRef } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { SelectionModel } from '@angular/cdk/collections';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -40,7 +40,7 @@ import {
 import { AppEventInterface, BenchmarkResult, getBenchmarkPairKey } from '@shared/app-event.interface';
 import { resolveUnitAwareDisplayStat } from '@shared/unit-aware-display';
 import { isSupportedActivityFileBaseExtension } from '@shared/activity-file-formats';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, distinctUntilChanged, map } from 'rxjs';
 
 import { RR_METRICS } from '../../constants/rr-metrics';
 import { buildRRStatSummary, formatBenchmarkRRValue } from '../../helpers/benchmark-rr.helper';
@@ -83,7 +83,6 @@ import { AppProcessingService } from '../../services/app.processing.service';
 import { BenchmarkReviewService } from '../../services/benchmark-review.service';
 import { AppEventSharingService } from '../../services/app.event-sharing.service';
 import type { DeviceColorPreferenceDialogDevice } from './device-color-preferences-dialog.component';
-import { ComparisonUploadDraftService } from './comparison-upload-draft.service';
 import {
   resolveBenchmarkStreamMeanDeviation,
   resolveBenchmarkStreamMetrics,
@@ -263,7 +262,7 @@ const PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover: none)
   styleUrls: ['./tools-compare-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ToolsComparePageComponent implements OnInit, OnDestroy {
+export class ToolsComparePageComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private breakpointObserver = inject(BreakpointObserver);
   private route = inject(ActivatedRoute);
@@ -275,7 +274,6 @@ export class ToolsComparePageComponent implements OnInit, OnDestroy {
   private analyticsService = inject(AppAnalyticsService);
   private eventService = inject(AppEventService);
   private comparisonService = inject(AppToolsComparisonService);
-  private readonly uploadDraft = inject(ComparisonUploadDraftService);
   private eventColorService = inject(AppEventColorService);
   private deviceColorPreferenceService = inject(AppDeviceColorPreferenceService);
   private benchmarkFlowService = inject(AppBenchmarkFlowService);
@@ -357,10 +355,9 @@ export class ToolsComparePageComponent implements OnInit, OnDestroy {
     actions: 'more_horiz',
   } as const;
   private readonly resolvedAuthState = this.route.snapshot.data['toolsCompareAuth'] as ToolsCompareAuthResolverData | undefined;
-  private readonly initialTabIndex = this.route.snapshot.data['defaultTab'] === 'saved' ? 1 : 0;
+  readonly showSavedComparisonsFirst = signal(this.route.snapshot.data['defaultTab'] === 'saved');
   readonly sampleOpen = signal(false);
-  readonly guestSignInRedirectUrl = this.initialTabIndex === 1 ? '/tools/compare/saved' : '/tools/compare';
-  readonly showSavedComparisonsFirst = this.initialTabIndex === 1;
+  readonly guestSignInRedirectUrl = computed(() => this.showSavedComparisonsFirst() ? '/tools/compare/saved' : '/tools/compare');
   private readonly hydratingActivitySummaryEventIDs = new Set<string>();
   private readonly hydratedActivitySummaryEventIDs = new Set<string>();
   readonly sharedComparisonTooltip = 'Public link enabled. Anyone with the link can view this saved comparison, event data, and original files.';
@@ -564,10 +561,14 @@ export class ToolsComparePageComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
-    this.analyticsService.logToolCompareView(
-      this.showSavedComparisonsFirst ? 'saved' : 'new',
-      this.firebaseSignedIn(),
-    );
+    this.route.data.pipe(
+      map(data => data['defaultTab'] === 'saved'),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(savedFirst => {
+      this.showSavedComparisonsFirst.set(savedFirst);
+      this.analyticsService.logToolCompareView(savedFirst ? 'saved' : 'new', this.firebaseSignedIn());
+    });
 
     this.breakpointObserver
       .observe(PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES)
@@ -601,25 +602,10 @@ export class ToolsComparePageComponent implements OnInit, OnDestroy {
           this.comparisonTitle.set('');
         }
 
-        if (user && authScopeChanged) {
-          const draft = this.uploadDraft.take(user.uid);
-
-          if (draft) {
-            this.selectedFiles.set(draft.files);
-            this.comparisonTitle.set(draft.title);
-          }
-        }
-
         if (user && (authScopeChanged || this.comparisons().length === 0)) {
           void this.loadInitialComparisonPage(user);
         }
       });
-  }
-
-  ngOnDestroy(): void {
-    if (!this.isCreating()) {
-      this.uploadDraft.preserveForNavigation(this.currentUser()?.uid ?? null, this.selectedFiles(), this.comparisonTitle());
-    }
   }
 
   toggleSample(): void {
@@ -1660,7 +1646,8 @@ export class ToolsComparePageComponent implements OnInit, OnDestroy {
     if (!this.needsAccountSetup()) {
       return;
     }
-    await this.router.navigate(['/onboarding'], { queryParams: { returnUrl: this.showSavedComparisonsFirst ? '/tools/compare/saved' : '/tools/compare' } });
+
+    await this.router.navigate(['/onboarding'], { queryParams: { returnUrl: this.showSavedComparisonsFirst() ? '/tools/compare/saved' : '/tools/compare' } });
   }
 
   async signIn(redirectUrl = '/tools/compare', source: ToolCompareSignInSource = 'guest_cta'): Promise<void> {
@@ -1904,7 +1891,7 @@ export class ToolsComparePageComponent implements OnInit, OnDestroy {
   }
 
   private isCurrentComparisonLoad(loadGeneration: number, user: User): boolean {
-    return this.comparisonLoadGeneration === loadGeneration && this.currentUser()?.uid === user.uid;
+    return !this.destroyRef.destroyed && this.comparisonLoadGeneration === loadGeneration && this.currentUser()?.uid === user.uid;
   }
 
   private getSelectedLoadedComparisonItems(): ComparisonListItem[] {

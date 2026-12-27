@@ -402,7 +402,7 @@ describe('EventDurabilityCurveComponent', () => {
 
     const option = getLastOption();
     expect(option.backgroundColor).toBe('transparent');
-    expect(option.tooltip.backgroundColor).toBe('rgba(58,62,68,1)');
+    expect(option.tooltip.backgroundColor).toBe('#22282c');
   });
 
   it('should return empty option when there is no durability data', async () => {

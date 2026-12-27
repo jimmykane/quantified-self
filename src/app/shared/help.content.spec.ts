@@ -502,8 +502,8 @@ describe('help.content', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
     expect(copy).toContain('**Compare & benchmark** in Overview when signed in, or directly from the guest navigation');
     expect(copy).toContain('**Help & support** for Help, Release Notes');
-    expect(copy).toContain('the installed app version');
-    expect(copy).toContain('**Profile**, **Connectivity**, **Settings**, **Subscription**, **Appearance**');
+    expect(copy).toContain('the installed app version beside the app name at the top of Main navigation');
+    expect(copy).toContain('**Account & settings**, **Connectivity**, **Subscription**, **Appearance**');
     expect(copy).toContain('When signed out, **Appearance** has its own row.');
   });
 

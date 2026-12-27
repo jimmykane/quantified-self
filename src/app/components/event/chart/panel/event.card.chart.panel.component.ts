@@ -69,7 +69,7 @@ import {
 } from '../../../../helpers/event-echarts-range-stats.helper';
 import { buildEventEChartsVisualTokens } from '../../../../helpers/event-echarts-common.helper';
 import { deviceChartLineType, resolveDeviceChartColor } from '../../../../helpers/device-chart-appearance.helper';
-import { ECHARTS_GLOBAL_FONT_FAMILY, resolveEChartsThemeName } from '../../../../helpers/echarts-theme.helper';
+import { ECHARTS_GLOBAL_FONT_FAMILY, ECHARTS_TOOLTIP_FONT_FAMILY, resolveEChartsThemeName } from '../../../../helpers/echarts-theme.helper';
 import { DynamicDataLoader } from '@sports-alliance/sports-lib';
 import type { EventChartOverlayOption } from '../../../../helpers/event-chart-overlay.helper';
 import type {
@@ -1070,6 +1070,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       ]
       : primaryYAxisOption;
 
+    // SAFETY: Brush and visual-map helpers construct registered ECharts options but expose record types.
     return {
       animation: this.useAnimations === true,
       animationThreshold: PROGRESSIVE_THRESHOLD,
@@ -1094,7 +1095,8 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         ...tooltipSurfaceConfig,
         axisPointer: {
           type: 'line',
-          animation: false
+          animation: false,
+          lineStyle: { color: axisColor },
         },
         transitionDuration: 0,
         backgroundColor: tooltipBackgroundColor,
@@ -1102,7 +1104,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         borderWidth: 1,
         textStyle: {
           color: chartStyle.tooltipTextColor,
-          fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
+          fontFamily: ECHARTS_TOOLTIP_FONT_FAMILY,
           fontSize: 12,
         },
         formatter: (params: TooltipFormatterParams | TooltipFormatterParams[]) => this.formatTooltip(params)
@@ -1172,6 +1174,12 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
           filterMode: 'none',
           showDataShadow: false,
           throttle: DATA_ZOOM_THROTTLE_MS,
+          borderColor: axisColor,
+          backgroundColor: chartStyle.dataZoomTrackColor,
+          fillerColor: chartStyle.dataZoomSelectionColor,
+          handleStyle: { color: chartStyle.dataZoomHandleColor, borderColor: axisColor },
+          moveHandleStyle: { color: chartStyle.dataZoomSelectionColor },
+          textStyle: { color: chartStyle.textColor, fontFamily: ECHARTS_GLOBAL_FONT_FAMILY },
         }
       ],
       ...(seriesVisualMaps.length > 0 ? { visualMap: seriesVisualMaps } : {}),
@@ -2368,7 +2376,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         borderWidth: 1,
         textStyle: {
           color: chartStyle.tooltipTextColor,
-          fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
+          fontFamily: ECHARTS_TOOLTIP_FONT_FAMILY,
           fontSize: 12,
         },
         formatter: () => tooltipHtml,

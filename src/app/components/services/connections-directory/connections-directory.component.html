@@ -1,13 +1,12 @@
-<header>
-  <h1>Connections</h1>
-  <div class="count" role="status">
+<app-page-header title="Connections"
+  [subtitle]="pro() ? 'Manage provider connections, imports and sync.' : 'Explore provider features with Pro. MCP access is free.'">
+  <div pageHeaderTitleActions class="count" role="status">
     @if (checking()) { Checking connections… } @else { {{ connected() }} of {{ rows().length }} connected }
     <div class="meter" aria-hidden="true">
       @for (row of rows(); track row.section) { <span [class.filled]="$index < connected()"></span> }
     </div>
   </div>
-  <p>{{ pro() ? 'Manage provider connections, imports and sync.' : 'Explore provider features with Pro. MCP access is free.' }}</p>
-</header>
+</app-page-header>
 @for (row of issues(); track row.section) {
   <div class="issue">
     <mat-icon>error_outline</mat-icon>

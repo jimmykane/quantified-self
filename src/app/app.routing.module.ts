@@ -1,7 +1,8 @@
 import { NgModule, inject } from '@angular/core';
-import { Router, RouterModule } from '@angular/router';
+import { RouteReuseStrategy, Router, RouterModule } from '@angular/router';
 import type { Data, ResolveData, Route, Routes } from '@angular/router';
 import { NetworkAwarePreloadingStrategy } from './resolvers/network-aware-preloading.strategy';
+import { ComparisonRouteReuseStrategy } from './resolvers/comparison-route-reuse.strategy';
 import { authGuard } from './authentication/app.auth.guard';
 import { androidWorkspaceRestoreGuard, androidWorkspaceRestoreTargetGuard } from './authentication/android-workspace-restore.guard';
 import { loadDashboard } from './modules/load-dashboard';
@@ -882,6 +883,7 @@ export const routes: Routes = [
 @NgModule({
   imports: [RouterModule.forRoot(routes, { scrollPositionRestoration: 'enabled', preloadingStrategy: NetworkAwarePreloadingStrategy })],
   exports: [RouterModule],
+  providers: [{ provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy }],
 })
 
 export class AppRoutingModule { }

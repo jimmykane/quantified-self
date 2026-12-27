@@ -30,6 +30,10 @@
 }
 
 .jump-table td {
-  font-family: 'Barlow Condensed', 'Inter', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
+}
+
+.jump-table .jump-table-cell:not(.jump-index-cell, .jump-time-cell) {
+  text-align: end;
 }

@@ -10,8 +10,26 @@ section.container {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   width: 100%;
+  flex-wrap: wrap;
+}
+
+.qs-labeled-action-menu-trigger .event-chart-actions__series-icon {
+  margin-inline-end: var(--space-5);
+}
+
+@media (max-width: 900px) {
+  .qs-labeled-action-menu-trigger .event-chart-actions__series-icon {
+    margin: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .event-chart-actions__mode-button {
+    min-height: var(--qs-tap-min);
+    min-width: var(--qs-tap-min);
+  }
 }
 
 .series-menu {

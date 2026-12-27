@@ -1,5 +1,5 @@
 <div #mapWrapper class="map-component-wrapper">
-  <app-event-section-header icon="map">
+  <app-event-section-header icon="map" title="Map">
     @if (apiLoaded() && mapTracks().length > 1) {
       @let visibleTracks = visibleMapTracks();
       <button mat-button type="button" class="map-tracks-trigger" #trackMenuTrigger="matMenuTrigger"

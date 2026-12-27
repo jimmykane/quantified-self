@@ -6,6 +6,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import type { ServiceNames } from '@sports-alliance/sports-lib';
 import { getProviderDisplayName } from '@shared/provider-presentation';
 import type { HistoryImportProgressItem } from '../../../helpers/history-import-progress.helper';
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { ServiceSourceIconComponent } from '../../event-summary/service-source-icon/service-source-icon.component';
 import {
   PROVIDER_SECTION_BY_SERVICE,
@@ -74,7 +75,7 @@ function importStep(item?: HistoryImportProgressItem) {
 
 @Component({
   selector: 'app-connections-directory',
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatChipsModule, ServiceSourceIconComponent],
+  imports: [DatePipe, MatButtonModule, MatIconModule, MatChipsModule, PageHeaderComponent, ServiceSourceIconComponent],
   templateUrl: './connections-directory.component.html',
   styleUrl: './connections-directory.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

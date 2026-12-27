@@ -16,7 +16,7 @@ section.event-section-header {
 .event-section-header-leading {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -28,6 +28,7 @@ section.event-section-header {
 
 .event-section-header-title {
   font: var(--mat-sys-title-medium);
+  font-weight: 600;
   color: var(--mat-sys-on-surface);
 }
 
@@ -46,5 +47,6 @@ section.event-section-header {
   section.event-section-header {
     padding: var(--event-section-header-padding, var(--space-2) 0);
     gap: var(--space-2);
+    flex-wrap: wrap;
   }
 }

@@ -76,7 +76,7 @@
     "colours": 0
   },
   "src/app/components/assistant/assistant-page.component.scss": {
-    "tokens": 42,
+    "tokens": 35,
     "colours": 0
   },
   "src/app/components/assistant/assistant-visual-detail.component.scss": {
@@ -147,10 +147,6 @@
     "tokens": 1,
     "colours": 0
   },
-  "src/app/components/event-search/event-search.component.scss": {
-    "tokens": 0,
-    "colours": 1
-  },
   "src/app/components/event-table/actions/event.table.actions.component.css": {
     "tokens": 9,
     "colours": 0
@@ -216,7 +212,7 @@
     "colours": 0
   },
   "src/app/components/event/stats-table/event.card.stats-table.component.css": {
-    "tokens": 6,
+    "tokens": 3,
     "colours": 0
   },
   "src/app/components/event/swim-lengths/event.card.swim-lengths.component.css": {
@@ -244,10 +240,6 @@
     "colours": 0
   },
   "src/app/components/health/health-sleep-stage-summary.component.scss": {
-    "tokens": 1,
-    "colours": 0
-  },
-  "src/app/components/health/health-source-observation-table.component.scss": {
     "tokens": 1,
     "colours": 0
   },
@@ -292,10 +284,6 @@
     "colours": 0
   },
   "src/app/components/integrations/provider-integration-page.component.scss": {
-    "tokens": 3,
-    "colours": 0
-  },
-  "src/app/components/loading/detail-load-status.component.scss": {
     "tokens": 3,
     "colours": 0
   },
@@ -400,7 +388,7 @@
     "colours": 0
   },
   "src/app/components/routes/route-detail/route-detail.component.scss": {
-    "tokens": 21,
+    "tokens": 19,
     "colours": 4
   },
   "src/app/components/routes/route-map/route-map.component.scss": {
@@ -412,7 +400,7 @@
     "colours": 0
   },
   "src/app/components/routes/routes-page.component.scss": {
-    "tokens": 18,
+    "tokens": 15,
     "colours": 0
   },
   "src/app/components/services/activity-sync-route-control/activity-sync-route-control.component.css": {
@@ -447,10 +435,6 @@
     "tokens": 2,
     "colours": 0
   },
-  "src/app/components/shared/bottom-sheet-header/bottom-sheet-header.component.scss": {
-    "tokens": 1,
-    "colours": 0
-  },
   "src/app/components/shared/chart-source-picker/chart-source-picker.component.scss": {
     "tokens": 12,
     "colours": 0
@@ -461,10 +445,6 @@
   },
   "src/app/components/shared/compact-select/compact-select.component.scss": {
     "tokens": 1,
-    "colours": 0
-  },
-  "src/app/components/shared/deferred-load-error/deferred-load-error.component.scss": {
-    "tokens": 2,
     "colours": 0
   },
   "src/app/components/shared/durability-reading-guide/durability-reading-guide.component.scss": {
@@ -504,7 +484,7 @@
     "colours": 0
   },
   "src/app/components/shared/page-header/page-header.component.scss": {
-    "tokens": 4,
+    "tokens": 1,
     "colours": 0
   },
   "src/app/components/shared/peek-panel/peek-panel.component.css": {
@@ -519,16 +499,12 @@
     "tokens": 6,
     "colours": 2
   },
-  "src/app/components/shared/status-info/status-info.component.css": {
-    "tokens": 6,
-    "colours": 0
-  },
   "src/app/components/shared/summary-primary-info/summary-primary-info.component.scss": {
-    "tokens": 48,
+    "tokens": 46,
     "colours": 1
   },
   "src/app/components/shared/table-date-filter/table-date-filter.component.scss": {
-    "tokens": 4,
+    "tokens": 3,
     "colours": 0
   },
   "src/app/components/shared/terrain/terrain.component.scss": {
@@ -560,7 +536,7 @@
     "colours": 0
   },
   "src/app/components/summaries/today/dashboard-today.component.css": {
-    "tokens": 4,
+    "tokens": 3,
     "colours": 0
   },
   "src/app/components/tile/actions/tile.actions.abstract.css": {

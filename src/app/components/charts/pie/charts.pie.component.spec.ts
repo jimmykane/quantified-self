@@ -514,7 +514,7 @@ describe('ChartsPieComponent', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     const option = mockLoader.setOption.mock.calls.at(-1)?.[1] as Record<string, any>;
-    expect(option.tooltip.backgroundColor).toBe('rgba(58,62,68,1)');
+    expect(option.tooltip.backgroundColor).toBe('#22282c');
   });
 
   it('should keep pie labels and connector lines disabled', async () => {

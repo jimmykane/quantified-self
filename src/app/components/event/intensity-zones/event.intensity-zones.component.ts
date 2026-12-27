@@ -44,7 +44,7 @@ import {
   resolveEChartsTooltipSurfaceConfig,
   resolveEChartsTooltipTriggerOn
 } from '../../../helpers/echarts-tooltip-interaction.helper';
-import { ECHARTS_GLOBAL_FONT_FAMILY, resolveEChartsThemeName } from '../../../helpers/echarts-theme.helper';
+import { ECHARTS_GLOBAL_FONT_FAMILY, ECHARTS_TOOLTIP_FONT_FAMILY, resolveEChartsThemeName } from '../../../helpers/echarts-theme.helper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -366,7 +366,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
         borderColor: chartStyle.tooltipBorderColor,
         textStyle: {
           color: chartStyle.tooltipTextColor,
-          fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
+          fontFamily: ECHARTS_TOOLTIP_FONT_FAMILY,
         },
         formatter: (params: { dataIndex: number; seriesIndex: number; marker: string }) => {
           const dataIndex = params.dataIndex;

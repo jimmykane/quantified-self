@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { it } from 'vitest';
+import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
+
+it('keeps the comparison tab strip and loaded workspace stable while switching sections', async () => {
+  const root = 'app-comparison-navigation-layout-browser';
+  await withAngularBrowser(new URL('./comparison-navigation-layout.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
+    for (const [width, dark] of [[320, true], [360, true], [1280, false]] as const) {
+      const touch = width < 500;
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 804, mobile: touch, deviceScaleFactor: 1 });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: 1 });
+      await send('Page.navigate', { url: `${url}?width=${width}` });
+      await waitFor(() => evaluate('!!document.querySelector(".device-colors-button") && !!document.querySelector(".comparison-table-row")'), 'first saved comparisons loaded');
+      await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
+      await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+      await waitFor(() => evaluate(`document.querySelector('[mat-tab-nav-bar]').getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')`), 'tab theme settles');
+
+      assert.equal(await evaluate(`(() => {
+        const nav = document.querySelector('[mat-tab-nav-bar]');
+        const bounds = nav.getBoundingClientRect();
+        return [...nav.querySelectorAll('a')].every(link => {
+          const rect = link.getBoundingClientRect();
+          const label = link.querySelector('.mdc-tab__text-label');
+          return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 && label.scrollWidth <= label.clientWidth + 1 && rect.height >= 47;
+        });
+      })()`), true, 'Both section labels and tap targets fit without paging');
+
+      await evaluate(`(() => {
+        const title = document.querySelector('.upload-title-input');
+        title.value = 'Draft comparison';
+        title.dispatchEvent(new Event('input', { bubbles: true }));
+        const filter = document.querySelector('.comparison-table-controls input[type=search]');
+        filter.value = 'Synthetic';
+        filter.dispatchEvent(new Event('input', { bubbles: true }));
+        window.comparisonBaseline = {
+          nav: document.querySelector('[mat-tab-nav-bar]'),
+          upload: document.querySelector('.upload-panel'),
+          saved: document.querySelector('.saved-panel'),
+          table: document.querySelector('.comparison-table'),
+        };
+        return true;
+      })()`);
+      await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+
+      const activate = async (path: string) => {
+        const point = await waitFor(() => evaluate(`(() => {
+          const element = document.querySelector('nav a[href="' + ${JSON.stringify(path)} + '"]');
+          const rect = element.getBoundingClientRect();
+          const x = rect.x + rect.width / 2;
+          const y = rect.y + rect.height / 2;
+          return element.contains(document.elementFromPoint(x, y)) ? { x, y } : false;
+        })()`), `visible hit target for ${path}`);
+
+        if (touch) {
+          await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+          await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        } else {
+          await send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...point });
+          await send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...point });
+        }
+      };
+
+      await evaluate(`(() => {
+        window.comparisonFrames = [];
+        window.sampleComparisonFrames = true;
+        function sample() {
+          const nav = document.querySelector('[mat-tab-nav-bar]');
+          const rect = nav?.getBoundingClientRect();
+          comparisonFrames.push({ x: rect?.x, y: rect?.y, width: rect?.width, sameNav: nav === comparisonBaseline.nav,
+            deviceColors: !!document.querySelector('.device-colors-button') });
+          if (sampleComparisonFrames) requestAnimationFrame(sample);
+        }
+        sample(); return true;
+      })()`);
+
+      const assertSection = async (saved: boolean) => {
+        const path = saved ? '/tools/compare/saved' : '/tools/compare';
+        await waitFor(() => evaluate(`location.pathname === ${JSON.stringify(path)} && document.querySelector('nav a[href="' + ${JSON.stringify(path)} + '"]')?.getAttribute('aria-selected') === 'true'`), 'selected comparison route');
+
+        const state = await evaluate(`(() => {
+          const panel = document.querySelector('.comparison-panel');
+          return { firstPanel: panel.firstElementChild.className, sameUpload: document.querySelector('.upload-panel') === comparisonBaseline.upload,
+            sameSaved: document.querySelector('.saved-panel') === comparisonBaseline.saved, sameTable: document.querySelector('.comparison-table') === comparisonBaseline.table,
+            title: document.querySelector('.upload-title-input').value, filter: document.querySelector('.comparison-table-controls input[type=search]').value,
+            requestCount: Number(document.querySelector('output').textContent.trim()) };
+        })()`);
+
+        assert.ok(state.firstPanel.includes(saved ? 'saved-panel' : 'upload-panel'), 'The chosen section appears first in DOM order');
+        assert.ok(state.sameUpload && state.sameSaved && state.sameTable, `Both panels and the table remain mounted at ${width}px`);
+        assert.equal(state.title, 'Draft comparison');
+        assert.equal(state.filter, 'Synthetic');
+        assert.equal(state.requestCount, 1, 'No additional saved-comparison read on section changes');
+      };
+
+      await activate('/tools/compare/saved');
+      await assertSection(true);
+      await activate('/tools/compare');
+      await assertSection(false);
+      await evaluate('history.back(); true');
+      await assertSection(true);
+      await evaluate('history.forward(); true');
+      await assertSection(false);
+      await evaluate(`new Promise(resolve => {
+        let remainingFrames = 45;
+        function settle() {
+          if (--remainingFrames === 0) { sampleComparisonFrames = false; resolve(true); }
+          else requestAnimationFrame(settle);
+        }
+        requestAnimationFrame(settle);
+      })`);
+
+      const frames = await evaluate('window.comparisonFrames');
+      assert.ok(frames.every(frame => frame.sameNav && frame.deviceColors && Number.isFinite(frame.y)), 'The tab strip and header action never disappear or remount');
+
+      for (const key of ['x', 'y', 'width'] as const) {
+        const readings = frames.map(frame => frame[key]);
+        assert.ok(Math.max(...readings) - Math.min(...readings) <= 1, `Tab strip ${key} stays fixed at ${width}px`);
+      }
+
+      console.log(`${version} verified stable comparison tabs and retained workspace at ${width}px (${frames.length} rendered frames)`);
+    }
+  });
+}, 120_000);
