@@ -317,6 +317,7 @@ describe('AppShellComponent', () => {
         const startupScreen = () => pendingFixture.nativeElement.querySelector('.qs-app-boot-screen');
         try {
             const initialScreen = startupScreen();
+            expect(initialScreen.querySelector('.qs-app-boot-mark').getAttribute('aria-hidden')).toBe('true');
             expect(initialScreen.querySelector('.qs-app-boot-brand').textContent).toBe('Quantified Self');
             expect(initialScreen.classList.contains('qs-app-boot-screen--pending')).toBe(true);
             await vi.advanceTimersByTimeAsync(2_000);

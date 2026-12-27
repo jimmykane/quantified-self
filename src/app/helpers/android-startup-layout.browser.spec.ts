@@ -65,3 +65,60 @@ it('aligns the Android native splash before centering the whole startup composit
     }
   });
 }, 90_000);
+
+it('shows the web mark only during startup and reserves its layout even when the image fails', async () => {
+  await withAngularBrowser(new URL('./android-startup-layout.browser.ts', import.meta.url), 'app-android-startup-layout-fixture', async ({ send, evaluate, url, version }) => {
+    await send('Network.enable');
+    await send('Network.setCacheDisabled', { cacheDisabled: true });
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+
+    for (const [width, height, dark] of [[360, 804, true], [390, 844, false], [804, 360, false], [1280, 800, true]] as const) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, mobile: width < 1000, deviceScaleFactor: 1 });
+      await send('Page.navigate', { url: `${url}?web=${width}` });
+      await waitFor(() => evaluate(`location.search === '?web=${width}' && document.documentElement.dataset.startupLayoutFixture === 'ready'`), 'fresh web fixture');
+      assert.equal(await evaluate(`performance.getEntriesByType('resource').filter(entry => entry.name.endsWith('/logo-mark.png')).length`), 0);
+      await evaluate(`document.body.className = '${dark ? 'dark-theme' : ''}';
+        document.body.innerHTML = ${JSON.stringify(startupMarkup)};`);
+      await waitFor(() => evaluate(`getComputedStyle(document.querySelector('.qs-startup-metrics')).visibility === 'visible' && performance.getEntriesByType('resource').some(entry => entry.name.endsWith('/logo-mark.png') && entry.decodedBodySize > 0)`), 'web startup details and mark');
+
+      const layout = await evaluate(`(() => {
+        const mark = document.querySelector('.qs-app-boot-mark');
+        const markBounds = mark.getBoundingClientRect();
+        const brand = document.querySelector('.qs-app-boot-brand').getBoundingClientRect();
+        const metrics = document.querySelector('.qs-startup-metrics').getBoundingClientRect();
+        return { width: markBounds.width, height: markBounds.height, top: markBounds.top, bottom: metrics.bottom,
+          markBottom: markBounds.bottom, brandTop: brand.top, brandBottom: brand.bottom, metricsTop: metrics.top,
+          center: (markBounds.left + markBounds.right) / 2, viewportWidth: innerWidth, viewportHeight: innerHeight,
+          background: getComputedStyle(mark).backgroundImage };
+      })()`);
+
+      assert.ok(layout.width > 0 && Math.abs(layout.height - layout.width * 0.56) <= 1, 'The trimmed mark reserves its full space');
+      assert.match(layout.background, /\/assets\/logos\/app\/logo-mark\.png/);
+      assert.ok(Math.abs(layout.center - layout.viewportWidth / 2) <= 1, 'The web mark is centered');
+      assert.ok(layout.top >= 0 && layout.bottom <= layout.viewportHeight, 'The composition fits the viewport');
+      assert.ok(layout.markBottom < layout.brandTop && layout.brandBottom < layout.metricsTop, 'Startup content remains separated');
+    }
+
+    await send('Network.setBlockedURLs', { urls: ['*/logo-mark.png'] });
+    await send('Page.navigate', { url });
+    await waitFor(() => evaluate(`location.search === '' && document.documentElement.dataset.startupLayoutFixture === 'ready'`), 'returning home fixture');
+    await evaluate(`document.body.replaceChildren();
+      localStorage.setItem('qsReturningUser', '1');
+      import('/assets/theme-init.js').then(() => {
+        document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(startupMarkup)});
+        document.querySelector('app-root').innerHTML = '<main>Public home content</main>';
+        return true;
+      })`);
+
+    const pending = await evaluate(`(() => {
+      const mark = document.querySelector('#qs-home-startup .qs-app-boot-mark');
+      return { height: mark.getBoundingClientRect().height, publicVisibility: getComputedStyle(document.querySelector('app-root')).visibility };
+    })()`);
+
+    assert.ok(pending.height > 0, 'Image failure does not collapse the mark slot');
+    assert.equal(pending.publicVisibility, 'hidden');
+    await waitFor(() => evaluate(`!document.getElementById('qs-home-startup') && getComputedStyle(document.querySelector('app-root')).visibility === 'visible'`), 'independent home startup deadline', 4000);
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.qs-startup-metrics')).display`), 'none');
+    console.log(`${version} verified web startup in four viewports and home recovery with the logo blocked`);
+  });
+}, 90_000);
