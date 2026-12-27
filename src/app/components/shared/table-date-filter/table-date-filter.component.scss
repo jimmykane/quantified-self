@@ -4,16 +4,24 @@
 :host { display: inline-flex; flex-direction: column; min-width: 0; max-width: 100%; }
 .table-date-filter-control { display: flex; align-items: center; min-width: 0; max-width: 100%; }
 .table-date-choice { display: flex; align-items: center; min-width: 0; max-width: 100%; }
-.table-date-filter-button { @include filters.text-button; & { flex: 1 1 auto; } }
+.table-date-filter-button {
+  @include filters.text-button;
+  @include mat.button-overrides((text-touch-target-size: var(--qs-control-height)));
+  & { flex: 1 1 auto; }
+
+  @media (max-width: 768px), (pointer: coarse) {
+    @include mat.button-overrides((text-touch-target-size: var(--qs-tap-min)));
+  }
+}
 .table-date-filter-button.is-open { background: color-mix(in srgb, var(--mat-sys-primary) 9%, transparent); }
 .table-date-clear {
-  @include mat.icon-button-overrides((icon-size: 16px, state-layer-size: 28px));
+  @include mat.icon-button-overrides((icon-size: 16px, state-layer-size: 28px, touch-target-size: 28px));
   width: 28px; height: 28px; padding: 6px; flex: 0 0 auto;
   color: color-mix(in srgb, var(--mat-sys-on-surface) 70%, var(--mat-sys-primary));
   mat-icon { width: 16px; height: 16px; font-size: 16px; }
   @media (pointer: coarse) {
-    @include mat.icon-button-overrides((state-layer-size: 44px));
-    width: 44px; height: 44px; padding: 14px;
+    @include mat.icon-button-overrides((state-layer-size: var(--qs-tap-min), touch-target-size: var(--qs-tap-min)));
+    width: var(--qs-tap-min); height: var(--qs-tap-min); padding: var(--space-4);
   }
 }
 .table-date-menu-label { display: flex; align-items: center; gap: 24px; width: 100%; }
@@ -31,26 +39,51 @@
 .table-date-error { color: var(--mat-sys-error); font: var(--mat-sys-body-small); }
 button.is-selected { background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent); }
 
-.table-date-filter-control.has-range-navigation { flex-wrap: nowrap; }
+.table-date-filter-control.has-range-navigation {
+  flex-wrap: nowrap;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--radius-sm);
+
+  .table-date-filter-button {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .table-date-choice {
+    border-inline: 1px solid var(--mat-sys-outline-variant);
+  }
+}
 .table-date-period-step {
+  @include mat.icon-button-overrides((
+    state-layer-size: var(--qs-control-height),
+    touch-target-size: var(--qs-control-height),
+  ));
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
+  width: var(--qs-control-height);
+  height: var(--qs-control-height);
   mat-icon { width: 1em; height: 1em; font-size: inherit; line-height: 1; }
+
+  @media (max-width: 768px), (pointer: coarse) {
+    @include mat.icon-button-overrides((
+      state-layer-size: var(--qs-tap-min),
+      touch-target-size: var(--qs-tap-min),
+    ));
+    width: var(--qs-tap-min);
+    height: var(--qs-tap-min);
+    padding: var(--space-2);
+  }
 }
 
 @media (max-width: 768px) {
-  .table-date-filter-control.has-range-navigation { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .table-date-filter-control.has-range-navigation { display: grid; grid-template-columns: var(--qs-tap-min) minmax(0, 1fr) var(--qs-tap-min); }
   .has-range-navigation {
     .table-date-choice { grid-column: 2; grid-row: 1; }
-    .table-date-period-step {
-      @include mat.icon-button-overrides((state-layer-size: 44px));
-      width: 44px; height: 44px; padding: 10px;
-    }
     .table-date-period-step:first-child { grid-column: 1; grid-row: 1; }
     .table-date-choice + .table-date-period-step { grid-column: 3; grid-row: 1; }
-    .table-date-filter-button { padding-inline: 2px; }
+    .table-date-filter-button { min-height: var(--qs-tap-min); padding-inline: var(--space-0-5); }
     // The arrows and date text already identify this control; leave room for the dates.
     .table-date-filter-icon { display: none; }
     .table-filter-button-content { gap: 4px; }

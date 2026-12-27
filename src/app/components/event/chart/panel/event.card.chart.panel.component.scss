@@ -24,8 +24,7 @@
 }
 
 .event-chart-panel__header {
-  margin-bottom: 6px;
-  font-family: 'Barlow Condensed', sans-serif;
+  margin-bottom: var(--space-2);
 }
 
 .event-chart-panel__heading {
@@ -39,15 +38,7 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.event-chart-panel__title-row--power {
   flex-wrap: wrap;
-}
-
-.event-chart-panel__title-row--export .event-chart-panel__title {
-  flex-wrap: wrap;
-  row-gap: var(--space-0-5);
 }
 
 .event-chart-panel__power-view {
@@ -57,22 +48,22 @@
 .event-chart-panel__title {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-0-5) 6px;
   min-width: 0;
   flex: 1 1 auto;
+  flex-wrap: wrap;
 }
 
 .event-chart-panel__header h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font: var(--mat-sys-title-medium);
   font-weight: 600;
-  line-height: 1;
 }
 
 .event-chart-panel__title > span {
-  font-size: 0.88rem;
-  opacity: 0.75;
-  line-height: 1;
+  font-size: var(--qs-text-caption);
+  color: var(--mat-sys-on-surface-variant);
+  line-height: 1.2;
 }
 
 .event-chart-panel__actions {
@@ -80,7 +71,16 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-0-5);
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (pointer: coarse) {
+  .event-chart-panel__actions {
+    --qs-icon-action-size: var(--qs-tap-min);
+  }
 }
 
 .event-chart-panel__overlay-button,
@@ -293,10 +293,8 @@
 
 .event-chart-panel__stats-chip-label {
   font-family: 'Barlow Condensed', sans-serif;
-  font-size: 0.72rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  opacity: 0.7;
+  font-size: var(--qs-text-micro);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .event-chart-panel__stats-chip-value {

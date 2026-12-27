@@ -733,6 +733,14 @@ mat-table {
 
 .mat-mdc-dialog-surface {
   --mat-dialog-container-color: var(--qs-overlay-surface);
+  --mat-dialog-subhead-size: var(--mat-sys-title-large-size);
+  --mat-dialog-subhead-line-height: var(--mat-sys-title-large-line-height);
+  --mat-dialog-subhead-weight: 600;
+  --mat-dialog-headline-padding: var(--space-3) var(--space-5) var(--space-2);
+  --mat-dialog-content-padding: var(--space-3) var(--space-5);
+  --mat-dialog-with-actions-content-padding: var(--space-3) var(--space-5) 0;
+  --mat-dialog-actions-padding: var(--space-3) var(--space-5);
+
 
   // Documented Material overlay exception: keep dialogs on the shared app surface
   // without adding per-dialog panelClass values or changing Material dialog motion.
@@ -763,14 +771,19 @@ mat-table {
 /* Header Cells */
 .mat-mdc-header-cell,
 th.mat-header-cell {
-  font-weight: 400 !important;
-  font-size: 0.85rem !important;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  opacity: 0.8;
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 500 !important;
+  font-size: var(--qs-text-caption) !important;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 
+
+/* Material Sort has no horizontal alignment token. Keep numeric sort labels and readings aligned. */
+th.qs-numeric-sort-header .mat-sort-header-container {
+  justify-content: end;
+}
 
 /* Body Cells */
 .mat-mdc-cell,
@@ -864,10 +877,58 @@ tr.mat-row:focus,
   margin-right: var(--space-1);
 }
 
-.qs-action-menu-icon-button {
+/* Labeled menu actions share the compact control height and adapt to phone widths. */
+.qs-labeled-action-menu-trigger {
+  --mat-button-outlined-container-height: var(--qs-control-height);
+  --mat-button-outlined-container-shape: var(--radius-md);
+  --mat-button-outlined-outline-color: var(--mat-sys-outline-variant);
+  --mat-button-outlined-label-text-color: var(--mat-sys-on-surface);
+  --mat-button-outlined-horizontal-padding: var(--space-3);
+  min-width: var(--qs-control-height);
+}
+
+.qs-labeled-action-menu-trigger .mat-icon {
+  margin-inline: 0 var(--space-2);
+}
+
+@media (max-width: 900px) {
+  .qs-labeled-action-menu-label {
+    display: none;
+  }
+
+  button.qs-labeled-action-menu-trigger {
+    --mat-button-outlined-horizontal-padding: 0px;
+    --mat-button-outlined-outline-color: transparent;
+    --qs-menu-action-size: var(--qs-control-height);
+    width: var(--qs-menu-action-size);
+    min-width: var(--qs-menu-action-size);
+    height: var(--qs-menu-action-size);
+    padding: 0;
+  }
+
+  .qs-labeled-action-menu-trigger .mat-icon {
+    margin: 0;
+    width: 24px;
+    height: 24px;
+    font-size: 24px;
+  }
+}
+
+@media (pointer: coarse) {
+  button.qs-labeled-action-menu-trigger {
+    --qs-menu-action-size: var(--qs-tap-min);
+    min-height: var(--qs-tap-min);
+    min-width: var(--qs-tap-min);
+  }
+}
+
+button.qs-action-menu-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--mat-sys-on-surface);
-  width: 40px;
-  height: 40px;
+  width: var(--qs-icon-action-size, var(--qs-control-height));
+  height: var(--qs-icon-action-size, var(--qs-control-height));
   padding: var(--space-2);
   border-radius: 10px !important;
 }

@@ -6,7 +6,7 @@
     padding: calc(var(--space-3) + var(--qs-safe-top)) calc(var(--space-4) + var(--qs-safe-right)) var(--space-3) calc(var(--space-4) + var(--qs-safe-left));
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     border-bottom: 1px solid #ffeeba;
     z-index: 1002;
     /* Above nav bar (z-index: 1001) */
@@ -68,8 +68,8 @@
 /* Mobile responsive adjustments - matches AppBreakpoints.XSmall (max-width: 599.98px) */
 @include bp.xsmall {
     .grace-period-banner {
-        padding: 10px 12px;
-        gap: 8px;
+        padding: calc(var(--space-2) + var(--qs-safe-top)) calc(var(--space-2) + var(--qs-safe-right)) var(--space-2) calc(var(--space-2) + var(--qs-safe-left));
+        gap: var(--space-1);
         font-size: 13px;
 
         .banner-warning-icon {
@@ -90,6 +90,12 @@
                 line-height: 16px;
             }
         }
+    }
+}
+
+@include bp.max-480 {
+    .grace-period-banner .banner-warning-icon {
+        display: none;
     }
 }
 

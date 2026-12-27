@@ -32,7 +32,8 @@
   min-height: 64px;
   height: auto;
   flex-wrap: nowrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  gap: var(--space-2);
   box-sizing: border-box;
   /* Standard toolbar height; safe-area tokens are 0 outside the iOS app shell. */
   padding: calc(var(--space-2) + var(--qs-safe-top)) calc(var(--space-4) + var(--qs-safe-right)) var(--space-2) calc(var(--space-4) + var(--qs-safe-left));
@@ -85,9 +86,9 @@
 /* Header Logo */
 mat-icon.header-logo {
   margin: 0;
-  width: 36px;
-  height: 36px;
-  font-size: 36px;
+  width: 40px;
+  height: 24px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -96,15 +97,84 @@ mat-icon.header-logo {
   line-height: 1;
 }
 
-/* Utilities */
-.fill-space {
-  flex: 1 1 auto;
+.brand-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
 }
 
-/* Right-side Actions */
-.right {
-  margin-left: 8px;
-  /* Consistent spacing */
+.brand-wordmark {
+  font: var(--mat-sys-title-large);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--mat-sys-on-surface);
+}
+
+.route-context {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+.mobile-context-logo {
+  display: none;
+}
+
+.route-parents-desktop {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-1);
+  flex-shrink: 1;
+}
+
+.route-parent, .route-title, .route-parents-mobile {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-parent, .route-parents-mobile {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.route-parents-mobile {
+  display: none;
+  font: var(--mat-sys-body-small);
+}
+
+.route-chevron {
+  flex: 0 0 auto;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.route-title {
+  font: var(--mat-sys-title-medium);
+  font-weight: 700;
+  color: var(--mat-sys-on-surface);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.header-actions > * {
+  flex-shrink: 0;
 }
 
 /* Buttons inside nav */
@@ -158,8 +228,11 @@ nav button[mat-icon-button] {
 }
 
 nav button.brand-link {
-  margin-inline-start: 16px;
   flex-shrink: 0;
+  min-width: 0;
+  padding-inline: var(--space-1);
+  height: var(--qs-control-height);
+  color: var(--mat-sys-on-surface);
 }
 
 /* Admin button specific styling */
@@ -196,11 +269,115 @@ nav button.hamburger-link {
   padding: 0;
   width: 40px;
   min-width: 40px;
-  margin-right: 8px;
   flex-shrink: 0;
 }
 
-@media (max-width: 959.98px) {
+@include bp.handset-or-tablet-portrait {
+  .custom-header {
+    height: calc(64px + var(--qs-safe-top));
+    gap: var(--space-1);
+  }
+
+  :host-context(.has-banner) .custom-header {
+    height: 64px;
+  }
+
+  .has-route-context.is-authenticated .brand-link, .brand-wordmark, .route-parents-desktop {
+    display: none;
+  }
+
+  .route-context {
+    flex: 1 1 0;
+    container-type: inline-size;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .is-authenticated .route-context {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-1);
+    align-content: center;
+    align-items: center;
+  }
+
+  .mobile-context-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: 32px;
+    height: 19px;
+  }
+
+  .route-parents-mobile {
+    grid-column: 2;
+    grid-row: 1;
+    display: block;
+    max-width: 100%;
+  }
+
+  .route-title {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: 100%;
+  }
+
+  // Use the available title width, so background activity never increases the toolbar height.
+  @container (max-width: 192px) {
+    .route-parents-mobile {
+      line-height: 1.1;
+    }
+
+    .route-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font: var(--mat-sys-body-medium);
+      font-size: var(--qs-text-body);
+      font-weight: 700;
+      line-height: 1.15;
+    }
+  }
+
+  @container (width > 120px) {
+    .route-context:not(:has(.route-parents-mobile)) {
+      .mobile-context-logo, .route-title {
+        grid-row: 1;
+      }
+    }
+  }
+
+  @container (max-width: 120px) {
+    .mobile-context-logo {
+      grid-row: 1;
+      width: 28px;
+      height: 17px;
+    }
+
+    .route-title {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container (max-width: 100px) {
+    .route-parents-mobile {
+      display: none;
+    }
+  }
+
+  .header-actions {
+    gap: var(--space-1);
+  }
+
   .responsive-action-button--desktop {
     display: none !important;
   }
@@ -228,16 +405,13 @@ nav button.hamburger-link {
 
   mat-icon.header-logo {
     width: 40px;
-    height: 40px;
-    font-size: 40px;
+    height: 24px;
     flex-shrink: 0;
   }
 }
 
 @include bp.max-480 {
   .custom-header { padding-right: calc(var(--space-2) + var(--qs-safe-right)); padding-left: calc(var(--space-2) + var(--qs-safe-left)); }
-  nav button.hamburger-link { margin-right: 4px; }
-  nav button.brand-link { margin-inline-start: 4px; }
 }
 
 /* Dark Theme Overrides */

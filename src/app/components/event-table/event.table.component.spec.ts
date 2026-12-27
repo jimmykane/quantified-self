@@ -1011,6 +1011,16 @@ describe('EventTableComponent', () => {
         expect(component.tableIsLoading).toBe(false);
     });
 
+    it('distinguishes numeric stat columns from descriptive and action columns for visual alignment', () => {
+        expect(component.numericStatColumns.has('Distance')).toBe(true);
+        expect(component.numericStatColumns.has('Duration')).toBe(true);
+        expect(component.numericStatColumns.has('Average Heart Rate')).toBe(true);
+
+        for (const column of ['Start Date', 'Activity Types', 'Device Names', 'Feeling', 'Tags', 'Actions']) {
+            expect(component.numericStatColumns.has(column)).toBe(false);
+        }
+    });
+
     it('should update selected columns and page size on user/showActions changes', () => {
         const updateDisplayedColumnsSpy = vi.spyOn(component as any, 'updateDisplayedColumns');
         component.user.settings.dashboardSettings.tableSettings.selectedColumns = ['Name', 'Start Date'];

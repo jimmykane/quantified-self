@@ -26,6 +26,7 @@ import { AppHapticsService } from './services/app.haptics.service';
 import * as androidWebView from './helpers/android-webview.helper';
 import { ANDROID_STARTUP_SCREEN_ID } from './helpers/android-startup-screen';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
+import type { readShellHeaderContext } from './helpers/shell-header-context.helper';
 
 import { Router, ActivatedRoute, NavigationEnd, NavigationError, NavigationStart } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -50,6 +51,10 @@ vi.mock('./components/whats-new/whats-new-dialog.component', () => ({
 
 const navigationLifecycle = { created: vi.fn(), destroyed: vi.fn() };
 
+interface RouterStateFixture {
+    snapshot: { root: Parameters<typeof readShellHeaderContext>[0] };
+}
+
 @Component({ selector: 'app-sidenav', template: '<button type="button">Navigation contents</button>', standalone: false })
 class NavigationContentsFixture implements OnDestroy {
     readonly showAdminLink = input(false);
@@ -72,11 +77,14 @@ describe('AppShellComponent', () => {
         authState$: new Subject<{ uid: string } | null>(),
     };
 
+    const routerState: RouterStateFixture = { snapshot: { root: undefined } };
+
     const mockRouter = {
         events: new Subject(),
         navigate: vi.fn(),
         createUrlTree: vi.fn(),
         serializeUrl: vi.fn(),
+        routerState,
         lastSuccessfulNavigation: {} as object | null,
         url: '/'
     };
@@ -155,6 +163,7 @@ describe('AppShellComponent', () => {
         window.history.pushState({}, '', '/');
         mockRouter.events = new Subject();
         mockRouter.url = '/';
+        mockRouter.routerState.snapshot.root = undefined;
         mockRouter.lastSuccessfulNavigation = {};
         mockThemeService.themeChange$ = new Subject();
         mockAppAuthService.user$ = of(null);
@@ -218,11 +227,14 @@ describe('AppShellComponent', () => {
 
     });
 
-    it('sends Escape to Material before attempting to close the drawer on Android Back', () => {
+    it.each(['mat-bottom-sheet-container', 'dialog'])('sends Escape to %s before attempting to close the drawer on Android Back', kind => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         const overlay = document.createElement('div');
         overlay.className = 'cdk-overlay-pane';
-        overlay.append(document.createElement('mat-bottom-sheet-container'));
+        const content = document.createElement(kind === 'dialog' ? 'div' : kind);
+
+        if (kind === 'dialog') content.setAttribute('role', 'dialog');
+        overlay.append(content);
         const escape = vi.fn();
         document.body.append(overlay);
         document.body.addEventListener('keydown', escape);
@@ -1139,6 +1151,30 @@ describe('AppShellComponent', () => {
         available.set(false);
         fixture.detectChanges();
         expect(header.isUpdateAvailable).toBe(false);
+    });
+
+    it('updates the displayed context only after successful navigation, including redirects', () => {
+        TestBed.overrideProvider(AppRemoteConfigService, { useValue: { ...mockRemoteConfigService, maintenanceMode: signal(false) } });
+
+        const route = (shellHeader: string[]) => ({
+            routeConfig: { data: { shellHeader } }, outlet: 'primary', children: [], queryParamMap: { get: () => null },
+        });
+
+        mockRouter.routerState.snapshot.root = route(['Dashboard']);
+        renderShellFixture();
+        const header = () => fixture.nativeElement.querySelector('app-shell-header');
+        expect(header().context).toEqual({ parents: [], title: 'Dashboard' });
+
+        mockRouter.events.next(new NavigationStart(1, '/tools/compare/saved'));
+        fixture.detectChanges();
+        expect(header().context).toEqual({ parents: [], title: 'Dashboard' });
+
+        mockRouter.routerState.snapshot.root = route(['Tools', 'Compare', 'Saved comparisons']);
+        mockRouter.url = '/tools/compare/saved';
+        mockRouter.events.next(new NavigationEnd(1, '/redirect', mockRouter.url));
+        fixture.detectChanges();
+        expect(component.headerContext()).toEqual({ parents: ['Tools', 'Compare'], title: 'Saved comparisons' });
+        expect(header().context).toEqual(component.headerContext());
     });
 
     it('should navigate to dashboard on logo click when authenticated', () => {

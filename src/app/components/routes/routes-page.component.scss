@@ -230,7 +230,7 @@
 .route-header-label {
   align-items: center;
   display: inline-flex;
-  gap: 6px;
+  gap: var(--space-1);
   line-height: 1;
   min-width: 0;
   vertical-align: middle;
@@ -302,6 +302,15 @@
 .route-table .mat-column-pointCount {
   width: 8rem;
   min-width: 8rem;
+}
+
+.route-table :is(.mat-column-distance, .mat-column-ascent, .mat-column-descent, .mat-column-minGrade, .mat-column-maxGrade, .mat-column-pointCount) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.route-table td:is(.mat-column-distance, .mat-column-ascent, .mat-column-descent, .mat-column-minGrade, .mat-column-maxGrade, .mat-column-pointCount) {
+  font-family: var(--qs-font-numeric);
 }
 
 .route-table .mat-column-originalFilename {
@@ -430,31 +439,31 @@
 }
 
 .empty-routes {
-  align-items: center;
-  border: 1px dashed var(--mat-sys-outline-variant);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 42px 16px;
-  text-align: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--mat-sys-surface-container-low);
+  overflow-wrap: anywhere;
 }
 
 .empty-routes mat-icon {
+  grid-row: span 2;
   color: var(--mat-sys-on-surface-variant);
-  font-size: 2rem;
-  height: 2rem;
-  width: 2rem;
 }
 
 .empty-routes h2 {
-  font-size: 1.2rem;
-  font-weight: 500;
+  font: var(--mat-sys-title-small);
+  font-weight: 600;
   margin: 0;
 }
 
 .empty-routes p {
   color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
   margin: 0;
 }
 

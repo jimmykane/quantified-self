@@ -4,8 +4,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1rem;
+  gap: var(--space-3);
+  padding: var(--space-4);
   flex-shrink: 0;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
@@ -13,7 +13,7 @@
 .bottom-sheet-title {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -28,42 +28,46 @@
 
 .bottom-sheet-title h2 {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 400;
+  padding: 0;
+  font: var(--mat-sys-title-large);
+  font-weight: 600;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .bottom-sheet-title-numeric {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
 }
 
 .bottom-sheet-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   flex: 0 0 auto;
+  --mat-icon-button-state-layer-size: var(--qs-control-height);
+  --mat-icon-button-touch-target-size: var(--qs-control-height);
 }
 
 .bottom-sheet-actions:empty {
   display: none;
 }
 
-:host ::ng-deep .bottom-sheet-actions .mat-icon-button {
-  width: 36px;
-  height: 36px;
-  padding: 6px;
+@media (pointer: coarse) {
+  .bottom-sheet-actions {
+    --mat-icon-button-state-layer-size: var(--qs-tap-min);
+    --mat-icon-button-touch-target-size: var(--qs-tap-min);
+  }
 }
 
 @include bp.xsmall {
   .bottom-sheet-header {
-    padding: 0.75rem;
+    padding: var(--space-3);
   }
 
   .bottom-sheet-title h2 {
-    font-size: 1.1rem;
+    font: var(--mat-sys-title-medium);
+    font-weight: 600;
   }
 }

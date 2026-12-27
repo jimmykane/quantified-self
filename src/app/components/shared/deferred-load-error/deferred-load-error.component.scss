@@ -8,15 +8,21 @@
 
 .deferred-load-error {
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
 
+  mat-icon { color: var(--mat-sys-error); }
   h3, p { margin: 0; }
-  h3 { font: var(--mat-sys-title-medium); }
-  p { font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); }
+  h3 { font: var(--mat-sys-title-small); font-weight: 600; }
+  p { grid-column: 2; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
+  button { grid-column: 2; justify-self: start; min-height: var(--qs-control-height); white-space: normal; }
+  @media (pointer: coarse) { button { min-height: var(--qs-tap-min); } }
 }

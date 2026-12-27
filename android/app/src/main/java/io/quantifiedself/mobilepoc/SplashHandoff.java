@@ -7,6 +7,8 @@ final class SplashHandoff {
     /** Longest time the native splash waits for the web boot screen. */
     static final long MAX_WAIT_MS = 3000;
     static final long POLL_MS = 50;
+    /** Some resumed activity launches have no splash exit view. */
+    static final long EXIT_SIGNAL_FALLBACK_MS = 300;
 
     private SplashHandoff() {}
 
@@ -28,5 +30,10 @@ final class SplashHandoff {
             "(function(){if(document.body)document.body.style.setProperty('--qs-android-splash-shift','%.2fpx');"
                 + "return !!window.qsBootMark&&window.qsBootMark.complete;})()",
             shiftCssPx);
+    }
+
+    /** The native icon is gone; the WebView can now center the complete startup presentation. */
+    static String releasedScript() {
+        return "document.documentElement.classList.add('qs-android-splash-released')";
     }
 }

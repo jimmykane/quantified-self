@@ -32,8 +32,8 @@
 
   @if (showSeriesMenu) {
   <span [matTooltip]="seriesMenuSummary || 'Visible charts'">
-    <button mat-icon-button type="button"
-      class="qs-action-menu-icon-button event-chart-actions__icon-button"
+    <button mat-stroked-button type="button"
+      class="qs-labeled-action-menu-trigger"
       [matMenuTriggerFor]="seriesMenu"
       aria-label="Visible charts">
       <mat-icon
@@ -44,13 +44,14 @@
         matBadgePosition="above after"
         matBadgeOverlap="true"
         aria-hidden="false">stacked_line_chart</mat-icon>
+      <span class="qs-labeled-action-menu-label" aria-hidden="true">Visible charts</span>
     </button>
   </span>
   }
 
   <span [matTooltip]="user ? 'Chart options' : 'Sign in to use this'">
-    <button mat-icon-button type="button"
-      class="qs-action-menu-icon-button event-chart-actions__icon-button"
+    <button mat-stroked-button type="button"
+      class="qs-labeled-action-menu-trigger"
       [matMenuTriggerFor]="optionsMenu" [disabled]="!user"
       [attr.aria-busy]="isSavingDistinctLinePatterns || isSavingZoneColors || isSavingLineContinuity"
       aria-label="Chart options" (menuOpened)="onOptionsMenuOpened()">
@@ -59,6 +60,7 @@
       } @else {
       <mat-icon>tune</mat-icon>
       }
+      <span class="qs-labeled-action-menu-label" aria-hidden="true">Options</span>
     </button>
   </span>
 </section>

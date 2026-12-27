@@ -1,8 +1,7 @@
 import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import { isAndroidBeta } from 'app/firebase/android-beta';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, Injector, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
 import { EventInterface } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppSideNavService } from '../../services/side-nav/app-side-nav.service';
@@ -13,6 +12,7 @@ import { AppThemeService } from '../../services/app.theme.service';
 import { AppUserService } from '../../services/app.user.service';
 import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { environment } from '../../../environments/environment';
 import { AppThemePreference, SYSTEM_THEME_PREFERENCE } from '../../models/app-theme-preference.type';
 import { AppUserInterface } from '../../models/app-user.interface';
@@ -41,14 +41,8 @@ export class SideNavComponent {
   public themePreference = toSignal(this.themeService.getThemePreference(), { initialValue: SYSTEM_THEME_PREFERENCE });
   private analyticsService = inject(AppAnalyticsService);
   private hapticsService = inject(AppHapticsService);
+  private readonly injector = inject(Injector);
   public readonly hasTrainingPlanningNavigationAccess = computed(() => !!this.userService.user()?.uid);
-  private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
-  public readonly profileSectionSelected = computed(() => {
-    const section = this.queryParams()?.get('section');
-
-    return section === 'profile' || section === 'account';
-  });
-
   public readonly supportLabel = computed(() => {
     const count = this.whatsNewService.unreadCount();
 
@@ -148,8 +142,11 @@ export class SideNavComponent {
     this.hapticsService.selection();
   }
 
-  public closeSideNav(): void {
-    this.hapticsService.selection();
+  public openAccountSettings(alreadyActive: boolean): void {
+    if (alreadyActive) {
+      this.injector.get(ShellNavigationEffectsService).scrollToTop();
+    }
+
     this.sideNav.close();
   }
 
