@@ -110,7 +110,7 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
         if (state.result?.requestId === request.requestId) return { value: { response: state.result } };
 
         if (state.pending?.id === request.requestId && now - state.pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS) {
-          throw new HttpsError('aborted', 'Analysis is still generating. Retry the same request shortly.');
+          throw new HttpsError('aborted', 'The analysis is still running. Check its status again shortly.');
         }
 
         throw new HttpsError('failed-precondition', 'This request cannot be replayed. Generate again for a new analysis.',

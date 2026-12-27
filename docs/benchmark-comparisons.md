@@ -83,7 +83,7 @@ using its existing receipt without requesting a new analysis. A terminal receipt
 
 `generateBenchmarkAnalysis` is an authenticated App Check callable using `assistantGenkit`, the existing privacy/legal
 checks and Assistant quota reservation, finalization and release. It sends a bounded, coordinate-free numeric projection
-with device aliases to Gemini. The validated JSON contains interpretations tied to app-owned evidence IDs. It uses one
+with device aliases to the existing AI model. The validated JSON contains interpretations tied to app-owned evidence IDs. It uses one
 credit when the first model call begins, with one bounded recovery attempt; validation/setup failures release the reservation.
 The owner can reopen the latest analysis and explore all saved findings without another request. There is one result and a
 bounded replay lease/receipt state in `users/{uid}/events/{eventId}/metaData/benchmarkAnalysis`. Only the owner can read it;

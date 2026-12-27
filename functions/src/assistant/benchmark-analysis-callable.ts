@@ -71,7 +71,7 @@ export async function runGenerateBenchmarkAnalysis(input: BenchmarkAnalysisReque
     await deps.store.finish(uid, request, started.token, null).catch(() => undefined);
 
     if (error instanceof HttpsError) throw error;
-    throw new HttpsError('unavailable', charged ? 'Analysis could not finish. Check the same request or generate again.' : 'Analysis could not start. Try again.');
+    throw new HttpsError('unavailable', charged ? 'The analysis could not finish. Check its status or generate again.' : 'Analysis could not start. Try again.');
   } finally {
     try { logger.info('[BenchmarkAnalysis] Generation ended.', { model: ASSISTANT_MODEL_NAME, charged, attempts, meteredAttempts,
       inputTokens, outputTokens, thoughtsTokens, durationMs: Math.max(0, deps.now() - start) }); }

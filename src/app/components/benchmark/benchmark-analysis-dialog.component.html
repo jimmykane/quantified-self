@@ -39,7 +39,7 @@
           </mat-form-field>
           <app-compact-select label="Reference device" [value]="referenceId()" [options]="referenceOptions()" [disabled]="generating()" (selectionChange)="selectReference($event)" />
           <app-compact-select label="Report language" [value]="language()" [options]="languageOptions" [disabled]="generating()" (selectionChange)="selectLanguage($event)" />
-          <mat-checkbox [checked]="autoAlignTime()" [disabled]="generating()" (change)="selectAlignment($event.checked)">Auto-align time</mat-checkbox>
+          <mat-checkbox [checked]="autoAlignTime()" [disabled]="generating()" (change)="selectAlignment($event.checked)">Align recording times</mat-checkbox>
         </div>
         @if (selectedIds().length < 2) { <p class="secondary" role="status">Choose at least two recordings.</p> }
         <div class="device-legend selected-recordings">
@@ -51,7 +51,7 @@
           <div>
             @if (quota(); as balance) { <strong>{{ balance.remainingCount }} Assistant credits remaining</strong> }
             @else { <span class="secondary">Credit balance unavailable. <button mat-button [disabled]="generating()" (click)="load()">Reload</button></span> }
-            <p class="secondary">Gemini receives comparison measurements and relative intervals without raw files or GPS coordinates.</p>
+            <p class="secondary">AI uses measurement summaries and elapsed times. Original activity files and GPS coordinates are excluded.</p>
           </div>
           @if (!error() || canRetry) {
             <button mat-flat-button class="qs-mat-primary" [disabled]="!canGenerate()" (click)="generate()">
@@ -67,21 +67,21 @@
     @if (error()) {
       <div class="inline-status qs-overlay-section" role="alert">
         <mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ error() }}</span>
-        @if (canRetry) { <button mat-button [disabled]="generating()" (click)="generate(true)">Check same request</button> }
+        @if (canRetry) { <button mat-button [disabled]="generating()" (click)="generate(true)">Check analysis status</button> }
         @else { <button mat-button [disabled]="!canGenerate()" (click)="generate()">Generate again · 1 credit</button> }
       </div>
     }
     @if (pendingSource()) {
-      <div class="inline-status qs-overlay-section" role="status"><mat-icon aria-hidden="true">sync</mat-icon><span>The recordings are being reprocessed.</span><button mat-button [disabled]="generating()" (click)="load()">Reload</button></div>
+      <div class="inline-status qs-overlay-section" role="status"><mat-icon aria-hidden="true">sync</mat-icon><span>The recordings are being updated.</span><button mat-button [disabled]="generating()" (click)="load()">Reload</button></div>
     }
-    @if (result(); as analysis) {
-      @if (stale()) { <div class="inline-status qs-overlay-section" role="status"><mat-icon aria-hidden="true">history</mat-icon><span>Historical analysis. The recordings changed; linked charts require regeneration.</span></div> }
+    @if (result()) {
+      @if (stale()) { <div class="inline-status qs-overlay-section" role="status"><mat-icon aria-hidden="true">history</mat-icon><span>The recordings have changed. Generate an updated analysis to view the charts.</span></div> }
       <mat-tab-group [selectedIndex]="tab()" (selectedIndexChange)="selectTab($event)" dynamicHeight>
         <mat-tab label="Overview">
           <div class="tab-content">
-            <app-compact-row title="Overall interpretation" icon="auto_awesome" layout="stacked" density="compact">
+            <app-compact-row title="Summary" icon="auto_awesome" layout="stacked" density="compact">
               <p class="body-text">{{ overall() }}</p>
-              <p class="secondary">{{ analysis.evidence.expectedSamples.toLocaleString() }} common clock samples · {{ findings().length }} findings · {{ metrics().length }} metrics</p>
+              <p class="secondary">{{ findings().length }} findings · {{ metrics().length }} metrics</p>
             </app-compact-row>
             <app-compact-row title="Key findings" icon="format_list_bulleted" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
               <div class="finding-list">
@@ -114,15 +114,15 @@
               <section class="finding-detail" aria-label="Selected finding">
                 <h3>{{ item.title }}</h3>
                 @if (activeInterval()) { <p class="secondary">{{ activeInterval() }}</p> }
-                <app-compact-row title="Measured evidence" icon="query_stats" iconTone="neutral" layout="stacked" density="compact">
+                <app-compact-row title="Measurements" icon="query_stats" iconTone="neutral" layout="stacked" density="compact">
                   <p class="body-text">{{ item.detail }}</p>
                 </app-compact-row>
-                <app-compact-row title="AI interpretation" icon="auto_awesome" layout="stacked" density="compact">
+                <app-compact-row title="What this means" icon="auto_awesome" layout="stacked" density="compact">
                   <p class="body-text">{{ item.interpretation }}</p>
                 </app-compact-row>
                 <ng-container [ngTemplateOutlet]="evidenceChart" />
                 @if (related().length) {
-                  <app-compact-row title="Related evidence" icon="link" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
+                  <app-compact-row title="Related findings" icon="link" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
                     <div class="finding-list related-grid">
                       @for (relatedItem of related(); track relatedItem.finding.id) {
                         <ng-container [ngTemplateOutlet]="findingLink" [ngTemplateOutletContext]="{ item: relatedItem, description: relatedItem.detail }" />
@@ -140,9 +140,9 @@
               <app-compact-select label="Metric" [value]="selectedMetric.type" [options]="metricOptions()" (selectionChange)="selectMetric($event)" />
               <app-compact-row [title]="selectedMetric.type" icon="auto_awesome" layout="stacked" density="compact">
                 <p class="body-text">{{ metricInterpretation() }}</p>
-                @if (missingReference()) { <p class="inline-status qs-overlay-section">The selected reference has no valid paired samples for this metric. @if (selectedMetric.pairs.length) { Available peer comparisons are shown below. } @else { No pairwise measurement is available. }</p> }
+                @if (missingReference()) { <p class="inline-status qs-overlay-section">The reference device has no matching readings for this metric. @if (selectedMetric.pairs.length) { Other available device comparisons are shown below. } @else { No device comparison is available. }</p> }
                 <table class="device-table">
-                  <thead><tr><th scope="col">Device</th><th scope="col">Value</th><th scope="col">Coverage</th></tr></thead>
+                  <thead><tr><th scope="col">Device</th><th scope="col">Value</th><th scope="col">Data coverage</th></tr></thead>
                   <tbody>
                     @for (row of metricRows(); track row.id) {
                       <tr><th scope="row"><span class="device-dot" [style.background]="row.color"></span>{{ row.label }}</th><td>{{ row.value }}</td><td>{{ row.coverage }}</td></tr>
@@ -151,7 +151,7 @@
                 </table>
               </app-compact-row>
               @if (selectedMetric.pairs.length) {
-                <app-compact-row [title]="selectedMetric.type === 'GNSS separation' ? 'Mean separation' : 'Pairwise mean absolute difference'" icon="grid_on" iconTone="neutral" layout="stacked" density="compact">
+                <app-compact-row [title]="selectedMetric.type === 'GNSS separation' ? 'Average track separation' : 'Average absolute difference'" icon="grid_on" iconTone="neutral" layout="stacked" density="compact">
                   <div class="matrix-scroll"><table class="matrix"><thead><tr><th scope="col">Device</th>
                     @for (device of resultDevices(); track device.id) { <th scope="col">{{ device.label }}</th> }
                   </tr></thead><tbody>
@@ -186,8 +186,8 @@
                 </div>
               </app-compact-row>
             }
-            <app-compact-row title="Measurement context" icon="info" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
-              <p class="secondary">{{ measurementContext() }}</p><p class="secondary">Whole-recording distances and available saved R-R RMSSD use saved statistics. Other values describe the overlapping recording interval. Missing samples and undefined correlations remain unavailable. Device agreement establishes relative consistency; accuracy requires an independent reference.</p>
+            <app-compact-row title="How we compared the recordings" icon="info" iconTone="neutral" layout="stacked" density="compact" [showDivider]="false">
+              <p class="secondary">{{ measurementContext() }}</p><p class="secondary">Distance and saved heart rate variability (RMSSD) use full-recording summaries. Other values use the shared recording period. Missing readings are shown as unavailable. Agreement measures consistency between the devices. Accuracy requires a trusted independent reference.</p>
             </app-compact-row>
           </div>
         </mat-tab>
@@ -209,15 +209,15 @@
 </ng-template>
 <ng-template #evidenceChart>
   @if (!stale()) {
-    <app-compact-row title="Synchronized evidence" layout="stacked" density="compact" [mobileActionFullWidth]="true">
+    <app-compact-row title="Compare recordings" layout="stacked" density="compact" [mobileActionFullWidth]="true">
       @if (focus()) { <button compactRowAction mat-button (click)="resetFocus()">Show whole session</button> }
       @if (loadingChart()) {
-        <ng-container [ngTemplateOutlet]="busyStatus" [ngTemplateOutletContext]="{ $implicit: 'Loading synchronized recordings…' }" />
+        <ng-container [ngTemplateOutlet]="busyStatus" [ngTemplateOutletContext]="{ $implicit: 'Loading comparison chart…' }" />
       } @else if (chartError()) {
-        <app-detail-load-status heading="Chart unavailable" message="The recording samples could not be loaded." [failed]="true" [compact]="true" (retry)="ensureChart()" />
+        <app-detail-load-status heading="Chart unavailable" message="The recording data could not be loaded." [failed]="true" [compact]="true" (retry)="ensureChart()" />
       } @else if (chart(); as panel) {
         <app-event-card-chart-panel [panel]="panel" [xAxisType]="durationAxis" [darkTheme]="darkTheme()" [xDomain]="chartDomain()" [cursorBehaviour]="cursor" [colorAltitudeByGrade]="false" [showLaps]="false" [showSwimLengths]="false" [showActivityNamesInTooltip]="true" [userUnitSettings]="units" />
-      } @else { <p class="secondary">No chart samples for this measurement.</p> }
+      } @else { <p class="secondary">No chart is available for this metric.</p> }
     </app-compact-row>
   }
 </ng-template>

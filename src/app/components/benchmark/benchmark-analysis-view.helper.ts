@@ -60,14 +60,14 @@ export function buildBenchmarkFindingDisplays(result: BenchmarkSavedAnalysis, de
 
     if (finding.fact === 'coverage' && result.reference !== null && !BENCHMARK_TOTAL_METRICS.includes(finding.type)
       && !evidence.metrics.find(metric => metric.type === finding.type)?.pairs.some(pair => pair.a === result.reference || pair.b === result.reference)) {
-      details.unshift(`${devices[result.reference]?.label ?? 'Reference'} has no valid paired samples for this metric`);
+      details.unshift(`${devices[result.reference]?.label ?? 'Reference'} has no matching readings for this metric`);
     }
 
-    if (finding.mae !== null) details.push(`${finding.type === BENCHMARK_GPS_METRIC ? 'Mean separation' : 'Mean absolute difference'} ${benchmarkNumber(finding.type, finding.mae, units)}`);
+    if (finding.mae !== null) details.push(`${finding.type === BENCHMARK_GPS_METRIC ? 'Average separation' : 'Average absolute difference'} ${benchmarkNumber(finding.type, finding.mae, units)}`);
 
     if (finding.correlation !== null) details.push(`Correlation ${finding.correlation.toFixed(2)}`);
 
-    if (finding.count !== null) details.push(`${finding.count.toLocaleString()} ${finding.fact === 'summary' || finding.fact === 'coverage' ? 'common' : 'paired'} samples`);
+    if (finding.count !== null) details.push(`${finding.count.toLocaleString()} ${finding.fact === 'summary' || finding.fact === 'coverage' ? 'shared' : 'matching'} readings`);
     const fallback = result.interpretation.metrics.find(metric => metric.type === finding.type)?.interpretation ?? '';
 
     return [{ finding, title, detail: details.join(' · '), interpretation: replaceBenchmarkAliases(explanations.get(id) ?? fallback, devices) }];

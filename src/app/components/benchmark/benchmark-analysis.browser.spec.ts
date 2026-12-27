@@ -17,12 +17,15 @@ it('opens and revisits a four-device analysis from event details and navigates t
 
         try {
           const response = await send('Runtime.callFunctionOn', {
-            objectId, arguments: [{ value: text }, { value: selector }], returnByValue: true,
-            functionDeclaration: `function(text, selector) {
+            objectId, arguments: [{ value: text }, { value: selector }], returnByValue: true, awaitPromise: true,
+            functionDeclaration: `async function(text, selector) {
               const button = [...this.querySelectorAll(selector)].find(el => el.textContent?.includes(text) && !el.disabled && el.getBoundingClientRect().width > 0);
               if (!button) return null;
-              button.scrollIntoView({ block: 'center' });
+              button.scrollIntoView({ block: 'center', behavior: 'instant' });
+              const before = button.getBoundingClientRect();
+              await new Promise(resolve => requestAnimationFrame(resolve));
               const bounds = button.getBoundingClientRect();
+              if (!button.isConnected || Math.abs(before.x - bounds.x) > 0.5 || Math.abs(before.y - bounds.y) > 0.5) return null;
               const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
               return button.contains(this.elementFromPoint(x, y)) ? { x, y } : null;
             }`,
@@ -36,6 +39,18 @@ it('opens and revisits a four-device analysis from event details and navigates t
 
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...target, button: 'left', clickCount: 1 });
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', clickCount: 1 });
+    }
+
+    async function expectSettledTab(label: string) {
+      await waitFor(async () => {
+        const state = await evaluate(`(() => {
+          const group = document.querySelector('app-benchmark-analysis-dialog mat-tab-group');
+          const active = group?.querySelector('[role="tab"][aria-selected="true"]');
+          return { label: active?.textContent?.trim(), moving: group?.getAnimations({ subtree: true }).some(animation => animation.pending || animation.playState === 'running') };
+        })()`);
+
+        return state.label === label && state.moving === false;
+      }, `settled ${label} tab`);
     }
 
     async function screenshot(name: string) {
@@ -136,17 +151,17 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await waitFor(() => evaluate(`!document.querySelector('mat-option')`), 'recording selector closed');
     await click('Generate AI analysis');
-    await finishStage('prepare', 'Preparing comparison measurements…', '05a-preparing-phone', 'error');
+    await finishStage('prepare', 'Preparing recordings…', '05a-preparing-phone', 'error');
     await waitFor(() => evaluate(`document.body.innerText.includes('Temporary comparison failure.')`), 'preparation error');
     await screenshot('05b-preparation-error-phone');
     await click('Generate again');
-    await finishStage('prepare', 'Preparing comparison measurements…');
+    await finishStage('prepare', 'Preparing recordings…');
     await finishStage('generate', 'Generating AI analysis…', '05c-generating-phone');
-    await waitFor(() => evaluate(`document.body.innerText.includes('Overall interpretation')`), 'AI analysis result');
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Summary')`), 'AI analysis result');
     await expectCompactLayout();
     await screenshot('06-overview-phone');
     await click('Findings', '[role="tab"]');
-    await waitFor(() => evaluate(`document.body.innerText.includes('Measured evidence') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'linked finding chart');
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Measurements') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'linked finding chart');
     expect(await evaluate(`ng.getComponent(document.querySelector('app-benchmark-analysis-dialog')).chartDomain()`)).toEqual({ start: 240, end: 300 });
     await expectCompactLayout();
     await screenshot('07-findings-phone');
@@ -156,12 +171,15 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await click('Agreement', '[role="menuitemradio"]');
     await waitFor(() => evaluate(`document.querySelector('.filters').textContent.includes('Heart Rate') && document.querySelector('.filters').textContent.includes('Agreement')`), 'both restrictive filters applied');
     const filteredCount = await evaluate(`document.querySelectorAll('.library-scroll .finding-row').length`);
+    await expectSettledTab('Findings');
     await click('Overview', '[role="tab"]');
-    const advertisedCount = await waitFor(() => evaluate(`Number(document.querySelector('button.all-findings')?.textContent?.match(/\\d+/)?.[0]) || null`), 'all findings count');
+    await expectSettledTab('Overview');
+    const advertisedCount = await waitFor(() => evaluate(`Number(document.querySelector('.mat-mdc-tab-body-active button.all-findings')?.textContent?.match(/\\d+/)?.[0]) || null`), 'all findings count');
     expect(filteredCount).toBeLessThan(advertisedCount);
-    await click('View all');
-    await waitFor(async () => (await evaluate(`document.querySelectorAll('.library-scroll .finding-row').length`)) === advertisedCount, 'View all clears both filters');
-    expect(await evaluate(`document.querySelector('.filters').textContent.includes('All metrics') && document.querySelector('.filters').textContent.includes('All findings')`)).toBe(true);
+    await click('View all', '.mat-mdc-tab-body-active button.all-findings');
+    await expectSettledTab('Findings');
+    expect(await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .library-scroll .finding-row').length`)).toBe(advertisedCount);
+    expect(await evaluate(`document.querySelector('.mat-mdc-tab-body-active .filters').textContent.includes('All metrics') && document.querySelector('.mat-mdc-tab-body-active .filters').textContent.includes('All findings')`)).toBe(true);
     await evaluate(`document.querySelector('app-event-card-chart-panel').scrollIntoView({ block: 'center' })`);
     await expectCompactLayout();
     expect(await evaluate(`(() => { const bounds = document.querySelector('app-event-card-chart-panel canvas').getBoundingClientRect(); return bounds.left >= 0 && bounds.right <= window.innerWidth; })()`)).toBe(true);
@@ -191,7 +209,7 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await screenshot('10a-saved-dark-event-phone');
     await click('View AI analysis', '.event-ai-analysis-mobile button');
     await finishStage('load', 'Loading saved analysis…');
-    await waitFor(() => evaluate(`document.body.innerText.includes('Overall interpretation')`), 'saved analysis reopened without generation');
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Summary')`), 'saved analysis reopened without generation');
     expect(await evaluate(`document.body.dataset.generations`)).toBe('1');
     await expectCompactLayout();
     await screenshot('11-saved-dark-phone');
@@ -200,10 +218,10 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await delay(350); // Allow the selected tab to finish its Material transition.
     await evaluate(`document.querySelector('.busy-status').scrollIntoView({ block: 'center' })`);
     expect(await evaluate(`(() => { const status = document.querySelector('.busy-status'); const bounds = status.getBoundingClientRect(); return status.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)); })()`)).toBe(true);
-    await finishStage('chart', 'Loading synchronized recordings…', '11a-chart-loading-dark-phone', 'error');
+    await finishStage('chart', 'Loading comparison chart…', '11a-chart-loading-dark-phone', 'error');
     await waitFor(() => evaluate(`document.body.innerText.includes('Chart unavailable')`), 'recording load failed');
     await click('Retry', 'app-detail-load-status button');
-    await finishStage('chart', 'Loading synchronized recordings…');
+    await finishStage('chart', 'Loading comparison chart…');
     await waitFor(() => evaluate(`!!document.querySelector('app-event-card-chart-panel canvas')`), 'chart retry successful');
     await click('Overview', '[role="tab"]');
     await click('Analysis settings');
@@ -211,35 +229,35 @@ it('opens and revisits a four-device analysis from event details and navigates t
     await expectCompactLayout();
     await screenshot('12-regenerate-dark-phone');
     await click('Regenerate');
-    await finishStage('prepare', 'Preparing comparison measurements…');
+    await finishStage('prepare', 'Preparing recordings…');
     await finishStage('generate', 'Generating AI analysis…', undefined, 'lost-response');
-    await waitFor(() => evaluate(`document.body.innerText.includes('Check same request') && !!document.querySelector('.inline-status')`), 'saved generation can be checked safely');
+    await waitFor(() => evaluate(`document.body.innerText.includes('Check analysis status') && !!document.querySelector('.inline-status')`), 'saved generation can be checked safely');
     const requestId = await evaluate(`document.body.dataset.benchmarkRequestId`);
     expect(await evaluate(`document.body.dataset.savedRequestId`)).toBe(requestId);
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('2');
-    await click('Check same request');
-    await finishStage('generate', 'Checking previous request…', '12a-checking-dark-phone');
-    await waitFor(() => evaluate(`document.body.dataset.generations === '3' && document.body.innerText.includes('Overall interpretation') && !document.querySelector('.busy-status')`), 'explicit regeneration recovered');
+    await click('Check analysis status');
+    await finishStage('generate', 'Checking analysis status…', '12a-checking-dark-phone');
+    await waitFor(() => evaluate(`document.body.dataset.generations === '3' && document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Summary') && !document.querySelector('.busy-status')`), 'explicit regeneration recovered');
     expect(await evaluate(`document.body.dataset.benchmarkRequestId`)).toBe(requestId);
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('2');
     await click('Analysis settings');
     await waitFor(() => evaluate(`document.body.innerText.includes('18 Assistant credits remaining')`), 'saved replay did not use another credit');
     await click('Regenerate');
-    await finishStage('prepare', 'Preparing comparison measurements…');
+    await finishStage('prepare', 'Preparing recordings…');
     await finishStage('generate', 'Generating AI analysis…', undefined, 'terminal');
-    await waitFor(() => evaluate(`document.body.innerText.includes('Check same request')`), 'terminal model failure can be checked');
+    await waitFor(() => evaluate(`document.body.innerText.includes('Check analysis status')`), 'terminal model failure can be checked');
     const terminalId = await evaluate(`document.body.dataset.benchmarkRequestId`);
-    await click('Check same request');
-    await finishStage('generate', 'Checking previous request…');
-    await waitFor(() => evaluate(`document.body.innerText.includes('The previous analysis could not be recovered.') && document.body.innerText.includes('Generate again · 1 credit') && !document.body.innerText.includes('Check same request')`), 'terminal receipt offers a fresh generation');
+    await click('Check analysis status');
+    await finishStage('generate', 'Checking analysis status…');
+    await waitFor(() => evaluate(`document.body.innerText.includes('The previous analysis could not be recovered.') && document.body.innerText.includes('Generate again · 1 credit') && !document.body.innerText.includes('Check analysis status')`), 'terminal receipt offers a fresh generation');
     expect(await evaluate(`document.body.dataset.benchmarkRequestId`)).toBe(terminalId);
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('3');
     await waitFor(() => evaluate(`document.body.innerText.includes('17 Assistant credits remaining')`), 'terminal replay did not debit another credit');
     await screenshot('12b-terminal-receipt-phone');
     await click('Generate again');
-    await finishStage('prepare', 'Preparing comparison measurements…');
+    await finishStage('prepare', 'Preparing recordings…');
     await finishStage('generate', 'Generating AI analysis…');
-    await waitFor(() => evaluate(`document.body.dataset.generations === '6' && document.body.innerText.includes('Overall interpretation') && !document.querySelector('.busy-status')`), 'explicit fresh generation completed');
+    await waitFor(() => evaluate(`document.body.dataset.generations === '6' && document.querySelector('app-benchmark-analysis-dialog')?.innerText.includes('Summary') && !document.querySelector('.busy-status')`), 'explicit fresh generation completed');
     expect(await evaluate(`document.body.dataset.benchmarkRequestId`)).not.toBe(terminalId);
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('4');
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });

@@ -62,9 +62,9 @@ export class BenchmarkAnalysisDialogComponent {
   readonly generating = computed(() => this.generationPhase() !== null);
   readonly generationMessage = computed(() => {
     switch (this.generationPhase()) {
-      case 'preparing': return 'Preparing comparison measurements…';
+      case 'preparing': return 'Preparing recordings…';
       case 'generating': return 'Generating AI analysis…';
-      case 'checking': return 'Checking previous request…';
+      case 'checking': return 'Checking analysis status…';
       case 'refreshing': return 'Refreshing credit balance…';
       default: return '';
     }
@@ -163,10 +163,10 @@ export class BenchmarkAnalysisDialogComponent {
 
     if (!result) return '';
     const devices = this.resultDevices();
-    const reference = result.reference === null ? 'No selected reference' : `Reference: ${devices[result.reference]?.label}`;
-    const offsets = result.evidence.offsets.map((seconds, index) => `${devices[index]?.label}: ${seconds > 0 ? '+' : ''}${seconds}s${result.evidence.alignment[index] === 'unavailable' ? ' (alignment uncertain)' : ''}`).join(' · ');
+    const reference = result.reference === null ? 'No reference device' : `Reference: ${devices[result.reference]?.label}`;
+    const offsets = result.evidence.offsets.map((seconds, index) => `${devices[index]?.label}: ${seconds > 0 ? '+' : ''}${seconds}s${result.evidence.alignment[index] === 'unavailable' ? ' (timing uncertain)' : ''}`).join(' · ');
 
-    return `${reference} · ${result.evidence.stepSeconds}s sample spacing · Time offsets: ${offsets}`;
+    return `${reference} · ${result.evidence.expectedSamples.toLocaleString()} comparison points, ${result.evidence.stepSeconds}s apart · Time adjustments: ${offsets}`;
   });
   readonly reportSections = computed(() => this.metrics().map(metric => ({ type: metric.type,
     interpretation: replaceBenchmarkAliases(this.result()?.interpretation.metrics.find(item => item.type === metric.type)?.interpretation ?? '', this.resultDevices()),
