@@ -40,6 +40,24 @@ export async function readAndroidWorkspaceLaunch(window: AndroidBridgeWindow): P
   }
 }
 
+const ANDROID_BACK_OVERLAY = '.cdk-overlay-pane :is(mat-dialog-container, mat-bottom-sheet-container, [role="menu"], [role="listbox"], [role="dialog"])';
+
+export function hasAndroidBackOverlay(document: Document): boolean {
+  return !!document.querySelector(ANDROID_BACK_OVERLAY);
+}
+
+export function handleAndroidBackOverlay(document: Document, event: Event): boolean {
+  if (!hasAndroidBackOverlay(document)) return false;
+
+  // Let CDK deliver Escape to the top overlay, including overlays with an explicit close guard.
+  event.preventDefault();
+  document.body.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true,
+  }));
+
+  return true;
+}
+
 export function updateAndroidWebBack(window: AndroidBridgeWindow, overlayOpen: boolean): void {
   void window.Capacitor?.nativePromise?.('WebBack', 'update', { overlayOpen }).catch(() => undefined);
 }

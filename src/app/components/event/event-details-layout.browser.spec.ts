@@ -63,7 +63,10 @@ it('aligns Event Details toolbars and expands the live map on browsers without n
 
       if (width === 360 && !dark) {
         await evaluate(`Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: false });
+          history.replaceState({}, '', '/activities');
+          history.pushState({}, '', '/user/browser-test/event/layout-fixture');
           window.originalMap = document.querySelector('.mapbox-map');
+          window.originalMapInstance = ng.getComponent(document.querySelector('app-event-card-map')).mapInstance();
           document.querySelector('[aria-label="Open map fullscreen"]').click()`);
         await waitFor(() => evaluate(`document.querySelector('.cdk-overlay-pane [role="dialog"]')?.contains(window.originalMap) &&
           Number(window.originalMap.dataset.resizeCount) > 0`), 'the expanded map retains its rendering container and resizes');
@@ -80,10 +83,19 @@ it('aligns Event Details toolbars and expands the live map on browsers without n
         await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
         await waitFor(() => evaluate(`!document.querySelector('.cdk-overlay-pane [role="menu"]') &&
           !!document.querySelector('.cdk-overlay-pane [role="dialog"]')`), 'Escape closes Layers first');
-        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-        await waitFor(() => evaluate(`document.querySelector('app-event-card-map .mapbox-map') === window.originalMap &&
-          !!document.querySelector('[aria-label="Open map fullscreen"]')`), 'Escape restores the same embedded map');
+
+        // WebBackActivity dispatches this cancelable event, then uses WebView history if it is not consumed.
+        const consumed = await evaluate(`(() => {
+          const handled = !window.dispatchEvent(new Event('qs-android-back', { cancelable: true }));
+          if (!handled) history.back();
+          return handled;
+        })()`);
+
+        assert.equal(consumed, true, 'The map consumes Android Back before navigating to the previous activity page');
+        await waitFor(() => evaluate(`location.pathname === '/user/browser-test/event/layout-fixture' &&
+          document.querySelector('app-event-card-map .mapbox-map') === window.originalMap &&
+          ng.getComponent(document.querySelector('app-event-card-map')).mapInstance() === window.originalMapInstance &&
+          !!document.querySelector('[aria-label="Open map fullscreen"]')`), 'Android Back restores the same embedded map and URL');
       }
 
       if (width === 1280 && !dark) {
