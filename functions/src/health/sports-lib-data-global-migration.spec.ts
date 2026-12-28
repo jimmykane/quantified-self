@@ -24,6 +24,7 @@ import {
 } from './sports-lib-data-global-migration';
 
 const fakeDb = {} as admin.firestore.Firestore;
+
 const activeGuard = {
     userExists: true,
     deletionInProgress: false,
@@ -84,10 +85,12 @@ function fakeQuery(snapshot: ReturnType<typeof querySnapshot>) {
         select: vi.fn(),
         get: vi.fn(async () => snapshot),
     };
+
     query.orderBy.mockReturnValue(query);
     query.limit.mockReturnValue(query);
     query.startAfter.mockReturnValue(query);
     query.select.mockReturnValue(query);
+
     return query;
 }
 
@@ -157,6 +160,7 @@ describe('global Health and Sleep Sports Lib data migration', () => {
         const lookup = fakeQuery(querySnapshot(['private-user-1', 'private-user-2']));
         const page = fakeQuery(querySnapshot(['private-user-2', 'private-user-3']));
         const queries = [lookup, page];
+
         const db = {
             collection: vi.fn(() => queries.shift()),
         } as unknown as admin.firestore.Firestore;
@@ -176,6 +180,7 @@ describe('global Health and Sleep Sports Lib data migration', () => {
 
     it('rejects a dry-run checkpoint when starting an execution cohort', async () => {
         const lookup = fakeQuery(querySnapshot(['private-user-1']));
+
         const db = {
             collection: vi.fn(() => lookup),
         } as unknown as admin.firestore.Firestore;
@@ -191,6 +196,7 @@ describe('global Health and Sleep Sports Lib data migration', () => {
 
     it('rejects a backfill checkpoint when starting a legacy-scalar cleanup cohort', async () => {
         const lookup = fakeQuery(querySnapshot(['private-user-1']));
+
         const db = {
             collection: vi.fn(() => lookup),
         } as unknown as admin.firestore.Firestore;
@@ -214,6 +220,7 @@ describe('global Health and Sleep Sports Lib data migration', () => {
                 unchanged: 0,
             },
         ));
+
         const deps = dependencies(['private-user-1'], runMigration);
 
         const summary = await runSportsLibDataGlobalMigration([
@@ -236,6 +243,7 @@ describe('global Health and Sleep Sports Lib data migration', () => {
             kindFromArgs(argv),
             { candidates: 1, unchanged: 0 },
         ));
+
         const deps = dependencies(
             ['private-user-1', 'private-user-2', 'private-user-3'],
             runMigration,
@@ -274,6 +282,7 @@ describe('global Health and Sleep Sports Lib data migration', () => {
             migrationSummary('sleep', { dryRun: false, candidates: 3, migrated: 3, unchanged: 0 }),
             migrationSummary('sleep', { candidates: 0, unchanged: 1 }),
         ];
+
         const runMigration = vi.fn(async () => responses.shift()!);
         const deps = dependencies(['private-user-1'], runMigration);
 
@@ -303,11 +312,14 @@ describe('global Health and Sleep Sports Lib data migration', () => {
     it('stops before the next user and retains the prior checkpoint on failure', async () => {
         const runMigration = vi.fn(async (argv: readonly string[]) => {
             const userID = argv[argv.indexOf('--uid') + 1];
+
             if (userID === 'private-user-2' && kindFromArgs(argv) === 'health') {
                 return migrationSummary('health', { failed: 1, unchanged: 0 });
             }
+
             return migrationSummary(kindFromArgs(argv));
         });
+
         const deps = dependencies(
             ['private-user-1', 'private-user-2', 'private-user-3'],
             runMigration,
@@ -340,6 +352,7 @@ describe('global Health and Sleep Sports Lib data migration', () => {
             }),
             migrationSummary('health', { candidates: 1, unchanged: 0 }),
         ];
+
         const runMigration = vi.fn(async () => responses.shift()!);
         const deps = dependencies(['private-user-1', 'private-user-2'], runMigration);
 
@@ -396,6 +409,7 @@ describe('global Health and Sleep Sports Lib data migration', () => {
             }))
             .mockResolvedValueOnce(migrationSummary('health', { candidates: 1, unchanged: 0 }))
             .mockResolvedValueOnce(migrationSummary('sleep'));
+
         const deps = dependencies(['private-user-1'], runMigration);
 
         const summary = await runSportsLibDataGlobalMigration([], deps);
@@ -411,10 +425,12 @@ describe('global Health and Sleep Sports Lib data migration', () => {
 
     it('skips inactive and empty users before processing a clean user', async () => {
         const runMigration = vi.fn(async (argv: readonly string[]) => migrationSummary(kindFromArgs(argv)));
+
         const deps = dependencies(
             ['private-user-1', 'private-user-2', 'private-user-3'],
             runMigration,
         );
+
         vi.mocked(deps.getDeletionGuard!)
             .mockResolvedValueOnce({ userExists: true, deletionInProgress: true, shouldSkip: true })
             .mockResolvedValue(activeGuard);

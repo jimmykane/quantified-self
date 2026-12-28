@@ -155,6 +155,7 @@ describe('readActivityHealthRange', () => {
                 'Garmin API',
             ),
         ];
+
         const result = await readActivityHealthRange('owner', query('vo2_max'), {
             readPage: async () => documents,
         });
@@ -182,6 +183,7 @@ describe('readActivityHealthRange', () => {
     it('keeps an in-window VO2 activity when its merged parent event starts outside the window', async () => {
         const childStartDate = START_MS + 5_000;
         const parentEventStartDate = START_MS - 60_000;
+
         const result = await readActivityHealthRange('owner', query('vo2_max'), {
             readPage: async () => [vo2Document(
                 'in-window-child',
@@ -204,15 +206,18 @@ describe('readActivityHealthRange', () => {
 
     it('accepts stored number, Date, Timestamp, and timestamp-like date representations', async () => {
         const timestampLike = { seconds: Math.floor((START_MS + 3_000) / 1000), nanoseconds: 0 };
+
         const dates = [
             START_MS,
             new Date(START_MS + 1_000),
             Timestamp.fromMillis(START_MS + 2_000),
             timestampLike,
         ];
+
         const result = await readActivityHealthRange('owner', query('body_weight'), {
             readPage: async () => dates.map((date, index) => weightDocument(`${index}`, date, 70 + index)),
         });
+
         expect(result.observations.map(item => item.observedAtMs)).toEqual([
             START_MS,
             START_MS + 1_000,
@@ -242,12 +247,15 @@ describe('readActivityHealthRange', () => {
                 ? [weightDocument('1'), weightDocument('2')]
                 : [weightDocument('3')]
         ));
+
         const readProviderMetadata = vi.fn(async () => new Map());
+
         const result = await readActivityHealthRange('owner', query('body_weight'), {
             readPage,
             readProviderMetadata,
             limits: { pageSize: 2, maxCandidates: 2 },
         });
+
         expect(result).toMatchObject({
             complete: false,
             candidateCount: 2,
@@ -267,10 +275,12 @@ describe('readActivityHealthRange', () => {
                 ? [weightDocument('1'), weightDocument('2')]
                 : [weightDocument('3')]
         ));
+
         const result = await readActivityHealthRange('owner', query('body_weight'), {
             readPage,
             limits: { pageSize: 2 },
         });
+
         expect(result.complete).toBe(true);
         expect(result.candidateCount).toBe(3);
         expect(result.observations).toHaveLength(3);
@@ -282,6 +292,7 @@ describe('readActivityHealthRange', () => {
             readPage: async () => [weightDocument('1')],
             limits: { maxProjectedOutputBytes: 600 },
         });
+
         expect(result).toMatchObject({
             complete: false,
             incompleteReason: ACTIVITY_HEALTH_INCOMPLETE_REASONS.SerializedBytes,
@@ -307,9 +318,11 @@ describe('readActivityHealthRange', () => {
                 'second-private-device',
             ),
         ];
+
         const result = await readActivityHealthRange('owner', query('vo2_max'), {
             readPage: async () => documents,
         });
+
         expect(result.observations.map(item => [item.id, item.value, item.discipline])).toHaveLength(5);
         expect(result.observations.map(item => [item.observedAtMs, item.value, item.discipline])).toEqual([
             [START_MS + 2_000, 50, 'running'],
@@ -327,6 +340,7 @@ describe('readActivityHealthRange', () => {
         const result = await readActivityHealthRange('owner', query('body_weight'), {
             readPage: async () => [weightDocument('unknown', START_MS, 70, 'Private importer')],
         });
+
         expect(result).toMatchObject({ complete: true, candidateCount: 1, observations: [] });
         expect(JSON.stringify(result)).not.toContain('Private importer');
     });
@@ -334,6 +348,7 @@ describe('readActivityHealthRange', () => {
     it('uses one trusted server-owned event provider metadata match for legacy Weight', async () => {
         const document = weightDocument('legacy-weight', START_MS, 70, '');
         document.data.creator = {};
+
         const readProviderMetadata = vi.fn(async () => new Map([[document.id, {
             status: 'resolved' as const,
             provider: HEALTH_PROVIDERS.GarminAPI,
@@ -389,9 +404,11 @@ describe('readActivityHealthRange', () => {
 
     it('drops missing, invalid, non-finite, and non-positive metric values', async () => {
         const values = [null, '72', Number.NaN, Number.POSITIVE_INFINITY, 0, -1, { value: 71 }];
+
         const result = await readActivityHealthRange('owner', query('body_weight'), {
             readPage: async () => values.map((value, index) => weightDocument(`${index}`, START_MS, value)),
         });
+
         expect(result.candidateCount).toBe(values.length);
         expect(result.observations.map(item => item.value)).toEqual([71]);
     });
@@ -404,6 +421,7 @@ describe('readActivityHealthRange', () => {
             { ...query('body_weight'), startTimeMs: END_MS + 1 },
             { ...query('body_weight'), endTimeMs: START_MS + (367 * 24 * 60 * 60 * 1000) },
         ];
+
         for (const request of invalid) {
             await expect(readActivityHealthRange('owner', request, { readPage: vi.fn() }))
                 .rejects.toBeInstanceOf(ActivityHealthQueryValidationError);
@@ -427,35 +445,43 @@ describe('default Firestore query construction', () => {
             select: [] as unknown[],
             limit: 0,
         };
+
         const chain = {
             collection: vi.fn((collectionId: string) => {
                 if (!calls.collectionId) calls.collectionId = collectionId;
                 else calls.collectionId = collectionId;
+
                 return chain;
             }),
             doc: vi.fn((userID: string) => {
                 calls.userID = userID;
+
                 return chain;
             }),
             where: vi.fn((...args: unknown[]) => {
                 calls.where.push(args);
+
                 return chain;
             }),
             orderBy: vi.fn((...args: unknown[]) => {
                 calls.orderBy.push(args);
+
                 return chain;
             }),
             select: vi.fn((...args: unknown[]) => {
                 calls.select = args;
+
                 return chain;
             }),
             startAfter: vi.fn(() => chain),
             limit: vi.fn((value: number) => {
                 calls.limit = value;
+
                 return chain;
             }),
             get: vi.fn(async () => ({ docs: [] })),
         };
+
         return { db: chain, calls };
     }
 
@@ -502,14 +528,17 @@ describe('trusted event provider metadata reader', () => {
 
     function fakeMetadataFirestore(existingPaths: Record<string, Record<string, unknown>>) {
         const pathParts: string[] = [];
+
         const makeRef = (parts: string[]): FakeMetadataReference => ({
             path: parts.join('/'),
             collection: (value: string) => makeRef([...parts, value]),
             doc: (value: string) => makeRef([...parts, value]),
         });
+
         const db = {
             collection: (value: string) => {
                 pathParts.push(value);
+
                 return makeRef([value]);
             },
             getAll: vi.fn(async (...args: ({ path: string } | { fieldMask: string[] })[]) => (
@@ -519,6 +548,7 @@ describe('trusted event provider metadata reader', () => {
                 }))
             )),
         };
+
         return { db, pathParts };
     }
 
@@ -529,6 +559,7 @@ describe('trusted event provider metadata reader', () => {
                 serviceUserID: 'private-provider-account',
             },
         });
+
         const document = weightDocument('event-1', START_MS, 70, '');
         document.data.creator = {};
 
@@ -562,9 +593,11 @@ describe('trusted event provider metadata reader', () => {
             'users/owner/events/event-1/metaData/Suunto app': { serviceName: 'Suunto app' },
             'users/owner/events/event-2/metaData/Garmin API': { serviceName: 'Private importer' },
         });
+
         const documents = ['event-1', 'event-2'].map(id => {
             const document = weightDocument(id, START_MS, 70, '');
             document.data.creator = {};
+
             return document;
         });
 

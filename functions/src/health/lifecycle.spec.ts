@@ -10,6 +10,7 @@ describe('unified health account lifecycle', () => {
             resolve(__dirname, '../../../firebase.json'),
             'utf8',
         ));
+
         expect(manifest).not.toHaveProperty(['extensions', 'delete-user-data']);
         expect(ACCOUNT_DELETION_ROOT_COLLECTIONS).toContain('users');
 
@@ -17,6 +18,7 @@ describe('unified health account lifecycle', () => {
             collection: (collection: string) => ({ doc: (id: string) => ({ path: `${collection}/${id}` }) }),
             recursiveDelete: vi.fn().mockResolvedValue(undefined),
         };
+
         // Deleting the complete user tree includes Health records, chunks, sync
         // state and deletion receipts, plus Timeline notes and their receipts.
         await deleteAccountFirestoreRoot(db as unknown as admin.firestore.Firestore, 'test-owner', 'users');

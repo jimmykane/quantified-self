@@ -178,6 +178,7 @@ export async function parseGoogleRecording(bytes: Buffer, exerciseType?: string)
 export async function downloadGoogleRecording(hasGps: boolean | undefined, download: (partial: boolean) => Promise<Buffer>, exerciseType?: string) {
   let standard: Awaited<ReturnType<typeof parseGoogleRecording>> = null;
   let rejectedSummary: InvalidGoogleSummary | undefined;
+
   // For known non-GPS workouts ask Google to include samples without positions on the first request.
   if (hasGps !== false) {
     try {

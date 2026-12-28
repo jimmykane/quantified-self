@@ -16,6 +16,7 @@ export const queryHealthRange = onCall({
     if (!request.auth?.uid) {
         throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
     }
+
     enforceAppCheck(request);
 
     try {
@@ -24,6 +25,7 @@ export const queryHealthRange = onCall({
         if (error instanceof HealthQueryValidationError) {
             throw new HttpsError('invalid-argument', error.message);
         }
+
         logger.error('[HealthQuery] Bounded health query failed.', {
             errorName: error instanceof Error ? error.name : 'UnknownError',
         });
