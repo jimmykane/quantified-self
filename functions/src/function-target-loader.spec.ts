@@ -150,6 +150,7 @@ describe('function target loader', () => {
       'addGoogleHealthAPIHistoryToQueue',
       'addWahooAPIHistoryToQueue',
       'generateDayWorkout',
+      'generateBenchmarkAnalysis',
       'assistantChat',
       'cancelAssistantChat',
       'backfillActivitySyncRoute',

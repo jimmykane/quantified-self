@@ -459,6 +459,14 @@
           "destination": "/index.csr.html"
         },
         {
+          "source": "/user/*/event/*/benchmark",
+          "destination": "/index.csr.html"
+        },
+        {
+          "source": "/user/*/event/*/benchmark/analysis",
+          "destination": "/index.csr.html"
+        },
+        {
           "source": "/user/*/route/*",
           "destination": "/index.csr.html"
         },
@@ -822,6 +830,14 @@
         },
         {
           "source": "/user/*/event/*",
+          "destination": "/index.csr.html"
+        },
+        {
+          "source": "/user/*/event/*/benchmark",
+          "destination": "/index.csr.html"
+        },
+        {
+          "source": "/user/*/event/*/benchmark/analysis",
           "destination": "/index.csr.html"
         },
         {

@@ -524,12 +524,15 @@ describe('Firebase Hosting configuration', () => {
     expect(matchesAnyHostingSource(sources, '/admin/queues/workout')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/admin/queues/route-reparse')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1')).toBe(true);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark')).toBe(true);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark/analysis')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/share/event/user-1/event-1')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/share/comparison/user-1/event-1')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/tools/compare/saved')).toBe(true);
 
     expect(matchesAnyHostingSource(sources, '/admin/missing')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/extra')).toBe(false);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark/extra')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/share/event/user-1/event-1/extra')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/definitely-missing')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/integrations/garmin')).toBe(false);

@@ -116,6 +116,8 @@ describe('EventSummaryComponent', () => {
 
         mockBenchmarkFlowService = {
             openBenchmarkEntry: vi.fn().mockResolvedValue(undefined),
+            openAnalysis: vi.fn().mockResolvedValue(undefined),
+            observeSavedAnalysis: vi.fn().mockReturnValue(of(false)),
             openBenchmarkSelectionDialog: vi.fn(),
             generateAndOpenReport: vi.fn().mockResolvedValue(undefined),
             openBenchmarkReport: vi.fn(),
@@ -227,6 +229,52 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('isOwner', true);
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('button.benchmark-btn')?.getAttribute('aria-label')).toBe('Benchmark analysis');
+    });
+
+    it.each([{ isMerge: true }, { isMerge: false, mergeType: 'benchmark' }])('opens the dedicated AI analysis for %j and updates its saved label', async classification => {
+        const saved$ = new Subject<boolean>();
+        mockBenchmarkFlowService.observeSavedAnalysis.mockReturnValue(saved$);
+        const event = { ...mockEvent, ...classification, getActivities: () => [{ type: ActivityTypes.Running }, { type: ActivityTypes.Running }] };
+        fixture.componentRef.setInput('event', event);
+        fixture.componentRef.setInput('isOwner', true);
+        fixture.componentRef.setInput('analysisOwnerUid', mockUser.uid);
+        fixture.detectChanges();
+        const action = fixture.nativeElement.querySelector('.event-ai-analysis-desktop button');
+        expect(action.textContent).toContain('AI analysis');
+        expect(action.textContent).not.toContain('View AI analysis');
+        expect(mockBenchmarkFlowService.observeSavedAnalysis).toHaveBeenCalledExactlyOnceWith(mockUser.uid, event.getID());
+
+        fixture.componentRef.setInput('selectedActivities', [...event.getActivities()]);
+        fixture.detectChanges();
+        expect(mockBenchmarkFlowService.observeSavedAnalysis).toHaveBeenCalledTimes(1);
+        saved$.next(true);
+        fixture.detectChanges();
+        expect(action.textContent).toContain('View AI analysis');
+        await component.openAIAnalysis();
+        expect(mockBenchmarkFlowService.openAnalysis).toHaveBeenCalledWith({ event, user: mockUser, analysisOwnerUid: mockUser.uid }, expect.any(Function));
+        expect(mockHaptics.selection).toHaveBeenCalledTimes(1);
+
+        fixture.componentRef.setInput('analysisOwnerUid', undefined);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.event-ai-analysis-button')).toBeNull();
+        expect(component.hasSavedAnalysis()).toBe(false);
+        saved$.next(true);
+        expect(component.hasSavedAnalysis()).toBe(false);
+        await component.openAIAnalysis();
+        expect(mockBenchmarkFlowService.openAnalysis).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not offer AI analysis or read its metadata for an owned sequential merge', async () => {
+        fixture.componentRef.setInput('event', { ...mockEvent, isMerge: true, mergeType: 'multi',
+            getActivities: () => [{ type: ActivityTypes.Running }, { type: ActivityTypes.Running }] });
+        fixture.componentRef.setInput('isOwner', true);
+        fixture.componentRef.setInput('analysisOwnerUid', mockUser.uid);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.event-ai-analysis-button')).toBeNull();
+        expect(mockBenchmarkFlowService.observeSavedAnalysis).not.toHaveBeenCalled();
+        await component.openAIAnalysis();
+        expect(mockBenchmarkFlowService.openAnalysis).not.toHaveBeenCalled();
+        expect(mockHaptics.selection).not.toHaveBeenCalled();
     });
 
     it.each([

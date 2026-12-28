@@ -34,6 +34,7 @@ const EXPECTED_BINDINGS = {
   addWahooAPIHistoryToQueue: WAHOO,
   assistantChat: ['GEMINI_API_KEY', 'SUUNTOAPP_GUIDE_OWNER'],
   generateDayWorkout: ['GEMINI_API_KEY'],
+  generateBenchmarkAnalysis: ['GEMINI_API_KEY'],
   applyAssistantTrainingProposal: ['SUUNTOAPP_GUIDE_OWNER'],
   backfillCorosAPISleep: COROS,
   backfillGarminAPIActivities: GARMIN,

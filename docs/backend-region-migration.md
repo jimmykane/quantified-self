@@ -14,6 +14,7 @@ Read-only production inventory on 2026-12-28 showed:
 | --- | --- | --- |
 | App Functions | London, 202 (172 Gen 2, 30 Gen 1) | Frankfurt, same names and generation |
 | Existing Functions | Frankfurt, 11 (billing and email, including the portal alias and subscription trigger) | Frankfurt |
+| Newly merged Function | `generateBenchmarkAnalysis` (Gen 2 callable, not yet deployed at inventory time) | Frankfurt |
 | Cloud Tasks | London, 13 queues; Frankfurt, 1 existing billing queue | Frankfurt, same queue IDs |
 | Scheduled jobs targeting London | 20 jobs in London, 11 Gen 1 jobs in Frankfurt | Frankfurt, target Frankfurt functions |
 | Existing scheduled jobs targeting Frankfurt | 1 billing job | Frankfurt |
@@ -33,7 +34,7 @@ gcloud scheduler jobs list --project=quantified-self-io --location=europe-west2 
 gcloud scheduler jobs list --project=quantified-self-io --location=europe-west3 --format='table(name,state)'
 ```
 
-The 213 discovered names match `develop` and the live inventory exactly. The four Google Health Functions that were absent from the December 23 inventory are now deployed in London: `getGoogleHealthAPIAuthRequestTokenRedirectURI`, `requestAndSetGoogleHealthAPIAccessToken`, `googleHealthAPIWebhook`, and `fanOutGoogleHealthWebhookIngress`. All four are included in the Frankfurt release scope. Record the current pilot configuration and subscriber status during preflight, preserve any registered subscriber and its permanent URL, and verify delivery after the move. Review any later difference between the deployed inventory and the approved Function discovery output before the maintenance window.
+The 214 discovered names match `develop`. The live inventory contains 213 Functions, all present in the release scope. The four Google Health Functions that were absent from the December 23 inventory are now deployed in London: `getGoogleHealthAPIAuthRequestTokenRedirectURI`, `requestAndSetGoogleHealthAPIAccessToken`, `googleHealthAPIWebhook`, and `fanOutGoogleHealthWebhookIngress`. The newly merged `generateBenchmarkAnalysis` callable is also included in the Frankfurt release scope, using the shared region constant and its existing Gemini secret binding, runtime options and client timeout. The December 28 read-only inventory did not yet contain that callable; include it in the reviewed destination deployment list regardless of whether it is deployed to London before the maintenance window. Record the current pilot configuration and subscriber status during preflight, preserve any registered subscriber and its permanent URL, and verify delivery after the move. Review any later difference between the deployed inventory and the approved Function discovery output before the maintenance window.
 
 ### Cloud Tasks
 
@@ -106,7 +107,7 @@ Provider QA after the change needs a consenting owned test account and a fresh p
 
 1. Complete the permanent webhook prerequisite, including the dedicated Hosting configuration and all provider registration confirmations. Incorporate the prerequisite into the migration branch and verify the same exact routes point to Frankfurt. Review and approve the release candidate on the migration PR. Compare it to the currently deployed revisions and resolve any unrelated changes first. Run the Functions build, complete entrypoint check, secret check, frontend and monitoring checks. The entrypoint guard verifies every source-defined Function has exactly `europe-west3` as its compute region. Verify regional quotas and destination availability, the existing service accounts, secret bindings, and provider portal access.
 2. Record the current webhook, production and beta Hosting release IDs and the source revision of every London function. Preserve the current queue policies, scheduler settings, provider registrations and channel IDs. Keep this metadata outside the repository. Prepare rollback from the previous approved code revision with the original region configuration. Check the Firebase Auth, Firestore and Storage project identifiers are unchanged.
-3. Prepare the exact reviewed list of deployment names, grouped by role (task workers, HTTP/callable receivers, Firestore/Auth/event triggers, and scheduled functions). Use batches of at most ten to reduce quota pressure. Existing Frankfurt billing/mail functions do not need a regional change. Run the Firebase CLI dry run against the reviewed list first, for example:
+3. Prepare the exact reviewed list of deployment names from the complete source discovery and live inventory, including newly merged Functions that have yet to be deployed, grouped by role (task workers, HTTP/callable receivers, Firestore/Auth/event triggers, and scheduled functions). Use batches of at most ten to reduce quota pressure. Existing Frankfurt billing/mail functions do not need a regional change. Run the Firebase CLI dry run against the reviewed list first, for example:
 
    ```bash
    npm run firebase -- --version

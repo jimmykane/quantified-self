@@ -2452,6 +2452,21 @@ describe('Firestore Security Rules', () => {
                 await assertSucceeds(db.collection(`users/${userId}/events`).doc(eventId).update({ hasBenchmark: true }));
             });
 
+            it('keeps AI benchmark analysis private even on a public comparison and server-writable only', async () => {
+                const path = `users/${userId}/events/${eventId}/metaData/benchmarkAnalysis`;
+                await testEnv.withSecurityRulesDisabled(async context => {
+                    const db = context.firestore();
+                    await db.doc(`users/${userId}/events/${eventId}`).set({ privacy: 'public', mergeType: 'benchmark' });
+                    await db.doc(path).set({ result: { summary: 'Private synthetic interpretation' } });
+                });
+                const own = testEnv.authenticatedContext(userId).firestore().doc(path);
+                await assertSucceeds(own.get());
+                await assertFails(own.update({ result: {} }));
+                await assertFails(own.delete());
+                await assertFails(testEnv.authenticatedContext('other-analysis-user').firestore().doc(path).get());
+                await assertFails(testEnv.unauthenticatedContext().firestore().doc(path).get());
+            });
+
             it('blocks benchmark writes during source replacement while retaining ordinary owner edits', async () => {
                 const { deleteField } = await import('firebase/firestore');
                 const db = testEnv.authenticatedContext(userId).firestore();
