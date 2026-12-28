@@ -112,6 +112,7 @@ function toTimestampMs(value: unknown): number {
 
   if (typeof (value as { toDate?: unknown } | null)?.toDate === 'function') {
     const date = (value as { toDate: () => Date }).toDate();
+
     return Number.isFinite(date.getTime()) ? date.getTime() : 0;
   }
 
@@ -120,11 +121,13 @@ function toTimestampMs(value: unknown): number {
     && typeof (value as { nanoseconds?: unknown } | null)?.nanoseconds === 'number'
   ) {
     const timestamp = value as { seconds: number; nanoseconds: number };
+
     return (timestamp.seconds * 1000) + Math.round(timestamp.nanoseconds / 1000000);
   }
 
   if (typeof value === 'string') {
     const date = new Date(value);
+
     return Number.isFinite(date.getTime()) ? date.getTime() : 0;
   }
 
@@ -133,11 +136,13 @@ function toTimestampMs(value: unknown): number {
 
 function getGarminStatusCode(error: unknown): number | null {
   const directStatusCode = (error as { statusCode?: unknown } | null)?.statusCode;
+
   if (typeof directStatusCode === 'number') {
     return directStatusCode;
   }
 
   const responseStatusCode = (error as { response?: { statusCode?: unknown } } | null)?.response?.statusCode;
+
   return typeof responseStatusCode === 'number' ? responseStatusCode : null;
 }
 
@@ -157,12 +162,14 @@ function toGarminRouteProviderError(
 
   const statusCode = getGarminStatusCode(error) ?? undefined;
   const transientTransportFailure = statusCode === undefined && isTransientProviderTransportError(error);
+
   const ambiguousCreate = operation === 'route_create'
     && (
       statusCode === 408
       || (statusCode !== undefined && statusCode >= 500)
       || transientTransportFailure
     );
+
   if (ambiguousCreate) {
     return new ProviderOperationError({
       serviceName: ServiceNames.GarminAPI,
@@ -176,15 +183,18 @@ function toGarminRouteProviderError(
       dlqContext: 'GARMIN_ROUTE_CREATE_AMBIGUOUS',
     });
   }
+
   const retryable = statusCode === 408
     || statusCode === 429
     || (statusCode !== undefined && statusCode >= 500)
     || transientTransportFailure;
+
   const message = retryable
     ? 'Garmin Connect is temporarily unavailable. Please retry.'
     : error instanceof Error
       ? error.message
       : 'Garmin Connect rejected the route upload.';
+
   return new ProviderOperationError({
     serviceName: ServiceNames.GarminAPI,
     operation,
@@ -223,6 +233,7 @@ function getGarminCourseId(value: unknown): string | null {
   }
 
   const courseId = (value as GarminCreateCourseResponse).courseId;
+
   if (typeof courseId === 'number' && Number.isFinite(courseId)) {
     return `${courseId}`;
   }
@@ -237,6 +248,7 @@ function normalizeFiniteNumber(value: unknown): number | null {
 function getRouteStatsValue(routeFile: RouteFileInterface, statType: string): number | null {
   const stat = routeFile.getStats().get(statType);
   const value = typeof stat?.getValue === 'function' ? stat.getValue() : null;
+
   return normalizeFiniteNumber(value);
 }
 
@@ -281,23 +293,30 @@ function resolveGarminCourseActivityType(routeFile: RouteFileInterface, routeDoc
 
   for (const originalCandidate of normalizedCandidates) {
     const override = resolveGarminRouteActivityTypeOverride(originalCandidate);
+
     if (override !== null) return override;
     const candidate = resolveProviderRouteSportAlias(originalCandidate)?.toLowerCase() || originalCandidate;
+
     if (candidate.includes('gravel')) {
       return 'GRAVEL_CYCLING';
     }
+
     if (candidate.includes('mountain') || candidate.includes('mtb') || candidate.includes('downhill') || candidate.includes('enduro')) {
       return 'MOUNTAIN_BIKING';
     }
+
     if (candidate.includes('hiking') || candidate.includes('trekking') || candidate.includes('walking')) {
       return 'HIKING';
     }
+
     if (candidate.includes('trail running') || candidate.includes('trail_running') || candidate.includes('trail')) {
       return 'TRAIL_RUNNING';
     }
+
     if (candidate.includes('running')) {
       return 'RUNNING';
     }
+
     if (candidate.includes('cycling') || candidate.includes('biking') || candidate.includes('road')) {
       return 'ROAD_CYCLING';
     }
@@ -310,12 +329,15 @@ function buildGarminCoursePayload(routeFile: RouteFileInterface, routeDocument: 
   const routeName = normalizeNonEmptyString(routeFile.name)
     || normalizeNonEmptyString(routeDocument.name)
     || 'Saved route';
+
   const distance = getRouteStatsValue(routeFile, DataDistance.type);
+
   if (distance === null || distance <= 0) {
     throw new GarminRouteValidationError('Route is missing distance data required by Garmin Connect.');
   }
 
   const geoPoints = buildGarminCourseGeoPoints(routeFile);
+
   if (geoPoints.length === 0) {
     throw new GarminRouteValidationError('Route is missing geometry data required by Garmin Connect.');
   }
@@ -335,6 +357,7 @@ async function getLatestGarminTokenSnapshot(
   tokenSnapshotRef: GarminRouteSendTokenSnapshot,
 ): Promise<admin.firestore.DocumentSnapshot> {
   const snapshot = await tokenSnapshotRef.tokenRef.get();
+
   if (!snapshot.exists) {
     throw buildGarminAuthRequiredError();
   }
@@ -352,6 +375,7 @@ async function getGarminAccessToken(
       ServiceNames.GarminAPI,
       forceRefresh,
     ) as GarminAPIAuth2ServiceTokenInterface;
+
     return token.accessToken;
   } catch (error) {
     if (error instanceof TokenRefreshSkippedForDeletedUserError) {
@@ -376,6 +400,7 @@ async function executeGarminCourseRequest<T>(
   const execute = async (forceRefresh: boolean): Promise<T> => {
     const accessToken = await getGarminAccessToken(latestTokenSnapshot, forceRefresh);
     await beforeProviderRequest?.();
+
     try {
       return await requestFactory(accessToken);
     } catch (error) {
@@ -415,7 +440,9 @@ async function createGarminCourse(
         },
       }),
     );
+
     const courseId = getGarminCourseId(response);
+
     if (!courseId) {
       throw new ProviderOperationError({
         serviceName: ServiceNames.GarminAPI,
@@ -428,22 +455,28 @@ async function createGarminCourse(
         dlqContext: 'GARMIN_ROUTE_CREATE_AMBIGUOUS',
       });
     }
+
     return courseId;
   } catch (error) {
     if (shouldPreserveGarminRouteControlError(error)) {
       throw error;
     }
+
     if (!(error instanceof GarminCourseProviderRequestError)) {
       throw error;
     }
+
     const providerError = error.providerError;
     const statusCode = getGarminStatusCode(providerError);
+
     if (statusCode === 401) {
       throw buildGarminAuthRequiredError();
     }
+
     if (statusCode === 412) {
       throw new GarminRouteSendPermissionRequiredError('Grant Garmin Course Import permission and reconnect before sending routes.');
     }
+
     throw toGarminRouteProviderError(providerError, 'route_create', tokenSnapshotRef.providerUserId);
   }
 }
@@ -466,25 +499,32 @@ async function updateGarminCourse(
         },
       }),
     );
+
     return 'updated';
   } catch (error) {
     if (shouldPreserveGarminRouteControlError(error)) {
       throw error;
     }
+
     if (!(error instanceof GarminCourseProviderRequestError)) {
       throw error;
     }
+
     const providerError = error.providerError;
     const statusCode = getGarminStatusCode(providerError);
+
     if (statusCode === 404) {
       return 'missing';
     }
+
     if (statusCode === 401) {
       throw buildGarminAuthRequiredError();
     }
+
     if (statusCode === 412) {
       throw new GarminRouteSendPermissionRequiredError('Grant Garmin Course Import permission and reconnect before sending routes.');
     }
+
     throw toGarminRouteProviderError(providerError, 'route_update', tokenSnapshotRef.providerUserId, courseId);
   }
 }
@@ -499,11 +539,14 @@ function getGarminRouteSendTokenSnapshot(
       ...(snapshot.data() as Record<string, unknown>),
     }))
     .filter(tokenCandidate => getGarminProviderUserIdFromTokenLike(tokenCandidate) === providerUserId);
+
   const tokenCandidate = selectPreferredGarminTokenLike(
     tokenCandidates,
     GARMIN_ROUTE_SEND_REQUIRED_PERMISSIONS,
   ) as ({ snapshot?: admin.firestore.QueryDocumentSnapshot } & Record<string, unknown>) | null;
+
   const snapshot = tokenCandidate?.snapshot;
+
   if (!snapshot) {
     return null;
   }
@@ -559,7 +602,9 @@ async function getExistingGarminDeliveryTarget(
           deliveredAt?: unknown;
           lastAttemptAt?: unknown;
         } | null;
+
         const providerRouteId = normalizeNonEmptyString(data?.providerRouteId);
+
         if (!providerRouteId) {
           return null;
         }
@@ -595,11 +640,14 @@ async function resolveGarminRouteDeliveryTarget(
   existingCourseId: string | null;
 }> {
   const existingDelivery = await getExistingGarminDeliveryTarget(userID, routeID, context);
+
   if (existingDelivery) {
     const tokenSnapshotRef = getGarminRouteSendTokenSnapshot(context, existingDelivery.providerUserId);
+
     if (!tokenSnapshotRef) {
       throw buildGarminAuthRequiredError('Reconnect the Garmin account previously used for this route before sending it again.');
     }
+
     if (tokenSnapshotRef.missingPermissions.length > 0) {
       throw new GarminRouteSendPermissionRequiredError(
         'Grant Garmin Course Import permission for the Garmin account previously used for this route, then reconnect before sending routes.',
@@ -617,9 +665,11 @@ async function resolveGarminRouteDeliveryTarget(
   }
 
   const preferredTokenSnapshotRef = getPreferredGarminRouteSendTokenSnapshot(context);
+
   if (!preferredTokenSnapshotRef) {
     throw buildGarminAuthRequiredError('No connected Garmin account found.');
   }
+
   if (preferredTokenSnapshotRef.missingPermissions.length > 0) {
     throw new GarminRouteSendPermissionRequiredError('Grant Garmin Course Import permission and reconnect before sending routes.');
   }
@@ -648,7 +698,9 @@ export async function createGarminRouteSendContext(userID: string): Promise<Garm
     })),
     GARMIN_ROUTE_SEND_REQUIRED_PERMISSIONS,
   );
+
   const preferredProviderUserId = normalizeNonEmptyString((preferredTokenCandidate as { userID?: unknown } | null)?.userID);
+
   if (!preferredTokenCandidate || !preferredProviderUserId) {
     throw buildGarminAuthRequiredError('No connected Garmin account found.');
   }
@@ -657,11 +709,13 @@ export async function createGarminRouteSendContext(userID: string): Promise<Garm
     preferredTokenCandidate,
     GARMIN_ROUTE_SEND_REQUIRED_PERMISSIONS,
   );
+
   if (missingPermissions.length > 0) {
     throw new GarminRouteSendPermissionRequiredError('Grant Garmin Course Import permission and reconnect before sending routes.');
   }
 
   const preferredTokenSnapshot = (preferredTokenCandidate as { snapshot?: admin.firestore.QueryDocumentSnapshot }).snapshot;
+
   if (!preferredTokenSnapshot) {
     logger.error('[GarminRoutes] Preferred Garmin route-send token could not be resolved back to a Firestore document.', {
       userID,
@@ -693,9 +747,11 @@ export async function uploadManualRouteToGarminConnect(
 }> {
   const context = await createGarminRouteSendContext(userID);
   const tokenSnapshotRef = getPreferredGarminRouteSendTokenSnapshot(context);
+
   if (!tokenSnapshotRef) {
     throw buildGarminAuthRequiredError('No connected Garmin account found.');
   }
+
   if (tokenSnapshotRef.missingPermissions.length > 0) {
     throw new GarminRouteSendPermissionRequiredError('Grant Garmin Course Import permission and reconnect before sending routes.');
   }
@@ -732,12 +788,14 @@ export async function sendRouteToGarminConnect(
   deliveries: Array<{ providerUserId: string; providerRouteId: string }>;
 }> {
   const payload = buildGarminCoursePayload(routeFile, routeDocument);
+
   const {
     tokenSnapshotRef,
     existingCourseId,
   } = await resolveGarminRouteDeliveryTarget(userID, routeID, routeDocument, context);
 
   let providerRouteId = existingCourseId;
+
   if (existingCourseId) {
     const updateResult = await updateGarminCourse(
       tokenSnapshotRef,
@@ -745,12 +803,14 @@ export async function sendRouteToGarminConnect(
       payload,
       options.beforeProviderRequest,
     );
+
     if (updateResult === 'missing') {
       providerRouteId = await createGarminCourse(tokenSnapshotRef, payload, options.beforeProviderRequest);
     }
   } else {
     providerRouteId = await createGarminCourse(tokenSnapshotRef, payload, options.beforeProviderRequest);
   }
+
   if (!providerRouteId) {
     throw new Error('Garmin route delivery did not return a course id.');
   }

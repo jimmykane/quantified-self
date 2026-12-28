@@ -56,17 +56,20 @@ export class COROSAuthAdapter implements ServiceAuthAdapter {
         // COROS typically returns openId in the token response.
         // We prefer that to avoid an extra API call.
         const tokenOpenId = (token.token as Record<string, unknown>).openId as string | undefined;
+
         if (tokenOpenId) {
             return { uniqueId: tokenOpenId };
         }
 
         // Fallback: Fetch User ID from API if missing in token
         let uniqueId: string;
+
         try {
             uniqueId = await getCOROSUserId(token.token.access_token as string);
         } catch {
             throw new Error(`Failed to fetch COROS User ID for user ${_userId}`);
         }
+
         return { uniqueId };
     }
 

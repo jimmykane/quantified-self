@@ -38,27 +38,33 @@ const tokenData = {
   tokenCredentialGeneration: 'token-generation-1',
   permissions: ['HEALTH_EXPORT'],
 };
+
 const permissionsRevision = garminHealthPermissionsRevision(tokenData)!;
+
 const tokenRef = {
   get: vi.fn(async () => ({ exists: true, data: () => tokenData })),
 };
+
 const metaRef = {
   get: vi.fn(async () => ({
     exists: true,
     data: () => ({ connectionStateGeneration: 'connection-generation-1' }),
   })),
 };
+
 const rootRef = {
   get: vi.fn(async () => ({
     exists: true,
     data: () => ({ activeOAuthCredentialGeneration: 'root-generation-1' }),
   })),
 };
+
 const tokenSnapshot = {
   exists: true,
   ref: tokenRef,
   data: () => tokenData,
 };
+
 const guards = {
   requiredExistingDocumentRef: tokenRef,
   requiredExistingTokenCredential: {
@@ -83,16 +89,19 @@ const guards = {
   rootOAuthCredentialGeneration: 'root-generation-1',
   connectionStateGeneration: 'connection-generation-1',
 };
+
 const queueRef = {
   parent: { id: 'sleepSyncQueue' },
   get: vi.fn(async () => ({ exists: true, data: () => ({ ...hoisted.queueData }) })),
 };
+
 const historyRef = {
   id: 'history-ref',
   get: async () => ({ exists: !!hoisted.historyRun, data: () => hoisted.historyRun && structuredClone(hoisted.historyRun) }),
 };
 
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('firebase-admin', () => {
   const tokenQuery = {
     where: vi.fn(),
@@ -141,8 +150,11 @@ vi.mock('firebase-admin', () => {
   }));
   return { firestore };
 });
+
 vi.mock('../request-helper', () => ({ get: hoisted.requestGet }));
+
 vi.mock('../utils', async original => ({ ...await original<typeof import('../utils')>(), hasProAccess: vi.fn(async () => true) }));
+
 vi.mock('../queue-utils', async importOriginal => ({
   ...(await importOriginal<typeof import('../queue-utils')>()),
   isCurrentSleepQueueTransition: vi.fn(() => true),
@@ -151,27 +163,34 @@ vi.mock('../queue-utils', async importOriginal => ({
   moveToDeadLetterQueueIfCurrentAndNotCleanupTombstoned: hoisted.moveLegacyDlq,
   increaseRetryCountForQueueItem: hoisted.increaseRetry,
 }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardState: hoisted.getDeletionGuard,
   getUserDeletionGuardStateInTransaction: hoisted.getDeletionGuardInTransaction,
   UserDeletionGuardReadError: class UserDeletionGuardReadError extends Error {},
 }));
+
 vi.mock('../shared/ttl-config', () => ({
   TTL_CONFIG: { QUEUE_ITEM_IN_DAYS: 7 },
   getExpireAtTimestamp: vi.fn(() => 'expiry'),
 }));
+
 vi.mock('../health/writer', () => ({ updateHealthSyncState: hoisted.updateHealthState }));
+
 vi.mock('../sleep/writer', () => ({ updateSleepSyncState: hoisted.updateSleepState }));
+
 vi.mock('../tokens', () => ({
   TerminalServiceAuthError: class TerminalServiceAuthError extends Error {},
   TokenRefreshSkippedForDeletedUserError: class TokenRefreshSkippedForDeletedUserError extends Error {},
 }));
+
 vi.mock('./health-lifecycle', () => ({
   GarminHealthAccountValidationError: class GarminHealthAccountValidationError extends Error {},
   captureActiveGarminHealthWriteLifecycleGuards: hoisted.captureGuards,
   areGarminHealthWriteLifecycleGuardsContinuous: hoisted.guardsContinuous,
   doesGarminHealthTokenDataMatchGuard: hoisted.tokenMatchesGuard,
 }));
+
 vi.mock('./health-sync', () => {
   class GarminHealthPermissionError extends Error {
     constructor(public readonly userID: string) {
@@ -185,6 +204,7 @@ vi.mock('./health-sync', () => {
     verifyLegacyGarminProviderIdentity: hoisted.verifyLegacyIdentity,
   };
 });
+
 vi.mock('./health-flags', () => ({
   isGarminHealthSyncEnabled: vi.fn(() => true),
 }));
@@ -230,6 +250,7 @@ function seedRangeQueueItem(rangeStartMs: number, rangeEndMs: number, overrides 
     garminHealthBackfillWindowsTotal: countGarminHealthBackfillRequests(rangeStartMs, rangeEndMs),
     ...overrides,
   };
+
   hoisted.queueData = { ...queueItem };
   hoisted.sleepStateData = {
     provider: 'GarminAPI',
@@ -238,6 +259,7 @@ function seedRangeQueueItem(rangeStartMs: number, rangeEndMs: number, overrides 
     lastBackfillQueuedAtMs: rangeEndMs,
     lastBackfillEndMs: rangeEndMs,
   };
+
   return queueItem;
 }
 
@@ -247,14 +269,18 @@ function seedHistoryRun(startMs: number, endMs: number): ConnectionHistoryRun {
     rootPath: 'garminAPITokens/user-1', tokenPath: 'garminAPITokens/user-1/tokens/garmin-user-1',
     providerUserId: 'garmin-user-1', credentialGeneration: 'token-generation-1',
   }, 'connection-generation-1', Date.now());
+
   Object.assign(run, { startMs, endMs });
   hoisted.historyRun = run;
   rootRef.get.mockResolvedValue({ exists: true, data: () => ({ activeOAuthCredentialGeneration: 'token-generation-1' }) });
   metaRef.get.mockResolvedValue({ exists: true, data: () => ({ connectionState: 'connected', connectionStateGeneration: 'connection-generation-1' }) });
+
   const historyGuards = { ...guards, rootOAuthCredentialGeneration: 'token-generation-1',
     additionalRequiredDocumentFieldValues: [{ documentRef: rootRef, expectedFields: { activeOAuthCredentialGeneration: 'token-generation-1' } }] };
+
   hoisted.captureGuards.mockResolvedValue(historyGuards);
   hoisted.refreshGuards.mockResolvedValue({ tokenData, tokenSnapshot, lifecycleGuards: historyGuards });
+
   return run;
 }
 
@@ -269,6 +295,7 @@ async function processWithTimers(item: SleepSyncQueueItemInterface): Promise<Que
   const work = processGarminHealthBackfillQueueItem(item);
   await vi.dynamicImportSettled();
   await vi.runAllTimersAsync();
+
   return work;
 }
 
@@ -313,6 +340,7 @@ describe('Garmin Health backfill processor', () => {
     const startMs = Date.parse('2021-11-06T00:00:00Z');
     const endMs = Date.parse('2026-11-06T00:00:00Z') - 1_000;
     const minimumStartMs = startMs + 59 * 30 * day + 10 * day;
+
     const benchmark = async (reuse: boolean) => {
       vi.setSystemTime(endMs + day);
       const run = seedHistoryRun(startMs, endMs);
@@ -323,12 +351,15 @@ describe('Garmin Health backfill processor', () => {
       hoisted.requestGet.mockImplementation(async ({ url }: { url: string }) => {
         requests++;
         const request = new URL(url);
+
         if (Number(request.searchParams.get('summaryStartTimeInSeconds')) * 1_000 < minimumStartMs) {
           rejected++;
           throw { statusCode: 400, error: { minStartTimeInSeconds: minimumStartMs / 1_000 } };
         }
+
         accepted.push(url);
       });
+
       for (let i = 0; i < 61; i++) {
         if (!reuse) delete run.garminHealthBackfillCutoffs;
         const child = seedHistoryChild(startMs + i * 30 * day, Math.min(endMs, startMs + (i + 1) * 30 * day - 1_000));
@@ -340,8 +371,10 @@ describe('Garmin Health backfill processor', () => {
         // The coordinator observes settled children on its existing one-minute cadence.
         vi.setSystemTime(Date.now() + 60_000);
       }
+
       return { requests, rejected, pacingMs, accepted };
     };
+
     const baseline = await benchmark(false);
     const optimized = await benchmark(true);
     expect(baseline).toMatchObject({ requests: 620, rejected: 600, pacingMs: 838_500 });
@@ -375,7 +408,9 @@ describe('Garmin Health backfill processor', () => {
       observedAtMs: mode === 'expired' ? Date.now() - GARMIN_HEALTH_BACKFILL_CUTOFF_MAX_AGE_MS : Date.now(),
       permissionsRevision,
     }]));
+
     if (mode === 'legacy') { delete item.connectionHistoryRunId; delete hoisted.queueData.connectionHistoryRunId; }
+
     if (mode === 'new-run') delete run.garminHealthBackfillCutoffs;
     await processWithTimers(item);
     expect(hoisted.requestGet).toHaveBeenCalledTimes(10);
@@ -385,7 +420,11 @@ describe('Garmin Health backfill processor', () => {
     const run = seedHistoryRun(0, 1000);
     run.garminHealthBackfillCutoffs = { dailies: { minimumStartMs: 1000, observedAtMs: Date.now(), permissionsRevision } };
     const historyGuards = await hoisted.captureGuards();
-    hoisted.captureGuards.mockImplementationOnce(async () => { run.garminHealthBackfillCutoffs!.dailies!.minimumStartMs = 0; return historyGuards; });
+    hoisted.captureGuards.mockImplementationOnce(async () => {
+      run.garminHealthBackfillCutoffs!.dailies!.minimumStartMs = 0;
+
+      return historyGuards;
+    });
     await processWithTimers(seedHistoryChild(0, 0));
     expect(hoisted.requestGet).toHaveBeenCalledTimes(10);
   });
@@ -426,10 +465,12 @@ describe('Garmin Health backfill processor', () => {
     const initialMinimumMs = nowMs - 30 * 24 * 60 * 60 * 1_000;
     vi.setSystemTime(nowMs);
     const total = countGarminHealthBackfillRequests(startMs, nowMs);
+
     const queueItem = seedRangeQueueItem(startMs, nowMs, resuming ? {
       garminHealthBackfillNextStartMs: initialMinimumMs,
       garminHealthBackfillWindowsCompleted: total / 10 - 1,
     } : {});
+
     hoisted.transactionSet.mockImplementation(() => vi.setSystemTime(Date.now() + 3_000));
     const requestsPerFamily = new Map<string, number>();
     hoisted.requestGet.mockImplementation(async ({ url }: { url: string }) => {
@@ -437,16 +478,19 @@ describe('Garmin Health backfill processor', () => {
       const request = new URL(url);
       const count = (requestsPerFamily.get(request.pathname) || 0) + 1;
       requestsPerFamily.set(request.pathname, count);
+
       // Bound the regression fixture even when the old worker loops indefinitely.
       if (count > 3) throw { statusCode: 503 };
       const minimumStartMs = initialMinimumMs + Date.now() - nowMs;
       const requestedStartMs = Number(request.searchParams.get('summaryStartTimeInSeconds')) * 1_000;
+
       if (requestedStartMs < minimumStartMs) {
         throw {
           statusCode: 400,
           error: { minStartTimeInSeconds: minimumStartMs / 1_000, errorMessage: 'secret provider body' },
         };
       }
+
       return '';
     });
 
@@ -468,6 +512,7 @@ describe('Garmin Health backfill processor', () => {
       windowsCompleted: total, windowsTotal: total,
     }));
     const logs = JSON.stringify([vi.mocked(logger.info).mock.calls, vi.mocked(logger.warn).mock.calls, vi.mocked(logger.error).mock.calls]);
+
     for (const sensitive of ['secret provider body', 'access-token', 'garmin-user-1', 'apis.garmin.com']) {
       expect(logs).not.toContain(sensitive);
     }
@@ -477,8 +522,10 @@ describe('Garmin Health backfill processor', () => {
     const queueItem = seedRangeQueueItem(0, 24 * 60 * 60 * 1_000, { retryCount: 4 });
     hoisted.increaseRetry.mockImplementation(async () => {
       hoisted.queueData.retryCount = Number(hoisted.queueData.retryCount) + 1;
+
       return QueueResult.RetryIncremented;
     });
+
     for (const expectedRetryCount of [5, 6]) {
       hoisted.requestGet.mockReset().mockImplementation(async ({ url }: { url: string }) => {
         // The fallback also terminates the old unbounded implementation.
@@ -502,6 +549,7 @@ describe('Garmin Health backfill processor', () => {
         1, undefined, 'GARMIN_HEALTH_BACKFILL_RETRIES_EXHAUSTED', expect.any(Function),
       );
     }
+
     expect(logger.warn).toHaveBeenCalledWith('[GarminHealthBackfill] Minimum-start recovery limit reached.', expect.objectContaining({
       summaryType: 'dailies', recoveryAttempt: 3, result: QueueResult.RetryIncremented,
     }));
@@ -540,6 +588,7 @@ describe('Garmin Health backfill processor', () => {
         get: vi.fn(async () => ({ exists: true, data: () => ({ ...hoisted.sleepStateData }) })),
         set: (_ref: unknown, data: Record<string, unknown>, options: unknown) => hoisted.transactionSet(data, options),
       }, { ...hoisted.queueData });
+
       return QueueResult.MovedToDLQ;
     });
 
@@ -562,11 +611,14 @@ describe('Garmin Health backfill processor', () => {
     hoisted.requestGet.mockImplementation(async ({ url }: { url: string }) => {
       if (hoisted.requestGet.mock.calls.length === 3) {
         if (reason === 'deleted') hoisted.getDeletionGuardInTransaction.mockResolvedValueOnce({ shouldSkip: true });
+
         if (reason === 'superseded') hoisted.queueData.garminHealthBackfillNextStartMs = 500_000;
+
         if (reason === 'disconnected') metaRef.get.mockResolvedValueOnce({
           exists: true, data: () => ({ connectionStateGeneration: 'disconnected-generation' }),
         });
       }
+
       const startSeconds = Number(new URL(url).searchParams.get('summaryStartTimeInSeconds'));
       throw { statusCode: 400, error: { minStartTimeInSeconds: startSeconds + 1 } };
     });
@@ -637,6 +689,7 @@ describe('Garmin Health backfill processor', () => {
       ...tokenData,
       accessToken: 'refreshed-access-token',
     };
+
     const refreshedGuards = {
       ...guards,
       requiredExistingTokenCredential: {
@@ -644,11 +697,13 @@ describe('Garmin Health backfill processor', () => {
         accessToken: 'refreshed-access-token',
       },
     };
+
     const refreshedTokenSnapshot = {
       exists: true,
       ref: tokenRef,
       data: () => refreshedTokenData,
     };
+
     tokenRef.get
       .mockResolvedValueOnce({ exists: true, data: () => tokenData })
       .mockResolvedValueOnce({ exists: true, data: () => tokenData })
@@ -694,6 +749,7 @@ describe('Garmin Health backfill processor', () => {
       garminHealthBackfillSummaryIndex: 10,
       garminHealthBackfillWindowsCompleted: 10,
     };
+
     hoisted.queueData = { ...queueItem };
 
     await expect(processGarminHealthBackfillQueueItem(queueItem))
@@ -776,6 +832,7 @@ describe('Garmin Health backfill processor', () => {
         transaction: unknown,
         currentQueueItem: Record<string, unknown>,
       ) => Promise<void>;
+
       await onRetryExhausted({
         get: vi.fn(async () => ({
           exists: true,
@@ -785,6 +842,7 @@ describe('Garmin Health backfill processor', () => {
           hoisted.transactionSet(data, options);
         },
       }, { ...hoisted.queueData });
+
       return QueueResult.MovedToDLQ;
     });
 
@@ -809,6 +867,7 @@ describe('Garmin Health backfill processor', () => {
         transaction: unknown,
         currentQueueItem: Record<string, unknown>,
       ) => Promise<void>;
+
       await onRetryExhausted({
         get: vi.fn(async () => ({
           exists: true,
@@ -818,6 +877,7 @@ describe('Garmin Health backfill processor', () => {
           hoisted.transactionSet(data, options);
         },
       }, { ...hoisted.queueData });
+
       return QueueResult.MovedToDLQ;
     });
 
@@ -885,6 +945,7 @@ describe('Garmin Health backfill processor', () => {
         accessToken: 'refreshed-access-token',
       },
     };
+
     hoisted.refreshGuards.mockResolvedValueOnce({
       tokenData,
       tokenSnapshot,
@@ -912,6 +973,7 @@ describe('Garmin Health backfill processor', () => {
       rangeEndMs: 1_000,
       garminHealthBackfillNextStartMs: 1_000,
     };
+
     hoisted.queueData = { ...queueItem };
     hoisted.sleepStateData.lastBackfillQueuedAtMs = 1_000;
     hoisted.sleepStateData.lastBackfillEndMs = 1_000;
@@ -933,12 +995,14 @@ describe('Garmin Health backfill processor', () => {
       isCurrent: expect.any(Function),
       onBeforeMoveInTransaction: expect.any(Function),
     }));
+
     const dlqParams = hoisted.moveDlq.mock.calls[0][0] as {
       onBeforeMoveInTransaction: (
         transaction: unknown,
         currentQueueItem: Record<string, unknown>,
       ) => Promise<void>;
     };
+
     await dlqParams.onBeforeMoveInTransaction({
       get: vi.fn(async () => ({
         exists: true,

@@ -26,9 +26,11 @@ const MUTATION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$/;
 const LOCAL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export const TRAINING_PLAN_LIFECYCLES = ['active', 'paused', 'archived'] as const;
+
 export type TrainingPlanLifecycle = typeof TRAINING_PLAN_LIFECYCLES[number];
 
 export const TRAINING_PLAN_COLORS = ['default', 'blue', 'purple', 'pink', 'orange', 'red', 'green'] as const;
+
 export type TrainingPlanColor = typeof TRAINING_PLAN_COLORS[number];
 
 export const TRAINING_PLAN_MAX_PHASES = 32;
@@ -71,11 +73,13 @@ export function parseTrainingPlanPhaseReviewV1(value: unknown): TrainingPlanPhas
   const before = parseTrainingPlanPhasesV1(record.before), after = parseTrainingPlanPhasesV1(record.after);
   validateTrainingPlanPhaseRange(before, previousStartDate, previousEndDate);
   validateTrainingPlanPhaseRange(after, startDate, endDate);
+
   return { planName: readString(record.planName, '$.phaseReview.planName', 120), previousStartDate, previousEndDate,
     startDate, endDate, before, after };
 }
 
 export const SCHEDULED_WORKOUT_LIFECYCLES = ['planned', 'skipped', 'deleted'] as const;
+
 export type ScheduledWorkoutLifecycle = typeof SCHEDULED_WORKOUT_LIFECYCLES[number];
 
 export interface TrainingPlanStateV1 {
@@ -124,6 +128,7 @@ export interface ScheduledWorkoutV1 {
 function parseTemplateOrigin(value: unknown): NonNullable<ScheduledWorkoutV1['templateOrigin']> {
   const origin = asRecord(value, '$.templateOrigin');
   rejectUnknownFields(origin, ['itemId', 'revision'], '$.templateOrigin');
+
   return { itemId: readEntityId(origin.itemId, '$.templateOrigin.itemId'),
     revision: readInteger(origin.revision, '$.templateOrigin.revision', 1) };
 }
@@ -206,9 +211,11 @@ export function parseTrainingPlanRestDayReview(value: unknown): TrainingPlanRest
   const startDate = normalizeTrainingLocalDate(record.startDate), endDate = normalizeTrainingLocalDate(record.endDate);
   validateTrainingPlanDateRange(startDate, endDate);
   const before = parseTrainingPlanRestDays(record.before), after = parseTrainingPlanRestDays(record.after);
+
   if ([...before, ...after].some(date => date < startDate || date > endDate)) {
     throw new TrainingPlanContractError('$.restDayReview', 'Rest days must be inside the plan dates.');
   }
+
   return { planName: readString(record.planName, '$.restDayReview.planName', 120), startDate, endDate, before, after };
 }
 
@@ -405,11 +412,13 @@ function asRecord(value: unknown, path: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new TrainingPlanContractError(path, 'Expected an object.');
   }
+
   return value as Record<string, unknown>;
 }
 
 function rejectUnknownFields(record: Record<string, unknown>, fields: readonly string[], path: string): void {
   const unknown = Object.keys(record).find(field => !fields.includes(field));
+
   if (unknown) throw new TrainingPlanContractError(`${path}.${unknown}`, 'Unknown field.');
 }
 
@@ -417,6 +426,7 @@ function readEntityId(value: unknown, path: string): string {
   if (typeof value !== 'string' || !ENTITY_ID_PATTERN.test(value)) {
     throw new TrainingPlanContractError(path, 'Expected a Firestore-safe ID of at most 128 characters.');
   }
+
   return value;
 }
 
@@ -424,15 +434,18 @@ export function normalizeTrainingScheduleMutationId(value: unknown): string {
   if (typeof value !== 'string' || !MUTATION_ID_PATTERN.test(value)) {
     throw new TrainingPlanContractError('$.mutationId', 'Expected a stable mutation ID of at most 128 characters.');
   }
+
   return value;
 }
 
 function readString(value: unknown, path: string, maximum: number): string {
   if (typeof value !== 'string') throw new TrainingPlanContractError(path, 'Expected a string.');
   const normalized = value.trim();
+
   if (!normalized || normalized.length > maximum) {
     throw new TrainingPlanContractError(path, `Expected 1 to ${maximum} characters.`);
   }
+
   return normalized;
 }
 
@@ -440,17 +453,20 @@ function readInteger(value: unknown, path: string, minimum = 0): number {
   if (!Number.isSafeInteger(value) || (value as number) < minimum) {
     throw new TrainingPlanContractError(path, `Expected an integer greater than or equal to ${minimum}.`);
   }
+
   return value as number;
 }
 
 function readCurrentWorkoutCount(value: unknown, path: string): number {
   const count = readInteger(value, path);
+
   if (count > TRAINING_PLAN_MAX_CURRENT_WORKOUTS) {
     throw new TrainingPlanContractError(
       path,
       `Expected at most ${TRAINING_PLAN_MAX_CURRENT_WORKOUTS} current workouts.`,
     );
   }
+
   return count;
 }
 
@@ -458,18 +474,21 @@ function readTimestampMs(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     throw new TrainingPlanContractError(path, 'Expected a non-negative millisecond timestamp.');
   }
+
   return value;
 }
 
 export function normalizeTrainingLocalDate(value: unknown, path = '$.localDate'): string {
   if (typeof value !== 'string') throw new TrainingPlanContractError(path, 'Expected YYYY-MM-DD.');
   const match = LOCAL_DATE_PATTERN.exec(value);
+
   if (!match) throw new TrainingPlanContractError(path, 'Expected YYYY-MM-DD.');
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
   const time = Date.UTC(year, month - 1, day);
   const date = new Date(time);
+
   if (
     date.getUTCFullYear() !== year
     || date.getUTCMonth() !== month - 1
@@ -477,14 +496,17 @@ export function normalizeTrainingLocalDate(value: unknown, path = '$.localDate')
   ) {
     throw new TrainingPlanContractError(path, 'Expected a real calendar date.');
   }
+
   return value;
 }
 
 export function addDaysToTrainingLocalDate(localDate: string, days: number): string {
   const normalized = normalizeTrainingLocalDate(localDate);
+
   if (!Number.isSafeInteger(days)) throw new TrainingPlanContractError('$.days', 'Expected an integer.');
   const [year, month, day] = normalized.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + days));
+
   return [
     `${date.getUTCFullYear()}`.padStart(4, '0'),
     `${date.getUTCMonth() + 1}`.padStart(2, '0'),
@@ -497,12 +519,15 @@ export function countTrainingPlanDays(startLocalDate: string, endLocalDate: stri
   const end = normalizeTrainingLocalDate(endLocalDate, '$.endLocalDate');
   const startMs = Date.parse(`${start}T00:00:00.000Z`);
   const endMs = Date.parse(`${end}T00:00:00.000Z`);
+
   if (endMs < startMs) throw new TrainingPlanContractError('$.endLocalDate', 'Must not precede the start date.');
+
   return Math.round((endMs - startMs) / 86_400_000) + 1;
 }
 
 export function validateTrainingPlanDateRange(startLocalDate: string, endLocalDate: string): void {
   const days = countTrainingPlanDays(startLocalDate, endLocalDate);
+
   if (days > TRAINING_PLAN_MAX_DAYS) {
     throw new TrainingPlanContractError('$.endLocalDate', `A plan may contain at most ${TRAINING_PLAN_MAX_DAYS} days.`);
   }
@@ -511,18 +536,23 @@ export function validateTrainingPlanDateRange(startLocalDate: string, endLocalDa
 function hasUnsupportedPhaseControl(text: string, allowDescriptionWhitespace = false): boolean {
   for (const character of text) {
     const code = character.charCodeAt(0);
+
     if (code === 127 || (code < 32 && (!allowDescriptionWhitespace || (code !== 9 && code !== 10 && code !== 13)))) return true;
   }
+
   return false;
 }
 
 export function parseTrainingPlanPhasesV1(value: unknown): TrainingPlanPhasesV1 {
   const record = asRecord(value, '$.phases');
   rejectUnknownFields(record, ['version', 'items'], '$.phases');
+
   if (record.version !== 1) throw new TrainingPlanContractError('$.phases.version', 'Unsupported phase version.');
+
   if (!Array.isArray(record.items) || record.items.length > TRAINING_PLAN_MAX_PHASES) {
     throw new TrainingPlanContractError('$.phases.items', `Expected at most ${TRAINING_PLAN_MAX_PHASES} phases.`);
   }
+
   const items = record.items.map((value, index): TrainingPlanPhaseV1 => {
     const path = `$.phases.items[${index}]`;
     const phase = asRecord(value, path);
@@ -532,25 +562,32 @@ export function parseTrainingPlanPhasesV1(value: unknown): TrainingPlanPhasesV1 
     validateTrainingPlanDateRange(startLocalDate, endLocalDate);
     const name = readString(phase.name, `${path}.name`, 80);
     const description = phase.description === undefined ? undefined : readString(phase.description, `${path}.description`, 1000);
+
     if (hasUnsupportedPhaseControl(name) || (description !== undefined && hasUnsupportedPhaseControl(description, true))) {
       throw new TrainingPlanContractError(path, 'Unsupported control character.');
     }
+
     return { id: readEntityId(phase.id, `${path}.id`), name, startLocalDate, endLocalDate,
       ...(description === undefined ? {} : { description }),
       ...(phase.color === undefined ? {} : { color: readLifecycle(phase.color, TRAINING_PLAN_COLORS, `${path}.color`) }) };
   }).sort((left, right) => left.startLocalDate.localeCompare(right.startLocalDate) || left.id.localeCompare(right.id));
+
   if (new Set(items.map(phase => phase.id)).size !== items.length) {
     throw new TrainingPlanContractError('$.phases.items', 'Phase IDs must be unique within the plan.');
   }
+
   for (let index = 1; index < items.length; index++) {
     if (items[index].startLocalDate <= items[index - 1].endLocalDate) {
       throw new TrainingPlanContractError('$.phases.items', 'Phases cannot overlap, including their boundary dates.');
     }
   }
+
   const parsed: TrainingPlanPhasesV1 = { version: 1, items };
+
   if (new TextEncoder().encode(JSON.stringify(parsed)).byteLength > TRAINING_PLAN_PHASES_MAX_BYTES) {
     throw new TrainingPlanContractError('$.phases', 'Phase metadata exceeds 32 KiB. Shorten the descriptions.');
   }
+
   return parsed;
 }
 
@@ -562,6 +599,7 @@ export function validateTrainingPlanPhaseRange(phases: TrainingPlanPhasesV1, sta
 
 export function isTrainingLocalDateWithinPlan(localDate: string, plan: Pick<TrainingPlanV1, 'startLocalDate' | 'endLocalDate'>): boolean {
   const normalized = normalizeTrainingLocalDate(localDate);
+
   return normalized >= plan.startLocalDate && normalized <= plan.endLocalDate;
 }
 
@@ -573,6 +611,7 @@ export function extendTrainingPlanRangeToDate(
   const startLocalDate = normalized < plan.startLocalDate ? normalized : plan.startLocalDate;
   const endLocalDate = normalized > plan.endLocalDate ? normalized : plan.endLocalDate;
   validateTrainingPlanDateRange(startLocalDate, endLocalDate);
+
   return { startLocalDate, endLocalDate };
 }
 
@@ -584,15 +623,18 @@ function readLifecycle<T extends string>(value: unknown, values: readonly T[], p
   if (typeof value !== 'string' || !values.includes(value as T)) {
     throw new TrainingPlanContractError(path, `Expected one of: ${values.join(', ')}.`);
   }
+
   return value as T;
 }
 
 export function parseTrainingPlanStateV1(value: unknown): TrainingPlanStateV1 {
   const record = asRecord(value, '$');
   rejectUnknownFields(record, ['schemaVersion', 'activePlanId', 'revision', 'currentWorkoutCount', 'updatedAtMs'], '$');
+
   if (record.schemaVersion !== TRAINING_PLAN_SCHEMA_VERSION) {
     throw new TrainingPlanContractError('$.schemaVersion', 'Unsupported training-plan state version.');
   }
+
   return {
     schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
     activePlanId: readNullableEntityId(record.activePlanId, '$.activePlanId'),
@@ -608,23 +650,30 @@ export function parseTrainingPlanV1(value: unknown): TrainingPlanV1 {
     'schemaVersion', 'id', 'name', 'lifecycle', 'startLocalDate', 'endLocalDate',
     'revision', 'lastCheckpointRevision', 'workoutCount', 'createdAtMs', 'updatedAtMs', 'color', 'phases', 'restDays',
   ], '$');
+
   if (record.schemaVersion !== TRAINING_PLAN_SCHEMA_VERSION) {
     throw new TrainingPlanContractError('$.schemaVersion', 'Unsupported training-plan version.');
   }
+
   const startLocalDate = normalizeTrainingLocalDate(record.startLocalDate, '$.startLocalDate');
   const endLocalDate = normalizeTrainingLocalDate(record.endLocalDate, '$.endLocalDate');
   validateTrainingPlanDateRange(startLocalDate, endLocalDate);
   const phases = record.phases === undefined ? undefined : parseTrainingPlanPhasesV1(record.phases);
+
   if (phases) validateTrainingPlanPhaseRange(phases, startLocalDate, endLocalDate);
   const restDays = record.restDays === undefined ? undefined : parseTrainingPlanRestDays(record.restDays);
+
   if (restDays?.some(date => date < startLocalDate || date > endLocalDate)) {
     throw new TrainingPlanContractError('$.restDays', 'Rest days must be inside the plan dates.');
   }
+
   const revision = readInteger(record.revision, '$.revision', 1);
   const lastCheckpointRevision = readInteger(record.lastCheckpointRevision, '$.lastCheckpointRevision', 1);
+
   if (lastCheckpointRevision > revision) {
     throw new TrainingPlanContractError('$.lastCheckpointRevision', 'Must not exceed revision.');
   }
+
   return {
     schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
     id: readEntityId(record.id, '$.id'),
@@ -647,8 +696,11 @@ export function parseTrainingPlanRestDays(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > TRAINING_PLAN_MAX_DAYS) {
     throw new TrainingPlanContractError('$.restDays', `Expected at most ${TRAINING_PLAN_MAX_DAYS} rest dates.`);
   }
+
   const dates = value.map((date, index) => normalizeTrainingLocalDate(date, `$.restDays[${index}]`));
+
   if (new Set(dates).size !== dates.length) throw new TrainingPlanContractError('$.restDays', 'Rest dates must be unique.');
+
   return dates.sort();
 }
 
@@ -662,16 +714,21 @@ export function parseScheduledWorkoutV1(value: unknown): ScheduledWorkoutV1 {
     'schemaVersion', 'id', 'planId', 'localDate', 'lifecycle', 'title', 'structure',
     'revision', 'createdAtMs', 'updatedAtMs', 'deletedAtMs', 'templateOrigin',
   ], '$');
+
   if (record.schemaVersion !== TRAINING_PLAN_SCHEMA_VERSION) {
     throw new TrainingPlanContractError('$.schemaVersion', 'Unsupported scheduled-workout version.');
   }
+
   const deletedAtMs = record.deletedAtMs === undefined
     ? undefined
     : readTimestampMs(record.deletedAtMs, '$.deletedAtMs');
+
   const lifecycle = readLifecycle(record.lifecycle, SCHEDULED_WORKOUT_LIFECYCLES, '$.lifecycle');
+
   if ((lifecycle === 'deleted') !== (deletedAtMs !== undefined)) {
     throw new TrainingPlanContractError('$.deletedAtMs', 'Deleted workouts require deletedAtMs and current workouts must omit it.');
   }
+
   const parsed: ScheduledWorkoutV1 = {
     schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
     id: readEntityId(record.id, '$.id'),
@@ -685,6 +742,7 @@ export function parseScheduledWorkoutV1(value: unknown): ScheduledWorkoutV1 {
     updatedAtMs: readTimestampMs(record.updatedAtMs, '$.updatedAtMs'),
     ...(record.templateOrigin === undefined ? {} : { templateOrigin: parseTemplateOrigin(record.templateOrigin) }),
   };
+
   return deletedAtMs === undefined ? parsed : { ...parsed, deletedAtMs };
 }
 
@@ -692,18 +750,24 @@ function parseExpectedRevisions(value: unknown): ExpectedTrainingScheduleRevisio
   if (!Array.isArray(value) || value.length > 4) {
     throw new TrainingPlanContractError('$.expectedRevisions', 'Expected an array of at most four revisions.');
   }
+
   const seen = new Set<string>();
+
   return value.map((entry, index) => {
     const path = `$.expectedRevisions[${index}]`;
     const record = asRecord(entry, path);
     rejectUnknownFields(record, ['scope', 'id', 'revision'], path);
     const scope = readLifecycle(record.scope, ['state', 'plan', 'workout'], `${path}.scope`);
+
     const id = scope === 'state'
       ? (record.id === 'current' ? 'current' : (() => { throw new TrainingPlanContractError(`${path}.id`, 'State ID must be current.'); })())
       : readEntityId(record.id, `${path}.id`);
+
     const key = `${scope}:${id}`;
+
     if (seen.has(key)) throw new TrainingPlanContractError(path, 'Duplicate expected revision.');
     seen.add(key);
+
     return { scope, id, revision: readInteger(record.revision, `${path}.revision`) };
   });
 }
@@ -717,6 +781,7 @@ function parsePlanFields(record: Record<string, unknown>, path = '$.operation'):
   const startLocalDate = normalizeTrainingLocalDate(record.startLocalDate, `${path}.startLocalDate`);
   const endLocalDate = normalizeTrainingLocalDate(record.endLocalDate, `${path}.endLocalDate`);
   validateTrainingPlanDateRange(startLocalDate, endLocalDate);
+
   return {
     planId: readEntityId(record.planId, `${path}.planId`),
     name: readString(record.name, `${path}.name`, 120),
@@ -733,6 +798,7 @@ function parseWorkoutDestinationFields(record: Record<string, unknown>, path = '
   if (typeof record.confirmPlanRangeExtension !== 'boolean') {
     throw new TrainingPlanContractError(`${path}.confirmPlanRangeExtension`, 'Expected a boolean.');
   }
+
   return {
     planId: readNullableEntityId(record.planId, `${path}.planId`),
     localDate: normalizeTrainingLocalDate(record.localDate, `${path}.localDate`),
@@ -744,6 +810,7 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
   const record = asRecord(value, '$');
   rejectUnknownFields(record, ['mutationId', 'expectedRevisions', 'operation'], '$');
   const operationRecord = asRecord(record.operation, '$.operation');
+
   const kind = readLifecycle(operationRecord.kind, [
     'create-plan', 'rename-plan', 'set-plan-color', 'set-plan-phases', 'set-plan-rest-days', 'set-plan-lifecycle', 'shift-plan', 'create-workout',
     'bulk-create-workouts', 'update-workout', 'move-workout', 'copy-workout', 'set-workout-lifecycle',
@@ -751,12 +818,15 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
   ] as const, '$.operation.kind');
 
   let operation: TrainingScheduleMutationOperationV1;
+
   switch (kind) {
     case 'create-plan': {
       rejectUnknownFields(operationRecord, ['kind', 'planId', 'name', 'startLocalDate', 'endLocalDate', 'activate', 'color'], '$.operation');
+
       if (typeof operationRecord.activate !== 'boolean') {
         throw new TrainingPlanContractError('$.operation.activate', 'Expected a boolean.');
       }
+
       operation = { kind, ...parsePlanFields(operationRecord), activate: operationRecord.activate,
         ...(operationRecord.color === undefined ? {} : {
           color: readLifecycle(operationRecord.color, TRAINING_PLAN_COLORS, '$.operation.color'),
@@ -764,6 +834,7 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
       };
       break;
     }
+
     case 'rename-plan':
       rejectUnknownFields(operationRecord, ['kind', 'planId', 'name'], '$.operation');
       operation = {
@@ -787,13 +858,16 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
       const endLocalDate = normalizeTrainingLocalDate(operationRecord.endLocalDate, '$.operation.endLocalDate');
       validateTrainingPlanDateRange(startLocalDate, endLocalDate);
       validateTrainingPlanPhaseRange(phases, startLocalDate, endLocalDate);
+
       if (typeof operationRecord.confirmPlanRangeExtension !== 'boolean') {
         throw new TrainingPlanContractError('$.operation.confirmPlanRangeExtension', 'Expected a boolean.');
       }
+
       operation = { kind, planId: readEntityId(operationRecord.planId, '$.operation.planId'), phases,
         startLocalDate, endLocalDate, confirmPlanRangeExtension: operationRecord.confirmPlanRangeExtension };
       break;
     }
+
     case 'set-plan-rest-days':
       rejectUnknownFields(operationRecord, ['kind', 'planId', 'restDays'], '$.operation');
       operation = { kind, planId: readEntityId(operationRecord.planId, '$.operation.planId'),
@@ -814,9 +888,11 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
         planId: readEntityId(operationRecord.planId, '$.operation.planId'),
         days: readInteger(operationRecord.days, '$.operation.days', -366),
       };
+
       if (operation.days === 0 || operation.days > 366) {
         throw new TrainingPlanContractError('$.operation.days', 'Expected a non-zero shift between -366 and 366 days.');
       }
+
       break;
     case 'create-workout': {
       rejectUnknownFields(
@@ -834,35 +910,45 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
       };
       break;
     }
+
     case 'bulk-create-workouts': {
       rejectUnknownFields(operationRecord,
         ['kind', 'planId', 'placements', 'title', 'structure', 'strength', 'templateOrigin', 'confirmPlanRangeExtension'],
         '$.operation');
+
       if (typeof operationRecord.confirmPlanRangeExtension !== 'boolean') {
         throw new TrainingPlanContractError('$.operation.confirmPlanRangeExtension', 'Expected a boolean.');
       }
+
       if (!Array.isArray(operationRecord.placements) || operationRecord.placements.length < 1
         || operationRecord.placements.length > 100) {
         throw new TrainingPlanContractError('$.operation.placements', 'Expected 1 to 100 workout dates.');
       }
+
       const ids = new Set<string>();
       const dates = new Set<string>();
+
       const placements = operationRecord.placements.map((value, index) => {
         const path = `$.operation.placements[${index}]`;
         const placement = asRecord(value, path);
         rejectUnknownFields(placement, ['workoutId', 'localDate'], path);
         const workoutId = readEntityId(placement.workoutId, `${path}.workoutId`);
         const localDate = normalizeTrainingLocalDate(placement.localDate, `${path}.localDate`);
+
         if (ids.has(workoutId) || dates.has(localDate)) {
           throw new TrainingPlanContractError(path, 'Workout IDs and dates must be unique.');
         }
+
         ids.add(workoutId);
         dates.add(localDate);
+
         return { workoutId, localDate };
       });
+
       if (placements.some((placement, index) => index > 0 && placement.localDate < placements[index - 1].localDate)) {
         throw new TrainingPlanContractError('$.operation.placements', 'Dates must be ordered from earliest to latest.');
       }
+
       operation = {
         kind,
         planId: readNullableEntityId(operationRecord.planId, '$.operation.planId'),
@@ -875,6 +961,7 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
       };
       break;
     }
+
     case 'update-workout':
       rejectUnknownFields(
         operationRecord,
@@ -914,9 +1001,11 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
         workoutId: readEntityId(operationRecord.workoutId, '$.operation.workoutId'),
         ...parseWorkoutDestinationFields(operationRecord),
       };
+
       if (operation.sourceWorkoutId === operation.workoutId) {
         throw new TrainingPlanContractError('$.operation.workoutId', 'Copy destination must use a new workout ID.');
       }
+
       break;
     case 'set-workout-lifecycle':
       rejectUnknownFields(operationRecord, ['kind', 'workoutId', 'lifecycle'], '$.operation');
@@ -928,20 +1017,25 @@ export function parseMutateTrainingScheduleRequestV1(value: unknown): MutateTrai
       break;
     case 'delete-workout':
       rejectUnknownFields(operationRecord, ['kind', 'workoutId', 'removePastProviderCopies'], '$.operation');
+
       if ('removePastProviderCopies' in operationRecord && typeof operationRecord.removePastProviderCopies !== 'boolean') {
         throw new TrainingPlanContractError('$.operation.removePastProviderCopies', 'Expected a boolean.');
       }
+
       operation = { kind, workoutId: readEntityId(operationRecord.workoutId, '$.operation.workoutId'),
         ...('removePastProviderCopies' in operationRecord ? { removePastProviderCopies: operationRecord.removePastProviderCopies as boolean } : {}) };
       break;
     case 'permanently-delete-workout':
       rejectUnknownFields(operationRecord, ['kind', 'workoutId', 'confirmPermanentDeletion', 'removePastProviderCopies'], '$.operation');
+
       if (operationRecord.confirmPermanentDeletion !== true) {
         throw new TrainingPlanContractError('$.operation.confirmPermanentDeletion', 'Explicit confirmation is required.');
       }
+
       if ('removePastProviderCopies' in operationRecord && typeof operationRecord.removePastProviderCopies !== 'boolean') {
         throw new TrainingPlanContractError('$.operation.removePastProviderCopies', 'Expected a boolean.');
       }
+
       operation = {
         kind,
         workoutId: readEntityId(operationRecord.workoutId, '$.operation.workoutId'),
@@ -963,17 +1057,21 @@ export function parseDeleteTrainingPlanRequestV1(value: unknown): DeleteTraining
   rejectUnknownFields(record, [
     'mutationId', 'planId', 'expectedRevisions', 'workoutDisposition', 'confirmPlanDeletion', 'removePastProviderCopies',
   ], '$');
+
   const workoutDisposition = readLifecycle(
     record.workoutDisposition,
     ['convert-to-standalone', 'delete-workouts'] as const,
     '$.workoutDisposition',
   );
+
   if (record.confirmPlanDeletion !== true) {
     throw new TrainingPlanContractError('$.confirmPlanDeletion', 'Explicit plan-deletion confirmation is required.');
   }
+
   if ('removePastProviderCopies' in record && typeof record.removePastProviderCopies !== 'boolean') {
     throw new TrainingPlanContractError('$.removePastProviderCopies', 'Expected a boolean.');
   }
+
   return {
     mutationId: normalizeTrainingScheduleMutationId(record.mutationId),
     planId: readEntityId(record.planId, '$.planId'),

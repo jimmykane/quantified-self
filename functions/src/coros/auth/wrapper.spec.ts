@@ -131,6 +131,7 @@ describe('COROS Auth Wrapper', () => {
                 retryAt: Date.now() + 2_000,
                 retryDeadlineAt: Date.now() + 60_000,
             };
+
             vi.mocked(oauth2.getServiceOAuth2CodeRedirectAndSaveStateToUser).mockRejectedValueOnce(
                 Object.assign(new Error('COROS API is already being disconnected. Please retry shortly.'), {
                     name: 'ServiceDisconnectInProgressError',
@@ -221,6 +222,7 @@ describe('COROS Auth Wrapper', () => {
                 retryAt: Date.now() + 1_000,
                 retryDeadlineAt: Date.now() + 90_000,
             };
+
             (oauth2.disconnectServiceForUser as any).mockRejectedValue(
                 Object.assign(new Error('COROS credentials are being refreshed.'), {
                     name: 'ServiceDisconnectInProgressError',

@@ -31,9 +31,11 @@ export function normalizeDerivedTrainingReadinessMetricPayload(
   const source = asRecord(value);
   const asOfDayMs = finiteNumber(source?.asOfDayMs);
   const generatedAtMs = finiteNumber(source?.generatedAtMs);
+
   const points = Array.isArray(source?.points)
     ? source.points.map(normalizeTrainingReadinessHistoryPoint)
     : [];
+
   if (
     !source
     || source.formulaVersion !== READINESS_FORMULA_VERSION
@@ -47,8 +49,10 @@ export function normalizeDerivedTrainingReadinessMetricPayload(
   ) {
     return null;
   }
+
   const normalizedPoints = points as DerivedTrainingReadinessHistoryPoint[];
   const firstDayMs = asOfDayMs - (13 * DAY_MS);
+
   if (
     !Number.isInteger(asOfDayMs)
     || asOfDayMs < 0
@@ -66,6 +70,7 @@ export function normalizeDerivedTrainingReadinessMetricPayload(
   ) {
     return null;
   }
+
   return {
     formulaVersion: READINESS_FORMULA_VERSION,
     evidenceVersion: READINESS_EVIDENCE_VERSION,
@@ -81,16 +86,19 @@ function normalizeTrainingReadinessHistoryPoint(value: unknown): DerivedTraining
   const source = asRecord(value);
   const dayMs = finiteNumber(source?.dayMs);
   const score = nullablePercentage(source?.score);
+
   const label = source?.label === null
     ? null
     : READINESS_LABELS.includes(source?.label as typeof READINESS_LABELS[number])
       ? source?.label as typeof READINESS_LABELS[number]
       : undefined;
+
   const confidence = source?.confidence === null
     ? null
     : READINESS_CONFIDENCE_LEVELS.includes(source?.confidence as typeof READINESS_CONFIDENCE_LEVELS[number])
       ? source?.confidence as typeof READINESS_CONFIDENCE_LEVELS[number]
       : undefined;
+
   const availableSignalCount = nonNegativeInteger(source?.availableSignalCount);
   const baselineEvidenceCount = nonNegativeInteger(source?.baselineEvidenceCount);
   const form = nullableFiniteNumber(source?.form);
@@ -102,6 +110,7 @@ function normalizeTrainingReadinessHistoryPoint(value: unknown): DerivedTraining
   const averageHeartRateRatio = nullableNonNegativeNumber(source?.averageHeartRateRatio);
   const minimumHeartRateRatio = nullableNonNegativeNumber(source?.minimumHeartRateRatio);
   const overnightHeartRateRatio = nullableNonNegativeNumber(source?.overnightHeartRateRatio);
+
   if (
     !source
     || dayMs === null
@@ -139,6 +148,7 @@ function normalizeTrainingReadinessHistoryPoint(value: unknown): DerivedTraining
   ) {
     return null;
   }
+
   return {
     dayMs,
     score,
@@ -165,22 +175,28 @@ function isValidTrainingReadinessHistoryPoint(
 ): boolean {
   const scoreContext = calculateReadinessScore(point);
   const range = point.hrvPersonalRange;
+
   const expectedHrvRatio = range?.currentAverage !== null && range?.baselineAverage
     ? range.currentAverage / range.baselineAverage : null;
+
   if (!nullableNumbersMatch(point.hrvRatio, expectedHrvRatio)
     || (range !== null && !isReadinessHrvRangeValidAt(range, evaluatedAtMs))) return false;
+
   const expectedOvernightHeartRateRatio = combineReadinessOvernightHeartRateRatios(
     point.averageHeartRateRatio,
     point.minimumHeartRateRatio,
   );
+
   const hasSleepSignal = point.sleepScore !== null
     || point.overnightHeartRateRatio !== null;
+
   if (point.score === null) {
     return scoreContext === null
       && point.availableSignalCount === 0
       && point.latestSleepAtMs === null
       && nullableNumbersMatch(point.overnightHeartRateRatio, expectedOvernightHeartRateRatio);
   }
+
   if (
     !scoreContext
     || point.score !== scoreContext.score
@@ -190,19 +206,24 @@ function isValidTrainingReadinessHistoryPoint(
   ) {
     return false;
   }
+
   const expectedLabel = point.score >= 75 ? 'Ready' : point.score >= 55 ? 'Mixed' : 'Recover';
+
   if (point.label !== expectedLabel) {
     return false;
   }
+
   if (hasSleepSignal && point.latestSleepAtMs === null) {
     return false;
   }
+
   if (point.confidence !== resolveReadinessConfidence(
     scoreContext.availableWeight,
     point.baselineEvidenceCount,
   )) {
     return false;
   }
+
   return point.latestSleepAtMs === null || (
     point.latestSleepAtMs <= evaluatedAtMs
     && point.latestSleepAtMs >= evaluatedAtMs - READINESS_SLEEP_MAX_AGE_MS
@@ -225,16 +246,19 @@ function finiteNumber(value: unknown): number | null {
 
 function nonNegativeNumber(value: unknown): number | null {
   const numericValue = finiteNumber(value);
+
   return numericValue !== null && numericValue >= 0 ? numericValue : null;
 }
 
 function nonNegativeInteger(value: unknown): number | null {
   const numericValue = nonNegativeNumber(value);
+
   return numericValue !== null && Number.isInteger(numericValue) ? numericValue : null;
 }
 
 function percentage(value: unknown): number | null {
   const numericValue = finiteNumber(value);
+
   return numericValue !== null && numericValue >= 0 && numericValue <= 100 ? numericValue : null;
 }
 

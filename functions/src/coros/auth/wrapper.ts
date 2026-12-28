@@ -58,6 +58,7 @@ export const getCOROSAPIAuthRequestTokenRedirectURI = functions
     }
 
     const redirectURI = data.redirectUri;
+
     if (!redirectURI) {
       throw new functions.https.HttpsError('invalid-argument', 'Missing redirect_uri');
     }
@@ -81,6 +82,7 @@ export const getCOROSAPIAuthRequestTokenRedirectURI = functions
         });
         throw new functions.https.HttpsError('unavailable', error.message, error.details);
       }
+
       throw error;
     }
   });
@@ -119,6 +121,7 @@ export const requestAndSetCOROSAPIAccessToken = functions
     }
 
     const { state, code, redirectUri, handoffId } = data;
+
     if (handoffId !== undefined && !isAndroidProviderTicket(handoffId)) {
       throw new functions.https.HttpsError('invalid-argument', 'Invalid Android handoff.');
     }
@@ -142,15 +145,19 @@ export const requestAndSetCOROSAPIAccessToken = functions
         serviceName: SERVICE_NAME,
         providerStatus: status,
       });
+
       if (isOAuthFlowContextMismatchError(e)) {
         throw new functions.https.HttpsError('permission-denied', 'Invalid OAuth state');
       }
+
       if (status === 403) {
         throw new functions.https.HttpsError('permission-denied', 'COROS rejected the authorization request');
       }
+
       if (status === 502) {
         throw new functions.https.HttpsError('unavailable', 'COROS service is temporarily unavailable');
       }
+
       throw new functions.https.HttpsError('internal', 'Authorization code flow error');
     }
   });
@@ -190,6 +197,7 @@ export const deauthorizeCOROSAPI = functions
         logger.warn(`COROS disconnect is waiting for another connection operation for user ${userID}.`);
         throw new functions.https.HttpsError('unavailable', e.message, e.details);
       }
+
       logger.error(e);
       throw new functions.https.HttpsError('internal', 'Deauthorization Error');
     }

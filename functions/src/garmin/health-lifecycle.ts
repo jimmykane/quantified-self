@@ -53,6 +53,7 @@ export async function captureActiveGarminHealthWriteLifecycleGuards(
 ): Promise<GarminHealthWriteLifecycleGuards | null> {
   const normalizedProviderUserId = normalizedString(providerUserId);
   const tokenData = tokenSnapshot.data() as Record<string, unknown> | undefined;
+
   if (!normalizedProviderUserId
     || !tokenSnapshot.exists
     || tokenSnapshot.ref.parent.parent?.id !== firebaseUserID
@@ -65,6 +66,7 @@ export async function captureActiveGarminHealthWriteLifecycleGuards(
   let deletionGuard;
   let rootSnapshot: admin.firestore.DocumentSnapshot;
   let serviceMeta;
+
   try {
     [deletionGuard, rootSnapshot, serviceMeta] = await Promise.all([
       getUserDeletionGuardState(db, firebaseUserID),
@@ -74,25 +76,33 @@ export async function captureActiveGarminHealthWriteLifecycleGuards(
   } catch {
     throw new GarminHealthAccountValidationError();
   }
+
   if (deletionGuard.shouldSkip || !rootSnapshot.exists) return null;
 
   const pinnedProviderUserId = normalizedString(serviceMeta?.providerUserId);
+
   if (pinnedProviderUserId && pinnedProviderUserId !== normalizedProviderUserId) return null;
+
   if (serviceMeta?.connectionState === SERVICE_CONNECTION_STATES.DisconnectPending
     || serviceMeta?.connectionState === SERVICE_CONNECTION_STATES.ReconnectRequired) {
     return null;
   }
 
   const credential = getTokenCredentialSnapshot(tokenData);
+
   if (!credential.accessToken) return null;
   const rootData = rootSnapshot.data() as Record<string, unknown> | undefined;
+
   if (!doesOAuthCredentialGenerationAuthorizeToken(rootData, credential.credentialGeneration)) {
     return null;
   }
+
   const rootOAuthCredentialGeneration = normalizedString(
     rootData?.[ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD],
   );
+
   const connectionStateGeneration = normalizedString(serviceMeta?.connectionStateGeneration);
+
   const serviceMetaGuard: HealthLifecycleDocumentFieldGuard | null = serviceMeta
     ? {
       documentRef: db.collection('users').doc(firebaseUserID).collection('meta').doc(ServiceNames.GarminAPI),
