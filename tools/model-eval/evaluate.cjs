@@ -2,6 +2,7 @@
 
 const { recovery } = require('./cases.cjs');
 const { evaluateMcp, mcpChecks } = require('./mcp.cjs');
+const { evaluateBenchmark } = require('./benchmark.cjs');
 
 const uid = 'synthetic-eval-user';
 const appBaseUrl = 'https://eval.example';
@@ -470,7 +471,9 @@ async function runCase(testCase, api) {
   let failures;
 
   try {
-    if (testCase.surface === 'assistant') {
+    if (testCase.surface === 'benchmark') {
+      ({ output, failures } = await evaluateBenchmark(testCase, api, stats, recordUsage));
+    } else if (testCase.surface === 'assistant') {
       output = await evaluateAssistant(testCase, api, stats);
       failures = assistantChecks(testCase, output, stats);
     } else if (testCase.surface === 'mcp') {

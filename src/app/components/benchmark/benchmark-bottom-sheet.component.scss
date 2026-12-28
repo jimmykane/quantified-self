@@ -5,6 +5,19 @@
     height: 100%;
 }
 
+:host(.report-page) {
+    height: auto;
+}
+
+.report-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    padding-block: var(--space-2);
+}
+
 .bottom-sheet-container {
     display: flex;
     flex-direction: column;

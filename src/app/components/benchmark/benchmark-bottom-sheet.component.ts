@@ -1,4 +1,4 @@
-import { Component, ElementRef, Inject, ViewChild, inject } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Inject, Input, Optional, Output, ViewChild, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
@@ -10,16 +10,32 @@ import { EventInterface, User, UserSummariesSettingsInterface, UserUnitSettingsI
 import { AppShareService } from '../../services/app.share.service';
 import { environment } from '../../../environments/environment';
 import { saveAs } from 'file-saver';
+import { AppHapticsService } from '../../services/app.haptics.service';
 import { BenchmarkReviewService } from '../../services/benchmark-review.service';
 import { BenchmarkReviewTagsDialogComponent } from './benchmark-review-tags-dialog.component';
 
 type NativeShareStatus = 'shared' | 'unsupported' | 'cancelled' | 'failed';
 
+export interface BenchmarkReportData {
+  result: BenchmarkResult;
+  event?: EventInterface;
+  persistEvent?: AppEventInterface;
+  user?: User;
+  onEventTagsSaved?: (tags: string[]) => void;
+  reviewTagSuggestions?: string[];
+  unitSettings?: UserUnitSettingsInterface;
+  summariesSettings?: UserSummariesSettingsInterface;
+  brandText?: string | null;
+  allowRerun?: boolean;
+  working?: boolean;
+  allowAnalysis?: boolean;
+}
+
 @Component({
   selector: 'app-benchmark-bottom-sheet',
   template: `
-    <div class="bottom-sheet-container">
-        <app-bottom-sheet-header title="Hardware Benchmark Analysis" icon="analytics">
+    <div [class.bottom-sheet-container]="isSheet">
+        <ng-template #shareActions>
             <button mat-icon-button class="icon-button-square" matTooltip="Share options" [matMenuTriggerFor]="shareMenu" [disabled]="isSharing" aria-busy="{{isSharing}}">
                 <mat-icon>share</mat-icon>
             </button>
@@ -41,15 +57,30 @@ type NativeShareStatus = 'shared' | 'unsupported' | 'cancelled' | 'failed';
                 <span>Save image</span>
               </button>
             </mat-menu>
+        </ng-template>
+        @if (isSheet) {
+          <app-bottom-sheet-header title="Hardware Benchmark Analysis" icon="analytics">
+            <ng-container [ngTemplateOutlet]="shareActions" />
+            @if (data.allowAnalysis) {
+              <button mat-icon-button matTooltip="AI analysis (Beta)" aria-label="AI analysis (Beta)" (click)="openAnalysis()"><mat-icon>auto_awesome</mat-icon></button>
+            }
             <button *ngIf="data.allowRerun !== false" mat-icon-button matTooltip="Re-run with different activities" (click)="rerun()">
                 <mat-icon>refresh</mat-icon>
             </button>
-            <button mat-icon-button (click)="close()">
+            <button mat-icon-button (click)="close()" aria-label="Close benchmark report">
                 <mat-icon>close</mat-icon>
             </button>
-        </app-bottom-sheet-header>
+          </app-bottom-sheet-header>
+        } @else {
+          <div class="report-actions">
+            @if (data.allowRerun !== false) {
+              <button mat-button [disabled]="data.working" (click)="rerun()"><mat-icon>refresh</mat-icon>Choose recordings</button>
+            }
+            <ng-container [ngTemplateOutlet]="shareActions" />
+          </div>
+        }
         <mat-progress-bar *ngIf="isSharing" class="share-progress qs-progress-accent" mode="indeterminate"></mat-progress-bar>
-        <div class="bottom-sheet-content">
+        <div [class.bottom-sheet-content]="isSheet">
             <div #shareFrame class="benchmark-share-frame">
               <app-benchmark-report
                   [result]="data.result"
@@ -66,6 +97,7 @@ type NativeShareStatus = 'shared' | 'unsupported' | 'cancelled' | 'failed';
   `,
   styleUrls: ['./benchmark-bottom-sheet.component.scss'],
   providers: [DatePipe],
+  host: { '[class.report-page]': '!isSheet' },
   standalone: false
 })
 export class BenchmarkBottomSheetComponent {
@@ -76,35 +108,45 @@ export class BenchmarkBottomSheetComponent {
   shareTimestamp = new Date();
   benchmarkReviewTags: string[] = [];
   canEditReviewTags = false;
+  private currentData: BenchmarkReportData | null = null;
+  @Output() rerunRequested = new EventEmitter<void>();
+
+  @Input() set reportData(value: BenchmarkReportData) { this.setData(value); }
+
+  get data(): BenchmarkReportData {
+    if (!this.currentData) throw new Error('Benchmark report data is required.');
+
+    return this.currentData;
+  }
+
+  get isSheet(): boolean { return !!this.bottomSheetRef; }
 
   private datePipe = inject(DatePipe);
   private dialog = inject(MatDialog);
+  private haptics = inject(AppHapticsService);
 
   constructor(
-    @Inject(MAT_BOTTOM_SHEET_DATA) public data: {
-      result: BenchmarkResult;
-      event?: EventInterface;
-      persistEvent?: AppEventInterface;
-      user?: User;
-      onEventTagsSaved?: (tags: string[]) => void;
-      reviewTagSuggestions?: string[];
-      unitSettings?: UserUnitSettingsInterface;
-      summariesSettings?: UserSummariesSettingsInterface;
-      brandText?: string | null;
-      allowRerun?: boolean;
-    },
-    private bottomSheetRef: MatBottomSheetRef<BenchmarkBottomSheetComponent>,
+    @Optional() @Inject(MAT_BOTTOM_SHEET_DATA) sheetData: BenchmarkReportData | null,
+    @Optional() private bottomSheetRef: MatBottomSheetRef<BenchmarkBottomSheetComponent> | null,
     private eventColorService: AppEventColorService,
     private shareService: AppShareService,
     private snackBar: MatSnackBar,
     private benchmarkReviewService: BenchmarkReviewService
   ) {
-    this.benchmarkReviewTags = this.benchmarkReviewService.getEventTags(this.data.persistEvent);
-    this.canEditReviewTags = !!this.data.user && !!this.data.persistEvent?.getID?.();
+    if (sheetData) this.setData(sheetData);
+  }
+
+  private setData(data: BenchmarkReportData): void {
+    this.currentData = data;
+    this.benchmarkReviewTags = this.benchmarkReviewService.getEventTags(data.persistEvent);
+    this.canEditReviewTags = !!data.user && !!data.persistEvent?.getID?.();
     this.calculateColors();
   }
 
   calculateColors() {
+    this.referenceColor = '';
+    this.testColor = '';
+
     if (!this.data.event || !this.data.result) return;
 
     const activities = this.data.event.getActivities();
@@ -120,14 +162,25 @@ export class BenchmarkBottomSheetComponent {
   }
 
   close() {
-    this.bottomSheetRef.dismiss();
+    this.bottomSheetRef?.dismiss();
+  }
+
+  openAnalysis(): void {
+    if (!this.data.allowAnalysis) return;
+    this.haptics.selection();
+    this.bottomSheetRef?.dismiss({ analysis: true });
   }
 
   rerun() {
-    if (this.data.allowRerun === false) {
+    if (this.data.allowRerun === false || this.data.working) {
       return;
     }
-    this.bottomSheetRef.dismiss({ rerun: true });
+
+    if (this.bottomSheetRef) {
+      this.bottomSheetRef.dismiss({ rerun: true });
+    } else {
+      this.rerunRequested.emit();
+    }
   }
 
   copyBenchmarkSummary(): void {

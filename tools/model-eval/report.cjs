@@ -3,18 +3,19 @@
 const { createHash, randomInt } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { cases, mcpCases, fixtureVersion, recovery } = require('./cases.cjs');
+const { benchmarkCases } = require('./benchmark.cjs');
 
-const fixtureDigest = createHash('sha256').update(JSON.stringify({ cases, mcpCases, recovery })).digest('hex');
+const fixtureDigest = createHash('sha256').update(JSON.stringify({ cases, mcpCases, benchmarkCases, recovery })).digest('hex');
 
 const evaluatorHash = createHash('sha256');
 
-for (const file of ['./cli.cjs', './evaluate.cjs', './mcp.cjs', './report.cjs']) {
+for (const file of ['./cli.cjs', './evaluate.cjs', './mcp.cjs', './benchmark.cjs', './report.cjs']) {
   evaluatorHash.update(file + '\0').update(readFileSync(require.resolve(file))).update('\0');
 }
 
 const evaluationDigest = evaluatorHash.digest('hex');
 
-const casesById = new Map([...cases, ...mcpCases].map(testCase => [testCase.id, testCase]));
+const casesById = new Map([...cases, ...mcpCases, ...benchmarkCases].map(testCase => [testCase.id, testCase]));
 
 function indexRows(report) {
   if (report?.fixtureVersion !== fixtureVersion || report.fixtureDigest !== fixtureDigest
@@ -54,6 +55,8 @@ function responseText(row) {
   if (!row.output) return 'No result.';
 
   if (row.surface === 'mcp') return row.output.answer;
+
+  if (row.surface === 'benchmark') return JSON.stringify(row.output, null, 2);
 
   if (row.surface === 'assistant') return [
     row.output.answer,

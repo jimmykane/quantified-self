@@ -1,15 +1,18 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import { Overlay } from '@angular/cdk/overlay';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
+import { benchmarkReportCommands } from '../helpers/benchmark-report-route.helper';
 import { ActivityInterface, User } from '@sports-alliance/sports-lib';
 import { AppEventInterface, BenchmarkOptions, BenchmarkResult, BenchmarkSourceChangedError, getBenchmarkPairKey } from '@shared/app-event.interface';
+import { isBenchmarkAnalysisEvent } from '@shared/event-classification';
 import { BENCHMARK_NO_OVERLAP_MESSAGE, BenchmarkNoOverlapError, BenchmarkNoSharedDataError, AppBenchmarkService } from './app.benchmark.service';
 import { AppEventService } from './app.event.service';
 import { LoggerService } from './logger.service';
 import { AppAnalyticsService } from './app.analytics.service';
-import { firstValueFrom, take } from 'rxjs';
+import { catchError, firstValueFrom, from, of, switchMap, take } from 'rxjs';
 import { AppUserUtilities } from '../utils/app.user.utilities';
 import { AppHapticsService } from './app.haptics.service';
 
@@ -19,7 +22,7 @@ class BenchmarkStreamsUnavailableError extends Error {
   }
 }
 
-interface BenchmarkFlowConfig {
+export interface BenchmarkFlowConfig {
   event: AppEventInterface;
   persistEvent?: AppEventInterface;
   user?: User;
@@ -34,6 +37,9 @@ interface BenchmarkFlowConfig {
   allowRerun?: boolean;
   /** Set only by a private comparison entry point with a known owner. */
   comparisonOwnerUid?: string;
+  analysisOwnerUid?: string;
+  replaceReportNavigation?: boolean;
+  isCurrent?: () => boolean;
 }
 
 export type BenchmarkGenerationFailureReason = 'no_overlap' | 'streams_unavailable' | 'no_shared_data' | 'unknown';
@@ -43,6 +49,8 @@ export type BenchmarkGenerationFailureReason = 'no_overlap' | 'streams_unavailab
 })
 export class AppBenchmarkFlowService {
   private readonly haptics = inject(AppHapticsService);
+  private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
   constructor(
     private bottomSheet: MatBottomSheet,
     private overlay: Overlay,
@@ -65,7 +73,14 @@ export class AppBenchmarkFlowService {
   }
 
   async openBenchmarkReport(config: BenchmarkFlowConfig): Promise<void> {
-    if (!config.result) return;
+    if (!config.result || config.isCurrent?.() === false) return;
+
+    if (this.canOpenOwnedReport(config)) {
+      await this.navigateToReport(config, false);
+
+      return;
+    }
+
     const [{ BenchmarkBottomSheetComponent }, activeEvent] = await Promise.all([
       import('../components/benchmark/benchmark-bottom-sheet.component'),
       this.resolveEventWithActivitiesOnly(config),
@@ -88,6 +103,7 @@ export class AppBenchmarkFlowService {
         summariesSettings: nextConfig.user?.settings?.summariesSettings,
         brandText: (nextConfig.user as any)?.brandText ?? null,
         allowRerun: nextConfig.allowRerun !== false,
+        allowAnalysis: this.canOpenAnalysis(nextConfig),
       },
       autoFocus: 'dialog',
       scrollStrategy: this.overlay.scrollStrategies.noop()
@@ -96,7 +112,14 @@ export class AppBenchmarkFlowService {
     if (config.comparisonOwnerUid && config.comparisonOwnerUid === config.user?.uid && !config.result.requiresRegeneration) {
       this.analyticsService.logOwnedResultView(config.comparisonOwnerUid, 'comparison_result_opened');
     }
-    sheetRef.afterDismissed().subscribe((res: { rerun?: boolean } | undefined) => {
+
+    sheetRef.afterDismissed().subscribe((res: { rerun?: boolean; analysis?: boolean } | undefined) => {
+      if (res?.analysis && this.canOpenAnalysis(nextConfig)) {
+        void this.openAnalysis(nextConfig);
+
+        return;
+      }
+
       if (res?.rerun && nextConfig.allowRerun !== false) {
         void this.openBenchmarkSelectionDialog(nextConfig).catch((error: unknown) => {
           this.logger.error('[AppBenchmarkFlowService] Failed to reopen benchmark selection', error);
@@ -120,7 +143,8 @@ export class AppBenchmarkFlowService {
       data: {
         activities: seededActivities,
         initialSelection,
-        isLoading: seededActivities.length === 0
+        isLoading: seededActivities.length === 0,
+        allowAnalysis: this.canOpenAnalysis(config)
       }
     });
 
@@ -130,7 +154,16 @@ export class AppBenchmarkFlowService {
     afterClosed$.subscribe(() => {
       closed = true;
     });
-    const dialogClosed = firstValueFrom(afterClosed$).then(async (result: { activities: ActivityInterface[]; options: BenchmarkOptions } | undefined) => {
+
+    const dialogClosed = firstValueFrom(afterClosed$).then(async (result: { activities?: ActivityInterface[]; options: BenchmarkOptions; analysis?: boolean } | undefined) => {
+      if (config.isCurrent?.() === false) return;
+
+      if (result?.analysis && this.canOpenAnalysis(config)) {
+        await this.openAnalysis({ ...config, event: resolvedEvent });
+
+        return;
+      }
+
       if (result && result.activities?.length === 2) {
         await this.generateAndOpenReport({
           ...config,
@@ -164,6 +197,42 @@ export class AppBenchmarkFlowService {
     }
 
     await dialogClosed;
+  }
+
+  private canOpenOwnedReport(config: BenchmarkFlowConfig): boolean {
+    return config.allowRerun !== false && !!config.user?.uid && !!config.event.getID?.()
+      && (config.analysisOwnerUid === config.user.uid || config.comparisonOwnerUid === config.user.uid);
+  }
+
+  private canOpenAnalysis(config: BenchmarkFlowConfig): boolean {
+    return this.canOpenOwnedReport(config) && isBenchmarkAnalysisEvent(config.event);
+  }
+
+  private async navigateToReport(config: BenchmarkFlowConfig, analysis: boolean): Promise<void> {
+    const ownerID = config.user?.uid;
+    const eventID = config.event.getID?.();
+
+    if (!ownerID || !eventID || config.isCurrent?.() === false) return;
+    await this.router.navigate(benchmarkReportCommands(ownerID, eventID, analysis), {
+      replaceUrl: config.replaceReportNavigation === true,
+      queryParams: !analysis && config.result ? { reference: config.result.referenceId, test: config.result.testId } : undefined,
+      info: { benchmarkReviewTagSuggestions: config.reviewTagSuggestions, measureOwnedComparison: config.comparisonOwnerUid === ownerID },
+    });
+  }
+
+  observeSavedAnalysis(uid: string, eventId: string) {
+    return from(import('./benchmark-analysis.service')).pipe(
+      switchMap(({ BenchmarkAnalysisService }) => this.injector.get(BenchmarkAnalysisService).observeSavedAnalysis(uid, eventId)),
+      catchError(() => of(false)),
+    );
+  }
+
+  async openAnalysis(config: BenchmarkFlowConfig, isCurrent: () => boolean = () => true): Promise<void> {
+    if (!this.canOpenAnalysis(config) || !isCurrent()) return;
+
+    try {
+      await this.navigateToReport(config, true);
+    } catch { this.snackBar.open('Could not open AI benchmark analysis.', 'Close'); }
   }
 
   async openBenchmarkEntry(config: BenchmarkFlowConfig): Promise<void> {
@@ -240,7 +309,9 @@ export class AppBenchmarkFlowService {
       Object.assign(generationConfig.event, resultPatch);
 
       this.analyticsService.logEvent('benchmark_generate_success');
+
       generationConfig.onResult?.(benchmarkResult);
+
       await this.openBenchmarkReport({ ...generationConfig, result: benchmarkResult });
       this.snackBar.open('Benchmark Generated & Saved!', undefined, { duration: 2000 });
       generationSucceeded = true;

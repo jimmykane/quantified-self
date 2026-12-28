@@ -12,6 +12,7 @@ import { BenchmarkBottomSheetComponent } from '../components/benchmark/benchmark
         SharedModule,
         MaterialModule,
     ],
+    exports: [BenchmarkBottomSheetComponent],
     declarations: [
         BenchmarkSelectionDialogComponent,
         BenchmarkReportComponent,
