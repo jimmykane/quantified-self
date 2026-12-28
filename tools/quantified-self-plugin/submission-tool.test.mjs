@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { BUNDLED_SKILL_NAMES, DEFAULT_REPO_ROOT } from './plugin-tool.mjs';
+import { assertReleaseVersionAdvanced, buildPublicSubmission } from './submission-tool.mjs';
+
+const PLUGIN_PATH = 'plugins/quantified-self';
+const ICON_SOURCE = 'src/assets/favicons/quantified-self-chatgpt-icon-256x256.png';
+
+async function makeSubmissionFixture(context) {
+  const root = await mkdtemp(join(tmpdir(), 'qs-public-submission-test-'));
+  context.after(() => rm(root, { recursive: true, force: true }));
+
+  const paths = [
+    `${PLUGIN_PATH}/plugin.template.json`,
+    `${PLUGIN_PATH}/submission.metadata.json`,
+    `${PLUGIN_PATH}/mcp.submission.json`,
+    `${PLUGIN_PATH}/skills`,
+    ICON_SOURCE,
+  ];
+
+  for (const path of paths) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await cp(join(DEFAULT_REPO_ROOT, path), join(root, path), { recursive: true });
+  }
+
+  return root;
+}
+
+async function editJson(path, update) {
+  const data = JSON.parse(await readFile(path, 'utf8'));
+  update(data);
+  await writeFile(path, JSON.stringify(data));
+}
+
+function readZipFile(archivePath, name) {
+  return execFileSync('unzip', ['-p', archivePath, name]);
+}
+
+function readZipJson(archivePath, name) {
+  return JSON.parse(readZipFile(archivePath, name));
+}
+
+test('creates a deterministic public ZIP from the shared source without private local bindings', async context => {
+  const repoRoot = await makeSubmissionFixture(context);
+  const pluginRoot = join(repoRoot, PLUGIN_PATH);
+  const privateFiles = ['.app.json', '.codex-plugin/plugin.json', 'assets/quantified-self.png', '.env'];
+
+  for (const path of privateFiles) {
+    await mkdir(dirname(join(pluginRoot, path)), { recursive: true });
+    await writeFile(join(pluginRoot, path), 'private-test-canary');
+  }
+
+  const first = await buildPublicSubmission({ repoRoot });
+  const firstBytes = await readFile(first.archivePath);
+  const source = JSON.parse(await readFile(join(pluginRoot, 'plugin.template.json'), 'utf8'));
+  const review = JSON.parse(await readFile(join(pluginRoot, 'submission.metadata.json'), 'utf8'));
+  const archived = readZipJson(first.archivePath, 'plugin.json');
+  assert.equal(archived.version, source.version);
+  assert.equal(first.version, source.version);
+  assert.equal(archived.name, source.name);
+  assert.equal(archived.apps, undefined);
+  assert.equal(archived.interface, undefined);
+  assert.equal(archived.extensions['com.openai'].apps, undefined);
+  const { developerName: localDeveloperName, ...listing } = source.interface;
+  assert.ok(localDeveloperName);
+  assert.deepEqual(archived.extensions['com.openai'].interface, listing);
+  assert.deepEqual(archived.extensions['com.openai'].review, review.review);
+  assert.deepEqual(archived.extensions['com.openai'].publication, review.publication);
+  assert.deepEqual(readZipJson(first.archivePath, 'mcp.json'), JSON.parse(await readFile(join(pluginRoot, 'mcp.submission.json'), 'utf8')));
+  assert.deepEqual(readZipFile(first.archivePath, 'assets/quantified-self.png'), await readFile(join(repoRoot, ICON_SOURCE)));
+
+  const expected = ['plugin.json', 'mcp.json', 'assets/quantified-self.png'];
+
+  for (const skillName of BUNDLED_SKILL_NAMES) {
+    for (const path of ['SKILL.md', 'agents/openai.yaml']) {
+      const skillPath = `skills/${skillName}/${path}`;
+      expected.push(skillPath);
+      assert.deepEqual(readZipFile(first.archivePath, skillPath), await readFile(join(pluginRoot, skillPath)));
+    }
+  }
+
+  const inventory = execFileSync('unzip', ['-Z1', first.archivePath], { encoding: 'utf8' }).trim().split('\n');
+  assert.deepEqual(inventory.sort(), expected.sort());
+  assert.equal(first.fileCount, expected.length);
+
+  for (const path of privateFiles) {
+    assert.equal(await readFile(join(pluginRoot, path), 'utf8'), 'private-test-canary');
+  }
+
+  const second = await buildPublicSubmission({ repoRoot });
+  assert.equal(second.archivePath, first.archivePath);
+  assert.deepEqual(await readFile(second.archivePath), firstBytes);
+});
+
+test('includes a supplied demo URL only in the explicitly built archive', async context => {
+  const repoRoot = await makeSubmissionFixture(context);
+  const demoRecordingUrl = 'https://example.com/synthetic-demo';
+  const metadataPath = join(repoRoot, PLUGIN_PATH, 'submission.metadata.json');
+  const metadata = await readFile(metadataPath);
+  const result = await buildPublicSubmission({ repoRoot, demoRecordingUrl });
+  assert.equal(readZipJson(result.archivePath, 'plugin.json').extensions['com.openai'].review.demo_recording_url, demoRecordingUrl);
+  assert.deepEqual(await readFile(metadataPath), metadata);
+  await assert.rejects(buildPublicSubmission({ repoRoot, demoRecordingUrl: 'http://example.com/demo' }), /HTTPS URL/);
+});
+
+test('rejects invalid public versions and listing metadata before writing a ZIP', async context => {
+  const repoRoot = await makeSubmissionFixture(context);
+  const template = join(repoRoot, PLUGIN_PATH, 'plugin.template.json');
+  const original = await readFile(template);
+  await editJson(template, data => { data.version += '+codex.local-test'; });
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /stable semantic version/);
+  await writeFile(template, original);
+  await editJson(template, data => { data.interface.shortDescription = 'x'.repeat(31); });
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /Subtitle/);
+  await assert.rejects(readdir(join(repoRoot, 'tmp/plugin-submission')), { code: 'ENOENT' });
+});
+
+test('rejects incomplete review cases and unexpected credential-bearing fields', async context => {
+  const repoRoot = await makeSubmissionFixture(context);
+  const metadata = join(repoRoot, PLUGIN_PATH, 'submission.metadata.json');
+  const original = await readFile(metadata);
+  await editJson(metadata, data => { data.review.test_cases.positive = []; });
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /At least 5 positive cases/);
+  await writeFile(metadata, original);
+  await editJson(metadata, data => { data.review.credentials = 'test-secret'; });
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /unexpected fields/);
+  await writeFile(metadata, original);
+  const mcp = join(repoRoot, PLUGIN_PATH, 'mcp.submission.json');
+  await editJson(mcp, data => { data.mcpServers['quantified-self'].extensions['com.openai'].auth.client.secret = 'test-secret'; });
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /Expected values to be strictly deep-equal/);
+  await assert.rejects(readdir(join(repoRoot, 'tmp/plugin-submission')), { code: 'ENOENT' });
+});
+
+test('rejects unexpected skill files and invalid icons', async context => {
+  const repoRoot = await makeSubmissionFixture(context);
+  const unexpected = join(repoRoot, PLUGIN_PATH, 'skills', BUNDLED_SKILL_NAMES[0], '.env');
+  await writeFile(unexpected, 'test-secret');
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /Unexpected content/);
+  await rm(unexpected);
+  await writeFile(join(repoRoot, ICON_SOURCE), 'not a PNG');
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /icon/);
+});
+
+test('requires a strictly increased public package version for a changed release', () => {
+  assert.doesNotThrow(() => assertReleaseVersionAdvanced('0.2.0', '0.3.1'));
+  assert.doesNotThrow(() => assertReleaseVersionAdvanced('0.9.9', '0.10.0'));
+  assert.throws(() => assertReleaseVersionAdvanced('0.3.1', '0.3.1'), /Increase the plugin template version/);
+  assert.throws(() => assertReleaseVersionAdvanced('1.0.0', '0.10.0'), /Increase the plugin template version/);
+});

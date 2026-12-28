@@ -1,6 +1,6 @@
 {
   "name": "quantified-self",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "description": "Analyze authorized Quantified Self data with focused Health, activity, measurement, training, sleep, and route workflows.",
   "author": {
     "name": "Dimitrios Kanellopoulos",
@@ -22,7 +22,7 @@
   "interface": {
     "displayName": "Quantified Self",
     "shortDescription": "Fitness and health analytics",
-    "longDescription": "Connect your authorized Quantified Self data for focused analysis across Health, training, sleep, measurements, activities, charts, and routes, with separately granted event-tag, Timeline-note, and Training changes.",
+    "longDescription": "Explore your authorized Quantified Self activity, training, sleep, health, measurement and saved-route data. Ask for summaries, trends, workout charts and training context. Separately granted tools support manual Health entries, Timeline notes, focused activity edits and training workflows with explicit approval. Precise locations require separate permission. Information is for fitness and wellness; the plugin cannot provide a diagnosis or treatment.",
     "developerName": "Quantified Self",
     "category": "Data & Analytics",
     "capabilities": [
@@ -34,9 +34,9 @@
     "privacyPolicyURL": "https://quantified-self.io/privacy",
     "termsOfServiceURL": "https://quantified-self.io/terms",
     "defaultPrompt": [
-      "Give me my daily report with sleep HRV and sleep heart rate for Europe/Helsinki.",
-      "Show my body-weight trend and explain the change without making medical claims.",
-      "Plot pace and heart rate for my latest run and summarize the key sections."
+      "Give me my daily fitness report with sleep, recovery, and training load.",
+      "How has my weight changed over the past month?",
+      "Plot the pace and heart rate from my latest run and tell me how it went."
     ],
     "brandColor": "#2196F3",
     "composerIcon": "./assets/quantified-self.png",

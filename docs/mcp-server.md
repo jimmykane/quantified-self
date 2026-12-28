@@ -1112,12 +1112,37 @@ cannot use the legacy approval path that omits the selection. The consent screen
 grants, including location and write permissions, before approving. Refreshing existing credentials cannot widen
 grants. Keep the two scope lists aligned with `MCP_OAUTH_SCOPES`; the OAuth service tests check the full set, the
 pending approval boundary, client authentication, and issuance of only the explicitly selected scopes.
-Use the public manifest, skills, icon and review metadata for the submission ZIP and omit the generated account-bound
-`.app.json`. If the public configuration changes, upload the revised ZIP to the existing draft and reconnect for tool
-discovery. Deploy `decideMcpAuthorization` first and verify its readiness, then deploy `mcpApi` under the separately
-approved Functions release. This order ensures that fallback requests require an explicit selection as soon as the
-HTTP endpoint starts accepting them. Both deployments must complete before reconnecting. Registered tool schemas, scope names and the repository-local plugin
-build remain unchanged.
+The public ZIP is built from the same manifest template, seven skills and source icon as the local package. The
+separate [`submission.metadata.json`](../plugins/quantified-self/submission.metadata.json) owns the review cases,
+commerce declaration, release notes and country targeting. The build uses the portable `plugin.json` and `mcp.json`
+layout, with the verified publisher identity selected in OpenAI Platform. Account bindings and reviewer login details
+stay outside the public package. Deploy `decideMcpAuthorization` first and verify its readiness, then deploy `mcpApi`
+under the separately approved Functions release when both change. Complete both deployments before reconnecting.
+
+### Public submission releases
+
+Run `npm run plugin:submission` to build and validate `tmp/plugin-submission/quantified-self-<version>-submission.zip`.
+The command uses the isolated pinned plugin tooling and the `zip` and `unzip` command-line utilities. It validates
+source skills, portable listing and review metadata, the hosted MCP configuration, the icon, and the final ZIP's
+inventory and content. It does not configure or install a local ChatGPT account. The same source produces the same
+archive on repeated builds. The demo recording URL and reviewer login details are managed in the private review
+fields in OpenAI Platform. An existing saved demo URL is preserved when the scalar field is omitted. For a local
+archive that needs to supply a new recording URL, provide `QS_PLUGIN_DEMO_RECORDING_URL` through the local environment.
+Review the recording and verify access before using it. Keep reviewer credentials in the secure portal fields.
+
+The [Public plugin submission ZIP workflow](../.github/workflows/publicPluginSubmission.yml) builds and tests candidate
+archives on plugin-related PRs to `develop` or `main` and after corresponding pushes to `main`. You can also run it
+manually from GitHub Actions. Download the ZIP from the successful run's artifact. The plugin version comes from
+`plugin.template.json` independently of the web app version. Update its semantic version and the release notes when
+changing public package content. The workflow checks that the version increases against the previous `main` package
+on release PRs and pushes. The workflow does not contact the OpenAI portal or deploy any Functions or Hosting.
+
+For metadata, icon or skill updates, use the existing plugin listing in OpenAI Platform to upload the new ZIP,
+verify the preserved reviewer access, demo, connection and review information, and submit for review. Wait for
+approval before publishing. Only one review can be active per plugin. Hosted tool changes at the same endpoint and
+authentication configuration use OpenAI's automatic scan after publication, or a separately requested rescan. A
+server URL or authentication change requires a staged MCP update. The artifact is package-validated; live scans and
+review attestations remain the publisher's responsibility. See the [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission).
 
 The bundled skills divide ownership deliberately:
 
@@ -1183,6 +1208,7 @@ marketplace name or repository-root collision and fails instead of rewriting ano
 | `npm run plugin:tools` | Installs the isolated pinned CLI package |
 | `npm run plugin:build` | Generates the account-bound local bundle with one fresh `+codex.local-<UTC timestamp>` suffix |
 | `npm run plugin:validate` | Installs the pinned CLI, then rebuilds, discovers, installs, and inspects the plugin using a temporary `CODEX_HOME` |
+| `npm run plugin:submission` | Validates and packages the portable public ZIP using the committed plugin version |
 | `npm run plugin:sync` | Installs the pinned CLI, then explicitly rebuilds, validates, and reinstalls the configured local plugin |
 
 Ordinary Angular and Functions builds do not run any of these commands and never change a developer's installed
@@ -1196,8 +1222,8 @@ marketplace discovery/install check. It never reads or writes a contributor's Co
 | --- | --- |
 | Server implementation or bug fix that preserves public tools, schemas, scopes, and instructions | Deploy through the separately approved release workflow; no local plugin rebuild |
 | Tool name, description, input/output schema, scope, or server instruction | Run MCP contract tests, deploy separately, rescan the registered ChatGPT developer app, and test in a new conversation |
-| Plugin-only metadata, starter prompt, marketplace entry, or bundled skill | Review affected focused and cross-domain skills, update registry/fixtures when membership changes, run the official skill validators, plugin unit suite, and `plugin:validate`, then run `plugin:sync` locally |
-| Shared MCP/plugin icon or branding | Run the focused MCP/frontend and plugin tests, validate and sync the local plugin, and update the registered ChatGPT developer app's uploaded icon separately; local tooling cannot change that registration |
+| Plugin-only metadata, starter prompt, marketplace entry, or bundled skill | Review affected focused and cross-domain skills, update registry/fixtures when membership changes, run the official skill validators, plugin unit suite, and `plugin:validate`. For public package changes, bump its version, build `plugin:submission`, and upload and review the new version separately. Refresh the local installation with `plugin:sync` when requested. |
+| Shared MCP/plugin icon or branding | Run the focused MCP/frontend and plugin tests, validate the local plugin and new public ZIP, then update the existing listing through review. Sync the local plugin and update the developer app icon separately when requested. |
 | Replacement registered ChatGPT technical app ID | Set the new ID in `QS_CHATGPT_APP_ID`, rerun `plugin:configure`, then run `plugin:sync`; never hand-edit or commit `.app.json` |
 | External Codex CLI dependency | Review the isolated dependency-update PR and pass the full plugin validation workflow |
 

@@ -1,0 +1,58 @@
+name: Public plugin submission ZIP
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'plugins/quantified-self/**'
+      - 'src/assets/favicons/quantified-self-chatgpt-icon-256x256.png'
+      - 'tools/quantified-self-plugin/**'
+      - '.github/workflows/publicPluginSubmission.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'plugins/quantified-self/**'
+      - 'src/assets/favicons/quantified-self-chatgpt-icon-256x256.png'
+      - 'tools/quantified-self-plugin/**'
+      - '.github/workflows/publicPluginSubmission.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      QS_PLUGIN_RELEASE_BASE: ${{ github.event_name == 'push' && github.event.before || github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Fetch exact release base if needed
+        if: env.QS_PLUGIN_RELEASE_BASE != ''
+        run: |
+          git cat-file -e "$QS_PLUGIN_RELEASE_BASE^{commit}" 2>/dev/null || \
+            git fetch --depth=1 origin "$QS_PLUGIN_RELEASE_BASE"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Test plugin packaging and build the submission ZIP
+        run: |
+          npm run plugin:submission
+          npm --prefix tools/quantified-self-plugin test
+          git diff --exit-code
+
+      - name: Upload validated submission ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantified-self-plugin-${{ github.sha }}
+          path: tmp/plugin-submission/*-submission.zip
+          if-no-files-found: error

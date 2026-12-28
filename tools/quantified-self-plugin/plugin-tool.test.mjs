@@ -1157,6 +1157,7 @@ test('every CLI-dependent root command bootstraps the pinned plugin tooling', as
   );
   for (const command of [
     'plugin:build',
+    'plugin:submission',
     'plugin:validate',
     'plugin:setup',
     'plugin:sync',
