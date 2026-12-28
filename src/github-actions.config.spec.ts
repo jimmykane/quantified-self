@@ -29,10 +29,12 @@ describe('GitHub Actions configuration', () => {
     expect(betaWorkflow.jobs.deploy.needs).toBe('run-tests');
   });
 
-  it('allows fork pull requests while internal pull requests reuse their push tests', () => {
-    expect(testingWorkflow.on.pull_request?.types).toEqual(['opened', 'synchronize', 'reopened']);
-    expect(testingWorkflow.jobs['run-tests'].if).toBe(
-      "${{ github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}",
-    );
+  it('routes PRs through classification and preserves the full test workflow', () => {
+    expect(testingWorkflow.on.pull_request?.types).toEqual(['opened', 'synchronize', 'reopened', 'edited']);
+    expect(testingWorkflow.jobs['classify'].uses).toBe('./.github/workflows/_classify-version-change.yml');
+    expect(testingWorkflow.jobs['run-tests'].needs).toBe('classify');
+    expect(testingWorkflow.jobs['run-tests'].uses).toBe('./.github/workflows/_run-tests.yml');
+    expect(testingWorkflow.jobs['validate-version'].needs).toBe('classify');
+    expect(testingWorkflow.jobs['validate-version'].uses).toBe('./.github/workflows/_validate-version-only.yml');
   });
 });

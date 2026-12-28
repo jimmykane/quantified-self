@@ -1,7 +1,7 @@
 # CI test coverage
 
-`.github/workflows/_run-tests.yml` is the shared test gate for branch pushes, fork pull requests, beta/main builds and
-approved manual deployment workflows. Independent jobs run the same mandatory checks on separate Ubuntu runners:
+`.github/workflows/_run-tests.yml` is the shared full test gate for branch pushes, pull requests with code changes,
+beta/main builds and approved manual deployment workflows. Independent jobs run the same mandatory checks on separate Ubuntu runners:
 
 | Job | Required checks |
 | --- | --- |
@@ -245,18 +245,35 @@ Without `QS_FRONTEND_SHARD_PLAN`, focused and unsharded local invocations keep V
 
 ## Trigger policy without duplicate test runs
 
-- Internal feature-branch pushes run Testing; opening/updating an internal PR does not repeat the suites.
-- `develop` pushes run the beta workflow, and `main` pushes run the main workflow, each with the same test gate.
+- Ordinary internal feature-branch pushes run Testing; opening or updating their PR does not repeat the suites.
+- When the pushed head differs from a parent only by a matching root package version increase, Testing defers to the
+  PR event. That event compares the complete PR diff and merge result against their respective bases. A bump after
+  earlier code changes still runs all tests in the PR. This works even when the branch is pushed before its PR opens.
+- `develop` pushes run the beta workflow, and `main` pushes run the main workflow, each with the full test gate.
 - Fork PRs run Testing on `opened`, `synchronize` and `reopened`. Fork pushes cannot trigger this repository's push
   workflow. First-time contributors may still need GitHub's normal maintainer approval before their tests run.
+  PR base edits also re-evaluate the comparison; metadata-only edits do not start another suite.
 
-`testing.yaml` uses `pull_request`, never `pull_request_target`, with only read permissions and no inherited secrets,
-deployment environment or deploy job. Fork runs use the default PR merge SHA; the MCP comparison uses the PR base SHA.
-The caller's job condition runs suites only for pushes or PRs whose head repository differs from this repository.
-Skipped internal PR callers use the distinct name `Internal PR - covered by push`, so a skipped duplicate cannot
-publish the protected push check's name. They may appear as a skipped entry, but perform no test/dependency setup.
+`testing.yaml` uses `pull_request`, never `pull_request_target`, with read permissions and no inherited secrets,
+deployment environment or deploy job. PR test runs use the default PR merge SHA; the MCP comparison uses the PR base SHA.
 
-For PRs to `develop` that touch web build inputs, the separate Hosting build check compiles beta and production
+### Version-only PRs
+
+The shared [version classifier](../tools/version-only-ci.mjs) reads exact Git revisions without installing dependencies.
+It accepts only modifications of the two regular root manifest files, with an increasing stable `major.minor.patch`
+version in `package.json`, `package-lock.json` and the lockfile's root package entry. It reconstructs the exact expected
+JSON edits and compares both files byte-for-byte, rejecting dependency changes, other metadata changes, invalid or
+mismatched versions, and formatting changes. The PR must satisfy the comparison against both its merge base and
+its actual merge result. Missing or ambiguous history cannot qualify for the fast path.
+
+The full test gate and the separate version validator publish the same required `run-tests / run_tests` context on their
+selected routes. Skipped callers have distinct names. The version validator repeats the comparison and retains the
+credential scan. The shared full gate and its deployment callers are unchanged. Hosting build checks, Android demo
+APK/smoke tests and CodeQL PR scans also skip verified version-only PRs. CodeQL continues protected-branch and scheduled
+scans. A feature-branch CodeQL push that defers a potential bump is covered by the PR scan if its complete diff includes
+other changes. Classification failures fall back to the full workload.
+
+For PRs to `develop` that touch web build inputs beyond a verified version bump, the separate Hosting build check compiles beta and production
 from the PR merge commit. It uses synthetic pricing and release snapshots, the same bundle budgets and output
 checks as the deploy workflows, and read-only repository permissions. The deploy entry points generate live
 public snapshots using their protected credentials before invoking those same build steps.

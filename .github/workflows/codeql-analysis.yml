@@ -16,7 +16,15 @@ on:
     - cron: '0 23 * * 6'
 
 jobs:
+  classify:
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')) }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_classify-version-change.yml
+
   scan_route:
+    needs: classify
+    if: ${{ always() }}
     name: Select scan route
     runs-on: ubuntu-latest
     permissions: {}
@@ -30,13 +38,26 @@ jobs:
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           REPOSITORY: ${{ github.repository }}
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          CLASSIFICATION_RESULT: ${{ needs.classify.result }}
+          VERSION_ONLY: ${{ needs.classify.outputs.version_only }}
+          VERSION_CANDIDATE: ${{ needs.classify.outputs.candidate }}
         run: |
           scan=true
-          if [[ "$EVENT_NAME" == 'pull_request' && "$HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
-            # Case-sensitive matching, just like the push branch filters.
-            case "$HEAD_BRANCH" in
-              main|develop|feature/*) scan=false ;;
-            esac
+          if [[ "$CLASSIFICATION_RESULT" == 'success' ]]; then
+            if [[ "$EVENT_NAME" == 'push' && "$VERSION_CANDIDATE" == 'true' ]]; then
+              scan=false
+            elif [[ "$EVENT_NAME" == 'pull_request' ]]; then
+              if [[ "$VERSION_ONLY" == 'true' ]]; then
+                scan=false
+              elif [[ "$HEAD_REPOSITORY" == "$REPOSITORY" ]]; then
+                # Protected branches always scan on push; feature branches may
+                # have deferred a potential version bump to this PR.
+                case "$HEAD_BRANCH" in
+                  main|develop) scan=false ;;
+                  feature/*) [[ "$VERSION_CANDIDATE" == 'true' ]] || scan=false ;;
+                esac
+              fi
+            fi
           fi
           echo "scan=$scan" >> "$GITHUB_OUTPUT"
 
