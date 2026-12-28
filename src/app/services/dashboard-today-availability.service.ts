@@ -57,7 +57,7 @@ export class DashboardTodayAvailabilityService {
         },
       }));
       const window = buildDashboardReadinessSleepQueryWindow();
-      subscriptions.add(defer(() => this.sleep.watchForDashboard(uid, window.startMs, window.endMs)).subscribe({
+      subscriptions.add(defer(() => this.sleep.watchForDashboard(uid, window.startMs, window.endMs, { heartRateScope: 'readiness' })).subscribe({
         next: nights => { if (this.ownerUid() === uid) { this.nights.set(nights); this.sleepStatus.set('ready'); } },
         error: () => { if (this.ownerUid() === uid) { this.nights.set([]); this.sleepStatus.set('error'); } },
       }));

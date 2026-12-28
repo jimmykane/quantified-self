@@ -171,7 +171,6 @@ function assistantAccessGeneration(data: admin.firestore.DocumentData, conversat
     data.timelineNotesEnabled === true,
     data.timelineNoteChangesEnabled === true,
     data.measurementChangesEnabled === true,
-    data.reflectionChangesEnabled === true,
     data.trainingThresholdsEnabled === true,
   ]);
 }
@@ -192,7 +191,6 @@ function assertAssistantConversationData(
     : 0;
   const requiresTags = requiredScopes.includes(EVENTS_WRITE_SCOPE);
   const requiresNotes = requiredScopes.includes(TIMELINE_NOTES_WRITE_SCOPE);
-  const requiresReflections = requiredScopes.includes('workout-reflections:read');
   const requiresMeasurements = requiredScopes.includes('measurements:write');
   const requiresThresholds = requiredScopes.includes('training-thresholds:read');
   if (!conversationId || conversationId.length > 120
@@ -200,7 +198,6 @@ function assertAssistantConversationData(
     || !data || data.conversationId !== conversationId || expiresAtMs <= nowMs
     || (requiresTags && data.activityTagChangesEnabled !== true)
     || (requiresNotes && (data.timelineNotesEnabled !== true || data.timelineNoteChangesEnabled !== true))
-    || (requiresReflections && data.reflectionChangesEnabled !== true)
     || (requiresMeasurements && data.measurementChangesEnabled !== true)
     || (requiresThresholds && data.trainingThresholdsEnabled !== true)
     || (input.assistantProposalRef !== undefined
@@ -248,7 +245,7 @@ export async function readConnectionAuthorityInTransaction(
     const [conversation] = await transaction.getAll(
       deps.db.collection('users').doc(input.uid).collection('assistantConversations').doc('active'),
       { fieldMask: ['conversationId', 'expireAt', 'activityTagChangesEnabled', 'timelineNotesEnabled',
-        'timelineNoteChangesEnabled', 'measurementChangesEnabled', 'reflectionChangesEnabled', 'trainingThresholdsEnabled', 'pendingContentProposal'] },
+        'timelineNoteChangesEnabled', 'measurementChangesEnabled', 'trainingThresholdsEnabled', 'pendingContentProposal'] },
     );
     return assertAssistantConversationData(input, conversation.exists ? conversation.data() : undefined,
       requiredScopes, deps.now(), expectedProposalKind);
@@ -281,7 +278,7 @@ export async function readAccessGeneration(
     const [conversation] = await deps.db.getAll(
       deps.db.collection('users').doc(input.uid).collection('assistantConversations').doc('active'),
       { fieldMask: ['conversationId', 'expireAt', 'activityTagChangesEnabled', 'timelineNotesEnabled',
-        'timelineNoteChangesEnabled', 'measurementChangesEnabled', 'reflectionChangesEnabled', 'trainingThresholdsEnabled', 'pendingContentProposal'] },
+        'timelineNoteChangesEnabled', 'measurementChangesEnabled', 'trainingThresholdsEnabled', 'pendingContentProposal'] },
     );
     return assertAssistantConversationData(input, conversation.exists ? conversation.data() : undefined,
       requiredScopes, deps.now());

@@ -38,8 +38,13 @@ vi.mock('app/firebase/auth', async original => ({ ...await original<typeof impor
 const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Dumbbell squat', sets: [
   { id: 'one', ending: { kind: 'repetitions' as const, repetitions: 8 }, externalLoadKg: 12.5, restAfterSeconds: 90 },
 ] }] };
+
+const quotaFixtureMonth = new Date();
+
 const quotaStatus: AssistantQuotaStatus = { role: 'pro', limit: 100, successfulRequestCount: 12,
-  activeRequestCount: 0, remainingCount: 88, periodStart: '2026-10-01T00:00:00Z', periodEnd: '2026-11-01T00:00:00Z',
+  activeRequestCount: 0, remainingCount: 88,
+  periodStart: new Date(Date.UTC(quotaFixtureMonth.getUTCFullYear(), quotaFixtureMonth.getUTCMonth(), 1)).toISOString(),
+  periodEnd: new Date(Date.UTC(quotaFixtureMonth.getUTCFullYear(), quotaFixtureMonth.getUTCMonth() + 1, 1)).toISOString(),
   periodKind: 'subscription', resetMode: 'date', isEligible: true, blockedReason: null };
 function response(requestId: string): GenerateDayWorkoutResponse {
   return { requestId, kind: 'workout', observedAt: '2026-10-28T12:00:00Z', rationale: 'Keep this controlled.',
@@ -878,7 +883,33 @@ describe('DayWorkoutDialogComponent', () => {
     expect(text()).toContain('87 of 100 remaining');
     expect(loadQuotaStatus).toHaveBeenCalledTimes(3); expect(mutate).not.toHaveBeenCalled();
   });
-  it('distinguishes exhausted allowance from an unavailable read and still lets a reviewed workout be saved', async () => {
+  it('keeps the displayed allowance during a delayed background quota refresh', async () => {
+    const fixture = await render();
+    const component = fixture.componentInstance;
+    let complete!: (status: AssistantQuotaStatus) => void;
+    loadQuotaStatus.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+    const text = () => fixture.nativeElement.querySelector('.allowance').textContent;
+
+    window.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+    expect(loadQuotaStatus).toHaveBeenCalledTimes(2);
+    expect(component.quotaLoading()).toBe(false);
+    expect(text()).toContain('88 of 100 remaining');
+    complete({ ...quotaStatus, remainingCount: 87 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(text()).toContain('87 of 100 remaining');
+  });
+  it('retries an unavailable initial allowance and displays the recovered exhausted balance without reopening', async () => {
+    loadQuotaStatus.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...quotaStatus, remainingCount: 0, blockedReason: 'limit_reached' });
+    const fixture = await render();
+    expect(loadQuotaStatus).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(fixture.componentInstance.quota()?.remainingCount).toBe(0));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.allowance').textContent).toContain('0 of 100 remaining');
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it('preserves exhausted allowance across unavailable reads and still lets a reviewed workout be saved', async () => {
     const fixture = await render();
     loadQuotaStatus.mockResolvedValueOnce({ ...quotaStatus, successfulRequestCount: 100, remainingCount: 0, blockedReason: 'limit_reached' });
     await fixture.componentInstance.generate(); await fixture.whenStable(); fixture.detectChanges();
@@ -886,11 +917,11 @@ describe('DayWorkoutDialogComponent', () => {
     const add = [...fixture.nativeElement.querySelectorAll('mat-dialog-actions button')]
       .find((button: HTMLButtonElement) => button.textContent?.trim() === 'Add workout') as HTMLButtonElement;
     expect(add.disabled).toBe(false);
-    loadQuotaStatus.mockResolvedValueOnce(null);
+    loadQuotaStatus.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     await fixture.componentInstance.generate(); await fixture.whenStable(); fixture.detectChanges();
     const text = fixture.nativeElement.querySelector('.allowance').textContent;
-    expect(text).toContain('Assistant allowance unavailable');
-    expect(text).not.toContain('88'); expect(text).not.toContain('0 of');
+    expect(text).toContain('0 of 100 remaining');
+    expect(loadQuotaStatus).toHaveBeenCalledTimes(4);
   });
   it('shows loading and rejects stale quota replies and replies for a previous account', async () => {
     let initial!: (value: AssistantQuotaStatus) => void;

@@ -1,6 +1,6 @@
 import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import { isAndroidBeta } from 'app/firebase/android-beta';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, Injector, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EventInterface } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -12,6 +12,7 @@ import { AppThemeService } from '../../services/app.theme.service';
 import { AppUserService } from '../../services/app.user.service';
 import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { environment } from '../../../environments/environment';
 import { AppThemePreference, SYSTEM_THEME_PREFERENCE } from '../../models/app-theme-preference.type';
 import { AppUserInterface } from '../../models/app-user.interface';
@@ -28,16 +29,25 @@ export class SideNavComponent {
   readonly showAdminLink = input(false);
 
   public events: EventInterface[] = [];
-  public appVersion = environment.appVersion;
+  public readonly appVersion = environment.appVersion;
   public readonly supportMailtoHref = `mailto:${environment.supportEmail}`;
 
   private themeService = inject(AppThemeService);
-  public appThemes = AppThemes;
-  public readonly systemThemePreference = SYSTEM_THEME_PREFERENCE;
+  public readonly themeOptions = [
+    { value: AppThemes.Normal, label: 'Light', icon: 'light_mode' },
+    { value: SYSTEM_THEME_PREFERENCE, label: 'System', icon: 'brightness_auto' },
+    { value: AppThemes.Dark, label: 'Dark', icon: 'dark_mode' },
+  ] as const;
   public themePreference = toSignal(this.themeService.getThemePreference(), { initialValue: SYSTEM_THEME_PREFERENCE });
   private analyticsService = inject(AppAnalyticsService);
   private hapticsService = inject(AppHapticsService);
+  private readonly injector = inject(Injector);
   public readonly hasTrainingPlanningNavigationAccess = computed(() => !!this.userService.user()?.uid);
+  public readonly supportLabel = computed(() => {
+    const count = this.whatsNewService.unreadCount();
+
+    return count ? `Help & support, ${count} unread release ${count === 1 ? 'note' : 'notes'}` : 'Help & support';
+  });
 
   constructor(
     public authService: AppAuthService,
@@ -107,6 +117,7 @@ export class SideNavComponent {
   }
 
   reportBug(): void {
+    this.hapticsService.selection();
     window.open('https://github.com/jimmykane/quantified-self/issues');
   }
 
@@ -123,18 +134,25 @@ export class SideNavComponent {
   }
 
   public async setTheme(theme: AppThemePreference, event?: MouseEvent) {
-    this.hapticsService.selection();
+    if (theme !== this.themePreference()) this.hapticsService.selection();
     await this.themeService.setPreferredTheme(theme, event);
   }
 
-  public closeSideNav(): void {
+  public selectionFeedback(): void {
     this.hapticsService.selection();
+  }
+
+  public openAccountSettings(alreadyActive: boolean): void {
+    if (alreadyActive) {
+      this.injector.get(ShellNavigationEffectsService).scrollToTop();
+    }
+
     this.sideNav.close();
   }
 
   public openCompareFilesFromNav(): void {
     this.analyticsService.logToolCompareEntry('side_nav', !!this.user);
-    this.closeSideNav();
+    this.sideNav.close();
   }
 
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityIdentityLike } from './activity-identity-matcher';
-import { isCrossProviderRunCopy, isGarminActivityCopy } from './provider-import-duplicate';
+import { isCrossProviderRunCopy, isExactRecordingCopy, isGarminActivityCopy } from './provider-import-duplicate';
 
 function pair(type = 'Treadmill', generic = 'Running', distance = 5000) {
   const startMs = 1_700_000_000_000;
@@ -12,6 +12,28 @@ function pair(type = 'Treadmill', generic = 'Running', distance = 5000) {
     getStat: key => ({ getValue: () => stats[key] }) };
   return { saved, incoming, startMs };
 }
+
+describe('exact recording copies', () => {
+  it.each(['Strength Training', 'Cycling'])('accepts explicit zero distance only for matching strength workouts (%s)', type => {
+    const { saved, incoming, startMs } = pair(type, type, 0);
+    incoming.endDate = new Date(startMs + 1_850_000);
+    expect(isExactRecordingCopy(saved, incoming)).toBe(type === 'Strength Training');
+  });
+
+  it.each(['missing distance', 'different duration', 'different end', 'different sport'])('rejects strength copies with %s', reason => {
+    const { saved, incoming, startMs } = pair('Strength Training', 'Strength Training', 0);
+    incoming.endDate = new Date(startMs + 1_850_000);
+
+    if (reason === 'missing distance') incoming.getStat = key => key === 'Duration' ? { getValue: () => 1800.4 } : null;
+
+    if (reason === 'different duration') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 1800.5 : 0 });
+
+    if (reason === 'different end') incoming.endDate = new Date(startMs + 1_850_001);
+
+    if (reason === 'different sport') incoming.type = 'Cycling';
+    expect(isExactRecordingCopy(saved, incoming)).toBe(false);
+  });
+});
 
 describe('cross-provider outdoor run recordings', () => {
   function runPair(type = 'Trail Running', generic = 'Running', duration = 1800.4, distance = 4950) {

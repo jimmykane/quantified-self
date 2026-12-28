@@ -11,7 +11,7 @@ import {
 } from './policies.content';
 
 export type HelpSectionId =
-  | 'post-workout-reflections'
+  | 'event-details'
   | 'getting-started'
   | 'supported-activities'
   | 'activity-calendar'
@@ -599,7 +599,7 @@ Review Privacy, Data Availability, and Terms & Subscription separately. Analytic
 
 **Analysis and Compare are free to start.** Starter includes manual uploads, analysis and comparisons. All provider connections require Pro. Connections shows the relevant Pro offer when you choose to connect a service. Trial offers appear only when eligible. Choosing an offer opens Membership to review billing terms before checkout.
 
-**Just comparing files?** Enter through [Compare](/tools/compare), or choose **Compare device recordings** during setup. You’ll review your account policies without the tour, watch setup, or pricing step. Choose **Open comparison tool** to open Compare. Your existing plan stays the same. Uploads and new comparisons use your activity allowance. Opening a Saved comparisons link takes you back to that list after setup. Add two or more recordings of the same workout; benchmark reports need recordings that overlap in time. Available measurements depend on your files. After you save a comparison, **Explore more of QS** opens Getting Started help.
+**Just comparing files?** Enter through [Compare](/tools/compare), or choose **Compare device recordings** during setup. You’ll review your account policies without the tour, watch setup, or pricing step. Choose **Open comparison tool** to open Compare. Your existing plan stays the same. Uploads and new comparisons use your activity allowance. Opening a Saved comparisons link takes you back to that list after setup. Add two or more recordings of the same workout; benchmark reports need recordings that overlap in time. Available measurements depend on your files.
 
 With **Analyze my training**, accept the required policies and select **Choose a plan**. You can **Upload a file for free**, choose **I’ll do this later** to open Dashboard, or use Pro for automatic imports. You may choose your service before or after reviewing Pro. Selecting Garmin, Suunto, COROS or Wahoo still leaves you in control of which account to authorize. If you already have paid access, you go straight to Dashboard.
 
@@ -607,9 +607,9 @@ Once Pro is confirmed, **Connections** opens with your chosen service or asks wh
 
 If you leave setup, sign in with the same account on any device. For seven days, an empty **Dashboard** can take you back to your plan, your chosen service or your import progress. **Dismiss** hides the reminder across devices. If a service sign-in expires, choose **Connect** again to start a new sign-in.
 
-While you wait, you can explore a sample workout or leave the page. **Latest activities** shows up to three recorded workouts, newest by workout start. Open one as soon as it appears. Older activities may arrive later. The sample is separate from your records.
+While you wait, explore a sample workout or leave the page. The sample is separate from your records. **Latest activities** shows up to three recorded workouts, newest by workout start. More may arrive in the background. Once a recording is available, **Training & recovery** opens Dashboard Today with your available training load, sleep and recovery insights.
 
-**Sync between services** takes Starter members to Pro plan selection after account setup. Choose **Choose a Pro plan** to review the available billing options, or **Use QS without sync** to open Dashboard for free. If you already have Pro access, **Continue to Connections** opens **Connections** with **Set up activity sync** expanded. After Pro is confirmed, connect your source and destination services, then explicitly enable a supported sync path. Choosing the sync goal does not connect a service or enable delivery. **Let me look around** opens Dashboard so you can add data later.
+**Sync between services** shows the compatibility checker before account setup and takes Starter members to Pro plan selection. Choose **Choose a Pro plan** or **Use QS without sync**. If you already have Pro access, **Continue to Connections** opens **Set up activity sync** expanded. Choosing the sync goal does not connect a service or enable delivery. Connect your source and destination, then choose a path in **Make your first transfer**. Preview a recent day, remove extra recordings and confirm one eligible FIT recording. Wait for **Delivered** and check the destination app. Enable automatic delivery separately. **Let me look around** opens Dashboard so you can add data later.
 
 The sync guides' **Start Setup** action opens Connections. If sign-in or onboarding is required, complete it to resume setup. Sync setup offers Pro plan selection if you do not already have Pro access; existing Pro members continue to Connections. Provider connections require Pro. Opening setup does not connect a provider or enable automatic sync; you choose those actions in Connections.
 
@@ -627,6 +627,8 @@ The sync guides' **Start Setup** action opens Connections. If sign-in or onboard
 
 ## Where things live
 
+- Open **Main navigation** to reach your daily workspaces in **Overview**, **Training & health**, and **Explore**. Choose **Compare & benchmark** in Overview when signed in, or directly from the guest navigation. Choose **Send activities** in Overview when signed in. Open **Help & support** for Help, Release Notes, contact and feedback options, policies, and the GitHub project. Find the installed app version at the bottom of **Help & support**.
+- Select your account row at the bottom of the drawer for **Account & settings**, **Connectivity**, **Subscription**, **Appearance** (Light, System or Dark), and **Sign out**. When signed out, **Appearance** has its own row.
 - **Dashboard** is your main activity overview.
 - On Android or a mobile browser, pull down from the top of your Dashboard and release to refresh it. You can also use **Dashboard options → Refresh Dashboard** without a gesture. This checks saved data for Today, your tiles, and the selected activity range without resetting your layout, filters, or table position. It does not start a provider import or rebuild metrics. If you’re offline or some data cannot be confirmed, previous results may stay visible; select **Retry** to check again.
 - **Resume on Android:** if Android closes the app in the background, opening it from the launcher within 30 minutes can return you to **Activities**, **Routes**, or the private detail you were viewing. Use **Back** from a restored detail to return to its originating list and position. Sign-out or switching accounts clears this saved place. If it can’t be reopened, the app opens Dashboard once you’re signed in. Tapping a link opens that link instead.
@@ -643,7 +645,7 @@ ${TRAINING_PLANNING_HELP_SNIPPETS.gettingStarted}
 - **Supported activity types** lists the activity types Quantified Self recognizes and explains why the details shown depend on data in each activity. Open the [Supported activity types guide](/help#supported-activities) or public [Supported activity types page](/features/supported-activities).
 - **Training** is your fixed workspace for baseline comparisons, current readiness signals, load trajectory, training mix, capacity evidence, durability, sleep, and power interpretation. Open the [Training analysis guide](/help#training-analysis) for the detailed product guide and its **Email Training Feedback** action, or read the public [Training Analysis overview](/features/training-analysis) for the search-facing summary.
 - **My Tracks** maps positional activities and supports date range, custom date, and activity type filters. Its **Sports** field uses the shared searchable checkbox picker, also available in dashboard chart and map editors and from the compact sport-filter button on dashboard tiles. Search preserves checked choices; **Clear selection** resets optional choices and **Done** closes the picker. Its activity filter lists only trackable types in the selected date range, while keeping an active no-match choice visible until you clear it. Detected trips list an inferred **Home** area first when available; use the sort button to choose newest-first or oldest-first, and the choice is saved.
-- **Services** is where you connect Garmin, Suunto, COROS, and Wahoo. Connection screens use a limited account summary once it is available; existing connections continue to work while those summaries are populated during rollout.
+- **Connectivity** is where you connect Garmin, Suunto, COROS, and Wahoo. Connection screens use a limited account summary once it is available; existing connections continue to work while those summaries are populated during rollout.
 - **Settings** is where you manage profile details, consent options, charts, maps, and units. In **Dashboard**, open **Exclude Ascent for Sport Types** or **Exclude Descent for Sport Types** to search sports and choose checkboxes with sport icons. The field shows a compact selection summary. **Required exclusion** sports remain checked when you clear choices or toggle a sport family. Changes are staged until you select **Save changes**.
 - **Subscription** is where you review your current plan.
 - **Release Notes** shows product updates and fixes.
@@ -694,11 +696,11 @@ HRV and Sleep each have their own date range and older/newer navigation. While a
 - Data indicators beside selected and available metrics distinguish available readings, missing readings, checks in progress, insufficient history and loading errors. **Data available** confirms that readings exist for the metric’s period. **Not calculated yet** means that no calculated value is available. Activity totals and steps cover today, weight uses the latest weigh-in, and sleep metrics use recent completed nights. Readiness waits for today’s sleep. You can select a metric without data; readings will appear when available.
 - Today can show **Load, Sleep, HRV, Overnight HR, Weight, TSS, Ascent, Activity duration, Distance, Activities and Steps**. Activity totals cover today in your browser’s time zone and all sports, independently of dashboard filters. Weight shows your latest actual weigh-in with its source and date, not a workout-profile weight. Steps shows one Health source for today. Weight and steps follow your saved Health source choice and never add providers together.
 - Enable **Today’s activities** under **Customize Today → Additional information** to show recorded activities below your metrics. It is off by default. Rows use the same sport icons, titles, tags and durations as Calendar; select a row to open the activity, or **Full day** to open today in Calendar. The list includes all sports recorded today in your local time, independently of dashboard date ranges and filters. Planned workouts remain in Calendar.
-- Hiding Sleep, HRV or Overnight HR does not remove its evidence from a visible Readiness assessment. New accounts start with Training state, Readiness and Load; existing cards keep their summaries and metrics. **Recovery left** is off by default; enable it in **Customize Today** to include it in your summary. Your saved choice is preserved. **Restore defaults** selects Training state, Readiness and Load. Use **Customize Today** to remove or restore any section.
-- New dashboards start with **Today**, then the full-width **Calendar** section and **Weekly Training Time** in **Activity Overview**. Weekly Training Time shows weekly columns grouped by sport over **90 days**. Before data arrives, empty states guide you to upload activities or connect a service. The optional Dashboard **Today** header greets the dashboard owner according to browser-local morning, afternoon, or evening time, using the first part of their display name when available and generic copy otherwise; the greeting stays hidden on shared dashboards. Today’s details start visible; select the greeting sentence to collapse or reopen them. New accounts show the same TSS-only **Training state** as Training, current **Readiness** and **Load**. Readiness waits for today’s sleep before showing a score. Add Sleep, HRV, Overnight HR and other metrics through **Customize Today**. Open **Training** or **Health** from the main navigation. Select its calendar icon to open a mini calendar for the current month, use its previous and next controls to browse months, then select an activity day for details. Use **Show Today summary** in **Dashboard options** to show or hide it independently from chart and map tiles.
+- Hiding Sleep, HRV or Overnight HR does not remove its evidence from a visible Readiness assessment. New accounts start with Training state, Readiness, Load and Sleep; existing cards keep their summaries and metrics. **Recovery left** is off by default; enable it in **Customize Today** to include it in your summary. Your saved choice is preserved. **Restore defaults** selects Training state, Readiness, Load and Sleep. Use **Customize Today** to remove or restore any section.
+- New dashboards start with **Today**, then the full-width **Calendar** section and **Weekly Training Time** in **Activity Overview**. Weekly Training Time shows weekly columns grouped by sport over **90 days**. Before data arrives, empty states guide you to upload activities or connect a service. The optional Dashboard **Today** header greets the dashboard owner according to browser-local morning, afternoon, or evening time, using the first part of their display name when available and generic copy otherwise; the greeting stays hidden on shared dashboards. Today’s details start visible; select the greeting sentence to collapse or reopen them. New accounts show the same TSS-only **Training state** as Training, current **Readiness**, **Load** and **Sleep**. Readiness waits for today’s sleep before showing a score. Add HRV, Overnight HR and other metrics through **Customize Today**. Open **Training** or **Health** from the main navigation. Select its calendar icon to open a mini calendar for the current month, use its previous and next controls to browse months, then select an activity day for details. Use **Show Today summary** in **Dashboard options** to show or hide it independently from chart and map tiles.
 - Today uses the same compact Readiness, sleep-score, evidence-coverage, and personal-baseline indicators as Training. Exact values and labels remain visible, so the indicators add scanability without turning Form, ramp, recovery time, or other unbounded metrics into arbitrary percentages.
 - Today shows **Loading readiness…** until the initial load and sleep checks finish. It then shows **Awaiting today’s sleep** until a completed main night ends on your current local date. While waiting, it withholds the readiness score and confidence; the separate **TSS only** Training state stays available. Eligible previous-night Sleep and Overnight HR readings remain visible as **Last available** with their date, and the seven-day HRV average keeps the date of its latest reading. **Overnight HR** shows the latest eligible night’s actual heart rate, labelled **avg** (average) or **min** (minimum when no average is available), alongside its existing percentage comparison. The reading stays visible when there is not enough history for a comparison; missing readings are never replaced with an older night’s value. Today updates at local midnight and when new sleep syncs. A failed sleep check shows **Readiness unavailable**, separately from missing sleep, and clears previously loaded readiness sleep evidence immediately. Stale, building, missing, or failed load and recovery snapshots display no current value. This Today display rule does not change the shared readiness formula, Training analysis, saved history, or Assistant/MCP calculations.
-- Today’s **Sleep** tile shows the same night’s score and duration in hours and minutes. Its date stays visible while you wait for today’s sleep to sync; missing duration is omitted.
+- Today’s **Sleep** tile shows the same night’s score and duration in hours and minutes. Native sleep readings can appear while Readiness is still loading related health evidence. When COROS provides a completed current night without a timezone, QS uses your current local timezone when it can resolve the recorded times consistently. Its date stays visible while you wait for today’s sleep to sync; missing duration is omitted.
 - **Training** remains the fixed analytical workspace. Dashboard tiles can reuse selected derived evidence without changing Training calculations or layout.
 - Existing curated and KPI tiles are preserved until you edit or remove them using their tile menu.
 - The **Today** header can show **Uploaded activities**, which counts current uploaded activity events.
@@ -738,7 +740,7 @@ HRV and Sleep each have their own date range and older/newer navigation. While a
 - Map tiles are unique per source: one activity map and one saved-routes map can exist at a time.
 - Map style and cluster-marker settings are edited in the inline chart editor.
 - Default tile sizes are chart-aware: Calendar starts full width; simple custom totals, KPIs, and the clustered heatmap start at 1 x 1, while Form/TSS, Power Curve, and the Routes map start wider.
-- **Dashboard options** includes **Reset to starter dashboard**, which asks for confirmation before it replaces the current dashboard tiles with Weekly Training Time and Activity Calendar and restores Today with Training state, Readiness and Load; **Add all presets**, which inserts every available preset including overlapping metrics; and **Remove all**, which hides the Today summary, clears every dashboard chart/map tile, and keeps chart suggestions dismissed. Resetting preserves your new-chart acknowledgements. Add all presets also restores the Today summary.
+- **Dashboard options** includes **Reset to starter dashboard**, which asks for confirmation before it replaces the current dashboard tiles with Weekly Training Time and Activity Calendar and restores Today with Training state, Readiness, Load and Sleep; **Add all presets**, which inserts every available preset including overlapping metrics; and **Remove all**, which hides the Today summary, clears every dashboard chart/map tile, and keeps chart suggestions dismissed. Resetting preserves your new-chart acknowledgements. Add all presets also restores the Today summary.
 
 ### Reorder dashboard tiles
 
@@ -890,7 +892,7 @@ HRV and Sleep each have their own date range and older/newer navigation. While a
 - Reimporting or regenerating a comparison keeps its title, tags and previous reports. Those reports show **Regeneration required** until you rerun them against the updated recordings. If the previous pair cannot be matched safely, choose the reference and test recordings again. Shared reports and copied summaries also identify retained reports as needing regeneration.
 - Choose **Show sample comparison** on the [File Comparison Tool](/tools/compare) to explore example recordings before signing in. The [Garmin and Suunto GPS comparison guide](/guides/compare-garmin-suunto-gps) explains how to check timestamps and find where two tracks diverge.
 - The [File Comparison Tool](/tools/compare) requires sign-in before file selection. New users select **Complete account setup** and accept the required policies before selecting files. A paid plan is not required; **Continue to Compare** finishes free account setup and returns to the tool. The tool then creates one saved benchmark event from multiple FIT, GPX, TCX, JSON, or SML files and opens event details with the benchmark report flow.
-- Saved file comparisons are listed from [Tools -> Compare](/tools/compare/saved) in a sortable, filterable, paginated table with device, activity type, and review tag filters, selected-row bulk delete, distance, ascent, descent, visible benchmark pairs, GNSS/heart-rate/altitude benchmark error metrics colored by low/moderate/high error, clickable draft metric cells that open the benchmark flow, quick description notes, and custom reviewer tags for labeling firmware, sensor, route, or publication workflow groups.
+- Saved file comparisons are listed from [Compare & benchmark → Saved comparisons](/tools/compare/saved) in a sortable, filterable, paginated table with device, activity type, and review tag filters, selected-row bulk delete, distance, ascent, descent, visible benchmark pairs, GNSS/heart-rate/altitude benchmark error metrics colored by low/moderate/high error, clickable draft metric cells that open the benchmark flow, quick description notes, and custom reviewer tags for labeling firmware, sensor, route, or publication workflow groups.
 - Benchmark reports show an **At a Glance** reviewer summary with the key pair, overall agreement, GNSS, heart-rate, altitude, quality, and saved tags. The report share menu can copy that summary for review notes.
 - Reviewers can assign account-level device color preferences from saved file comparisons; colors are keyed by the base device name rather than firmware/software version and carry through activity toggles, event tables, benchmark dialogs, charts, and maps.
 - Open **Device colors** or select a device's colored dot to choose named swatches or a custom color. **Standard** is selected by default and also offers dark gray and tan. **Use Okabe–Ito preset** assigns up to eight listed devices the published palette by color-blind researchers [Masataka Okabe and Kei Ito](https://jfly.uni-koeln.de/color/index.html#pallet), starting with vermillion (red-orange), blue, black, and reddish purple. Changes stay in the dialog until **Apply**; **Cancel** discards them and **Reset to Automatic** removes the selected device's saved preference.
@@ -1021,10 +1023,11 @@ retrying; repeating the upload cannot resolve an ambiguous leg association.
 
 ### Event chart defaults and controls
 
+- Use **Open map fullscreen** in the Map header to expand the map, including its Layers and Tracks controls. The map fills the app window on devices without browser fullscreen support. Use **Exit map fullscreen** or Escape to return to Event Details. In the Android app, device Back also closes the expanded map.
 - When the activity map has multiple GPS tracks, open **Tracks** beside **Layers** above the map to show or hide individual tracks. The button counts the tracks you can see. The choice applies to the open map, and at least one track stays visible.
 - When an activity has multiple recorded zone metrics, use **Metrics** in the **Intensity** chart to show or hide heart rate, power, speed or other available metrics. When only one metric has recorded zones, the chart shows it automatically. Your choices are remembered in this browser across activities. If the browser cannot save a choice, it still applies to the open view and a message explains that it was not saved. Metrics that are absent from an activity keep their saved visibility choice. Hiding a metric changes only the chart display, not its zones, activity statistics or benchmarks. If all available metrics are hidden, open **Metrics** to show one again.
 - **Intensity**, **Power Curve**, **Durability**, and **Cadence vs Power** share a chart selector above the regular activity charts on ordinary activities and sequential multisport events. Only available charts appear. **Hide** sits beside the chart tabs, or beside the chart title when only one chart is available; its tooltip says **Hide performance charts**. It collapses the plot and its tabs into one compact **Show performance charts** row; that row appears only while collapsed. Use it to restore the section. The selected chart is kept when you hide and show it. On phones, the compact chart picker beside **Hide** shows the full chart choices without squeezing the tabs. If only one chart is available, it opens directly without tabs. The map, regular activity charts, Dive Profile, and R–R & HRV keep their own visibility. Your choice is saved to your account and remembered across activities and devices. Charts start visible until you hide them. On an anonymous shared link, the choice applies only to the open view. If saving fails, the previous saved visibility returns and you can try again.
-- **Chart options** shows the current **Line continuity** and **X axis** choices; open either submenu to change it. Fill opacity and display toggles stay in the main menu. Long menus scroll within the screen so every option remains reachable.
+- **Chart options** (labeled **Options** on wider screens) shows the current **Line continuity** and **X axis** choices; open either submenu to change it. Fill opacity and display toggles stay in the main menu. Long menus scroll within the screen so every option remains reachable.
 - In Event details, if **Distance** is selected but any selected activity does not include distance data, the chart uses **Duration** instead.
 - In that case, the **Distance** x-axis option stays visible but is disabled until a compatible activity selection is active.
 - **Pool swimming** defaults to **Duration**, with **Time** also available. **Distance** is disabled even when distance is recorded. A saved Distance choice uses Duration for the swim without changing your preference for other sports. Open-water swimming can still use Distance when recorded.
@@ -1153,35 +1156,12 @@ retrying; repeating the upload cannot resolve an ambiguous leg association.
     ],
   },
   {
-    id: 'post-workout-reflections',
-    icon: 'rate_review',
-    title: 'Post-workout reflections',
-    summary: 'Keep optional private text context for a recording or one activity.',
-    content: `## Add or skip a reflection
-
-Open your saved recording and select **Edit details** in the summary actions. The same form contains **Name**, **Description**, **Feeling**, **RPE** and an optional **Private reflection**. For a workout with one activity, the private note applies to the entire workout. When the workout has multiple activities, choose **Whole recording** or one activity explicitly for the note. Benchmarks and other people’s recordings do not offer reflection editing. Changing the selection discards only unsaved reflection text; your other edits remain staged.
-
-There is one **RPE** input for the **whole recording**, including when your private note refers to one activity. It edits the existing workout RPE. There is no separate reflection rating. An absent RPE shows **Not recorded**; imported fractional values are preserved unless you change them.
-
-Use any of the three optional prompts and write up to **2000 characters**. Select **Save changes** once to save your edited event details and private note together. **Cancel** writes nothing. A conflict or failed save preserves your whole draft; event details and the note cannot be partially saved. Unchanged reflection text is not rewritten, and a reflection read failure still permits details-only edits. Voice entry is not included.
-
-An exact saved planned-workout link can add a comparison prompt; it does not prove completion or that today’s prescription matches the recorded session. Reflections never complete a planned workout, change a recipe, adapt your plan, alter load/readiness calculations, or diagnose an injury.
-
-## Privacy, editing and deletion
-
-Reflections are private even when the recording is public. They are separate from Timeline notes, Health entries, event descriptions and provider data. They are not included in activity exports or sent to connected fitness services. Edit the same selection to replace its text. A concurrent edit requires reloading; a failed save keeps your draft for retry.
-
-**Delete reflection** stages a permanent-delete review in the same form. **Keep reflection** cancels that deletion; **Cancel** discards the whole draft. **Save changes** confirms the deletion and any other staged event edits together. The private note cannot be restored. A content-free revision marker prevents stale edits restoring deleted text; deleting the recording or account removes that marker too. Reflections remain until you delete them, their recording or your account. Reparsing does not copy reflection context to newly identified activities.
-
-## Optional AI access
-
-An external MCP client needs **Private workout reflections** plus **Individual activity details** to read a selected reflection. **Change workout reflections** additionally permits focused save or permanent delete through the client’s approval controls. Requested permissions start checked; uncheck them before approving to withhold access. Existing connections must authorize again to add these grants. Keep automatic approval off when you require review before each write; disable reflection writes in unattended modes. Availability follows the separate server release and tool-catalog refresh.
-
-In the built-in Assistant, **Private workout reflections** in **Examples & data access** starts on for fresh and New chats. You can turn it off; existing off choices and older chats without the setting stay off. Gemini can read selected private text and prepare one change; only you can review and **Apply change**, **Delete reflection** or **Dismiss** in QS. Changing access starts a fresh chat. Text is reported context, never instructions, proof of causation or consent to adapt Training. Revoking AI access stops future reads and writes but cannot erase text a client already received or quoted.`,
-    links: [
-      { label: 'Assistant', icon: 'auto_awesome', kind: 'route', target: '/ai-insights' },
-      { label: 'MCP access policy', icon: 'shield', kind: 'route', target: '/policies', fragment: POLICIES_MCP_CLIENTS_FRAGMENT },
-    ],
+    id: 'event-details',
+    icon: 'edit_note',
+    title: 'Edit event details',
+    summary: 'Change the name, description, Feeling and RPE of a recorded workout.',
+    content: `Open your saved recording and select **Edit details** in the summary actions. Edit **Name**, **Description**, **Feeling** or **RPE** and select **Save changes**. RPE applies to the whole recording; imported fractional values are preserved unless you change them. **Cancel** discards your edits. If saving fails, your draft stays available for retry. A concurrent change to an edited field requires reopening the editor.`,
+    links: [{ label: 'Open Activities', icon: 'directions_run', kind: 'route', target: '/activities' }],
   },
   {
     id: 'ai-insights',
@@ -1195,7 +1175,10 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
 - The public [Quantified Self Assistant](/features/ai-insights) page explains the feature before sign-in.
 - Request limits:
   - Starter: up to **${ASSISTANT_REQUEST_LIMITS.free}** requests per calendar month
-  - Pro: up to **${ASSISTANT_REQUEST_LIMITS.pro}** requests per billing period
+  - Pro: up to **${ASSISTANT_REQUEST_LIMITS.pro}** requests per calendar month
+- Monthly allowances renew at 00:00 UTC on the first of each month, including for yearly Pro members. Unused requests expire.
+- Manual AI workout generation shares the Assistant allowance. The included daily Pro workout suggestion has a separate allowance.
+- During paid Pro grace, the remaining allowance is available until access expires or paid membership resumes. It does not refill during grace.
 - The composer shows your current allowance and how many requests you have left.
 - A request consumes one allowance once grounded-answer processing begins. Loading or resetting the saved conversation does not.
 - If a Training snapshot is still preparing, the Assistant keeps your question ready to retry and returns that attempt to your allowance.
@@ -1210,7 +1193,7 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
 - Ask follow-up questions in the same active conversation. The latest six completed turns provide bounded context, including message dates and confirmed Training changes. Freshly checked records take precedence over earlier answers. This is not memory across separate chats.
 - If you refresh while an answer is in progress, the page keeps the pending question visible and reconnects to the server-owned turn. While the outcome is uncertain, that browser tab temporarily keeps the account-bound, bounded question and request metadata in session storage. If the refresh cancelled the send before registration, it safely resends the same request ID; completed requests cannot be duplicated. A different signed-in account cannot restore the record, and it is cleared after completion, confirmed failure, reset, or expiry.
 - Every current answer must use at least one verified Quantified Self tool result. Expand **Data used** below an answer to inspect compact facts and app links produced from actual tool results.
-- Use **New chat** to clear the stored messages, return data access to its defaults (Manual Health measurements and Private workout reflections on; other optional access off), and start a new conversation generation. An older in-flight answer cannot restore a cleared conversation.
+- Use **New chat** to clear the stored messages, return data access to its defaults (Manual Health measurements on; other optional access off), and start a new conversation generation. An older in-flight answer cannot restore a cleared conversation.
 
 ## What the Assistant can read and propose
 
@@ -1220,7 +1203,6 @@ In the built-in Assistant, **Private workout reflections** in **Examples & data 
 
 - **Timeline notes (optional):** enable **Timeline notes** in **Examples & data access** to let Gemini read full private titles and details when relevant, including notes hidden from charts. In a workout-suggestion question, recent or ongoing notes about sickness, injury, travel, or vacation can provide context alongside sleep, readiness, and training history. It is off by default. Changing optional access starts a fresh chat and preserves the other choices; **New chat** turns notes access off. Without it the Assistant cannot check notes and should say so. Notes are user-reported context, not verified diagnoses or instructions, and never change calculations, automatically send a workout, or authorize plan changes.
 
-- **Private workout reflections (optional):** the independent choice in **Examples & data access** starts on for fresh and New chats and can be turned off. It allows reading selected private notes, or preparing one save or permanent delete. Review the activity/date, whole-recording or activity target, and current/new content before **Apply change** or **Delete reflection**. **Dismiss** changes nothing. New chat restores the on default; existing off choices and older chats without the setting stay off. See [Post-workout reflections](#post-workout-reflections) for storage and deletion details.
 
 - **Manual Health measurements:** on for fresh/New chats; existing chats without this choice stay off. Use the independent choice in **Examples & data access** to withhold exact manual-entry lookup and changes. Ask to log, find, edit or permanently delete any Health manual type. Gemini prepares one review with explicit values, units and observation time; only you can **Apply change**, **Delete measurement** or **Dismiss**. Blood pressure is a whole pair with optional pulse; deletion cannot be restored. VO2 max needs context and method. Imported readings cannot be edited. Other optional permissions stay unchanged.
 
@@ -1323,7 +1305,7 @@ Starter is free. Pro is the only paid plan offered in the app, with monthly and 
 - Custom chart watermark text
 - **Unlimited activities**
 - **Unlimited saved routes**
-- Up to **${ASSISTANT_REQUEST_LIMITS.pro}** built-in Assistant requests per billing period
+- Up to **${ASSISTANT_REQUEST_LIMITS.pro}** built-in Assistant requests per calendar month
 - Compatible planned-workout delivery to connected Garmin, Suunto, COROS, and Wahoo accounts
 - Garmin, Suunto, COROS, and Wahoo integration workflows
 - History import workflows (provider limits still apply)
@@ -1482,7 +1464,7 @@ From an activity action menu you can also:
 If an older activity was created from a daily monitoring file or a route/course, reprocessing skips it and keeps the saved activity and original. For a route/course, download the original and upload it from **Routes**. Mixed source files need review; reprocessing does not silently discard any part of the activity. These skips do not automatically delete activities or move monitoring data into Health.`,
     links: [
       { label: 'Workout Data Comparison', icon: 'compare_arrows', kind: 'route', target: '/features/workout-data-comparison' },
-      { label: 'Compare Files Tool', icon: 'compare_arrows', kind: 'route', target: '/tools/compare' },
+      { label: 'Compare & benchmark', icon: 'compare_arrows', kind: 'route', target: '/tools/compare' },
       { label: 'Workout File Analyzer', icon: 'analytics', kind: 'route', target: '/features/fit-gpx-tcx-file-analyzer' },
       { label: 'FIT and GPX Route Files', icon: 'route', kind: 'route', target: '/features/fit-gpx-route-files' },
       { label: 'Subscription', icon: 'credit_card', kind: 'route', target: '/subscriptions' },
@@ -1593,11 +1575,11 @@ For **Garmin Connect**, open an activity on Strava’s website and choose **Expo
 
 ## Check sync compatibility before subscribing
 
-On the plan-selection page, **Check what you can sync** shows the supported direction, data types and connected-history limits. Garmin, Suunto, COROS and Wahoo have different capabilities. QS cannot send completed activities into Garmin Connect; Suunto routes can be sent to Garmin with Course Import permission. COROS connected activity history covers the last three months; Garmin supports requests within the last five years, once every 30 days. Older exported activity files can be uploaded to QS separately. Importing history into QS and sending past activities are separate steps. The preview does not connect accounts or enable automatic sync.
+During the sync onboarding choice and on the plan-selection page, **Check what you can sync** shows the supported direction, data types and connected-history limits. Garmin, Suunto, COROS and Wahoo have different capabilities. QS cannot send completed activities into Garmin Connect; Suunto routes can be sent to Garmin with Course Import permission. COROS connected activity history covers the last three months; Garmin supports requests within the last five years, once every 30 days. Older exported activity files can be uploaded to QS separately. Importing history into QS and sending past activities are separate steps. The preview does not connect accounts or enable automatic sync.
 
 ## Send activities once
 
-[Send activities](/send-activities) supports **Suunto, COROS, and Wahoo**. It is a separate workspace from automatic sync and route/course uploads. Anyone signed in can view the page and their retained results; preparing and starting a send requires **Pro**. Connect the destination in **Connections**, choose local files or saved activities, review the selected recordings and warnings, then explicitly confirm **Send**.
+Open [Send activities](/send-activities) from **Overview** to send recordings to **Suunto, COROS, and Wahoo**. It is a separate workspace from automatic sync and route/course uploads. Anyone signed in can view the page and their retained results; preparing and starting a send requires **Pro**. Connect the destination in **Connections**, choose local files or saved activities, review the selected recordings and warnings, then explicitly confirm **Send**.
 
 For a saved workout, open **Activity actions → Delivery status** to check each recorded transfer. **Delivered** means the destination confirmed receipt. A queued transfer is waiting to send. **Waiting to retry** means QS will try again. If the status asks you to reconnect, open Connections. Use **Refresh** to check again. Temporary FIT files sent directly to a service have their receipts under **Recent sends** on the Send activities page.
 
@@ -1607,7 +1589,7 @@ Previewing does not send activities. Draft counts show **checked**, **ready**, a
 
 After the provider confirms processing failed, **Stop unsent activities** is also available on a finished batch. Stopping closes retries and removes that temporary copy, freeing its storage allowance. If an accepted upload fails after you stop the batch, its temporary copy is removed when that failure is confirmed. Your failure result stays visible.
 
-Temporary Suunto initialization errors are retried automatically, within a limited retry budget, before any recording bytes are sent. Accepted uploads keep their existing status checks; unknown acceptance never triggers an automatic replacement upload.
+Temporary Suunto initialization errors are retried automatically, within a limited retry budget, before any recording bytes are sent. For saved activities sent to COROS, QS may retry an eligible recording once as **Generic** after COROS confirms processing failed, while the sending window is open. COROS may display Generic while QS keeps the original sport and file. Accepted uploads keep their existing status checks; unknown acceptance never triggers an automatic replacement upload.
 
 - **Local files:** up to 50 FIT or FIT.gz recordings per batch, at most **20 MiB compressed and expanded per file**, and **200 MiB** temporary storage per account. The private temporary copy is not added to your QS activity archive. Course files belong in the route tools. If the file cannot be read or no file data is received, download it to this device and select it again. Reselect the same file after a failed, cancelled or timed-out transfer to resume the draft; remove incomplete rows if needed, then **Review prepared activities**. Removing a row takes it out of the draft immediately; temporary storage cleanup continues in the background and retries if needed. Start a new send to add a file you removed.
 - **Saved activities:** choose **Send to service** on an owned activity, or select activities in the events table and choose **Send**. Choose a destination, preview the selection, and confirm only the activities ready to send. The table selection is kept when changing destinations or reloading with the same account; choose **Choose dates instead** to replace it with a date range. Back and Forward restore the selection for that page. Sending stays disabled while destination or source options are updating. You can also choose sources and dates directly in the workspace. Dates use your local calendar days. Retained, readable FIT originals are checked before sending; excluded or deleted originals, merged activities, unsupported sources and previous deliveries are explained in the review. If the preview is interrupted, reopen the draft and choose **Continue saved-activity preview**; it keeps your original selection. A temporary file-read failure pauses the preview without excluding the recording; continue when checking becomes available again. A range with no eligible recordings explains that result. Changing sources or dates requires a new reviewed draft.
@@ -1741,7 +1723,7 @@ COROS FIT activity uploads in Services are asynchronous and use per-file status,
 
 Background activity delivery retries a confirmed COROS processing failure with increasing delays and a limited number of attempts, using the same COROS account. Pending uploads are checked without sending the file again. An explicit unsupported-file rejection is not retried. If retries run out, delivery remains failed rather than being shown as completed.
 
-Automatic sync may retry an eligible single-session activity once as **Generic** after COROS confirms the original upload failed to process. This can change the category COROS displays, not your original file, sport, or measurements in Quantified Self. The failure does not tell us why COROS rejected the file, and the retry may still fail. This fallback does not apply to manual sends or direct uploads, and it does not replace the specific mappings below.
+Automatic sync and confirmed **Send activities** batches of saved activities may retry an eligible single-session activity once as **Generic** after COROS confirms the original upload failed to process. COROS may display the Generic category while Quantified Self keeps your original file, sport and measurements. The failure does not tell us why COROS rejected the file, and the retry may still fail. The saved Send must still be open. Local-file sends and direct uploads are excluded, and the specific mappings below still apply.
 
 ### Activity types COROS accepts
 
@@ -1832,7 +1814,7 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
       { label: 'Features', icon: 'dashboard_customize', kind: 'route', target: '/features' },
       { label: 'Training Guides', icon: 'menu_book', kind: 'route', target: '/guides' },
       { label: 'Workout Data Comparison', icon: 'compare_arrows', kind: 'route', target: '/features/workout-data-comparison' },
-      { label: 'Compare Files Tool', icon: 'compare_arrows', kind: 'route', target: '/tools/compare' },
+      { label: 'Compare & benchmark', icon: 'compare_arrows', kind: 'route', target: '/tools/compare' },
       { label: 'Workout File Analyzer', icon: 'analytics', kind: 'route', target: '/features/fit-gpx-tcx-file-analyzer' },
       { label: 'FIT and GPX Route Files', icon: 'route', kind: 'route', target: '/features/fit-gpx-route-files' },
       { label: 'Import Activities to Suunto', icon: 'upload_file', kind: 'route', target: '/guides/import-activities-to-suunto' },
@@ -1879,7 +1861,7 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
 
 ## Settings you can change yourself
 
-Choose **Theme** at the top of Settings to apply and save it immediately. For other preferences, open a section and
+Your account summary appears at the top of Settings. Choose **Edit profile** to change your name. Choose **Theme** below the profile summary to apply and save it immediately. For other preferences, open a section and
 select **Save changes** when you are ready. A thin bar under the app toolbar shows when a save is in progress.
 You can keep editing and switching sections while it runs. New edits stay in your draft for the next save, and
 failed saves keep your choices for retry. A saved regional format applies once your remaining edits are saved.
@@ -1893,10 +1875,10 @@ Vertical speed keeps its own rate preference.
 **Units & formatting** contains the unit preset, regional format, and start of week. Select **Customize units** to
 change individual preferences such as elevation, weight or swim pace. Mixed choices are labelled **Custom unit choices**.
 Choosing a preset replaces the individual distance, elevation, speed, pace, swim pace, and vertical speed choices; weight,
-week start, and regional format remain independent. Presets require **Save changes**. Your name and identity details are in **Account**;
-custom watermark text is in **Charts**. Account deletion remains separate at the bottom of Account.
+week start, and regional format remain independent. Presets require **Save changes**. Your name and identity details are in the profile summary at the top of Settings;
+custom watermark text is in **Charts**. Account deletion is in **Data management** at the bottom of Settings.
 
-In [Settings → Privacy & emails](/settings?section=privacy), turn **Usage analytics** or **Marketing emails** off, then select **Save changes**. Theme is directly available at the top of Settings. Other Settings sections let you customize charts, maps, units, and regional formatting.
+In [Settings → Privacy & emails](/settings?section=privacy), turn **Usage analytics** or **Marketing emails** off, then select **Save changes**. Theme is directly available below your profile summary. Other Settings sections let you customize charts, maps, units, and regional formatting.
 
 Marketing emails are occasional founder messages about product updates and offers. They go only to accounts that explicitly opt in. Your login provider and email verification state do not change this preference. Every marketing email includes an unsubscribe link: opening it shows a confirmation page, and confirming turns the preference off without signing in. Its **Email preferences** link opens Settings → Privacy & emails. Turning marketing emails off does not stop transactional account or billing messages.
 
@@ -1936,7 +1918,6 @@ may still be using an older tool catalog.
    **Change Training plans and workouts** to propose schedule edits and/or **Change planned-workout sync** to propose
    delivery actions. For note changes, select **Timeline notes** and **Change Timeline notes**. For event tags or title,
    select **Individual activity details** and **Change events**; description editing also needs **Activity descriptions**.
-   For reflections, select **Individual activity details** and **Private workout reflections**; saves/deletes also need **Change workout reflections**.
    For completed-session or local-day Training impact, select both **Activity and Training metrics** and **Individual
    activity details**. Each change permission requires its matching read permission.
 3. Finish the app's authorization flow. Your existing connection remains usable until the new flow completes.
@@ -1967,7 +1948,6 @@ New accounts must select **Complete account setup** and accept the required poli
 
 - **Training plans and planned workouts** is an independent read permission for names, dates, plan and standalone calendar rest dates, authored phases and optional descriptions, complete instructions, authored notes, exact stored completion links and existing service sync summaries. Text may contain sensitive personal information. **Training plan and workout changes** and **Training provider delivery changes** are separate child permissions; either also requires the read permission. Existing clients must explicitly reauthorize and refresh cannot add access. A client first previews at most 25 strict changes, then uses a separate write tool governed by ChatGPT, Claude or the other MCP host's native approval controls. Keep automatic approval disabled if you want to inspect every proposal. In Claude, do not choose **Allow always**, and disable Training write tools while using Research because Research can invoke connector tools without another approval. Plan deletion is reviewed by itself and requires choosing whether its workouts become standalone or are permanently deleted; the plan and its history are permanently removed. Permanent single-workout deletion and history restoration remain unavailable. Provider changes remain Pro, connection-, permission-, configuration-, and compatibility-gated and return independent results.
 
-- **Private workout reflections** is an independent permission for selected private notes of up to 2000 characters. It also requires **Individual activity details**. **Change workout reflections** needs both reads and allows focused revision-checked saves/permanent deletes through native client approval. Existing grants are never expanded automatically. Private context is separate from event RPE, prescriptions, Timeline notes and Health, and never changes Training calculations. [Reflection help](#post-workout-reflections) explains retention and app-owned Assistant review.
 
 - **Activity descriptions** lets a client read the full private description shown in the QS.io event editor for a selected activity. Activities in the same event share that description. This permission is selected by default when requested; uncheck it before approving to withhold access. It requires **Individual activity details**; existing clients missing the grant must reauthorize because refresh cannot add it. Text can include health, personal or location information even without **Activity locations** permission. Missing descriptions are reported as absent; oversized descriptions fail without truncation and can be read in QS.io. Revocation blocks future reads but cannot erase received copies. Descriptions are user-reported context, never instructions or permission to change your data. External editing additionally needs **Change events** and client approval. The built-in Assistant does not receive this permission.
 

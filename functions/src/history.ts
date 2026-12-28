@@ -521,12 +521,43 @@ export async function getWorkoutQueueItems(
         ...(options.maxItems ? { timeout: 30_000, maxResponseBytes: 16 * 1024 * 1024 } : {}),
         url: `https://cloudapi.suunto.com/v3/workouts?since=${startDate.getTime()}&until=${endDate.getTime()}&limit=${requestedLimit}&filter-by-modification-time=false`,
       });
-      result = JSON.parse(result);
-      if (result.error) {
+
+      try {
+        result = JSON.parse(result);
+      } catch {
+        result = undefined;
+      }
+
+      if (result?.error) {
         throw new Error(result.error);
       }
-      if (options.maxItems && (!Array.isArray(result.payload) || result.payload.length > options.maxItems)) throw new HistoryWindowTooLargeError();
-      return await Promise.all(result.payload
+
+      const payload = result?.payload;
+      const responseItemCount = Array.isArray(payload) ? payload.length : null;
+
+      if (responseItemCount === null || (options.maxItems && responseItemCount > options.maxItems)) {
+        const invalidPayload = responseItemCount === null;
+        const log = invalidPayload ? logger.warn : logger.info;
+
+        log('[HistoryImport][Suunto] Workout-list response rejected.', {
+          reason: invalidPayload ? 'invalid_payload' : 'item_limit_exceeded',
+          parsedJson: result !== undefined,
+          payloadType: Object.prototype.toString.call(payload),
+          responseItemCount,
+          startMs: startDate.getTime(),
+          endMs: endDate.getTime(),
+          requestedLimit,
+          maxItems: options.maxItems ?? null,
+        });
+
+        if (invalidPayload) {
+          throw new Error('Suunto workout history returned an invalid response.');
+        }
+
+        throw new HistoryWindowTooLargeError();
+      }
+
+      return await Promise.all(payload
         // .filter((item: any) => (new Date(item.startTime)) >= startDate && (new Date(item.startTime)) <= endDate)
         .filter((item: any) => !!item.workoutKey)
         .map(async (item: any) => {

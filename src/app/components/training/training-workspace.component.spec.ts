@@ -921,6 +921,7 @@ describe('TrainingWorkspaceComponent', () => {
         'user-1',
         nowMs - (60 * 24 * 60 * 60 * 1000),
         Number.MAX_SAFE_INTEGER,
+        { heartRateScope: 'readiness' },
       );
       const panel = fixture.nativeElement.querySelector('.training-readiness-panel') as HTMLElement;
       expect(panel.textContent).toContain('Readiness today');

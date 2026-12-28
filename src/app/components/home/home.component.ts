@@ -104,7 +104,7 @@ export class HomeComponent implements OnInit {
     { name: 'Pro', label: 'Keep it connected', copy: 'Everything in Starter, plus unlimited history, automatic imports, supported sync and daily workout suggestions.', route: '/pricing', action: 'See pricing',
       features: ['Unlimited activities and routes', 'Automatic activity imports', 'Supported cross-provider sync', 'Compatible workout delivery',
         DAILY_WORKOUT_PRO_BENEFIT,
-        `Up to ${getNumberFormatter().format(ASSISTANT_REQUEST_LIMITS.pro)} Assistant requests per billing period`] },
+        `Up to ${getNumberFormatter().format(ASSISTANT_REQUEST_LIMITS.pro)} Assistant requests per calendar month`] },
   ];
   readonly faqs = [
     { id: 'watch', question: 'Can I start without a watch?',

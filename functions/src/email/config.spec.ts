@@ -10,7 +10,7 @@ import {
 describe('email config', () => {
     it.each([
         ['free', 'Up to 100 activities', 'Up to 10 saved routes', '20 Assistant requests per calendar month', ''],
-        ['pro', 'Unlimited activities', 'Unlimited saved routes', '100 Assistant requests per billing period', 'Device sync with Garmin, Suunto, and COROS'],
+        ['pro', 'Unlimited activities', 'Unlimited saved routes', '200 Assistant requests per calendar month', 'Device sync with Garmin, Suunto, and COROS'],
     ])('builds centralized plan descriptions for %s', (role, activities, routes, assistant, deviceSync) => {
         expect(buildEmailPlanDetails(role)).toEqual({
             plan_details_available: true,

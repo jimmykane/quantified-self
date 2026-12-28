@@ -1,6 +1,6 @@
 import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY } from '../shared/activity-identity-conflict';
 import { syntheticProviderFit } from '../../test-utils/provider-summary-recording';
-import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { ACTIVITY_SYNC_ROUTES, ACTIVITY_SYNC_ROUTE_IDS } from '../../../shared/activity-sync-routes';
@@ -153,10 +153,19 @@ describe('processWahooWorkoutQueueItem', () => {
     await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('processed');
     expect(mocks.completeRevision).toHaveBeenCalledWith(queueItem, expect.any(String), {
       resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: 'saved-event',
-    });
+    }, false, expect.any(Function));
     expect(mocks.retainWahooTrainingCompletion).not.toHaveBeenCalled();
     expect(mocks.enqueueActivitySyncAfterEventPersistence).not.toHaveBeenCalled();
     expect(mocks.failRevision).not.toHaveBeenCalled();
+  });
+
+  it('releases the claimed revision through retry when duplicate settlement fails', async () => {
+    const contention = new ProviderImportInProgressError();
+    mocks.setEvent.mockRejectedValueOnce(new ProviderImportDuplicateError('saved-event'));
+    mocks.completeRevision.mockRejectedValueOnce(contention);
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+    expect(mocks.failRevision).toHaveBeenCalledExactlyOnceWith(queueItem, expect.any(String), contention);
+    expect(mocks.retainWahooTrainingCompletion).not.toHaveBeenCalled();
   });
 
   it('retains an exact Wahoo Training completion before activity fan-out', async () => {

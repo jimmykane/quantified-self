@@ -41,9 +41,50 @@
         @let sectionTemplates = {
           dashboard: dashboardSettings, training: trainingLoadSettings, 'workout-power': workoutPowerSettings,
           map: mapSettings, charts: chartSettings, units: unitSettings,
-          notifications: notificationSettings, privacy: privacySettings, account: profileSettings, 'data-management': dataManagementSettings
+          notifications: notificationSettings, privacy: privacySettings, 'data-management': dataManagementSettings
         };
         <div class="settings-overview" [attr.inert]="isDeleting ? '' : null">
+          <section class="settings-profile-shell" aria-labelledby="settings-profile-name">
+            <div class="settings-profile-summary">
+              <div class="user-profile-header">
+                <div class="header-content">
+                  <div class="header-avatar" [style.backgroundImage]="'url(\'' + userAvatarUrl + '\')'" aria-hidden="true"></div>
+                  <div class="header-info">
+                    <div class="user-display-name-wrapper">
+                      <h2 class="user-display-name" id="settings-profile-name">{{ userSettingsFormGroup.get('displayName').value?.trim() || user.email || 'Your profile' }}</h2>
+                      @if (isProUser) {
+                      <span class="pro-badge"><mat-icon aria-hidden="true">verified</mat-icon>PRO</span>
+                      } @else {
+                      <span class="settings-plan-label">Starter</span>
+                      }
+                    </div>
+                    @if (user.email) { <span class="user-email">{{ user.email }}</span> }
+                  </div>
+                </div>
+              </div>
+              <button mat-button type="button" class="settings-profile-edit" id="settings-account-title"
+                [attr.aria-expanded]="activeSection === 'account'" aria-controls="settings-account-content"
+                [disabled]="isDeleting" (click)="toggleSettingsSection('account')">
+                <mat-icon aria-hidden="true">{{ activeSection === 'account' ? 'expand_less' : 'edit' }}</mat-icon>
+                {{ activeSection === 'account' ? 'Close editor' : 'Edit profile' }}
+              </button>
+            </div>
+            <section class="settings-panel-section" role="region" id="settings-account-content"
+              aria-labelledby="settings-account-title" [hidden]="activeSection !== 'account'">
+              <div class="settings-panel-body">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Name</mat-label>
+                  <input matInput formControlName="displayName">
+                  <mat-hint>The name shown on your profile.</mat-hint>
+                </mat-form-field>
+                <div class="user-id-row">
+                  <span class="user-id">ID: {{ user.uid }}</span>
+                  <button mat-icon-button type="button" aria-label="Copy user ID" matTooltip="Copy user ID"
+                    (click)="copyUserId()"><mat-icon aria-hidden="true">content_copy</mat-icon></button>
+                </div>
+              </div>
+            </section>
+          </section>
           <section class="settings-theme-control" aria-labelledby="settings-theme-title" id="settings-theme">
             <div class="settings-theme-label">
               <mat-icon aria-hidden="true">palette</mat-icon>
@@ -136,69 +177,6 @@
             }
           </div>
         </ng-template>
-
-        <ng-template #profileSettings>
-          <div class="settings-panel-body">
-            <section class="settings-profile-shell">
-              <div class="user-profile-header">
-                <div class="header-content">
-                  <div class="header-avatar" [style.backgroundImage]="'url(\'' + userAvatarUrl + '\')'"></div>
-                  <div class="header-info">
-                    <div class="name-row">
-                      <div class="user-display-name-wrapper">
-                        <p class="user-display-name">{{ user.displayName }}</p>
-                        @if (isProUser) {
-                        <span class="pro-badge">
-                          <mat-icon>verified</mat-icon>
-                          PRO
-                        </span>
-                        }
-                      </div>
-                    </div>
-                    @if (user.email) {
-                    <div class="profile-meta-row">
-                      <span class="user-email">Email: {{ user.email }}</span>
-                      <div class="user-id-row">
-                        <span class="user-id">ID: {{ user.uid }}</span>
-                        <button
-                          mat-icon-button
-                          type="button"
-                          aria-label="Copy user ID"
-                          matTooltip="Copy user ID"
-                          (click)="copyUserId()">
-                          <mat-icon>content_copy</mat-icon>
-                        </button>
-                      </div>
-                    </div>
-                    } @else {
-                    <div class="profile-meta-row">
-                      <div class="user-id-row">
-                        <span class="user-id">ID: {{ user.uid }}</span>
-                        <button
-                          mat-icon-button
-                          type="button"
-                          aria-label="Copy user ID"
-                          matTooltip="Copy user ID"
-                          (click)="copyUserId()">
-                          <mat-icon>content_copy</mat-icon>
-                        </button>
-                      </div>
-                    </div>
-                    }
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Name</mat-label>
-              <input matInput formControlName="displayName">
-              <mat-hint>The name shown on your profile.</mat-hint>
-            </mat-form-field>
-
-          </div>
-        </ng-template>
-
 
         <ng-template #dashboardSettings>
           <div class="settings-panel-body">

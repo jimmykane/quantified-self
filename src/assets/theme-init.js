@@ -26,10 +26,13 @@ if (location.origin === 'https://localhost' && /Android/i.test(navigator.userAge
   screen.className = 'qs-app-boot-screen qs-app-boot-screen--pending';
   screen.setAttribute('role', 'status');
   screen.setAttribute('aria-label', 'Loading Quantified Self');
+  const mark = document.createElement('span');
+  mark.className = 'qs-app-boot-mark';
+  mark.setAttribute('aria-hidden', 'true');
   const brand = document.createElement('span');
   brand.className = 'qs-app-boot-brand';
   brand.textContent = 'Quantified Self';
-  screen.append(brand);
+  screen.append(mark, brand);
   document.body.append(screen);
   // The public page must also become visible if Angular never starts.
   setTimeout(() => screen.remove(), 3000);

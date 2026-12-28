@@ -43,7 +43,7 @@ describe('USAGE_LIMITS', () => {
     it('should resolve Assistant limits explicitly for supported roles', () => {
         expect(ASSISTANT_REQUEST_LIMITS).toEqual({
             free: 20,
-            pro: 100,
+            pro: 200,
         });
         expect(getAssistantRequestLimitForRole('free')).toBe(ASSISTANT_REQUEST_LIMITS.free);
         expect(() => getAssistantRequestLimitForRole('basic')).toThrow('Unsupported subscription role');

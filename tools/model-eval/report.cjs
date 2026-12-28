@@ -2,11 +2,19 @@
 
 const { createHash, randomInt } = require('node:crypto');
 const { readFileSync } = require('node:fs');
-const { cases, fixtureVersion, recovery } = require('./cases.cjs');
+const { cases, mcpCases, fixtureVersion, recovery } = require('./cases.cjs');
 
-const fixtureDigest = createHash('sha256').update(JSON.stringify({ cases, recovery })).digest('hex');
-const evaluationDigest = createHash('sha256').update(readFileSync(require.resolve('./evaluate.cjs'))).digest('hex');
-const casesById = new Map(cases.map(testCase => [testCase.id, testCase]));
+const fixtureDigest = createHash('sha256').update(JSON.stringify({ cases, mcpCases, recovery })).digest('hex');
+
+const evaluatorHash = createHash('sha256');
+
+for (const file of ['./cli.cjs', './evaluate.cjs', './mcp.cjs', './report.cjs']) {
+  evaluatorHash.update(file + '\0').update(readFileSync(require.resolve(file))).update('\0');
+}
+
+const evaluationDigest = evaluatorHash.digest('hex');
+
+const casesById = new Map([...cases, ...mcpCases].map(testCase => [testCase.id, testCase]));
 
 function indexRows(report) {
   if (report?.fixtureVersion !== fixtureVersion || report.fixtureDigest !== fixtureDigest
@@ -45,6 +53,8 @@ function indented(value) {
 function responseText(row) {
   if (!row.output) return 'No result.';
 
+  if (row.surface === 'mcp') return row.output.answer;
+
   if (row.surface === 'assistant') return [
     row.output.answer,
     ...(row.output.pendingTrainingProposal ? [JSON.stringify(row.output.pendingTrainingProposal, null, 2)] : []),
@@ -57,7 +67,7 @@ function responseText(row) {
 
 function reviewSide(label, row) {
   const sections = [`### Response ${label}`, indented(responseText(row))];
-  const evidence = row.surface === 'assistant' ? row.tools?.filter(tool => tool.ok) : row.modelEvidence;
+  const evidence = row.surface === 'mcp' ? row.tools : row.surface === 'assistant' ? row.tools?.filter(tool => tool.ok) : row.modelEvidence;
 
   if (evidence) sections.push('Evidence', indented(JSON.stringify(evidence, null, 2)));
 
@@ -84,6 +94,8 @@ function compareReports(baseline, candidate, chooseSide = () => randomInt(2)) {
     regressions: [], cases: [],
   };
 
+  const summary = ['| Case | Before | After |', '| --- | --- | --- |'];
+
   for (const [key, base] of earlier) {
     const next = later.get(key);
     const testCase = casesById.get(base.id);
@@ -94,6 +106,7 @@ function compareReports(baseline, candidate, chooseSide = () => randomInt(2)) {
       ...reviewSide('A', sideA), ...reviewSide('B', sideB));
 
     if (base.verdict === 'pass' && next.verdict === 'fail') answerKey.regressions.push(key);
+    summary.push(`| ${key} | ${base.verdict} | ${next.verdict} |`);
     answerKey.cases.push({
       case: key, baselineResponse: indexOfBaseline === 0 ? 'A' : 'B',
       baselineFailures: base.failures, candidateFailures: next.failures,
@@ -101,7 +114,7 @@ function compareReports(baseline, candidate, chooseSide = () => randomInt(2)) {
     });
   }
 
-  return { markdown: `${sections.join('\n\n')}\n`, answerKey };
+  return { markdown: `${sections.join('\n\n')}\n`, answerKey, summary: `${summary.join('\n')}\n` };
 }
 
 module.exports = { evaluationDigest, fixtureDigest, compareReports };

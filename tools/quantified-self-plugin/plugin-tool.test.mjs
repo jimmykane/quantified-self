@@ -80,7 +80,7 @@ async function makeRepositoryFixture() {
         shortDescription: 'Test plugin',
         longDescription: 'Test plugin',
         developerName: 'Test',
-        category: 'Lifestyle',
+        category: 'Data & Analytics',
         capabilities: ['Read'],
         defaultPrompt: [
           'Test activity analysis.',
@@ -163,6 +163,25 @@ test('keeps repository package and plugin license metadata aligned', async () =>
 
   const licenseText = await readFile(join(DEFAULT_REPO_ROOT, 'LICENSE'), 'utf8');
   assert.match(licenseText, /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3/);
+});
+
+test('keeps shared listing metadata aligned with public submission requirements', async () => {
+  const manifest = JSON.parse(await readFile(
+    join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self', 'plugin.template.json'), 'utf8',
+  ));
+
+  const marketplace = JSON.parse(await readFile(
+    join(DEFAULT_REPO_ROOT, '.agents', 'plugins', 'marketplace.json'), 'utf8',
+  ));
+
+  const listing = manifest.interface;
+  assert.ok(listing.shortDescription.length > 0 && listing.shortDescription.length <= 30);
+  assert.equal(listing.category, 'Data & Analytics');
+  assert.equal(marketplace.plugins[0].category, listing.category);
+
+  for (const field of ['websiteURL', 'supportURL', 'privacyPolicyURL', 'termsOfServiceURL']) {
+    assert.equal(new URL(listing[field]).protocol, 'https:', field);
+  }
 });
 
 test('rejects output paths outside their declared root', () => {
@@ -1119,6 +1138,17 @@ test('strength workflows distinguish complete companions from legacy intervals a
   assert.match(training, /updates preserve the original strength sport name/);
   assert.match(training, /New strength creates through that preview use Strength Training/);
   assert.match(training, /QS editor to create another strength sport/);
+});
+
+test('Training and cross-domain skills direct current Form questions to the current catalog descriptor', async () => {
+  for (const skill of ['analyze-quantified-self', 'analyze-quantified-self-training']) {
+    const text = (await readFile(join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self', 'skills', skill, 'SKILL.md'), 'utf8')).replace(/\s+/g, ' ');
+    assert.match(text, /Form now/);
+    assert.match(text, /Current Form/);
+    assert.match(text, /historical Form series/i);
+    assert.match(text, /null (?:current )?value/i);
+    assert.match(text, /(?:never|do not) substitute/i);
+  }
 });
 
 test('every CLI-dependent root command bootstraps the pinned plugin tooling', async () => {

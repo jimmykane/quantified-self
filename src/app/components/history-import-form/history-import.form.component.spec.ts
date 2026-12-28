@@ -1,6 +1,6 @@
 import { AppPushService } from '../../services/app.push.service';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { HistoryImportFormComponent } from './history-import.form.component';
 import { MatDatepicker, MatDatepickerInput, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -939,51 +939,67 @@ describe('HistoryImportFormComponent', () => {
                 const sleepState$ = new Subject<SleepSyncState | null>();
                 mockSleepService.watchSyncState.mockReturnValueOnce(sleepState$);
                 await reopen(deadline === 'activity lease' ? ServiceNames.GarminAPI : ServiceNames.COROSAPI);
-                const zone = new NgZone({ enableLongStackTrace: false });
-                (component as any).ngZone = zone;
-                const nextAllowedAtMs = Date.now() + 100;
-                const expiryZone = vi.fn(() => NgZone.isInAngularZone());
-                let expirySubscription: ReturnType<typeof zone.onUnstable.subscribe> | undefined;
+                // Vitest does not install a ProxyZone per test. Keep Angular's timer tracking
+                // active while controlling the deadline; generic fake timers would bypass it.
+                // SAFETY: src/test-setup.ts loads zone.js/testing, which installs ProxyZoneSpec on Zone.
+                const { ProxyZoneSpec } = Zone as typeof Zone & { ProxyZoneSpec: new () => ZoneSpec };
+                Zone.current.fork(new ProxyZoneSpec()).run(fakeAsync(() => {
+                    // Keep the separate midnight refresh outside this deadline's time window.
+                    const midday = new Date();
+                    midday.setDate(midday.getDate() + 1);
+                    midday.setHours(12, 0, 0, 0);
+                    tick(midday.getTime() - Date.now());
+                    const zone = new NgZone({ enableLongStackTrace: false });
+                    Reflect.set(component, 'ngZone', zone);
+                    const nextAllowedAtMs = Date.now() + 100;
+                    const expiryZone = vi.fn(() => NgZone.isInAngularZone());
+                    let expirySubscription: ReturnType<typeof zone.onUnstable.subscribe> | undefined;
 
-                try {
-                    zone.run(() => {
-                        if (deadline === 'sleep cooldown') {
-                            sleepState$.next({
-                                provider: ServiceNames.COROSAPI,
-                                status: 'ready',
-                                nextBackfillAllowedAtMs: nextAllowedAtMs,
-                                updatedAtMs: Date.now(),
-                            });
-                        } else {
-                            component.userMetaForService = deadline === 'activity lease'
-                                ? { historyImportLeaseExpiresAt: nextAllowedAtMs }
-                                : {
-                                    didLastHistoryImport: nextAllowedAtMs - 86_400_000,
-                                    processedActivitiesFromLastHistoryImportCount: HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT,
-                                };
-                            component.ngOnChanges({});
-                        }
-                    });
+                    try {
+                        zone.run(() => {
+                            if (deadline === 'sleep cooldown') {
+                                sleepState$.next({
+                                    provider: ServiceNames.COROSAPI,
+                                    status: 'ready',
+                                    nextBackfillAllowedAtMs: nextAllowedAtMs,
+                                    updatedAtMs: Date.now(),
+                                });
+                            } else {
+                                component.userMetaForService = deadline === 'activity lease'
+                                    ? { historyImportLeaseExpiresAt: nextAllowedAtMs }
+                                    : {
+                                        didLastHistoryImport: nextAllowedAtMs - 86_400_000,
+                                        processedActivitiesFromLastHistoryImportCount: HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT,
+                                    };
+                                component.ngOnChanges({});
+                            }
+                        });
 
-                    if (deadline === 'sleep cooldown') expect(component.canSubmitSleepBackfill).toBe(false);
-                    else expect(component.formGroup.disabled).toBe(true);
-                    expect(zone.hasPendingMacrotasks).toBe(false);
-                    expirySubscription = zone.onUnstable.subscribe(expiryZone);
-                    await vi.waitFor(() => {
-                        // The Sleep getter can unlock before the deadline timer re-enters Angular.
+                        if (deadline === 'sleep cooldown') expect(component.canSubmitSleepBackfill).toBe(false);
+                        else expect(component.formGroup.disabled).toBe(true);
+                        expect(zone.hasPendingMacrotasks).toBe(false);
+                        expirySubscription = zone.onUnstable.subscribe(expiryZone);
+                        tick(99);
+                        expect(expiryZone).not.toHaveBeenCalled();
+
+                        if (deadline === 'sleep cooldown') expect(component.canSubmitSleepBackfill).toBe(false);
+                        else expect(component.formGroup.disabled).toBe(true);
+                        tick(1);
                         expect(expiryZone).toHaveBeenCalled();
+
                         if (deadline === 'sleep cooldown') expect(component.canSubmitSleepBackfill).toBe(true);
                         else expect(component.formGroup.enabled).toBe(true);
-                    });
-                    expect(expiryZone.mock.results.every(result => result.value === true)).toBe(true);
-                    expect(haptics.selection).not.toHaveBeenCalled();
-                    expect(haptics.success).not.toHaveBeenCalled();
-                    expect(haptics.error).not.toHaveBeenCalled();
-                } finally {
-                    expirySubscription?.unsubscribe();
-                    fixture.destroy();
-                }
-                expect(zone.hasPendingMacrotasks).toBe(false);
+                        expect(expiryZone.mock.results.every(result => result.value === true)).toBe(true);
+                        expect(haptics.selection).not.toHaveBeenCalled();
+                        expect(haptics.success).not.toHaveBeenCalled();
+                        expect(haptics.error).not.toHaveBeenCalled();
+                    } finally {
+                        expirySubscription?.unsubscribe();
+                        fixture.destroy();
+                    }
+
+                    expect(zone.hasPendingMacrotasks).toBe(false);
+                }, { flush: false }));
             },
         );
 

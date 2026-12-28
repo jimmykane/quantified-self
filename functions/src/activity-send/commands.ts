@@ -134,7 +134,30 @@ export async function runSendCommand(uid: string, request: ActivitySendCommand, 
           + (queue.totalRetryCount ? 0 : Number(queue.retryCount || 0));
         tx.update(sourceRef, { priorAttempts });
       }
-      tx.update(queueRef, { dateCreated, processed: false, resultStatus: null, skippedReason: null, deferredReason: null, dispatchedToCloudTask: null, ...(request.action === 'retry' ? { destinationUploadID: null, destinationProviderUserID: null, destinationWorkoutKey: null, destinationInfoCode: null, providerOperationStartedAt: null, destinationUploadContinuation: null, destinationExpectedWorkoutTypeID: FieldValue.delete(), retryCount: 0, sendConfirmedFailure: false } : {}) });
+
+      const queueUpdate = {
+        dateCreated, processed: false, resultStatus: null, skippedReason: null, deferredReason: null, dispatchedToCloudTask: null,
+      };
+
+      if (request.action === 'retry') {
+        Object.assign(queueUpdate, {
+          destinationUploadID: null, destinationProviderUserID: null, destinationWorkoutKey: null, destinationInfoCode: null,
+          providerOperationStartedAt: null, destinationUploadContinuation: null, destinationExpectedWorkoutTypeID: FieldValue.delete(),
+          retryCount: 0, sendConfirmedFailure: false,
+        });
+
+        // A confirmed new attempt starts with the original classification. A safe resume keeps its selected variant.
+        if (recovery === 'retry_send' && queue.corosUploadVariant) {
+          Object.assign(queueUpdate, {
+            corosUploadVariant: FieldValue.delete(), corosOriginalFITSHA256: FieldValue.delete(),
+            corosSourceFIT: FieldValue.delete(), destinationRestartProviderUserID: FieldValue.delete(),
+            // The previous exact marker may describe the Generic copy. Keep the stored echo fingerprint and refresh the queue marker.
+            outboundFingerprintID: null,
+          });
+        }
+      }
+
+      tx.update(queueRef, queueUpdate);
       // Result projection is asynchronous. Retire its completed notification snapshot atomically
       // with resumed work, even when the command and completion share a millisecond.
       if (notificationBatch?.exists) tx.update(notificationBatch.ref, {

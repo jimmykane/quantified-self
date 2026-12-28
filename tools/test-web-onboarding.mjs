@@ -1,6 +1,8 @@
 import { checkDirectory } from './test-web-connections.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
@@ -8,7 +10,7 @@ import { waitFor } from './angular-browser-test.mjs';
 import { buildDemoGpx, demoAddress, demoIdToken, demoProject, fetchDemoJson } from './android/demo-fixtures.mjs';
 
 // Fixed synthetic IDs exercise opposite sides of the production assignment without a test override.
-export async function runAnalyzeJourneys(runBrowser) {
+export async function runOnboardingJourneys(runBrowser) {
   assert.equal(process.env.GCLOUD_PROJECT, demoProject);
   assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, demoAddress('auth'));
   assert.equal(process.env.FIRESTORE_EMULATOR_HOST, demoAddress('firestore'));
@@ -30,17 +32,107 @@ export async function runAnalyzeJourneys(runBrowser) {
 
     await batch.commit();
 
-    for (const userId of ['demo-onboarding-1', 'demo-onboarding-3']) {
+    for (const [userId, syncWidth] of [['demo-onboarding-1', null], ['demo-onboarding-3', null], ['demo-sync-1440', 1440], ['demo-sync-390', 390]]) {
       const account = { userId, email: userId + '@example.test', password: 'Local-' + randomUUID() };
       await auth.createUser({ uid: userId, email: account.email, password: account.password, emailVerified: true });
       await db.doc('users/' + userId).set({ displayName: 'Demo Athlete', email: account.email, onboardingCompleted: false });
       // A missing marker identifies a legacy account and would never exercise the invitation.
       await db.doc('users/' + userId + '/config/settings').set({ appSettings: { unitSetupCompleted: false } });
-      await runBrowser(account, { auth, db, providerFirst: userId === 'demo-onboarding-1' });
+      await runBrowser(account, { auth, db, providerFirst: userId === 'demo-onboarding-1', syncWidth });
     }
   } finally {
     await deleteApp(app);
   }
+}
+
+export async function checkSyncJourney({ account, auth, db, syncWidth, url, click, awaitUi, visibleText, evaluate, send, signal }) {
+  const uid = account.userId;
+  await useViewport(send, awaitUi, syncWidth);
+  await click('mat-radio-button[value=sync] input', 'Sync between services');
+  await awaitUi(visibleText('app-sync-compatibility', 'Garmin Connect cannot receive completed activities'), 'compatibility before checkout');
+  await click('.onboarding-actions button.qs-mat-primary', 'Continue to account policies');
+  await awaitUi(`(() => {
+    const required = [...document.querySelectorAll('.onboarding-form input[type=checkbox][required]')];
+    if (!required.length) return false;
+    for (const box of required) if (!box.checked) box.click();
+    return true;
+  })()`, 'required policies for sync');
+  await click('.onboarding-form button[type=submit]', 'save sync onboarding policies');
+  await awaitUi('location.pathname === "/subscriptions" && location.search.includes("setup=sync")', 'contextual Pro offer');
+  await awaitUi(visibleText('app-sync-compatibility', 'Garmin Connect cannot receive completed activities'), 'compatibility before payment');
+  await awaitUi(visibleText('.trial-offer-copy', '7-day free trial'), 'live monthly trial terms');
+  await click('button.subscribe-btn[aria-label$="Choose Monthly"]', 'choose monthly Pro');
+  const pending = db.collection('customers/' + uid + '/checkout_sessions');
+
+  const session = await waitFor(async () => (await pending.get()).docs.find(item => !item.get('url')),
+    'accepted sync checkout request', 30000, signal);
+
+  const data = session.data();
+  assert.equal(data.price, 'price_Month');
+  assert.equal(data.trial_period_days, 7);
+  assert.equal(data.success_url, new URL('payment/success?setup=sync', url).href);
+  assert.equal(data.cancel_url, new URL('subscriptions?setup=sync', url).href);
+  await auth.setCustomUserClaims(uid, { stripeRole: 'pro' });
+  await session.ref.update({ url: data.success_url, status: 'ready' });
+  await awaitUi(visibleText('#membership-status-title', 'Welcome to Pro'), 'confirmed membership');
+  await click('app-payment-success mat-card-actions button.qs-mat-primary', 'continue to sync Connections');
+  await awaitUi(visibleText('app-services h1', 'Sync between services'), 'sync context after checkout');
+  await awaitUi(visibleText('.service-data-flow__empty', 'Connect your source and destination'), 'first transfer connection guidance');
+  assert.equal(await evaluate('!!document.querySelector(".first-transfer")'), false);
+  // Substitute the two provider connection results in the local demo. The full Analyze
+  // journeys independently exercise provider authorization, decline and reconnect.
+  await db.doc('users/' + uid + '/meta/Garmin API').set({ connectionState: 'connected', connectionAccounts: [
+    { providerUserId: 'demo-garmin', permissions: ['ACTIVITY_EXPORT', 'HISTORICAL_DATA_EXPORT'] },
+  ] });
+  await db.doc('users/' + uid + '/meta/Suunto app').set({ connectionState: 'connected', connectionAccounts: [{ providerUserId: 'demo-suunto' }] });
+  await awaitUi(visibleText('.first-transfer-actions a', 'Garmin'), 'first transfer button after both connections');
+  await click('.first-transfer-actions a', 'first saved transfer');
+  await awaitUi('location.pathname === "/send-activities/suunto" && new URLSearchParams(location.search).get("from") === "Garmin API"', 'selected saved transfer path');
+  await awaitUi(visibleText('.saved-selection mat-select', 'Garmin API'), 'preview source');
+  assert.equal(await evaluate('!!document.querySelector(".batch-actions")'), false, 'no batch created on navigation');
+  await captureEvidence(send, evaluate, '.saved-selection', 'first-transfer-preview-' + syncWidth);
+  await click('mat-button-toggle[value="files"] button', 'switch to Local files');
+  await awaitUi('new URLSearchParams(location.search).get("source") === "files" && !new URLSearchParams(location.search).has("from") && !!document.querySelector(".dropzone")', 'leave the prefilled route');
+  await click('mat-button-toggle[value="saved"] button', 'return to Saved activities');
+  await awaitUi('new URLSearchParams(location.search).get("source") === "saved" && !new URLSearchParams(location.search).has("from") && document.querySelector(".saved-selection mat-select")?.textContent.trim() === ""', 'generic preview includes all sources');
+  assert.equal(await evaluate('!!document.querySelector(".batch-actions")'), false, 'switching sources never creates a batch');
+  await captureEvidence(send, evaluate, '.saved-selection', 'first-transfer-generic-' + syncWidth);
+  await checkExpiredSend({ db, uid, send, url, awaitUi, visibleText, evaluate, width: syncWidth });
+  console.log('Verified Sync onboarding, generic source reset and expired-send recovery at ' + syncWidth + 'px.');
+}
+
+async function checkExpiredSend({ db, uid, send, url, awaitUi, visibleText, evaluate, width }) {
+  const id = 'demo-expired-send';
+  const ref = db.doc('users/' + uid + '/activitySends/' + id);
+  const now = Date.now();
+  const batch = db.batch();
+  batch.set(ref, { id, provider: 'suunto', source: 'saved', state: 'complete', revision: 1,
+    accountLabel: 'Demo Suunto account', createdAt: now - 8 * 86400000, updatedAt: now,
+    reviewed: true, total: 51, finished: 51, expiresAt: now - 1000 });
+
+  for (let index = 1; index <= 51; index++) {
+    const rowId = String(index).padStart(3, '0');
+    const failed = index === 51;
+    batch.set(ref.collection('rows').doc(rowId), { id: rowId, name: 'Demo recording ' + rowId + '.fit', sport: 'Running',
+      startDate: now - 9 * 86400000, size: 1024, warnings: [], status: failed ? 'needs_action' : 'delivered',
+      recovery: failed ? 'retry_send' : 'none', message: failed ? 'Processing failed' : 'Delivered', attempts: 1 });
+  }
+
+  await batch.commit();
+  await send('Page.navigate', { url: new URL('send-activities/suunto?source=saved&batch=' + id, url).href });
+  const banner = '.send-review > p[role="status"]';
+  const precaution = 'Check the destination before starting a new send with an eligible original or fresh FIT export.';
+  await awaitUi('document.querySelectorAll(".send-row").length === 50', 'expired send first results page');
+  await awaitUi(visibleText(banner, precaution), 'destination check before loading more rows');
+  await captureEvidence(send, evaluate, banner, 'expired-recovery-' + width);
+  await awaitUi(`(() => {
+    const more = [...document.querySelectorAll('.send-review button')].find(button => button.textContent.trim() === 'Show more activities');
+    if (!more || more.disabled) return false;
+    more.click(); return true;
+  })()`, 'load later failed activity');
+  await awaitUi('document.querySelectorAll(".send-row").length === 51', 'expired send second results page');
+  await awaitUi(visibleText(banner, precaution), 'destination check remains after pagination');
+  assert.equal(await evaluate('!!document.querySelector("button[aria-label^=\\"Retry sending\\"]")'), false, 'expired send cannot retry');
 }
 
 async function uploadRecording(account, name, start) {
@@ -60,7 +152,23 @@ async function uploadRecording(account, name, start) {
   return '/user/' + account.userId + '/event/' + result.eventId;
 }
 
-async function checkSyncSetup({ send, url, awaitUi, visibleText, click, evaluate }) {
+async function useViewport(send, awaitUi, width) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height: width < 600 ? 844 : 960, mobile: width < 600, deviceScaleFactor: 1 });
+  await awaitUi('innerWidth === ' + width, 'viewport width ' + width);
+}
+
+async function captureEvidence(send, evaluate, selector, name) {
+  const directory = process.env.QS_WEB_E2E_EVIDENCE_DIRECTORY;
+
+  if (!directory) return;
+  await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center', behavior: 'instant' })`);
+  await evaluate('document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))))');
+  const screenshot = await send('Page.captureScreenshot', { format: 'png' });
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, name + '.png'), Buffer.from(screenshot.data, 'base64'));
+}
+
+async function checkSyncSetup({ db, uid, send, url, awaitUi, visibleText, click, evaluate }) {
   await send('Page.navigate', { url: new URL('services?setup=sync', url).href });
   await awaitUi(visibleText('app-services h1', 'Sync between services'), 'Sync setup title');
   await awaitUi('document.querySelector(".service-data-flow mat-expansion-panel-header")?.getAttribute("aria-expanded") === "true"', 'expanded Sync setup');
@@ -73,6 +181,23 @@ async function checkSyncSetup({ send, url, awaitUi, visibleText, click, evaluate
   assert.equal(await evaluate('!!document.querySelector(".connection-panel")'), false);
   await click('button[aria-label="Close tools dialog"]', 'close sync setup history');
   await awaitUi('!document.querySelector("mat-dialog-container")', 'back to sync setup');
+  await db.doc('users/' + uid + '/meta/Suunto app').set({
+    connectionState: 'connected', connectionAccounts: [{ providerUserId: 'demo-suunto' }],
+  });
+
+  for (const width of [1440, 390]) {
+    await useViewport(send, awaitUi, width);
+    await send('Page.navigate', { url: new URL('services?setup=sync', url).href });
+    await awaitUi(visibleText('.first-transfer-actions a', 'Garmin'), 'connected first transfer path');
+    assert.equal(await evaluate('document.querySelectorAll(".first-transfer-actions a").length'), 1);
+    assert.equal(await evaluate('document.querySelector(".first-transfer").scrollWidth <= document.querySelector(".first-transfer").clientWidth + 1'), true);
+    await captureEvidence(send, evaluate, '.first-transfer', 'first-transfer-' + width);
+    await click('.first-transfer-actions a', 'open the first saved transfer');
+    await awaitUi('location.pathname === "/send-activities/suunto" && new URLSearchParams(location.search).get("from") === "Garmin API"', 'selected destination and source');
+    await awaitUi(visibleText('.saved-selection mat-select', 'Garmin API'), 'prefilled Garmin source');
+    await awaitUi(visibleText('.saved-selection', 'Start with one recent day.'), 'small first-transfer preview guidance');
+    assert.equal(await evaluate('!!document.querySelector("button[aria-label^=\\"Retry sending\\"]")'), false);
+  }
 }
 
 export async function checkAnalyzeJourney({ account, auth, db, providerFirst, url, click, awaitUi, visibleText, evaluate, send, signal }) {
@@ -83,6 +208,8 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   const provider = 'app-analyze-setup button[aria-label="Choose ' + name + '"]';
   const trial = 'app-analyze-setup button.qs-mat-primary';
   const connect = 'app-services-' + name.toLowerCase() + ' button.qs-mat-primary';
+  const width = providerFirst ? 1440 : 390;
+  await useViewport(send, awaitUi, width);
   // Every full-page return loses the navigation hint. Firebase Auth remains signed in.
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: 'sessionStorage.removeItem("qs.analyze-setup.v1")',
@@ -110,6 +237,20 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
     await click('.resume-setup', 'resume ' + action);
   }
 
+  await click('mat-radio-button[value=sync] input', 'Sync between services');
+  await awaitUi(visibleText('app-sync-compatibility', 'Garmin Connect cannot receive completed activities'), 'completed activity restriction before checkout');
+  await click('app-sync-compatibility button[aria-controls="sync-compatibility-details"]', 'expand compatibility');
+  await click('app-sync-compatibility button[aria-label^="From:"]', 'choose Suunto as recording source');
+  await awaitUi(`(() => {
+    const option = [...document.querySelectorAll('button[role="menuitemradio"]')].find(button => button.innerText.trim() === 'Suunto');
+    if (!option || !option.getClientRects().length) return false;
+    option.click(); return true;
+  })()`, 'Suunto source');
+  await awaitUi(visibleText('app-sync-compatibility', 'Completed activities: Unsupported.'), 'Suunto to Garmin completed activities blocked');
+  await awaitUi(visibleText('app-sync-compatibility', 'Course Import permission'), 'Garmin route exception');
+  await awaitUi('!document.querySelector(".cdk-overlay-pane .mat-mdc-menu-panel")', 'compatibility menu closed');
+  assert.equal(await evaluate('document.querySelector("app-onboarding .field-guide").scrollWidth <= document.querySelector("app-onboarding .field-guide").clientWidth + 1'), true);
+  await captureEvidence(send, evaluate, 'app-sync-compatibility', 'onboarding-compatibility-' + width);
   await click('mat-radio-button[value=analyze] input', 'Analyze my training');
   await click('.onboarding-actions button.qs-mat-primary', 'Continue');
   await awaitUi(`(() => {
@@ -260,6 +401,9 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   const paths = JSON.stringify([newest, older]);
   const inOrder = `JSON.stringify([...document.querySelectorAll(${JSON.stringify(rows)})].map(a => a.pathname)) === ${JSON.stringify(paths)}`;
   await awaitUi(inOrder, 'recordings in workout order after a late import');
+  await awaitUi(visibleText('app-first-workout a[href*="focus=readiness"]', 'Training & recovery'), 'recurring analysis after the first real activity');
+  assert.equal(await evaluate('document.querySelector("app-first-workout").scrollWidth <= document.querySelector("app-first-workout").clientWidth + 1'), true);
+  await captureEvidence(send, evaluate, 'app-first-workout', 'first-workout-' + width);
   const beforeReload = await evaluate('performance.timeOrigin');
   await send('Page.reload', { ignoreCache: true });
   await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${inOrder})`, 'guided setup restored after a reload');
@@ -278,7 +422,7 @@ export async function checkAnalyzeJourney({ account, auth, db, providerFirst, ur
   await awaitUi(preferenceCount + ' === 0', 'preferences removed after dismissal');
 
   if (providerFirst) {
-    await checkSyncSetup({ send, url, awaitUi, visibleText, click, evaluate });
+    await checkSyncSetup({ db, uid, send, url, awaitUi, visibleText, click, evaluate });
     await checkDirectory({ db, uid, settings, send, url, awaitUi, visibleText, click, evaluate });
   }
 

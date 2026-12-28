@@ -1,12 +1,12 @@
 interface:
   display_name: "Analyze Activity Performance"
-  short_description: "Inspect metrics and optional workout reflections"
-  default_prompt: "Use $analyze-quantified-self-activity to summarize my latest run using its metrics and optional reflection when authorized."
+  short_description: "Inspect activity metrics and workout details"
+  default_prompt: "Use $analyze-quantified-self-activity to summarize my latest run using its metrics."
 dependencies:
   tools:
     - type: "mcp"
       value: "quantified-self"
-      description: "Permission-scoped Quantified Self activity details, metrics, identity-safe Training impact, charts, samples, descriptions, optional parent-event changes, and independently consented private reflections"
+      description: "Permission-scoped Quantified Self activity details, metrics, identity-safe Training impact, charts, samples, descriptions, optional parent-event changes"
       transport: "streamable_http"
       url: "https://quantified-self.io/mcp"
 policy:

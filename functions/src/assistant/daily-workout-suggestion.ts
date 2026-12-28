@@ -256,7 +256,8 @@ export async function runDailyWorkoutSuggestion(value: unknown, context: { auth?
         evidence.missingContext.push('Local provider formats were omitted to preserve the existing recovery and training context within its size limit. Review sync before sending.');
       }
     }
-    // Separate daily allowance. Never reserve/finalize Assistant billing-period quota.
+    // Separate daily allowance. Never reserve/finalize Assistant quota.
+
     if (!await dependencies.store.charge(uid, date, token, useAvailable, ...(evidence.goalsRevision === undefined ? [] : [evidence.goalsRevision]))) {
       outcome = 'waiting-import';
       return { localDate: date, state: outcome };

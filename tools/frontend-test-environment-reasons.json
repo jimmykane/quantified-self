@@ -287,6 +287,10 @@
     "environment": "angular",
     "reason": "Uses Angular dependency injection and DestroyRef with the dialog and router to verify single-use unsaved draft handoff, Firebase owner changes and the delayed callable execution fence."
   },
+  "src/app/services/event-details.service.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses TestBed to inject Firestore and Auth doubles and verify transactional field updates, conflict detection, unchanged retries and account changes during a save."
+  },
   "src/app/services/history-import-progress.service.spec.ts": {
     "environment": "angular",
     "reason": "Uses TestBed injection, toSignal teardown and Angular effects to verify one shared owner subscription, raw sign-out, A/B/A isolation, read-error recovery and expiry timer cleanup."

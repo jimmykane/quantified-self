@@ -8,9 +8,12 @@ import type {
   AssistantQuotaResetMode,
   AssistantQuotaStatus,
 } from '../../../shared/assistant.types';
-import { getAssistantRequestLimitForRole } from '../../../shared/limits';
+import { getAssistantRequestLimitForRole, GRACE_PERIOD_MILLISECONDS } from '../../../shared/limits';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
-import { getUserRoleAndGracePeriod, isGracePeriodActive } from '../utils';
+import { getUserRoleAndGracePeriod } from '../utils';
+import { isGracePeriodActive } from '../shared/user-entitlement';
+import { readProMonthlyQuotaStart } from './quota-policy';
+import { getTimestampMillis } from '../stripe/subscription-state';
 
 // Starting a separate Assistant ledger deliberately resets the allowance during
 // the AI Insights replacement; legacy usage is purged after the cutover.
@@ -18,8 +21,9 @@ const ASSISTANT_USAGE_COLLECTION = 'assistantUsage';
 const ASSISTANT_USAGE_DOC_VERSION = 2;
 const ASSISTANT_RESERVATION_TTL_MS = 10 * 60 * 1000;
 const RETIRED_BASIC_GRACE_REQUEST_LIMIT = 50;
+const LEGACY_PRO_REQUEST_LIMIT = 100;
 
-export const ASSISTANT_LIMIT_REACHED_MESSAGE = 'Assistant limit reached for this billing period.';
+export const ASSISTANT_LIMIT_REACHED_MESSAGE = 'Assistant limit reached for this period.';
 
 interface SubscriptionPeriod {
   role: 'basic' | 'pro';
@@ -100,7 +104,7 @@ const defaultAssistantQuotaDependencies: AssistantQuotaDependencies = {
   now: () => new Date(),
   createReservationId: () => randomUUID(),
   db: () => admin.firestore(),
-  getUserRoleAndGracePeriod,
+  getUserRoleAndGracePeriod: userID => getUserRoleAndGracePeriod(userID),
   isGracePeriodActive,
   getActiveSubscriptionPeriod: async (userID) => getActiveSubscriptionPeriodFromFirestore(userID),
   getLatestPaidSubscriptionPeriod: async (userID) => getLatestPaidSubscriptionPeriodFromFirestore(userID),
@@ -241,6 +245,31 @@ function buildCalendarMonthPeriod(now: Date): CalendarMonthPeriod {
   };
 }
 
+function buildProMonthlyWindow(
+  month: CalendarMonthPeriod,
+  graceHold = false,
+  entitlementEnd?: number,
+): ResolvedAssistantQuotaWindow {
+  const end = entitlementEnd === undefined
+    ? month.endDate
+    : new Date(Math.min(Date.parse(month.endDate), entitlementEnd)).toISOString();
+
+  return {
+    status: {
+      role: 'pro',
+      limit: getAssistantRequestLimitForRole('pro'),
+      periodStart: month.startDate,
+      periodEnd: end,
+      periodKind: graceHold ? 'grace_hold' : 'calendar_month',
+      resetMode: graceHold ? 'next_successful_payment' : 'date',
+      isEligible: true,
+    },
+    // Both paid and complimentary Pro use the same full-month identity. A
+    // subscription renewal or change to a grant deadline cannot refill it.
+    periodDocId: `pro_month_${buildUsageDocId(month.startDate, month.endDate)}`,
+  };
+}
+
 function getUsageDocRef(
   db: FirebaseFirestore.Firestore,
   userID: string,
@@ -377,16 +406,32 @@ async function resolveAssistantQuotaWindow(
   const currentPaidRole = role === 'pro' ? role : null;
 
   const activePeriod = await dependencies.getActiveSubscriptionPeriod(userID);
-  // Real paid Pro keeps its Stripe billing window. A complimentary grant
-  // has its own calendar allowance.
   const now = dependencies.now();
-  if (activePeriod?.role !== 'pro' && hasComplimentaryPro({ complimentaryProUntil }, now.getTime())) {
+  const activeComplimentary = hasComplimentaryPro({ complimentaryProUntil }, now.getTime());
+
+  const latestPaidPeriod = hasGrace && activePeriod?.role !== 'pro' && !activeComplimentary
+    ? await dependencies.getLatestPaidSubscriptionPeriod(userID)
+    : null;
+
+  const proMonthlyStart = activePeriod?.role === 'pro' || activeComplimentary || latestPaidPeriod?.role === 'pro' || currentPaidRole
+    ? await readProMonthlyQuotaStart(dependencies.db())
+    : null;
+
+  const monthlyProActive = proMonthlyStart !== null && proMonthlyStart <= now.getTime();
+
+  if (activePeriod?.role === 'pro' && monthlyProActive) {
+    return buildProMonthlyWindow(buildCalendarMonthPeriod(now));
+  }
+
+  if (activePeriod?.role !== 'pro' && activeComplimentary) {
     const month = buildCalendarMonthPeriod(now);
+
+    if (monthlyProActive) return buildProMonthlyWindow(month, false, complimentaryProUntil);
     const end = new Date(Math.min(Date.parse(month.endDate), complimentaryProUntil!)).toISOString();
     return {
       status: {
         role: 'pro',
-        limit: getAssistantRequestLimitForRole('pro'),
+        limit: LEGACY_PRO_REQUEST_LIMIT,
         periodStart: month.startDate,
         periodEnd: end,
         periodKind: 'calendar_month',
@@ -400,7 +445,7 @@ async function resolveAssistantQuotaWindow(
     return {
       status: {
         role: activePeriod.role,
-        limit: getAssistantRequestLimitForRole(activePeriod.role),
+        limit: LEGACY_PRO_REQUEST_LIMIT,
         periodStart: activePeriod.startDate,
         periodEnd: activePeriod.endDate,
         periodKind: 'subscription',
@@ -412,12 +457,29 @@ async function resolveAssistantQuotaWindow(
   }
 
   if (hasGrace) {
-    const latestPaidPeriod = await dependencies.getLatestPaidSubscriptionPeriod(userID);
     if (latestPaidPeriod) {
+      if (latestPaidPeriod.role === 'pro' && proMonthlyStart !== null) {
+        const status = (await dependencies.db().doc(`users/${userID}/system/status`).get()).data();
+        const observedDowngrade = getTimestampMillis(status?.lastDowngradedAt);
+        // A scheduled grace deadline can outlive an earlier loss of paid
+        // access. Bound the paid window by the recorded downgrade as well as
+        // the scheduled end, preserving the ledger across later reads.
+
+        const lastPaidInstant = Math.min(
+          (gracePeriodUntil ?? 0) - GRACE_PERIOD_MILLISECONDS,
+          Date.parse(latestPaidPeriod.endDate),
+          observedDowngrade ?? Infinity,
+        ) - 1;
+
+        if (lastPaidInstant >= proMonthlyStart && lastPaidInstant < now.getTime()) {
+          return buildProMonthlyWindow(buildCalendarMonthPeriod(new Date(lastPaidInstant)), true);
+        }
+      }
+
       return {
         status: {
           role: latestPaidPeriod.role === 'basic' ? 'free' : 'pro',
-          limit: latestPaidPeriod.role === 'basic' ? RETIRED_BASIC_GRACE_REQUEST_LIMIT : getAssistantRequestLimitForRole('pro'),
+          limit: latestPaidPeriod.role === 'basic' ? RETIRED_BASIC_GRACE_REQUEST_LIMIT : LEGACY_PRO_REQUEST_LIMIT,
           periodStart: latestPaidPeriod.startDate,
           periodEnd: latestPaidPeriod.endDate,
           periodKind: 'grace_hold',
@@ -458,7 +520,7 @@ async function resolveAssistantQuotaWindow(
   return {
     status: {
       role: currentPaidRole,
-      limit: getAssistantRequestLimitForRole(currentPaidRole),
+      limit: monthlyProActive ? getAssistantRequestLimitForRole(currentPaidRole) : LEGACY_PRO_REQUEST_LIMIT,
       periodStart: null,
       periodEnd: null,
       periodKind: hasGrace ? 'grace_hold' : 'no_billing_period',
@@ -538,7 +600,7 @@ export async function reserveAssistantQuotaForRequest(
   }
 
   if (!resolvedWindow.periodDocId || !resolvedWindow.status.periodStart || !resolvedWindow.status.periodEnd) {
-    throw new HttpsError('internal', 'Could not resolve an Assistant billing period for this account.');
+    throw new HttpsError('internal', 'Could not resolve an Assistant allowance period for this account.');
   }
 
   const reservationID = dependencies.createReservationId();

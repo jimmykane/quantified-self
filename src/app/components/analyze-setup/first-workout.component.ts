@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { DataDistance, User } from '@sports-alliance/sports-lib';
 import type { EventRead } from '@shared/event-read';
@@ -31,7 +32,7 @@ export function latestRecordings(events: EventRead[]) {
 @Component({
   selector: 'app-first-workout',
   standalone: true,
-  imports: [CalendarActivityRowComponent, PublicFeaturePreviewComponent, MatButtonModule],
+  imports: [CalendarActivityRowComponent, PublicFeaturePreviewComponent, MatButtonModule, RouterLink],
   templateUrl: './first-workout.component.html',
   styleUrl: './first-workout.component.scss',
 })

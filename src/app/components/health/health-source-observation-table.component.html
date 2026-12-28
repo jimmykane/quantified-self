@@ -11,10 +11,10 @@
           <tr>
             <th scope="col">Date</th>
             <th scope="col">Source</th>
-            <th scope="col">Duration</th>
-            <th scope="col">Score</th>
-            <th scope="col">HRV</th>
-            <th scope="col">Heart rate</th>
+            <th scope="col" class="health-reading">Duration</th>
+            <th scope="col" class="health-reading">Score</th>
+            <th scope="col" class="health-reading">HRV</th>
+            <th scope="col" class="health-reading">Heart rate</th>
           </tr>
         </thead>
         <tbody>
@@ -22,10 +22,10 @@
             <tr>
               <td>{{ row.dateText }}</td>
               <td>{{ row.sourceLabel }}</td>
-              <td>{{ row.durationText }}</td>
-              <td>{{ row.scoreText }}</td>
-              <td>{{ row.hrvText }}</td>
-              <td>{{ row.heartRateText }}</td>
+              <td class="health-reading">{{ row.durationText }}</td>
+              <td class="health-reading">{{ row.scoreText }}</td>
+              <td class="health-reading">{{ row.hrvText }}</td>
+              <td class="health-reading">{{ row.heartRateText }}</td>
             </tr>
           }
         </tbody>
@@ -43,7 +43,7 @@
             <th scope="col">Date</th>
             <th scope="col">Source</th>
             <th scope="col">Device</th>
-            <th scope="col">Reading</th>
+            <th scope="col" class="health-reading">Reading</th>
             <th scope="col">Reading type</th>
             <th scope="col">Recording completeness</th>
             <th scope="col">Updates</th>
@@ -57,7 +57,7 @@
               <td>{{ row.dateText }}</td>
               <td>{{ row.sourceLabel }}</td>
               <td>{{ row.deviceLabel }}</td>
-              <td>{{ row.valueText }}</td>
+              <td class="health-reading">{{ row.valueText }}</td>
               <td>{{ row.semanticsText }}</td>
               <td>{{ row.coverageText }}</td>
               <td>{{ row.freshnessText }}</td>

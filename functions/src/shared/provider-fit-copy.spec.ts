@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Readable } from 'node:stream';
-import { FitBaseType as T, FitEncoder } from 'fit-file-parser';
+import FitParser, { FitBaseType as T, FitEncoder } from 'fit-file-parser';
 import { Timestamp } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { isRetainedHikeFITCopy, skipVerifiedProviderFITCopy } from './provider-fit-copy';
 import { withHistoryExecution } from '../connection-history/context';
 import type { HistoryExecution } from '../connection-history/execution';
+import { syntheticProviderFit } from '../../test-utils/provider-summary-recording';
 
 const state = vi.hoisted(() => ({
   docs: new Map<string, { data: Record<string, unknown>; version: number }>(),
@@ -103,6 +104,17 @@ describe('retained FIT copy evidence', () => {
   it('requires the original to belong to the resolved event start', async () => {
     expect(await isRetainedHikeFITCopy(fixture(), fixture({ incoming: true }), +start + 1000)).toBe(false);
   });
+  it('does not decode either list when the retained-hike fallback receives an over-budget file', async () => {
+    const oversized = syntheticProviderFit({ sampleCount: 100_001 });
+    const small = fixture({ incoming: true });
+    const parse = vi.spyOn(FitParser.prototype, 'parseAsync');
+
+    try {
+      expect(await isRetainedHikeFITCopy(oversized, small)).toBe(false);
+      expect(await isRetainedHikeFITCopy(small, oversized)).toBe(false);
+      expect(parse).not.toHaveBeenCalled();
+    } finally { parse.mockRestore(); }
+  });
 });
 
 describe('verified provider copy completion', () => {
@@ -183,7 +195,7 @@ describe('verified provider copy completion', () => {
   });
   it('keeps unavailable source reads retryable with no private Storage error text', async () => {
     state.read.mockReturnValue({ createReadStream: () => { throw new Error('private/path/or/provider/error'); } });
-    await expect(run()).rejects.toThrow('Could not read the retained FIT for copy verification.');
+    await expect(run()).rejects.toThrow('Could not read the retained FIT for recording verification.');
     expect(state.update).not.toHaveBeenCalled();
   });
   it.each(['disconnected', 'replaced-account', 'pending-disconnect', 'wrong-owner', 'wrong-queue'])('rejects %s before reading Storage', async kind => {

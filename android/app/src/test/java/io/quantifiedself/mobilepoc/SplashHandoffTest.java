@@ -24,4 +24,9 @@ public class SplashHandoffTest {
         // Not ready before theme-init.js has created the image.
         assertEquals(true, script.contains("return !!window.qsBootMark&&window.qsBootMark.complete;"));
     }
+
+    @Test
+    public void releaseScriptAllowsTheCompleteWebStartupLayoutToCenter() {
+        assertEquals("document.documentElement.classList.add('qs-android-splash-released')", SplashHandoff.releasedScript());
+    }
 }

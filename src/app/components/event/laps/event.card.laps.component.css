@@ -9,7 +9,13 @@
 
 .table-container mat-cell,
 .table-container .mat-mdc-cell {
-  font-family: 'Barlow Condensed', 'Inter', sans-serif;
+  font-family: var(--qs-font-numeric);
+}
+
+.table-container :is(mat-header-cell, mat-cell, mat-footer-cell):not(.lap-index-cell, .lap-selection-cell, .lap-length-toggle-cell, .lap-length-detail-cell, .mat-column-Stroke) {
+  justify-content: flex-end;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 .lap-index-cell {

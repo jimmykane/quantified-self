@@ -40,6 +40,10 @@ response shape.
 It does not provide sleep-stage intervals, so COROS sessions retain their duration as an
 unknown stage rather than inferred Light, Deep, REM, or Awake stages.
 
+Current-day consumers handle COROS records that lack a provider timezone through the read-time policy and targeted
+[audit procedure](coros-integration.md#daily-health-and-sleep-ingestion). The same queue admission, ownership checks,
+committed transitions, schedule, retry policy and monitoring coverage apply. The timezone projection does not trigger a replay.
+
 ## Unified Health Compatibility Boundary
 
 The unified health foundation does not replace this pipeline. `users/{uid}/sleepSessions` remains

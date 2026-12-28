@@ -1,7 +1,7 @@
 .dashboard-today-card {
   background: var(--qs-surface-raised, var(--mat-sys-surface-container-low));
   border: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   margin: 0 0 0.85rem;
   min-width: 0;
   overflow: hidden;
@@ -29,8 +29,8 @@
   align-content: start;
   box-sizing: border-box;
   display: grid;
-  gap: 0.15rem;
-  padding: 0.9rem 1rem;
+  gap: var(--space-1);
+  padding: var(--space-4);
 }
 
 .dashboard-readiness-primary {
@@ -57,13 +57,13 @@
 .dashboard-current-state-primary small,
 .dashboard-current-state-row dt {
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.75rem;
+  font-size: var(--qs-text-micro);
   line-height: 1.2;
 }
 
 .dashboard-current-state-primary strong {
   font: var(--mat-sys-title-large);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -126,7 +126,7 @@
 
 .dashboard-readiness-primary-value b,
 .dashboard-current-state-row dd {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
 }
 
@@ -164,7 +164,7 @@
 
 .dashboard-readiness-imported-recovery strong {
   color: var(--mat-sys-on-surface);
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
 }
 
 .dashboard-readiness-recovery-indicator {
@@ -209,7 +209,7 @@
 
 .dashboard-current-state-row dd {
   font-size: 0.95rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.25;
   margin: 0.3rem 0 0;
   overflow-wrap: anywhere;
@@ -218,7 +218,7 @@
 .dashboard-current-state-row dl small {
   color: var(--mat-sys-on-surface-variant);
   display: block;
-  font-size: 0.68rem;
+  font-size: var(--qs-text-fine);
   line-height: 1.2;
   margin-top: 0.15rem;
 }
@@ -322,7 +322,7 @@
   white-space: nowrap;
 }
 .dashboard-direction-cue mat-icon { inline-size: 1em; block-size: 1em; font-size: 1em; }
-.dashboard-hrv-status .dashboard-direction-cue { font-size: 0.68rem; }
+.dashboard-hrv-status .dashboard-direction-cue { font-size: var(--qs-text-fine); }
 /* Ramp direction has no good/bad grade; the training state and history keep their assessment. */
 .dashboard-ramp-direction { --qs-today-cue-color: var(--qs-status-info); }
 .dashboard-ramp-direction.is-flat { --qs-today-cue-color: var(--mat-sys-on-surface-variant); }

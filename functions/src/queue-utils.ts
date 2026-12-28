@@ -15,6 +15,7 @@ import {
 import {
     cleanupQueueItemAfterUserDeletionGuard,
     QueueItemUserGuardedUpdateResult,
+    type UpdateQueueItemIfUserActiveParams,
 } from './queue/dispatch-marker';
 import {
     clearRevisionProcessingLeaseUpdate,
@@ -397,6 +398,7 @@ interface QueueItemTransitionIfCurrentUserActiveParams {
     actionDescription: string;
     isCurrent: (queueItem: Record<string, unknown>) => boolean;
     cleanupOnDeletedUser?: boolean;
+    isAuthorizedInTransaction?: UpdateQueueItemIfUserActiveParams['isAuthorizedInTransaction'];
 }
 
 async function runQueueItemTransitionIfCurrentUserActive(
@@ -434,6 +436,10 @@ async function runQueueItemTransitionIfCurrentUserActive(
             ? queueItemSnapshot.data() as Record<string, unknown>
             : null;
         if (!currentQueueItem || !params.isCurrent(currentQueueItem)) {
+            return QueueItemUserGuardedUpdateResult.NotCurrent;
+        }
+
+        if (params.isAuthorizedInTransaction && !(await params.isAuthorizedInTransaction(db, transaction))) {
             return QueueItemUserGuardedUpdateResult.NotCurrent;
         }
 
@@ -557,6 +563,8 @@ export interface IncreaseRetryCountIfCurrentUserActiveParams {
     destinationRestartProviderUserID?: string;
     /** Provider state to change atomically on a retry, never on exhaustion. */
     additionalRetryData?: Record<string, unknown>;
+    /** Additional server-owned authority for replacing a confirmed provider operation. */
+    isAuthorizedInTransaction?: UpdateQueueItemIfUserActiveParams['isAuthorizedInTransaction'];
     /** Adds provider-owned state to the same transaction as retry-exhausted DLQ movement. */
     onRetryExhaustedInTransaction?: (
         transaction: admin.firestore.Transaction,
@@ -1038,10 +1046,19 @@ export async function increaseRetryCountForQueueItem(
 }
 
 
+interface ProviderDuplicateCompletionGuard {
+    userID: string;
+    isCurrent: QueueRevisionGuard['isCurrent'];
+    beforeComplete: (transaction: admin.firestore.Transaction) => Promise<void>;
+    /** Claimed workers can route failed atomic completion through their retry handler. */
+    throwOnFailure?: boolean;
+}
+
 async function updateToProcessedIfCurrentUserActive(
     queueItem: QueueItemInterface,
     additionalData: Record<string, unknown> | undefined,
     revisionGuard: QueueRevisionGuard,
+    duplicateGuard?: ProviderDuplicateCompletionGuard,
 ): Promise<QueueResult.Processed | QueueResult.Failed> {
     const nowMs = Date.now();
     try {
@@ -1052,7 +1069,9 @@ async function updateToProcessedIfCurrentUserActive(
             logPrefix: revisionGuard.logPrefix,
             actionDescription: 'processed-state transition',
             isCurrent: revisionGuard.isCurrent,
-        }, transaction => {
+            cleanupOnDeletedUser: duplicateGuard ? Boolean(queueItem.firebaseUserID) : undefined,
+        }, async transaction => {
+            await duplicateGuard?.beforeComplete(transaction);
             transaction.update(queueItem.ref!, {
                 processed: true,
                 processedAt: nowMs,
@@ -1072,7 +1091,7 @@ async function updateToProcessedIfCurrentUserActive(
         }
         return QueueResult.Processed;
     } catch (error) {
-        if (error instanceof HistoryLifecycleChangedError) throw error;
+        if (error instanceof HistoryLifecycleChangedError || duplicateGuard?.throwOnFailure) throw error;
         logger.error(new Error(`Could not update guarded processed state for ${queueItem.id}: ${error}`));
         return QueueResult.Failed;
     }
@@ -1123,10 +1142,24 @@ async function updateLegacySleepQueueToProcessedIfCurrentAndNotCleanupTombstoned
     }
 }
 
-export async function updateToProcessed(queueItem: QueueItemInterface, bulkWriter?: admin.firestore.BulkWriter, additionalData?: Record<string, unknown>): Promise<QueueResult.Processed | QueueResult.Failed> {
+export async function updateToProcessed(
+    queueItem: QueueItemInterface, bulkWriter?: admin.firestore.BulkWriter, additionalData?: admin.firestore.DocumentData,
+    duplicateGuard?: ProviderDuplicateCompletionGuard,
+): Promise<QueueResult.Processed | QueueResult.Failed> {
     if (!queueItem.ref) {
         throw new Error(`No document reference supplied for queue item ${queueItem.id}`);
     }
+
+    if (duplicateGuard) {
+        return updateToProcessedIfCurrentUserActive(queueItem, additionalData, {
+            userID: duplicateGuard.userID, phasePrefix: 'provider_duplicate', logPrefix: 'ProviderDuplicate',
+            isCurrent: current => (!current.firebaseUserID || current.firebaseUserID === duplicateGuard.userID)
+                && isCurrentQueueRevision({ currentQueueItem: current, attemptedQueueItem: queueItem,
+                    legacyIdentityMatches: Number.isFinite(queueItem.dateCreated) && current.dateCreated === queueItem.dateCreated })
+                && duplicateGuard.isCurrent(current),
+        }, duplicateGuard);
+    }
+
     const revisionGuard = getQueueRevisionGuard(queueItem);
     if (revisionGuard) {
         return updateToProcessedIfCurrentUserActive(queueItem, additionalData, revisionGuard);

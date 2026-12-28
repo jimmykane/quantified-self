@@ -19,8 +19,6 @@ import {
 export const MCP_OAUTH_SCOPES = {
   MetricsRead: 'metrics:read',
   HealthRead: 'health:read',
-  WorkoutReflectionsRead: 'workout-reflections:read',
-  WorkoutReflectionsWrite: 'workout-reflections:write',
   TimelineNotesRead: 'timeline-notes:read',
   TimelineNotesWrite: 'timeline-notes:write',
   PrivatePlanTemplatesRead: 'private-plan-templates:read',
@@ -42,6 +40,12 @@ export const MCP_OAUTH_SCOPES = {
 
 export type McpOAuthScope = typeof MCP_OAUTH_SCOPES[keyof typeof MCP_OAUTH_SCOPES];
 
+// Older clients and persisted grants can still contain these retired capabilities.
+// Dropping only these two values preserves unrelated permissions during refresh.
+function withoutRetiredScopes<T extends string>(scopes: readonly T[]): T[] {
+  return scopes.filter(scope => scope !== 'workout-reflections:read' && scope !== 'workout-reflections:write');
+}
+
 export function hasValidMcpScopeDependencies(
   scopes: readonly McpOAuthScope[],
 ): boolean {
@@ -51,12 +55,8 @@ export function hasValidMcpScopeDependencies(
   ) && !(
     (selected.has(MCP_OAUTH_SCOPES.ActivityLocationRead)
       || selected.has(MCP_OAUTH_SCOPES.ActivityDescriptionsRead)
-      || selected.has(MCP_OAUTH_SCOPES.EventsWrite)
-      || selected.has(MCP_OAUTH_SCOPES.WorkoutReflectionsRead)
-      || selected.has(MCP_OAUTH_SCOPES.WorkoutReflectionsWrite))
+      || selected.has(MCP_OAUTH_SCOPES.EventsWrite))
     && !selected.has(MCP_OAUTH_SCOPES.ActivityDetailsRead)
-  ) && !(
-    selected.has(MCP_OAUTH_SCOPES.WorkoutReflectionsWrite) && !selected.has(MCP_OAUTH_SCOPES.WorkoutReflectionsRead)
   ) && !(
     selected.has(MCP_OAUTH_SCOPES.TimelineNotesWrite)
     && !selected.has(MCP_OAUTH_SCOPES.TimelineNotesRead)
@@ -294,6 +294,7 @@ export interface AuthorizationRequestRecord {
   codeChallenge: string;
   state: string | null;
   scopes: McpOAuthScope[];
+  requiresExplicitScopeSelection?: true;
   audience: string;
   clientAuth?: ClientTokenEndpointAuth;
   createdAtMs: number;
@@ -539,7 +540,7 @@ function toMcpConnectionSummary(connection: McpConnection): McpConnectionSummary
     clientId: connection.clientId,
     clientName: connection.clientName,
     redirectHost: connection.redirectHost,
-    scopes: connection.scopes,
+    scopes: withoutRetiredScopes(connection.scopes),
     createdAtMs: connection.createdAtMs,
     lastUsedAtMs: connection.lastUsedAtMs,
   };
@@ -865,7 +866,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             uid: code.uid,
             connectionId: code.connectionId,
             grantId,
-            scopes: code.scopes,
+            scopes: withoutRetiredScopes(code.scopes),
             expireAt: timestamp(input.accessTokenRecord.expiresAtMs),
           },
         );
@@ -875,7 +876,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             ...input.refreshTokenRecord,
             uid: code.uid,
             connectionId: code.connectionId,
-            scopes: code.scopes,
+            scopes: withoutRetiredScopes(code.scopes),
             clientAuth: input.clientAuth,
             active: true,
             expireAt: timestamp(input.refreshTokenRecord.expiresAtMs),
@@ -886,7 +887,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           clientId: code.clientId,
           clientName,
           redirectHost,
-          scopes: code.scopes,
+          scopes: withoutRetiredScopes(code.scopes),
           audience: code.audience,
           grantId,
           clientAuth: input.clientAuth,
@@ -969,7 +970,9 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             'scope_exceeds_grant',
           );
         }
-        const nextScopes = input.requestedScopes || refresh.scopes;
+
+        const nextScopes = input.requestedScopes || withoutRetiredScopes(refresh.scopes);
+
         if (
           !hasValidMcpScopeDependencies(refresh.scopes)
           || !hasValidMcpScopeDependencies(nextScopes)
@@ -1097,7 +1100,8 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             'The MCP authorization grant was superseded.',
           );
         }
-        if (token.scopes.some(scope => !connection.scopes.includes(scope))) {
+
+        if (withoutRetiredScopes(token.scopes).some(scope => !connection.scopes.includes(scope))) {
           throw new McpBearerAuthenticationError(
             'connection_scope_reduced',
             'The MCP connection no longer authorizes this access token.',
@@ -1407,7 +1411,9 @@ export function normalizeOAuthScopes(value: unknown): McpOAuthScope[] {
   const requested = Array.isArray(value)
     ? value.map(scope => `${scope}`)
     : `${value || ''}`.split(/\s+/);
-  const unique = [...new Set(requested.map(scope => scope.trim()).filter(Boolean))];
+
+  const unique = withoutRetiredScopes([...new Set(requested.map(scope => scope.trim()).filter(Boolean))]);
+
   if (
     !unique.length
     || unique.some(scope => !Object.values(MCP_OAUTH_SCOPES).includes(scope as McpOAuthScope))
@@ -1435,6 +1441,25 @@ export function rejectRepeatedOAuthParameters(params: Record<string, unknown>): 
       'repeated_parameters',
     );
   }
+}
+
+function supportsChatGptDefaultScopes(clientId: string, redirectUri: string, metadata: ClientMetadata): boolean {
+  if (
+    metadata.client_id !== clientId
+    || metadata.token_endpoint_auth_method !== 'private_key_jwt'
+    || metadata.token_endpoint_auth_signing_alg !== 'RS256'
+    || metadata.jwks_uri !== 'https://chatgpt.com/oauth/jwks.json'
+  ) {
+    return false;
+  }
+
+  if (clientId === 'https://chatgpt.com/oauth/client.json') {
+    return redirectUri === 'https://chatgpt.com/connector_platform_oauth_redirect';
+  }
+
+  const callbackId = /^https:\/\/chatgpt\.com\/oauth\/([A-Za-z0-9_-]+)\/client\.json$/.exec(clientId)?.[1];
+
+  return callbackId !== undefined && redirectUri === `https://chatgpt.com/connector/oauth/${callbackId}`;
 }
 
 function normalizeOAuthScopeParameter(value: unknown): McpOAuthScope[] {
@@ -2052,6 +2077,7 @@ export function createMcpOAuthService(
         throw new McpOAuthError('invalid_client', 'redirect_uri is not registered by the client metadata document.');
       }
       const redirectHost = validateRedirectUri(redirectUri).host;
+      const useDefaultScopes = params.scope === undefined && supportsChatGptDefaultScopes(clientId, redirectUri, metadata);
       let state: string | null = null;
       let codeChallenge: string;
       let audience: string;
@@ -2079,7 +2105,10 @@ export function createMcpOAuthService(
         if (!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
           throw new McpOAuthError('invalid_request', 'The PKCE code challenge is invalid.');
         }
-        scopes = normalizeOAuthScopeParameter(params.scope);
+
+        scopes = useDefaultScopes
+          ? normalizeOAuthScopes(Object.values(MCP_OAUTH_SCOPES))
+          : normalizeOAuthScopeParameter(params.scope);
       } catch (error) {
         if (!(error instanceof McpOAuthError)) {
           throw error;
@@ -2111,6 +2140,11 @@ export function createMcpOAuthService(
         expiresAtMs: nowMs + AUTHORIZATION_REQUEST_LIFETIME_MS,
         status: 'pending',
       };
+
+      if (useDefaultScopes) {
+        record.requiresExplicitScopeSelection = true;
+      }
+
       await store.saveAuthorizationRequest(record);
       return {
         requestId,
@@ -2135,7 +2169,7 @@ export function createMcpOAuthService(
         clientIdHost: new URL(request.clientId).host,
         redirectUri: request.redirectUri,
         redirectHost: request.redirectHost,
-        scopes: request.scopes,
+        scopes: withoutRetiredScopes(request.scopes),
         expiresAtMs: request.expiresAtMs,
         loopbackRedirect: ['localhost', '127.0.0.1', '[::1]'].includes(
           new URL(request.redirectUri).hostname,
@@ -2164,6 +2198,10 @@ export function createMcpOAuthService(
       const request = await store.getAuthorizationRequest(requestId);
       if (!request || request.status !== 'pending' || request.expiresAtMs <= nowMs) {
         throw new McpOAuthError('invalid_request', 'The authorization request is invalid or expired.');
+      }
+
+      if (request.requiresExplicitScopeSelection && !Array.isArray(input.grantedScopes)) {
+        throw new McpOAuthError('invalid_scope', 'Explicit permission selection is required for this authorization request.');
       }
       // Legacy consent requests may omit the selection. Preserve their existing
       // permissions, but never implicitly opt them into authored notes, descriptions or planning data.
@@ -2310,7 +2348,7 @@ export function createMcpOAuthService(
         token_type: 'Bearer',
         expires_in: ACCESS_TOKEN_LIFETIME_MS / 1000,
         refresh_token: rawRefreshToken,
-        scope: codeRecord.scopes.join(' '),
+        scope: withoutRetiredScopes(codeRecord.scopes).join(' '),
       };
     },
 
@@ -2382,7 +2420,9 @@ export function createMcpOAuthService(
         },
         nowMs,
       });
-      const scopes = requestedScopes || refresh.scopes;
+
+      const scopes = requestedScopes || withoutRetiredScopes(refresh.scopes);
+
       return {
         access_token: nextRawAccessToken,
         token_type: 'Bearer',
@@ -2471,7 +2511,8 @@ export function createMcpOAuthService(
           'The MCP authorization grant was superseded.',
         );
       }
-      if (token.scopes.some(scope => !connection.scopes.includes(scope))) {
+
+      if (withoutRetiredScopes(token.scopes).some(scope => !connection.scopes.includes(scope))) {
         throw new McpBearerAuthenticationError(
           'connection_scope_reduced',
           'The MCP connection no longer authorizes this access token.',
@@ -2483,7 +2524,7 @@ export function createMcpOAuthService(
         clientId: token.clientId,
         connectionId: token.connectionId,
         grantId: token.grantId,
-        scopes: token.scopes,
+        scopes: withoutRetiredScopes(token.scopes),
       };
     },
 

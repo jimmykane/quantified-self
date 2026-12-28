@@ -1162,7 +1162,7 @@ describe('DashboardTileConfiguration', () => {
     expect(routeServiceMock.watchHasAnyRoutePreview).not.toHaveBeenCalled();
     expect(derivedMetricsServiceMock.watch).not.toHaveBeenCalled();
     expectDashboardSettingsOnlyWrite(userServiceMock, dialogData, 0, true);
-    expect(dialogData.user.settings.dashboardSettings.today.metrics).toEqual(['load']);
+    expect(dialogData.user.settings.dashboardSettings.today.metrics).toEqual(['load', 'sleep']);
   });
 
   it('keeps the layout when reset is cancelled', async () => {

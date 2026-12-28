@@ -28,6 +28,10 @@ The Android demo workflow builds the PR APK and checks Firebase emulator flows. 
 [signed APK smoke test](android-development.md#verify-the-signed-apk-before-distribution) runs on a physical
 phone before distributing a signed build.
 
+`npm run test:rules` stages the repository's Firestore and Storage rules in a temporary demo configuration and selects
+available loopback ports for both emulators, the hub, and logging. The runner supplies the selected Firestore and Storage
+ports to the full Rules suite, so running local emulators can stay available during verification.
+
 Keep suite jobs independent except for their shared scheduling plans when adding CI checks. Add any new mandatory job to the final gate and its executable
 failure tests. Do not put frontend or Rules tests back after the Functions suite, or raise per-runner worker limits
 to obtain parallelism. Node setup caches npm downloads using the applicable lockfiles; each runner still uses `npm ci`.
@@ -516,6 +520,13 @@ After opening the newest activity, the two journeys verify that **Keep defaults*
 completion and remove the Dashboard invitation.
 Both check the history default, a single authorization completion, sample and live activities, then reload and open
 the newest recording after an older one arrives.
+The provider-first and plan-first journeys run at 1440px and 390px respectively. Both check unsupported Garmin
+completed-activity delivery before checkout and the training/recovery entry after a recording becomes available.
+Two additional synthetic accounts exercise Sync goal selection, account policies, the contextual trial checkout and
+return at both widths. The test substitutes provider connection projections and opens the first-transfer link to check
+the prefilled source without starting a send. The Analyze journey exercises actual local provider authorization
+callbacks. For a local evidence run, set `QS_WEB_E2E_EVIDENCE_DIRECTORY` to an external directory to save synthetic
+screenshots.
 
 The demo supplies checkout responses and a Pro claim locally. The temporary Functions entrypoint substitutes customer
 linking and Garmin and Suunto authorization. It checks the permission request and writes synthetic connection metadata.

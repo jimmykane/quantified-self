@@ -87,8 +87,7 @@ export class AssistantService {
       if ((validation.data.activityTagChangesEnabled === true) !== (request.activityTagChangesEnabled === true)
         || (validation.data.timelineNoteChangesEnabled === true) !== (request.timelineNoteChangesEnabled === true)
         || (validation.data.measurementChangesEnabled === true) !== (request.measurementChangesEnabled === true)
-        || (validation.data.trainingThresholdsEnabled === true) !== (request.trainingThresholdsEnabled === true)
-        || (validation.data.reflectionChangesEnabled === true) !== (request.reflectionChangesEnabled === true)) {
+        || (validation.data.trainingThresholdsEnabled === true) !== (request.trainingThresholdsEnabled === true)) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant content-change access setting changed.');
       }
       if ((validation.data.trainingPlanChangesEnabled === true) !== (request.trainingPlanChangesEnabled === true)
@@ -143,7 +142,6 @@ export class AssistantService {
       const activityTagChangesEnabled = response.data.activityTagChangesEnabled ?? false;
       const timelineNoteChangesEnabled = response.data.timelineNoteChangesEnabled ?? false;
       const measurementChangesEnabled = response.data.measurementChangesEnabled ?? false;
-      const reflectionChangesEnabled = response.data.reflectionChangesEnabled ?? false;
       const trainingThresholdsEnabled = response.data.trainingThresholdsEnabled ?? false;
       const trainingPlansEnabled = response.data.trainingPlansEnabled ?? false;
       const trainingPlanChangesEnabled = response.data.trainingPlanChangesEnabled ?? false;
@@ -158,7 +156,8 @@ export class AssistantService {
       if (typeof timelineNotesEnabled !== 'boolean') {
         throw new AssistantError('INTERNAL', 'The saved Assistant data-access setting is invalid.');
       }
-      if (typeof activityTagChangesEnabled !== 'boolean' || typeof timelineNoteChangesEnabled !== 'boolean' || typeof measurementChangesEnabled !== 'boolean' || typeof reflectionChangesEnabled !== 'boolean' || typeof trainingThresholdsEnabled !== 'boolean'
+
+      if (![activityTagChangesEnabled, timelineNoteChangesEnabled, measurementChangesEnabled, trainingThresholdsEnabled].every(value => value === true || value === false)
         || (timelineNoteChangesEnabled && !timelineNotesEnabled)) {
         throw new AssistantError('INTERNAL', 'The saved Assistant content-change access is invalid.');
       }
@@ -189,7 +188,6 @@ export class AssistantService {
           ...(activityTagChangesEnabled ? { activityTagChangesEnabled: true } : {}),
           ...(timelineNoteChangesEnabled ? { timelineNoteChangesEnabled: true } : {}),
           ...(measurementChangesEnabled ? { measurementChangesEnabled: true } : {}),
-          ...(reflectionChangesEnabled ? { reflectionChangesEnabled: true } : {}),
           ...(trainingThresholdsEnabled ? { trainingThresholdsEnabled: true } : {}),
           ...(trainingPlansEnabled ? { trainingPlansEnabled: true } : {}),
           ...(trainingPlanChangesEnabled ? { trainingPlanChangesEnabled: true } : {}),
@@ -213,7 +211,6 @@ export class AssistantService {
         ...(activityTagChangesEnabled ? { activityTagChangesEnabled: true } : {}),
         ...(timelineNoteChangesEnabled ? { timelineNoteChangesEnabled: true } : {}),
         ...(measurementChangesEnabled ? { measurementChangesEnabled: true } : {}),
-        ...(reflectionChangesEnabled ? { reflectionChangesEnabled: true } : {}),
         ...(trainingThresholdsEnabled ? { trainingThresholdsEnabled: true } : {}),
         ...(trainingPlansEnabled ? { trainingPlansEnabled: true } : {}),
         ...(trainingPlanChangesEnabled ? { trainingPlanChangesEnabled: true } : {}),
@@ -239,7 +236,6 @@ export class AssistantService {
     activityTagChangesEnabled = false,
     timelineNoteChangesEnabled = false,
     measurementChangesEnabled = false,
-    reflectionChangesEnabled = false,
     trainingThresholdsEnabled = false,
   ): Promise<AssistantConversation> {
     try {
@@ -252,7 +248,6 @@ export class AssistantService {
           ...(activityTagChangesEnabled ? { activityTagChangesEnabled: true } : {}),
           ...(timelineNoteChangesEnabled ? { timelineNoteChangesEnabled: true } : {}),
           ...(measurementChangesEnabled ? { measurementChangesEnabled: true } : {}),
-          ...(reflectionChangesEnabled ? { reflectionChangesEnabled: true } : {}),
           ...(trainingThresholdsEnabled ? { trainingThresholdsEnabled: true } : {}),
           ...(trainingPlansEnabled ? { trainingPlansEnabled: true } : {}),
           ...(trainingPlanChangesEnabled ? { trainingPlanChangesEnabled: true } : {}),
@@ -267,8 +262,7 @@ export class AssistantService {
       if ((response.data.activityTagChangesEnabled ?? false) !== activityTagChangesEnabled
         || (response.data.timelineNoteChangesEnabled ?? false) !== timelineNoteChangesEnabled
         || (response.data.measurementChangesEnabled ?? false) !== measurementChangesEnabled
-        || (response.data.trainingThresholdsEnabled ?? false) !== trainingThresholdsEnabled
-        || (response.data.reflectionChangesEnabled ?? false) !== reflectionChangesEnabled) {
+        || (response.data.trainingThresholdsEnabled ?? false) !== trainingThresholdsEnabled) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant content-change access was not confirmed.');
       }
       if ((response.data.trainingPlanChangesEnabled ?? false) !== trainingPlanChangesEnabled

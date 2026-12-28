@@ -1,7 +1,8 @@
 import type { HealthRangeQuery, HealthRangeResult, HealthSampleChunk } from './health';
-import { nightlyHealthAccountKey } from './nightly-hrv';
+import { nightlyHealthAccountKey, sleepEvidenceSourceKey } from './nightly-hrv';
+import { READINESS_SLEEP_BASELINE_NIGHTS, READINESS_SLEEP_MAX_AGE_MS, READINESS_SLEEP_LOOKBACK_MS } from './readiness-legacy';
 import { decodeSleepSessionSportsLibData } from './sports-lib-health-data';
-import { resolveSleepDisplayDate, SLEEP_PROVIDERS, type SleepSession } from './sleep';
+import { normalizeSleepProvider, resolveSleepDisplayDate, SLEEP_PROVIDERS, type SleepSession } from './sleep';
 
 /** Read-time provenance only. Never persist this annotation or forward it through MCP. */
 export type CalculatedSleepHeartRateSession = SleepSession & {
@@ -38,6 +39,52 @@ function candidates(uid: string, sessions: readonly SleepSession[]): SleepSessio
     && s.endTimeMs - s.startTimeMs >= 60 * 60_000 && s.endTimeMs - s.startTimeMs <= 18 * 60 * 60_000
     && (!positive(decoded.vitals?.averageHeartRateBpm) || !positive(decoded.vitals?.minimumHeartRateBpm));
   });
+}
+
+export type NightlyHeartRateScope = 'all' | 'readiness' | 'latest-source';
+
+/** Readiness needs the current source and its baseline; Health highlights need only each source's latest night. */
+export function selectNightlyHeartRateSessions(sessions: readonly SleepSession[], scope: NightlyHeartRateScope, nowMs = Date.now()): readonly SleepSession[] {
+  if (scope === 'all') return sessions;
+
+  const nights = sessions.filter(session => !session.isNap && normalizeSleepProvider(session.source?.provider) !== null && !!resolveSleepDisplayDate(session)
+    && Number.isFinite(session.startTimeMs) && Number.isFinite(session.endTimeMs) && session.endTimeMs > session.startTimeMs)
+    .sort((a, b) => b.endTimeMs - a.endTimeMs || String(b.source.provider).localeCompare(String(a.source.provider))
+      || resolveSleepDisplayDate(b)!.localeCompare(resolveSleepDisplayDate(a)!) || String(b.id || '').localeCompare(String(a.id || '')));
+
+  if (scope === 'latest-source') {
+    const latestDates = new Map<string, string>();
+
+    for (const night of nights) {
+      const key = sleepEvidenceSourceKey(night);
+
+      if (!latestDates.has(key)) latestDates.set(key, resolveSleepDisplayDate(night)!);
+    }
+
+    return nights.filter(night => night.source.provider === SLEEP_PROVIDERS.GarminAPI
+      && latestDates.get(sleepEvidenceSourceKey(night)) === resolveSleepDisplayDate(night));
+  }
+
+  const current = nights.find(night => night.endTimeMs <= nowMs && nowMs - night.endTimeMs <= READINESS_SLEEP_MAX_AGE_MS);
+  // The Dashboard reevaluates when a nearly completed future night becomes eligible.
+  const future = nights.filter(night => night.endTimeMs > nowMs && night.endTimeMs <= nowMs + 18 * 3600000);
+  const selected = new Set<SleepSession>();
+
+  for (const latest of [current, ...future]) {
+    if (!latest || latest.source.provider !== SLEEP_PROVIDERS.GarminAPI) continue;
+    const source = sleepEvidenceSourceKey(latest);
+    const latestDate = resolveSleepDisplayDate(latest)!;
+
+    const sourceNights = nights.filter(night => sleepEvidenceSourceKey(night) === source && night.endTimeMs <= latest.endTimeMs
+      && night.endTimeMs >= nowMs - READINESS_SLEEP_LOOKBACK_MS);
+
+    const dates = new Set([latestDate, ...[...new Set(sourceNights.map(night => resolveSleepDisplayDate(night)!))]
+      .filter(date => date !== latestDate).slice(0, READINESS_SLEEP_BASELINE_NIGHTS)]);
+
+    sourceNights.filter(night => dates.has(resolveSleepDisplayDate(night)!)).forEach(night => selected.add(night));
+  }
+
+  return [...selected];
 }
 
 /** Include adjacent provider dates: a night can cross local midnight and UTC boundaries. */

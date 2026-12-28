@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import { isActivityIdentityConflict } from '../shared/activity-identity-conflict';
 import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
 import { createProviderConflictReview } from '../queue/provider-conflict-capture';
-import { ProviderImportDuplicateError } from '../shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 import * as admin from 'firebase-admin';
 import { notifyNewActivityAfterPersistence } from '../web-push/activity-admission';
 import * as logger from 'firebase-functions/logger';
@@ -22,7 +22,7 @@ import {
 import { WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
 import { shouldSkipQueueWorkForDeletedUser } from '../queue/user-deletion-skip';
 import { isServiceDisconnectPendingForUser } from '../service-disconnect-pending';
-import { resolveProviderImportEventID } from '../queue/provider-event-id';
+import { resolveProviderImportEventID, settleProviderImportDuplicateInTransaction, type ProviderImportEventIDRequest } from '../queue/provider-event-id';
 import { hasProAccess, setEvent } from '../utils';
 import { enqueueActivitySyncAfterEventPersistence } from '../activity-sync/enqueue-after-event-persistence';
 import { isActivitySyncOutboundEcho } from '../activity-sync/outbound-fingerprint';
@@ -125,6 +125,9 @@ export async function processWahooWorkoutQueueItem(
   }
   let conflictSource: ProviderWorkoutConflictSource | undefined;
   let conflictAccountGuard: WahooActiveAccountGuard | undefined;
+  let reservationRequest: ProviderImportEventIDRequest | undefined;
+  let reservedEventID: string | undefined;
+
   try {
     if (!(await hasProAccess(userID))) {
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
@@ -165,7 +168,8 @@ export async function processWahooWorkoutQueueItem(
     // separately from the later event write so neither durable mutation can
     // be attributed to an account that was replaced during parsing.
     await assertWahooActiveAccountGuardCurrent(userID, accountGuard);
-    const eventID = await resolveProviderImportEventID({
+    reservationRequest = {
+      coordinateCrossProviderCopies: true,
       userID,
       startDate: event.startDate,
       serviceName: ServiceNames.WahooAPI,
@@ -181,7 +185,10 @@ export async function processWahooWorkoutQueueItem(
           accountGuard,
         );
       },
-    });
+    };
+    const eventID = await resolveProviderImportEventID(reservationRequest);
+    reservedEventID = eventID;
+
     const metadata = new WahooAPIEventMetaData(
       queueItem.workoutID,
       queueItem.workoutSummaryID,
@@ -253,15 +260,41 @@ export async function processWahooWorkoutQueueItem(
       });
     }
     return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {}, true);
-  } catch (error) {
+  } catch (caughtError) {
+    let error = caughtError;
+
     if (error instanceof ProviderImportDuplicateError) {
       logger.info('Skipping a verified cross-provider recording of an existing activity.', {
         serviceName: ServiceNames.WahooAPI, queueItemId: queueItem.id, eventID: error.eventID,
       });
-      return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
-        resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: error.eventID,
-      });
+
+      if (!reservationRequest || !reservedEventID || !conflictAccountGuard) {
+        return failWahooWorkoutQueueRevision(queueItem, processingOwner, new ProviderImportInProgressError());
+      }
+
+      const request = reservationRequest;
+      const reserved = reservedEventID;
+      const guard = conflictAccountGuard;
+      const duplicate = error;
+
+      try {
+        return await completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
+          resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: duplicate.eventID,
+        }, false, async transaction => {
+          await assertWahooActiveAccountGuardCurrentInTransaction(transaction, userID, guard);
+          await settleProviderImportDuplicateInTransaction(admin.firestore(), transaction, request, reserved, duplicate);
+        });
+      } catch (completionError) {
+        // A failed settlement rolls back the queue completion. Use the same claimed-worker
+        // retry/deferral path to release the lease instead of acknowledging a later task as busy.
+        error = completionError;
+      }
     }
+
+    if (error instanceof ProviderImportInProgressError) {
+      return failWahooWorkoutQueueRevision(queueItem, processingOwner, error);
+    }
+
     if (isActivityIdentityConflict(error)) {
       const guard = conflictAccountGuard;
       const review = guard && createProviderConflictReview(error, conflictSource, queueItem, userID, async transaction => {

@@ -167,12 +167,6 @@ describe('McpAuthorizationComponent', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
   });
 
-  it('removes all reflection descendants when their activity parent is unchecked', () => {
-    const component = TestBed.createComponent(McpAuthorizationComponent).componentInstance;
-    component.selectedScopes.set(['activity-details:read', 'workout-reflections:read', 'workout-reflections:write', 'metrics:read']);
-    component.toggleScope('activity-details:read', { checked: false } as MatCheckboxChange);
-    expect(component.selectedScopes()).toEqual(['metrics:read']);
-  });
 
   it('starts private templates off and removes that grant with its Training parent', async () => {
     functions.call.mockResolvedValueOnce({ data: { requestId: 'template-request',

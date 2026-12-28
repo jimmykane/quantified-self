@@ -40,11 +40,11 @@ import { EventImporterFIT } from '@sports-alliance/sports-lib';
 import { SuuntoAppEventMetaData } from '@sports-alliance/sports-lib';
 import { uploadDebugFile } from './debug-utils';
 import { isActivityIdentityConflict } from './shared/activity-identity-conflict';
-import { authorizeProviderConflictToken, createProviderConflictReview, type ProviderConflictReview } from './queue/provider-conflict-capture';
+import { authorizeIndependentRecording, authorizeProviderConflictToken, createProviderConflictReview, type ProviderConflictReview } from './queue/provider-conflict-capture';
 import type { ProviderWorkoutConflictSource } from './shared/provider-summary-conflict';
 import { getCOROSQueueRevisionIdentity } from './coros/queue-revision';
 import { getActiveRevisionProcessingLease } from './queue/revision-processing-lease';
-import { ProviderImportDuplicateError } from './shared/provider-import-duplicate';
+import { ProviderImportDuplicateError, ProviderImportInProgressError } from './shared/provider-import-duplicate';
 import { createParsingOptions } from '../../shared/parsing-options';
 import { inspectFitPayload, normalizeDownloadedFitPayload } from './shared/fit-payload';
 import { enqueueActivitySyncAfterEventPersistence } from './activity-sync/enqueue-after-event-persistence';
@@ -62,7 +62,7 @@ import {
   markQueueItemDeletedForUserCleanup,
   QUEUE_CLEANUP_TOMBSTONE_REASONS,
 } from './queue/cleanup-tombstone';
-import { resolveProviderImportEventID } from './queue/provider-event-id';
+import { assertIndependentProviderReservationCurrent, recoverIndependentProviderEventID, resolveProviderImportEventID, settleProviderImportDuplicateInTransaction, type ProviderImportEventIDRequest } from './queue/provider-event-id';
 import { processWahooWorkoutQueueItem } from './wahoo/processor';
 import {
   deferWorkoutQueueItemForTokenRefreshContention,
@@ -1371,6 +1371,9 @@ async function parseHistoryGuardedWorkoutQueueItem(
     logger.info('Ending timer: DownloadFit');
     logger.info(`File size: ${result.byteLength || result.length} bytes for queue item ${queueItem.id}`);
     const conflictSource: ProviderWorkoutConflictSource = { bytes: downloadedFit ?? result, format: 'fit' };
+    let reservationRequest: ProviderImportEventIDRequest | undefined;
+    let reservedEventID: string | undefined;
+
     try {
       logger.info('Starting timer: CreateEvent');
       const event = await EventImporterFIT.getFromArrayBuffer(toArrayBuffer(result), createParsingOptions());
@@ -1449,7 +1452,9 @@ async function parseHistoryGuardedWorkoutQueueItem(
           const corosMetaData = new COROSEventMetaData(corosWorkoutQueueItem, new Date());
           const hasStableComponentIdentity = typeof corosWorkoutQueueItem.componentKey === 'string'
             && corosWorkoutQueueItem.componentKey.length > 0;
-          const deterministicID = await resolveProviderImportEventID({
+
+          reservationRequest = {
+            coordinateCrossProviderCopies: true,
             userID: parentID,
             startDate: event.startDate,
             serviceName: ServiceNames.COROSAPI,
@@ -1472,7 +1477,10 @@ async function parseHistoryGuardedWorkoutQueueItem(
                   : {}),
               }
               : {}),
-          });
+          };
+          const deterministicID = await resolveProviderImportEventID(reservationRequest);
+          reservedEventID = deterministicID;
+
           const setEventResult = await setEvent(parentID, deterministicID, event, corosMetaData,
             { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites,
             { identityConflictSource: conflictSource });
@@ -1525,16 +1533,38 @@ async function parseHistoryGuardedWorkoutQueueItem(
         case ServiceNames.SuuntoApp: {
           const suuntoWorkoutQueueItem = queueItem as SuuntoAppWorkoutQueueItemInterface;
           const suuntoMetaData = new SuuntoAppEventMetaData(suuntoWorkoutQueueItem.workoutID, suuntoWorkoutQueueItem.userName, new Date());
-          const deterministicID = await resolveProviderImportEventID({
+          reservationRequest = {
+            coordinateCrossProviderCopies: true,
             userID: parentID,
             startDate: event.startDate,
             serviceName: ServiceNames.SuuntoApp,
             providerEventID: suuntoWorkoutQueueItem.workoutID,
             providerEventIDField: 'serviceWorkoutID',
-          });
+            providerAccountID: suuntoWorkoutQueueItem.userName,
+          };
+          let retainedDuplicateEventID: string | undefined;
+          let deterministicID = await resolveProviderImportEventID(reservationRequest, id => { retainedDuplicateEventID = id; });
+          reservedEventID = deterministicID;
+
+          const authorize = authorizeIndependentRecording({ ...suuntoWorkoutQueueItem }, parentID,
+            authorizeProviderConflictToken(parentID, ServiceNames.SuuntoApp, suuntoWorkoutQueueItem.userName, 'userName', tokenQueryDocumentSnapshot),
+            current => current.userName === suuntoWorkoutQueueItem.userName && current.workoutID === suuntoWorkoutQueueItem.workoutID);
+
+          const authorizeTarget = async (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => {
+            await authorize(db, tx);
+            await assertIndependentProviderReservationCurrent(db, tx, reservationRequest!, deterministicID);
+          };
+
           const setEventResult = await setEvent(parentID, deterministicID, event, suuntoMetaData,
             { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites,
-            { identityConflictSource: conflictSource });
+            { identityConflictSource: conflictSource, ...(retainedDuplicateEventID && { retainedDuplicateEventID }),
+              authorizeIndependentRecording: authorizeTarget, recoverIndependentRecording: async conflict => {
+              deterministicID = await recoverIndependentProviderEventID({ ...reservationRequest!, assertWriteAuthorizationInTransaction: authorize }, conflict);
+              reservedEventID = deterministicID;
+
+              return { eventID: deterministicID, authorize: authorizeTarget };
+            } });
+
           if (!bulkWriter) await notifyNewActivityAfterPersistence(parentID, ServiceNames.SuuntoApp, suuntoWorkoutQueueItem,
             setEventResult, event.startDate, event.endDate, tokenQueryDocumentSnapshot.data().dateCreated);
           await retainSuuntoGuideCompletions(admin.firestore(), parentID, deterministicID, suuntoWorkoutQueueItem.userName,
@@ -1567,17 +1597,50 @@ async function parseHistoryGuardedWorkoutQueueItem(
           serviceName, queueItemId: queueItem.id, eventID: e.eventID,
         });
         const completionData = { resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: e.eventID };
+        const request = reservationRequest;
+        const reserved = reservedEventID;
+
+        const settle = request && reserved && (serviceName === ServiceNames.SuuntoApp || reserved !== e.eventID) ? async (tx: admin.firestore.Transaction) => {
+          const coros = serviceName === ServiceNames.COROSAPI;
+          // SAFETY: this worker only reaches the COROS or Suunto recording branches.
+          const providerUserID = coros ? (queueItem as COROSAPIWorkoutQueueItemInterface).openId : (queueItem as SuuntoAppWorkoutQueueItemInterface).userName;
+          const authorize = authorizeProviderConflictToken(parentID, serviceName, providerUserID, coros ? 'openId' : 'userName', tokenQueryDocumentSnapshot);
+
+          if (!(await authorize(tx))) throw new ProviderImportInProgressError();
+          await settleProviderImportDuplicateInTransaction(admin.firestore(), tx, request, reserved, e);
+        } : undefined;
+
         if (serviceName === ServiceNames.COROSAPI) {
           if (!corosClaimState?.processingOwner) throw new Error('COROS duplicate completion requires its revision claim.');
           const result = await completeCOROSEventWriteRevision(queueItem as COROSAPIWorkoutQueueItemInterface,
-            parentID, corosClaimState.processingOwner, completionData);
+            parentID, corosClaimState.processingOwner, completionData, ...(settle ? [settle] : []));
+
           corosClaimState.processingOwner = null;
           return result;
         }
+
+        if (settle) {
+          // SAFETY: this branch handles the Suunto queue after the COROS-specific completion above.
+          const suunto = queueItem as SuuntoAppWorkoutQueueItemInterface;
+
+          return updateToProcessed(queueItem, bulkWriter, completionData, {
+            userID: parentID,
+            isCurrent: current => current.userName === suunto.userName && current.workoutID === suunto.workoutID,
+            beforeComplete: settle,
+          });
+        }
+
         oneSuccess = true;
         processedAdditionalData = completionData;
         break;
       }
+
+      if (e instanceof ProviderImportInProgressError) {
+        lastError = e;
+        sawRetryableFailure = true;
+        continue;
+      }
+
       if (isActivityIdentityConflict(e)) {
         sourceIdentityConflict = e;
         const coros = serviceName === ServiceNames.COROSAPI;

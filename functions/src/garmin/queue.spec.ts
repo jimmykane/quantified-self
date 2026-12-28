@@ -742,17 +742,19 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 undefined,
                 undefined,
                 undefined,
-                { identityConflictSource: { bytes: expect.any(ArrayBuffer), format: 'fit' } },
+                { identityConflictSource: { bytes: expect.any(ArrayBuffer), format: 'fit' }, recoverIndependentRecording: expect.any(Function), authorizeIndependentRecording: expect.any(Function) },
             );
             expect(mockResolveProviderImportEventID).toHaveBeenCalledWith({
+                coordinateCrossProviderCopies: true,
                 userID: firebaseUserID,
                 startDate: expect.any(Date),
                 serviceName: ServiceNames.GarminAPI,
                 providerEventID: queueItem.activityFileID,
                 providerEventIDField: 'serviceActivityFileID',
+                providerAccountID: queueItem.userID,
                 providerEventSecondaryID: queueItem.activityFileType,
                 providerEventSecondaryIDField: 'serviceActivityFileType',
-            });
+            }, expect.any(Function));
             expect(mockEnqueueActivitySyncJobsForImportedEvent).toHaveBeenCalledWith(expect.objectContaining({
                 userID: firebaseUserID,
                 eventID: 'saved-event-id',
@@ -1422,7 +1424,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             await processGarminAPIActivityQueueItem(queueItem);
             expect(mockUpdateToProcessed).toHaveBeenCalledWith(queueItem, undefined, {
                 resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: 'saved-event',
-            });
+            }, expect.objectContaining({ userID: 'firebase-user-id', isCurrent: expect.any(Function), beforeComplete: expect.any(Function) }));
             expect(mockRetainGarminFITWorkoutReferences).not.toHaveBeenCalled();
             expect(mockEnqueueActivitySyncJobsForImportedEvent).not.toHaveBeenCalled();
             expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();
@@ -1458,7 +1460,10 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 mockSetEvent.mockRejectedValueOnce(error);
                 mockSkipVerifiedProviderFITCopy.mockRejectedValueOnce(new Error('Retained original unavailable'));
                 await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe('MOVED_TO_DLQ');
-                expect(mockSetEvent.mock.calls[0][8]).toEqual({ identityConflictSource: { bytes, format } });
+                const expectedOptions = { identityConflictSource: { bytes, format } };
+
+                if (format === 'fit') Object.assign(expectedOptions, { recoverIndependentRecording: expect.any(Function), authorizeIndependentRecording: expect.any(Function) });
+                expect(mockSetEvent.mock.calls[0][8]).toEqual(expectedOptions);
                 expect(mockMoveToDeadLetterQueue).toHaveBeenCalledExactlyOnceWith(queueItem, error, undefined, error.code,
                     expect.objectContaining({ fields: expect.objectContaining({ reviewReason: POSSIBLE_DUPLICATE_SUMMARY, reviewCaptureFormat: format }) }),
                     expect.any(Function));
@@ -1478,7 +1483,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe(outcome);
 
             expect(mockSkipVerifiedProviderFITCopy).toHaveBeenCalledExactlyOnceWith(
-                queueItem, firebaseUserID, 'event-id', expect.any(ArrayBuffer),
+                queueItem, firebaseUserID, 'event-id', expect.any(ArrayBuffer), expect.any(Function),
             );
             expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();
             expect(mockUpdateToProcessed).not.toHaveBeenCalled();
@@ -1486,6 +1491,21 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             expect(mockEnqueueActivitySyncJobsForImportedEvent).not.toHaveBeenCalled();
             expect(mockUploadDebugFile).not.toHaveBeenCalled();
             expect(mockIncreaseRetryCountForQueueItem).not.toHaveBeenCalled();
+        });
+
+        it('scopes the retained FIT copy check to the recorded settlement on alias replay', async () => {
+            mockResolveProviderImportEventID.mockImplementationOnce(async (_request, onRetainedDuplicate) => {
+                onRetainedDuplicate?.('retained-event');
+
+                return 'native-event';
+            });
+            mockSetEvent.mockRejectedValueOnce(new ActivityIdentityConflictError());
+            mockSkipVerifiedProviderFITCopy.mockResolvedValueOnce('PROCESSED');
+
+            await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe('PROCESSED');
+            expect(mockSkipVerifiedProviderFITCopy).toHaveBeenCalledExactlyOnceWith(
+                queueItem, firebaseUserID, 'retained-event', expect.any(ArrayBuffer), expect.any(Function),
+            );
         });
 
         it('returns a lifecycle skip when the guarded conflict move was superseded', async () => {

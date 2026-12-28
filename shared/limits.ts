@@ -10,7 +10,7 @@ export const ROUTE_USAGE_LIMITS = {
 
 export const ASSISTANT_REQUEST_LIMITS = {
     free: 20,
-    pro: 100,
+    pro: 200,
 } as const;
 
 export type SubscriptionRole = LimitedSubscriptionRole | 'pro';

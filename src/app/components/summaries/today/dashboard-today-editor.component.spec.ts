@@ -115,7 +115,7 @@ describe('Customize Today', () => {
     expect(ref.close).toHaveBeenCalledExactlyOnceWith(false);
     expect(persistence.save).not.toHaveBeenCalled();
   });
-  it('restores the three-block default and saves only the Today field once', async () => {
+  it('restores the starter defaults and saves only the Today field once', async () => {
     const fixture = render(),
       editor = fixture.componentInstance;
     editor.reset();
@@ -185,7 +185,7 @@ describe('Customize Today', () => {
     expect(editor.isDefault()).toBe(true);
     expect(save().disabled).toBe(false);
     expect(fixture.nativeElement.textContent).toContain(
-      'Defaults: Training state, Readiness and Load.'
+      'Defaults are Training state, Readiness, Load and Sleep.'
     );
     const count = haptics.selection.mock.calls.length;
     editor.reset();

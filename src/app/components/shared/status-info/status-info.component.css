@@ -1,12 +1,15 @@
 .status-info {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px 16px;
-    background: var(--mat-sys-surface-variant);
-    border-left: 4px solid var(--mat-sys-primary);
-    border-radius: 0 4px 4px 0;
-    margin-bottom: 1.5rem;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--mat-sys-surface-container-low);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-inline-start: var(--space-1) solid var(--mat-sys-primary);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-3);
+    min-width: 0;
+    overflow-wrap: anywhere;
     box-sizing: border-box;
 }
 
@@ -17,36 +20,35 @@
 .status-text {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--space-1);
 }
 
 .status-title {
-    font-weight: 700;
-    font-size: 0.9rem;
+    font: var(--mat-sys-title-small);
+    font-weight: 600;
     color: var(--mat-sys-on-surface);
-    text-transform: capitalize;
 }
 
 .status-description {
-    font-size: 0.85rem;
+    font: var(--mat-sys-body-small);
     color: var(--mat-sys-on-surface-variant);
     line-height: 1.4;
     margin: 0;
 }
 
 .status-info.success {
-    border-left-color: var(--mat-sys-primary);
+    border-inline-start-color: var(--qs-theme-success);
 }
 
 .status-info.pending {
-    border-left-color: var(--mat-sys-secondary);
+    border-inline-start-color: var(--mat-sys-secondary);
 }
 
 .status-info.warning {
-    border-left-color: var(--mat-sys-error);
+    border-inline-start-color: var(--mat-sys-error);
     /* Or warning color if defined, usually error/warn share similar semantics */
 }
 
 .status-info.error {
-    border-left-color: var(--mat-sys-error);
+    border-inline-start-color: var(--mat-sys-error);
 }

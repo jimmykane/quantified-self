@@ -49,16 +49,16 @@
                     @switch (stage()) {
                         @case ('start') {
                             <h1 id="field-guide-title" #stepHeading tabindex="-1">What would you like to do first?</h1>
-                            <p class="lead">Choose your first step. You can explore the other tools later.</p>
+                            <p class="lead">You can explore the other tools later.</p>
                             <mat-radio-group class="starting-points" aria-label="Your starting point" [value]="visibleStartChoice()" (change)="chooseStart($event.value)">
                                 <mat-radio-button value="analyze">
                                     <span class="choice-title">Analyze my training</span>
-                                    <span class="choice-description">Explore your workouts, performance trends and recovery.</span>
+                                    <span class="choice-description">Explore workouts, training trends and recovery.</span>
                                     <span class="choice-detail">Free uploads · Pro connections</span>
                                 </mat-radio-button>
                                 <mat-radio-button value="sync">
                                     <span class="choice-title">Sync between services</span>
-                                    <span class="choice-description">Move activities between supported services automatically.</span>
+                                    <span class="choice-description">Send or sync activities to Suunto, COROS or Wahoo.</span>
                                     <span class="choice-detail">Pro feature</span>
                                 </mat-radio-button>
                                 <mat-radio-button value="compare">
@@ -67,6 +67,9 @@
                                     <span class="choice-detail">Free with Starter</span>
                                 </mat-radio-button>
                             </mat-radio-group>
+                            @if (startChoice() === 'sync') {
+                                <app-sync-compatibility [emphasizeActivityLimit]="true" />
+                            }
                             <div class="onboarding-actions">
                                 <button mat-button type="button" (click)="showIntro()">Take a quick tour</button>
                                 <button mat-button type="button" (click)="lookAround()">Let me look around</button>

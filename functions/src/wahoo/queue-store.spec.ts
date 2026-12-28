@@ -647,6 +647,33 @@ describe('upsertWahooWorkoutQueueItem', () => {
     expect(recordImportCompletion).toHaveBeenCalledExactlyOnceWith('wahooAPIWorkoutQueue', {});
   });
 
+  it.each(['current', 'superseded', 'expired', 'changed account'])('settles a duplicate only under the claimed %s revision', async scenario => {
+    const settle = vi.fn().mockResolvedValue(undefined);
+
+    const current = { ...input, processingOwner: 'worker-1', processingRevision: input.summaryUpdatedAt,
+      processingLeaseExpiresAt: Date.now() + 60_000 };
+
+    if (scenario === 'superseded') current.workoutSummaryID = 'summary-2';
+
+    if (scenario === 'expired') current.processingLeaseExpiresAt = Date.now() - 1;
+
+    if (scenario === 'changed account') current.wahooUserID = 'other-account';
+
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => current });
+    // SAFETY: the fixture supplies the claimed row and its reference for the completion transaction.
+    const item = { ...input, ref: mocks.ref } as WahooAPIWorkoutQueueItemInterface;
+    await completeWahooWorkoutQueueRevision(item, 'worker-1', { resultStatus: 'skipped' }, false, settle);
+
+    if (scenario === 'current') {
+      expect(settle).toHaveBeenCalledOnce();
+      expect(settle.mock.invocationCallOrder[0]).toBeLessThan(mocks.transactionUpdate.mock.invocationCallOrder[0]);
+      expect(mocks.transactionUpdate).toHaveBeenCalledWith(mocks.ref, expect.objectContaining({ processed: true }));
+    } else {
+      expect(settle).not.toHaveBeenCalled();
+      expect(mocks.transactionUpdate).not.toHaveBeenCalledWith(mocks.ref, expect.objectContaining({ processed: true }));
+    }
+  });
+
   it('does not count a pre-persistence completion as a successful import', async () => {
     mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...input, processingOwner: 'worker-1' }) });
     await completeWahooWorkoutQueueRevision({ ...input, ref: mocks.ref } as unknown as WahooAPIWorkoutQueueItemInterface, 'worker-1');

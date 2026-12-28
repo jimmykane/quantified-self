@@ -157,6 +157,19 @@ describe('COROS event-write revision lease', () => {
     expect(recordImportCompletion).toHaveBeenCalledExactlyOnceWith('COROSAPIWorkoutQueue', {});
   });
 
+  it.each(['current', 'replaced', 'expired'])('settles a duplicate only for the %s COROS lease', async scenario => {
+    const item = queueItem('revision-1');
+    const settle = vi.fn().mockResolvedValue(undefined);
+    expect(await claimCOROSEventWriteRevision(item, 'firebase-1', 'worker-1')).toBe('claimed');
+
+    if (scenario === 'replaced') mocks.state.current.queueRevision = 'revision-2';
+
+    if (scenario === 'expired') vi.advanceTimersByTime(COROS_EVENT_WRITE_LEASE_MS + 1);
+    await completeCOROSEventWriteRevision(item, 'firebase-1', 'worker-1', { resultStatus: 'skipped' }, settle);
+    expect(settle).toHaveBeenCalledTimes(scenario === 'current' ? 1 : 0);
+    expect(mocks.state.current.processed).toBe(scenario === 'current');
+  });
+
   it('preserves pending-disconnect parking across claim, deferral, and final release', async () => {
     const item = queueItem('revision-1');
 

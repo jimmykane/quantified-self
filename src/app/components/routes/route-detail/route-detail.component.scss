@@ -7,53 +7,19 @@
   gap: 24px;
 }
 
-.route-detail-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.route-detail-title-block {
-  display: grid;
-  gap: 6px;
-}
-
 .route-back-link {
-  justify-self: start;
-  margin-left: -8px;
+  margin-inline-start: calc(-1 * var(--space-2));
 }
 
-.eyebrow {
-  margin: 0;
-  color: var(--mat-sys-primary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-h1,
 h2,
 p {
   margin: 0;
 }
 
-h1 {
-  color: var(--mat-sys-on-surface);
-  font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 750;
-  line-height: 1.05;
-}
-
 h2 {
   color: var(--mat-sys-on-surface);
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.route-detail-subtitle {
-  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-medium);
+  font-weight: 600;
 }
 
 .route-detail-summary {
@@ -227,9 +193,9 @@ h2 {
 .route-data-table th,
 .route-data-table td {
   overflow: hidden;
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
-  text-align: left;
+  text-align: start;
   text-overflow: ellipsis;
   vertical-align: middle;
   white-space: nowrap;
@@ -242,13 +208,23 @@ h2 {
   background: var(--qs-route-table-header-bg);
   background-clip: padding-box;
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.82rem;
-  font-weight: 750;
+  font: var(--mat-sys-label-medium);
 }
 
 .route-data-table td {
   color: var(--mat-sys-on-surface);
-  font-size: 0.95rem;
+  font: var(--mat-sys-body-medium);
+}
+
+.segment-table :is(th, td):not(:first-child),
+.waypoint-table :is(th, td):nth-child(3) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.segment-table td:not(:first-child),
+.waypoint-table td:nth-child(3) {
+  font-family: var(--qs-font-numeric);
 }
 
 .segment-table tbody tr {

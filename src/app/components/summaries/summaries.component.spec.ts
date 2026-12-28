@@ -526,7 +526,7 @@ describe('SummariesComponent', () => {
     expect(root.querySelector('app-daily-workout-suggestion')).toBeNull();
     expect(mockDashboardDerivedMetricsService.watch.mock.lastCall?.[1].metricKinds)
       .not.toContain('training_summary');
-    expect(mockSleepService.watchForDashboard).toHaveBeenCalledWith('owner-user', expect.any(Number), expect.any(Number));
+    expect(mockSleepService.watchForDashboard).toHaveBeenCalledWith('owner-user', expect.any(Number), expect.any(Number), { heartRateScope: 'readiness', onNativeSessions: expect.any(Function) });
     expect(owner.settings.dashboardSettings).toBe(dashboardSettings);
     expect(dashboardSettings).toEqual({ tiles: [], showTodaySummary, today: { ...today, readiness: false, suggestion: true } });
     expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
@@ -1818,7 +1818,7 @@ describe('SummariesComponent', () => {
     expect(metricKinds.length).toBeGreaterThan(0);
     mockDashboardDerivedMetricsService.ensureForDashboard.mockClear();
     await refresh.start();
-    expect(mockSleepService.watchForDashboard).toHaveBeenLastCalledWith(...sleep, { confirmFreshness: true, serverRead: true });
+    expect(mockSleepService.watchForDashboard).toHaveBeenLastCalledWith(...sleep.slice(0, 3), { heartRateScope: 'readiness', confirmFreshness: true, serverRead: true });
     expect(mockDashboardDerivedMetricsService.watch).toHaveBeenLastCalledWith(component.user, { metricKinds, waitForServer: true });
     expect(mockDashboardDerivedMetricsService.ensureForDashboard).not.toHaveBeenCalled();
     expect(refresh.state().status).toBe('fresh');
@@ -2448,10 +2448,16 @@ describe('SummariesComponent', () => {
       expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
     });
 
-    it('keeps Readiness unchanged when its individual sleep drivers are hidden', () => {
+    it('shows Sleep in the starter Today and keeps Readiness unchanged when its sleep drivers are hidden', () => {
       load$.next(loadState); sleep$.next(nights); vi.advanceTimersToNextFrame();
       const score = component.dashboardTodayReadiness.score;
       component.user.settings.dashboardSettings.today = component.todaySettings = defaultDashboardTodaySettings();
+      component['syncReadinessSleepSubscription'](); component['refreshDashboardTodaySignals']();
+      const starterHost = render();
+      expect(starterHost.querySelector('.dashboard-today-sleep')).not.toBeNull();
+      expect(starterHost.querySelector('.dashboard-today-sleep-duration')?.textContent?.trim()).toBe('08h 00m');
+      expect(component.dashboardGlanceSignals.map(signal => signal.id)).toEqual(['readiness', 'training-load', 'sleep']);
+      component.user.settings.dashboardSettings.today = component.todaySettings = { ...defaultDashboardTodaySettings(), metrics: ['load'] };
       component['syncReadinessSleepSubscription'](); component['refreshDashboardTodaySignals']();
       const host = render();
       expect(component.dashboardTodayReadiness.score).toBe(score);
@@ -2459,7 +2465,7 @@ describe('SummariesComponent', () => {
       expect(host.querySelector('.dashboard-training-state-primary')).not.toBeNull();
       expect(host.querySelector('.dashboard-readiness-primary')).not.toBeNull();
       expect(host.querySelector('.dashboard-today-load')).not.toBeNull();
-      expect(host.querySelector('.dashboard-readiness-sleep')).toBeNull();
+      expect(host.querySelector('.dashboard-today-sleep')).toBeNull();
       expect(host.querySelector('.dashboard-readiness-hrv')).toBeNull();
       expect(host.querySelector('.dashboard-today-overnight-hr')).toBeNull();
       expect(host.querySelector('app-daily-workout-suggestion')).toBeNull();
@@ -2579,6 +2585,22 @@ describe('SummariesComponent', () => {
       const changes = component.dashboardTodayReadiness.changeSignals;
       expect(changes.find(signal => signal.id === 'hrv')?.sourceLabel).toBe('Suunto · Sleep HRV');
       expect(changes.find(signal => signal.id === 'sleep')?.sourceLabel).toBe('Multiple recorded sources');
+    });
+
+    it('renders the native sleep tile while readiness still waits for enrichment', () => {
+      component.todaySettings = { ...defaultDashboardTodaySettings(), metrics: ['sleep'] };
+      load$.next(loadState);
+      const options = mockSleepService.watchForDashboard.mock.lastCall?.[3];
+      options.onNativeSessions(nights);
+      vi.advanceTimersToNextFrame();
+      expect(component.dashboardTodayReadiness).toMatchObject({ loading: true, score: null, sleepScore: 68, sleepText: '68/100', sleepContextText: 'Today' });
+      const native = render();
+      expect(native.querySelector('.dashboard-today-sleep-value')?.textContent).toContain('68/100');
+      expect(native.querySelector('[aria-label="Loading readiness"]')).not.toBeNull();
+      sleep$.next(nights);
+      vi.advanceTimersToNextFrame();
+      expect(component.dashboardTodayReadiness.loading).toBe(false);
+      expect(component.dashboardTodayReadiness.score).not.toBeNull();
     });
 
     it('awaits today’s sleep after an empty first result and shows readiness when it arrives', () => {

@@ -153,6 +153,13 @@ h2 {
   gap: 0.5rem;
 }
 
+.comparison-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
 .workspace-panel {
   min-width: 0;
 }
@@ -378,9 +385,6 @@ h2 {
   max-width: 100%;
   min-width: 0;
   overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-lowest);
@@ -1082,6 +1086,15 @@ mat-paginator {
     font-size: 1.85rem;
   }
 
+  .comparison-section-tabs a[mat-tab-link] {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--qs-tap-min);
+    height: auto;
+    padding-inline: var(--space-1);
+    white-space: normal;
+  }
+
   .upload-composer,
   .comparison-table-controls {
     grid-template-columns: minmax(0, 1fr);
@@ -1191,4 +1204,3 @@ mat-paginator {
   color: var(--mat-sys-on-surface-variant);
   margin: 0 0 var(--space-4);
 }
-.explore-qs-link { margin-top: var(--space-4); }

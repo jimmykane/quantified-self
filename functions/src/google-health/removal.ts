@@ -54,19 +54,23 @@ export async function removeGoogleExercise(
     const linkedID = identity.get('eventID');
 
     // The reservation commits before the private parent. It can identify leftover bookkeeping only.
-    const pending = linkedID ? undefined : await tx.get(db.collection('users').doc(userID)
+    const matching = await tx.get(db.collection('users').doc(userID)
       .collection(PROVIDER_IMPORT_EVENT_ID_RESERVATIONS_COLLECTION).where('privateImportKey', '==', key).limit(2));
 
-    if (pending?.empty) return;
+    if (matching.size > 1) return 'ambiguous';
 
-    if (pending && pending.size !== 1) return 'ambiguous';
-    const eventID = z.string().regex(/^[a-f0-9]{64}$/).safeParse(linkedID ?? pending?.docs[0].get('primaryEventID')).data;
+    if (!linkedID && matching.empty) return;
+    const resolved = matching.docs[0];
+    const eventID = z.string().regex(/^[a-f0-9]{64}$/).safeParse(linkedID ?? resolved?.get('primaryEventID')).data;
 
     if (!eventID) return 'ambiguous';
     const ref = db.doc(`users/${userID}/events/${eventID}`);
-    const reservationRef = await providerImportReservationRef(db, { userID, serviceName: service }, eventID);
+    const primaryID = z.string().regex(/^[a-f0-9]{64}$/).safeParse(resolved?.get('primaryEventID') ?? eventID).data;
 
-    if (pending && pending.docs[0].id !== reservationRef.id) return 'ambiguous';
+    if (!primaryID) return 'ambiguous';
+    const reservationRef = await providerImportReservationRef(db, { userID, serviceName: service }, primaryID);
+
+    if (resolved && resolved.id !== reservationRef.id) return 'ambiguous';
     const [job, event, reservation] = await tx.getAll(db.collection(GOOGLE_HEALTH_WORKOUT_QUEUE).doc(key), ref, reservationRef);
 
     if (event.exists && (!linkedID || !event.createTime || event.createTime.valueOf() > admittedAt.valueOf())) return 'ambiguous';
@@ -96,7 +100,7 @@ export async function removeGoogleExercise(
         eventID: z.literal(eventID), providerEventID: z.string().regex(/^\d{1,32}$/), providerEventSecondaryID: z.literal(providerUserId),
       }).safeParse(entries[0]);
 
-      if (reservation.get('serviceName') !== service || reservation.get('primaryEventID') !== eventID
+      if (reservation.get('serviceName') !== service || reservation.get('primaryEventID') !== primaryID
         || (reservation.get('privateImportKey') && reservation.get('privateImportKey') !== key)
         || entries.length !== 1 || !match.success
         || googleWorkoutKey(userID, providerUserId, match.data.providerEventID) !== key) return 'ambiguous';

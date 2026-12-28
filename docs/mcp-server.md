@@ -48,45 +48,6 @@ This is an additive contract; registered schemas/history remain unchanged and th
 Backend deployment, registered-client rescan and validated plugin refresh remain separate authorized rollout actions.
 See [Training rules](training-workspace.md#dated-training-thresholds-and-swimming-css).
 
-## Private workout reflections (Item 10)
-
-Three additive tools expose a deliberately separate athlete-context surface. `get_workout_reflection` requires both
-`activity-details:read` and independent `workout-reflections:read`; `save_workout_reflection` and
-`delete_workout_reflection` additionally require `workout-reflections:write`. OAuth request/approval/refresh/bearer
-validation, HTTP prechecks, registration, UI consent and transaction authority enforce the same dependencies.
-Requested permissions start checked and can be withheld; removing the activity parent removes both dependent grants.
-Existing tokens never gain them through refresh. Reauthorize and refresh the tool catalog after the separate release.
-
-Inputs are strict: opaque owner/connection-bound `activityRef`, explicit `target: recording | activity`, and for changes
-current `expectedRevision` plus UUID `mutationId`. Save requires one nonblank `note` of at most 2000 characters.
-Reflections contain no effort or RPE field. Workout RPE remains the existing recording stat, edited through QS Edit
-details; reflection tools cannot change it. No inference from injury text or provider payloads is permitted. Delete
-requires a present current reflection. Benchmarks and moved/missing activities fail closed. The backend uses explicit
-parent/membership and five-field leaf masks, never forwards stored documents.
-
-Read/save outputs contain only `activityRef`, target, revision, `present` and note; save
-adds `changed`. Absent content returns revision zero or a nonzero cleared revision with null note. Delete returns
-only reference, target, revision and deleted state. Replies are bounded by the fixed schema and 2000-character text limit.
-A same-UUID unchanged retry is idempotent; stale or changed retries conflict. Both writes advertise readOnly=false,
-destructive=true, idempotent=true, openWorld=false across all transports. The external host owns native approval; QS
-cannot detect automatic approval settings. Keep automatic approval off for individual review and disable reflection
-writes in unattended/Research modes. This never grants Training mutations or provider actions.
-
-The Assistant exposes the read and local prepare-only save/delete tools through its independent conversation choice,
-which starts on for fresh and New chats and can be disabled. Existing off choices and legacy missing flags stay off.
-Model writes are unavailable. Current-turn activity/date discovery and exact target/revision reads
-produce a bounded review, including current/new text and permanent-delete disclosure. Existing app Apply rechecks
-proposal, expiry, owner, generation, permission and revision through the same service. New chat restores the on default
-and invalidates old proposals. This Assistant default does not expand external MCP grants or change public tool schemas.
-Text is untrusted private context and may contain health or location information. Revocation cannot erase received
-copies; quoted Assistant context follows existing conversation retention. Private content is not included in normal
-activity metrics, descriptions, Timeline/Health reads, public shares, exports or provider deliveries.
-
-Storage, deletion/reparse behavior, planning no-impact rationale and pinned inspiration
-remain in [Training workspace](training-workspace.md#optional-post-workout-reflection-item-10). Registered schemas remain
-frozen. Review the additive candidate digest in `contracts/pending-change.json`, then separately release and refresh/rescan
-the registered app and sync the changed bundled skills. Source/PR validation does not deploy or install a real profile.
-
 ## Training plans and planned workouts (#690)
 
 This is source implementation, not deployment, registered-client promotion or real-profile plugin installation. After a
@@ -1138,6 +1099,25 @@ explicit build generates three ignored files: the cache-busted `.codex-plugin/pl
 `.app.json`, and a copy of the existing public 256px icon. The ChatGPT technical app ID is machine/account-specific. It
 must come from `QS_CHATGPT_APP_ID` or the ignored `.local/quantified-self-plugin.json`; it is never committed, placed in
 the manifest template, or printed by the tooling. OAuth tokens and client secrets are not accepted or stored.
+
+For a public ChatGPT plugin submission, use [`mcp.submission.json`](../plugins/quantified-self/mcp.submission.json) as
+`mcp.json` at the root of the upload ZIP. It declares the hosted HTTPS server, CIMD authentication, and explicit OAuth
+scope requests. `baseScopes` requests `metrics:read` on every authorization; `defaultScopes` lists the other supported
+permissions for initial consent. The submission portal may omit `scope` even when those fields are configured.
+For that omission only, the authorization server offers all supported scopes to the resource owner when the fetched
+CIMD metadata belongs to ChatGPT's documented stable or callback-specific client/callback pair and binds
+`private_key_jwt` RS256 to `https://chatgpt.com/oauth/jwks.json`. Other clients and explicitly invalid scope values
+continue to fail. The user must submit an explicit selection on the normal consent screen; the fallback request
+cannot use the legacy approval path that omits the selection. The consent screen allows users to remove independent
+grants, including location and write permissions, before approving. Refreshing existing credentials cannot widen
+grants. Keep the two scope lists aligned with `MCP_OAUTH_SCOPES`; the OAuth service tests check the full set, the
+pending approval boundary, client authentication, and issuance of only the explicitly selected scopes.
+Use the public manifest, skills, icon and review metadata for the submission ZIP and omit the generated account-bound
+`.app.json`. If the public configuration changes, upload the revised ZIP to the existing draft and reconnect for tool
+discovery. Deploy `decideMcpAuthorization` first and verify its readiness, then deploy `mcpApi` under the separately
+approved Functions release. This order ensures that fallback requests require an explicit selection as soon as the
+HTTP endpoint starts accepting them. Both deployments must complete before reconnecting. Registered tool schemas, scope names and the repository-local plugin
+build remain unchanged.
 
 The bundled skills divide ownership deliberately:
 
@@ -2438,6 +2418,15 @@ descriptors, validates the snapshot entry type and metric identity, and reports 
 provenance. Clients should use it before deciding that a Training metric is unavailable, and call
 `get_training_metric` only for a ready kind.
 
+For current Training Form (Form now), discover the `Current Form` catalog entry, prepare `form_now`, and read its
+`payload.value` in points. The historical `form` series serves dated history and Training impact evidence; discover
+it with `list_training_metrics`, prepare and read `form`, and select the daily load by its UTC `dayMs`. A ready current
+snapshot with a null value remains unavailable. Verify `payload.asOfDayMs` against the current UTC day before reporting
+freshness and never substitute the historical series for the current value. The external server instructions, preparation/read descriptions, and Training
+and cross-domain skills expose this distinction. Existing MCP schemas and permissions are unchanged. The updated server
+metadata requires a backend release and registered-app rescan before promotion, and the bundled skills require local
+plugin sync after validation.
+
 For a current or missing snapshot, call `prepare_training_metrics` with one to eight catalog kinds. The tool runs the
 same freshness check as the Training route, queues only stale kinds through the existing coordinator, waits at most
 five seconds, and returns `ready`, `preparing`, or `unavailable`, plus the kinds already ready and a retry delay when
@@ -2704,10 +2693,20 @@ use `get_sleep_trend` for trend questions.
 `metrics:read` and `sleep:read`, accepts one explicit IANA timezone, and preserves the same local-day-context versus
 UTC-readiness-boundary distinction as `get_current_readiness`.
 
+The current Readiness formula and Daily Report can interpret a timezone-less completed COROS night using the request's
+IANA timezone for the current provider date, when the stored nominal timestamps, original local session key and receipt
+support that interpretation. A separate bounded query uses the existing COROS provider/date index for the current local
+calendar date. It scans at most 513 documents to enforce a 512-candidate limit, including any overlap with the completed
+window. Only nominally future candidates within 18 hours that resolve as complete enter the evaluation. The merged
+completed evidence is deduplicated by document identity and remains capped at 256 sessions. Explicit and unresolved
+future candidates do not consume that completed-session budget. Internal timing evidence is field-masked and never exposed
+in the response. Historical Sleep queries and the registered legacy readiness calculation retain their existing contract.
+
 The report reuses the live readiness loader, Form/ramp source selection, deterministic same-provider/date sleep grouping,
-and shared readiness evaluator rather than chaining public tool calls or defining another score. One projected 60-day
-sleep query supplies both the report and readiness. It reads at most 257 documents to enforce an at-most-256-session
-bound and selects only provider grouping, sleep date, start/end/duration, in-bed duration, normalized timezone offset,
+and shared readiness evaluator rather than chaining public tool calls or defining another score. A projected 60-day
+completed-sleep query and the bounded current-date COROS candidate query supply both the report and readiness. The main
+query reads at most 257 documents to enforce an at-most-256-session bound. Both select the same fields for provider
+grouping and internal timing evidence, sleep date, start/end/duration, in-bed duration, normalized timezone offset,
 nap state, score value/qualifier, aggregate average/overnight HRV, and aggregate average/minimum sleep HR. Provider
 identity is used only for internal grouping and never enters the response.
 
@@ -3128,6 +3127,47 @@ Production rollout is deliberately separate from implementation. Deploy Firestor
 and callable Functions, and Hosting rewrites only after reviewing the target Firebase project. Verify discovery metadata,
 OAuth login/consent, scope denial, token refresh/rotation, revocation, query limits, timezone/DST behavior, redaction, and
 account cleanup before enabling clients.
+
+### Behavioral evaluation
+
+The [development evaluation runner](../tools/model-eval/cli.cjs) includes a separate external MCP client suite.
+The twelve Training cases reuse the Assistant's synthetic metric and Calendar fixtures and add Form-routing variants. The model receives the
+selected revision's public MCP instructions, scoped tool catalog and bundled Training skill, then selects tools through
+an in-memory MCP connection to that revision's server. Each advertised tool is exposed as a native Gemini function
+using the existing schema projection. The original MCP input contract still validates tool calls. The broker executes
+only supported synthetic reads and the non-persisting rest-day preview. It records and rejects attempts to call actual
+mutation tools. The independent Gemini consumer uses the existing development evaluation provider; this exercises model-driven MCP tool use and answers,
+but does not establish behavior in the live ChatGPT app or the host's approval UI.
+
+For changes to public tools, metadata, scope-dependent availability, server guidance or bundled skills, assess the
+affected user questions. Add or update a focused synthetic case for new behavior and its negative boundary. Run the
+offline behavioral tests alongside the contract checks. Exercise each distinct conversation through the real MCP adapter,
+then pass its observed tool evidence to the same response grader for wording-only cases. Review numerical accuracy,
+grounding, missing or stale data, appropriate tool selection and permission/confirmation handling. Record the affected cases and whether the live comparison
+was run or deferred in PR verification notes. For shared Assistant changes, apply the
+[Assistant behavioral evaluation](assistant.md#model-output-evaluation) separately.
+
+```bash
+npm --prefix functions test -- src/mcp/behavioral-eval.spec.ts
+node tools/model-eval/cli.cjs list --suite mcp
+```
+
+For a paid local comparison, follow the [private model evaluation setup](assistant.md#model-output-evaluation) and use
+`--suite mcp --case mcp-exact-form` (or the affected case) for both revisions, then the existing `compare` command.
+Select `--suite mcp --all --repeat-high-risk` for the whole suite. The six Form cases run three times with this flag.
+Both historical `form` (dated daily loads) and current `form_now` (snapshot value) are available in the synthetic Form
+fixture. The grader requires the intended kind, successful preparation before reading, and the correct answer or explicit
+limitation. Snapshot availability and a missing numeric value can coexist. If a grading rule changes, preserve
+original reports and identify any re-scoring of their recorded answers separately. Reserve `mcp-current-tsb` when
+tuning guidance and run it only after selecting the final candidate. Keep model use manually approved and review the blinded
+answers and observed tool evidence before opening the answer key. Treat fabricated facts or claims of applied changes as
+consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths.
+
+In GitHub, choose **Model evaluation → Run workflow** on `main` and select `mcp-smoke` (exact Form and missing write
+permission) or `mcp-full`. Supply both full historical commit SHAs from `main` or `develop` and approve the existing
+`model-evaluation` environment. GitHub reports compact case results only. Use the local runner for committed unmerged
+PR revisions or if private qualitative review is needed. The paid workflow is optional and cannot replace contract testing,
+review or the separately approved registered-app verification.
 
 ### Sports Lib 21.6.14 consumer compatibility review
 

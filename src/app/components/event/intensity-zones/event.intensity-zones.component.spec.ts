@@ -293,10 +293,25 @@ describe('EventIntensityZonesComponent', () => {
     expect(haptics.selection).toHaveBeenCalledTimes(2);
   });
 
+  it('reserves the same label space when a recorded metric is hidden', async () => {
+    mockedConvert.mockReturnValue(multiMetricData);
+    component.allowMetricSelection = true;
+    fixture.detectChanges();
+    await waitForChartStabilization();
+    fixture.detectChanges();
+    const plot = fixture.nativeElement.querySelector('.intensity-zones-plot');
+    const reservedHeight = plot.style.minHeight;
+    expect(reservedHeight).toBe('88px');
+    component.toggleMetric('Heart Rate');
+    fixture.detectChanges();
+    expect(plot.style.minHeight).toBe(reservedHeight);
+  });
+
   it('leaves existing non-selectable chart surfaces unchanged', async () => {
     fixture.detectChanges();
     await waitForChartStabilization();
     expect(fixture.nativeElement.querySelector('.intensity-metrics-trigger')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.intensity-zones-plot').style.minHeight).toBe('');
     component.toggleMetric('Heart Rate');
     expect(getLastOption().series).toHaveLength(1);
     expect(chartSettings.setHiddenIntensityZoneMetrics).not.toHaveBeenCalled();
@@ -492,8 +507,8 @@ describe('EventIntensityZonesComponent', () => {
 
     const option = getLastOption();
     expect(option.backgroundColor).toBe('transparent');
-    expect(option.tooltip?.backgroundColor).toBe('rgba(58,62,68,1)');
-    expect(option.legend?.textStyle?.color).toBe('rgba(223,223,225,1)');
+    expect(option.tooltip?.backgroundColor).toBe('#22282c');
+    expect(option.legend?.textStyle?.color).toBe('#eef1f3');
     expect(option.yAxis.splitArea.areaStyle.color).toEqual([
       'rgba(22, 180, 234, 0.18)',
       'rgba(22, 180, 234, 0.18)',
@@ -522,7 +537,7 @@ describe('EventIntensityZonesComponent', () => {
 
     const option = getLastOption();
     expect(option.tooltip?.backgroundColor).toBe('#ffffff');
-    expect(option.yAxis?.axisLabel?.color).toBe('#3c3c41');
+    expect(option.yAxis?.axisLabel?.color).toBe('#28363e');
   });
 
   it('should include zone rich styles from color service', async () => {

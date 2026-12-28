@@ -15,6 +15,7 @@ const PROVIDERS = [
   templateUrl: './sync-compatibility.component.html', styleUrl: './sync-compatibility.component.scss' })
 export class SyncCompatibilityComponent {
   readonly expanded = input(false);
+  readonly emphasizeActivityLimit = input(false);
   readonly opened = signal(false);
   readonly visible = computed(() => this.expanded() || this.opened());
   readonly source = signal(ServiceNames.GarminAPI);

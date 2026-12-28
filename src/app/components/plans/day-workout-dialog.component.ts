@@ -33,7 +33,7 @@ import { CompactSelectComponent } from '../shared/compact-select/compact-select.
 import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { SummaryDisclosureComponent } from '../shared/summary-disclosure/summary-disclosure.component';
-import { AssistantQuotaService } from '../../services/assistant-quota.service';
+import { AssistantQuotaService, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { dailyWorkoutDeliveryPreferences, DAILY_WORKOUT_DELIVERY_SERVICES, type DailyWorkoutDeliveryPreferences } from '../../helpers/daily-workout-delivery.helper';
 import type { CreatedWorkoutDeliveryOutcomeV1, TrainingScheduleSaveResponseV1, TrainingScheduleSaveRequestV1 } from '@shared/training-workout-delivery-save';
@@ -310,28 +310,38 @@ export class DayWorkoutDialogComponent {
   private initializedDestination = false;
   private sequence = 0;
   private quotaSequence = 0;
+  private readonly requestQuotaRefresh: () => void;
   private scheduleSubscription?: Subscription;
 
   constructor() {
     authState(inject(Auth)).pipe(takeUntilDestroyed()).subscribe(user => {
       if (user?.uid !== this.data.ownerUid) {
-        this.sequence++; this.savedWorkoutId.set(null); this.savedAcknowledgement.set(null); this.savedAcknowledgementRevision = null; this.ref.close();
+        this.sequence++; this.quotaSequence++; this.quota.set(null);
+        this.savedWorkoutId.set(null); this.savedAcknowledgement.set(null); this.savedAcknowledgementRevision = null; this.ref.close();
       }
     });
     inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event instanceof NavigationStart && this.savedWorkoutId()) this.ref.close();
     });
     if (this.data.mode !== 'preferences') this.loadSchedule();
+    this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(false),
+      () => this.generation.isOwner(this.data.ownerUid) ? this.data.ownerUid : null);
     void this.refreshQuota();
     this.destroyRef.onDestroy(() => { this.sequence++; this.scheduleSubscription?.unsubscribe(); this.syncSubscription?.unsubscribe(); });
   }
-  private async refreshQuota(): Promise<void> {
-    if (this.destroyRef.destroyed || !this.generation.isOwner(this.data.ownerUid)) return;
+  private async refreshQuota(retryOnFailure = true): Promise<boolean> {
+    if (this.destroyRef.destroyed || !this.generation.isOwner(this.data.ownerUid)) return false;
     const sequence = ++this.quotaSequence;
-    this.quotaLoading.set(true); this.quota.set(null);
     const status = await this.quotaService.loadQuotaStatus().catch(() => null);
-    if (this.destroyRef.destroyed || sequence !== this.quotaSequence || !this.generation.isOwner(this.data.ownerUid)) return;
-    this.quota.set(status); this.quotaLoading.set(false);
+
+    if (this.destroyRef.destroyed || sequence !== this.quotaSequence || !this.generation.isOwner(this.data.ownerUid)) return false;
+
+    if (status) this.quota.set(status);
+    this.quotaLoading.set(false);
+
+    if (!status && retryOnFailure) this.requestQuotaRefresh();
+
+    return status !== null;
   }
   private current(sequence: number): boolean { return !this.destroyRef.destroyed && sequence === this.sequence && this.generation.isOwner(this.data.ownerUid); }
   loadSchedule(): void {

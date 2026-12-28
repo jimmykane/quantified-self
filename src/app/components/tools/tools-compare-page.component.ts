@@ -19,6 +19,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSortModule, Sort, SortDirection } from '@angular/material/sort';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   ActivityInterface,
@@ -39,7 +40,7 @@ import {
 import { AppEventInterface, BenchmarkResult, getBenchmarkPairKey } from '@shared/app-event.interface';
 import { resolveUnitAwareDisplayStat } from '@shared/unit-aware-display';
 import { isSupportedActivityFileBaseExtension } from '@shared/activity-file-formats';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, distinctUntilChanged, map } from 'rxjs';
 
 import { RR_METRICS } from '../../constants/rr-metrics';
 import { buildRRStatSummary, formatBenchmarkRRValue } from '../../helpers/benchmark-rr.helper';
@@ -248,6 +249,7 @@ const PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover: none)
     MatSelectModule,
     MatSortModule,
     MatTableModule,
+    MatTabsModule,
     MatTooltipModule,
     ActivityTypeIconComponent,
     DataTypeIconComponent,
@@ -353,10 +355,9 @@ export class ToolsComparePageComponent implements OnInit {
     actions: 'more_horiz',
   } as const;
   private readonly resolvedAuthState = this.route.snapshot.data['toolsCompareAuth'] as ToolsCompareAuthResolverData | undefined;
-  private readonly initialTabIndex = this.route.snapshot.data['defaultTab'] === 'saved' ? 1 : 0;
+  readonly showSavedComparisonsFirst = signal(this.route.snapshot.data['defaultTab'] === 'saved');
   readonly sampleOpen = signal(false);
-  readonly guestSignInRedirectUrl = this.initialTabIndex === 1 ? '/tools/compare/saved' : '/tools/compare';
-  readonly showSavedComparisonsFirst = this.initialTabIndex === 1;
+  readonly guestSignInRedirectUrl = computed(() => this.showSavedComparisonsFirst() ? '/tools/compare/saved' : '/tools/compare');
   private readonly hydratingActivitySummaryEventIDs = new Set<string>();
   private readonly hydratedActivitySummaryEventIDs = new Set<string>();
   readonly sharedComparisonTooltip = 'Public link enabled. Anyone with the link can view this saved comparison, event data, and original files.';
@@ -560,10 +561,14 @@ export class ToolsComparePageComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.analyticsService.logToolCompareView(
-      this.showSavedComparisonsFirst ? 'saved' : 'new',
-      this.firebaseSignedIn(),
-    );
+    this.route.data.pipe(
+      map(data => data['defaultTab'] === 'saved'),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(savedFirst => {
+      this.showSavedComparisonsFirst.set(savedFirst);
+      this.analyticsService.logToolCompareView(savedFirst ? 'saved' : 'new', this.firebaseSignedIn());
+    });
 
     this.breakpointObserver
       .observe(PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES)
@@ -596,6 +601,7 @@ export class ToolsComparePageComponent implements OnInit {
           this.selectedFiles.set([]);
           this.comparisonTitle.set('');
         }
+
         if (user && (authScopeChanged || this.comparisons().length === 0)) {
           void this.loadInitialComparisonPage(user);
         }
@@ -1632,15 +1638,12 @@ export class ToolsComparePageComponent implements OnInit {
     }
   }
 
-  async exploreQs(): Promise<void> {
-    await this.router.navigate(['/help'], { fragment: 'getting-started' });
-  }
-
   async completeAccountSetup(): Promise<void> {
     if (!this.needsAccountSetup()) {
       return;
     }
-    await this.router.navigate(['/onboarding'], { queryParams: { returnUrl: this.showSavedComparisonsFirst ? '/tools/compare/saved' : '/tools/compare' } });
+
+    await this.router.navigate(['/onboarding'], { queryParams: { returnUrl: this.showSavedComparisonsFirst() ? '/tools/compare/saved' : '/tools/compare' } });
   }
 
   async signIn(redirectUrl = '/tools/compare', source: ToolCompareSignInSource = 'guest_cta'): Promise<void> {
@@ -1884,7 +1887,7 @@ export class ToolsComparePageComponent implements OnInit {
   }
 
   private isCurrentComparisonLoad(loadGeneration: number, user: User): boolean {
-    return this.comparisonLoadGeneration === loadGeneration && this.currentUser()?.uid === user.uid;
+    return !this.destroyRef.destroyed && this.comparisonLoadGeneration === loadGeneration && this.currentUser()?.uid === user.uid;
   }
 
   private getSelectedLoadedComparisonItems(): ComparisonListItem[] {

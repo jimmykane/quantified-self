@@ -56,6 +56,19 @@ export interface ProviderDataFlowSummary {
   matrixRows: readonly ProviderDataFlowMatrixRow[];
 }
 
+/** Connected, allowed recorded-activity paths suitable for an explicit saved-file send. */
+export function firstTransferOptions(rows: readonly ProviderDataFlowMatrixRow[]) {
+  return rows.filter(row => row.sourceConnected).flatMap(row =>
+    row.cells.filter(cell => cell.destinationConnected).flatMap(cell =>
+      cell.routes.flatMap(route => {
+        const destination = route.activitySyncDestination;
+
+        if (route.kind !== 'activity' || !destination || route.state === 'checking' || route.state === 'attention') return [];
+
+        return [{ id: route.id, source: row.sourceServiceName, destination, label: row.sourceLabel + ' → ' + cell.destinationLabel }];
+      })));
+}
+
 type RouteEnabledSetting = { enabled?: boolean } | undefined;
 
 export interface BuildProviderDataFlowSummaryOptions {

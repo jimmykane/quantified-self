@@ -1,6 +1,6 @@
 import { BrowserCompatibilityService } from './browser.compatibility.service';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of, BehaviorSubject, Subject, throwError } from 'rxjs';
+import { firstValueFrom, from, of, BehaviorSubject, Subject, throwError } from 'rxjs';
 import { nightlyHealthAccountKey } from '@shared/nightly-hrv';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -20,6 +20,9 @@ import { AppSleepService } from './app.sleep.service';
 import { HrvHistoryService } from './hrv-history.service';
 import { AppHealthService } from './app.health.service';
 import { projectHealthRange } from '@shared/health-query';
+import type { HealthSyncState } from '@shared/health';
+import { buildDashboardSleepTrendContext } from '../helpers/dashboard-sleep-chart.helper';
+import { buildDashboardReadinessSignalsContext } from '../helpers/dashboard-training-insights.helper';
 
 vi.mock('app/firebase/firestore', () => {
   class MockFirestore { }
@@ -52,10 +55,171 @@ describe('AppSleepService', () => {
         AppSleepService,
         { provide: Firestore, useValue: {} },
         { provide: BrowserCompatibilityService, useValue: { checkWebCryptoSupport: () => true } },
-        { provide: AppHealthService, useValue: { watchRange: vi.fn((_uid, q) => of(projectHealthRange([], [], q))) } },
+        { provide: AppHealthService, useValue: { watchRange: vi.fn((_uid, q) => of(projectHealthRange([], [], q))), watchSyncStates: vi.fn(() => of([])) } },
       ],
     });
     service = TestBed.inject(AppSleepService);
+  });
+
+  it('uses the completed COROS night without opening historical Garmin heart-rate reads', async () => {
+    const now = Date.parse('2026-05-17T04:40:00Z');
+    const dateNow = vi.spyOn(Date, 'now').mockReturnValue(now);
+    const originalOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...originalOptions.call(this), timeZone: 'Africa/Johannesburg' };
+    });
+
+    try {
+      const garmin = Array.from({ length: 60 }, (_, i) => {
+        const endTimeMs = Date.parse('2026-05-16T05:00:00Z') - i * 86400000;
+
+        return { id: `garmin-${i}`, userID: 'user-1', source: { provider: 'GarminAPI', providerUserId: 'old-account' },
+          sleepDate: new Date(endTimeMs).toISOString().slice(0, 10), startTimeMs: endTimeMs - 28800000,
+          endTimeMs, durationSeconds: 28800, isNap: false, score: { value: 80 } };
+      });
+
+      const coros = { id: 'coros', userID: 'user-1', source: { provider: 'COROSAPI', providerUserId: 'new-account',
+        sourceSessionKey: '20260517:2026-05-16 22:30:00:2026-05-17 05:45:00', receivedAtMs: Date.parse('2026-05-17T04:10:00Z') },
+        sleepDate: '2026-05-17', startTimeMs: Date.parse('2026-05-16T22:30:00Z'), endTimeMs: Date.parse('2026-05-17T05:45:00Z'),
+        durationSeconds: 26100, timezoneOffsetSeconds: null, isNap: false, vitals: { overnightHrvMs: 42, averageHeartRateBpm: 56 } };
+
+      vi.spyOn(TestBed.inject(HrvHistoryService), 'watch').mockReturnValue(of([]));
+      vi.mocked(collectionData).mockReturnValue(of([...garmin, coros]));
+      const result = await firstValueFrom(service.watchForDashboard('user-1', now - 60 * 86400000, Number.MAX_SAFE_INTEGER, { heartRateScope: 'readiness' }));
+      expect(TestBed.inject(AppHealthService).watchRange).not.toHaveBeenCalled();
+      const trend = buildDashboardSleepTrendContext(result);
+      const readiness = buildDashboardReadinessSignalsContext({ sleepTrend: trend, nowMs: now });
+      expect(readiness).toMatchObject({ latestSleepAtMs: Date.parse('2026-05-17T03:45:00Z'), sleepDurationSeconds: 26100,
+        averageHeartRateBpm: 56 });
+      expect(trend.latestPoint?.provider).toBe('COROSAPI');
+      expect(coros.endTimeMs).toBeGreaterThan(now);
+
+      const native = vi.fn();
+
+      const healthOverview = await firstValueFrom(service.watchForDashboard('user-1', now - 73 * 86400000, Number.MAX_SAFE_INTEGER,
+        { heartRateScope: 'latest-source', onNativeSessions: native }));
+
+      expect(native).toHaveBeenCalledOnce();
+      expect(native.mock.calls[0][0]).toHaveLength(61);
+      expect(healthOverview).toHaveLength(61);
+      expect(TestBed.inject(AppHealthService).watchRange).toHaveBeenCalledTimes(4);
+    } finally {
+      dateNow.mockRestore(); zone.mockRestore();
+    }
+  });
+
+  it('shares bounded live baseline reads and refreshes them on a committed Garmin sync', async () => {
+    const now = Date.parse('2026-05-17T08:00:00Z');
+    const dateNow = vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    const nights = Array.from({ length: 60 }, (_, i) => {
+      const endTimeMs = Date.parse('2026-05-17T05:00:00Z') - i * 86400000;
+
+      return { id: `garmin-${i}`, userID: 'user-1', source: { provider: 'GarminAPI', providerUserId: 'account' },
+        sleepDate: new Date(endTimeMs).toISOString().slice(0, 10), startTimeMs: endTimeMs - 28800000,
+        endTimeMs, durationSeconds: 28800, isNap: false, score: { value: 80 }, vitals: { averageHrvMs: 44 } };
+    });
+
+    const health = TestBed.inject(AppHealthService);
+    const states = new BehaviorSubject<HealthSyncState[]>([{ provider: 'GarminAPI', lastSyncedAtMs: 1, updatedAtMs: 1, status: 'ready' }]);
+    vi.mocked(health.watchSyncStates).mockReturnValue(states);
+    const empty = projectHealthRange([], [], { startDate: '2026-05-16', endDate: '2026-05-17', includeSamples: true });
+    const replies: Array<() => void> = [];
+    let inFlight = 0;
+    let peakInFlight = 0;
+    vi.mocked(health.watchRange).mockImplementation(() => from(new Promise<typeof empty>(resolve => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      replies.push(() => { inFlight--; resolve(empty); });
+    })));
+    vi.mocked(collectionData).mockReturnValue(of(nights));
+    const values: unknown[] = [];
+
+    const subscriptions = [0, 1].map(() => service.watchForDashboard('user-1', now - 60 * 86400000,
+      Number.MAX_SAFE_INTEGER, { heartRateScope: 'readiness' }).subscribe(sessions => values.push(sessions.length)));
+
+    try {
+      await vi.waitFor(() => expect(replies).toHaveLength(4));
+      expect(health.watchSyncStates).toHaveBeenCalledOnce();
+      expect(health.watchRange).toHaveBeenCalledWith('user-1', expect.anything(), { serverRead: true, confirmFreshness: undefined });
+
+      // Server reads cannot be cancelled by unsubscribing. Coalesce newer sync states while they settle.
+      states.next([{ provider: 'GarminAPI', lastSyncedAtMs: 2, updatedAtMs: 2, status: 'ready' }]);
+      states.next([{ provider: 'GarminAPI', lastSyncedAtMs: 3, updatedAtMs: 3, status: 'ready' }]);
+      expect(replies).toHaveLength(4);
+
+      for (let index = 0; index < 18; index++) {
+        await vi.waitFor(() => expect(replies.length).toBeGreaterThan(index));
+        expect(replies.length).toBeLessThanOrEqual(18);
+        replies[index]();
+      }
+
+      await vi.waitFor(() => expect(values).toEqual([60, 60]));
+      await vi.waitFor(() => expect(replies).toHaveLength(22));
+
+      for (let index = 18; index < 36; index++) {
+        await vi.waitFor(() => expect(replies.length).toBeGreaterThan(index));
+        replies[index]();
+      }
+
+      await vi.waitFor(() => expect(values).toEqual([60, 60, 60, 60]));
+      expect(replies).toHaveLength(36);
+      expect(peakInFlight).toBe(4);
+      expect(inFlight).toBe(0);
+    } finally {
+      subscriptions.forEach(sub => sub.unsubscribe()); dateNow.mockRestore();
+    }
+
+    expect(states.observed).toBe(false);
+  });
+
+  it.each([false, true])('bounds pending ranges when a replacement Sleep snapshot changes the date range: %s', async dateRangeChanged => {
+    const start = Date.parse('2026-09-01T22:00:00Z');
+
+    const nights = Array.from({ length: 10 }, (_, index) => ({ id: `night-${index}`, userID: 'user-1',
+      source: { provider: 'GarminAPI', providerUserId: 'account' }, sleepDate: `2026-09-${String(index + 2).padStart(2, '0')}`,
+      startTimeMs: start + index * 86_400_000, endTimeMs: start + index * 86_400_000 + 28_800_000,
+      durationSeconds: 28_800, isNap: false, score: { value: 80 }, vitals: { averageHrvMs: 44 } }));
+
+    const sleep$ = new BehaviorSubject(nights);
+    vi.mocked(collectionData).mockReturnValue(sleep$);
+    vi.spyOn(TestBed.inject(HrvHistoryService), 'watch').mockReturnValue(of([]));
+    const health = TestBed.inject(AppHealthService);
+    const empty = projectHealthRange([], [], { startDate: '2026-09-01', endDate: '2026-09-01', includeSamples: true });
+    const replies: Array<() => void> = [];
+    let inFlight = 0;
+    let peakInFlight = 0;
+    vi.mocked(health.watchRange).mockImplementation(() => from(new Promise<typeof empty>(resolve => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      replies.push(() => { inFlight--; resolve(empty); });
+    })));
+    const scores: Array<number | undefined> = [];
+
+    const subscription = service.watchForDashboard('user-1', start - 30 * 86_400_000, nights.at(-1)!.endTimeMs)
+      .subscribe(sessions => scores.push(sessions[0].score?.value));
+
+    try {
+      await vi.waitFor(() => expect(replies).toHaveLength(4));
+      const shift = dateRangeChanged ? 30 * 86_400_000 : 0;
+      sleep$.next(nights.map(night => ({ ...night, score: { value: 91 }, startTimeMs: night.startTimeMs - shift,
+        endTimeMs: night.endTimeMs - shift, sleepDate: new Date(night.endTimeMs - shift).toISOString().slice(0, 10) })));
+      expect(replies).toHaveLength(4);
+      const expectedReads = dateRangeChanged ? 17 : 13;
+
+      for (let index = 0; index < expectedReads; index++) {
+        await vi.waitFor(() => expect(replies.length).toBeGreaterThan(index));
+        replies[index]();
+      }
+
+      await vi.waitFor(() => expect(scores).toEqual([91]));
+      expect(health.watchRange).toHaveBeenCalledTimes(expectedReads);
+      expect(peakInFlight).toBe(4);
+      expect(inFlight).toBe(0);
+    } finally {
+      subscription.unsubscribe();
+    }
   });
 
   it('updates calculated overnight HR when stored Garmin samples arrive, and clears it if coverage disappears', async () => {
@@ -260,6 +424,10 @@ describe('AppSleepService', () => {
     if (readFails) {
       replies[0].error(new Error('offline'));
       expect(await result).toHaveLength(10);
+      expect(health.watchRange).toHaveBeenCalledTimes(4);
+      // Started requests keep their slots until they settle; unstarted requests are cancelled.
+      expect(replies.slice(1).every(reply => reply.observed)).toBe(true);
+      replies.slice(1).forEach(reply => { reply.next(empty); reply.complete(); });
       expect(health.watchRange).toHaveBeenCalledTimes(4);
       expect(replies.every(reply => !reply.observed)).toBe(true);
       return;

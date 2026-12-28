@@ -96,6 +96,30 @@ describe('independent Suunto history lifecycle snapshots', () => {
     await processConnectionHistoryRun(run.id, '0');
     expect(mocks.execute).toHaveBeenCalledOnce(); expect(saved()).toMatchObject({ processed: true, rootOAuthCredentialGeneration: 'retained-root' });
   });
+  it('retries a malformed Suunto history response at the minimum window and resumes the same cursor', async () => {
+    const cursor = run.steps[0].nextStartMs;
+    run.steps[0].windowDays = 1;
+    mocks.execute.mockRejectedValueOnce(new Error('Suunto workout history returned an invalid response.'));
+
+    await processConnectionHistoryRun(run.id, '0');
+
+    const retry = saved();
+    expect(retry.processed).toBe(false);
+    expect(retry.steps[0]).toMatchObject({ status: 'retrying', done: false, retryCount: 1, windowDays: 1, nextStartMs: cursor });
+    expect(retry.nextAttemptAt).toBeGreaterThan(now);
+    expect(signals()).toContainEqual({ telemetryVersion: 1, event: 'operation_retry', provider: 'suunto' });
+
+    vi.mocked(Date.now).mockReturnValue(retry.nextAttemptAt);
+    mocks.execute.mockImplementationOnce(async (_run, step) => {
+      expect(step).toMatchObject({ nextStartMs: cursor, windowDays: 1 });
+
+      return { count: 0, nextStartMs: run.endMs + 1000, nextPage: 1 };
+    });
+    await processConnectionHistoryRun(run.id, String(retry.revision));
+
+    expect(saved()).toMatchObject({ processed: true, steps: [{ done: true, status: 'processed', retryCount: 0 }] });
+  });
+
   it('permits completed activity refetch only for the server-owned manual custom range', () => {
     expect(historyExecution(run, []).reimportCompletedActivities).toBe(false);
     expect(historyExecution({ ...run, rangePreset: 'custom' }, []).reimportCompletedActivities).toBe(true);

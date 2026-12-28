@@ -1232,9 +1232,23 @@ without another outbound send. No provider association is added to the retained 
 Training contract is introduced. Existing Help remains accurate: this changes internal copy recognition, not a user
 workflow or import capability. Existing failed jobs require separately approved targeted replay after deployment.
 
+Each recorded provider continues to use its existing event ID and account-scoped workout reservation. Before admitting
+a new reservation, the shared resolver reads the other recorded providers' reservations for the same 100 ms start bucket.
+A recent unfinished reservation delays competing imports through the ordinary retry path. Billing and retry accounting use the
+existing queue transitions. A verified duplicate with a different native event ID marks its reservation settled in the same
+transaction as the current queue completion. Later providers can proceed immediately. Replaying a settled native identity
+re-enters contention checks. Garmin/Suunto retain its marker while the settled recording exists. Other providers clear
+the marker for re-verification. Source preparation also searches
+the owner's existing event start-time index within that bucket, even when a provider-specific ID differs. Only a single
+proven matching recording is acknowledged as a duplicate. Missing or ambiguous evidence for matching candidates requires
+review or retry. For a single completed FIT source, exact start/end, sport, positive duration and distance must match.
+Explicit zero distance is accepted for matching Strength Training recordings. The same checks cover Google's incoming TCX.
+A later detailed FIT that conflicts with a private Google summary stays available for identity review. The existing private-original
+verification and deletion rules apply. This lookup uses existing indexes, event IDs and committed `skipped` monitoring outcomes.
+
 An otherwise conflicting outdoor-running recording from another provider can use the same duplicate-skip outcome.
-This fallback checks only the already selected event; it does not change the 100 ms time buckets, provider collision
-reservations, Wahoo IDs or manual-upload content IDs, and does not search for or create another event. Normal matched
+The outdoor-running fallback checks the selected event and retains the 100 ms time buckets, provider collision
+reservations, Wahoo IDs and manual-upload content IDs. Normal matched
 writes and same-provider revisions retain their existing behavior. Require one completed saved activity with a valid
 server-owned source identity, one FIT original inside that owner's event prefix, no incoming-provider provenance, and
 exactly one valid other-provider provenance record. Garmin provenance on either side must identify FIT. Both sports
@@ -1250,6 +1264,44 @@ contracts are unchanged; monitoring remains covered by the existing committed `s
 The history coordinator accepts this committed duplicate outcome for those four workout queues so later pages
 continue. Pending children still wait, lifecycle/authorization skips still stop their scope, and the same reason on
 non-workout queues is not accepted as a successful import. Existing history checkpoint monitoring remains covered.
+
+For Garmin and Suunto, recording independence is checked before any exact or approximate cross-provider copy
+shortcut can discard a distinct watch recording. Only a collision involving a completed single-activity event with
+one owner-scoped, generation-pinned FIT original and a single verified other-provider source can use this path.
+The incoming FIT is already downloaded. Read at most 8 MiB of the pinned original. A bounded wire-layout preflight
+stops on sample 100,001 or more than 200,000 data messages before either file enters list-mode decoding. The same
+preflight applies to the retained FIT hike-copy check. Strict parsing remains responsible for CRC and field validation.
+Require supported native file-owner manufacturer and product evidence,
+consistent explicit creator-index device messages, distinct manufacturers or distinct valid serials, and differences
+in measured samples at two shared instants. Secondary sensors, edited creator names, transport accounts, filenames,
+and aggregate workout totals do not establish device independence. Conflicting positive evidence remains an identity
+conflict. Missing legacy provenance, unpinned originals, summary-only or multipart sources cannot establish this proof.
+The ordinary verified-copy checks still apply where their evidence is sufficient.
+
+A confirmed distinct recording uses the existing deterministic provider-specific collision ID. If an exact reservation
+still points to the other recording's primary ID, the correction checks the owner, current credential and queue revision,
+history and deletion guards, retained parent/provenance versions, source-write state, and reservation in one transaction.
+It also verifies that the fallback target is unused and that the conflicting identity has neither a native provider link
+nor a settled duplicate alias. A verified Garmin/Suunto duplicate settles its reservation even when it shares the retained
+primary ID. A Garmin/Suunto replay retains the settled marker at either native ID while the actual retained event
+exists. Replayed aliases verify only the recorded target; completion rechecks the settlement and cannot redirect it to
+another event. A retained event's revised start outside the original bucket blocks the replay. Existing queue receipts
+of duplicate completion also prevent rerouting.
+New and corrected Garmin/Suunto
+reservations bind an opaque owner/provider/account hash to the existing identity key without changing the event-ID hash.
+An existing account binding cannot be reassigned to a different account. No raw device serial or sample data
+is added to the reservation or diagnostics. On correction, regenerate provisional activity IDs for the new event before
+the normal writer runs. Reuse the pinned-source proof only while its retained versions still match. Garmin/Suunto provider
+provenance commits atomically with the event parent, so another delivery cannot bind the same parent while its provider
+link is missing after source finalization. A reimport of either successfully saved native recording uses its own existing ID,
+source identities, edits and Training controls. No routine original-file download is added. Statistic grouping of independent
+recordings remains separate work in [#1038](https://github.com/jimmykane/quantified-self/issues/1038).
+
+Monitoring coverage is **unchanged**. The existing recorded-import bundle observes a committed import for each retained
+independent recording, existing `cross_provider_duplicate` committed skips for verified copies, and the existing retry or
+dead-letter outcomes for stale or insufficient proof. Backlog, dispatch, failure, heartbeat, latency and new-dead-letter
+coverage already includes Garmin and Suunto. No worker, queue, retry budget, metric label, or alert threshold is introduced.
+The Help comparison workflow, public MCP/Training planning contracts and manual-upload behavior remain applicable.
 
 Verified assignments pass only in memory from the committed reservation to Training finalization, preserving zero
 overrides, exclusions and dated policies without trusting arbitrary reused IDs. Guarded source transactions preserve
@@ -1868,7 +1920,7 @@ After scheduling, a deleted event, changed provenance or file generation, or mis
 - When FIT-file inference is known to lose canonical activity types, correct the provider result only through an explicit, documented mapping. Wahoo activity-sync delivery reads the persisted Sports Lib `Activity Types` value, maps multiple canonical types to Wahoo `MULTISPORT`, and performs an idempotent workout `PUT` containing only the documented type field after Wahoo returns a workout ID; do not overwrite the user-visible workout title. Direct Wahoo FIT delivery derives the same mapping from the server-side initial FIT parse, returns the optional mapped ID beside the provider upload ID, and keeps both only in the browser's in-memory upload row for status-only polling. The status callable must revalidate the echoed ID against the explicit numeric mapping before the type-only `PUT`. The browser can alter that ID, but authenticated Pro access, App Check, the same user's Wahoo credential, and the provider-returned workout association bound the effect to that user's own workout type. An unmapped type deliberately keeps Wahoo's inference; never default it to cycling, `OTHER`, or an approximate type. Retain the asynchronous upload ID and mapped type through every accepted-upload failure so status and the idempotent correction can be retried without repeating the FIT `POST`.
 - Classify destination failures at the provider boundary with `ProviderOperationError`. The adapter owns provider-specific HTTP, job-status, and message interpretation; shared queue workers consume only its disposition (`retryable`, `permanent`, `auth_required`, or `permission_required`) and retry mode (`resume`, `restart`, or `none`). Do not add provider message matching to a shared worker except as an explicitly temporary compatibility rule for already-deployed behavior.
 - COROS recorded-activity status `-1` with a matching upload ID and successful status-query result is a confirmed failed operation: queued delivery uses the existing bounded `restart` path, retaining the original provider account across resends. Do not reset retry counts, resend pending/unknown operations, or retry explicit unsupported-file result `5096`. Preserve the last failed upload identifiers at exhaustion. Direct manual-upload controls remain separate; see [COROS activity delivery](coros-integration.md#activity-delivery).
-- #1135 makes one guarded Generic retry eligible for **automatic** COROS delivery only, when the exact account and upload return terminal `-1` and the persisted claim proves the sent copy used the original classification. The same bytes must still be retained and safe to classify. #600 mappings/exclusions stay in place; manual, historical and direct sends and initiation `5096` never select this variant. The restart, pin, variant and retry count commit together; the replacement uses the existing backoff, fingerprints the sent bytes and remains status-only after acceptance. An uncertain Generic POST is not replayed. Monitoring is **covered/unchanged** by #832; separate approval and controlled delivery evidence are required before rollout. See [COROS Generic retry](coros-integration.md#automatic-generic-retry-after-confirmed-processing-failure-1135).
+- The #1135 guarded Generic retry covers **automatic** COROS delivery and confirmed **Send activities** batches of saved provider imports and manual FIT/FIT.gz originals. The exact account and upload must return terminal `-1`, the persisted claim must prove the original bytes were sent, and the same retained bytes must be safe to classify. #600 mappings/exclusions stay in place. Local-file Send, direct callables, legacy historical work without a batch/row/account pin, and initiation `5096` never select this variant. Historical Send must remain confirmed, unexpired and unstopped when selecting or starting the replacement. The restart, pin, variant and retry count commit together. The replacement uses the existing backoff, fingerprints the sent bytes and remains status-only after acceptance. An uncertain Generic POST requires reconciliation. A terminal Generic failure retains explicit workspace retry recovery. Monitoring is **covered/unchanged** by #832. Separate approval and controlled delivery evidence are required before rollout. See [COROS Generic retry](coros-integration.md#automatic-generic-retry-after-confirmed-processing-failure-1135).
 - #600's COROS FIT adapter prepares valid single-session Snorkeling copies with or without recorded GPS as swimming/open-water (`5` / `18`); Sailing and Fishing require recorded GPS for generic/generic (`0` / `0`). A separately authorized Fishing copy also reached terminal status `2` with unchanged non-category data; app category confirmation remains separate. Diving (`53`) maps to generic/generic (`0` / `0`) with or without recorded GPS. Indoor Rowing (`4` / `14`) and single-session Multisport (`18`, sub_sport absent or `0`) also map to generic/generic, with or without GPS, after separately authorized copies reached terminal success. Ice Skating (`33`, sub_sport absent or `0`) also maps to generic/generic without requiring GPS after an authorized owner-account copy reached terminal status `2` on 2 November 2026 with all non-category fields preserved. Fitness Equipment / Strength Training (`4/20`) uses Training / Strength Training (`10/20`) after an authorized summary-only copy reached COROS status `2`. Other fitness sub-types, conflicting explicit sub-types and genuine multi-session recordings are not converted. The tested fitness-equipment/generic (`4` / `0`) alternative failed and is not used. Controlled copies reached terminal success with depth/sensor fields preserved; COROS app category and depth display remain unverified. Separate controlled imports reached terminal success and the owner confirmed Open Water Swim / GPS Cardio with matching data; a later authorized GPS-less Snorkeling test also reached terminal status `2`, without fabricating coordinates or metrics. Direct and fresh/restarted queued uploads fingerprint the actual sent copy; retained originals and QS types remain unchanged. Already accepted uploads keep status-only reconciliation. GPS-less Sailing or Fishing, mixed/malformed and unrelated files pass through unchanged, with no acceptance guarantee. Never substitute a COROS mode number for a FIT sport enum. See [category fallbacks and evidence limits](coros-integration.md#recorded-activity-category-fallbacks-600). Help discloses the mapping; #832 monitoring covers the unchanged delivery outcomes. Deployment and replay are separate approvals.
 - COROS Send previews disclose eligible GPS Fishing → GPS Cardio and Diving, Ice Skating, Indoor Rowing and single-session Multisport → Generic with optional GPS through the existing row `warnings` field. The single FIT Session's sport/sub_sport selects these notices; original preview labels/files remain unchanged. Diving retains a depth/profile display caveat. Both saved and local-file preview paths use the same helper and current frontend renderer. These descriptions are not delivery outcomes; #832 monitoring is unchanged.
 - COROS confirmed processing status `-1` emits a privacy-safe WARNING with original FIT sport/sub_sport codes only. Fresh queued sends retain those codes in their existing guarded fingerprint write; accepted/legacy operations are never reopened for diagnostics. The recorded-delivery bundle adds one grouped per-category email warning, limited to one notification per pair per 24 hours, plus an attempt counter. The email uses documented log-extracted labels; it does not infer unsupported sports or change mappings/retries. See [sport discovery and activation boundaries](activity-delivery-monitoring.md#coros-sport-discovery-warning--1-november-2026). Help, frontend, MCP and Training contracts are unchanged.

@@ -107,7 +107,7 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
 
     if (path === 'catalog') {
       const { tools, agentPreview } = JSON.parse(read('catalog.json'));
-      assert.equal(tools.length, 83);
+      assert.equal(tools.length, 82);
       assert.equal(agentPreview, origin + '/a2a');
       assert.equal(get('#catalog a[download]').href, origin + '/catalog.json');
       const displayed = Array.from(document.querySelectorAll('#inventory-rows th code'), el => el.textContent);
@@ -153,7 +153,7 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
   t.after(() => window.close());
   const { document } = window;
   assert.equal(window.location.href, origin + '/catalog?ref=partners');
-  assert.equal(document.querySelectorAll('#inventory-rows tr').length, 83);
+  assert.equal(document.querySelectorAll('#inventory-rows tr').length, 82);
   document.querySelector('header a[data-concept=docs]').click();
   assert.equal(window.location.href, origin + '/docs');
   assert.equal(document.querySelector('link[rel=canonical]').href, window.location.href);

@@ -26,39 +26,6 @@
       <mat-hint>For the whole recording.</mat-hint>
     </mat-form-field>
   </div>
-  @if (canReflect) {
-    <h3>Private reflection</h3>
-    <p>Optional. Private even when this recording is public.</p>
-    @if (showTargetSelector) {
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Reflect on</mat-label>
-        <mat-select [value]="selected().id" (selectionChange)="select($event.value)" [disabled]="busy()">
-          @for (target of targets; track target.id) { <mat-option [value]="target.id">{{ target.label }}</mat-option> }
-        </mat-select>
-        <mat-hint>Changing this selection discards unsaved reflection text.</mat-hint>
-      </mat-form-field>
-    }
-    @if (loading()) { <mat-progress-bar mode="indeterminate" aria-label="Loading reflection"></mat-progress-bar> }
-    @if (readReady()) {
-      <ul>@for (prompt of prompts(); track prompt) { <li>{{ prompt }}</li> }</ul>
-      @if (exactlyLinked()) { <p>There is one exact saved planned-workout link for this selection. The current plan may have changed since recording.</p> }
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Your reflection</mat-label>
-        <textarea matInput rows="4" maxlength="2000" [ngModel]="note()" (ngModelChange)="note.set($event)" [disabled]="busy() || deleteReview()"></textarea>
-        <mat-hint align="end">{{ note().length }} / 2000</mat-hint>
-      </mat-form-field>
-      @if (saved() && !saved()?.deleted) {
-        @if (deleteReview()) {
-          <p role="alert">Saving will permanently delete this reflection text. It cannot be restored.</p>
-          <button mat-button (click)="cancelDelete()" [disabled]="busy()">Keep reflection</button>
-        } @else {
-          <button mat-button (click)="reviewDelete()" [disabled]="busy()">Delete reflection</button>
-        }
-      }
-      @if (emptyExistingNote()) { <p role="alert">Use Delete reflection to remove the saved note, or Cancel to keep it.</p> }
-    }
-    @if (reflectionError()) { <p role="alert">{{ reflectionError() }}</p><button mat-button (click)="reload()" [disabled]="busy()">Reload reflection</button> }
-  }
   @if (error()) { <p role="alert">{{ error() }}</p> }
 </div>
 <div class="form-actions">

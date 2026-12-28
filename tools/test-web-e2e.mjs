@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { checkStarterDirectory } from './test-web-connections.mjs';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { checkAnalyzeJourney, runAnalyzeJourneys } from './test-web-onboarding.mjs';
+import { checkAnalyzeJourney, checkSyncJourney, runOnboardingJourneys } from './test-web-onboarding.mjs';
 import { waitFor, withBuiltAngularApp } from './angular-browser-test.mjs';
 import { buildDemoGpx, createDemoAccount, demoAddress, demoConfig, demoIdToken, demoProject,
   demoUrl, demoUserDocument, fetchDemoJson } from './android/demo-fixtures.mjs';
@@ -37,7 +37,8 @@ export function assertDemoSession(environment, emulators) {
 
 export function webDemoEnvironment(environment, directory) {
   const allowed = ['PATH', 'JAVA_HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot', 'ComSpec',
-    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN'];
+    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN', 'QS_WEB_E2E_EVIDENCE_DIRECTORY'];
+
   return {
     ...Object.fromEntries(allowed.filter(key => environment[key] !== undefined).map(key => [key, environment[key]])),
     // Use fresh CLI configuration and an unusable ADC path to isolate local logins as well as environment credentials.
@@ -198,6 +199,91 @@ async function checkActivityPagePagination({ db, uid, send, url, awaitUi }) {
   await send('Emulation.clearDeviceMetricsOverride');
 }
 
+async function checkCorosSleepSwitch({ db, uid, send, evaluate, url, awaitUi, visibleText }) {
+  const now = Date.now();
+  const day = 86_400_000;
+  // Use a real fixed-offset geographic zone with enough elapsed local time for both nights.
+  const offset = (new Date(now + 2 * 3600000).getUTCHours() < 2 ? 5.5 : 2) * 3600000;
+  const timeZone = offset === 2 * 3600000 ? 'Africa/Johannesburg' : 'Asia/Kolkata';
+  await send('Emulation.setTimezoneOverride', { timezoneId: timeZone });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 900, mobile: false, deviceScaleFactor: 1 });
+  const batch = db.batch();
+  const start = now - 75 * 60000;
+
+  for (let index = 0; index < 61; index++) {
+    const endTimeMs = start - index * day;
+    const sleepDate = new Date(endTimeMs + offset).toISOString().slice(0, 10);
+    batch.set(db.doc(`users/${uid}/sleepSessions/synthetic-garmin-${sleepDate}`), {
+      userID: uid, source: { provider: 'GarminAPI', providerUserId: 'demo-garmin', sourceSessionKey: sleepDate },
+      sleepDate, startTimeMs: endTimeMs - 28800000, endTimeMs, durationSeconds: 28800,
+      timezoneOffsetSeconds: offset / 1000, isNap: false, stages: [], stageDurationsSeconds: {},
+      score: { value: 80 }, createdAtMs: endTimeMs, updatedAtMs: endTimeMs,
+    });
+  }
+
+  await batch.commit();
+
+  async function measure(label, score) {
+    const before = await evaluate('performance.timeOrigin');
+    const started = Date.now();
+
+    if (await evaluate('location.pathname === "/dashboard"')) await send('Page.reload', { ignoreCache: false });
+    else await send('Page.navigate', { url: new URL('dashboard', url).href });
+    await awaitUi(`performance.timeOrigin !== ${before} && location.pathname === "/dashboard"`, label + ' loaded Dashboard');
+    await awaitUi(visibleText('.dashboard-today-sleep-value', score), label + ' sleep summary');
+    const nativeMs = Date.now() - started;
+    await awaitUi(`(() => {
+      const sleep = document.querySelector('.dashboard-today-sleep small');
+      const readiness = document.querySelector('.dashboard-readiness-primary-value');
+      return sleep?.textContent.trim() === 'Today' && /\\d+\\s*\\/100/.test(readiness?.textContent ?? '') && !document.querySelector('[aria-label="Loading readiness"]');
+    })()`, label + ' complete current readiness');
+    console.log(`${label}: sleep ${nativeMs} ms, readiness ${Date.now() - started} ms`);
+  }
+
+  await measure('Garmin first navigation', '80/100');
+  await measure('Garmin repeat navigation', '80/100');
+
+  const actualEnd = Math.floor((now - 35 * 60000) / 1000) * 1000;
+  const nominalEnd = actualEnd + offset;
+  const durationSeconds = 27000;
+  const nominalStart = nominalEnd - durationSeconds * 1000;
+  const wallClock = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ');
+  const sleepDate = new Date(nominalEnd).toISOString().slice(0, 10);
+  const received = now - 5 * 60000;
+  assert.ok(nominalEnd > now && actualEnd < received);
+  const switched = db.batch();
+  const garminDate = new Date(start + offset).toISOString().slice(0, 10);
+  switched.delete(db.doc(`users/${uid}/sleepSessions/synthetic-garmin-${garminDate}`));
+  switched.set(db.doc(`users/${uid}/sleepSessions/synthetic-current-coros`), {
+    userID: uid, source: { provider: 'COROSAPI', providerUserId: 'demo-new-coros',
+      sourceSessionKey: `${sleepDate.replaceAll('-', '')}:${wallClock(nominalStart)}:${wallClock(nominalEnd)}`, receivedAtMs: received },
+    sleepDate, startTimeMs: nominalStart, endTimeMs: nominalEnd, durationSeconds,
+    timezoneOffsetSeconds: null, isNap: false, stages: [], stageDurationsSeconds: { unknown: durationSeconds },
+    vitals: { overnightHrvMs: 42, averageHeartRateBpm: 56 }, createdAtMs: received, updatedAtMs: received,
+  });
+  await switched.commit();
+  await measure('COROS switch first navigation', '90/100');
+  await measure('COROS switch repeat navigation', '90/100');
+
+  if (process.env.QS_WEB_E2E_EVIDENCE_DIRECTORY) {
+    const directory = process.env.QS_WEB_E2E_EVIDENCE_DIRECTORY;
+    await mkdir(directory, { recursive: true });
+    const capture = await send('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(directory, 'coros-today-after.png'), Buffer.from(capture.data, 'base64'));
+  }
+
+  const startedHealth = Date.now();
+  await send('Page.navigate', { url: new URL('health', url).href });
+  await awaitUi(`(() => {
+    const card = document.querySelector('section[aria-labelledby="health-priority-card-sleep"]');
+    const tab = card?.querySelector('[role=tab][aria-selected="true"]');
+    return tab?.innerText.includes('COROS') && card?.innerText.includes('Sleep stages were not provided');
+  })()`, 'COROS current Health sleep highlight');
+  console.log(`COROS switch Health navigation: ${Date.now() - startedHealth} ms`);
+  await send('Emulation.clearDeviceMetricsOverride');
+  await send('Emulation.setTimezoneOverride', { timezoneId: '' });
+}
+
 async function runBrowser(directory, account, fixture, signal, onboarding, starterDb) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
@@ -236,8 +322,9 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
 
       if (onboarding) {
         await signIn(account.password);
-        await checkAnalyzeJourney({ account, ...onboarding, url, click, awaitUi, visibleText, evaluate, send, signal });
-        assert.deepEqual(errors, [], 'Analyze browser errors');
+        const verifyJourney = onboarding.syncWidth ? checkSyncJourney : checkAnalyzeJourney;
+        await verifyJourney({ account, ...onboarding, url, click, awaitUi, visibleText, evaluate, send, signal });
+        assert.deepEqual(errors, [], 'Onboarding browser errors');
 
         return;
       }
@@ -270,6 +357,7 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       await click('button[aria-label="Show older Health data"]', 'the previous HRV window');
       await awaitUi(visibleText('app-health-metric-chart', '30-day stability 0,0% · 10 of 30 nights'), 'an older HRV window with steady readings');
       await send('Emulation.clearDeviceMetricsOverride');
+      await checkCorosSleepSwitch({ db: starterDb, uid: account.userId, send, evaluate, url, awaitUi, visibleText });
 
       await send('Page.navigate', { url: new URL('activities', url).href });
       await awaitUi(visibleText('app-activities-page', 'No activities'), 'the empty Activities list');
@@ -318,6 +406,46 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       });
       assert.deepEqual(event.fields?.tags?.arrayValue?.values, [{ stringValue: tag }], 'The activity tag must be stored in Firestore.');
 
+      const detailsSheet = 'app-event-details-summary-bottom-sheet';
+      const description = 'Synthetic event description';
+
+      for (const width of [1440, 390]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: width < 600, deviceScaleFactor: 1 });
+        await click('button[aria-label="Edit details"]', 'the event details editor');
+        await awaitUi(`(() => {
+          const sheet = document.querySelector(${JSON.stringify(detailsSheet)});
+          return sheet?.querySelectorAll('mat-select').length === 2
+            && sheet.querySelectorAll('textarea').length === 1
+            && !sheet.innerText.includes('Private reflection')
+            && sheet.innerText.includes('Feeling') && sheet.innerText.includes('RPE');
+        })()`, 'the simplified event details form at ' + width + 'px');
+        await awaitUi(`(() => {
+          const field = document.querySelector(${JSON.stringify(detailsSheet + ' textarea')});
+          if (!field || field.disabled) return false;
+          field.value = ${JSON.stringify(description)};
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+          return true;
+        })()`, 'edit the remaining event description');
+        const action = width === 1440 ? 'Cancel' : 'Save changes';
+        await awaitUi(`(() => {
+          const button = [...document.querySelectorAll(${JSON.stringify(detailsSheet + ' button')})]
+            .find(item => item.innerText.includes(${JSON.stringify(action)}));
+          if (!button || button.disabled) return false;
+          button.click();
+          return true;
+        })()`, action + ' the event details');
+        await awaitUi(`!document.querySelector(${JSON.stringify(detailsSheet)})`, 'the event details sheet closes');
+
+        const edited = await fetchDemoJson('firestore', demoUserDocument(account.userId) + '/events/' + detailPath.slice(pathPrefix.length), {
+          headers: { Authorization: 'Bearer ' + token },
+        });
+
+        if (width === 1440) assert.notEqual(edited.fields?.description?.stringValue, description, 'Cancel must discard the draft.');
+        else assert.equal(edited.fields?.description?.stringValue, description, 'The mobile edit must persist.');
+      }
+
+      await send('Emulation.clearDeviceMetricsOverride');
+
       const beforeReload = await evaluate('performance.timeOrigin');
       await send('Page.reload', { ignoreCache: true });
       await awaitUi(`performance.timeOrigin !== ${beforeReload} && (${savedTag})`, 'the saved tag after a full page reload');
@@ -339,7 +467,7 @@ async function insideEmulators(signal) {
   const account = await createDemoAccount();
   await writeFile(fixture, buildDemoGpx(), { mode: 0o600 });
   const started = Date.now();
-  await runAnalyzeJourneys((user, scenario) => runBrowser(directory, user, fixture, signal, scenario));
+  await runOnboardingJourneys((user, scenario) => runBrowser(directory, user, fixture, signal, scenario));
   const starterApp = initializeApp({ projectId: demoProject }, 'starter-connections-demo');
 
   try {

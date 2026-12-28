@@ -17,6 +17,20 @@ import { ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '../../../shared/limits';
 
 
 describe('help.content', () => {
+  it('discloses the confirmed COROS fallback for saved Send and automatic delivery', () => {
+    const help = HELP_SECTIONS.map(section => section.content).join('\n');
+    expect(help).toContain('For saved activities sent to COROS, QS may retry an eligible recording once as **Generic** after COROS confirms processing failed');
+    expect(help).toContain('Automatic sync and confirmed **Send activities** batches of saved activities');
+    expect(help).toContain('Local-file sends and direct uploads are excluded');
+  });
+  it('explains monthly Assistant allowances and the grace-period behavior', () => {
+    const help = HELP_SECTIONS.map(section => section.content).join('\n');
+    expect(help).toContain('Starter: up to **20** requests per calendar month');
+    expect(help).toContain('Pro: up to **200** requests per calendar month');
+    expect(help).toContain('00:00 UTC on the first of each month, including for yearly Pro members');
+    expect(help).toContain('It does not refill during grace');
+    expect(help).toContain('Manual AI workout generation shares the Assistant allowance');
+  });
   it('explains that a rejected sign-in email needs an explicit reload and is not resent automatically', () => {
     const troubleshooting = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
     for (const phrase of ['after **Send Magic Link**', 'no sign-in email was sent',
@@ -124,7 +138,7 @@ describe('help.content', () => {
     expect(content).toContain('**Open comparison tool**');
     expect(content).toContain('Your existing plan stays the same');
     expect(content).toContain('Opening a Saved comparisons link takes you back to that list after setup');
-    expect(content).toContain('**Explore more of QS**');
+    expect(content).not.toContain('**Explore more of QS**');
     expect(content).toContain('not required account setup');
     expect(content).toContain('optional and start unchecked');
     expect(content).toContain('does not start a payment, upload, or provider connection');
@@ -488,6 +502,16 @@ describe('help.content', () => {
   it('explains the full-label Dashboard Health range menu', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
     expect(copy).toContain('Tap the range button to open a menu with full labels and a checked selection.');
+  });
+
+  it('explains how to find tools, account controls and support in the drawer', () => {
+    const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+    expect(copy).toContain('**Compare & benchmark** in Overview when signed in, or directly from the guest navigation');
+    expect(copy).toContain('**Send activities** in Overview when signed in');
+    expect(copy).toContain('**Help & support** for Help, Release Notes');
+    expect(copy).toContain('the installed app version at the bottom of **Help & support**');
+    expect(copy).toContain('**Account & settings**, **Connectivity**, **Subscription**, **Appearance**');
+    expect(copy).toContain('When signed out, **Appearance** has its own row.');
   });
 
   it('explains the activity explorer, full shared table, partial history and saved filters', () => {
@@ -1514,7 +1538,7 @@ describe('help.content', () => {
       'training-plans',
       'health',
       'training-analysis',
-      'post-workout-reflections',
+      'event-details',
       'ai-insights',
       'plans-and-billing',
       'uploads-and-imports',
@@ -1545,20 +1569,11 @@ describe('help.content', () => {
     });
   });
 
-  it('makes reflection help discoverable and explains its independent privacy and deletion boundaries', () => {
-    const section = HELP_SECTIONS.find(value => value.id === 'post-workout-reflections')!;
-    expect(searchHelpSections(HELP_SECTIONS, 'post-workout reflection').map(value => value.id)).toContain(section.id);
-    for (const phrase of ['**Cancel** writes nothing', 'private even when the recording is public',
-      '**Edit details** in the summary actions', '**Save changes** once', '**Keep reflection** cancels that deletion',
-      'one **RPE** input for the **whole recording**', 'There is no separate reflection rating',
-      'event details and the note cannot be partially saved',
-      'on for fresh and New chats', 'cannot erase text a client already received or quoted']) {
-      expect(section.content).toContain(phrase);
-    }
-    expect(HELP_SECTIONS.find(value => value.id === 'ai-insights')!.content)
-      .toContain('Manual Health measurements and Private workout reflections on; other optional access off');
-    expect(section.content).not.toContain('Private reflection effort');
-    expect(HELP_SECTIONS.map(value => value.content).join('\n')).not.toContain('reflection effort/text');
+  it('documents the event details editor and whole-recording RPE', () => {
+    const section = HELP_SECTIONS.find(value => value.id === 'event-details')!;
+    expect(section.content).toContain('**Edit details**');
+    expect(section.content).toContain('RPE applies to the whole recording');
+    expect(section.content).toContain('**Save changes**');
   });
 
   it('documents the source-separated Health workspace and its bounded metric explorer', () => {
@@ -2548,7 +2563,7 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('**Complete account setup**');
     expect(gettingStartedSection?.content).toContain('accept the required policies before selecting files');
     expect(gettingStartedSection?.content).toContain('**Continue to Compare** finishes free account setup');
-    expect(gettingStartedSection?.content).toContain('[Tools -> Compare](/tools/compare/saved)');
+    expect(gettingStartedSection?.content).toContain('[Compare & benchmark → Saved comparisons](/tools/compare/saved)');
     expect(gettingStartedSection?.content).toContain('**Distinct line patterns** is in **Settings -> Charts**, below **Line Width**');
     expect(gettingStartedSection?.content).toContain('It is off by default');
     expect(gettingStartedSection?.content).toContain('Primary and overlay lines keep their normal stroke widths');
@@ -2935,8 +2950,8 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('older saved activities can still be sent');
     expect(serviceConnectionsSection?.content).toContain('COROS FIT activity uploads in Services are asynchronous and use per-file status');
     expect(serviceConnectionsSection?.content).toContain('Background activity delivery retries a confirmed COROS processing failure');
-    expect(serviceConnectionsSection?.content).toContain('Automatic sync may retry an eligible single-session activity once as **Generic**');
-    expect(serviceConnectionsSection?.content).toContain('This fallback does not apply to manual sends or direct uploads');
+    expect(serviceConnectionsSection?.content).toContain('Automatic sync and confirmed **Send activities** batches of saved activities may retry an eligible single-session activity once as **Generic**');
+    expect(serviceConnectionsSection?.content).toContain('Local-file sends and direct uploads are excluded');
     expect(serviceConnectionsSection?.content).toContain('Pending uploads are checked without sending the file again');
     expect(serviceConnectionsSection?.content).toContain('An explicit unsupported-file rejection is not retried');
     expect(serviceConnectionsSection?.content).toContain('short provider upload pacing');
@@ -3018,7 +3033,7 @@ describe('help.content', () => {
       target: '/features/workout-data-comparison',
     });
     expect(serviceConnectionsSection?.links).toContainEqual({
-      label: 'Compare Files Tool',
+      label: 'Compare & benchmark',
       icon: 'compare_arrows',
       kind: 'route',
       target: '/tools/compare',

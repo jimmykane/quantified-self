@@ -8,6 +8,7 @@ import {
   type AssistantQuotaDependencies,
 } from './quota';
 import { ASSISTANT_REQUEST_LIMITS } from '../../../shared/limits';
+import { ASSISTANT_QUOTA_POLICY_PATH } from './quota-policy';
 
 let quotaSubject = createAssistantQuota();
 
@@ -58,6 +59,8 @@ const FIXED_NOW_ISO = '2026-03-19T12:00:00.000Z';
 const PERIOD_START = '2026-03-01T00:00:00.000Z';
 const PERIOD_END = '2026-04-01T00:00:00.000Z';
 const PERIOD_DOC_ID = 'period_1772323200000_1775001600000';
+const PRO_MONTH_DOC_ID = `pro_month_${PERIOD_DOC_ID}`;
+const LEGACY_PRO_LIMIT = 100;
 
 type StoredDoc = Record<string, unknown> | undefined;
 
@@ -123,6 +126,10 @@ class FakeFirestore {
     return new FakeCollectionReference(this, name);
   }
 
+  doc(path: string): FakeDocumentReference {
+    return new FakeDocumentReference(this, path);
+  }
+
   async runTransaction<T>(
     updateFunction: (transaction: FakeTransaction) => Promise<T>,
   ): Promise<T> {
@@ -148,11 +155,11 @@ class FakeFirestore {
   }
 }
 
-function buildUsageDoc(overrides: Partial<Record<string, unknown>> = {}): Record<string, unknown> {
+function buildUsageDoc(overrides: { successfulRequestCount?: number; reservationMap?: Record<string, number> } = {}) {
   return {
     version: 1,
     role: 'pro',
-    limit: ASSISTANT_REQUEST_LIMITS.pro,
+    limit: LEGACY_PRO_LIMIT,
     periodStart: PERIOD_START,
     periodEnd: PERIOD_END,
     periodKind: 'subscription',
@@ -165,6 +172,7 @@ function buildUsageDoc(overrides: Partial<Record<string, unknown>> = {}): Record
 describe('Assistant quota', () => {
   let fakeDb: FakeFirestore;
   let reservationCounter: number;
+  let baseDependencies: Partial<AssistantQuotaDependencies>;
 
   beforeEach(() => {
     fakeDb = new FakeFirestore();
@@ -172,7 +180,7 @@ describe('Assistant quota', () => {
     fakeDb.seedDocument('users/user-2', {});
     reservationCounter = 0;
 
-    setAssistantQuotaDependenciesForTesting({
+    baseDependencies = {
       now: () => new Date(FIXED_NOW_ISO),
       createReservationId: () => {
         reservationCounter += 1;
@@ -191,7 +199,8 @@ describe('Assistant quota', () => {
         startDate: PERIOD_START,
         endDate: PERIOD_END,
       }),
-    });
+    };
+    setAssistantQuotaDependenciesForTesting(baseDependencies);
   });
 
   afterEach(() => {
@@ -314,9 +323,9 @@ describe('Assistant quota', () => {
 
     expect(releasedStatus.successfulRequestCount).toBe(0);
     expect(releasedStatus.activeRequestCount).toBe(0);
-    expect(releasedStatus.remainingCount).toBe(ASSISTANT_REQUEST_LIMITS.pro);
+    expect(releasedStatus.remainingCount).toBe(LEGACY_PRO_LIMIT);
     expect(quotaStatus.successfulRequestCount).toBe(0);
-    expect(quotaStatus.remainingCount).toBe(ASSISTANT_REQUEST_LIMITS.pro);
+    expect(quotaStatus.remainingCount).toBe(LEGACY_PRO_LIMIT);
   });
 
   it('treats release as an idempotent no-op once a reservation is gone', async () => {
@@ -378,7 +387,7 @@ describe('Assistant quota', () => {
 
     expect(finalizedStatus.successfulRequestCount).toBe(1);
     expect(finalizedStatus.activeRequestCount).toBe(0);
-    expect(finalizedStatus.limit).toBe(ASSISTANT_REQUEST_LIMITS.pro);
+    expect(finalizedStatus.limit).toBe(LEGACY_PRO_LIMIT);
     expect(storedDoc?.successfulRequestCount).toBe(1);
     expect(storedDoc?.reservationMap).toEqual({});
   });
@@ -512,6 +521,16 @@ describe('Assistant quota', () => {
     expect(getLatestPaidSubscriptionPeriod).not.toHaveBeenCalled();
   });
 
+  it('settles a reservation from before activation without charging the new Pro month', async () => {
+    const old = await reserveAssistantQuotaForRequest('user-1');
+    expect(old.periodDocId).toBe(PERIOD_DOC_ID);
+    fakeDb.seedDocument(ASSISTANT_QUOTA_POLICY_PATH, { monthlyProStartsAt: new Date(FIXED_NOW_ISO) });
+    expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 200 });
+    await finalizeAssistantQuotaReservation(old);
+    expect(fakeDb.getDocument(`users/user-1/assistantUsage/${PERIOD_DOC_ID}`)?.successfulRequestCount).toBe(1);
+    expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ successfulRequestCount: 0, remainingCount: 200 });
+  });
+
   it('ignores a stale active Basic period and uses the Starter allowance', async () => {
     setAssistantQuotaDependenciesForTesting({
       now: () => new Date(FIXED_NOW_ISO),
@@ -536,7 +555,7 @@ describe('Assistant quota', () => {
     expect(quotaStatus.periodKind).toBe('calendar_month');
   });
 
-  it('grants the full Pro allowance with an independent window ending at complimentary expiry', async () => {
+  it('keeps the legacy complimentary allowance until launch', async () => {
     const expires = new Date(Date.parse(FIXED_NOW_ISO) + 60_000);
     setAssistantQuotaDependenciesForTesting({
       now: () => new Date(FIXED_NOW_ISO),
@@ -547,7 +566,7 @@ describe('Assistant quota', () => {
 
     const quotaStatus = await getAssistantQuotaStatus('user-1');
     expect(quotaStatus).toMatchObject({
-      role: 'pro', isEligible: true, limit: ASSISTANT_REQUEST_LIMITS.pro,
+      role: 'pro', isEligible: true, limit: LEGACY_PRO_LIMIT,
       periodKind: 'calendar_month', periodStart: PERIOD_START, periodEnd: expires.toISOString(),
     });
   });
@@ -621,7 +640,7 @@ describe('Assistant quota', () => {
 
     expect(quotaStatus).toEqual({
       role: 'pro',
-      limit: ASSISTANT_REQUEST_LIMITS.pro,
+      limit: LEGACY_PRO_LIMIT,
       successfulRequestCount: 0,
       activeRequestCount: 0,
       remainingCount: 0,
@@ -648,6 +667,172 @@ describe('Assistant quota', () => {
     await expect(reserveAssistantQuotaForRequest('user-1')).rejects.toMatchObject<HttpsError>({
       code: 'permission-denied',
       message: 'Assistant is unavailable for this account.',
+    });
+  });
+
+  describe('monthly Pro allowance', () => {
+    let now: Date;
+    let roleContext: Awaited<ReturnType<AssistantQuotaDependencies['getUserRoleAndGracePeriod']>>;
+    let activePeriod: Awaited<ReturnType<AssistantQuotaDependencies['getActiveSubscriptionPeriod']>>;
+    let latestPeriod: Awaited<ReturnType<AssistantQuotaDependencies['getLatestPaidSubscriptionPeriod']>>;
+    const annualPeriod = { role: 'pro' as const, startDate: '2025-08-15T00:00:00.000Z', endDate: '2026-08-15T00:00:00.000Z' };
+
+    beforeEach(() => {
+      now = new Date(FIXED_NOW_ISO);
+      roleContext = { role: 'pro' };
+      activePeriod = annualPeriod;
+      latestPeriod = annualPeriod;
+      fakeDb.seedDocument(ASSISTANT_QUOTA_POLICY_PATH, { monthlyProStartsAt: new Date('2026-03-10T00:00:00.000Z') });
+      setAssistantQuotaDependenciesForTesting({
+        ...baseDependencies,
+        now: () => now,
+        createReservationId: () => `reservation-${++reservationCounter}`,
+        getUserRoleAndGracePeriod: async () => roleContext,
+        isGracePeriodActive: until => !!until && until > now.getTime(),
+        getActiveSubscriptionPeriod: async () => activePeriod,
+        getLatestPaidSubscriptionPeriod: async () => latestPeriod,
+      });
+    });
+
+    it('grants a fresh monthly allowance to both monthly and annual paid members without rewriting old usage', async () => {
+      const annualPath = `users/user-1/assistantUsage/period_${Date.parse(annualPeriod.startDate)}_${Date.parse(annualPeriod.endDate)}`;
+      const oldAnnualLedger = buildUsageDoc({ successfulRequestCount: 100 });
+      const oldMonthlyLedger = buildUsageDoc({ successfulRequestCount: 94 });
+      const oldMonthlyPath = `users/user-2/assistantUsage/${PERIOD_DOC_ID}`;
+      fakeDb.seedDocument(annualPath, oldAnnualLedger);
+      fakeDb.seedDocument(oldMonthlyPath, oldMonthlyLedger);
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({
+        limit: 200, remainingCount: 200, periodKind: 'calendar_month', periodStart: PERIOD_START, periodEnd: PERIOD_END,
+      });
+      activePeriod = { role: 'pro', startDate: PERIOD_START, endDate: PERIOD_END };
+      expect(await getAssistantQuotaStatus('user-2')).toMatchObject({ limit: 200, remainingCount: 200 });
+      expect((await reserveAssistantQuotaForRequest('user-2')).periodDocId).toBe(PRO_MONTH_DOC_ID);
+      expect(fakeDb.getDocument(annualPath)).toEqual(oldAnnualLedger);
+      expect(fakeDb.getDocument(oldMonthlyPath)).toEqual(oldMonthlyLedger);
+    });
+
+    it('uses the same balance for paid Pro, a complimentary grant, and subscription renewal', async () => {
+      const reservation = await reserveAssistantQuotaForRequest('user-1');
+      expect(reservation.periodDocId).toBe(PRO_MONTH_DOC_ID);
+      await finalizeAssistantQuotaReservation(reservation);
+      activePeriod = null;
+      roleContext = { role: 'pro', complimentaryProUntil: Date.parse('2026-03-25T00:00:00Z') };
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 199, periodEnd: '2026-03-25T00:00:00.000Z' });
+      roleContext.complimentaryProUntil = Date.parse('2026-04-15T00:00:00Z');
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 199, periodEnd: PERIOD_END });
+      activePeriod = { role: 'pro', startDate: '2026-03-19T00:00:00.000Z', endDate: '2026-04-19T00:00:00.000Z' };
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 199 });
+    });
+
+    it('keeps Starter and Pro balances independent through repeated tier changes', async () => {
+      await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
+      activePeriod = null;
+      roleContext = { role: 'free' };
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ role: 'free', remainingCount: 20 });
+      await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
+      activePeriod = annualPeriod;
+      roleContext = { role: 'pro' };
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ role: 'pro', remainingCount: 199 });
+      activePeriod = null;
+      roleContext = { role: 'free' };
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ role: 'free', remainingCount: 19 });
+    });
+
+    it('renews at UTC midnight while finalization settles against the original month', async () => {
+      now = new Date('2026-03-31T23:59:59.999Z');
+      const reservation = await reserveAssistantQuotaForRequest('user-1');
+      now = new Date('2026-04-01T00:00:00.000Z');
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 200, periodStart: PERIOD_END });
+      await finalizeAssistantQuotaReservation(reservation);
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 200 });
+      expect(fakeDb.getDocument(`users/user-1/assistantUsage/${PRO_MONTH_DOC_ID}`)?.successfulRequestCount).toBe(1);
+      now = new Date('2028-02-29T23:59:59.999Z');
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ periodStart: '2028-02-01T00:00:00.000Z', periodEnd: '2028-03-01T00:00:00.000Z' });
+    });
+
+    it('keeps the final paid month frozen across renewal dates during grace, and resumes the current month on payment', async () => {
+      now = new Date('2026-03-31T23:59:59.999Z');
+      await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
+      // The subscription projection can advance to an unpaid period when a
+      // renewal fails; it must still hold the previous month's balance.
+      latestPeriod = { role: 'pro', startDate: PERIOD_END, endDate: '2026-05-01T00:00:00.000Z' };
+      activePeriod = null;
+      roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-05-01T00:00:00.000Z') };
+      now = new Date(PERIOD_END);
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({
+        remainingCount: 199, periodKind: 'grace_hold', resetMode: 'next_successful_payment', periodStart: PERIOD_START, periodEnd: PERIOD_END,
+      });
+      await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 198 });
+      activePeriod = annualPeriod;
+      roleContext = { role: 'pro' };
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 200, periodStart: PERIOD_END });
+    });
+
+    it('holds the allowance from the recorded downgrade when the scheduled grace deadline differs', async () => {
+      await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
+      activePeriod = null;
+      roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-05-15T00:00:00.000Z') };
+      fakeDb.seedDocument('users/user-1/system/status', {
+        lastDowngradedAt: new Date('2026-03-20T00:00:00.000Z'),
+      });
+      now = new Date('2026-03-20T00:00:00.000Z');
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({
+        remainingCount: 199, periodStart: PERIOD_START, periodKind: 'grace_hold',
+      });
+      now = new Date('2026-04-20T00:00:00.000Z');
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({
+        remainingCount: 199, periodStart: PERIOD_START, periodKind: 'grace_hold',
+      });
+    });
+
+    it('resumes the same Pro month after payment in grace and returns to Starter after grace expiry', async () => {
+      await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
+      now = new Date('2026-03-20T00:00:00.000Z');
+      activePeriod = null;
+      roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-04-19T00:00:00Z') };
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 199, periodKind: 'grace_hold' });
+      activePeriod = annualPeriod;
+      roleContext = { role: 'pro' };
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 199, periodKind: 'calendar_month' });
+      activePeriod = null;
+      roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-04-19T00:00:00Z') };
+      now = new Date('2026-04-19T00:00:00.000Z');
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ role: 'free', remainingCount: 20, periodStart: PERIOD_END });
+    });
+
+    it('retains the old paid window and limit for a grace period that began before activation', async () => {
+      activePeriod = null;
+      roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-04-03T00:00:00.000Z') };
+      const path = `users/user-1/assistantUsage/period_${Date.parse(annualPeriod.startDate)}_${Date.parse(annualPeriod.endDate)}`;
+      fakeDb.seedDocument(path, buildUsageDoc({ successfulRequestCount: 80 }));
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ limit: 100, remainingCount: 20, periodKind: 'grace_hold' });
+    });
+
+    it('preserves the legacy allowance when its recorded grace transition preceded activation', async () => {
+      activePeriod = null;
+      roleContext = { role: 'free', gracePeriodUntil: Date.parse('2026-04-19T00:00:00.000Z') };
+      fakeDb.seedDocument('users/user-1/system/status', {
+        lastDowngradedAt: new Date('2026-03-05T00:00:00.000Z'),
+      });
+      const path = `users/user-1/assistantUsage/period_${Date.parse(annualPeriod.startDate)}_${Date.parse(annualPeriod.endDate)}`;
+      fakeDb.seedDocument(path, buildUsageDoc({ successfulRequestCount: 80 }));
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ limit: 100, remainingCount: 20, periodKind: 'grace_hold' });
+    });
+
+    it('holds the monthly limit through concurrent slots and releases an unused reservation', async () => {
+      fakeDb.seedDocument(`users/user-1/assistantUsage/${PRO_MONTH_DOC_ID}`, buildUsageDoc({ successfulRequestCount: 199 }));
+      const reservation = await reserveAssistantQuotaForRequest('user-1');
+      await expect(reserveAssistantQuotaForRequest('user-1')).rejects.toMatchObject({ code: 'resource-exhausted' });
+      expect(await releaseAssistantQuotaReservation(reservation)).toMatchObject({ remainingCount: 1 });
+      await finalizeAssistantQuotaReservation(await reserveAssistantQuotaForRequest('user-1'));
+      expect(await getAssistantQuotaStatus('user-1')).toMatchObject({ remainingCount: 0, blockedReason: 'limit_reached' });
+    });
+
+    it('does not open a new quota when the activation marker is malformed', async () => {
+      fakeDb.seedDocument(ASSISTANT_QUOTA_POLICY_PATH, { monthlyProStartsAt: 'invalid' });
+      await expect(reserveAssistantQuotaForRequest('user-1')).rejects.toMatchObject({ code: 'unavailable' });
+      expect(fakeDb.getWriteCount()).toBe(0);
     });
   });
 });
