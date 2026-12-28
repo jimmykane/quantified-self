@@ -5,11 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { fetchMock, infoMock, warnMock, beforeRequestMock } = vi.hoisted(() => ({
   fetchMock: vi.fn(), infoMock: vi.fn(), warnMock: vi.fn(), beforeRequestMock: vi.fn(),
 }));
+
 vi.mock('node-fetch', () => ({ default: (...args: unknown[]) => fetchMock(...args) }));
+
 vi.mock('firebase-functions/logger', () => ({
   info: (...args: unknown[]) => infoMock(...args),
   warn: (...args: unknown[]) => warnMock(...args),
 }));
+
 vi.mock('../connection-history/context', () => ({
   currentHistoryExecution: () => ({ beforeRequest: beforeRequestMock }),
 }));
@@ -21,6 +24,7 @@ function fitPayload(size = 16): Buffer {
   const payload = Buffer.alloc(size);
   payload[0] = 12;
   payload.write('.FIT', 8, 'ascii');
+
   return payload;
 }
 
@@ -111,6 +115,7 @@ describe('downloadWahooFITFile', () => {
     const originId = 'synthetic-origin-request';
     fetchMock.mockImplementation(async () => {
       vi.setSystemTime(Date.now() + 22_000);
+
       return response(504, Buffer.from('private-response-body'), {
         'x-cache': 'Error from cloudfront', age: '10', 'retry-after': '30',
         'x-amz-cf-id': cdnId, 'x-amz-request-id': originId,
@@ -130,6 +135,7 @@ describe('downloadWahooFITFile', () => {
       originRequestIdHash: createHash('sha256').update(originId).digest('hex'),
     });
     const logged = JSON.stringify(warnMock.mock.calls);
+
     for (const withheld of [signedUrl, 'private-workout', 'private-signature', 'private-response-body',
       'private-authorization', 'private-cookie', cdnId, originId]) {
       expect(logged).not.toContain(withheld);
@@ -192,8 +198,10 @@ describe('downloadWahooFITFile', () => {
     const readHeader = result.headers.get;
     result.headers.get = (name: string) => {
       if (name === 'x-cache') throw new Error('private-header-error');
+
       return readHeader(name);
     };
+
     fetchMock.mockResolvedValue(result);
     await expect(downloadWahooFITFile('https://cdn.wahooligan.com/file.fit')).resolves.toEqual(payload);
     expect(infoMock).not.toHaveBeenCalled();

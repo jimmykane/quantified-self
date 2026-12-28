@@ -3,6 +3,7 @@ import * as admin from 'firebase-admin';
 import { productionRequestCapacity, WAHOO_PRODUCTION_WINDOWS } from '../training-plans/delivery/request-capacity';
 
 const { get, set, runTransaction } = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), runTransaction: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({
   firestore: () => ({
     collection: (name: string) => ({ doc: (id: string) => ({ path: `${name}/${id}`, get }) }),

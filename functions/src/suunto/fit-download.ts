@@ -15,17 +15,24 @@ import {
 export const SUUNTO_FIT_RETRY_EXHAUSTED_CONTEXT = 'SUUNTO_FIT_RESPONSE_RETRY_EXHAUSTED';
 
 export type SuuntoFITContentTypeCategory = 'fit' | 'json' | 'text' | 'binary' | 'missing' | 'other';
+
 export type RetryableSuuntoFITPayloadReason = Exclude<FitPayloadInspectionReason, 'valid'>
   | 'sessionless_suspiciously_small'
   | 'unexpected_success_status';
 
 function classifyContentType(contentType: string | null): SuuntoFITContentTypeCategory {
   const normalized = `${contentType || ''}`.trim().toLowerCase();
+
   if (!normalized) return 'missing';
+
   if (normalized.includes('json')) return 'json';
+
   if (normalized.startsWith('text/')) return 'text';
+
   if (normalized.includes('fit')) return 'fit';
+
   if (normalized.includes('octet-stream') || normalized.includes('binary')) return 'binary';
+
   return 'other';
 }
 
@@ -86,6 +93,7 @@ export async function downloadSuuntoFITFile(
   }
 
   const rootInspection = inspectFitPayload(response.body);
+
   if (rootInspection.isCompleteFit) {
     // Keep direct FIT downloads byte-for-byte intact. The manual endpoint promises
     // the original file, and valid FIT files may contain chained trailing payloads.
@@ -94,6 +102,7 @@ export async function downloadSuuntoFITFile(
 
   const normalized = normalizeDownloadedFitPayload(response.body);
   const inspection = inspectFitPayload(normalized.data);
+
   if (!inspection.isCompleteFit) {
     throw new RetryableSuuntoFITPayloadError(
       inspection.reason as Exclude<FitPayloadInspectionReason, 'valid'>,
@@ -101,5 +110,6 @@ export async function downloadSuuntoFITFile(
       classifyContentType(response.contentType),
     );
   }
+
   return normalized.data;
 }

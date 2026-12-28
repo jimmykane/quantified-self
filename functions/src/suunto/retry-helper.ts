@@ -21,9 +21,11 @@ async function tokenForRequest(
         // OAuth SDK errors carry their HTTP status in output.statusCode. Do not
         // downgrade a terminal decision already made by the credential owner.
         const statusCode = extractRefreshFailureDetails(error).statusCode ?? error?.response?.statusCode;
+
         if (statusCode === 403 && !isTerminalServiceAuthError(error)) {
             throw Object.assign(new Error('Suunto token refresh was rejected; resource access was not retried.'), { statusCode: 503 });
         }
+
         throw error;
     }
 }
@@ -59,9 +61,11 @@ export async function executeWithTokenRetry<T>(
 
             const previousAccount = serviceToken.userName;
             serviceToken = await tokenForRequest(tokenDoc, true);
+
             if (previousAccount && serviceToken.userName !== previousAccount) {
                 throw new Error('Suunto account changed during authorization recovery.');
             }
+
             return operation(serviceToken.accessToken, serviceToken, true);
         } else {
             // Preserve the original classification for other failures.
