@@ -16,5 +16,6 @@ export function SuuntoAPIAuth(): AuthorizationCode {
       // tokenPath: '/oauth/token',
     },
   };
+
   return new AuthorizationCode(credentials);
 }

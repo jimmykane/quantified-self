@@ -41,6 +41,7 @@ describe('hasSameSuuntoRouteContent', () => {
             .replace('<route xmlns=', '<s:route xmlns:s=')
             .replace('</route>', '</s:route>')
             .replace(/<(\/?)(id|modified|revision|activityId|turnWaypointsEnabled)>/g, '<$1s:$2>');
+
         expect(compare(prefixed(createGPX('1000')), prefixed(createGPX('2000')))).toBe(true);
     });
 
@@ -63,6 +64,7 @@ describe('hasSameSuuntoRouteContent', () => {
         const otherProvider = (content: string) => content.replace(
             'http://www.suunto.com/xmlschemas/RouteExtension/v1', 'https://example.com/route',
         );
+
         expect(compare(otherProvider(createGPX('1000')), otherProvider(createGPX('2000')))).toBe(false);
     });
 
@@ -70,6 +72,7 @@ describe('hasSameSuuntoRouteContent', () => {
         const outsideMetadata = (content: string) => content
             .replace('<metadata><name>Example route</name><extensions>', '<rte><extensions>')
             .replace('</extensions></metadata>', '</extensions></rte>');
+
         expect(compare(outsideMetadata(createGPX('1000')), outsideMetadata(createGPX('2000')))).toBe(false);
     });
 
@@ -77,6 +80,7 @@ describe('hasSameSuuntoRouteContent', () => {
         const addField = (content: string, value: string) => content.replace(
             '<rte><name>', `<rte><extensions><modified>${value}</modified></extensions><name>`,
         );
+
         expect(compare(addField(createGPX('1000'), '1000'), addField(createGPX('2000'), '2000'))).toBe(false);
     });
 
