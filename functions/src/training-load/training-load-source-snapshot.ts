@@ -13,7 +13,9 @@ export function trainingLoadSourceSnapshot(parent: SourceSnapshot, activities: r
     activities: activities.map(doc => ({ id: doc.id, data: derivedMetricSourceProjection('activity', doc.data()) }))
       .sort((left, right) => left.id.localeCompare(right.id)),
   }))).digest('hex');
+
   const sourceWriteTimes = Object.fromEntries([['event', trainingLoadWriteTime(parent.updateTime)],
     ...activities.map(doc => [`activity:${doc.id}`, trainingLoadWriteTime(doc.updateTime)])]);
+
   return { sourceDigest, sourceWriteTimes };
 }

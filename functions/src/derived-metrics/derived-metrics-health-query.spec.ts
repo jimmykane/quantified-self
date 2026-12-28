@@ -15,12 +15,16 @@ const hoisted = vi.hoisted(() => {
     const userRef = { collection: vi.fn(() => healthCollection) };
     const usersCollection = { doc: vi.fn(() => userRef) };
     const firestore = vi.fn(() => ({ collection: vi.fn(() => usersCollection) }));
+
     return { get, limit, select, orderBy, where, documentId, chain, healthCollection, userRef, usersCollection, firestore };
 });
 
 vi.mock('firebase-admin', () => ({ firestore: hoisted.firestore }));
+
 vi.mock('firebase-admin/firestore', () => ({ FieldPath: { documentId: hoisted.documentId } }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('../shared/cloud-tasks', () => ({ enqueueDerivedMetricsTask: vi.fn() }));
 
 import {
@@ -76,22 +80,30 @@ describe('derived Health source queries', () => {
             })],
             unselectedPrivateField: 'must-not-be-read',
         };
+
         const records = [
             ...Array.from({ length: 2_050 }, () => ({ ...manual, source: { ...manual.source, provider: 'GarminAPI', sourceRecordType: 'userMetrics' } })),
             ...Array.from({ length: 2_050 }, () => ({ ...manual, metricIds: [HEALTH_METRIC_IDS.BodyWeight] })),
             manual,
         ];
+
         const readPath = (record: any, field: string): any => field.split('.').reduce((value, key) => value?.[key], record);
         hoisted.get.mockImplementationOnce(async () => {
             const matching = records.filter(record => hoisted.where.mock.calls.every(([field, operator, value]) => {
                 const actual = readPath(record, field);
+
                 if (operator === 'array-contains') return actual.includes(value);
+
                 if (operator === '==') return actual === value;
+
                 if (operator === '>=') return actual >= value;
+
                 if (operator === '<=') return actual <= value;
                 throw new Error(`Unsupported test predicate: ${operator}`);
             }));
+
             const fields = hoisted.select.mock.calls[0];
+
             return { docs: matching.slice(0, hoisted.limit.mock.calls[0][0]).map((record, index) => {
                 const projected: Record<string, any> = {};
                 fields.forEach((field: string) => {
@@ -100,9 +112,11 @@ describe('derived Health source queries', () => {
                     const parent = keys.reduce((value, key) => (value[key] ??= {}), projected);
                     parent[leaf] = readPath(record, field);
                 });
+
                 return { id: `fixture-${index}`, data: () => projected };
             }) };
         });
+
         const docs = await fetchDerivedMetricsHealthDocs(
             'owner',
             HEALTH_METRIC_IDS.Vo2Max,

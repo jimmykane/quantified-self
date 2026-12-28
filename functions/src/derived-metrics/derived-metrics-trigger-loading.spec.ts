@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const lazy = vi.hoisted(() => ({ loaded: vi.fn(), handle: vi.fn().mockResolvedValue(undefined),
     guard: vi.fn().mockResolvedValue({ shouldSkip: true, userExists: false, deletionInProgress: true }) }));
+
 vi.mock('firebase-functions/v2/firestore', () => ({ onDocumentWritten: (_options: unknown, handler: unknown) => handler }));
+
 vi.mock('../shared/user-deletion-guard', () => ({ getUserDeletionGuardState: lazy.guard }));
+
 let triggers: typeof import('./derived-metrics.trigger');
 
 beforeEach(async () => {
