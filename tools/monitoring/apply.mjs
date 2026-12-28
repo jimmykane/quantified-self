@@ -1,9 +1,20 @@
-import isObjectLike from 'lodash-es/isObjectLike.js';
 import { readPrimitiveString, validateTarget } from './target.mjs';
 
 const logging = 'https://logging.googleapis.com/v2';
 const monitoring = 'https://monitoring.googleapis.com';
-const isInventoryObject = value => isObjectLike(value) && !Array.isArray(value);
+
+function isInventoryObject(value) {
+  if (Object(value) !== value) return false;
+
+  // The intrinsic accepts callable values without consulting their own properties.
+  try {
+    Function.prototype.toString.call(value);
+
+    return false;
+  } catch {
+    return !Array.isArray(value);
+  }
+}
 
 function decodeInventoryPage(page, key) {
   if (!isInventoryObject(page)) throw new Error('Malformed monitoring inventory.');

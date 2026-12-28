@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { buildActivityDeliveryMonitoring, OWNER, metricType } from './definitions.mjs';
 import { applyActivityDeliveryMonitoring } from './cli.mjs';
@@ -75,6 +77,33 @@ test('offline preview needs no credentials or network', () => {
   const result = spawnSync(process.execPath, ['tools/activity-delivery-monitoring/cli.mjs', `--project=${project}`], { encoding: 'utf8', env: { PATH: '/no-credentials' } });
   assert.equal(result.status, 0); assert.equal(JSON.parse(result.stdout).policies[0].notificationChannels.length, 0);
   assert.match(readFileSync('.github/workflows/_run-tests.yml', 'utf8'), /npm run test:activity-delivery-monitoring/);
+});
+
+test('all monitoring CLI previews run from a checkout without package installation', t => {
+  const checkout = mkdtempSync(join(tmpdir(), 'qs-monitoring-preview-'));
+  t.after(() => rmSync(checkout, { recursive: true, force: true }));
+
+  const tools = join(checkout, 'tools');
+  mkdirSync(tools);
+  cpSync('tools/monitoring', join(tools, 'monitoring'), { recursive: true });
+  const directories = readdirSync('tools').filter(name => name.endsWith('-monitoring'));
+  assert.ok(directories.includes('activity-delivery-monitoring'));
+
+  for (const directory of directories) {
+    cpSync(join('tools', directory), join(tools, directory), { recursive: true });
+  }
+
+  for (const directory of directories) {
+    const result = spawnSync(process.execPath, [join('tools', directory, 'cli.mjs'), `--project=${project}`], {
+      cwd: checkout, encoding: 'utf8', env: { PATH: '/no-credentials' },
+    });
+
+    assert.equal(result.status, 0, `${directory}: ${result.stderr}`);
+
+    const preview = JSON.parse(result.stdout);
+    assert.equal(preview.project, project);
+    assert.ok(preview.policies.every(policy => policy.notificationChannels.length === 0));
+  }
 });
 
 function transport(existing = false, collision = false) {

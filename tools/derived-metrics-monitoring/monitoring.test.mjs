@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import isObjectLike from 'lodash-es/isObjectLike.js';
-import isNumber from 'lodash-es/isNumber.js';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -59,7 +57,7 @@ function matches(filter, entry) {
       return actual !== undefined;
     }
 
-    const numericActual = !isObjectLike(actual) && isNumber(actual) ? actual : undefined;
+    const numericActual = Number.isFinite(actual) || Number.isNaN(actual) || actual === Infinity || actual === -Infinity ? actual : undefined;
 
     return actual !== undefined && values.some(expected => op === '=' ? actual === expected : numericActual !== undefined && (op === '>' ? numericActual > expected : numericActual >= expected));
   }

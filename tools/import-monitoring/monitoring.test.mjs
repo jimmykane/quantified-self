@@ -135,10 +135,12 @@ test('cross-bundle ownership or title collisions fail before any cloud write', a
 const provisioners = [[buildImportMonitoring, applyImportMonitoring], [buildTrainingMonitoring, applyTrainingMonitoring]];
 
 test('both provisioners reject malformed inventories and entries before any cloud write', async () => {
+  const callable = () => ({});
+
   for (const [build, apply] of provisioners) {
     for (const key of ['dashboards', 'alertPolicies', 'metrics']) {
-      for (const invalid of [null, [], 'PRIVATE_INVENTORY', 1, true,
-        ...[null, [], 'PRIVATE_ENTRY', 1, true, {}, { name: null }, { name: 1 }, { name: '' }, { name: ' ' }, { name: Object('boxed-name') }]
+      for (const invalid of [null, [], 'PRIVATE_INVENTORY', 1, true, callable,
+        ...[null, [], 'PRIVATE_ENTRY', 1, true, callable, {}, { name: null }, { name: 1 }, { name: '' }, { name: ' ' }, { name: Object('boxed-name') }]
           .map(item => ({ [key]: [item] }))]) {
         const source = transport(true);
 

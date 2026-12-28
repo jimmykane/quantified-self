@@ -1,8 +1,5 @@
-import isObjectLike from 'lodash-es/isObjectLike.js';
-import isString from 'lodash-es/isString.js';
-
 export function readPrimitiveString(value) {
-  return !isObjectLike(value) && isString(value) ? value : undefined;
+  return Object(value) !== value && String(value) === value ? value : undefined;
 }
 
 export function validateTarget(project, channel) {
