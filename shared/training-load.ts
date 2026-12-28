@@ -16,11 +16,14 @@ export function resolveTrainingMonotonyStrain(
   const windowLoads = points.slice(startIndex, index + 1).map(point => point.load);
   const weeklyLoad7 = windowLoads.reduce((sum, value) => sum + value, 0);
   const mean = windowLoads.length ? weeklyLoad7 / windowLoads.length : 0;
+
   const variance = windowLoads.length
     ? windowLoads.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / windowLoads.length
     : 0;
+
   const stddev = Math.sqrt(variance);
   const monotony = stddev > 0 ? mean / stddev : null;
+
   return {
     weeklyLoad7,
     monotony,
@@ -77,6 +80,7 @@ export function isTrainingLoadWithinTotal(selected: number, total: number, termC
   if (!Number.isFinite(selected) || selected < 0 || !Number.isFinite(total) || total < 0
     || !Number.isSafeInteger(termCount) || termCount < 1) return false;
   const tolerance = Number.EPSILON * Math.max(1, selected, total) * termCount;
+
   return selected <= total + tolerance;
 }
 
@@ -89,6 +93,7 @@ export function buildTrainingLoadPoints(
   endTimeMs?: number | null,
 ): TrainingLoadPoint[] {
   const loadByDay = new Map<number, number>();
+
   for (const candidate of dailyLoads || []) {
     if (
       !Number.isSafeInteger(candidate.dayMs)
@@ -99,11 +104,13 @@ export function buildTrainingLoadPoints(
     ) {
       continue;
     }
+
     loadByDay.set(
       candidate.dayMs,
       (loadByDay.get(candidate.dayMs) || 0) + candidate.load,
     );
   }
+
   if (!loadByDay.size) {
     return [];
   }
@@ -111,9 +118,11 @@ export function buildTrainingLoadPoints(
   const sortedDays = [...loadByDay.keys()].sort((left, right) => left - right);
   const startDayMs = sortedDays[0];
   const latestLoadDayMs = sortedDays[sortedDays.length - 1];
+
   const requestedEndDayMs = Number.isFinite(endTimeMs)
     ? resolveUtcDayStartMs(Number(endTimeMs))
     : latestLoadDayMs;
+
   const endDayMs = Math.max(latestLoadDayMs, requestedEndDayMs);
   const points: TrainingLoadPoint[] = [];
   let previousCtl = 0;
@@ -125,10 +134,13 @@ export function buildTrainingLoadPoints(
     dayMs += TRAINING_LOAD_DAY_MS
   ) {
     const load = loadByDay.get(dayMs) || 0;
+
     const ctl = previousCtl
       + ((load - previousCtl) / TRAINING_LOAD_CTL_TIME_CONSTANT_DAYS);
+
     const atl = previousAtl
       + ((load - previousAtl) / TRAINING_LOAD_ATL_TIME_CONSTANT_DAYS);
+
     points.push({
       dayMs,
       load,
@@ -154,8 +166,10 @@ export function buildTrainingLoadContribution(
   if (!Number.isFinite(trainingStressScore) || trainingStressScore < 0) {
     return null;
   }
+
   const ctlContribution = trainingStressScore / TRAINING_LOAD_CTL_TIME_CONSTANT_DAYS;
   const atlContribution = trainingStressScore / TRAINING_LOAD_ATL_TIME_CONSTANT_DAYS;
+
   return {
     trainingStressScore,
     ctlContribution,
@@ -172,11 +186,14 @@ export function resolveTrainingLoadDayImpact(
   if (!Number.isSafeInteger(dayMs) || dayMs < 0 || dayMs % TRAINING_LOAD_DAY_MS !== 0) {
     return null;
   }
+
   const normalizedPoints = Array.isArray(points) ? points : [];
   const index = normalizedPoints.findIndex(point => point.dayMs === dayMs);
+
   if (index < 0) {
     return null;
   }
+
   const point = normalizedPoints[index];
   const previousPoint = index > 0 ? normalizedPoints[index - 1] : null;
   const previousCtl = previousPoint?.ctl ?? 0;
@@ -185,11 +202,13 @@ export function resolveTrainingLoadDayImpact(
   const ctlChange = point.ctl - previousCtl;
   const atlChange = point.atl - previousAtl;
   const formChange = point.formSameDay - formPriorDay;
+
   const outcome: TrainingLoadDayOutcome = ctlChange > Number.EPSILON
     ? 'raised'
     : ctlChange < -Number.EPSILON
       ? 'declined'
       : 'held';
+
   return {
     dayMs: point.dayMs,
     trainingStressScore: point.load,
@@ -215,10 +234,13 @@ export function buildTrainingSessionLoadImpact(
   day: TrainingLoadDayImpact,
 ): TrainingSessionLoadImpact | null {
   const contribution = buildTrainingLoadContribution(trainingStressScore);
+
   if (!contribution || !isTrainingLoadWithinTotal(trainingStressScore, day.trainingStressScore)) {
     return null;
   }
+
   let role: TrainingSessionLoadRole;
+
   if (trainingStressScore === 0) {
     role = 'no-load';
   } else if (day.trainingStressScore > day.previousCtl) {
@@ -228,11 +250,13 @@ export function buildTrainingSessionLoadImpact(
   } else {
     role = 'offset-fitness-decay';
   }
+
   return { ...contribution, role, day };
 }
 
 function resolveUtcDayStartMs(timeMs: number): number {
   const date = new Date(timeMs);
+
   return Date.UTC(
     date.getUTCFullYear(),
     date.getUTCMonth(),

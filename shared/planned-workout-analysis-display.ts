@@ -12,30 +12,40 @@ export function formatWorkoutAnalysisSummaryV1(
 ): string {
   const duration = summary.duration;
   const formatDuration = (seconds: number) => resolveUnitAwareDisplayFromValue(DataDuration.type, seconds, unitSettings)?.text;
+
   const formatRange = (range: WorkoutDurationRangeV1) => {
     const minimum = formatDuration(range.minimumSeconds);
     const maximum = formatDuration(range.maximumSeconds);
+
     return minimum && maximum ? minimum === maximum ? minimum : `${minimum}–${maximum}` : null;
   };
+
   const covered = duration.coveredSubtotalRange ? formatRange(duration.coveredSubtotalRange) : null;
   let durationText = 'Duration unknown';
+
   if (covered) {
     durationText = `${covered}${duration.estimatedSteps > 0 ? ' estimated' : duration.coverage === 'partial' ? ' timed subtotal' : ''}`;
+
     if (duration.unknownSteps > 0) {
       const count = new Intl.NumberFormat(locale).format(duration.unknownSteps);
       durationText += ` + ${count} step${duration.unknownSteps === 1 ? '' : 's'} with unknown duration`;
     } else if (duration.coverage === 'partial') durationText += ' (partial source)';
   }
+
   if (summary.earlyLapSteps > 0) {
     const count = new Intl.NumberFormat(locale).format(summary.earlyLapSteps);
     durationText += ` (prescribed limits) · ${count} step${summary.earlyLapSteps === 1 ? ' allows' : 's allow'} early Lap`;
   }
+
   const distance = summary.distance;
+
   if (distance.exactSteps === 0) return durationText;
+
   const display = isSwimmingWorkoutSportV1(sport)
     ? resolveUnitAwareDisplayStat(new DataSwimDistance(distance.exactSubtotalMeters), unitSettings)
     : resolveUnitAwareDisplayFromValue(DataDistance.type, distance.exactSubtotalMeters,
       isRowingWorkoutSportV1(sport) ? { ...normalizeUserUnitSettings(unitSettings), distanceUnits: DistanceUnits.Kilometers } : unitSettings);
+
   return display ? `${durationText} · ${display.text} ${distance.coverage === 'complete' ? 'prescribed' : 'distance subtotal'}` : durationText;
 }
 
