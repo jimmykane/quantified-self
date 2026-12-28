@@ -34,6 +34,7 @@ function getEndpointSecretNames(endpoint: EndpointMetadata): string[] {
   return entries.map((entry) => {
     if (typeof entry === 'string') return entry;
     const key = (entry as EndpointSecretEnvironmentVariable | null)?.key;
+
     return typeof key === 'string' ? key : '';
   }).filter(Boolean);
 }
@@ -52,17 +53,20 @@ export function validateFunctionSecretBindings(
 
   for (const [functionName, candidate] of Object.entries(functionExports)) {
     let endpoint: EndpointMetadata | undefined;
+
     try {
       endpoint = (candidate as ExportedFunctionLike | null)?.__endpoint;
     } catch (error) {
       violations.push(`${functionName}: could not inspect endpoint metadata (${error instanceof Error ? error.message : error})`);
       continue;
     }
+
     if (!endpoint) continue;
 
     discoveredFunctions.add(functionName);
     const actual = sorted(getEndpointSecretNames(endpoint));
     const expected = sorted((policy[functionName] || []).map(secret => secret.name));
+
     if (actual.length !== expected.length || actual.some((name, index) => name !== expected[index])) {
       violations.push(`${functionName}: expected [${expected.join(', ')}], found [${actual.join(', ')}]`);
     }

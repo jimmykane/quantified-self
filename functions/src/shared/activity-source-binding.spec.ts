@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { ActivityTypes, EventImporterJSON } from '@sports-alliance/sports-lib';
 import { prepareActivitySourceBindings } from './activity-source-binding';
 
@@ -10,7 +12,9 @@ function event(types = [ActivityTypes.Yoga]) {
       creator: { name: 'Synthetic', devices: [] }, stats: { Duration: 60, Distance: 0 },
       laps: [], streams: [], events: [], intensityZones: [], powerMeter: false, trainer: false,
     })) });
+
   result.getActivities().forEach((activity, i) => activity.setID(`incoming-${i}`));
+
   return result;
 }
 
@@ -22,9 +26,11 @@ describe('stable activity source bindings', () => {
   it('adopts a legacy provider sport update only with verified scope', () => {
     const parsed = event();
     expect(() => prepareActivitySourceBindings(parsed, [saved('stable')])).toThrow();
+
     const plan = prepareActivitySourceBindings(parsed, [saved('stable')], {
       allowSourceWindowMatch: true,
     });
+
     expect(parsed.getFirstActivity().getID()).toBe('incoming-0');
     plan.apply();
     expect(parsed.getFirstActivity()).toMatchObject({ type: 'Yoga', sourceIdentity: {
@@ -36,9 +42,11 @@ describe('stable activity source bindings', () => {
 
   it('takes the sport from the refreshed file after matching a saved leg', () => {
     const parsed = event();
+
     const plan = prepareActivitySourceBindings(parsed, [saved('stable', 'Pilates', { sourceIdentity: {
       version: 1, activityId: 'stable', startMs: 1000, endMs: 61000, importedType: 'Stretching',
     } })], { allowSourceWindowMatch: true });
+
     plan.apply();
     expect(parsed.getFirstActivity().type).toBe('Yoga');
     expect(parsed.getFirstActivity()).toHaveProperty('sourceIdentity.importedType', 'Yoga');
@@ -56,9 +64,11 @@ describe('stable activity source bindings', () => {
     const parsed = event([ActivityTypes.Yoga, ActivityTypes.Running]);
     const reordered = parsed.getActivities().reverse();
     vi.spyOn(parsed, 'getActivities').mockReturnValue(reordered);
+
     const docs = [saved('first', 'Pilates', { sourceIdentity: {
       version: 1, activityId: 'first', startMs: 1000, endMs: 61000, importedType: 'Stretching',
     } }), saved('second', 'Running', { startDate: new Date(61000), endDate: new Date(121000) })];
+
     const plan = prepareActivitySourceBindings(parsed, docs, { allowSourceWindowMatch: true });
     plan.apply();
     expect(parsed.getActivities().map(activity => activity.getID())).toEqual(['second', 'first']);
@@ -78,10 +88,12 @@ describe('stable activity source bindings', () => {
     const parsed = event([ActivityTypes.Running, ActivityTypes.Running]);
     Object.assign(parsed.getActivities()[0], { sourceActivityKey: 'second-source' });
     Object.assign(parsed.getActivities()[1], { sourceActivityKey: 'first-source' });
+
     const plan = prepareActivitySourceBindings(parsed, [
       saved('first', 'Running', { sourceActivityKey: 'first-source' }),
       saved('second', 'Running', { sourceActivityKey: 'second-source', startDate: new Date(61000), endDate: new Date(121000) }),
     ], { allowSourceWindowMatch: true });
+
     expect([...plan.assignments]).toEqual([[0, 1], [1, 0]]);
     plan.apply();
     expect(parsed.getActivities().map(activity => activity.getID())).toEqual(['second', 'first']);

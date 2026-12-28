@@ -5,6 +5,7 @@ import { SPORTS_LIB_VERSION } from './sports-lib-version.node';
 function makeJsonParserError(message: string, importer: 'json' | 'sml') {
   const error = new TypeError(message);
   error.stack = `TypeError: ${message}\n at parse (/private/node_modules/@sports-alliance/sports-lib/lib/cjs/events/adapters/importers/suunto/importer.suunto.${importer}.js:81:36)`;
+
   return error;
 }
 
@@ -23,9 +24,11 @@ describe('activity parser diagnostics', () => {
     const payload = Buffer.alloc(12);
     payload.writeUInt32LE(123, 4);
     payload.write('.FIT', 8);
+
     const result = getActivityParserDiagnostics(Object.assign(new Error('No activities found'), {
       name: 'EmptyEventLibError', code: 'EVENT_EMPTY_ERROR',
     }), payload, 'fit');
+
     expect(result).toMatchObject({
       sportsLibVersion: SPORTS_LIB_VERSION, payloadBytes: 12, format: 'fit',
       errorName: 'EmptyEventLibError', errorCode: 'EVENT_EMPTY_ERROR', errorMessage: 'No activities found',
@@ -36,8 +39,10 @@ describe('activity parser diagnostics', () => {
 
   it('never exposes arbitrary error fields, raw payload, URLs, coordinates, names or stack paths', () => {
     const sensitive = 'Alice 37.1234 -122.5678 https://storage.example/file?sig=secret Bearer token';
+
     const error = { name: sensitive, code: sensitive, message: sensitive, cause: sensitive,
       stack: `Error: ${sensitive}\n at privateName (/private/user/node_modules/@sports-alliance/sports-lib/lib/cjs/private-name.js:242:12)` };
+
     const result = getActivityParserDiagnostics(error, Buffer.from(sensitive), 'gpx.gz');
     expect(result).toMatchObject({
       format: 'gpx', errorName: 'UnknownError', errorCode: null,
@@ -45,9 +50,11 @@ describe('activity parser diagnostics', () => {
       parserSite: { package: 'sports-lib', module: null, line: 242, column: 12 },
     });
     const serialized = JSON.stringify(result);
+
     for (const privateValue of ['Alice', '37.1234', '-122.5678', 'https:', 'secret', 'Bearer', 'privateName', '/private', 'private-name']) {
       expect(serialized).not.toContain(privateValue);
     }
+
     expect(result).not.toHaveProperty('fitSignaturePresent');
   });
 
@@ -67,6 +74,7 @@ describe('activity parser diagnostics', () => {
     const sensitive = 'Alice private workout';
     const error = new TypeError(`Cannot parse ${sensitive}`);
     error.stack = `TypeError: ${sensitive}\n at parse (/private/node_modules/@sports-alliance/sports-lib/lib/cjs/events/adapters/importers/suunto/importer.suunto.sml.js:81:36)`;
+
     const result = getActivityParserDiagnostics(error,
       Buffer.from(JSON.stringify({ DeviceLog: { name: sensitive }, Samples: {} })), 'json');
 
@@ -121,6 +129,7 @@ describe('activity parser diagnostics', () => {
       expect(attempt).toMatchObject({ reason: 'unclassified', errorMessage: 'Unclassified parser error; message withheld.' });
       expect(attempt.errorMessageFingerprint).toMatch(/^[a-f\d]{64}$/);
     }
+
     for (const value of ['Alice', '37.1234', 'https:', 'secret', '/private', 'cause', 'file']) {
       expect(JSON.stringify(result)).not.toContain(value);
     }
@@ -136,6 +145,7 @@ describe('activity parser diagnostics', () => {
     const primary = makeJsonParserError("Cannot read properties of undefined (reading 'Device')", 'json');
     const fallback = makeJsonParserError("Cannot read properties of undefined (reading 'filter')", 'sml');
     const parse = vi.spyOn(JSON, 'parse');
+
     try {
       const result = getActivityParserDiagnostics(fallback, Buffer.alloc((64 * 1024) + 1), 'json', { primary, fallback });
       expect(result).toMatchObject({ jsonShape: { rootType: 'not_inspected_large' } });

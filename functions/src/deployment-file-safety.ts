@@ -29,13 +29,16 @@ export function listFunctionSourceFiles(rootDirectory: string): string[] {
 
   while (pendingDirectories.length > 0) {
     const directory = pendingDirectories.pop()!;
+
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (!FUNCTION_SOURCE_SCAN_IGNORED_DIRECTORIES.has(entry.name)) {
           pendingDirectories.push(join(directory, entry.name));
         }
+
         continue;
       }
+
       if (entry.isFile() || entry.isSymbolicLink()) {
         files.push(toPortableRelativePath(rootDirectory, join(directory, entry.name)));
       }

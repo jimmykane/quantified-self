@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import {
     DataHeartRate, DataHeartRateAvg, DataRRArtifactCount, DataRRIntervalCount,
     DataRRMeanInterval, DataRRRMSSD, EventImporterJSON,

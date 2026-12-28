@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { DataLatitudeDegrees } from '@sports-alliance/sports-lib';
 import { parseActivityFilePayload } from './activity-file-parser';
 
@@ -11,10 +13,12 @@ const timedTrack = (times: string[]) => Buffer.from(`<gpx version="1.1"
 describe('published GPX timestamp compatibility', () => {
     it('uses Unix-millisecond point times through the shared production parser', async () => {
         const start = Date.UTC(2026, 0, 1, 10, 0, 0, 250);
+
         const event = await parseActivityFilePayload(
             timedTrack([start, start + 3000, start + 6000].map(String)),
             'synthetic.gpx',
         );
+
         const activity = event.getFirstActivity();
 
         expect(event.getActivities()).toHaveLength(1);

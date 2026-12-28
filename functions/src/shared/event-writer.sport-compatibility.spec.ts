@@ -21,8 +21,10 @@ vi.unmock('@sports-alliance/sports-lib');
 
 function containsKey(value: unknown, key: string): boolean {
   if (!value || typeof value !== 'object') return false;
+
   if (Array.isArray(value)) return value.some(child => containsKey(child, key));
   const record = value as Record<string, unknown>;
+
   return Object.prototype.hasOwnProperty.call(record, key) || Object.values(record).some(child => containsKey(child, key));
 }
 
@@ -37,6 +39,7 @@ describe('split event/activity persistence preserves canonical sport JSON', () =
           [DataTrainingStressScore.type]: tss,
           ...(method ? { [DataTrainingStressScoreMethod.type]: method } : {}),
         };
+
         const event = EventImporterJSON.getEventFromJSON({
           name: 'Synthetic compatibility workout', startDate: 0, endDate: 60_000,
           srcFileType: FileType.JSON, privacy: Privacy.Private, description: null,
@@ -48,16 +51,19 @@ describe('split event/activity persistence preserves canonical sport JSON', () =
             creator: { name: 'Synthetic device', devices: [] }, intensityZones: [], events: [],
           }],
         }) as AppEventInterface;
+
         event.setID('event-1');
         const activity = event.getFirstActivity();
         activity.setID('activity-1');
         Object.assign(activity, { sourceActivityKey: 'private-source-key' });
         const writes = new Map<string, Record<string, unknown>>();
+
         const adapter: FirestoreAdapter = {
           setDoc: vi.fn(async (path, data) => { writes.set(path.join('/'), data as Record<string, unknown>); }),
           generateID: vi.fn(() => 'unexpected-generated-id'),
           createBlob: vi.fn(data => data),
         };
+
         const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
         await new EventWriter(adapter, undefined, undefined, logger).writeAllEventData('synthetic-user', event);
         const storedEvent = writes.get('users/synthetic-user/events/event-1')!;
@@ -76,8 +82,10 @@ describe('split event/activity persistence preserves canonical sport JSON', () =
         const serializedEvent = JSON.parse(JSON.stringify(storedEvent));
         const serializedActivity = JSON.parse(JSON.stringify(storedActivity));
         stripStreamsRecursivelyInPlace(serializedActivity);
+
         const hydrated = EventImporterJSON.getEventFromJSON({ ...serializedEvent,
           activities: [{ ...serializedActivity, streams: [] }] });
+
         expect(hydrated.getFirstActivity().type).toBe(sport);
         expect(hydrated.getFirstActivity().getStat(DataTrainingStressScore.type)?.getValue()).toBe(tss);
         expect(hydrated.getStat(DataTrainingStressScore.type)?.getValue()).toBe(tss);

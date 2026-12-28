@@ -2,6 +2,7 @@
 export const ACTIVITY_IDENTITY_CONFLICT_MESSAGE = 'Cannot safely match the saved activities to the updated recording. The saved workout is preserved; review the source change.';
 export const POSSIBLE_DUPLICATE_SUMMARY = 'possible_duplicate_summary';
 export const POSSIBLE_DUPLICATE_SUMMARY_MESSAGE = 'Possible duplicate — saved workout preserved';
+
 export class ActivityIdentityConflictError extends Error {
   readonly code = 'ACTIVITY_IDENTITY_CONFLICT';
   constructor(readonly reviewReason?: typeof POSSIBLE_DUPLICATE_SUMMARY) {

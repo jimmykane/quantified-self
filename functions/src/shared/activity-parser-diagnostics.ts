@@ -21,28 +21,34 @@ const SAFE_PARSER_MESSAGES = new Set([
   "Cannot read properties of null (reading 'filter')",
   'json.Samples.filter is not a function',
 ]);
+
 const SAFE_ERROR_NAMES = new Set([
   'Error', 'TypeError', 'RangeError', 'SyntaxError',
   'EmptyEventLibError', 'ParsingEventLibError', 'DurationExceededEventLibError',
 ]);
+
 const SAFE_ERROR_CODES = new Set(['EVENT_EMPTY_ERROR', 'PARSING_LIB_ERROR', 'ERR_BUFFER_OUT_OF_BOUNDS', 'ERR_OUT_OF_RANGE']);
 const SAFE_FORMATS = new Set(['fit', 'gpx', 'tcx', 'json', 'sml']);
+
 const SAFE_PARSER_MODULES = new Set([
   'lib/cjs/events/adapters/importers/gpx/importer.gpx.js',
   'lib/cjs/events/adapters/importers/json/importer.json.js',
   'lib/cjs/events/adapters/importers/suunto/importer.suunto.json.js',
   'lib/cjs/events/adapters/importers/suunto/importer.suunto.sml.js',
 ]);
+
 const MAX_JSON_SHAPE_BYTES = 64 * 1024;
 
 function getJsonShape(payload: Buffer) {
   if (payload.length > MAX_JSON_SHAPE_BYTES) {
     return { rootType: 'not_inspected_large' };
   }
+
   try {
     const parsed: unknown = JSON.parse(payload.toString('utf8'));
     const rootType = parsed === null ? 'null' : Array.isArray(parsed) ? 'array' : typeof parsed;
     const record = rootType === 'object' ? parsed as Record<string, unknown> : null;
+
     return {
       rootType,
       hasDeviceLog: record !== null && Object.prototype.hasOwnProperty.call(record, 'DeviceLog'),
@@ -60,6 +66,7 @@ function getParserErrorDiagnostics(error: unknown) {
   const message = (typeof record.message === 'string' ? record.message : typeof error === 'string' ? error : '').slice(0, 4096);
   const name = typeof record.name === 'string' ? record.name : '';
   const code = typeof record.code === 'string' ? record.code : '';
+
   // Keep only the package, an allowlisted package-relative module, and line/column.
   // Never log the raw stack, function names, absolute paths, or source text.
   const parserSite = typeof record.stack === 'string'
@@ -83,6 +90,7 @@ function getParserErrorDiagnostics(error: unknown) {
 function getJsonParserAttemptDiagnostics(error: unknown, parser: 'suunto_json' | 'suunto_sml_json', stage: 'primary' | 'fallback') {
   const diagnostics = getParserErrorDiagnostics(error);
   const module = parser === 'suunto_json' ? 'importer.suunto.json.js' : 'importer.suunto.sml.js';
+
   const reasons: Record<string, string> = parser === 'suunto_json' ? {
     "Cannot read properties of undefined (reading 'Device')": 'missing_device_log',
     "Cannot read properties of null (reading 'Device')": 'null_device_log',
@@ -91,11 +99,13 @@ function getJsonParserAttemptDiagnostics(error: unknown, parser: 'suunto_json' |
     "Cannot read properties of null (reading 'filter')": 'null_top_level_samples',
     'json.Samples.filter is not a function': 'non_array_top_level_samples',
   };
+
   // Classify only fixed messages from the expected importer, not arbitrary TypeErrors.
   const reason = diagnostics.errorName === 'TypeError'
     && diagnostics.parserSite?.module === `lib/cjs/events/adapters/importers/suunto/${module}`
     ? reasons[diagnostics.errorMessage] || 'unclassified'
     : 'unclassified';
+
   return { parser, stage, reason, ...diagnostics };
 }
 
@@ -103,6 +113,7 @@ export function getActivityParserDiagnostics(error: unknown, payload: Buffer, ex
   const baseExtension = extension.replace(/\.gz$/, '');
   const isFit = baseExtension === 'fit';
   const hasFitSignature = isFit && payload.length >= 12 && payload.subarray(8, 12).equals(Buffer.from('.FIT'));
+
   return {
     diagnosticId: randomUUID(),
     sportsLibVersion: SPORTS_LIB_VERSION,
