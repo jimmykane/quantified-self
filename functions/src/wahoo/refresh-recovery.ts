@@ -92,6 +92,7 @@ export function isOpaqueWahooRefreshFailure(
 
 function getRetryAt(meta: ServiceConnectionMetaFields | null): number | null {
   const retryAt = Number(meta?.wahooRefreshRetryAt || 0);
+
   return Number.isFinite(retryAt) && retryAt > 0 ? retryAt : null;
 }
 
@@ -101,24 +102,29 @@ export async function assertWahooRefreshAllowed(
   nowMs = Date.now(),
 ): Promise<WahooRefreshLifecycleGuard> {
   const meta = await getServiceConnectionMeta(userID, ServiceNames.WahooAPI);
+
   if (isReconnectRequiredServiceConnection(meta)) {
     throw new WahooReconnectRequiredError();
   }
 
   const retryAt = getRetryAt(meta);
+
   if (retryAt !== null && retryAt > nowMs) {
     throw new WahooRefreshBackoffError(retryAt);
   }
+
   const connectionStateGeneration = typeof meta?.connectionStateGeneration === 'string'
     && meta.connectionStateGeneration.trim()
     ? meta.connectionStateGeneration
     : null;
+
   return { connectionStateGeneration };
 }
 
 /** Prevents use of a connection after its opaque refresh failures became terminal. */
 export async function assertWahooConnectionAvailable(userID: string): Promise<void> {
   const meta = await getServiceConnectionMeta(userID, ServiceNames.WahooAPI);
+
   if (isReconnectRequiredServiceConnection(meta)) {
     throw new WahooReconnectRequiredError();
   }
@@ -129,15 +135,18 @@ export async function toWahooRefreshFailureError(
   claim: WahooOpaqueRefreshFailureClaim,
 ): Promise<WahooRefreshBackoffError | WahooReconnectRequiredError> {
   const outcome = await recordWahooOpaqueRefreshFailure(userID, claim);
+
   if (outcome.stale) {
     // OAuth, disconnect, or a winning refresh replaced the claimed token while
     // Wahoo was responding. Do not overwrite its recovery state; the caller
     // retries against the current credential shortly.
     return new WahooRefreshBackoffError(Date.now() + 5_000);
   }
+
   if (outcome.reconnectRequired) {
     return new WahooReconnectRequiredError();
   }
+
   // A user deletion guard can decline the write. In that case leave a short
   // retryable pause rather than exposing a raw provider failure.
   return new WahooRefreshBackoffError(outcome.retryAt || Date.now() + 60_000);

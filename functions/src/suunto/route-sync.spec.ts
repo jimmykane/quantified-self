@@ -97,6 +97,7 @@ function createWebhookResponse() {
     status: vi.fn().mockReturnThis(),
     send: vi.fn().mockReturnThis(),
   };
+
   return response;
 }
 
@@ -444,6 +445,7 @@ describe('Suunto route sync', () => {
       get: vi.fn().mockReturnValue('private-signature'),
       headers: {},
     };
+
     const queueItemId = await buildRouteSyncQueueItemId(ServiceNames.SuuntoApp, 'private-provider-user', 'private-route', 'firebase-user-1');
     enqueueRouteSyncQueueItemMock.mockReset().mockRejectedValueOnce(new UserDeletionGuardReadError(
       'firebase-user-1', 'route_sync_queue_transaction', Object.assign(new Error('private original error'), { code: 10 }),
@@ -467,6 +469,7 @@ describe('Suunto route sync', () => {
       notificationId: failure.notificationId, statusCode: 200,
     }));
     const logs = JSON.stringify([vi.mocked(logger.info).mock.calls, vi.mocked(logger.warn).mock.calls, vi.mocked(logger.error).mock.calls]);
+
     for (const privateValue of ['private-provider-user', 'private-route', 'Private route name', 'private payload',
       'private-signature', 'private original error', 'firebase-user-1']) expect(logs).not.toContain(privateValue);
   });
@@ -483,6 +486,7 @@ describe('Suunto route sync', () => {
         if (firebaseUserID === failedUserID) {
           throw Object.assign(new Error('private failure'), { code: 'private-code' });
         }
+
         return { enqueued: true, queueItemId: 'ignored' };
       });
     const response = createWebhookResponse();

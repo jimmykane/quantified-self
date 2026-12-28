@@ -159,6 +159,7 @@ function tokenSnapshot(
     dateRefreshed,
     ...overrides,
   };
+
   return {
     exists: true,
     id,
@@ -184,6 +185,7 @@ describe('Wahoo active account resolution', () => {
   describe.each(['provider I/O', 'caller-owned transaction'] as const)('%s checkpoint', checkpoint => {
     let guard: WahooActiveAccountGuard;
     let checkpointReads: MockTransaction['get'];
+
     const assertCurrent = () => checkpoint === 'provider I/O'
       ? assertWahooActiveAccountGuardCurrent('user-1', guard)
       : assertWahooActiveAccountGuardCurrentInTransaction({

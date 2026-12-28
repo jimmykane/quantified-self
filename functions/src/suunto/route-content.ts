@@ -15,17 +15,21 @@ function normalizeSuuntoRouteRevisionFields(content: Buffer): string | null {
     try {
         let invalidXML = false;
         const rejectXML = () => { invalidXML = true; };
+
         const document = new DOMParser({
             // Parser diagnostics can include provider content; do not log them.
             errorHandler: { warning: rejectXML, error: rejectXML, fatalError: rejectXML },
         }).parseFromString(new TextDecoder('utf-8', { fatal: true }).decode(content), 'application/xml');
+
         const root = document.documentElement;
+
         if (invalidXML || document.doctype || !root
             || root.namespaceURI !== GPX_NAMESPACE || root.localName !== 'gpx') {
             return null;
         }
 
         let normalizedFields = 0;
+
         for (const metadata of getChildElements(root, GPX_NAMESPACE, 'metadata')) {
             for (const extensions of getChildElements(metadata, GPX_NAMESPACE, 'extensions')) {
                 for (const route of getChildElements(extensions, SUUNTO_ROUTE_NAMESPACE, 'route')) {
@@ -39,6 +43,7 @@ function normalizeSuuntoRouteRevisionFields(content: Buffer): string | null {
                                 || !/^\d+$/.test(field.textContent || '')) {
                                 continue;
                             }
+
                             field.textContent = '';
                             normalizedFields += 1;
                         }
@@ -60,6 +65,7 @@ export function hasSameSuuntoRouteContent(storedContent: Buffer, incomingContent
     }
 
     const storedNormalized = normalizeSuuntoRouteRevisionFields(storedContent);
+
     return storedNormalized !== null
         && storedNormalized === normalizeSuuntoRouteRevisionFields(incomingContent);
 }

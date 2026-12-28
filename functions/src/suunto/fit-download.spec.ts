@@ -30,6 +30,7 @@ function createSyntheticFitPayload(dataBytes: Buffer): Buffer {
   result.writeUInt32LE(dataBytes.length, 4);
   result.write('.FIT', 8, 'ascii');
   dataBytes.copy(result, headerSize);
+
   return result;
 }
 
@@ -116,6 +117,7 @@ describe('downloadSuuntoFITFile', () => {
   ])('unwraps a %s part inside a %s response before validating it', async (partContentType, contentType) => {
     const fit = createSyntheticFitPayload(Buffer.from([0x0a, 0x0b]));
     const boundary = '------SuuntoFitBoundary';
+
     const multipart = Buffer.concat([
       Buffer.from(
         `${boundary}\r\nContent-Disposition: form-data; name="file"; filename="activity.fit"\r\n`
@@ -125,6 +127,7 @@ describe('downloadSuuntoFITFile', () => {
       fit,
       Buffer.from(`\r\n${boundary}--\r\n`, 'latin1'),
     ]);
+
     mockGetBinaryResponse.mockResolvedValue({
       body: multipart,
       statusCode: 200,
@@ -141,6 +144,7 @@ describe('downloadSuuntoFITFile', () => {
     const fit = createSyntheticFitPayload(Buffer.from([0x0a, 0x0b]));
     const truncatedFit = fit.subarray(0, fit.length - 2);
     const boundary = '------SuuntoFitBoundary';
+
     const multipart = Buffer.concat([
       Buffer.from(
         `${boundary}\r\nContent-Disposition: form-data; name="file"; filename="activity.fit"\r\n`
@@ -150,6 +154,7 @@ describe('downloadSuuntoFITFile', () => {
       truncatedFit,
       Buffer.from(`\r\n${boundary}--\r\n`, 'latin1'),
     ]);
+
     mockGetBinaryResponse.mockResolvedValue({
       body: multipart,
       statusCode: 200,
