@@ -7,15 +7,20 @@ const mocks = vi.hoisted(() => ({
     firestore: vi.fn(),
     schedules: [] as Array<{ schedule: string; timeZone: string }>,
 }));
+
 vi.mock('firebase-admin', () => ({ firestore: mocks.firestore }));
+
 vi.mock('firebase-functions/v2/scheduler', () => ({
     onSchedule: (options: { schedule: string; timeZone: string }, handler: unknown) => {
         mocks.schedules.push(options);
         return handler;
     },
 }));
+
 vi.mock('firebase-functions/logger', () => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn() }));
+
 vi.mock('../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: mocks.guard }));
+
 vi.mock('./delete-training-plan', () => ({
     cleanupDeletedPlanData: mocks.cleanupPlan,
     parseStoredDeleteResponse: (value: unknown) => value,
@@ -37,6 +42,7 @@ class FakeRef {
     constructor(readonly db: FakeDb, readonly path: string) {}
     collection(id: string): FakeCollection { return new FakeCollection(this.db, `${this.path}/${id}`); }
 }
+
 class FakeCollection {
     constructor(readonly db: FakeDb, readonly path: string) {}
     doc(id: string): FakeRef { return new FakeRef(this.db, `${this.path}/${id}`); }
@@ -44,20 +50,28 @@ class FakeCollection {
         return new FakeFilteredCollection(this.db, this.path, field, operator, value);
     }
 }
+
 class FakeFilteredCollection {
     private max = 25;
     constructor(readonly db: FakeDb, readonly path: string,
         readonly field: string, readonly operator: string, readonly value: unknown) {}
-    limit(count: number): FakeFilteredCollection { this.max = count; return this; }
+    limit(count: number): FakeFilteredCollection {
+        this.max = count;
+
+        return this;
+    }
     async get(): Promise<{ empty: boolean; docs: Array<{ ref: FakeRef }> }> {
         const prefix = `${this.path}/`;
+
         const docs = [...this.db.docs.entries()]
             .filter(([path, data]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/')
                 && this.operator === '==' && data[this.field] === this.value)
             .slice(0, this.max).map(([path]) => ({ ref: new FakeRef(this.db, path) }));
+
         return { empty: docs.length === 0, docs };
     }
 }
+
 class FakeDb {
     readonly docs = new Map<string, Stored>();
     readonly recursiveDelete = vi.fn(async (ref: FakeRef) => {
@@ -77,6 +91,7 @@ class FakeDb {
             get: async ref => ({ exists: this.docs.has(ref.path), data: () => this.docs.get(ref.path) }),
             update: (ref, value) => {
                 const current = this.docs.get(ref.path);
+
                 if (!current) throw new Error('Missing document.');
                 this.docs.set(ref.path, { ...current, ...value });
             },
@@ -91,6 +106,7 @@ describe('durable Training cleanup worker', () => {
     const nowMs = 1_800_000_000_000;
     let db: FakeDb;
     const jobRef = (kind: 'plan' | 'workout', entityId: string) => trainingCleanupJobRef(db as never, uid, kind, entityId);
+
     const tombstonePath = (kind: 'plan' | 'workout', entityId: string) =>
         `users/${uid}/trainingPlanState/current/deletionTombstones/${trainingScheduleDeletionTombstoneDocumentId(kind, entityId)}`;
 
@@ -103,19 +119,24 @@ describe('durable Training cleanup worker', () => {
 
     it('keeps retry and expiry scans on separate scheduled handlers', async () => {
         const queriedCollections: string[] = [];
+
         const emptyQuery = () => {
             const query = {
                 where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(),
                 get: vi.fn(async () => ({ empty: true, docs: [] })),
             };
+
             query.where.mockReturnValue(query);
             query.orderBy.mockReturnValue(query);
             query.limit.mockReturnValue(query);
+
             return query;
         };
+
         const scheduleDb = Object.assign(new FakeDb(), {
             collectionGroup: vi.fn((name: string) => {
                 queriedCollections.push(name);
+
                 return emptyQuery();
             }),
         });
@@ -143,6 +164,7 @@ describe('durable Training cleanup worker', () => {
             where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(),
             get: vi.fn(async () => ({ empty: true, docs: [] })),
         };
+
         query.where.mockReturnValue(query);
         query.orderBy.mockReturnValue(query);
         query.limit.mockReturnValue(query);
@@ -159,6 +181,7 @@ describe('durable Training cleanup worker', () => {
             get: vi.fn().mockResolvedValueOnce({ empty: true, docs: [] })
                 .mockRejectedValueOnce(new Error('backlog query unavailable')),
         };
+
         query.where.mockReturnValue(query);
         query.orderBy.mockReturnValue(query);
         query.limit.mockReturnValue(query);
@@ -170,21 +193,25 @@ describe('durable Training cleanup worker', () => {
 
     it('reports progress within a failed batch and rethrows a later page failure', async () => {
         let page = 0;
+
         const query = {
             where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), startAfter: vi.fn(),
             get: vi.fn(async () => {
                 if (page === 5) throw new Error('query unavailable');
                 const count = page === 3 ? 10 : 30;
                 const start = page++ * 30;
+
                 const docs = Array.from({ length: count }, (_, index) => ({
                     id: `invalid-${start + index}`,
                     ref: { path: `users/owner-1/scheduledWorkouts/invalid-${start + index}` },
                     get: () => nowMs - 100_000_000_000,
                     data: () => ({}),
                 }));
+
                 return { empty: false, size: docs.length, docs };
             }),
         };
+
         query.where.mockReturnValue(query);
         query.orderBy.mockReturnValue(query);
         query.limit.mockReturnValue(query);
@@ -208,16 +235,22 @@ describe('durable Training cleanup worker', () => {
         let timeSpent = false;
         const path = 'users/owner-1/scheduledWorkouts/invalid';
         const deletedAtMs = nowMs - 100_000_000_000;
+
         const query = {
             where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), startAfter: vi.fn(),
             get: vi.fn().mockResolvedValueOnce({ empty: false, size: 2, docs: [{
                 id: 'invalid', ref: { path }, get: () => deletedAtMs,
-                data: () => { timeSpent = true; return {}; },
+                data: () => {
+                    timeSpent = true;
+
+                    return {};
+                },
             }, {
                 id: 'uninspected', ref: { path: 'users/owner-1/scheduledWorkouts/uninspected' },
                 get: () => deletedAtMs, data: () => ({}),
             }] }).mockResolvedValue({ empty: true, size: 0, docs: [] }),
         };
+
         for (const method of ['where', 'orderBy', 'limit', 'startAfter'] as const) query[method].mockReturnValue(query);
         const expiryDb = Object.assign(new FakeDb(), { collectionGroup: vi.fn(() => query) });
         expect(await runTrainingWorkoutExpiry(expiryDb as never, nowMs, () => timeSpent ? 240_000 : 0))
@@ -263,30 +296,41 @@ describe('durable Training cleanup worker', () => {
         let nextIndex = 0;
         let pageSize = 30;
         const deletedAtMs = nowMs - 100_000_000_000;
+
         const query = {
             where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), startAfter: vi.fn(),
             get: vi.fn(async () => {
                 const docs = Array.from({ length: pageSize }, () => {
                     const id = `invalid-${nextIndex++}`;
+
                     return { id, ref: { path: `users/owner-1/scheduledWorkouts/${id}` },
                         get: () => deletedAtMs, data: () => ({}) };
                 });
+
                 return { empty: false, size: docs.length, docs };
             }),
         };
+
         for (const method of ['where', 'orderBy', 'startAfter'] as const) query[method].mockReturnValue(query);
-        query.limit.mockImplementation(count => { pageSize = count; return query; });
+        query.limit.mockImplementation(count => {
+            pageSize = count;
+
+            return query;
+        });
         const expiryDb = Object.assign(new FakeDb(), { collectionGroup: vi.fn(() => query) });
         const transaction = expiryDb.runTransaction.bind(expiryDb);
+
         const transactionSpy = vi.spyOn(expiryDb, 'runTransaction')
             .mockImplementationOnce(transaction)
             .mockRejectedValueOnce(new Error('checkpoint write unavailable'));
+
         try {
             await expect(runTrainingWorkoutExpiry(expiryDb as never, nowMs))
                 .rejects.toThrow('checkpoint write unavailable');
         } finally {
             transactionSpy.mockRestore();
         }
+
         const cursor = { deletedAtMs, documentPath: 'users/owner-1/scheduledWorkouts/invalid-99' };
         expect(expiryDb.docs.get(WORKOUT_EXPIRY_CHECKPOINT_PATH)).toMatchObject({
             cursor, leaseId: null, leaseUntilMs: 0,
@@ -321,6 +365,7 @@ describe('durable Training cleanup worker', () => {
             buildTrainingScheduleDeletionTombstone('workout', 'workout-1', 'mutation-1', nowMs));
         db.docs.set(`users/${uid}/scheduledWorkouts/workout-1/revisions/0000000001`, { privateHistory: true });
         db.docs.set(`users/${uid}/trainingActivityCompletionLinks/activity-1`, { workoutId: 'workout-1' });
+
         return ref;
     }
 
@@ -366,6 +411,7 @@ describe('durable Training cleanup worker', () => {
                 entered();
                 await paused;
             }
+
             await originalDelete(target);
         });
         const first = processTrainingCleanupJob(db as never, ref as never, nowMs);

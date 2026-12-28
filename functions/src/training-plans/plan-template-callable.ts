@@ -14,12 +14,15 @@ const input = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('preview'), source: sourceSchema, id: templateId, version: z.number().int().positive(), options: scheduleOptions }),
   z.strictObject({ action: z.literal('apply'), proposalId: templateId }),
 ]);
+
 export const trainingPlanTemplates = onCall({ region: FUNCTIONS_MANIFEST.trainingPlanTemplates.region, memory: '512MiB', timeoutSeconds: 120 }, async req => {
   if (!req.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to use plan templates.');
   enforceAppCheck(req);
   const parsed = input.safeParse(req.data);
+
   if (!parsed.success) throw new HttpsError('invalid-argument', 'Invalid template request.');
   const args = parsed.data, access = ownerAccess(req.auth.uid);
+
   try {
     switch (args.action) {
       case 'assistant-access': return { enabled: await assistantPrivateTemplateAccess(access.uid,args.conversationId,args.enabled) };

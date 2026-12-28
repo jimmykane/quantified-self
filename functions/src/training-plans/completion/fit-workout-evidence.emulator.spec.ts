@@ -10,6 +10,7 @@ import { retainGarminFITWorkoutReferences } from './fit-workout-evidence';
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
   'Garmin FIT Training completion correlation with real Firestore', { timeout: 30_000 }, () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST;
+
     if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback required');
     const db = new Firestore({ projectId: 'demo-training-garmin-completion' });
     const uids: string[] = [];
@@ -22,6 +23,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     const user = () => db.collection('users').doc(uid);
     const event = () => user().collection('events').doc('event');
     const evidence = () => event().collection('trainingCompletionEvidence').doc('fit');
+
     const retain = (eventId = 'event', activities = [{ id: 'activity', startTimeMs: activityStartAtMs }]) =>
       retainGarminFITWorkoutReferences(db, uid, eventId, account, 'credential',
         { activityFileID, activityFileType: 'FIT' }, standardWorkoutReferenceFitFixture(),
@@ -37,6 +39,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         attempt: null, lease: null, retries: 0, retryAtMs: 0, blockedConnectionGeneration: null,
         lastAttemptAtMs: 1, lastAcceptedAtMs: 1, updatedAtMs: 1,
       };
+
       await user().collection(DELIVERY_LEDGER).doc(id).set(ledger);
     }
 
@@ -68,6 +71,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         await db.recursiveDelete(db.collection('garminAPITokens').doc(id));
         await db.recursiveDelete(db.collection('userDeletionTombstones').doc(id));
       }
+
       await db.terminate();
     });
 
@@ -90,6 +94,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     it('defers an exact Garmin candidate during staged restore and links after publication', async () => {
       const lock = user().collection('trainingPlanState').doc('current')
         .collection('planDeletionLocks').doc('_bulk_restore');
+
       await lock.set({ test: true });
       await expect(retain()).rejects.toThrow('plan restore is in progress');
       expect((await user().collection('trainingWorkoutCompletions').doc('workout').get()).exists).toBe(false);

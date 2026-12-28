@@ -12,18 +12,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('strength lifecycle in iso
   if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) {
     throw new Error('A loopback Firestore emulator is required.');
   }
+
   const db = new Firestore({ projectId: 'demo-training-strength' });
   const uids: string[] = [];
   const nowMs = Date.parse('2026-09-24T08:00:00Z');
+
   const draft = { version: 1 as const, exercises: [{ id: 'squat', name: 'Back squat', sets: [
     { id: 'set-one', ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80, restAfterSeconds: 120 },
   ] }] };
+
   const workoutRef = (uid: string, id: string) => db.collection('users').doc(uid).collection('scheduledWorkouts').doc(id);
   const detailsRef = (uid: string, id: string) => workoutRef(uid, id).collection('strengthDetails').doc('current');
+
   const apply = async (uid: string, stateRevision: number, operation: MutateTrainingScheduleRequestV1['operation'],
     extra: MutateTrainingScheduleRequestV1['expectedRevisions'] = []) => mutateTrainingScheduleForUser(uid, {
       mutationId: randomUUID(), expectedRevisions: [{ scope: 'state', id: 'current', revision: stateRevision }, ...extra], operation,
     }, { db, nowMs: nowMs + stateRevision });
+
   afterAll(async () => {
     for (const uid of uids) await db.recursiveDelete(db.collection('users').doc(uid));
     await db.terminate();
@@ -36,9 +41,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('strength lifecycle in iso
     await apply(uid, 0, { kind: 'create-workout', workoutId: 'lift', planId: null,
       localDate: '2026-10-01', title: 'Strength day', structure, strength: draft, confirmPlanRangeExtension: false });
     expect(parseStrengthWorkoutDetailsV1((await detailsRef(uid, 'lift').get()).data()).exercises[0].sets[0].externalLoadKg).toBe(80);
+
     const revised = { ...draft, exercises: [{ ...draft.exercises[0], sets: [
       { ...draft.exercises[0].sets[0], externalLoadKg: 85 },
     ] }] };
+
     await apply(uid, 1, { kind: 'update-workout', workoutId: 'lift', planId: null,
       localDate: '2026-10-01', title: 'Strength day',
       structure: projectStrengthWorkoutToV1({ ...revised, workoutId: 'lift', revision: 2 }, sport),
@@ -56,11 +63,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('strength lifecycle in iso
       { scope: 'workout', id: 'lift-copy', revision: 1 }, { scope: 'plan', id: 'plan', revision: 1 },
     ]);
     expect((await detailsRef(uid, 'lift-copy').get()).data()?.revision).toBe(1);
+
     const restored = await restoreTrainingScheduleRevisionForUser(uid, { mutationId: randomUUID(),
       scope: { kind: 'workout', id: 'lift' }, targetRevision: 1,
       expectedRevisions: [{ scope: 'state', id: 'current', revision: 5 },
         { scope: 'workout', id: 'lift', revision: 2 }],
     }, { db, nowMs: nowMs + 100 });
+
     expect(restored.mutation.workouts[0].revision).toBe(3);
     expect((await detailsRef(uid, 'lift').get()).data()).toMatchObject({ revision: 3,
       exercises: [{ sets: [{ externalLoadKg: 80 }] }] });

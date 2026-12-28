@@ -9,6 +9,7 @@ import { createEmptyTrainingPlanState, type TrainingScheduleSnapshotV1 } from '.
 import { applyTrainingPlanDeletion } from './delete-training-plan';
 
 const NOW_MS = Date.UTC(2026, 8, 2, 13);
+
 const STRUCTURE = {
     version: 1 as const,
     sport: ActivityTypes.Cycling,
@@ -56,6 +57,7 @@ function workout(id: string, overrides: Partial<ScheduledWorkoutV1> = {}): Sched
 
 function snapshot(): TrainingScheduleSnapshotV1 {
     const workouts = [workout('workout-1'), workout('workout-2', { lifecycle: 'skipped' })];
+
     return {
         state: {
             ...createEmptyTrainingPlanState(0),

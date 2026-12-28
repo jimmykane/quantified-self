@@ -17,6 +17,7 @@ describe('Wahoo timed Gym recipe (#783)', () => {
     expect(result.artifact.intervals.map(i => i.intensity_type)).toEqual(Array(5).fill(['active', 'rest']).flat());
     expect(result.artifact.intervals[8].name).toBe('Plank hold — set 5/5');
     expect(result.artifact.intervals[9].name).toBe('Rest after Plank hold — set 5/5');
+
     for (const interval of result.artifact.intervals) expect(interval.targets).toEqual([{ type: 'rpe', low: 1, high: 10 }]);
     expect(JSON.parse(JSON.stringify(result.artifact))).toEqual(result.artifact);
   });
