@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
   const getActiveWahooTokenSnapshot = vi.fn();
   const captureWahooActiveAccountGuard = vi.fn();
   const assertWahooActiveAccountGuardCurrent = vi.fn();
+
   const WahooAPIRequestError = class WahooAPIRequestError extends Error {
     constructor(
       _message: string,
@@ -30,7 +31,9 @@ const mocks = vi.hoisted(() => {
       super(_message);
     }
   };
+
   const tokenRef = { get: tokenRefGet };
+
   return {
     requestWahooAPI,
     getTokenData,
@@ -75,6 +78,7 @@ vi.mock('firebase-admin', () => ({
 }));
 
 vi.mock('../tokens', () => ({ getTokenData: mocks.getTokenData }));
+
 vi.mock('../utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils')>();
   return {
@@ -82,6 +86,7 @@ vi.mock('../utils', async (importOriginal) => {
     hasProAccess: mocks.hasProAccess,
   };
 });
+
 vi.mock('../activity-sync/outbound-fingerprint', () => ({
   recordActivitySyncOutboundFingerprint: mocks.recordActivitySyncOutboundFingerprint,
   markActivitySyncOutboundFingerprintProviderRequestStarted: mocks.markActivitySyncOutboundFingerprintProviderRequestStarted,
@@ -91,9 +96,11 @@ vi.mock('../activity-sync/outbound-fingerprint', () => ({
     readonly name = 'ActivitySyncOutboundFingerprintSkippedForDeletedUserError';
   },
 }));
+
 vi.mock('../service-disconnect-pending', () => ({
   isServiceDisconnectPendingForUser: mocks.isDisconnectPendingForUser,
 }));
+
 vi.mock('./refresh-recovery', () => ({
   assertWahooConnectionAvailable: mocks.assertWahooConnectionAvailable,
   isWahooReconnectRequiredError: (error: unknown) => (error as { name?: string } | null)?.name === 'WahooReconnectRequiredError',
@@ -106,19 +113,23 @@ vi.mock('./refresh-recovery', () => ({
     )
   ),
 }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardState: mocks.getUserDeletionGuardState,
   UserDeletionGuardReadError: class UserDeletionGuardReadError extends Error {},
 }));
+
 vi.mock('firebase-functions/logger', () => ({
   info: mocks.loggerInfo,
   warn: mocks.loggerWarn,
 }));
+
 vi.mock('./auth/api', () => ({
   requestWahooAPI: mocks.requestWahooAPI,
   WahooAPIRequestError: mocks.WahooAPIRequestError,
   WahooAPITransportError: class WahooAPITransportError extends Error {},
 }));
+
 vi.mock('./account', () => ({
   getActiveWahooTokenSnapshot: mocks.getActiveWahooTokenSnapshot,
   captureWahooActiveAccountGuard: mocks.captureWahooActiveAccountGuard,
@@ -706,6 +717,7 @@ describe('Wahoo activity uploads', () => {
       new Error('The selected Wahoo account changed before data could be sent.'),
       { code: 'unauthenticated' },
     );
+
     mocks.markActivitySyncOutboundFingerprintProviderRequestStarted.mockImplementationOnce(async () => {
       // Model a disconnect or account switch that commits during the awaited
       // fingerprint-promotion transaction.

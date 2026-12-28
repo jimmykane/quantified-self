@@ -8,6 +8,7 @@ const firestoreMocks = vi.hoisted(() => {
   const secondWhere = vi.fn(() => query);
   const firstWhere = vi.fn(() => ({ where: secondWhere }));
   const collectionGroup = vi.fn(() => ({ where: firstWhere }));
+
   return {
     query,
     secondWhere,
@@ -17,7 +18,9 @@ const firestoreMocks = vi.hoisted(() => {
 });
 
 vi.mock('./api');
+
 vi.mock('./auth', () => ({ WahooAPIAuth: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({
   firestore: () => ({ collectionGroup: firestoreMocks.collectionGroup }),
 }));
@@ -38,6 +41,7 @@ describe('WahooAuthAdapter', () => {
   it('resolves and stores the Wahoo user id', async () => {
     vi.mocked(api.getWahooUserID).mockResolvedValue('60462');
     const processed = await adapter.processNewToken({ token: { access_token: 'access' } } as any);
+
     const stored = adapter.convertTokenResponse({
       token: {
         access_token: 'access',

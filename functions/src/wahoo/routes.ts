@@ -126,14 +126,18 @@ function hasScope(scope: unknown, requiredScope: string): boolean {
 
 function normalizeWahooFitFilename(value: unknown): string {
   const normalized = `${value || ''}`.trim().replace(/[\\/]/g, '_').slice(0, MAX_FILENAME_LENGTH);
+
   if (!normalized) return 'route.fit';
+
   if (normalized.toLowerCase().endsWith('.fit')) return normalized;
   const filenameWithoutExtension = normalized.replace(/\.[^./]+$/, '');
+
   return `${filenameWithoutExtension || 'route'}.fit`;
 }
 
 async function assertWahooRouteUploadUserActive(userID: string, phase: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
@@ -146,9 +150,11 @@ async function assertWahooRouteUploadUserActive(userID: string, phase: string): 
 
 async function assertWahooRouteUploadProviderActionAllowed(userID: string, phase: string): Promise<void> {
   await assertWahooRouteUploadUserActive(userID, phase);
+
   if (await isServiceDisconnectPendingForUser(userID, SERVICE_NAME)) {
     throw new ProviderPendingDisconnectError(userID, ServiceNames.WahooAPI, phase);
   }
+
   await assertWahooConnectionAvailable(userID);
 }
 
@@ -163,23 +169,29 @@ async function withWahooRouteAccessToken<T>(
 
   const execute = async (forceRefresh: boolean): Promise<T> => {
     const currentTokenSnapshot = await getActiveWahooTokenSnapshot(userID, providerUserId);
+
     const token = await getTokenData(
       currentTokenSnapshot,
       ServiceNames.WahooAPI,
       forceRefresh,
     ) as WahooAPIAuth2ServiceTokenInterface;
+
     if (normalizeWahooUserID(token.wahooUserID) !== providerUserId) {
       throw new HttpsError('unauthenticated', 'Reconnect Wahoo before sending routes.');
     }
+
     if (!hasScope(token.scope, WAHOO_API_ROUTES_READ_SCOPE) || !hasScope(token.scope, WAHOO_API_ROUTES_WRITE_SCOPE)) {
       throw new WahooRouteWriteScopeRequiredError();
     }
+
     await assertWahooRouteUploadProviderActionAllowed(userID, 'before_provider_request');
+
     const accountGuard = await captureWahooActiveAccountGuard(
       userID,
       providerUserId,
       token.accessToken,
     );
+
     return operation({ userID, accessToken: token.accessToken, accountGuard });
   };
 
@@ -189,6 +201,7 @@ async function withWahooRouteAccessToken<T>(
     if (error instanceof WahooAPIRequestError && error.statusCode === 401) {
       return execute(true);
     }
+
     throw error;
   }
 }
@@ -209,6 +222,7 @@ async function assertWahooRouteRequestContextCurrent(
 
 function getRouteMetric(routeFile: RouteFileInterface, type: string): number | null {
   const value = routeFile.getStats().get(type)?.getValue?.();
+
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
@@ -227,6 +241,7 @@ function getRouteStartPoint(routeFile: RouteFileInterface): { latitude: number; 
   for (const route of routeFile.getRoutes() as WahooRouteSegment[]) {
     for (const point of route.getPointData?.() || []) {
       const { latitudeDegrees: latitude, longitudeDegrees: longitude } = point;
+
       if (typeof latitude === 'number'
         && typeof longitude === 'number'
         && Number.isFinite(latitude)
@@ -239,6 +254,7 @@ function getRouteStartPoint(routeFile: RouteFileInterface): { latitude: number; 
       }
     }
   }
+
   return null;
 }
 
@@ -246,19 +262,29 @@ function getWorkoutTypeFamilyId(routeFile: RouteFileInterface): number {
   const activityTypes = (routeFile.getRoutes() as WahooRouteSegment[])
     .map((route) => `${route.activityType || ''}`.trim().toLowerCase())
     .filter(Boolean);
+
   const originalActivityType = activityTypes[0] || '';
   const override = resolveWahooRouteWorkoutFamilyOverride(originalActivityType);
+
   if (override !== null) return override;
   const activityType = resolveProviderRouteSportAlias(originalActivityType)?.toLowerCase() || originalActivityType;
 
   if (activityType.includes('run')) return 1;
+
   if (activityType.includes('swim')) return 2;
+
   if (activityType.includes('water')) return 3;
+
   if (activityType.includes('snow') || activityType.includes('ski')) return 4;
+
   if (activityType.includes('skate')) return 5;
+
   if (activityType.includes('gym') || activityType.includes('yoga')) return 6;
+
   if (activityType.includes('bike') || activityType.includes('biking') || activityType.includes('cycl') || activityType.includes('road') || activityType.includes('gravel')) return 0;
+
   if (activityType.includes('walk') || activityType.includes('hike') || activityType.includes('mountain')) return 9;
+
   return 31;
 }
 
@@ -266,12 +292,15 @@ function getWahooRouteName(routeFile: RouteFileInterface): string {
   const routeName = (routeFile.getRoutes() as WahooRouteSegment[])
     .map((route) => `${route.name || ''}`.trim())
     .find(Boolean);
+
   const fileName = `${routeFile.name || ''}`.trim();
+
   return (routeName || fileName || 'Quantified Self route').slice(0, 200);
 }
 
 function getRouteCreatedAt(routeFile: RouteFileInterface): Date {
   const candidate = routeFile.createdAt;
+
   return candidate instanceof Date && Number.isFinite(candidate.getTime()) ? candidate : new Date();
 }
 
@@ -281,6 +310,7 @@ function createExternalId(userID: string, fileBuffer: Buffer): string {
     .update(':')
     .update(fileBuffer)
     .digest('hex');
+
   return `qs-route-${fingerprint.slice(0, 48)}`;
 }
 
@@ -292,13 +322,17 @@ export function buildWahooRoutePayload(
   externalId?: string,
 ): WahooRoutePayload {
   const startPoint = getRouteStartPoint(routeFile);
+
   if (!startPoint) {
     throw new HttpsError('invalid-argument', 'This route is missing a valid starting coordinate.');
   }
+
   const distance = getRouteMetric(routeFile, DataDistance.type);
+
   if (distance === null || distance <= 0) {
     throw new HttpsError('invalid-argument', 'This route is missing distance data required by Wahoo.');
   }
+
   const ascent = getRouteMetric(routeFile, DataAscent.type) ?? 0;
   const descent = getRouteMetric(routeFile, DataDescent.type);
 
@@ -328,20 +362,25 @@ function buildWahooRouteForm(fileBuffer: Buffer, payload: WahooRoutePayload): UR
   form.set('route[start_lng]', `${payload.startLongitude}`);
   form.set('route[distance]', `${payload.distance}`);
   form.set('route[ascent]', `${payload.ascent}`);
+
   if (payload.descent !== undefined) form.set('route[descent]', `${payload.descent}`);
+
   return form;
 }
 
 function getRouteRecords(value: unknown): WahooRouteRecord[] {
   if (Array.isArray(value)) return value as WahooRouteRecord[];
+
   if (value && typeof value === 'object' && Array.isArray((value as { routes?: unknown }).routes)) {
     return (value as { routes: WahooRouteRecord[] }).routes;
   }
+
   return [];
 }
 
 function getProviderRouteId(value: unknown): string | undefined {
   const normalized = `${(value as WahooRouteRecord | null)?.id ?? ''}`.trim();
+
   return normalized || undefined;
 }
 
@@ -351,16 +390,20 @@ async function findWahooRouteByExternalId(
   phase: string,
 ): Promise<WahooRouteRecord | undefined> {
   await assertWahooRouteRequestContextCurrent(context, phase);
+
   const existingResponse = await requestWahooAPI<unknown>(
     context.accessToken,
     `/v1/routes?external_id=${encodeURIComponent(externalId)}`,
   );
+
   return getRouteRecords(existingResponse.data)[0];
 }
 
 function isWahooRouteCreateConflict(error: unknown): boolean {
   if (!(error instanceof WahooAPIRequestError)) return false;
+
   if (error.statusCode === 409 || isWahooDuplicateError(error)) return true;
+
   return error.statusCode === 422
     && WAHOO_ROUTE_ALREADY_TAKEN_MESSAGE_PATTERN.test(getWahooProviderErrorMessage(error) || '');
 }
@@ -372,11 +415,13 @@ async function updateWahooRoute(
   phase: string,
 ): Promise<{ providerRouteId?: string; message: string }> {
   await assertWahooRouteRequestContextCurrent(context, phase);
+
   const response = await requestWahooAPI<WahooRouteRecord>(
     context.accessToken,
     `/v1/routes/${encodeURIComponent(providerRouteId)}`,
     { method: 'PUT', form },
   );
+
   return {
     providerRouteId: getProviderRouteId(response.data) || providerRouteId,
     message: 'Route updated in Wahoo.',
@@ -390,32 +435,41 @@ function toWahooRouteHttpsError(error: unknown): never {
       { name: 'WahooReconnectRequiredError' },
     );
   }
+
   if (isWahooRefreshBackoffError(error)) {
     throw new HttpsError('unavailable', 'Wahoo token refresh is temporarily paused. Please retry later.', {
       retryAt: error.retryAt,
     });
   }
+
   if (isWahooRefreshContentionError(error)) {
     throw new HttpsError('unavailable', 'Wahoo credentials are being refreshed. Please retry shortly.');
   }
+
   if (error instanceof WahooAPITransportError) {
     throw new HttpsError('unavailable', 'Wahoo is temporarily unavailable. Please retry.');
   }
+
   if (!(error instanceof WahooAPIRequestError)) throw error;
+
   if (error.statusCode === 401) {
     throw new HttpsError('unauthenticated', 'Reconnect Wahoo before sending routes.');
   }
+
   if (error.statusCode === 403) {
     throw new WahooRouteWriteScopeRequiredError();
   }
+
   if (error.statusCode === 429) {
     throw new HttpsError('resource-exhausted', 'Wahoo is rate-limiting route uploads. Please retry shortly.', {
       retryAfterSeconds: error.resetAfterSeconds,
     });
   }
+
   if (error.statusCode === 408 || error.statusCode >= 500) {
     throw new HttpsError('unavailable', 'Wahoo is temporarily unavailable. Please retry.');
   }
+
   const providerMessage = getWahooProviderErrorMessage(error);
   throw new HttpsError(
     'failed-precondition',
@@ -429,9 +483,11 @@ async function parseWahooRoute(
 ): Promise<RouteFileInterface> {
   try {
     const routeFile = await parseRoutePayload(fileBuffer, inputFormat);
+
     if (!routeFile.hasRoutes()) {
       throw new RouteProcessingHttpStatusError(400, `No routes found in ${inputFormat.toUpperCase()} file.`);
     }
+
     return routeFile as RouteFileInterface;
   } catch (error) {
     if (error instanceof HttpsError) throw error;
@@ -442,12 +498,15 @@ async function parseWahooRoute(
 async function convertWahooGpxRouteToFit(routeFile: RouteFileInterface): Promise<Buffer> {
   try {
     const fitBuffer = Buffer.from(await SportsLib.exportRoutesToFit(routeFile));
+
     if (fitBuffer.length === 0) {
       throw new Error('Generated FIT route is empty.');
     }
+
     if (fitBuffer.length > MAX_ROUTE_UPLOAD_BYTES) {
       throw new HttpsError('invalid-argument', 'Cannot upload route because the converted FIT file is greater than 20MB.');
     }
+
     return fitBuffer;
   } catch (error) {
     if (error instanceof HttpsError) throw error;
@@ -468,6 +527,7 @@ async function uploadWahooRoute(
   if (fileBuffer.length === 0) {
     throw new HttpsError('invalid-argument', 'File content is empty.');
   }
+
   if (fileBuffer.length > MAX_ROUTE_UPLOAD_BYTES) {
     throw new HttpsError('invalid-argument', 'Cannot upload route because the size is greater than 20MB.');
   }
@@ -475,17 +535,22 @@ async function uploadWahooRoute(
   try {
     return await withWahooRouteAccessToken(userID, async (context) => {
       const routeFile = options.routeFile || await parseWahooRoute(fileBuffer, inputFormat);
+
       const fitBuffer = inputFormat === 'gpx'
         ? await convertWahooGpxRouteToFit(routeFile)
         : fileBuffer;
+
       const payload = buildWahooRoutePayload(userID, fileBuffer, routeFile, filename, options.externalId);
       const form = buildWahooRouteForm(fitBuffer, payload);
+
       const existingRoute = await findWahooRouteByExternalId(
         context,
         payload.externalId,
         'before_route_lookup',
       );
+
       const existingRouteId = getProviderRouteId(existingRoute);
+
       if (existingRouteId) {
         return {
           status: 'success',
@@ -494,8 +559,10 @@ async function uploadWahooRoute(
       }
 
       await assertWahooRouteRequestContextCurrent(context, 'before_route_create');
+
       try {
         const response = await requestWahooAPI<WahooRouteRecord>(context.accessToken, '/v1/routes', { method: 'POST', form });
+
         return {
           status: 'success',
           providerRouteId: getProviderRouteId(response.data),
@@ -509,7 +576,9 @@ async function uploadWahooRoute(
           payload.externalId,
           'before_conflict_route_lookup',
         );
+
         const conflictRouteId = getProviderRouteId(conflictRoute);
+
         if (!conflictRouteId) throw error;
 
         return {
@@ -520,6 +589,7 @@ async function uploadWahooRoute(
     });
   } catch (error) {
     logger.warn('Wahoo route upload failed', getWahooErrorLogDetails(error));
+
     return toWahooRouteHttpsError(error);
   }
 }
@@ -553,6 +623,7 @@ export async function sendSavedRouteToWahoo(
 ): Promise<WahooRouteUploadResult> {
   try {
     const fitBuffer = await convertWahooGpxRouteToFit(routeFile);
+
     return await uploadWahooRoute(
       userID,
       fitBuffer,
@@ -585,10 +656,12 @@ export async function sendSavedRouteToWahoo(
     }
 
     const code = error.code;
+
     const retryable = code === 'unavailable'
       || code === 'resource-exhausted'
       || code === 'deadline-exceeded'
       || code === 'aborted';
+
     const retryAfterSeconds = Number((error as { details?: { retryAfterSeconds?: unknown } } | null)?.details?.retryAfterSeconds);
     throw new ProviderOperationError({
       serviceName: ServiceNames.WahooAPI,
@@ -617,6 +690,7 @@ export async function uploadRouteToWahoo(
   const inputFormat = filename
     ? getManualRouteInputFormat(filename, 'Wahoo', 'FIT or GPX')
     : 'fit';
+
   return uploadWahooRoute(userID, fileBuffer, inputFormat, filename);
 }
 
@@ -631,10 +705,13 @@ export async function uploadFitRouteToWahoo(
 
 async function requireWahooRouteUploadAccess(request: { auth?: { uid: string } | null }): Promise<string> {
   enforceAppCheck(request as Parameters<typeof enforceAppCheck>[0]);
+
   if (!request.auth) throw new HttpsError('unauthenticated', 'User must be authenticated.');
+
   if (!(await hasProAccess(request.auth.uid))) {
     throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
   }
+
   return request.auth.uid;
 }
 
@@ -647,5 +724,6 @@ export const importRouteToWahooAPI = onCall({
   const userID = await requireWahooRouteUploadAccess(request);
   const payload = request.data as WahooRouteUploadRequest;
   const fileBuffer = decodeManualRouteUpload(payload?.file);
+
   return uploadRouteToWahoo(userID, fileBuffer, payload?.filename);
 });

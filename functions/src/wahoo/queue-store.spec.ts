@@ -7,6 +7,7 @@ import { HistoryLifecycleChangedError, type HistoryExecution } from '../connecti
 import { recordImportCommit, recordImportCompletion } from '../queue/import-monitoring';
 import type { ProviderConflictReview } from '../queue/provider-conflict-capture';
 import { QueueResult } from '../queue-utils';
+
 vi.mock('../queue/import-monitoring', () => ({ recordImportCommit: vi.fn(), recordImportCompletion: vi.fn() }));
 
 const mocks = vi.hoisted(() => {
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => {
   const ref = { id: 'queue-1', path: 'wahooAPIWorkoutQueue/queue-1', parent: { id: 'wahooAPIWorkoutQueue' }, get: refGet };
   const failedRef = { id: 'queue-1', path: 'failed_jobs/queue-1' };
   const activityQueryGet = vi.fn();
+
   return {
     transactionGet,
     transactionSet,
@@ -79,18 +81,22 @@ vi.mock('../shared/cloud-tasks', () => ({
   enqueueWorkoutTaskWithDispatchRecovery: mocks.enqueueWorkoutTaskWithDispatchRecovery,
   markWorkoutTaskDispatchedWithRetry: mocks.markWorkoutTaskDispatchedWithRetry,
 }));
+
 vi.mock('../shared/ttl-config', () => ({
   getExpireAtTimestamp: () => new Date('2026-08-01T00:00:00.000Z'),
   TTL_CONFIG: { QUEUE_ITEM_IN_DAYS: 7 },
 }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardStateInTransaction: mocks.deletionGuard,
   UserDeletionGuardReadError: class UserDeletionGuardReadError extends Error {},
 }));
+
 vi.mock('../queue/dispatch-marker', () => ({
   updateQueueItemIfUserActive: mocks.guardedUpdate,
   QueueItemUserGuardedUpdateResult: { Updated: 'updated' },
 }));
+
 vi.mock('../queue/cleanup-tombstone', () => ({
   markQueueItemDeletedForUserCleanup: mocks.markQueueItemDeletedForUserCleanup,
   QUEUE_CLEANUP_TOMBSTONE_REASONS: { UserDeletionGuard: 'user_deletion_guard' },
@@ -152,6 +158,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
   it('commits a permanent identity conflict once without consuming the transient retry budget', async () => {
     const item = { ...input, ref: mocks.ref, retryCount: 0, totalRetryCount: 0,
       processingOwner: 'worker-1' } as WahooAPIWorkoutQueueItemInterface;
+
     mocks.transactionGet.mockResolvedValue({ exists: true, data: () => item });
     await expect(failWahooWorkoutQueueRevision(item, 'worker-1', new ActivityIdentityConflictError()))
       .resolves.toBe(QueueResult.MovedToDLQ);
@@ -165,11 +172,17 @@ describe('upsertWahooWorkoutQueueItem', () => {
       const item = { ...input, ref: mocks.ref, queueRevision: 'review-revision', processed: false,
         processingOwner: 'worker-1', processingRevision: input.summaryUpdatedAt,
         processingLeaseExpiresAt: Date.now() + 60_000 } as WahooAPIWorkoutQueueItemInterface;
+
       const current = { ...item };
+
       if (scenario === 'stale revision') current.queueRevision = 'new-revision';
+
       if (scenario === 'other worker') current.processingOwner = 'worker-2';
+
       if (scenario === 'changed account') current.wahooUserID = 'other-account';
+
       if (scenario === 'refreshed file URL') current.FITFileURI = 'https://example.invalid/replacement';
+
       if (scenario === 'deletion') mocks.deletionGuard.mockResolvedValueOnce({ shouldSkip: true });
       mocks.transactionGet.mockResolvedValue({ exists: true, data: () => current });
 
@@ -181,7 +194,9 @@ describe('upsertWahooWorkoutQueueItem', () => {
           expect(recordImportCommit).toHaveBeenCalledExactlyOnceWith('wahooAPIWorkoutQueue', 'dead_lettered');
         }),
       };
+
       const result = await failWahooWorkoutQueueRevision(item, 'worker-1', new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY), review);
+
       if (scenario === 'current') {
         expect(result).toBe(QueueResult.MovedToDLQ);
         expect(mocks.transactionSet).toHaveBeenCalledExactlyOnceWith(mocks.failedRef, expect.objectContaining({
@@ -191,11 +206,13 @@ describe('upsertWahooWorkoutQueueItem', () => {
         expect(review.capture).toHaveBeenCalledExactlyOnceWith(mocks.ref, mocks.failedRef);
       } else {
         expect(result).toBe(scenario === 'refreshed file URL' ? QueueResult.Failed : QueueResult.Processed);
+
         if (scenario === 'refreshed file URL') {
           expect(mocks.transactionUpdate).toHaveBeenCalledExactlyOnceWith(mocks.ref, {
             processingOwner: 'delete-sentinel', processingRevision: 'delete-sentinel', processingLeaseExpiresAt: 'delete-sentinel',
           });
         }
+
         expect(mocks.transactionSet).not.toHaveBeenCalled();
         expect(mocks.transactionDelete).not.toHaveBeenCalled();
         expect(recordImportCommit).not.toHaveBeenCalled();
@@ -206,6 +223,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
   it.each([9, 18, 19])('applies the 20-failure budget to the current claimed revision at %i', async retryCount => {
     const item = { ...input, ref: mocks.ref, retryCount, totalRetryCount: retryCount,
       processingOwner: 'worker-1' } as WahooAPIWorkoutQueueItemInterface;
+
     mocks.transactionGet.mockResolvedValue({ exists: true, data: () => item });
 
     const result = await failWahooWorkoutQueueRevision(item, 'worker-1', new Error('Temporary provider failure'));
@@ -280,6 +298,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
     const written = mocks.transactionSet.mock.calls[0][1];
     expect(written).toMatchObject({ processed: false, retryCount: 0, fromHistory: true, connectionHistoryRunId: 'new-run', queueRevision: expect.any(String) });
     expect(written).not.toHaveProperty('reimportCompletedActivities');
+
     for (const field of ['skippedReason', 'duplicateEventID', 'resultStatus']) expect(written).not.toHaveProperty(field);
     mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...written, processed: true }) });
     mocks.transactionSet.mockClear();
@@ -311,6 +330,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
     { processed: true, firebaseUserID: undefined },
   ])('preserves protected legacy manual work: %j', current => {
     mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...input, ...current }) });
+
     return expect(upsertWahooWorkoutQueueItem({ ...input, fromHistory: true }, 'deferred', undefined, 'manual-lease')).resolves.toMatchObject({ queued: false });
   });
 
@@ -333,11 +353,14 @@ describe('upsertWahooWorkoutQueueItem', () => {
       const current = { ...input, summaryUpdatedAt: '2026-07-19T10:00:00.000Z', workoutSummaryID: 'new-summary',
         FITFileURI: 'https://cdn.wahooligan.com/new.fit', queueRevision: 'new-revision',
         connectionHistoryRunId: 'earlier-run', processed, retryCount: 7 };
+
       mocks.transactionGet.mockResolvedValue({ exists: true, data: () => current });
       const incoming = { ...input, fromHistory: true, ...(path === 'coordinator' ? { connectionHistoryRunId: 'manual-run' } : {}) };
       const restore = () => upsertWahooWorkoutQueueItem(incoming, 'deferred', undefined, path === 'legacy' ? 'legacy-lease' : undefined);
+
       const operation = path === 'coordinator'
         ? withHistoryExecution({ reimportCompletedActivities: true } as HistoryExecution, restore) : restore();
+
       await expect(operation).resolves.toMatchObject({ queued: false });
       expect(mocks.transactionSet).not.toHaveBeenCalled();
       expect(mocks.transactionUpdate).not.toHaveBeenCalled();
@@ -494,10 +517,12 @@ describe('upsertWahooWorkoutQueueItem', () => {
     mocks.transactionGet.mockResolvedValue({ exists: false });
 
     await upsertWahooWorkoutQueueItem(input, 'immediate');
+
     const dispatchParams = mocks.enqueueWorkoutTaskWithDispatchRecovery.mock.calls[0][0] as {
       queueItem: WahooAPIWorkoutQueueItemInterface;
       advanceDispatchRecoveryGeneration: (queueItem: WahooAPIWorkoutQueueItemInterface) => Promise<WahooAPIWorkoutQueueItemInterface | null>;
     };
+
     mocks.deletionGuard.mockResolvedValueOnce({ userExists: true, deletionInProgress: true, shouldSkip: true });
 
     await expect(dispatchParams.advanceDispatchRecoveryGeneration(dispatchParams.queueItem)).resolves.toBeNull();
@@ -566,6 +591,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
       workoutSummaryID: 'summary-2',
       summaryUpdatedAt: '2026-07-18T11:00:00.000Z',
     };
+
     const activeLeaseExpiresAt = Date.now() + 60_000;
     mocks.transactionGet
       .mockResolvedValueOnce({

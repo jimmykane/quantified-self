@@ -33,6 +33,7 @@ import {
 
 export const WAHOO_OPAQUE_REFRESH_FAILURE_THRESHOLD = 3;
 const WAHOO_OPAQUE_REFRESH_FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 const WAHOO_OPAQUE_REFRESH_BACKOFF_MS = [
   5 * 60 * 1000,
   15 * 60 * 1000,
@@ -99,17 +100,21 @@ async function setWahooReconnectReleasePendingIfConnected(
 ): Promise<boolean> {
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, ServiceNames.WahooAPI);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'wahoo_reconnect_queue_release_retry', error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const snapshot = await transaction.get(ref);
     const data = snapshot.data() as ServiceConnectionMetaFields | undefined;
+
     if (
       data?.connectionState !== SERVICE_CONNECTION_STATES.Connected
       || data.connectionStateGeneration !== connectionStateGeneration
@@ -122,6 +127,7 @@ async function setWahooReconnectReleasePendingIfConnected(
       wahooReconnectReleaseAttemptCount: attemptCount,
       wahooReconnectReleaseConnectionGeneration: connectionStateGeneration,
     }, { merge: true });
+
     return true;
   });
 }
@@ -132,17 +138,21 @@ async function clearWahooReconnectReleasePendingIfConnected(
 ): Promise<boolean> {
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, ServiceNames.WahooAPI);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'wahoo_reconnect_queue_release_complete', error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const snapshot = await transaction.get(ref);
     const data = snapshot.data() as ServiceConnectionMetaFields | undefined;
+
     if (
       data?.connectionState !== SERVICE_CONNECTION_STATES.Connected
       || data.connectionStateGeneration !== connectionStateGeneration
@@ -155,6 +165,7 @@ async function clearWahooReconnectReleasePendingIfConnected(
       wahooReconnectReleaseAttemptCount: FieldValue.delete(),
       wahooReconnectReleaseConnectionGeneration: FieldValue.delete(),
     }, { merge: true });
+
     return true;
   });
 }
@@ -183,6 +194,7 @@ export async function releaseWahooReconnectQueueItemsWithRepair(
     );
   } catch (error) {
     let retryRecorded = false;
+
     try {
       retryRecorded = await setWahooReconnectReleasePendingIfConnected(
         userID,
@@ -194,13 +206,16 @@ export async function releaseWahooReconnectQueueItemsWithRepair(
         retryError,
       );
     }
+
     logger.error(
       `[ServiceConnectionMeta] Failed to release reconnect-required Wahoo queue items for user ${userID}.${retryRecorded ? ' A durable retry was scheduled.' : ''}`,
       error,
     );
+
     if (retryRecorded && !(error instanceof ServiceRecoveryDeferredError)) {
       cleanupObservation('recovery', 'WahooAPI', 'retry', 'wahoo_release', cleanupAge(previousAttemptAt));
     }
+
     return false;
   }
 
@@ -215,12 +230,14 @@ export async function releaseWahooReconnectQueueItemsWithRepair(
       error,
     );
   }
+
   return true;
 }
 
 /** Retries a durable Wahoo reconnect-release repair marker. */
 export async function retryWahooReconnectQueueRelease(userID: string): Promise<boolean> {
   const meta = await getServiceConnectionMeta(userID, ServiceNames.WahooAPI);
+
   if (
     meta?.connectionState !== SERVICE_CONNECTION_STATES.Connected
     || meta.wahooReconnectReleasePending !== true
@@ -229,6 +246,7 @@ export async function retryWahooReconnectQueueRelease(userID: string): Promise<b
   ) {
     return false;
   }
+
   return releaseWahooReconnectQueueItemsWithRepair(
     userID,
     meta.wahooReconnectReleaseConnectionGeneration,
@@ -248,13 +266,16 @@ export async function recordWahooOpaqueRefreshFailure(
 ): Promise<WahooOpaqueRefreshFailureOutcome> {
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, ServiceNames.WahooAPI);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'wahoo_opaque_refresh_failure', error);
     }
+
     if (deletionGuard.shouldSkip) {
       return { failureCount: 0, retryAt: null, reconnectRequired: false, stale: true };
     }
@@ -264,7 +285,9 @@ export async function recordWahooOpaqueRefreshFailure(
       transaction.get(ref),
       transaction.get(getServiceTokenRootDocumentRef(userID, ServiceNames.WahooAPI)),
     ]);
+
     const tokenData = tokenSnapshot.data() as Record<string, unknown> | undefined;
+
     if (
       !tokenSnapshot.exists
       || tokenData?.tokenRefreshLeaseOwner !== claim.leaseOwner
@@ -278,6 +301,7 @@ export async function recordWahooOpaqueRefreshFailure(
 
     const data = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
     const tokenRootData = tokenRootSnapshot.data() as Record<string, unknown> | undefined;
+
     if (
       normalizedGeneration(data?.connectionStateGeneration) !== claim.connectionStateGeneration
       || data?.connectionState === SERVICE_CONNECTION_STATES.DisconnectPending
@@ -287,15 +311,20 @@ export async function recordWahooOpaqueRefreshFailure(
     ) {
       return { failureCount: 0, retryAt: null, reconnectRequired: false, stale: true };
     }
+
     const previousFailureAt = Number(data?.wahooRefreshFailureLastAt || 0);
     const previousFailureCount = Number(data?.wahooRefreshFailureCount || 0);
+
     const withinWindow = Number.isFinite(previousFailureAt)
       && previousFailureAt > nowMs - WAHOO_OPAQUE_REFRESH_FAILURE_WINDOW_MS;
+
     const failureCount = Math.min(
       WAHOO_OPAQUE_REFRESH_FAILURE_THRESHOLD,
       (withinWindow && Number.isFinite(previousFailureCount) ? Math.max(0, previousFailureCount) : 0) + 1,
     );
+
     const reconnectRequired = failureCount >= WAHOO_OPAQUE_REFRESH_FAILURE_THRESHOLD;
+
     const retryAt = reconnectRequired
       ? null
       : nowMs + WAHOO_OPAQUE_REFRESH_BACKOFF_MS[Math.min(failureCount - 1, WAHOO_OPAQUE_REFRESH_BACKOFF_MS.length - 1)];
