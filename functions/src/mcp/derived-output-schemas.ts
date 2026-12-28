@@ -35,6 +35,7 @@ export const MCP_TRAINING_POWER_SYSTEMS_POLICY_VERSION = 1 as const;
 
 const trainingDiscipline = z.enum(PUBLIC_TRAINING_DISCIPLINES);
 const powerCapacityDiscipline = z.enum(POWER_CAPACITY_DISCIPLINES);
+
 const buildDurationWeeks = z.union(
   TRAINING_BUILD_DURATION_WEEKS.map(value => z.literal(value)) as [
     z.ZodLiteral<8>,
@@ -42,6 +43,7 @@ const buildDurationWeeks = z.union(
     z.ZodLiteral<12>,
   ],
 );
+
 const sleepProvider = z.enum([
   SLEEP_PROVIDERS.GarminAPI,
   SLEEP_PROVIDERS.SuuntoApp,
@@ -288,6 +290,7 @@ const powerSystemsStatus = z.enum([
   'unstable',
   'invalid-input',
 ]);
+
 const powerSystemsComponentStatus = z.enum([
   'ready',
   'insufficient-evidence',
@@ -295,6 +298,7 @@ const powerSystemsComponentStatus = z.enum([
   'unstable',
   'invalid-input',
 ]);
+
 const powerSystemsReason = z.enum([
   'no-evidence',
   'invalid-effective-date',
@@ -451,9 +455,11 @@ const explanationWindowMetricsShape = {
   sportLoads: z.array(explanationSportLoad),
   rhythms: z.array(explanationRhythm),
 };
+
 const explanationWindowMetrics = z.strictObject({
   ...explanationWindowMetricsShape,
 }).meta({ title: 'McpDerivedExplanationWindowMetrics' });
+
 const explanationWindow = z.strictObject({
   ...explanationWindowMetricsShape,
   periodDays: z.literal(28),
@@ -488,6 +494,7 @@ const durabilityScope = z.enum([
   'pool-swimming',
   'open-water-swimming',
 ]);
+
 const durabilityContext = z.strictObject({
   contextKey: boundedString,
   scope: durabilityScope,
@@ -496,6 +503,7 @@ const durabilityContext = z.strictObject({
   poolLengthMeters: nullableNonNegativeNumber,
   stroke: nullableBoundedString,
 }).meta({ title: 'McpDerivedDurabilityContext' });
+
 const durabilityContextSummary = z.strictObject({
   context: durabilityContext,
   sampleCount: count,
@@ -507,10 +515,12 @@ const durabilityContextSummary = z.strictObject({
   medianPaceRetentionPercent: nullableNumber,
   medianSwolfChange: nullableNumber,
 }).meta({ title: 'McpDerivedDurabilityContextSummary' });
+
 const durabilityExclusionCount = z.strictObject({
   reason: boundedString,
   activityCount: count,
 }).meta({ title: 'McpDerivedDurabilityExclusionCount' });
+
 const durabilityCoverage = z.strictObject({
   candidateActivityCount: count,
   evidenceActivityCount: count,
@@ -520,19 +530,23 @@ const durabilityCoverage = z.strictObject({
   eligibilityRatio: nullableNumber,
   exclusions: z.array(durabilityExclusionCount),
 }).meta({ title: 'McpDerivedDurabilityCoverage' });
+
 const durabilityWindowMetricsShape = {
   coverage: durabilityCoverage,
   summaries: z.array(durabilityContextSummary),
 };
+
 const durabilityWindowMetrics = z.strictObject({
   ...durabilityWindowMetricsShape,
 }).meta({ title: 'McpDerivedDurabilityWindowMetrics' });
+
 const durabilityWindow = z.strictObject({
   ...durabilityWindowMetricsShape,
   periodDays: z.union([z.literal(28), z.literal(7)]),
   windowStartDayMs: timestampMs,
   windowEndDayMs: timestampMs,
 }).meta({ title: 'McpDerivedDurabilityWindow' });
+
 const durabilitySupportingEvent = z.strictObject({
   startDayMs: timestampMs,
   contextKey: boundedString,
@@ -542,6 +556,7 @@ const durabilitySupportingEvent = z.strictObject({
   paceRetentionPercent: nullableNumber,
   swolfChange: nullableNumber,
 }).meta({ title: 'McpDerivedDurabilitySupportingEvent' });
+
 const durabilityScopeComparison = z.strictObject({
   scope: durabilityScope,
   current: durabilityWindow,
@@ -550,6 +565,7 @@ const durabilityScopeComparison = z.strictObject({
   weeks: z.array(durabilityWindow),
   recentSupportingEvents: z.array(durabilitySupportingEvent),
 }).meta({ title: 'McpDerivedDurabilityScopeComparison' });
+
 const trainingDurabilityPayload = z.strictObject({
   dayBoundary: utcBoundary,
   asOfDayMs: timestampMs,
@@ -610,6 +626,7 @@ const buildWindow = z.strictObject({
 }).meta({ title: 'McpDerivedBuildWindow' });
 
 const trainingRecoveryCoverage = z.enum(['none', 'limited', 'sufficient']);
+
 const trainingRecoveryWindow = z.strictObject({
   periodDays: count,
   windowStartDayMs: timestampMs,
@@ -625,18 +642,21 @@ const trainingRecoveryWindow = z.strictObject({
   medianOvernightHrvMs: nullableNonNegativeNumber,
   overnightHrvNightCount: count,
 }).meta({ title: 'McpDerivedTrainingRecoveryWindow' });
+
 const trainingRecoveryComparison = z.strictObject({
   current: trainingRecoveryWindow,
   reference: trainingRecoveryWindow,
   sameProvider: z.boolean(),
   isComparable: z.boolean(),
 }).meta({ title: 'McpDerivedTrainingRecoveryComparison' });
+
 const buildDurabilityComparison = z.strictObject({
   context: durabilityContext,
   current: durabilityContextSummary.nullable(),
   benchmark: durabilityContextSummary.nullable(),
   isComparable: z.boolean(),
 }).meta({ title: 'McpDerivedBuildDurabilityComparison' });
+
 const buildComparisonDiscipline = z.strictObject({
   discipline: trainingDiscipline,
   status: z.enum(['not-configured', 'invalid-selection', 'ready']),
@@ -648,6 +668,7 @@ const buildComparisonDiscipline = z.strictObject({
   suggestedRaces: z.array(buildSuggestion),
   suggestedEvents: z.array(buildSuggestion),
 }).meta({ title: 'McpDerivedBuildComparisonDiscipline' });
+
 const trainingBuildComparisonPayload = z.strictObject({
   recoveryVersion: z.literal(MCP_TRAINING_RECOVERY_VERSION),
   dayBoundary: utcBoundary,
@@ -674,6 +695,7 @@ const readinessHistoryPoint = z.strictObject({
   minimumHeartRateRatio: nullableNumber,
   overnightHeartRateRatio: nullableNumber,
 }).meta({ title: 'McpDerivedReadinessHistoryPoint' });
+
 const trainingReadinessPayload = z.strictObject({
   formulaVersion: z.literal(READINESS_FORMULA_VERSION),
   dayBoundary: utcBoundary,
@@ -687,6 +709,7 @@ const bodyWeightTrendPoint = z.strictObject({
   dayMs: timestampMs,
   weightKg: nullableNumber,
 }).meta({ title: 'McpDerivedBodyWeightTrendPoint' });
+
 const bodyWeightTrendPayload = z.strictObject({
   dayBoundary: utcBoundary,
   asOfDayMs: timestampMs,
@@ -716,10 +739,12 @@ const trainingSwimWeek = z.strictObject({
   swolf: nullableNumber,
   swolfLengthCount: count,
 }).meta({ title: 'McpDerivedTrainingSwimWeek' });
+
 const trainingSwolfContext = z.strictObject({
   stroke: boundedString,
   poolLengthMeters: nonNegativeNumber,
 }).meta({ title: 'McpDerivedTrainingSwolfContext' });
+
 const trainingSwimPerformancePayload = z.strictObject({
   dayBoundary: utcBoundary,
   asOfDayMs: timestampMs,
@@ -741,10 +766,12 @@ const powerCurvePointSeries = z.array(nonNegativeNumber)
   .meta({
     description: 'Flat duration-seconds, power-watts, watts-per-kilogram triples.',
   });
+
 const powerCurveLatestActivity = z.strictObject({
   startMs: timestampMs,
   points: powerCurvePointSeries,
 }).meta({ title: 'McpDerivedPowerCurveLatestActivity' });
+
 const powerCurveRangeSnapshot = z.strictObject({
   sourceEventCount: count,
   matchedEventCount: count,
@@ -755,6 +782,7 @@ const powerCurveRangeSnapshot = z.strictObject({
   best90dPoints: powerCurvePointSeries,
   best90dEventCount: count,
 }).meta({ title: 'McpDerivedPowerCurveRangeSnapshot' });
+
 const powerCurveScopeSnapshot = z.strictObject({
   ranges: z.strictObject({
     thisMonth: powerCurveRangeSnapshot,
@@ -772,6 +800,7 @@ const powerCurveScopeSnapshot = z.strictObject({
     powerCurveRangeSnapshot,
   ),
 }).meta({ title: 'McpDerivedPowerCurveScopeSnapshot' });
+
 const powerCurvePayload = z.strictObject({
   asOfDayMs: timestampMs,
   excludesMergedEvents: z.boolean(),

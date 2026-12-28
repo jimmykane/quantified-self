@@ -16,6 +16,7 @@ describe('MCP bad-request diagnostics', () => {
     const body = { jsonrpc: '2.0', id: 'private-request-id', error: {
       code, message: 'private payload, token and URL', data: { uid: 'private-user', arguments: 'private-health-data' },
     } };
+
     const response = Response.json(body, { status: 400, headers: { 'x-test': 'unchanged' } });
     const observe = vi.fn();
     expect(await observeMcpBadRequest(response, observe)).toBe(response);
@@ -46,14 +47,17 @@ describe('MCP bad-request diagnostics', () => {
   it('observes an SDK 400 even when its error callback is silent', async () => {
     const onerror = vi.fn();
     const observe = vi.fn();
+
     const handler = createMcpTransportHandler(() => {
       const server = new McpServer({ name: 'diagnostic-test', version: '1' });
       server.server.registerCapabilities({ tools: {} });
       server.server.setRequestHandler('tools/list', () => {
         throw new ProtocolError(ProtocolErrorCode.MissingRequiredClientCapability, 'private error data');
       });
+
       return server;
     }, onerror, observe);
+
     try {
       const response = await handler.fetch(new Request('https://example.test/mcp', {
         method: 'POST', headers: { 'content-type': 'application/json',
@@ -62,6 +66,7 @@ describe('MCP bad-request diagnostics', () => {
           params: { _meta: { [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
             [CLIENT_CAPABILITIES_META_KEY]: {}, [CLIENT_INFO_META_KEY]: { name: 'diagnostic-test', version: '1' } } } }),
       }));
+
       expect(response.status).toBe(400);
       expect(onerror).not.toHaveBeenCalled();
       expect(observe).toHaveBeenCalledExactlyOnceWith({ reason: 'missing_client_capability',

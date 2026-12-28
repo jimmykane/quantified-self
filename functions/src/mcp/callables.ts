@@ -8,6 +8,7 @@ let oauthService: ReturnType<typeof createMcpOAuthService> | null = null;
 
 function getOAuthService(): ReturnType<typeof createMcpOAuthService> {
   oauthService ||= createMcpOAuthService();
+
   return oauthService;
 }
 
@@ -18,7 +19,9 @@ function requireAuthenticatedRequest(request: {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
+
   enforceAppCheck(request);
+
   return request.auth.uid;
 }
 
@@ -35,9 +38,11 @@ export interface McpAuthorizationDecision {
 
 export function parseMcpAuthorizationDecision(value: unknown): McpAuthorizationDecision {
   const data = asRecord(value);
+
   if (typeof data.approved !== 'boolean') {
     throw new HttpsError('invalid-argument', 'approved must be a boolean.');
   }
+
   if (
     data.grantedScopes !== undefined
     && (
@@ -47,6 +52,7 @@ export function parseMcpAuthorizationDecision(value: unknown): McpAuthorizationD
   ) {
     throw new HttpsError('invalid-argument', 'grantedScopes must be an array of strings.');
   }
+
   return {
     approved: data.approved,
     grantedScopes: data.grantedScopes as string[] | undefined,
@@ -57,14 +63,17 @@ function toHttpsError(error: unknown): never {
   if (error instanceof HttpsError) {
     throw error;
   }
+
   if (error instanceof McpOAuthError) {
     const code = error.code === 'access_denied'
       ? 'permission-denied'
       : error.code === 'temporarily_unavailable'
         ? 'unavailable'
         : 'invalid-argument';
+
     throw new HttpsError(code, error.message);
   }
+
   logger.error('[MCP] Callable request failed unexpectedly', {
     errorName: error instanceof Error ? error.name : 'unknown',
   });
@@ -76,8 +85,10 @@ export const getMcpAuthorizationRequest = onCall({
   memory: '512MiB',
 }, async (request) => {
   requireAuthenticatedRequest(request);
+
   try {
     const data = asRecord(request.data);
+
     return await getOAuthService().getConsentDetails(`${data.requestId || ''}`);
   } catch (error) {
     return toHttpsError(error);
@@ -89,9 +100,11 @@ export const decideMcpAuthorization = onCall({
   memory: '512MiB',
 }, async (request) => {
   const uid = requireAuthenticatedRequest(request);
+
   try {
     const data = asRecord(request.data);
     const decision = parseMcpAuthorizationDecision(data);
+
     return await getOAuthService().decideAuthorization({
       uid,
       requestId: `${data.requestId || ''}`,
@@ -107,6 +120,7 @@ export const listMcpConnections = onCall({
   memory: '512MiB',
 }, async (request) => {
   const uid = requireAuthenticatedRequest(request);
+
   try {
     return {
       connections: await getOAuthService().listConnections(uid),
@@ -120,9 +134,11 @@ export const revokeMcpConnection = onCall({
   region: FUNCTIONS_MANIFEST.revokeMcpConnection.region,
 }, async (request) => {
   const uid = requireAuthenticatedRequest(request);
+
   try {
     const data = asRecord(request.data);
     await getOAuthService().revokeConnection(uid, `${data.connectionId || ''}`);
+
     return { revoked: true };
   } catch (error) {
     return toHttpsError(error);
