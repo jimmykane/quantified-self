@@ -53,6 +53,33 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
       }, `settled ${label} tab`);
     }
 
+    async function expectSettledRecordingPair(expected?: { reference: string; test: string }) {
+      return waitFor(async () => {
+        const pair = await evaluate(`(() => {
+          const dialog = document.querySelector('app-benchmark-selection-dialog');
+          const container = dialog?.closest('.mat-mdc-dialog-container');
+          if (!dialog || !container) return null;
+          return {
+            reference: dialog.querySelector('.role-card.reference .device-pill')?.textContent?.trim(),
+            test: dialog.querySelector('.role-card.test .device-pill')?.textContent?.trim(),
+            moving: container.getAnimations({ subtree: true }).some(animation => animation.pending || animation.playState === 'running'),
+          };
+        })()`);
+
+        if (!pair?.reference || !pair.test || pair.moving) return null;
+
+        if (expected && (pair.reference !== expected.reference || pair.test !== expected.test)) return null;
+
+        return pair;
+      }, expected ? 'settled swapped recording pair' : 'settled recording selector');
+    }
+
+    async function swapRecordingPair() {
+      const pair = await expectSettledRecordingPair();
+      await click('swap_horiz', 'app-benchmark-selection-dialog button[aria-label="Swap reference and test activities"]');
+      await expectSettledRecordingPair({ reference: pair.test, test: pair.reference });
+    }
+
     async function screenshot(name: string) {
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
       await delay(500); // Capture the settled Material tab layout.
@@ -124,7 +151,8 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
     await expectCompactLayout();
     await screenshot('03-selection-phone');
-    await click('Run Benchmark');
+    await expectSettledRecordingPair();
+    await click('Run Benchmark', 'app-benchmark-selection-dialog button');
     await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark') && !!document.querySelector('app-benchmark-workspace app-benchmark-report')`), 'saved benchmark route');
     const pairURL = await evaluate(`location.href`);
     expect(await evaluate(`({ reference: new URLSearchParams(location.search).get('reference'), test: new URLSearchParams(location.search).get('test') })`)).toEqual({ reference: 'device-1', test: 'device-2' });
@@ -138,9 +166,9 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await screenshot('03a-pair-report-desktop');
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
     await click('Choose recordings');
-    await click('swap_horiz', 'button[aria-label="Swap reference and test activities"]');
+    await swapRecordingPair();
     await evaluate(`document.body.dataset.pausePairSave = 'true'`);
-    await click('Run Benchmark');
+    await click('Run Benchmark', 'app-benchmark-selection-dialog button');
     await finishStage('pair-save', 'Comparing recordings…', '03b-pair-loading-phone');
     await waitFor(() => evaluate(`new URLSearchParams(location.search).get('reference') === 'device-2' && !!document.querySelector('app-benchmark-workspace app-benchmark-report')`), 'rerun opens the reversed ordered pair');
     expect(await evaluate(`new URLSearchParams(location.search).get('test')`)).toBe('device-1');
@@ -285,9 +313,9 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark') && !!document.querySelector('app-benchmark-report')`), 'benchmark visible after a lost response');
     const readsBeforeBenchmarkRefresh = Number(await evaluate(`document.body.dataset.reportEventReads`));
     await click('Choose recordings');
-    await click('swap_horiz', 'button[aria-label="Swap reference and test activities"]');
+    await swapRecordingPair();
     await evaluate(`document.body.dataset.pausePairSave = 'true'`);
-    await click('Run Benchmark');
+    await click('Run Benchmark', 'app-benchmark-selection-dialog button');
     await finishStage('pair-save', 'Comparing recordings…');
     await waitFor(() => evaluate(`Number(document.body.dataset.reportEventReads) > ${readsBeforeBenchmarkRefresh} && !!document.querySelector('app-benchmark-report') && !document.querySelector('.workspace-loading')`), 'benchmark refreshed while AI request is recoverable');
     await click('AI analysis', 'a[mat-tab-link]');
@@ -326,7 +354,8 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
     await screenshot('13a-findings-desktop');
     await click('Metrics', '[role="tab"]');
-    await click('Distance', 'app-compact-select button');
+    await expectSettledTab('Metrics');
+    await click('Distance', '.mat-mdc-tab-body-active app-compact-select button');
     await click('Heart Rate', '[role="menuitemradio"]');
     await waitFor(() => evaluate(`document.body.innerText.includes('Findings for Heart Rate') && !!document.querySelector('.matrix-scroll') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'selected desktop heart rate metric');
     await evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
@@ -338,8 +367,9 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark') && !!document.querySelector('app-benchmark-report')`), 'benchmark before an external recording change');
     const beforeRevisionRefresh = Number(await evaluate(`document.body.dataset.reportEventReads`));
     await click('Choose recordings');
+    await expectSettledRecordingPair();
     await evaluate(`document.body.dataset.advanceSourceRevision = 'true'`);
-    await click('Run Benchmark');
+    await click('Run Benchmark', 'app-benchmark-selection-dialog button');
     await waitFor(() => evaluate(`Number(document.body.dataset.reportEventReads) > ${beforeRevisionRefresh} && !!document.querySelector('app-benchmark-report') && !document.querySelector('.workspace-loading')`), 'new recording revision confirmed by benchmark refresh');
     await click('AI analysis', 'a[mat-tab-link]');
     await waitFor(() => evaluate(`document.body.innerText.includes('The recordings have changed.')`), 'retained AI result becomes historical');
